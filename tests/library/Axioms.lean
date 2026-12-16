@@ -32,16 +32,18 @@ def libraryTheorems (env : Environment) : Array Name := Id.run do
     found := found.push name
   return found.qsort (fun a b => a.toString < b.toString)
 
-/-- The module that declares `name`, as `check.sh` names its shard (`axioms/<module>.txt`). -/
+/-- The module that declares `name`, as `axioms_shards.py` names its shard
+(`axioms/<module>.txt`). -/
 def declaringModule (env : Environment) (name : Name) : Name :=
   match env.getModuleIdxFor? name with
   | some idx => env.header.moduleNames[idx.toNat]!
   | none => .anonymous
 
-/-- Before each report, a marker line `@@module<TAB><module><TAB><name>` tells `check.sh` which
-module declares the theorem, so that it splits the output into shards without reading the name
-out of the report (a report may be wrapped over several lines, and a name may contain `'`).
-`check.sh` removes the markers; what remains is the aggregate `axioms.txt`. -/
+/-- Before each report, a marker line `@@module<TAB><module><TAB><name>` tells
+`axioms_shards.py` which module declares the theorem, so that it splits the output into shards
+without reading the name out of the report (a report may be wrapped over several lines, and a
+name may contain `'`).
+`axioms_shards.py` removes the markers; what remains is the aggregate `axioms.txt`. -/
 elab "#print_library_axioms" : command => do
   let env ← getEnv
   for name in libraryTheorems env do

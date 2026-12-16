@@ -67,7 +67,7 @@ trap 'rm -f "$out"' EXIT
 flag=()
 if [ "$update" = yes ]; then flag=(--update); fi
 count=$(cd "$root" && python3 -I "$here/axioms_shards.py" run --output "$out" \
-  --shards tests/library/axioms --aggregate tests/library/axioms.txt "${flag[@]}")
+  --shards tests/library/axioms --aggregate tests/library/axioms.txt ${flag[@]+"${flag[@]}"})
 # Native evaluation (native_decide, bv_decide: Lean.ofReduceBool) is never allowed in
 # evident, the library of the namespace Evident: its theorems are checked by the kernel alone.
 # native.txt may name theorems of evidentc only.
