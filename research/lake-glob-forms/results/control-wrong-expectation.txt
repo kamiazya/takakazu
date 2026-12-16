@@ -1,0 +1,2 @@
+MISMATCH 04-sub: exit 0 (expected 0); built: L/A L/B/C L/Orphan (expected L L/A L/B/C L/Orphan)
+EXIT 1

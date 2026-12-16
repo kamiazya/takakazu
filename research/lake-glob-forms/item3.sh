@@ -36,6 +36,7 @@ echo "boundary.py modules: exit $?" > "$out/summary.txt"
 
 (cd "$root" && lake build -v) > "$out/lake-build.log" 2>&1
 echo "lake build: exit $?" >> "$out/summary.txt"
+sed -i -e "s|$root|<root>|g" -e "s|$(cd "$root" && lean --print-prefix)|<toolchain>|g" "$out/lake-build.log"
 (cd "$root/.lake/build/lib/lean" && find . -name '*.olean' | sed 's|^\./||' | LC_ALL=C sort) > "$out/oleans.txt"
 
 python3 -I "$repo/tests/library/boundary.py" built "$root" > "$out/built.out" 2> "$out/built.err.all"

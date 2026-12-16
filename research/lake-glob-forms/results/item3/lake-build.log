@@ -1,0 +1,21 @@
+info: fake: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+✔ [0/12] Ran job computation
+✔ [1/12] Ran fake:extraDep
+ℹ [2/12] Built Evidentc.A (230ms)
+trace: .> LEAN_PATH=<root>/.lake/build/lib/lean <toolchain>/bin/lean <root>/Evidentc/A.lean -o <root>/.lake/build/lib/lean/Evidentc/A.olean -i <root>/.lake/build/lib/lean/Evidentc/A.ilean -c <root>/.lake/build/ir/Evidentc/A.c --setup <root>/.lake/build/ir/Evidentc/A.setup.json --json
+✔ [3/12] Ran Evidentc.A:irArts
+ℹ [4/12] Built Evidentc.«1X» (249ms)
+trace: .> LEAN_PATH=<root>/.lake/build/lib/lean <toolchain>/bin/lean <root>/Evidentc/1X.lean -o <root>/.lake/build/lib/lean/Evidentc/1X.olean -i <root>/.lake/build/lib/lean/Evidentc/1X.ilean -c <root>/.lake/build/ir/Evidentc/1X.c --setup <root>/.lake/build/ir/Evidentc/1X.setup.json --json
+✔ [5/12] Ran Evidentc.«1X»:irArts
+ℹ [6/12] Built Evidentc.«Foo.Bar» (215ms)
+trace: .> LEAN_PATH=<root>/.lake/build/lib/lean <toolchain>/bin/lean <root>/Evidentc/Foo.Bar.lean -o <root>/.lake/build/lib/lean/Evidentc/Foo.Bar.olean -i <root>/.lake/build/lib/lean/Evidentc/Foo.Bar.ilean -c <root>/.lake/build/ir/Evidentc/Foo.Bar.c --setup <root>/.lake/build/ir/Evidentc/Foo.Bar.setup.json --json
+✔ [7/12] Ran Evidentc.«Foo.Bar»:irArts
+ℹ [8/12] Built Evidentc (219ms)
+trace: .> LEAN_PATH=<root>/.lake/build/lib/lean <toolchain>/bin/lean <root>/Evidentc.lean -o <root>/.lake/build/lib/lean/Evidentc.olean -i <root>/.lake/build/lib/lean/Evidentc.ilean -c <root>/.lake/build/ir/Evidentc.c --setup <root>/.lake/build/ir/Evidentc.setup.json --json
+✔ [9/12] Ran Evidentc:irArts
+ℹ [10/12] Built Evidentc.«my-dir».X (233ms)
+trace: .> LEAN_PATH=<root>/.lake/build/lib/lean <toolchain>/bin/lean <root>/Evidentc/my-dir/X.lean -o <root>/.lake/build/lib/lean/Evidentc/my-dir/X.olean -i <root>/.lake/build/lib/lean/Evidentc/my-dir/X.ilean -c <root>/.lake/build/ir/Evidentc/my-dir/X.c --setup <root>/.lake/build/ir/Evidentc/my-dir/X.setup.json --json
+✔ [11/12] Ran Evidentc.«my-dir».X:irArts
+✔ [12/12] Ran fake/Evidentc:default
+Build completed successfully (12 jobs).

@@ -1,0 +1,15 @@
+# variant	lake-exit	seconds	oleans
+01-absent	0	0.7	L L/A L/B/C
+02-empty	0	0.2	
+03-root	0	0.8	L L/A L/B/C
+04-sub	0	0.5	L/A L/B/C L/Orphan
+05-root-and-sub	0	0.8	L L/A L/B/C L/Orphan
+06-star	0	0.7	L L/A L/B/C L/Orphan
+07-roots-and-glob	0	0.3	L/Orphan
+08-roots-only	0	0.4	L/A L/Orphan
+09-string-singleton	0	0.5	L/A L/B/C L/Orphan
+10-trailing-junk	0	0.6	L/A L/B/C L/Orphan
+11-invalid	1	0.1	
+12-dotted-file	0	0.6	L/A L/B/C L/Foo.Bar L/Orphan
+13-dash-dir	0	0.6	L/A L/B/C L/Orphan L/my-dir/X
+14-digit-file	0	0.6	L/1X L/A L/B/C L/Orphan

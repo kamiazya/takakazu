@@ -1,0 +1,8 @@
+different: results/03-root.oleans results/04-sub.oleans
+1d0
+< L
+3a3
+> L/Orphan
+EXIT 1
+same: results/04-sub.oleans results/rerun/04-sub.oleans
+EXIT 0

@@ -25,6 +25,7 @@ if [ ${#variants[@]} -eq 0 ]; then
   variants=($(cd "$here/variants" && ls *.toml | sed 's/\.toml$//'))
 fi
 mkdir -p "$out"
+prefix=$(cd "$here" && lean --print-prefix)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 summary="$out/summary.tsv"
@@ -41,6 +42,7 @@ for v in "${variants[@]}"; do
   (cd "$pkg" && lake build -v) > "$out/$v.log" 2>&1
   code=$?
   secs=$(echo "$(date +%s.%N) - $start" | bc)
+  sed -i -e "s|$pkg|<pkg>|g" -e "s|$prefix|<toolchain>|g" "$out/$v.log"
   lib="$pkg/.lake/build/lib/lean"
   if [ -d "$lib" ]; then
     (cd "$lib" && find . -name '*.olean' | sed 's|^\./||; s|\.olean$||' | LC_ALL=C sort) > "$out/$v.oleans"

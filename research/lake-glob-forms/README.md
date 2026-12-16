@@ -117,3 +117,102 @@ export PATH=$HOME/.elan/bin:$PATH MALLOC_ARENA_MAX=2 LEAN_NUM_THREADS=3
 research/lake-glob-forms/run.sh                 # item 2 and the Lake half of item 3
 research/lake-glob-forms/item3.sh               # boundary.py against Lake and Lean
 ```
+
+## Results (measured after the pre-registration commit)
+
+### Environment
+
+- Lean 4.36.0, commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` (Release, x86_64 Linux);
+  `lake --version` prints `Lake version 5.0.0-src+611c117 (Lean version 4.36.0)`. The
+  toolchain is installed through elan as `leanprover--lean4---v4.36.0`, a linked install.
+  sha256: `bin/lean` `db7f559d…e20c00`, `bin/lake` `42678ccb…1a52d2`,
+  `Lake/Config/Glob.lean` `2b6e32b0…a6e7d`, `Lean/Util/Path.lean` `d882f4f9…d0d95`,
+  `Lake/Load/Toml.lean` `55591d25…1fe21e`.
+- Python 3.13, Linux x86_64. `boundary.py` at repository commit `07e05fe`, unmodified.
+
+### Item 2: every form matched its prediction (tested)
+
+`run.sh` printed `MATCH` for all 14 variants and exited 0 (`results/summary.tsv`, one log and
+one `.oleans` file per variant).
+
+| variant | built (.olean paths) | exit |
+|---|---|---|
+| 01-absent | L, L/A, L/B/C | 0 |
+| 02-empty `[]` | none (`lake build` succeeds with 1 job) | 0 |
+| 03-root `["L"]` | L, L/A, L/B/C | 0 |
+| 04-sub `["L.+"]` | L/A, L/B/C, L/Orphan | 0 |
+| 05-root-and-sub | L, L/A, L/B/C, L/Orphan | 0 |
+| 06-star `["L.*"]` | L, L/A, L/B/C, L/Orphan | 0 |
+| 07-roots-and-glob | L/Orphan | 0 |
+| 08-roots-only | L/A, L/Orphan | 0 |
+| 09-string-singleton `"L.+"` | L/A, L/B/C, L/Orphan | 0 |
+| 10-trailing-junk `["L.+x"]` | L/A, L/B/C, L/Orphan | 0 |
+| 11-invalid `["L.?"]` | none; `error: lakefile.toml:6:9: expected glob` | 1 |
+
+What this shows, for this toolchain and this package only:
+
+- `globs = []` builds nothing and still succeeds: a library with empty globs is silently
+  empty. An explicit `globs` replaces the default from `roots` (07).
+- `L.+` does not build `L`; only `["L", "L.+"]` or `L.*` build the root and the orphan.
+- Lake accepts `"L.+x"` as `L.+` without a diagnostic, and a bare string for `globs`.
+  `boundary.py` accepts only the exact strings `L`, `L.+`, `L.*` in a list, so it is stricter
+  than Lake on both (read from its source; not exercised here).
+
+### Item 3: the names disagree (tested)
+
+Lake (variants 12–14) builds each odd file and names it with Lean's escaping, as predicted:
+`Built L.«Foo.Bar»`, `Built L.«my-dir».X`, `Built L.«1X»`, with `.olean` files at
+`L/Foo.Bar`, `L/my-dir/X`, `L/1X`.
+
+`item3.sh` (`results/item3/`): `boundary.py modules` exits 0 with no diagnostic and prints
+`Evidentc.1X`, `Evidentc.Foo.Bar`, `Evidentc.my-dir.X`. With those names:
+
+| file | Lake's module | `boundary.py` name | `import <name>` (as check.sh writes it) | `built` |
+|---|---|---|---|---|
+| `Evidentc/Foo.Bar.lean` | `Evidentc.«Foo.Bar»` | `Evidentc.Foo.Bar` | fails: object file `Evidentc/Foo/Bar.olean` does not exist | reports it missing (looks for `Evidentc/Foo/Bar.olean`; Lake wrote `Evidentc/Foo.Bar.olean`) |
+| `Evidentc/my-dir/X.lean` | `Evidentc.«my-dir».X` | `Evidentc.my-dir.X` | fails: read as `Evidentc.my`, whose object file does not exist | passes (same path) |
+| `Evidentc/1X.lean` | `Evidentc.«1X»` | `Evidentc.1X` | fails: `unexpected token; expected identifier` | passes (same path) |
+
+The escaped imports `Evidentc.«Foo.Bar»`, `Evidentc.«my-dir».X`, `Evidentc.«1X»` succeed,
+and `import Evidentc`, `import Evidentc.A` succeed (positive controls). The probes of `Evident`
+and `EvidentStd` fail because this scratch tree does not build `std`; they are not part of
+the finding.
+
+So the mismatch is real for all three names: the dotted file is caught first by step 2a
+(`built`) with a misleading "no .olean" message, and the other two pass step 2a and fail only
+at step 3 (the axiom listing's imports), as the issue describes. A direct diagnostic in
+`boundary.py` would need to reject a path component that is not a Lean identifier (or a file
+stem containing `.`), or else print the escaped name.
+
+### Negative controls (observed)
+
+1. `run.sh compare` of 03 and 04: `different` (`L` only in 03, `L/Orphan` only in 04), exit 1.
+   A second clean build of 04 compared with the first: `same`, exit 0
+   (`results/control-compare.txt`, `results/rerun/`).
+2. `run.sh expected-control.tsv … 04-sub`: `MISMATCH 04-sub … (expected L L/A L/B/C L/Orphan)`,
+   exit 1 (`results/control-wrong-expectation.txt`).
+
+### Timing (reference only)
+
+The whole `run.sh` (14 clean builds of a 4–5 module package) takes about 11 s; the first
+build about 4 s (cold caches), later ones under 1 s each (`results/summary.tsv`). These are
+not timings of the repository's library suite (item 4).
+
+### Classification
+
+- **Tested** (this toolchain, this package, Linux): the build sets of the 11 forms above and
+  the Lake names of the three odd files; the `boundary.py` / Lake mismatch of item 3.
+- **Assumed**: that the same holds for the repository's `Evidentc` library, whose layout is
+  the same shape but larger; that the toolchain's linked install is the official release
+  (only its version and commit string were checked).
+- **Unknown**: behaviour on other platforms (directory-listing order, case-insensitive file
+  systems) and on other toolchains. This record is not a regression test: an upgrade changes
+  nothing here unless someone reruns `run.sh`.
+
+### Limitations
+
+- A tiny package: one library, no dependencies, no `module` system keywords, no imports from
+  other packages, no Windows or macOS.
+- `lake build` of the default target only; `lake build L.A` style targets and other facets
+  were not tried.
+- Only `.olean` files and `lake build -v` lines were read, not `.ilean` or `.c` artefacts.
