@@ -1,0 +1,15 @@
+'Evidentc.Backend.Adapter.emit_eq_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Adapter.emit_error' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Adapter.emit_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Adapter.emit_of_illegal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Adapter.emit_of_legal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Adapter.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.emit_of_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.legalFor_of_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.rustAdapter_emit_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.rustBackend_consistent' depends on axioms: [propext]
+'Evidentc.Backend.rust_opDiagnostics' does not depend on any axioms
+'Evidentc.Backend.wgslAdapter_emit_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.wgslAdapter_noConstArith' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.wgslBackend_consistent' depends on axioms: [propext]
+'Evidentc.Backend.wgsl_opDiagnostics' does not depend on any axioms
