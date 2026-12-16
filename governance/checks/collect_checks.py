@@ -845,6 +845,19 @@ name = "Alpha"
         fail(f"positive control: globs of the library's own modules: problems {problems}, "
              f"complete {pkg['complete']}")
     print("accepted: globs of the library's own modules")
+    # A module the globs select is built though the root does not import it, so its imports
+    # are read too; without the globs Lake does not build it, and it is not read.
+    loose = {"experiments/beta/Beta/Loose.lean": "import Alpha.Core\n"}
+    deps_control("an import of a module only the globs select",
+                 {**loose, "experiments/beta/lakefile.toml":
+                  FILES["experiments/beta/lakefile.toml"] + 'globs = ["Beta", "Beta.+"]\n'},
+                 "Beta.Loose: imports Alpha.Core", package="beta/package")
+    r = build(tmp, loose)
+    _, out, problems = collect("deps", str(r))
+    if problems:
+        fail(f"positive control: a module no root imports and no glob selects is read: "
+             f"{problems}")
+    print("accepted: a module no root imports and no glob selects is not read")
     deps_control("unknown lean_lib key",
                  {"experiments/alpha/lakefile.toml": FILES["experiments/alpha/lakefile.toml"]
                   + 'moreLeanArgs = ["-DmaxHeartbeats=0"]\n'},

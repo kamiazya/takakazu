@@ -117,7 +117,8 @@ boundaries):
               repository, is a problem, and the packages involved are incomplete, module
               units included. Two manifest entries with one name make the manifest stale.
   imports     The header of every Lean module reachable from a library or executable root
-              of the package: `prelude` and `import` lines, after comments. An import whose
+              of the package, or from a module a library's globs select (every file under
+              the library's directory, for `L.+` or `L.*`): `prelude` and `import` lines, after comments. An import whose
               first component is not a module of the package, of a path package it
               requires, of a known git package (GIT_ROOTS) it requires, or of the toolchain,
               is a problem.
@@ -551,11 +552,27 @@ class Repo:
         for pkg in self.packages.values():
             pkg["imports"] = {}  # target node -> first importing module
             roots = [lib["name"] for lib in pkg["libs"]] + \
-                    [exe.get("root", exe["name"]) for exe in pkg["exes"]]
+                    [exe.get("root", exe["name"]) for exe in pkg["exes"]] + \
+                    self.glob_modules(pkg)
             self.walk(pkg, roots, pkg["imports"])
             for to, module in sorted(pkg["imports"].items()):
                 self.edges.append({"from": pkg["node"], "to": to, "kind": "lean-import",
                                    "detail": module})
+
+    def glob_modules(self, pkg):
+        """The modules a library's globs `L.+` or `L.*` select: every tracked file under the
+        library's directory, which Lake builds whether or not the root imports it."""
+        prefix = f"{pkg['dir']}/" if pkg["dir"] else ""
+        found = []
+        for lib in pkg["libs"]:
+            name = lib["name"]
+            if not {name + ".+", name + ".*"} & set(lib.get("globs", [])):
+                continue
+            under = prefix + name.replace(".", "/") + "/"
+            found += sorted(f[len(prefix):-len(".lean")].replace("/", ".")
+                            for f in self.tracked
+                            if f.startswith(under) and f.endswith(".lean"))
+        return found
 
     def own_tops(self, pkg):
         return {lib["name"] for lib in pkg["libs"]} | \
