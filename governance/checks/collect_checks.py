@@ -930,6 +930,23 @@ name = "Alpha"
         fail(f"a well-formed archived unit: exit {code}: {err.strip()}")
     else:
         print("read: a well-formed archived unit")
+    # An archived unit whose destination has a closure criterion is assessed without a
+    # closure: it has no package here, and the criterion stays unknown rather than met.
+    core_archived = build(tmp, unit_files([moved_unit(destinations=("evidentc-core",),
+                                                      commit="5" * 40,
+                                                      path="experiments/gone")]))
+    try:
+        req, _ = request(core_archived, Path(tmp) / "no-evidence", "gone/package",
+                         "evidentc-core")
+    except RuntimeError as e:
+        fail(f"an archived unit of evidentc-core: {e}")
+    else:
+        result = run_assess(req)
+        if "core.dependency-closure" in claims(req) or result["outcome"] == "eligible":
+            fail("an archived unit of evidentc-core: its closure must stay unknown, "
+                 f"outcome {result['outcome']}, evidence {sorted(claims(req))}")
+        else:
+            print("caught: an archived unit of evidentc-core keeps its closure unknown")
 
     # A unit's owner: the forms of the policy are read, and each other owner stops the
     # collector, for that reason.
