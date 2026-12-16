@@ -1,0 +1,859 @@
+import Evidentc.Ir.Indexed
+import Evidentc.Transform.Program
+
+/-!
+# Removing variables whose values nothing observes (candidate)
+
+**Candidate, research only, no guarantee.** This module is not imported by `Evidentc.lean` nor by
+any entry module, and no generator, pipeline, capability table or backend target uses it. Its
+pre-registration and findings are in `Evidentc/Ir/Prune/RESEARCH.md`.
+
+A **dead set** `D` of a `u32` program (`Program`, `ArrayProgram`) is a list of names such that no
+statement that is kept (a declaration or an assignment of a name outside `D`) and no result reads
+a name of `D`, and no parameter and no loop counter is in `D` (`pruneOk`, `Program.pruneOk`).
+`pruneStmts D` removes every declaration and every assignment of a name of `D`, at every depth,
+and every loop whose body becomes empty. The unit of removal is the variable, not the
+declaration: removing `decl x e` alone would leave the assignments to `x` without a binding, which
+the IR gives no value.
+
+* **Refinement, on every program** (`Program.pruneWith_eval_of_some`,
+  `ArrayProgram.pruneWith_eval_of_some`): where the original program has a value, the pruned
+  one has the same value. The proof is a simulation in which the pruned program runs on the
+  original environment with every binding of a name of `D` removed (`Env.without`).
+* **Exactness, on every program that passes the scope check** (`Program.Scoped`, which
+  `Program.checked` contains: `Program.scoped_of_checked`): `Program.pruneWith_eval`,
+  `ArrayProgram.pruneWith_eval`. The scope check makes the original program total on every list
+  of arguments of the right length (`Program.eval_isSome_of_scoped`), so the refinement is an
+  equality.
+* Without the scope check it is not an equality: `unscopedProgram` has no value and its pruned
+  form has one (`unscoped_refined` in `Evidentc.Ir.Prune.Chain`, by `decide`).
+
+`deadNames` computes a dead set: the declared names that are neither parameters, nor loop
+counters, nor read by a result, shrunk until no kept statement reads one; the result is used only
+when `pruneOk` accepts it (otherwise nothing is removed), so the proofs do not depend on how it
+was computed. `Program.prune` and `ArrayProgram.prune` use it.
+
+The passes `pruneChecked` and `arrayPruneChecked` (`Evidentc.Transform.Checked`) refuse a
+program that fails the scope check and are exact; composed with the checked lowerings they give
+`prunedRust_eval`, `prunedWgsl_eval`, `arrayPrunedRust_eval`, `arrayPrunedWgsl_eval`: what the
+chain accepts returns, on every list of arguments, what the original program returns.
+
+What this does **not** give: removing a variable can leave a declaration of a *kept* variable
+whose value is overwritten before any read (`partialProgram` in `Evidentc.Ir.Prune.Chain`), so
+the pruned form of a checked program need not be checked (`partial_not_checked`), and the chain
+then refuses it. The
+observations are those of `Program.eval`: there is no trap in the IR (division by zero and long
+shifts have values), and a failure of the IR (`none`) is not an observation that the pass keeps.
+The pass therefore removes a dead `a / 0`, which panics in Rust in every build profile, without
+any evidence that it cannot fail, and the chain then lowers a program whose original the checked
+lowering refuses (`trapping_rust_ok` in `Evidentc.Ir.Prune.Chain`, a negative result).
+
+This module depends on Lean core and evident.
+-/
+
+namespace Evidentc.Ir
+
+/-! ## The pass -/
+
+mutual
+/-- What remains of a statement once the variables of `D` are removed. -/
+def Stmt.pruned (D : List String) : Stmt → List Stmt
+  | .decl m e => if D.contains m then [] else [.decl m e]
+  | .assign m e => if D.contains m then [] else [.assign m e]
+  | .loop i c body =>
+    match pruneStmts D body with
+    | [] => []
+    | b :: bs => [.loop i c (b :: bs)]
+
+/-- What remains of a block once the variables of `D` are removed. -/
+def pruneStmts (D : List String) : List Stmt → List Stmt
+  | [] => []
+  | s :: ss => s.pruned D ++ pruneStmts D ss
+end
+
+mutual
+/-- No kept declaration or assignment reads a name of `D`, and no loop counter is in `D`. -/
+def Stmt.pruneOk (D : List String) : Stmt → Bool
+  | .decl m e | .assign m e => D.contains m || D.all (fun n => !e.reads n)
+  | .loop i _ body => !D.contains i && pruneOk D body
+
+/-- `Stmt.pruneOk` of every statement. -/
+def pruneOk (D : List String) : List Stmt → Bool
+  | [] => true
+  | s :: ss => s.pruneOk D && pruneOk D ss
+end
+
+mutual
+/-- The number of statements, loop bodies included. -/
+def Stmt.size : Stmt → Nat
+  | .decl .. | .assign .. => 1
+  | .loop _ _ body => 1 + stmtsSize body
+
+/-- The number of statements of a block, loop bodies included. -/
+def stmtsSize : List Stmt → Nat
+  | [] => 0
+  | s :: ss => s.size + stmtsSize ss
+end
+
+mutual
+/-- The counters of the loops of a statement, at every depth. -/
+def Stmt.counters : Stmt → List String
+  | .decl .. | .assign .. => []
+  | .loop i _ body => i :: counters body
+
+/-- The counters of the loops of a block, at every depth. -/
+def counters : List Stmt → List String
+  | [] => []
+  | s :: ss => s.counters ++ counters ss
+end
+
+mutual
+/-- A kept statement (one that declares or assigns a name outside `D`) reads `n`. -/
+def Stmt.keptReads (D : List String) (n : String) : Stmt → Bool
+  | .decl m e | .assign m e => !D.contains m && e.reads n
+  | .loop _ _ body => keptReads D n body
+
+/-- `Stmt.keptReads` of some statement. -/
+def keptReads (D : List String) (n : String) : List Stmt → Bool
+  | [] => false
+  | s :: ss => s.keptReads D n || keptReads D n ss
+end
+
+/-- Remove from `D` every name that a kept statement reads, at most `fuel` times, stopping when
+nothing changes. -/
+def shrinkDead (ss : List Stmt) : Nat → List String → List String
+  | 0, D => D
+  | k + 1, D =>
+    let D' := D.filter (fun n => !keptReads D n ss)
+    if D'.length = D.length then D else shrinkDead ss k D'
+
+/-- A dead set of a block: the declared names that are not in `keep`, not loop counters and not
+read by the observations (`obs`), shrunk by `shrinkDead`; `[]` if `pruneOk` does not accept
+it. -/
+def deadNames (keep : List String) (obs : String → Bool) (ss : List Stmt) : List String :=
+  let D0 := ((declNames ss).filter fun n =>
+    !keep.contains n && !(counters ss).contains n && !obs n).eraseDups
+  let D := shrinkDead ss (D0.length + 1) D0
+  if pruneOk D ss && D.all (fun n => !keep.contains n && !obs n) then D else []
+
+/-! ### Programs -/
+
+/-- `D` is a dead set of the program. -/
+def Program.pruneOk (D : List String) (p : Program) : Bool :=
+  p.params.all (fun n => !D.contains n) && Ir.pruneOk D p.body && D.all (fun n => !p.result.reads n)
+
+def Program.pruneWith (D : List String) (p : Program) : Program :=
+  { p with body := pruneStmts D p.body }
+
+def Program.dead (p : Program) : List String := deadNames p.params p.result.reads p.body
+
+/-- The program without its dead variables (`deadNames`). -/
+def Program.prune (p : Program) : Program := p.pruneWith p.dead
+
+/-- `D` is a dead set of the program. -/
+def ArrayProgram.pruneOk (D : List String) (p : ArrayProgram) : Bool :=
+  p.params.all (fun n => !D.contains n) && Ir.pruneOk D p.body &&
+    D.all (fun n => p.results.all (fun r => !r.reads n))
+
+def ArrayProgram.pruneWith (D : List String) (p : ArrayProgram) : ArrayProgram :=
+  { p with body := pruneStmts D p.body }
+
+def ArrayProgram.dead (p : ArrayProgram) : List String :=
+  deadNames p.params (fun n => p.results.any (·.reads n)) p.body
+
+/-- The program without its dead variables (`deadNames`). -/
+def ArrayProgram.prune (p : ArrayProgram) : ArrayProgram := p.pruneWith p.dead
+
+/-- The scope check of `Program.checked`, on its own. -/
+def Program.Scoped (p : Program) : Prop :=
+  Ir.inScope p.params [] (fun vs => p.result.within vs) p.body = true
+
+/-- The scope check of `ArrayProgram.checked`, on its own. -/
+def ArrayProgram.Scoped (p : ArrayProgram) : Prop :=
+  Ir.inScope p.params [] (fun vs => p.results.all (·.within vs)) p.body = true
+
+instance (p : Program) : Decidable p.Scoped := inferInstanceAs (Decidable (_ = true))
+instance (p : ArrayProgram) : Decidable p.Scoped := inferInstanceAs (Decidable (_ = true))
+
+theorem Program.scoped_of_checked {p : Program} (h : p.checked = true) : p.Scoped := by
+  rw [Program.checked_eq] at h
+  simp only [Bool.and_eq_true] at h
+  exact h.2
+
+theorem ArrayProgram.scoped_of_checked {p : ArrayProgram} (h : p.checked = true) : p.Scoped := by
+  rw [ArrayProgram.checked_eq] at h
+  simp only [Bool.and_eq_true] at h
+  exact h.2
+
+/-! ## Environments without the bindings of `D` -/
+
+/-- The environment without the bindings of the names of `D`. -/
+def Env.without (D : List String) (E : Env) : Env := E.filter (fun b => !D.contains b.1)
+
+theorem Env.without_cons_mem {D : List String} {m : String} (hm : D.contains m = true) (mu : Bool)
+    (v : BitVec 32) (E : Env) : Env.without D ((m, mu, v) :: E) = Env.without D E := by
+  have h : m ∈ D := by simpa using hm
+  simp [Env.without, h]
+
+theorem Env.without_cons_not {D : List String} {m : String} (hm : D.contains m = false) (mu : Bool)
+    (v : BitVec 32) (E : Env) : Env.without D ((m, mu, v) :: E) = (m, mu, v) :: Env.without D E := by
+  have h : m ∉ D := by simpa using hm
+  simp [Env.without, h]
+
+theorem Env.lookup_without {D : List String} {n : String} (hn : D.contains n = false) :
+    ∀ E : Env, (Env.without D E).lookup n = E.lookup n
+  | [] => rfl
+  | (m, mu, v) :: E => by
+    cases hm : D.contains m with
+    | true =>
+      rw [Env.without_cons_mem hm, Env.lookup_without hn E, Env.lookup]
+      have : m ≠ n := fun h => by subst h; rw [hm] at hn; cases hn
+      simp only [this, ↓reduceIte]
+    | false =>
+      rw [Env.without_cons_not hm, Env.lookup, Env.lookup, Env.lookup_without hn E]
+
+theorem Env.set_without_not {D : List String} {n : String} (hn : D.contains n = false)
+    (w : BitVec 32) : ∀ E : Env, Env.without D (E.set n w) = (Env.without D E).set n w
+  | [] => rfl
+  | (m, mu, v) :: E => by
+    cases hm : D.contains m with
+    | true =>
+      have : m ≠ n := fun h => by subst h; rw [hm] at hn; cases hn
+      rw [Env.set]; simp only [this, ↓reduceIte]; rw [Env.without_cons_mem hm, Env.without_cons_mem hm,
+        Env.set_without_not hn w E]
+    | false =>
+      rw [Env.without_cons_not hm, Env.set, Env.set]
+      split
+      · rw [Env.without_cons_not hm]
+      · rw [Env.without_cons_not hm, Env.set_without_not hn w E]
+
+theorem Env.set_without_mem {D : List String} {n : String} (hn : D.contains n = true)
+    (w : BitVec 32) : ∀ E : Env, Env.without D (E.set n w) = Env.without D E
+  | [] => rfl
+  | (m, mu, v) :: E => by
+    rw [Env.set]
+    split
+    · next h => subst h; rw [Env.without_cons_mem hn, Env.without_cons_mem hn]
+    · next h =>
+      cases hm : D.contains m with
+      | true => rw [Env.without_cons_mem hm, Env.without_cons_mem hm, Env.set_without_mem hn w E]
+      | false => rw [Env.without_cons_not hm, Env.without_cons_not hm, Env.set_without_mem hn w E]
+
+/-- Two environments with the same names keep the same number of bindings. -/
+theorem Env.Same.length_without (D : List String) :
+    ∀ {a b : Env}, Env.Same a b → (Env.without D a).length = (Env.without D b).length
+  | [], [], _ => rfl
+  | (m, mu, v) :: a, (m', mu', v') :: b, ⟨h1, _, _, h⟩ => by
+    subst h1
+    cases hm : D.contains m with
+    | true => rw [Env.without_cons_mem hm, Env.without_cons_mem hm, Env.Same.length_without D h]
+    | false =>
+      rw [Env.without_cons_not hm, Env.without_cons_not hm, List.length_cons, List.length_cons,
+        Env.Same.length_without D h]
+  | [], (_, _, _) :: _, h | (_, _, _) :: _, [], h => absurd h id
+
+theorem Env.without_append (D : List String) (a b : Env) :
+    Env.without D (a ++ b) = Env.without D a ++ Env.without D b := List.filter_append ..
+
+/-- Dropping the scope of a loop body commutes with removing the bindings of `D`. -/
+theorem Env.dropScope_without {D : List String} {r e : Env} {b : String × Bool × BitVec 32}
+    (h : Env.Ext r (b :: e)) :
+    Evidentc.dropScope (Env.without D e) (Env.without D r) =
+      Env.without D (Evidentc.dropScope e r) := by
+  obtain ⟨d, r', rfl, hs⟩ := h
+  obtain ⟨m, mu, v⟩ := b
+  match r', hs with
+  | (m', mu', v') :: r'', ⟨_, _, _, hs'⟩ =>
+    have hl := Env.Same.length hs'
+    have hd : d ++ (m', mu', v') :: r'' = (d ++ [(m', mu', v')]) ++ r'' := by simp
+    rw [hd, Evidentc.dropScope_append e r'' _ hl, Env.without_append,
+      Evidentc.dropScope_append _ _ _ (Env.Same.length_without D hs')]
+
+/-! ## Expressions -/
+
+theorem Expr.eval_congr {E E' : Env} :
+    ∀ e : Expr, (∀ n, e.reads n = true → E'.lookup n = E.lookup n) → e.eval E' = e.eval E
+  | .var n, h => by simp only [Expr.eval, h n (by simp [Expr.reads])]
+  | .lit _, _ => rfl
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .sub a b, h | .mul a b, h | .rem a b, h
+  | .div a b, h | .shlBy a b, h | .shrBy a b, h => by
+    simp only [Expr.eval,
+      Expr.eval_congr a (fun n hn => h n (by simp [Expr.reads, hn])),
+      Expr.eval_congr b (fun n hn => h n (by simp [Expr.reads, hn]))]
+  | .not a, h | .shl a _, h | .shr a _, h | .rotl a _, h => by
+    simp only [Expr.eval, Expr.eval_congr a (fun n hn => h n (by simp [Expr.reads, hn]))]
+  | .select _ a b c d, h => by
+    simp only [Expr.eval,
+      Expr.eval_congr a (fun n hn => h n (by simp [Expr.reads, hn])),
+      Expr.eval_congr b (fun n hn => h n (by simp [Expr.reads, hn])),
+      Expr.eval_congr c (fun n hn => h n (by simp [Expr.reads, hn])),
+      Expr.eval_congr d (fun n hn => h n (by simp [Expr.reads, hn]))]
+
+/-- An expression that reads no name of `D` has the same value without the bindings of `D`. -/
+theorem Expr.eval_without {D : List String} {e : Expr} (h : D.all (fun n => !e.reads n) = true)
+    (E : Env) : e.eval (Env.without D E) = e.eval E := by
+  refine Expr.eval_congr e fun n hn => Env.lookup_without ?_ E
+  cases hc : D.contains n with
+  | false => rfl
+  | true =>
+    have := (List.all_eq_true.1 h) n (by simpa using hc)
+    simp [hn] at this
+
+/-- An expression whose names are all bound has a value: the IR has no trap. -/
+theorem Expr.eval_isSome {vars : List String} {E : Env}
+    (hv : ∀ v ∈ vars, (E.lookup v).isSome = true) :
+    ∀ e : Expr, e.within vars = true → ∃ w, e.eval E = some w
+  | .var n, h => by
+    simp only [Expr.within] at h
+    obtain ⟨⟨mu, w⟩, hw⟩ := Option.isSome_iff_exists.1 (hv n (by simpa using h))
+    exact ⟨w, by simp [Expr.eval, hw]⟩
+  | .lit v, _ => ⟨v, rfl⟩
+  | .xor a b, h | .and a b, h | .or a b, h | .add a b, h | .sub a b, h | .mul a b, h | .rem a b, h
+  | .div a b, h | .shlBy a b, h | .shrBy a b, h => by
+    simp only [Expr.within, Bool.and_eq_true] at h
+    obtain ⟨x, hx⟩ := Expr.eval_isSome hv a h.1
+    obtain ⟨y, hy⟩ := Expr.eval_isSome hv b h.2
+    simp [Expr.eval, hx, hy]
+  | .not a, h | .shl a _, h | .shr a _, h | .rotl a _, h => by
+    simp only [Expr.within] at h
+    obtain ⟨x, hx⟩ := Expr.eval_isSome hv a h
+    simp [Expr.eval, hx]
+  | .select _ a b c d, h => by
+    simp only [Expr.within, Bool.and_eq_true] at h
+    obtain ⟨x, hx⟩ := Expr.eval_isSome hv a h.1.1.1
+    obtain ⟨y, hy⟩ := Expr.eval_isSome hv b h.1.1.2
+    obtain ⟨z, hz⟩ := Expr.eval_isSome hv c h.1.2
+    obtain ⟨u, hu⟩ := Expr.eval_isSome hv d h.2
+    simp [Expr.eval, hx, hy, hz, hu]
+
+/-! ## Refinement: where the original runs, the pruned block runs alike -/
+
+/-- A loop whose steps are simulated by the steps of another, through `f`. -/
+theorem forRange_sim {α : Type} (step step' : Nat → α → Option α) (f : α → α)
+    (h : ∀ k a b, step k a = some b → step' k (f a) = some (f b)) :
+    ∀ (n : Nat) (a b : α), forRange step n a = some b → forRange step' n (f a) = some (f b)
+  | 0, a, b, hb => by
+    simp only [forRange_zero, Option.some.injEq] at hb ⊢
+    rw [hb]
+  | n + 1, a, b, hb => by
+    rw [forRange_succ] at hb ⊢
+    cases hm : forRange step n a with
+    | none => rw [hm] at hb; cases hb
+    | some c =>
+      rw [hm, Option.bind_some] at hb
+      rw [forRange_sim step step' f h n a c hm, Option.bind_some]
+      exact h n c b hb
+
+/-- A loop with an empty body changes nothing. -/
+theorem forRange_loopIter_nil (i : String) : ∀ (n : Nat) (a : Env),
+    forRange (loopIter i []) n a = some a
+  | 0, _ => rfl
+  | n + 1, a => by
+    rw [forRange_succ, forRange_loopIter_nil i n a, Option.bind_some]
+    simp only [loopIter, execStmts, Option.map_some]
+    rw [show (i, false, BitVec.ofNat 32 n) :: a = [(i, false, BitVec.ofNat 32 n)] ++ a from rfl,
+      Evidentc.dropScope_append a a _ rfl]
+
+mutual
+theorem Stmt.pruned_exec {D : List String} : ∀ (s : Stmt) (E F : Env), s.pruneOk D = true →
+    s.exec E = some F → execStmts (Env.without D E) (s.pruned D) = some (Env.without D F)
+  | .decl m e, E, F, hok, h => by
+    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨v, hv, rfl⟩ := h
+    simp only [Stmt.pruned]
+    cases hm : D.contains m with
+    | true => simp [execStmts, Env.without_cons_mem hm]
+    | false =>
+      simp only [Stmt.pruneOk, hm, Bool.false_or] at hok
+      simp [execStmts, Stmt.exec, Expr.eval_without hok, hv, Env.without_cons_not hm]
+  | .assign m e, E, F, hok, h => by
+    simp only [Stmt.exec, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨⟨mu, old⟩, hl, h⟩ := h
+    cases mu with
+    | false => simp at h
+    | true =>
+      simp only [↓reduceIte, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+      obtain ⟨w, hw, rfl⟩ := h
+      simp only [Stmt.pruned]
+      cases hm : D.contains m with
+      | true => simp [execStmts, Env.set_without_mem hm]
+      | false =>
+        simp only [Stmt.pruneOk, hm, Bool.false_or] at hok
+        simp [execStmts, Stmt.exec, Env.lookup_without hm, hl, Expr.eval_without hok, hw,
+          Env.set_without_not hm]
+  | .loop i c body, E, F, hok, h => by
+    simp only [Stmt.pruneOk, Bool.and_eq_true, Bool.not_eq_true'] at hok
+    rw [Stmt.exec_loop] at h
+    have hsim := forRange_sim (loopIter i body) (loopIter i (pruneStmts D body)) (Env.without D)
+      (fun k a b hab => by
+        simp only [loopIter, Option.map_eq_some_iff] at hab ⊢
+        obtain ⟨r, hr, rfl⟩ := hab
+        refine ⟨Env.without D r, ?_, Env.dropScope_without (execStmts_ext body _ r hr)⟩
+        have := pruneStmts_exec body _ r hok.2 hr
+        rwa [Env.without_cons_not hok.1] at this) c E F h
+    simp only [Stmt.pruned]
+    split
+    · next hb =>
+      rw [hb, forRange_loopIter_nil] at hsim
+      simp only [Option.some.injEq] at hsim
+      simp [execStmts, hsim]
+    · next b bs hb =>
+      rw [hb] at hsim
+      simp [execStmts, Stmt.exec_loop, hsim]
+
+theorem pruneStmts_exec {D : List String} : ∀ (ss : List Stmt) (E F : Env), pruneOk D ss = true →
+    execStmts E ss = some F → execStmts (Env.without D E) (pruneStmts D ss) = some (Env.without D F)
+  | [], E, F, _, h => by
+    simp only [execStmts, Option.some.injEq] at h
+    subst h
+    rfl
+  | s :: ss, E, F, hok, h => by
+    simp only [pruneOk, Bool.and_eq_true] at hok
+    simp only [execStmts, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨E', h1, h2⟩ := h
+    simp only [pruneStmts]
+    rw [execStmts_append, Stmt.pruned_exec s E E' hok.1 h1, Option.bind_some]
+    exact pruneStmts_exec ss E' F hok.2 h2
+end
+
+/-! ## Totality under the scope check -/
+
+/-- Every name of `vars` is bound, and every name of `muts` is bound to a mutable binding. -/
+def Bound (vars muts : List String) (E : Env) : Prop :=
+  (∀ v ∈ vars, (E.lookup v).isSome = true) ∧ ∀ m ∈ muts, ∃ w, E.lookup m = some (true, w)
+
+theorem Env.lookup_set_flag (n : String) (w : BitVec 32) :
+    ∀ (E : Env) (m : String) (mu : Bool) (v : BitVec 32), E.lookup m = some (mu, v) →
+      ∃ v', (E.set n w).lookup m = some (mu, v')
+  | [], _, _, _, h => by simp [Env.lookup] at h
+  | (k, mu', u) :: E, m, mu, v, h => by
+    simp only [Env.lookup] at h
+    simp only [Env.set]
+    by_cases hk : k = m
+    · simp only [hk, ↓reduceIte] at h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      split
+      · exact ⟨w, by simp [Env.lookup, hk]⟩
+      · exact ⟨u, by simp [Env.lookup, hk]⟩
+    · simp only [hk, ↓reduceIte] at h
+      obtain ⟨v', hv'⟩ := Env.lookup_set_flag n w E m mu v h
+      split
+      · exact ⟨v, by simp [Env.lookup, hk, h]⟩
+      · exact ⟨v', by simp [Env.lookup, hk, hv']⟩
+
+theorem Env.Same.lookup_flag : ∀ {a b : Env}, Env.Same a b → ∀ (m : String) (mu : Bool)
+    (v : BitVec 32), b.lookup m = some (mu, v) → ∃ v', a.lookup m = some (mu, v')
+  | [], [], _, _, _, _, h => by simp [Env.lookup] at h
+  | (k, mu1, w) :: a, (k', mu2, w') :: b, ⟨h1, h2, _, h4⟩, m, mu, v, h => by
+    subst h1 h2
+    simp only [Env.lookup] at h ⊢
+    split
+    · next hk =>
+      simp only [hk, ↓reduceIte] at h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨w, rfl⟩
+    · next hk =>
+      simp only [hk, ↓reduceIte] at h
+      exact Env.Same.lookup_flag h4 m mu v h
+  | [], (_, _, _) :: _, h, _, _, _, _ | (_, _, _) :: _, [], h, _, _, _, _ => absurd h id
+
+theorem Bound.of_flags {vars muts : List String} {E E' : Env}
+    (h : ∀ m mu v, E.lookup m = some (mu, v) → ∃ v', E'.lookup m = some (mu, v'))
+    (hb : Bound vars muts E) : Bound vars muts E' := by
+  refine ⟨fun x hx => ?_, fun m hm => ?_⟩
+  · obtain ⟨⟨mu, v⟩, hv⟩ := Option.isSome_iff_exists.1 (hb.1 x hx)
+    obtain ⟨v', hv'⟩ := h x mu v hv
+    simp [hv']
+  · obtain ⟨w, hw⟩ := hb.2 m hm
+    exact h m true w hw
+
+theorem Bound.cons {vars muts : List String} {E : Env} (hb : Bound vars muts E) (n : String)
+    (mu : Bool) (v : BitVec 32) :
+    Bound (n :: vars) ((if mu then [n] else []) ++ muts.filter (· != n)) ((n, mu, v) :: E) := by
+  refine ⟨fun x hx => ?_, fun m hm => ?_⟩
+  · by_cases hxn : n = x
+    · simp [Env.lookup, hxn]
+    · simp only [List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact absurd rfl hxn
+      · simpa [Env.lookup, hxn] using hb.1 x hx
+  · by_cases hmn : n = m
+    · subst hmn
+      cases mu with
+      | true => exact ⟨v, by simp [Env.lookup]⟩
+      | false => simp at hm
+    · have hm' : m ∈ muts := by
+        have hm2 : m ∈ muts.filter (· != n) := by
+          cases mu with
+          | true =>
+            simp only [↓reduceIte, List.cons_append, List.nil_append, List.mem_cons] at hm
+            rcases hm with h | h
+            · exact absurd h.symm hmn
+            · exact h
+          | false => simpa using hm
+        exact (List.mem_filter.1 hm2).1
+      obtain ⟨w, hw⟩ := hb.2 m hm'
+      exact ⟨w, by simp [Env.lookup, hmn, hw]⟩
+
+theorem Bound.mono_muts {vars muts muts' : List String} {E : Env} (hb : Bound vars muts E)
+    (h : ∀ m ∈ muts', m ∈ muts) : Bound vars muts' E :=
+  ⟨hb.1, fun m hm => hb.2 m (h m hm)⟩
+
+/-- A loop whose every step runs and keeps an invariant runs. -/
+theorem forRange_total {α : Type} (step : Nat → α → Option α) (P : α → Prop)
+    (h : ∀ k a, P a → ∃ b, step k a = some b ∧ P b) :
+    ∀ (n : Nat) (a : α), P a → ∃ b, forRange step n a = some b ∧ P b
+  | 0, a, ha => ⟨a, rfl, ha⟩
+  | n + 1, a, ha => by
+    obtain ⟨b, hb, hpb⟩ := forRange_total step P h n a ha
+    obtain ⟨c, hc, hpc⟩ := h n b hpb
+    exact ⟨c, by rw [forRange_succ, hb, Option.bind_some, hc], hpc⟩
+
+mutual
+theorem Stmt.exec_total : ∀ (s : Stmt) (vars muts : List String) (E : Env),
+    s.inScope vars muts = true → Bound vars muts E →
+      ∃ F, s.exec E = some F ∧
+        Bound (match s with | .decl n _ => n :: vars | _ => vars)
+          (match s with | .decl n _ => n :: muts | _ => muts) F
+  | .decl n e, vars, muts, E, hs, hb => by
+    simp only [Stmt.inScope] at hs
+    obtain ⟨w, hw⟩ := Expr.eval_isSome hb.1 e hs
+    refine ⟨(n, true, w) :: E, by simp [Stmt.exec, hw], ?_⟩
+    exact Bound.mono_muts (hb.cons n true w) (fun m hm => by
+      by_cases hmn : m = n <;> simp_all)
+  | .assign n e, vars, muts, E, hs, hb => by
+    simp only [Stmt.inScope, Bool.and_eq_true] at hs
+    obtain ⟨old, hold⟩ := hb.2 n (by simpa using hs.1)
+    obtain ⟨w, hw⟩ := Expr.eval_isSome hb.1 e hs.2
+    refine ⟨E.set n w, by simp [Stmt.exec, hold, hw], ?_⟩
+    exact Bound.of_flags (Env.lookup_set_flag n w E) hb
+  | .loop i c body, vars, muts, E, hs, hb => by
+    simp only [Stmt.inScope] at hs
+    rw [Stmt.exec_loop]
+    refine forRange_total _ (Bound vars muts) (fun k a ha => ?_) c E hb
+    have hb' := Bound.mono_muts (muts' := muts.filter (· != i)) (ha.cons i false (BitVec.ofNat 32 k))
+      (fun m hm => by simpa using hm)
+    obtain ⟨r, vs, hr, -, -⟩ := execStmts_total body (i :: vars) (muts.filter (· != i))
+      (fun _ => true) _ hs hb'
+    refine ⟨Evidentc.dropScope a r, by simp [loopIter, hr], ?_⟩
+    exact Bound.of_flags (Env.Same.lookup_flag (Env.Ext.dropScope (execStmts_ext body _ r hr))) ha
+
+theorem execStmts_total : ∀ (ss : List Stmt) (vars muts : List String) (after : List String → Bool)
+    (E : Env), Ir.inScope vars muts after ss = true → Bound vars muts E →
+      ∃ F vs, execStmts E ss = some F ∧ (∀ v ∈ vs, (F.lookup v).isSome = true) ∧ after vs = true
+  | [], vars, _, _, E, hs, hb => ⟨E, vars, rfl, hb.1, hs⟩
+  | s :: ss, vars, muts, after, E, hs, hb => by
+    simp only [Ir.inScope, Bool.and_eq_true] at hs
+    obtain ⟨F', h1, hb'⟩ := Stmt.exec_total s vars muts E hs.1 hb
+    cases s with
+    | decl n e =>
+      obtain ⟨F, vs, h2, h3, h4⟩ := execStmts_total ss (n :: vars) (n :: muts) after F' hs.2 hb'
+      exact ⟨F, vs, by simp [execStmts, h1, h2], h3, h4⟩
+    | assign n e =>
+      obtain ⟨F, vs, h2, h3, h4⟩ := execStmts_total ss vars muts after F' hs.2 hb'
+      exact ⟨F, vs, by simp [execStmts, h1, h2], h3, h4⟩
+    | loop i c body =>
+      obtain ⟨F, vs, h2, h3, h4⟩ := execStmts_total ss vars muts after F' hs.2 hb'
+      exact ⟨F, vs, by simp [execStmts, h1, h2], h3, h4⟩
+end
+
+theorem paramEnv_bound : ∀ (params : List String) (args : List (BitVec 32)),
+    args.length = params.length → Bound params [] (paramEnv params args)
+  | [], _, _ => ⟨by simp, by simp⟩
+  | n :: params, a :: args, h => by
+    have ih := paramEnv_bound params args (by simpa using h)
+    refine ⟨fun v hv => ?_, by simp⟩
+    by_cases hnv : n = v
+    · simp [paramEnv, Env.lookup, hnv]
+    · simp only [List.mem_cons] at hv
+      rcases hv with rfl | hv
+      · exact absurd rfl hnv
+      · simpa [paramEnv, Env.lookup, hnv] using ih.1 v hv
+  | _ :: _, [], h => by simp at h
+
+theorem paramEnv_without {D : List String} : ∀ (params : List String) (args : List (BitVec 32)),
+    params.all (fun n => !D.contains n) = true →
+      Env.without D (paramEnv params args) = paramEnv params args
+  | [], _, _ => rfl
+  | _ :: _, [], _ => rfl
+  | n :: params, a :: args, h => by
+    simp only [List.all_cons, Bool.and_eq_true, Bool.not_eq_true'] at h
+    show Env.without D ((n, false, a) :: paramEnv params args) = _
+    rw [Env.without_cons_not h.1, paramEnv_without params args h.2]
+    rfl
+
+/-- A program that passes the scope check has a value on every list of arguments of the right
+length, if its parameters are distinct. -/
+theorem Program.eval_isSome_of_scoped {p : Program} (h : p.Scoped) {args : List (BitVec 32)}
+    (hp : p.params.Nodup ∧ args.length = p.params.length) : ∃ w, p.eval args = some w := by
+  obtain ⟨F, vs, hF, hvs, hr⟩ := execStmts_total p.body p.params [] _ _ h
+    (paramEnv_bound p.params args hp.2)
+  obtain ⟨w, hw⟩ := Expr.eval_isSome hvs p.result hr
+  exact ⟨w, by simp [Program.eval, hp, hF, hw]⟩
+
+theorem mapM_isSome {α β : Type} (f : α → Option β) :
+    ∀ l : List α, (∀ a ∈ l, ∃ b, f a = some b) → ∃ r, l.mapM f = some r
+  | [], _ => ⟨[], rfl⟩
+  | a :: l, h => by
+    obtain ⟨b, hb⟩ := h a (by simp)
+    obtain ⟨r, hr⟩ := mapM_isSome f l (fun x hx => h x (by simp [hx]))
+    exact ⟨b :: r, by simp [List.mapM_cons, hb, hr]⟩
+
+theorem mapM_congr {α β : Type} (f g : α → Option β) :
+    ∀ l : List α, (∀ a ∈ l, f a = g a) → l.mapM f = l.mapM g
+  | [], _ => rfl
+  | a :: l, h => by
+    simp only [List.mapM_cons, h a (by simp), mapM_congr f g l (fun x hx => h x (by simp [hx]))]
+
+theorem ArrayProgram.eval_isSome_of_scoped {p : ArrayProgram} (h : p.Scoped)
+    {args : List (BitVec 32)} (hp : p.params.Nodup ∧ args.length = p.params.length) :
+    ∃ ws, p.eval args = some ws := by
+  obtain ⟨F, vs, hF, hvs, hr⟩ := execStmts_total p.body p.params [] _ _ h
+    (paramEnv_bound p.params args hp.2)
+  obtain ⟨ws, hws⟩ := mapM_isSome (fun e => e.eval F) p.results
+    (fun e he => Expr.eval_isSome hvs e (List.all_eq_true.1 hr e he))
+  exact ⟨ws, by simp [ArrayProgram.eval, hp, hF, hws]⟩
+
+/-! ## The programs -/
+
+/-- **Refinement**, on every program: where the original program has a value, the program
+without a dead set has the same value. -/
+theorem Program.pruneWith_eval_of_some {D : List String} {p : Program} (hD : p.pruneOk D = true)
+    {args : List (BitVec 32)} {w : BitVec 32} (h : p.eval args = some w) :
+    (p.pruneWith D).eval args = some w := by
+  simp only [Program.pruneOk, Bool.and_eq_true] at hD
+  by_cases hp : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [Program.eval, Program.pruneWith, hp, and_self, ↓reduceIte, Option.bind_eq_bind,
+      Option.bind_eq_some_iff] at h ⊢
+    obtain ⟨F, hF, hw⟩ := h
+    have := pruneStmts_exec p.body _ F hD.1.2 hF
+    rw [paramEnv_without _ _ hD.1.1] at this
+    simp [this, Expr.eval_without hD.2, hw]
+  · simp [Program.eval, hp] at h
+
+theorem ArrayProgram.pruneWith_eval_of_some {D : List String} {p : ArrayProgram}
+    (hD : p.pruneOk D = true) {args : List (BitVec 32)} {ws : List (BitVec 32)}
+    (h : p.eval args = some ws) : (p.pruneWith D).eval args = some ws := by
+  simp only [ArrayProgram.pruneOk, Bool.and_eq_true] at hD
+  by_cases hp : p.params.Nodup ∧ args.length = p.params.length
+  · simp only [ArrayProgram.eval, ArrayProgram.pruneWith, hp, and_self, ↓reduceIte,
+      Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
+    obtain ⟨F, hF, hw⟩ := h
+    have := pruneStmts_exec p.body _ F hD.1.2 hF
+    rw [paramEnv_without _ _ hD.1.1] at this
+    refine ⟨_, this, ?_⟩
+    rw [mapM_congr (fun x => Expr.eval (Env.without D F) x) (fun e => e.eval F) p.results
+      (fun e he => Expr.eval_without (by
+      simp only [List.all_eq_true] at hD ⊢
+      intro n hn
+      exact hD.2 n hn e he) F)]
+    exact hw
+  · simp [ArrayProgram.eval, hp] at h
+
+/-- **Exactness** under the scope check (part of `Program.checked`): removing a dead set keeps the
+value of the program on every list of arguments. -/
+theorem Program.pruneWith_eval {D : List String} {p : Program} (hD : p.pruneOk D = true)
+    (hs : p.Scoped) (args : List (BitVec 32)) : (p.pruneWith D).eval args = p.eval args := by
+  by_cases hp : p.params.Nodup ∧ args.length = p.params.length
+  · obtain ⟨w, hw⟩ := Program.eval_isSome_of_scoped hs hp
+    rw [hw, Program.pruneWith_eval_of_some hD hw]
+  · simp [Program.eval, Program.pruneWith, hp]
+
+theorem ArrayProgram.pruneWith_eval {D : List String} {p : ArrayProgram} (hD : p.pruneOk D = true)
+    (hs : p.Scoped) (args : List (BitVec 32)) : (p.pruneWith D).eval args = p.eval args := by
+  by_cases hp : p.params.Nodup ∧ args.length = p.params.length
+  · obtain ⟨w, hw⟩ := ArrayProgram.eval_isSome_of_scoped hs hp
+    rw [hw, ArrayProgram.pruneWith_eval_of_some hD hw]
+  · simp [ArrayProgram.eval, ArrayProgram.pruneWith, hp]
+
+theorem pruneOk_nil : ∀ ss : List Stmt, pruneOk [] ss = true
+  | [] => rfl
+  | .decl _ _ :: ss | .assign _ _ :: ss => by simp [pruneOk, Stmt.pruneOk, pruneOk_nil ss]
+  | .loop _ _ body :: ss => by simp [pruneOk, Stmt.pruneOk, pruneOk_nil body, pruneOk_nil ss]
+
+theorem deadNames_ok {keep : List String} {obs : String → Bool} {ss : List Stmt} :
+    pruneOk (deadNames keep obs ss) ss = true ∧
+      (deadNames keep obs ss).all (fun n => !keep.contains n && !obs n) = true := by
+  unfold deadNames
+  dsimp only
+  split
+  · next h => simpa using h
+  · exact ⟨pruneOk_nil ss, rfl⟩
+
+theorem Program.dead_ok (p : Program) : p.pruneOk p.dead = true := by
+  obtain ⟨h1, h2⟩ := deadNames_ok (keep := p.params) (obs := p.result.reads) (ss := p.body)
+  simp only [Program.pruneOk, Program.dead, h1, Bool.and_true, Bool.and_eq_true, List.all_eq_true,
+    Bool.not_eq_true'] at h2 ⊢
+  refine ⟨fun n hn => ?_, fun n hn => (h2 n hn).2⟩
+  cases hc : (deadNames p.params p.result.reads p.body).contains n with
+  | false => rfl
+  | true =>
+    have := (h2 n (by simpa using hc)).1
+    simp [hn] at this
+
+theorem ArrayProgram.dead_ok (p : ArrayProgram) : p.pruneOk p.dead = true := by
+  obtain ⟨h1, h2⟩ := deadNames_ok (keep := p.params) (obs := fun n => p.results.any (·.reads n))
+    (ss := p.body)
+  simp only [ArrayProgram.pruneOk, ArrayProgram.dead, h1, Bool.and_true, Bool.and_eq_true,
+    List.all_eq_true, Bool.not_eq_true', List.any_eq_false] at h2 ⊢
+  refine ⟨fun n hn => ?_, fun n hn r hr => by simpa using (h2 n hn).2 r hr⟩
+  cases hc : (deadNames p.params (fun n => p.results.any (·.reads n)) p.body).contains n with
+  | false => rfl
+  | true =>
+    have := (h2 n (by simpa using hc)).1
+    simp [hn] at this
+
+/-- `Program.prune` keeps the value of every program that passes the scope check, on every list
+of arguments. -/
+theorem Program.prune_eval {p : Program} (hs : p.Scoped) (args : List (BitVec 32)) :
+    p.prune.eval args = p.eval args :=
+  Program.pruneWith_eval p.dead_ok hs args
+
+/-- `Program.prune` keeps the value of every checked program. -/
+theorem Program.prune_eval_of_checked {p : Program} (h : p.checked = true) (args : List (BitVec 32)) :
+    p.prune.eval args = p.eval args :=
+  Program.prune_eval (Program.scoped_of_checked h) args
+
+theorem ArrayProgram.prune_eval {p : ArrayProgram} (hs : p.Scoped) (args : List (BitVec 32)) :
+    p.prune.eval args = p.eval args :=
+  ArrayProgram.pruneWith_eval p.dead_ok hs args
+
+theorem ArrayProgram.prune_eval_of_checked {p : ArrayProgram} (h : p.checked = true)
+    (args : List (BitVec 32)) : p.prune.eval args = p.eval args :=
+  ArrayProgram.prune_eval (ArrayProgram.scoped_of_checked h) args
+
+/-- On every program, `Program.prune` refines: a value of the original is kept. -/
+theorem Program.prune_eval_of_some {p : Program} {args : List (BitVec 32)} {w : BitVec 32}
+    (h : p.eval args = some w) : p.prune.eval args = some w :=
+  Program.pruneWith_eval_of_some p.dead_ok h
+
+theorem ArrayProgram.prune_eval_of_some {p : ArrayProgram} {args : List (BitVec 32)}
+    {ws : List (BitVec 32)} (h : p.eval args = some ws) : p.prune.eval args = some ws :=
+  ArrayProgram.pruneWith_eval_of_some p.dead_ok h
+
+/-! ## Cost: the number of statements -/
+
+theorem stmtsSize_append : ∀ (a b : List Stmt), stmtsSize (a ++ b) = stmtsSize a + stmtsSize b
+  | [], _ => by simp [stmtsSize]
+  | s :: a, b => by simp [stmtsSize, stmtsSize_append a b, Nat.add_assoc]
+
+mutual
+theorem Stmt.size_pruned (D : List String) : ∀ s : Stmt, stmtsSize (s.pruned D) ≤ s.size
+  | .decl m e | .assign m e => by
+    simp only [Stmt.pruned]
+    split <;> simp [stmtsSize, Stmt.size]
+  | .loop i c body => by
+    have := stmtsSize_pruneStmts D body
+    simp only [Stmt.pruned]
+    split
+    · simp [stmtsSize]
+    · next b bs hb =>
+      rw [hb] at this
+      simp only [stmtsSize, Stmt.size] at this ⊢
+      omega
+
+theorem stmtsSize_pruneStmts (D : List String) : ∀ ss : List Stmt,
+    stmtsSize (pruneStmts D ss) ≤ stmtsSize ss
+  | [] => Nat.le_refl _
+  | s :: ss => by
+    simp only [pruneStmts, stmtsSize_append, stmtsSize]
+    have := Stmt.size_pruned D s
+    have := stmtsSize_pruneStmts D ss
+    omega
+end
+
+mutual
+/-- A statement that declares a name of `D` loses at least one statement. -/
+theorem Stmt.size_pruned_lt (D : List String) : ∀ s : Stmt,
+    (s.declNames.any D.contains) = true → (s.counters.any D.contains) = false →
+      stmtsSize (s.pruned D) < s.size
+  | .decl m e, h, _ => by
+    simp only [Stmt.declNames, List.any_cons, List.any_nil, Bool.or_false] at h
+    have hm : m ∈ D := by simpa using h
+    simp [Stmt.pruned, hm, stmtsSize, Stmt.size]
+  | .assign m e, h, _ => by simp [Stmt.declNames] at h
+  | .loop i c body, h, hc => by
+    simp only [Stmt.counters, List.any_cons, Bool.or_eq_false_iff] at hc
+    simp only [Stmt.declNames, List.any_cons, hc.1, Bool.false_or] at h
+    have := stmtsSize_pruneStmts_lt D body h hc.2
+    simp only [Stmt.pruned]
+    split
+    · simp only [stmtsSize, Stmt.size]
+      omega
+    · next b bs hb =>
+      rw [hb] at this
+      simp only [stmtsSize, Stmt.size] at this ⊢
+      omega
+
+theorem stmtsSize_pruneStmts_lt (D : List String) : ∀ ss : List Stmt,
+    ((declNames ss).any D.contains) = true → ((counters ss).any D.contains) = false →
+      stmtsSize (pruneStmts D ss) < stmtsSize ss
+  | [], h, _ => by simp [declNames] at h
+  | s :: ss, h, hc => by
+    simp only [counters, List.any_append, Bool.or_eq_false_iff] at hc
+    have hd : declNames (s :: ss) = s.declNames ++ declNames ss := by
+      cases s <;> simp [declNames, Stmt.declNames]
+    rw [hd, List.any_append] at h
+    simp only [pruneStmts, stmtsSize_append, stmtsSize]
+    cases hs : s.declNames.any D.contains with
+    | true =>
+      have := Stmt.size_pruned_lt D s hs hc.1
+      have := stmtsSize_pruneStmts D ss
+      omega
+    | false =>
+      rw [hs, Bool.false_or] at h
+      have := Stmt.size_pruned D s
+      have := stmtsSize_pruneStmts_lt D ss h hc.2
+      omega
+end
+
+/-- **Cost.** `Program.prune` never adds a statement. -/
+theorem Program.size_prune (p : Program) : stmtsSize p.prune.body ≤ stmtsSize p.body :=
+  stmtsSize_pruneStmts _ _
+
+theorem ArrayProgram.size_prune (p : ArrayProgram) : stmtsSize p.prune.body ≤ stmtsSize p.body :=
+  stmtsSize_pruneStmts _ _
+
+theorem shrinkDead_sub (ss : List Stmt) : ∀ (k : Nat) (D : List String), ∀ n ∈ shrinkDead ss k D, n ∈ D
+  | 0, _, _, h => h
+  | k + 1, D, n, h => by
+    simp only [shrinkDead] at h
+    split at h
+    · exact h
+    · exact (List.mem_filter.1 (shrinkDead_sub ss k _ n h)).1
+
+/-- The names of `deadNames` are declared by the block and none is a loop counter. -/
+theorem deadNames_sub {keep : List String} {obs : String → Bool} {ss : List Stmt} :
+    ∀ n ∈ deadNames keep obs ss, n ∈ declNames ss ∧ n ∉ counters ss := by
+  intro n hn
+  unfold deadNames at hn
+  dsimp only at hn
+  split at hn
+  · have := (List.mem_filter.1 (List.mem_eraseDups.1 (shrinkDead_sub ss _ _ n hn)))
+    simp at this
+    exact ⟨this.1, this.2.1.2⟩
+  · simp at hn
+
+theorem lt_of_dead_ne_nil {ss : List Stmt} {D : List String} (hD : D ≠ [])
+    (hsub : ∀ n ∈ D, n ∈ declNames ss ∧ n ∉ counters ss) :
+    stmtsSize (pruneStmts D ss) < stmtsSize ss := by
+  obtain ⟨n, hn⟩ := List.exists_mem_of_ne_nil D hD
+  refine stmtsSize_pruneStmts_lt D ss ?_ ?_
+  · exact List.any_eq_true.2 ⟨n, (hsub n hn).1, by simpa using hn⟩
+  · refine List.any_eq_false.2 fun m hm hc => ?_
+    have := (hsub m (by simpa using hc)).2
+    exact this hm
+
+/-- **Cost.** When the dead set is not empty, `Program.prune` removes at least one statement. -/
+theorem Program.size_prune_lt (p : Program) (h : p.dead ≠ []) :
+    stmtsSize p.prune.body < stmtsSize p.body :=
+  lt_of_dead_ne_nil h fun _ hn => deadNames_sub _ hn
+
+theorem ArrayProgram.size_prune_lt (p : ArrayProgram) (h : p.dead ≠ []) :
+    stmtsSize p.prune.body < stmtsSize p.body :=
+  lt_of_dead_ne_nil h fun _ hn => deadNames_sub _ hn
+
+end Evidentc.Ir

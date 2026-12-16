@@ -1,0 +1,264 @@
+# Research: removing unobserved computation from `u32` IR programs (candidate)
+
+This note belongs to the candidate module `Evidentc.Ir.Prune`. It is research on a scoped branch,
+not a guarantee: the module is not imported by `Evidentc.lean` nor by an entry module, changes no
+existing pass, pipeline, capability table or backend target, and makes no claim about the
+generated code beyond its theorems.
+
+## Pre-registration (written before the module; not edited afterwards)
+
+### What was known before writing the pass
+
+Read from `Evidentc/Ir.lean` before any code was written:
+
+* `Program.checked` and `ArrayProgram.checked` already contain `valuesRead`: the value of every
+  declaration and every assignment must be possibly read later (a may-read liveness, `live`).
+  A checked program therefore has no declaration that no later statement or result reads.
+* A declaration of `x` may be followed by assignments to `x`. Removing only `decl x e` leaves an
+  assignment to an unbound name, which the IR gives no value. The unit of removal must be the
+  variable: its declaration and every assignment to it.
+* `valuesRead` counts a read of `x` by an assignment to `x` itself (`x = x + 1` in a loop), so a
+  checked program can contain a variable whose value reaches neither a result nor any other
+  variable ("faint" variable). Whether rustc reports such a variable is not known here.
+* `Expr.eval` has no trap: division and remainder by zero and oversized shifts have values; the
+  only failures of `Program.eval` are an unbound name, an assignment to an immutable or unbound
+  name, duplicate parameters and a wrong number of arguments.
+
+### Hypotheses
+
+* **H1 (semantics).** Removing a set `D` of variables (every `decl` and `assign` of a name in
+  `D`, at every depth), where no kept statement and no result reads a name of `D`, no parameter
+  and no loop counter is in `D`, keeps `eval` exactly on every program that passes the scope
+  check (`Ir.inScope`, part of `checked`), and on every program refines it: an original value
+  `some w` is kept, and an original `none` may become `some`. Which of these two happens on
+  unchecked programs is to be decided by a proof or a concrete counterexample, not assumed.
+* **H2 (composition).** The pass is a `Transform.Checked` instance (exact where H1 is exact) that
+  composes with the existing checked Rust and WGSL lowerings (`Checked.comp`, `Pass.toChecked`
+  of `rustLower` / `wgslLower`), giving end-to-end theorems: the lowered pruned program returns
+  what the original program returns.
+* **H3 (cost).** The pass never increases the number of statements (counted with loop bodies),
+  and strictly decreases it when the dead set it computes is non-empty.
+
+### Acceptance criteria
+
+* `Program.prune_eval` and `ArrayProgram.prune_eval` (exact, under the scope check) and the
+  refinement theorems without it; the `Checked` instances; the Rust and WGSL corollaries for
+  `Program` and `ArrayProgram`.
+* Non-vacuity, by `decide` or `rfl`: the pass removes something from a model program of the
+  repository (or a realistic one), including at least one checked program if such a program
+  with a dead variable exists, and the pruned program is `checked`.
+* Axioms only `propext`, `Classical.choice`, `Quot.sound`; no `sorry`, no `native_decide`.
+
+### Negative controls (each proven)
+
+* (a) Removing a declaration that is read changes the result (a concrete program): a naive
+  "remove any declaration" is refuted.
+* (b) The unchecked case: a concrete program whose `eval` is `none` and whose pruned `eval` is
+  `some`, or a proof that none exists.
+* (c) A declaration whose expression would fail if evaluated: state what removing it does in
+  the IR semantics, and what it would mean if failures were observable.
+* (d) A checked program with nothing dead is left unchanged.
+
+### Out of scope
+
+`F32Program`, indexed and `f32` array programs; removal of dead assignments to live variables
+(statement-level liveness); the choice of observations (which results a specialization keeps)
+is the input, not part of this pass; emitted and compiled cost beyond the statement count.
+
+## Findings
+
+(Appended after the work; the pre-registration above is unchanged.)
+
+Revision: base `298993e`, Lean `v4.36.0`, no mathlib. Modules `Evidentc.Ir.Prune` and
+`Evidentc.Ir.Prune.Chain`; axiom shards `tests/library/axioms/Evidentc.Ir.Prune.txt` and
+`tests/library/axioms/Evidentc.Ir.Prune.Chain.txt` (96 theorems, each on `propext`,
+`Classical.choice`, `Quot.sound` or fewer; no `sorry`, no native evaluation).
+
+### H1: supported, with the stated split
+
+* Proven: `Ir.Program.pruneWith_eval_of_some`, `Ir.ArrayProgram.pruneWith_eval_of_some`
+  (refinement on every program, for every dead set accepted by `pruneOk`), and
+  `Ir.Program.pruneWith_eval`, `Ir.ArrayProgram.pruneWith_eval`, `Ir.Program.prune_eval`,
+  `Ir.ArrayProgram.prune_eval` (equality under the scope check alone, which is weaker than
+  `checked`; `prune_eval_of_checked` for checked programs).
+* The exactness rests on a new totality lemma: a program that passes the scope check has a value
+  on every list of arguments of the right length with distinct parameters
+  (`Ir.Program.eval_isSome_of_scoped`, `Ir.ArrayProgram.eval_isSome_of_scoped`, through
+  `Ir.execStmts_total`). It was not in the library before.
+* Refuted for unscoped programs: `unscoped_refined` (`none` becomes `some`). The other
+  direction never happens (refinement theorem).
+* The literal form of H1 ("remove a `decl x e` that nothing later reads") never fires on a
+  checked program, since `valuesRead` rejects such a declaration; the pass that does fire on
+  checked programs removes a variable (declaration and assignments), as pre-registered.
+
+### H2: supported for what the chains accept; the chains do not accept every pruned program
+
+* Proven: `pruneChecked`, `arrayPruneChecked` (exact checked passes), composed with
+  `(rustLower name).toChecked`, `(wgslLower name).toChecked` and the array lowerings by
+  `Checked.comp`; `prunedRust_eval`, `prunedWgsl_eval`, `arrayPrunedRust_eval`,
+  `arrayPrunedWgsl_eval`; acceptance is characterized (`prunedRust_ok_iff`,
+  `arrayPrunedRust_ok_iff`, `arrayPrunedWgsl_ok_iff`).
+* Refuted: "pruning keeps `checked`". `partial_not_checked`: a checked program whose pruned
+  form leaves the initial value of a kept variable unread, which `valuesRead` rejects, and the
+  chain refuses it (`partial_rust_refused`). A statement-level dead-store removal would be
+  needed for that; it is not part of this pass.
+
+### H3: supported
+
+`Ir.Program.size_prune`, `Ir.ArrayProgram.size_prune` (never more statements, loop bodies
+included) and `Ir.Program.size_prune_lt`, `Ir.ArrayProgram.size_prune_lt` (strictly fewer when
+the dead set is not empty). Emitted and compiled cost were not measured.
+
+### Non-vacuity
+
+* `lowLane` (the `u64` prefix XOR of `experiments/prefix-xor`, `program64`, copied, observing
+  only its lower mask word): not checked as written; the pass removes 7 of 13 statements
+  (`lowLane_dead`, `lowLane_prune`, `lowLane_size`), the result is checked and both chains accept
+  it (`lowLane_rust_ok`, `lowLane_wgsl_ok`), and the emitted functions return the second word of
+  `program64` on every input (`lowLane_rust_eval`, `lowLane_wgsl_eval`). This is the shape of a
+  lane specialization: choosing the observed results is the input; removing the work that only
+  the other lanes need is the pass.
+* `faint`: a checked program with a variable read only by its own updates in a loop; the pass
+  removes it and the result is checked (`faint_prune`, `faint_pruned_checked`). Tested, not
+  proven: a hand-written Rust equivalent of `faint` (not the emitted code) compiles with
+  `rustc 1.97.0 -D warnings` without a report, so `valuesRead` agrees with rustc there.
+* `program64_prune`: nothing is removed from a checked program without dead variables.
+
+### Negative controls
+
+* (a) `readDecl_refuted` (value lost), `shadowDecl_refuted` (value changed, 7 to 3),
+  `declOnly_refuted` (removing the declaration but not the assignments loses the value);
+  `pruneOk` rejects the first two sets.
+* (b) `unscoped_refined`, `unscoped_refused`.
+* (c) The IR has no trap: `Ir.Expr.eval_isSome` (every expression whose names are bound has a
+  value; `a / 0 = 0`). `trapping`: a dead `a / 0`; the removal is exact in the IR
+  (`trapping_eval`), the original is not checked and the pruned program is
+  (`trapping_checked`). If failures were observations (in Rust, `u32` division by zero panics in
+  every build profile; only overflow checks depend on the profile), removing an unobserved trapping computation would change the observable
+  failure: the original program would fail where the pruned one returns. These theorems do not
+  cover such a semantics; a pass for it would have to keep, or prove free of failure, every
+  computation it removes.
+
+### Limitations
+
+* `F32Program`, indexed and `f32` array programs are not covered.
+* The dead set is per name and flow-insensitive: a dead store to a live variable stays.
+* The full library suite (`tests/library/check.sh`, which builds every module) was not run;
+  the shards were generated with the same `Axioms.lean` command over the new modules and their
+  imports, and the other 14 shards that this produced equal the committed ones.
+* Not started: a small-effect counterexample (a removed computation with an effect other than
+  failure, for the issue's effect requirement; the IR has no effects to remove).
+* Not started: preservation of security observations (#558); only functional equivalence of
+  `eval` is proven.
+* Not started: the mask-fixed kernel of #564 (`lowLane` is a lane projection of an existing
+  model, not that kernel).
+* Not started: emitted and compiled code cost (#147); only the IR statement count is measured.
+* The pass removes possibly failing work without justification (negative result (e) below).
+
+## Findings, second revision (after an independent review)
+
+Appended; the pre-registration is unchanged. The first revision's sections were edited in place
+in two ways only: the panic wording of control (c) was corrected (division by zero panics in Rust
+in every build profile, not only in debug builds), and lines were added to its Limitations (the
+four items not started and the pointer to negative result (e) below). The count of 96 theorems
+above is that of the first revision.
+
+### Negative result: possibly failing work is removed without evidence
+
+The chain accepts and lowers `trapping` (a dead `a / 0`), whose original the ordinary checked
+lowering refuses: `trapping_rust_ok`, `trapping_wgsl_ok`, `trapping_toRust_refused`
+(`Evidentc.Ir.Prune.Chain`). The pass removes the division only because the IR gives `a / 0` a
+value; in Rust that division panics. In WGSL, u32 division by zero yields a defined value and
+does not fail, so `trapping_wgsl_ok` shows only that the chain accepts the program, not a lost failure. The issue asks to refuse removing possibly failing work
+without justification, and this pass does not: it does not meet that requirement. A fix would
+be a side condition on every removed expression (for example the operand rules of
+`Expr.checked`: non-zero divisor, shift amount below 32), so that only work that cannot fail in
+the targets is removed. This is about the targets' failure, not a claim about the declared
+failure semantics of #360, which this work does not model.
+
+### Control labels
+
+The pre-registered control (d), "a checked program with nothing dead is left unchanged", is
+`program64_prune`. The control found afterwards, a checked program whose pruned form is not
+checked (`partial_not_checked`, `partial_rust_refused`), is labelled (f), and the negative result
+above (e). `prunedWgsl_ok_iff` was added, so all four chains have their acceptance
+characterized (`prunedRust_ok_iff`, `prunedWgsl_ok_iff`, `arrayPrunedRust_ok_iff`,
+`arrayPrunedWgsl_ok_iff`). `Evidentc.Transform.Prune.irArray` repeats
+`Evidentc.Transform.irArray` (`Evidentc/Transform/Repr.lean`) so as not to import that module
+and its dependencies.
+
+### Reproducing
+
+From the repository root, with Lean from `lean-toolchain` (v4.36.0) on the path:
+
+```bash
+lake build Evidentc.Ir.Prune.Chain
+# The axiom reports of the new modules: tests/library/Axioms.lean with its imports replaced.
+{ echo "import Evidentc.Ir.Prune.Chain"; sed '/^import Evident/d' tests/library/Axioms.lean; } > /tmp/ax/Axioms.lean
+lake env lean /tmp/ax/Axioms.lean > /tmp/ax/out.txt
+python3 -I tests/library/axioms_shards.py run --output /tmp/ax/out.txt --shards /tmp/ax/shards \
+  --aggregate /tmp/ax/agg.txt --update
+# Every shard other than Evidentc.Ir.Prune*.txt must equal the committed one (cmp); then:
+cp /tmp/ax/shards/Evidentc.Ir.Prune.txt /tmp/ax/shards/Evidentc.Ir.Prune.Chain.txt tests/library/axioms/
+cat tests/library/axioms/Evidentc.Ir.Prune*.txt > /tmp/ax/mine.txt
+python3 -I scripts/check-axioms.py check --count 100 /tmp/ax/mine.txt
+python3 -I tests/library/boundary.py check .
+```
+
+Result at the second revision: 100 theorems in the two shards, all accepted (axioms within
+`propext`, `Classical.choice`, `Quot.sound`); the other 14 shards that the command produced equal
+the committed ones; `boundary.py check` passes.
+
+The rustc check of `faint` used this hand-written source (not code emitted by the lowering),
+compiled with `rustc --edition 2021 --crate-type lib -D warnings faint.rs` (rustc 1.97.0), which
+exited with status 0 and no diagnostic:
+
+```rust
+pub fn faint(a: u32) -> u32 {
+    let mut s = a;
+    let mut y = a;
+    for k in 0..4u32 {
+        s = s.wrapping_add(k);
+        y = y ^ s;
+    }
+    s
+}
+```
+
+### Baseline
+
+The reference for every equality is the IR's own semantics (`Ir.Program.eval`,
+`Ir.ArrayProgram.eval`) of the program before the pass, and the existing lowering theorems
+(`Ir.Program.toRust_eval`, `Ir.Program.toWgsl_eval`, and their array forms). For `lowLane`, the
+old-body oracle is the unmodified `program64` (a copy of the model of `experiments/prefix-xor`):
+`lowLane_rust_eval` and `lowLane_wgsl_eval` compare the emitted function with its second word.
+No emitted code was executed, and no baseline outside Lean (rustc or a GPU) was compared.
+
+### Resources
+
+One Linux machine, 4 CPUs, 15 GiB of memory, about 2 GiB of free disk. `lake build
+Evidentc.Ir.Prune.Chain` from a build of its imports: about 65 s for `Evidentc.Ir.Prune.Chain`
+(mostly `decide` on `program64`) and a few seconds for `Evidentc.Ir.Prune`. The build of the
+imports (`Evidentc.Transform.Program`, `Evidentc.Ir.IndexedRewrite`) took 1 min 22 s. The memory
+bound of the library suite (`scripts/lean-mem.py`) was not applied, and peak memory was not
+measured.
+
+### Status of the claims
+
+* **Proven** (theorems named above and in the module documentation): refinement on every
+  program; exactness under the scope check; totality under the scope check; the four checked
+  chains and their end-to-end equalities and acceptance; statement count never increases and
+  decreases when the dead set is not empty; the witnesses (`lowLane_*`, `faint_*`,
+  `program64_prune`); the controls (a) to (f), including the negative result (e).
+* **Tested**: rustc 1.97.0 accepts the hand-written `faint` source above with `-D warnings`
+  (one input, Linux).
+* **Assumed**: the Rust and WGSL target semantics of `Evidentc/Target/` describe the targets
+  (the existing trust boundary of the lowering theorems); the copy of `program64` equals the
+  model of `experiments/prefix-xor` (copied by hand, not checked mechanically).
+* **Unknown**: whether the emitted code for `lowLane` and `faint` compiles without warnings and
+  runs faster; compiled cost; behaviour under a semantics with observable failure; the full
+  library suite (`tests/library/check.sh`) at this revision.
+* **Refuted**: exactness without the scope check (`unscoped_refined`); "pruning keeps
+  `checked`" (`partial_not_checked`); removal of only the declaration (`declOnly_refuted`);
+  removal of read declarations (`readDecl_refuted`, `shadowDecl_refuted`); the requirement to
+  refuse removing possibly failing work (`trapping_rust_ok`).
