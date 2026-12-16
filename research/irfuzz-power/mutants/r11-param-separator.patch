@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..bb768bf 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -664,7 +664,7 @@ def opAssignTemplate : String := "$name $op= $rhs;"
+ def assignTemplate : String := "$name = $rhs;"
+ def u32FnTemplate : String := "pub fn $fn_name($params) -> $return_type {\n$body    $result\n}"
+ def paramTemplate : String := "$param_name: $param_type"
+-def paramSeparator : String := ", "
++def paramSeparator : String := ","
+ def binTemplate : String := "$lhs $op $rhs"
+ def parenTemplate : String := "($expr)"
+ def negTemplate : String := "-$expr"

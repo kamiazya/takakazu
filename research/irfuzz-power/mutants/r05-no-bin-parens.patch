@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..0cff98c 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -742,7 +742,7 @@ def Expr.print : Expr → String
+   | .bin op a b =>
+     let operand (e : Expr) (s : String) : String :=
+       match e with
+-      | .bin .. | .ifElse .. | .asU32 .. => fill parenTemplate [("expr", s)]
++      | .ifElse .. | .asU32 .. => fill parenTemplate [("expr", s)]
+       | _ => s
+     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
+   | .neg a =>

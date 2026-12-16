@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..e1492bd 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -706,7 +706,7 @@ def Method.token : Method → String
+   | .wrappingAdd => "wrapping_add"
+   | .wrappingSub => "wrapping_sub"
+   | .wrappingMul => "wrapping_mul"
+-  | .rotateLeft => "rotate_left"
++  | .rotateLeft => "rotate_right"
+ 
+ def Ty.token : Ty → String
+   | .u32 => "u32"

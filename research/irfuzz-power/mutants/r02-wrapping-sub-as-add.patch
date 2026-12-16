@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..c37a77a 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -704,7 +704,7 @@ def CmpOp.token : CmpOp → String
+ 
+ def Method.token : Method → String
+   | .wrappingAdd => "wrapping_add"
+-  | .wrappingSub => "wrapping_sub"
++  | .wrappingSub => "wrapping_add"
+   | .wrappingMul => "wrapping_mul"
+   | .rotateLeft => "rotate_left"
+ 

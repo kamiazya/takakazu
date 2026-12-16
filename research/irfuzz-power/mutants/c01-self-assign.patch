@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Ir.lean b/Evidentc/Ir.lean
+index 3e24161..2123712 100644
+--- a/Evidentc/Ir.lean
++++ b/Evidentc/Ir.lean
+@@ -560,7 +560,7 @@ end of the body, and a name declared before the loop is read after the body by t
+ iteration or after the loop. -/
+ def Stmt.valuesRead (after : String → Bool) : Stmt → Bool
+   | .decl m _ => after m
+-  | .assign m e => after m && e != .var m
++  | .assign m e => after m
+   | .loop i _ body =>
+     valuesRead (fun m => (i != m && live m false body) || after m) (fun _ => false) [i] body
+ 

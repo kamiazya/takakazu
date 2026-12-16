@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Wgsl.lean b/Evidentc/Target/Wgsl.lean
+index 0eac4c4..03af349 100644
+--- a/Evidentc/Target/Wgsl.lean
++++ b/Evidentc/Target/Wgsl.lean
+@@ -871,7 +871,7 @@ def Ty.token : Ty → String
+ /-- The suffix of a literal of this type. The printer uses it for `u32` literals only:
+ `f32` literals (`Expr.f32Lit`) are printed without a suffix. -/
+ def Ty.literalSuffix : Ty → String
+-  | .u32 => "u"
++  | .u32 => "i"
+   | .f32 => "f"
+ 
+ def allBinOps : List BinOp := [.xor, .and, .or, .shl, .shr, .add, .sub, .mul, .div, .rem]

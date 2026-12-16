@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Identifier.lean b/Evidentc/Target/Identifier.lean
+index 93f7a36..7542f02 100644
+--- a/Evidentc/Target/Identifier.lean
++++ b/Evidentc/Target/Identifier.lean
+@@ -108,7 +108,7 @@ def wgslReserved : List String := [
+ /-- The strict and reserved keywords of Rust, of every edition (Rust Reference, Keywords). -/
+ def rustKeywords : List String := [
+     -- Strict keywords
+-    "_", "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
++    "_", "as", "async", "await", "break", "const", "continue", "crate", "dyx", "else", "enum",
+     "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move",
+     "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true",
+     "type", "unsafe", "use", "where", "while",

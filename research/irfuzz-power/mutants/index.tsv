@@ -1,0 +1,29 @@
+id	class	file	intent
+r01-add-token	printer-semantic	Evidentc/Target/Rust.lean	Rust `+` printed as `-` (f32 addition)
+r02-wrapping-sub-as-add	printer-semantic	Evidentc/Target/Rust.lean	Rust wrapping_sub printed as wrapping_add
+r03-rotate-right	printer-semantic	Evidentc/Target/Rust.lean	Rust rotate_left printed as rotate_right
+r04-lit-u64	printer-type	Evidentc/Target/Rust.lean	Rust u32 literals printed with suffix u64 (wrong integer width)
+r05-no-bin-parens	printer-precedence	Evidentc/Target/Rust.lean	Rust binary operands that are binary operations lose their parentheses
+r06-no-semicolon	printer-syntax	Evidentc/Target/Rust.lean	Rust `let mut` without its semicolon (blatant control)
+r07-if-branches-swapped	printer-semantic	Evidentc/Target/Rust.lean	Rust if/else branches swapped
+r08-method-args-swapped	printer-semantic	Evidentc/Target/Rust.lean	Rust method receiver and argument swapped
+r09-as-f64	printer-type	Evidentc/Target/Rust.lean	Rust `as f32` printed as `as f64` (wrong float width)
+r10-for-inclusive	printer-semantic	Evidentc/Target/Rust.lean	Rust loop range inclusive (one iteration too many)
+r11-param-separator	equivalent	Evidentc/Target/Rust.lean	Rust parameters separated by `,` without a space (equivalent text)
+w01-shr-as-shl	printer-semantic	Evidentc/Target/Wgsl.lean	WGSL `>>` printed as `<<`
+w02-select-swapped	printer-semantic	Evidentc/Target/Wgsl.lean	WGSL select arguments swapped
+w03-lit-i	printer-type	Evidentc/Target/Wgsl.lean	WGSL u32 literal suffix `u` printed as `i` (wrong signedness)
+w04-for-le	printer-semantic	Evidentc/Target/Wgsl.lean	WGSL loop condition `<=` (one iteration too many)
+w05-no-bin-parens	printer-precedence	Evidentc/Target/Wgsl.lean	WGSL binary operands that are binary operations lose their parentheses
+w06-neg-no-parens	printer-syntax	Evidentc/Target/Wgsl.lean	WGSL `-(-x)` printed as `--x` (the decrement token)
+w07-inverse-sqrt	printer-semantic	Evidentc/Target/Wgsl.lean	WGSL sqrt printed as inverseSqrt
+w08-f32-suffix	equivalent	Evidentc/Target/Wgsl.lean	WGSL f32 literal suffix changed; the printer never uses it (equivalent: dead code)
+c01-self-assign	checker-accept	Evidentc/Ir.lean	check accepts `x = x` (rustc self_assignment lint)
+c02-live-end	checker-accept	Evidentc/Ir.lean	check treats every value as read at the end of a block (unread values accepted)
+c03-assign-immutable	checker-accept	Evidentc/Ir.lean	check accepts assignment to any name (parameter, counter, unbound)
+c04-counter-mutable	checker-accept	Evidentc/Ir.lean	check lets a loop counter that shadows a mutable variable be assigned
+c05-cmp-lint	checker-accept	Evidentc/Ir.lean	check accepts `a < 0` and `0xFFFFFFFF < b` (rustc unused_comparisons)
+c06-rem-zero	checker-accept	Evidentc/Ir.lean	check accepts `%` by a possibly zero divisor (a rule the lowering proofs use)
+c07-keyword-dyn	checker-accept	Evidentc/Target/Identifier.lean	Rust keyword `dyn` dropped from the reserved names (accepted as a name)
+l01-sub-as-add	lowering-semantic	Evidentc/Ir/RustLower.lean	u32 `-` lowered to wrapping_add
+l02-f32-sub-as-add	lowering-semantic	Evidentc/Ir/RustLower.lean	f32 `-` lowered to `+`

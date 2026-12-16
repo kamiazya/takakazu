@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Ir.lean b/Evidentc/Ir.lean
+index 3e24161..1579a72 100644
+--- a/Evidentc/Ir.lean
++++ b/Evidentc/Ir.lean
+@@ -548,7 +548,7 @@ def Stmt.live (n : String) (k : Bool) : Stmt → Bool
+ /-- The value of the binding of `n` in scope before the statements may be read: by one of
+ them before `n` is assigned or declared again, or, if neither happens, after them (`k`). -/
+ def live (n : String) (k : Bool) : List Stmt → Bool
+-  | [] => k
++  | [] => true
+   | s :: ss => s.live n (live n k ss)
+ end
+ 

@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Wgsl.lean b/Evidentc/Target/Wgsl.lean
+index 0eac4c4..50f8f19 100644
+--- a/Evidentc/Target/Wgsl.lean
++++ b/Evidentc/Target/Wgsl.lean
+@@ -900,7 +900,7 @@ def Expr.print : Expr → String
+     fill binTemplate [("lhs", operand a a.print), ("op", op.token), ("rhs", operand b b.print)]
+   | .neg a =>
+     let operand := match a with
+-      | .bin .. | .neg .. => fill parenTemplate [("expr", a.print)]
++      | .bin .. => fill parenTemplate [("expr", a.print)]
+       | _ => a.print
+     fill negTemplate [("expr", operand)]
+   | .f32Of a => fill f32OfTemplate [("expr", a.print)]

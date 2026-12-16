@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..d7ca6ee 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -734,7 +734,7 @@ is `-(x.sqrt())`. The operand of `-` is parenthesized when it is a binary operat
+ cast (`-x as f32` is `(-x) as f32`) or a negation (`--x` is linted by rustc's `double_neg`). -/
+ def Expr.print : Expr → String
+   | .var n => n
+-  | .lit n => fill litTemplate [("digits", toString n), ("suffix", Ty.u32.token)]
++  | .lit n => fill litTemplate [("digits", toString n), ("suffix", "u64")]
+   | .f32Lit m e =>
+     let (i, f) := decimalParts m e
+     fill f32LitTemplate [("int", i), ("frac", f)]

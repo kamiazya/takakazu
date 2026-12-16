@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Wgsl.lean b/Evidentc/Target/Wgsl.lean
+index 0eac4c4..294d3e0 100644
+--- a/Evidentc/Target/Wgsl.lean
++++ b/Evidentc/Target/Wgsl.lean
+@@ -830,7 +830,7 @@ def negTemplate : String := "-$expr"
+ def litTemplate : String := "$digits$suffix"
+ def f32LitTemplate : String := "$int.$frac"
+ def f32OfTemplate : String := "f32($expr)"
+-def sqrtTemplate : String := "sqrt($expr)"
++def sqrtTemplate : String := "inverseSqrt($expr)"
+ def truncTemplate : String := "trunc($expr)"
+ def floorTemplate : String := "floor($expr)"
+ def u32OfTemplate : String := "u32($expr)"

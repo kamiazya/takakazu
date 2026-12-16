@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Wgsl.lean b/Evidentc/Target/Wgsl.lean
+index 0eac4c4..4ae17d5 100644
+--- a/Evidentc/Target/Wgsl.lean
++++ b/Evidentc/Target/Wgsl.lean
+@@ -872,7 +872,7 @@ def Ty.token : Ty → String
+ `f32` literals (`Expr.f32Lit`) are printed without a suffix. -/
+ def Ty.literalSuffix : Ty → String
+   | .u32 => "u"
+-  | .f32 => "f"
++  | .f32 => "h"
+ 
+ def allBinOps : List BinOp := [.xor, .and, .or, .shl, .shr, .add, .sub, .mul, .div, .rem]
+ example : ∀ o : BinOp, o ∈ allBinOps := by intro o; cases o <;> decide

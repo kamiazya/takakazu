@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..28cfac6 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -692,7 +692,7 @@ def BinOp.token : BinOp → String
+   | .or => "|"
+   | .shl => "<<"
+   | .shr => ">>"
+-  | .add => "+"
++  | .add => "-"
+   | .sub => "-"
+   | .mul => "*"
+   | .div => "/"
