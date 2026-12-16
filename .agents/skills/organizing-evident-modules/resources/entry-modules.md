@@ -39,7 +39,7 @@ end Evident
 
 - **No upward import:** an implementation module (`Evident.<Area>.<...>`) never imports an entry module (`Evident.<Name>`).
 - **No import between entry modules:** an entry module imports implementation modules only.
-- **The root imports every module:** add both the implementation module and the entry module to `std/Evident.lean`.
+- **The root imports every module of evident:** add both the implementation module and the entry module to `std/Evident.lean`. evidentc is built by the `globs` of its library in `lakefile.toml`, so a module under `Evidentc/` is built and its axioms checked without a root import; import it from `Evidentc.lean` only when it belongs to the public API.
 - **Same definitions both ways, and none missing:** add `short => canonical` to the `#exports_are` list in `tests/library/EntryModules.lean` for each name you export. It fails when a short name resolves to another constant, and when an exported name is missing from the list.
 
 ## Light entries
