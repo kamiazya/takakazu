@@ -1,14 +1,14 @@
 {
  "unit": "u64-native/lowering",
- "experiment": "u64-native",
+ "owner": "Evidentc.Ir.U64Native",
  "modules": [
-  "U64Native.Target",
-  "U64Native.Lower"
+  "Evidentc.Ir.U64Native.Rust",
+  "Evidentc.Ir.U64Native"
  ],
  "theorems": [
-  "U64Native.Rust.FnDef.toPairProgram_eval",
-  "U64Native.toNative?_eval",
-  "U64Native.toNative?_eval_of"
+  "Evidentc.Ir.U64Native.Rust.FnDef.toPairProgram_eval",
+  "Evidentc.Ir.U64Native.toNative?_eval",
+  "Evidentc.Ir.U64Native.toNative?_eval_of"
  ],
  "destinations": [
   "evidentc-core"
