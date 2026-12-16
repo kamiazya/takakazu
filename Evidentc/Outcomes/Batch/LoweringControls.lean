@@ -3,7 +3,7 @@ import Evidentc.Outcomes.Batch.Lowering
 /-!
 # Falsification controls of the lowered batch
 
-The controls of the preregistration of batch-failures, addendum B.4. Each is a variant of the program of
+The controls of the preregistration of batch-failures at a066544, addendum B.4. Each is a variant of the program of
 `Evidentc.Outcomes.Batch.Layout`, built from the same parts, with another count of the aggregation loop,
 another sentinel, or an aggregate that keeps the first failure it visits. They are defined here
 and not in `Evidentc.Outcomes.Batch.Layout`, so that the layout and its lowering do not hold forms that

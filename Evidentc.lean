@@ -264,9 +264,10 @@ final public name is chosen). It holds what generators share regardless of their
   schedule (`Laws`, `schedule_independent`) and the failure aggregates of a batch (`Aggregate`,
   `failureSet_bit`, `minSentinel_decode`); the batch lowered to one `u32` array of
   the indexed IR, with status and value words, a bit mask and a sentinel, preserved by the Rust
-  and WGSL lowerings (`Layout`, `Lowering`: `Layout.run_batch`, `Layout.lowered_batch`); and
-  falsification controls decided by the kernel (`Controls`, `LoweringControls`). Sequential
-  execution only. Moved from experiments/batch-failures;
+  and WGSL lowerings (`Layout`; `Lowering`: `Layout.run_batch`, `Layout.lowered_batch`); and
+  falsification controls decided by the kernel (`Controls`, `LoweringControls`). Concurrent
+  execution is modelled only as orders of whole invocations. Moved from
+  experiments/batch-failures;
 * `Evidentc.Assumed` (namespace `Evidentc.Assumed`): `f32` programs with calls of assumed
   operations (`Assumed.AssumedOp`, `Assumed.Decl`, `Assumed.AProgram`), operations such as `exp`
   whose result a target provides and is only assumed to lie within a stated bound; their check

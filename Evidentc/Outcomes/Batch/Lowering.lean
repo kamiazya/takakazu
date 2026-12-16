@@ -5,7 +5,7 @@ import Evidentc.Ir.IndexedLower
 # The lowered batch leaves the observation and the aggregates
 
 Proofs about `Evidentc.Outcomes.Batch.Layout.program`, for every `N` with `4N + 2 < 2^32` (also `N = 0`)
-and every array of `4N + 2` words (the preregistration of batch-failures, addendum B).
+and every array of `4N + 2` words (the preregistration of batch-failures at a066544, addendum B).
 
 * `run_loops`: the loop over the elements followed by an aggregation loop over `c ≤ N` elements,
   in either order, whose update of the word `4N` computes a step function (`UpdEval`), leaves
