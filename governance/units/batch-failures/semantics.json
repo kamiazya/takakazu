@@ -1,19 +1,19 @@
 {
  "unit": "batch-failures/semantics",
- "experiment": "batch-failures",
+ "owner": "Evidentc.Outcomes.Batch",
  "modules": [
-  "BatchFailures.Batch",
-  "BatchFailures.Scope",
-  "BatchFailures.Laws",
-  "BatchFailures.Aggregate"
+  "Evidentc.Outcomes.Batch.Batch",
+  "Evidentc.Outcomes.Batch.Scope",
+  "Evidentc.Outcomes.Batch.Laws",
+  "Evidentc.Outcomes.Batch.Aggregate"
  ],
  "theorems": [
-  "BatchFailures.observe_run",
-  "BatchFailures.run_admits",
-  "BatchFailures.stage_no_silent_drop",
-  "BatchFailures.schedule_independent",
-  "BatchFailures.failureSet_bit",
-  "BatchFailures.minSentinel_decode"
+  "Evidentc.Outcomes.Batch.observe_run",
+  "Evidentc.Outcomes.Batch.run_admits",
+  "Evidentc.Outcomes.Batch.stage_no_silent_drop",
+  "Evidentc.Outcomes.Batch.schedule_independent",
+  "Evidentc.Outcomes.Batch.failureSet_bit",
+  "Evidentc.Outcomes.Batch.minSentinel_decode"
  ],
  "destinations": [
   "evidentc-core"

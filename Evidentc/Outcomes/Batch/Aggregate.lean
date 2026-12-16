@@ -1,10 +1,10 @@
-import BatchFailures.Batch
-import BatchFailures.Laws
+import Evidentc.Outcomes.Batch.Batch
+import Evidentc.Outcomes.Batch.Laws
 
 /-!
 # Failure aggregates of a batch, what each one means, and what it loses
 
-Each aggregate is the fold, with an operation of `BatchFailures.Laws`, of a summary of every
+Each aggregate is the fold, with an operation of `Evidentc.Outcomes.Batch.Laws`, of a summary of every
 element of the batch's outcomes (in input order: the sequential reference; by
 `schedule_independent`, the same for every grouping of every permutation).
 
@@ -34,7 +34,7 @@ per-element contract (`satCount_not_realizes_perElement`), and two batches with 
 any-error and different all-or-nothing failures (`anyError_not_realizes_allOrNothing`).
 -/
 
-namespace BatchFailures
+namespace Evidentc.Outcomes.Batch
 
 open Evidentc.Outcomes
 
@@ -342,4 +342,4 @@ theorem satCount_not_realizes_failureSet :
     ¬ Realizes (failureSet (w := 2) ["a", "b"] : List (Outcome Nat Nat) → _) (satCount 4) :=
   not_realizes [.err "a" 0] [.err "b" 0] (by decide) (by decide)
 
-end BatchFailures
+end Evidentc.Outcomes.Batch
