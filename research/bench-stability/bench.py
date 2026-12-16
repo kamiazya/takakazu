@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the bench programs from the kernel copies and measures Ir (cachegrind) and wall time.
 
-Usage: python3 -I bench.py [--rounds P] [--quick]
+Usage: python3 -I bench.py [--rounds P] [--out FILE]
 Writes build/ (ignored) and results/*.json. See README.md for the protocol.
 """
 import hashlib
@@ -251,7 +251,7 @@ def plant_code(variant, ks):
         body = "\\n".join(["add {0:e}, 0"] * k)
         return f'unsafe {{ core::arch::asm!("{body}", inout(reg) v, options(nomem, nostack)); }}'
     if variant == "ctrl_empty":
-        return 'unsafe { core::arch::asm!("", inout(reg) v, options(nomem, nostack)); }'
+        return 'unsafe { core::arch::asm!("/* {0:e} */", inout(reg) v, options(nomem, nostack)); }'
     return ""
 
 
@@ -330,6 +330,7 @@ def main():
     rounds = 15
     if "--rounds" in sys.argv:
         rounds = int(sys.argv[sys.argv.index("--rounds") + 1])
+    out_name = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "raw.json"
     os.makedirs(RESULTS, exist_ok=True)
     meta = {
         "rustc": sh(["rustc", "--version"]).stdout.strip(),
@@ -376,11 +377,12 @@ def main():
         print("ir", n, v, flush=True)
 
     # Environment (H1c).
-    big = dict(os.environ, PAD="x" * (1 << 20))
+    # 1 MiB in 16 variables: Linux limits one string of the environment to 128 KiB.
+    big = dict(os.environ, **{f"PAD{i}": "x" * (1 << 16) for i in range(16)})
     envr = {}
     for n in KERNELS:
         e = exes[(n, "gen")]
-        for label, env, prefix in [("default", None, ()), ("env_i", {}, ()), ("env_1MiB", big, ()),
+        for label, env, prefix in [("default", None, ()), ("env_i", None, ()), ("env_1MiB", big, ()),
                                    ("aslr_off", None, ("setarch", "-R"))]:
             if label == "env_i":
                 prefix = ("env", "-i")
@@ -406,9 +408,9 @@ def main():
                                                 for fn in ("kernel_chain", "kernel_buffer")}
                                    for (n, v) in exes},
            "ir": ir, "env": envr, "wall": wall}
-    with open(os.path.join(RESULTS, "raw.json"), "w") as f:
+    with open(os.path.join(RESULTS, out_name), "w") as f:
         json.dump(raw, f, indent=1, sort_keys=True)
-    print("wrote results/raw.json")
+    print("wrote results/" + out_name)
 
 
 if __name__ == "__main__":

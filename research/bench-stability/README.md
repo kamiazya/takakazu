@@ -127,3 +127,167 @@ A tested result here is about this machine, this compiler and these workloads. A
 does not show that Ir predicts time; H2 measures only how each measure responds to added
 dependent ALU instructions, which is one kind of slowdown (cache misses, branch mispredictions and
 port pressure change time without a proportional Ir change).
+
+## Results
+
+Everything below was added after the measurement; the pre-registration above is unchanged
+except for the one amendment it records.
+
+Environment: Intel Xeon @ 2.10GHz (virtual machine), 4 CPUs, Linux 6.18.44, rustc 1.97.0
+(2d8144b78 2026-07-07), valgrind 3.22.0, ASLR on (`randomize_va_space = 2`), no `perf`. The
+machine was otherwise idle as far as `pgrep` showed (no build running), but it is a shared
+virtual machine, as a CI runner is. Two complete runs: `results/raw.json` (the pre-registered
+run) and `results/raw_rep.json` (a replicate, not pre-registered, run afterwards because the
+wall outcome of H2b was close to its band). Both ran with the repository at `c9f9f53` and the
+harness as committed with these results. Summaries: `results/summary.json`,
+`results/summary_rep.json`; tables: `results/tables.md`, `results/tables_rep.md`.
+
+Rerun: `./run.sh` (about 8 minutes), `./run.sh raw_rep.json` for a replicate.
+
+### Verdicts
+
+| Hypothesis | Run 1 | Replicate | Classification |
+|---|---|---|---|
+| H1a Ir A/A exact | holds: 33 binary-shapes x 3 repetitions, spread 0; `gen` = `gencopy` | holds; every kernel Ir and every whole-process Ir equal to run 1 | tested (this machine, this toolchain) |
+| H1b wall A/A spread > 1% for at least half | holds: 31 of 31 over 1%; spread min 2.6%, median 25%, max 77% | holds: 31 of 31; min 3.3%, median 24%, max 52% | tested |
+| H1c kernel Ir independent of environment | holds for all 3 kernels | not rerun differently (same values) | tested for the 4 conditions tried |
+| H2a Ir detects every plant, size within 10% | detection: 9 of 9; size: exact for xorshift32 and splitmix64, **off for prefix XOR** (see below) | same values | **refuted** (size part, prefix XOR); detection part tested |
+| H2b wall detects plant20 always, misses plant1 somewhere | holds: plant1 missed for splitmix64 (+0.78% < band 1.65%) | **refuted**: plant1 detected for all three | not reproducible: inconclusive |
+
+### Generated kernel versus baseline (run 1; the replicate is within a few percent)
+
+| kernel / shape | Ir gen/base | wall gen/base (medians) | wall gen/base, range over single process pairs | machine code gen = base |
+|---|---|---|---|---|
+| xorshift32 / chain | 1.000 | 1.005 | 0.76-1.40 | yes |
+| xorshift32 / buffer | 1.000 | 1.016 | 0.80-1.24 | yes |
+| splitmix64 / chain | 5.218 | 3.363 | 2.52-4.43 | no |
+| splitmix64 / buffer | 4.545 | 5.108 | 2.80-9.89 | no |
+| prefix XOR / chain | 1.771 | 1.236 | 1.05-1.63 | no |
+| prefix XOR / buffer | 1.667 | 1.600 | 0.80-2.41 | no |
+
+- xorshift32: the generated function and the hand-written one compile to identical machine code
+  for both workloads, so this row is an A/A comparison in disguise: Ir says exactly 1, the wall
+  medians say 1.005 and 1.016, and a single pair of processes says anything from 0.76 to 1.40.
+- splitmix64 over pairs of `u32` executes 5.2 (chain) and 4.5 (buffer) times the instructions of
+  native `u64`, and takes 3.4 and 5.1 times the time.
+- prefix XOR as two 32-bit scans executes 1.7-1.8 times the instructions of one 64-bit scan.
+- The Ir ratio is not the time ratio: they differ by up to a factor 1.55 (splitmix64 chain) and in
+  either direction. Ir measures how much work the code does, not how long it takes.
+
+### Planted slowdowns (chain shape)
+
+| kernel / plant | ΔIr / Ir(gen) | ΔIr = expected? | wall Δ run 1 (band) | wall Δ replicate (band) |
+|---|---|---|---|---|
+| xorshift32 / 1% | +1.01% | exact | +0.98% (0.29%) detected | +2.20% (0.25%) detected |
+| xorshift32 / 5% | +4.98% | exact | +7.91% detected | +9.41% detected |
+| xorshift32 / 20% | +20.00% | exact | +33.4% detected | +35.0% detected |
+| splitmix64 / 1% | +1.00% | exact | +0.78% (1.65%) **missed** | +1.87% (1.26%) detected |
+| splitmix64 / 5% | +4.99% | exact | +6.61% detected | +7.77% detected |
+| splitmix64 / 20% | +20.00% | exact | +30.5% detected | +31.6% detected |
+| prefix XOR / 1% | +8.69% | no: 8.7x | +4.29% (0.94%) detected | +4.35% (1.01%) detected |
+| prefix XOR / 5% | +12.69% | no: 2.5x | +13.8% detected | +12.8% detected |
+| prefix XOR / 20% | +27.68% | no: 1.4x | +47.6% detected | +46.6% detected |
+
+- For xorshift32 and splitmix64 the observed ΔIr equals `K_f * N_chain / B` to the instruction.
+- For prefix XOR every plant, and the empty control, adds 50,331,648 instructions beyond the
+  planted ones (3 per step): the planted `asm!` block takes the state word `s` as an opaque
+  register, so the compiler can no longer use what it knew of `s` (0 or 1, from `m >> 31`), which
+  in `gen` lets it write the `select` as a negate-and-xor. Subtracting the control's ΔIr leaves
+  exactly the planted count. The planting method itself changed the kernel, and Ir showed it; the
+  pre-registered size check (H2a) is refuted for this kernel because the plant was not a pure
+  addition.
+- For xorshift32 and splitmix64, the wall increase of the 5% and 20% plants is 1.3-1.9 times the
+  Ir increase: the planted instructions are one dependent chain of 1-cycle adds, while the kernels
+  around them retire more than one instruction per cycle. At 1% the ratio ranged from 0.8 to 2.2
+  between the two runs, which is noise as much as signal.
+- The wall band `T` came from three median ratios and was small (0.25-7%) even though single
+  processes spread by about 25%: the process medians are bimodal (a few processes run about 20%
+  faster than the rest, e.g. 24.5 ms against 31.5 ms for xorshift32), and the median of 15 hides
+  that. Whether the 1% plant counts as detected changed between two identical runs, so a 1%
+  wall difference is at the edge of what this protocol resolves here, and the three-ratio band is
+  probably optimistic.
+
+### Environment and A/A details (H1a, H1c)
+
+| kernel | kernel Ir: default / `env -i` / +1 MiB env / ASLR off | whole-process Ir: same order |
+|---|---|---|
+| xorshift32 | 168,427,527 (all four) | 168,856,902 / 168,722,838 / 168,866,084 / 168,856,902 |
+| splitmix64 | 1,141,506,062 (all four) | 1,141,934,301 / 1,141,800,237 / 1,141,943,483 / 1,141,934,301 |
+| prefix XOR | 654,966,794 (all four) | 655,395,027 / 655,260,963 / 655,404,209 / 655,395,027 |
+
+- The kernel Ir did not move; the whole-process Ir moves with the size of the environment
+  (-134,064 with `env -i`, +9,182 with 1 MiB, presumably start-up code walking it) and did not move
+  with ASLR. A measure over the whole process would carry that noise; one over the kernel function
+  did not.
+- The 1 MiB environment was 16 variables of 64 KiB, because Linux limits one string of the
+  environment to 128 KiB (a single 1 MiB variable fails with E2BIG); a deviation from the wording
+  of the pre-registration, not from its intent.
+- `gen` and `gencopy` are not byte-identical binaries (the source file name is embedded), but
+  their kernel functions are identical machine code; rebuilding produced byte-identical binaries
+  (every SHA-256 equal between the two runs).
+
+### Negative controls
+
+| control | machine code = gen | ΔIr | Ir detects | wall Δ run 1 / replicate | wall detects |
+|---|---|---|---|---|---|
+| xorshift32 empty `asm!` | yes | 0 | no | -0.29% / -0.43% | no / no |
+| splitmix64 empty `asm!` | yes | 0 | no | -1.06% / -0.52% | no / no |
+| splitmix64 reordered lines | no (different instruction order) | 0 | no | -0.59% / +0.51% | no / no |
+| prefix XOR empty `asm!` | **no** | +50,331,648 (+7.7%) | yes | +2.42% / +2.83% | yes / yes |
+
+- NC1: three controls that do not change the work are not detected by either measure. The prefix
+  XOR "no-op" was not one: it changed the machine code (54 to 61 instructions in the function),
+  Ir reports the change and wall reports a slowdown too. By the pre-registered rule this is a
+  real code change, not a false positive; it is also a warning that a "work-preserving" edit can
+  change codegen, and that only the machine code settles which it was.
+- Reordering two independent lines of splitmix64 changed the instruction order but not the count
+  (ΔIr 0): Ir is blind to a schedule change. Wall did not see a difference either.
+- NC2: each copy matched its source range; each copy with one character changed was rejected.
+- NC3: per kernel and shape every variant gave one checksum across all runs (generated, copy,
+  baseline, plants, controls); the xorshift32 mutant (13 changed to 12) gave a different checksum
+  on both shapes. So each baseline computes the same values as its generated kernel on these
+  inputs (tested on these inputs, not proven).
+
+### Limitations
+
+- One machine (a virtual x86-64 machine), one compiler version, default target CPU, two runs. A
+  shared CI runner was not measured; "Ir is stable there too" is an assumption.
+- Ir is a property of the binary on a given instruction set: it changes with the compiler
+  version, flags and target features, and it would differ on Arm. It is reproducible, not
+  machine-independent in general.
+- Ir is not time: ratios differed by up to 1.55x, an instruction reorder left Ir unchanged, and
+  cache misses, branch mispredictions and port pressure change time without changing Ir. The
+  buffer workloads (16-32 MiB) are memory-heavy, and there Ir says nothing about memory traffic.
+- The kernels in `splitmix64.rs` and `prefix_xor.rs` are taken from the experiments' READMEs, not
+  from generator output (no Lean build); the generated `prefix_xor_u64` was not available and
+  was replaced by two chained `prefix_xor` calls, as `prefix_xor_u64` is described.
+- The wall band from three median ratios is a weak estimate of noise; no confidence interval or
+  rank test was pre-registered, and none is claimed.
+- A run under valgrind is much slower than a native run (not measured here; the whole Ir part of
+  one run, 33 binary-shapes x 3 repetitions plus 12 environment runs, fit in a few minutes), so a
+  CI lane over many kernels may need smaller workloads.
+
+### What this suggests for #148 (proposals only)
+
+1. **Two measures with two jobs.** Kernel Ir from cachegrind, which needs no Rust dependency and
+   was exact here across repetitions, rebuilds, environment size and ASLR, could be the signal
+   that compares base and head of a pull request: any change is real (a different instruction
+   stream), so it could be reported without false alarms. Wall-clock, as medians of interleaved
+   processes, stays the measure that answers "is it faster", reported on `main` and never
+   gating, as #148 already says.
+2. **Do not read Ir as speed.** The gen/base Ir ratio and the time ratio differed by up to 1.55x
+   here, so a manifest or a claim should not state a speed from Ir; "executes N times the
+   instructions of the baseline on rustc X, x86-64" is what Ir supports.
+3. **Committed records.** Because Ir was identical to the instruction across runs here, an Ir
+   ratio pinned to a toolchain and target is the kind of statement that a committed record could
+   hold as a `tested` claim with its environment, as the GPU records do; wall times could stay
+   outside the manifests (they moved by several percent between identical runs).
+4. **Wall protocol.** Single process pairs ranged from 0.74 to 1.40 for identical machine code,
+   so a comparison needs many interleaved processes per side, and even 15 did not reproducibly
+   resolve 1% here. A band computed from more A/A pairs, or a rank test, would need its own
+   pre-registered check.
+5. **splitmix64 and native `u64`.** The pair representation costs 4.5-5.2x the instructions
+   and 3.4-5.1x the time of native `u64` here: material for whether the generator should emit a
+   native-`u64` realization.
+6. **valgrind on the runner** is an installed tool, not a Cargo dependency; whether that is
+   acceptable for a workflow is a maintainer decision, not tested here.
