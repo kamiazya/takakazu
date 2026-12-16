@@ -65,10 +65,7 @@ structure Model where
   deriving Repr
 
 /-- The value of variable `i`: the `i`-th of the values in scope. -/
-def lookup : List (BitVec 32) → Nat → BitVec 32
-  | [], _ => 0
-  | v :: _, 0 => v
-  | _ :: vs, i + 1 => lookup vs i
+def lookup (ρ : List (BitVec 32)) (i : Nat) : BitVec 32 := ρ.getD i 0
 
 /-- The value of an expression, with `ρ` the values in scope (the latest `let` first, then the
 parameters in order). -/
