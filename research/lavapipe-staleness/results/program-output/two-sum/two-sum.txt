@@ -1,0 +1,28 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+  relation fails for ["two_sum_err", "fast_two_sum_err"]: a 3f800000 b 33000000, gpu [3f800000, 00000000, 00000000, 33000000, 00000000], cpu [3f800000, 33000000, 33000000, 33000000, 00000000]
+  relation fails for ["two_sum_err", "fast_two_sum_err"]: a 3f800000 b b3000000, gpu [3f800000, 00000000, 00000000, b3000000, 00000000], cpu [3f800000, b3000000, b3000000, b3000000, 00000000]
+  relation fails for ["two_sum_err"]: a 3f800000 b 3f800001, gpu [40000000, 00000000, 00000000, 3f800001, 00000000], cpu [40000000, 34000000, 34000000, 3f800001, 00000000]
+  relation fails for ["two_sum_err", "fast_two_sum_err"]: a 3f800000 b 3dcccccd, gpu [3f8ccccd, 00000000, 00000000, 3dcccccd, 00000000], cpu [3f8ccccd, b2c00000, b2c00000, 3dcccccd, 00000000]
+  relation fails for ["two_sum_err", "fast_two_sum_err"]: a 3f800000 b bdcccccd, gpu [3f666666, 00000000, 00000000, bdcccccd, 00000000], cpu [3f666666, 32c00000, 32c00000, bdcccccd, 00000000]
+vectors: 20576 pairs, GPU words that differ from the CPU: a + b 0, fast_two_sum_err 7743, two_sum_err 14936, a * b 0, dekker_two_prod_err 0
+vectors sum: 20576 results compared, 90 both NaN (0 of them with different bits), 0 mismatched
+vectors fast_two_sum_err: 20576 results compared, 0 both NaN (0 of them with different bits), 7743 mismatched
+vectors two_sum_err: 20576 results compared, 0 both NaN (0 of them with different bits), 14936 mismatched
+vectors product: 20576 results compared, 96 both NaN (0 of them with different bits), 0 mismatched
+vectors dekker_two_prod_err: 20576 results compared, 3634 both NaN (8 of them with different bits), 0 mismatched
+vectors: of the pairs with the hypotheses, a GPU zero where the CPU's error term is nonzero: fast_two_sum_err 7389, two_sum_err 14741
+vectors relations on the GPU: two_sum_err 14741 of 20381 pairs fail, fast_two_sum_err 7389 of 10239 pairs fail, dekker_two_prod_err 0 of 12858 pairs fail
+  relation fails for ["two_sum_err"]: a 3a85a4dc b c0e16b16, gpu [c0e162bc, 00000000, 00000000, bbeb5b9a, 2f7f8460], cpu [c0e162bc, 00000000, 341b8000, bbeb5b9a, 2f7f8460]
+  relation fails for ["two_sum_err", "fast_two_sum_err"]: a 6dc47761 b e2089d8a, gpu [6dc47760, 00000000, 00000000, ff800000, ffc00000], cpu [6dc47760, e009d8a0, e009d8a0, ff800000, ffc00000]
+  relation fails for ["two_sum_err"]: a 3a02c2fd b 539ceef0, gpu [539ceef0, 00000000, 00000000, 4e2051bc, 40a03300], cpu [539ceef0, 00000000, 3a02c2fd, 4e2051bc, 40a03300]
+  relation fails for ["two_sum_err"]: a 83a3f88e b 35477445, gpu [35477445, 00000000, 00000000, 800001ff, 00000000], cpu [35477445, 00000000, 83a3f88e, 800001ff, 00000000]
+  relation fails for ["two_sum_err"]: a 6d5fe21c b fa1facc7, gpu [fa1facc7, 00000000, 00000000, ff800000, ffc00000], cpu [fa1facc7, 00000000, 6d5fe21c, ff800000, ffc00000]
+random: 4194304 pairs, GPU words that differ from the CPU: a + b 0, fast_two_sum_err 1549171, two_sum_err 3039179, a * b 0, dekker_two_prod_err 0
+random sum: 4194304 results compared, 8123 both NaN (0 of them with different bits), 0 mismatched
+random fast_two_sum_err: 4194304 results compared, 0 both NaN (0 of them with different bits), 1549171 mismatched
+random two_sum_err: 4194304 results compared, 0 both NaN (0 of them with different bits), 3039179 mismatched
+random product: 4194304 results compared, 8123 both NaN (0 of them with different bits), 0 mismatched
+random dekker_two_prod_err: 4194304 results compared, 715445 both NaN (367 of them with different bits), 0 mismatched
+random: of the pairs with the hypotheses, a GPU zero where the CPU's error term is nonzero: fast_two_sum_err 1514250, two_sum_err 3028516
+random relations on the GPU: two_sum_err 3028516 of 4183641 pairs fail, fast_two_sum_err 1514250 of 2092729 pairs fail, dekker_two_prod_err 0 of 2630400 pairs fail
+FAILED: a relation failed on the GPU's results

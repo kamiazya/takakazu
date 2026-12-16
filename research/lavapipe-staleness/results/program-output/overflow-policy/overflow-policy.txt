@@ -1,0 +1,4 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+overflow_policy vectors: 4292 inputs, 0 mismatched words, 0 native mismatched words, input fnv1a64 41de47015fd1f8b3, cpu output fnv1a64 a0fef7c824a6ebc6, gpu output fnv1a64 a0fef7c824a6ebc6
+overflow_policy random: 4194304 inputs, 0 mismatched words, 0 native mismatched words, input fnv1a64 ff9c6adc9d0f7f3a, cpu output fnv1a64 0cb92b2fa50422df, gpu output fnv1a64 0cb92b2fa50422df
+all GPU words equal to the CPU, and all CPU words to the standard library

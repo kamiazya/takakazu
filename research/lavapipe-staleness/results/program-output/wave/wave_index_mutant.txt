@@ -1,0 +1,23 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+wave_step vectors: 208 pairs, 7276 mismatched values, largest difference 2089817659 ULP, input fnv1a64 4770c3493ca53c2d, cpu output fnv1a64 cb8971073d0b11fa, gpu output fnv1a64 61061442cf378981
+wave_step vectors f32 results: 13312 results compared, 0 both NaN (0 of them with different bits), 7276 mismatched
+  pair 1, cell 43: gpu 0x3e4ccccd (2e-1), cpu 0x00000000 (0e0)
+  pair 1, cell 44: gpu 0x00000000 (0e0), cpu 0x3e4ccccd (2e-1)
+  pair 2, cell 43: gpu 0x3e4ccccd (2e-1), cpu 0x00000000 (0e0)
+  pair 2, cell 44: gpu 0x00000000 (0e0), cpu 0x3e4ccccd (2e-1)
+  pair 4, cell 9: gpu 0xbe4cccce (-2.0000002e-1), cpu 0xbf19999a (-6e-1)
+wave_step unit: 4096 pairs, 147455 mismatched values, largest difference 2090238946 ULP, input fnv1a64 97109593b3ba9870, cpu output fnv1a64 a22f25ba689896c3, gpu output fnv1a64 5a071e26930b8900
+wave_step unit f32 results: 262144 results compared, 0 both NaN (0 of them with different bits), 147455 mismatched
+  pair 0, cell 9: gpu 0xbd304cce (-4.3041997e-2), cpu 0xbd99a9fa (-7.5031236e-2)
+  pair 0, cell 10: gpu 0xbd3f5b2e (-4.6717815e-2), cpu 0x3ddf8599 (1.09141536e-1)
+  pair 0, cell 11: gpu 0x3ec00305 (3.7502304e-1), cpu 0x3ef774cf (4.8331305e-1)
+  pair 0, cell 12: gpu 0xbe75d362 (-2.4006417e-1), cpu 0xbe9bee0a (-3.0455047e-1)
+  pair 0, cell 13: gpu 0x3c72f7c0 (1.4829576e-2), cpu 0xbc3a8300 (-1.1383772e-2)
+wave_step scaled: 4096 pairs, 115145 mismatched values, largest difference 2590504453 ULP, input fnv1a64 146d2f1260de082a, cpu output fnv1a64 4fc1e3ce3a6346f2, gpu output fnv1a64 e3967b9539159921
+wave_step scaled f32 results: 262144 results compared, 0 both NaN (0 of them with different bits), 115145 mismatched
+  pair 0, cell 9: gpu 0xc5d41365 (-6.7864243e3), cpu 0xc5d0b8cd (-6.6791e3)
+  pair 0, cell 10: gpu 0xc7ec71d6 (-1.2105967e5), cpu 0xc7ed056f (-1.2135487e5)
+  pair 0, cell 11: gpu 0xc9b293d0 (-1.462906e6), cpu 0xc9b28a96 (-1.4626108e6)
+  pair 0, cell 12: gpu 0x37e31e3a (2.7074584e-5), cpu 0x36f92408 (7.424973e-6)
+  pair 0, cell 13: gpu 0x47bf84a2 (9.8057266e4), cpu 0x47f5fb51 (1.2594263e5)
+FAILED: some GPU values differ from the CPU
