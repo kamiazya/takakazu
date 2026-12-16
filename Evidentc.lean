@@ -28,6 +28,13 @@ import Evidentc.Ir.Indexed
 import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32Indexed
 import Evidentc.Ir.F32IndexedLower
+import Evidentc.Ir.Storage.Kernel
+import Evidentc.Ir.Storage.Lower
+import Evidentc.Ir.Storage.Frame
+import Evidentc.Ir.Storage.Fold
+import Evidentc.Ir.Storage.Theorem
+import Evidentc.Ir.Storage.Uniform
+import Evidentc.Ir.Storage.UniformTheorem
 import Evidentc.Ir.Horner
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
@@ -231,6 +238,15 @@ final public name is chosen). It holds what generators share regardless of their
 * `Evidentc.Ir.F32IndexedLower`: their lowerings to Rust and WGSL, proven to leave the same
   arrays over every binary32 interface (`Ir.F32IndexedProgram.toRust_runWith`;
   `Ir.F32IndexedProgram.toWgsl_runWith`, for every out-of-bounds outcome);
+* `Evidentc.Ir.Storage` (namespace `Evidentc.Ir.Storage`): a WGSL compute entry point over
+  storage buffers with one cell per invocation (`Kernel`, its printer and a modelled semantics
+  of a dispatch as some sequential order of whole invocations), the checked per-cell lowering
+  of an `f32` indexed program to it (`Lower`, `toKernel?`), and the theorem that a dispatch of
+  every id of the grid once, in any order, leaves the arrays the loop program leaves
+  (`Frame`, `Fold`, `Theorem`: `toKernel?_dispatch`, `toKernel_valid`); the same with `f32`
+  and `u32` scalar parameters in one uniform binding (`Uniform`, `UniformTheorem`:
+  `toUKernel?_dispatch`). Moved from experiments/storage-lowering, which keeps the wave
+  step, its generator and its negative controls;
 * `Evidentc.Wesl.Package` (namespace `Evidentc.Wesl`): a model of a WESL package
   (modules, declarations, imports, exports), its layout rule `Layout` with the checker
   `checkLayout` (`checkLayout_iff`), and a model of linking (resolution, stripping,
