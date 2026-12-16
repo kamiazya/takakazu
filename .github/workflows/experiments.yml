@@ -669,9 +669,10 @@ jobs:
       # The evidence of this run for the placement report, in the form of a check job's, with
       # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact). The
       # axiom report is tests/library/axioms.txt, the aggregate that check.sh generates at this
-      # commit: check.sh deletes any earlier one first and writes it only after the shards in
-      # tests/library/axioms/ equal what Lean reports for every theorem of both libraries, so it
-      # is copied only when check.sh succeeded.
+      # commit: check.sh deletes any earlier one before its first step and publishes it only after
+      # the shards in tests/library/axioms/ equal what Lean reports for every theorem of both
+      # libraries and scripts/check-axioms.py accepts it, so a failed run leaves none; it is
+      # copied only when check.sh succeeded.
       - name: Collect placement evidence
         if: always() && steps.run.outcome != 'skipped'
         env:

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Split the output of Axioms.lean into the shards of each module, compare them with the
-committed shards, and write the aggregate.
+committed shards, and write the aggregate (check.sh passes a candidate path, which it
+publishes only after the remaining checks of the whole library pass).
 
 Usage: axioms_shards.py run --output FILE --shards DIR --aggregate PATH [--update]
        axioms_shards.py self-test
