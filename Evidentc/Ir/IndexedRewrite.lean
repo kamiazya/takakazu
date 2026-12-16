@@ -2,6 +2,7 @@ import Evidentc.Ir.IndexedLower
 import Evidentc.Ir.F32IndexedLower
 import Evidentc.Ir.Rewrite
 import Evidentc.Ir.F32Rewrite
+import Evidentc.Ir.Loop
 
 /-!
 # Rewrites of indexed and in-place programs that preserve their result
@@ -74,9 +75,10 @@ The rewritten programs are named as in `Evidentc.Ir.Rewrite`: the first componen
 theorem about a program named by `def q := (p.rewrite state).1` is checked without evaluating
 the rewrite in the kernel.
 
-Searched before defining: Lean core v4.19.0 has `List.takeWhile_append_dropWhile`,
-`List.drop_append_of_le_length` and `List.length_drop`, used below; no lemma on `Env.set` past
-another binding (`Env` is this IR's own type), which is proven here.
+Searched before defining (at Lean v4.19.0, not repeated at v4.36.0): Lean core has
+`List.takeWhile_append_dropWhile`, `List.drop_append_of_le_length` and `List.length_drop`, used
+below; no lemma on `Env.set` past another binding (`Env` is this IR's own type), which is proven
+here.
 
 This module depends on Lean core only.
 -/
@@ -550,13 +552,8 @@ theorem Ins.eval {t : String} {N : Nat} {x y : Env × List (BitVec 32)} (h : Ins
     {r : Expr} (hr : r.reads t = false) : r.eval x.1 = r.eval y.1 :=
   Expr.eval_of_lookup_ne (fun _ hm => h.lookup hm) r hr
 
-theorem Env.length_set (n : String) (w : BitVec 32) : ∀ env : Env, (env.set n w).length = env.length
-  | [] => rfl
-  | (m, mu, v) :: env => by
-    simp only [Env.set]
-    split
-    · rfl
-    · simp [Env.length_set n w env]
+theorem Env.length_set (n : String) (w : BitVec 32) : ∀ env : Env, (env.set n w).length = env.length :=
+  fun env => Evidentc.Ir.length_set env n w
 
 theorem Env.set_ins {t n : String} {mu : Bool} {v w : BitVec 32} (hn : n ≠ t) :
     ∀ (a b : Env), ∃ a' b', (a ++ (t, mu, v) :: b).set n w = a' ++ (t, mu, v) :: b' ∧
