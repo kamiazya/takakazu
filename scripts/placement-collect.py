@@ -99,8 +99,9 @@ boundaries):
               incomplete, the package with the longest directory that contains it, so that
               every closure through it is incomplete. The other inputs feed no closure.
   lakefile    Only the keys name, defaultTargets, require (name, path, git, rev), lean_lib
-              (name) and lean_exe (name, root); any other key, or a lakefile.lean, is a
-              problem, because it could add a dependency that this reading misses.
+              (name, and globs naming only the library, its submodules or both) and lean_exe
+              (name, root); any other key, or a lakefile.lean, is a problem, because it could
+              add a dependency that this reading misses.
   manifest    lake-manifest.json must agree with lakefile.toml: its name, its direct
               (non-inherited) entries, the paths of its inherited path entries, and the git
               packages that the path packages it reaches require. A package whose manifest
@@ -169,7 +170,7 @@ TOOLCHAIN = {"Init", "Std", "Lean", "Lake"}
 
 LAKE_KEYS = {"name", "defaultTargets", "require", "lean_lib", "lean_exe"}
 REQUIRE_KEYS = {"name", "path", "git", "rev"}
-LIB_KEYS = {"name"}
+LIB_KEYS = {"name", "globs"}
 EXE_KEYS = {"name", "root"}
 CARGO_KINDS = {"dependencies": "cargo-normal", "dev-dependencies": "cargo-dev",
                "build-dependencies": "cargo-build"}
@@ -371,6 +372,17 @@ class Repo:
                     if bad or not isinstance(entry.get("name"), str):
                         self.problem(f"{f}: [[{table}]] with keys {sorted(entry)}; "
                                      "expected a name and only " + ", ".join(sorted(keys)))
+                        pkg["complete"] = False
+                        continue
+                    # globs selects which of the library's own modules are built; anything
+                    # beyond the library's name, its submodules or both could build modules
+                    # this reading does not assign to the library.
+                    globs = entry.get("globs", [])
+                    allowed = {entry["name"], entry["name"] + ".+", entry["name"] + ".*"}
+                    if table == "lean_lib" and (not isinstance(globs, list)
+                                                or any(g not in allowed for g in globs)):
+                        self.problem(f"{f}: [[lean_lib]] {entry['name']} with globs {globs!r}; "
+                                     "expected only " + ", ".join(sorted(allowed)))
                         pkg["complete"] = False
                         continue
                     pkg[target].append(entry)
