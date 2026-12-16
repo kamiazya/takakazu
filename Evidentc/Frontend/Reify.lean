@@ -14,7 +14,9 @@ theorem M.denote_eq : ∀ (x₁ … xₖ : BitVec 32), M.denote [x₁, …, xₖ
 
 The theorem's proof is `rfl`, checked by the kernel when it is added, so the reader below is
 not trusted: a reader that built the wrong term fails with a kernel error, which fails the
-build (the unchecked constant left in the file's environment would appear as its own axiom).
+build (the unchecked constant left in the file's environment would appear as its own axiom of
+`M.denote_eq`; the library's axiom inventory does not list these generated theorems, since they
+have no declaration range, so that is not checked by the library suite).
 What the
 theorem relates is the elaborated definition, not the intent of its author; a definition that
 says something else than was meant is read as it is.

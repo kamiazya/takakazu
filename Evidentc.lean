@@ -378,8 +378,8 @@ final public name is chosen). It holds what generators share regardless of their
   lowerings and the claims;
 * `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
   functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
-  variables cannot leave their scope (`Term`, `Exp`, `Body`, `Model` and its denotation); a
-  translation to `Ir.Program` that refuses a name bound twice and keeps the value
+  variables cannot leave their scope (the module `Term`: `Exp`, `Body`, `Model` and its
+  denotation); a translation to `Ir.Program` that refuses a name bound twice and keeps the value
   (`Translate`, `Model.toProgram_eval`), a checked translation that returns only programs
   `Ir.Program.checked` accepts, composed with the Rust and WGSL lowerings
   (`Model.toChecked_lowerings`, `Model.toRust_eval`, `Model.toWgsl_eval`); the command

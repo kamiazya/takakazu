@@ -24,5 +24,5 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "A bounded frontend from a fragment of ordinary Lean functions on BitVec 32 to a well-scoped term language and to the shared u32 Program, with a translation proven to preserve the value and explicit diagnostics for unsupported constructs, Lean v4.19.0"
+ "scope": "A bounded frontend from a fragment of ordinary Lean functions on BitVec 32 to a well-scoped term language and to the shared u32 Program, with a translation proven to preserve the value, a checked translation that returns only programs the IR check accepts, composed with the Rust and WGSL lowerings, and explicit diagnostics for unsupported constructs"
 }
