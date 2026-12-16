@@ -85,6 +85,7 @@ import Evidentc.Transform.Program
 import Evidentc.Transform.Negative
 import Evidentc.Transform.After
 import Evidentc.Transform.RewriteLower
+import Evidentc.Transform.Repr
 import Evidentc.Frontend.Term
 import Evidentc.Frontend.Translate
 import Evidentc.Frontend.Reify
@@ -416,6 +417,17 @@ final public name is chosen). It holds what generators share regardless of their
   with identical statements (`F32Program.rewrite_toRust?_eval'` and the others); and the
   refutation of `rewriteDivRecip` with the program itself as reference
   (`divRecip_id_hr_refuted`, `divRecip_id_refuted`: `x / 3` at `x = 5` in `Binary32.rne`);
+* `Evidentc.Transform.Repr`: two lowerings whose correctness is not equality, as instances of
+  `Checked`: `u64Native`, the native `u64` Rust lowering `Ir.U64Native.toNative?`, a change of
+  representation (inputs and observations related through `Ir.U64Native.halves`), and
+  `assumedRust`, `assumedWgsl`, the lowerings `Assumed.AProgram.toRust?` and `toWgsl?`, a
+  refinement relative to the assumed contract `C` (every result under the target's contract
+  `B` is permitted under `C`, given `B.Sub C`; nothing about a real `exp` or hardware);
+  `Ir.U64Native.toNative?_eval`, `toNative?_eval_of`, `Assumed.AProgram.toRust_sound` and
+  `toWgsl_sound` rederived from them with identical statements (`U64Native.toNative?_eval'`
+  and the others); and the refutations of the halves read lower first
+  (`ReprControl.u64Native_loHi_refuted`) and of the lowering without `B.Sub C`
+  (`ReprControl.assumedRust_without_sub_refuted`);
 * `Evidentc.Frontend` (namespace `Evidentc.Frontend`): a bounded frontend from ordinary Lean
   functions on `BitVec 32` to the shared `u32` `Ir.Program`: a well-scoped term language whose
   variables cannot leave their scope (the module `Term`: `Exp`, `Body`, `Model` and its
