@@ -47,8 +47,9 @@ destination is not `retain`, its outcome is eligible or insufficient (never inva
 conflicting or refuted), the required checks of CI passed, a reviewer other than the author
 found no blocking problem at the head revision, the assessment is the one that CI's `placement
 report` job made for the pull request's current head (run on its merge commit) and the pull
-request cites by the link to that run, and the pull request states exactly the gaps of the
-assessment; and the result has no retain record. Only such a pull request may add a unit to
+request cites by the link to that run, the pull request states exactly the gaps of the
+assessment, and it puts no target-specific implementation of a new backend on `main` (policy
+version 6, `*_of_newTargetCode`); and the result has no retain record. Only such a pull request may add a unit to
 `governance/units/`, and only the unit of the result it places (`PullRequest.clean`,
 `unitAllowed`, `units_of_clean`, `approve_rejected_of_*unit*`). The assessment is the same computation as
 always: the delegation changes who may place a result, not what the evidence shows. After the
@@ -156,6 +157,13 @@ structure PullRequest where
   ciAssessedAt : Option Revision := none
   /-- The gaps of the assessment that the pull request states, by criterion and reason. -/
   statedGaps : List (CriterionId × GapReason) := []
+  /-- The pull request puts the target-specific implementation of a new backend on `main`:
+  code that only a new target uses, an output language or format that no existing backend emits
+  (`docs/placement-policy.md`, Before 0.1, What is not delegated; policy version 6). Whether it
+  does is what the pull request states and the independent reviewer confirms, as for an added
+  unit. The default `false` is only the model's value for a pull request that states "none";
+  it is never a basis for approving a pull request that states nothing. -/
+  newTargetCode : Bool := false
   deriving DecidableEq, Repr
 
 /-- The units the pull request adds to `governance/units/` are none, or exactly one: the
@@ -190,10 +198,11 @@ assessment it carries: the destination is not `retain` (a decision to retain sta
 maintainer's), the outcome is eligible or insufficient (no invalid input, no conflict, no
 refutation), the required checks of CI passed, a reviewer other than the author found no
 blocking problem at the head revision, the assessment is the one CI made for the current head
-(run on its merge commit, cited by run link), and the pull request states exactly the gaps of
-the assessment. -/
+(run on its merge commit, cited by run link), the pull request states exactly the gaps of the
+assessment, and it puts no target-specific implementation of a new backend on `main` (version
+6), which stays the maintainer's. -/
 def PullRequest.delegates (pr : PullRequest) (a : Assessment) : Bool :=
-  a.destination != .retain &&
+  a.destination != .retain && !pr.newTargetCode &&
     (a.outcome == .eligible || a.outcome == .insufficient) && pr.ciGreen && pr.reviewer != "" &&
     pr.reviewer != pr.author && pr.reviewedAt == some pr.head && pr.ciAssessedAt == some pr.head &&
     pr.statedGaps == a.gaps.map fun g => (g.criterion, g.reason)
@@ -508,13 +517,13 @@ theorem binds_iff {rec : AdmissionRecord} {a : Assessment} :
         rec.policyDigest = a.policy.digest ∧ rec.evidenceSnapshot = a.evidenceSnapshot := by
   simp [AdmissionRecord.binds, and_assoc]
 
-/-- The conditions of the delegation: a destination other than `retain`, an outcome that is
-eligible or insufficient, green CI, a reviewer other than the author who reviewed the head
-revision, the assessment that CI made for the current head (run on its merge commit), and its
-gaps stated exactly. -/
+/-- The conditions of the delegation: a destination other than `retain`, no target-specific
+implementation of a new backend, an outcome that is eligible or insufficient, green CI, a
+reviewer other than the author who reviewed the head revision, the assessment that CI made for
+the current head (run on its merge commit), and its gaps stated exactly. -/
 theorem delegates_iff {pr : PullRequest} {a : Assessment} :
     pr.delegates a = true ↔
-      a.destination ≠ .retain ∧
+      a.destination ≠ .retain ∧ pr.newTargetCode = false ∧
         (a.outcome = .eligible ∨ a.outcome = .insufficient) ∧ pr.ciGreen = true ∧
         pr.reviewer ≠ "" ∧ pr.reviewer ≠ pr.author ∧ pr.reviewedAt = some pr.head ∧
         pr.ciAssessedAt = some pr.head ∧
@@ -1194,6 +1203,31 @@ theorem needsRevalidation_rejects {rec : AdmissionRecord} {pr : PullRequest} {q 
       step auth w s (.admitDirectly q rec pr) = none :=
   ⟨by simp [step, hs], admit_rejected_of_not_approved (by simp [hs]),
     admitDirectly_rejected_of_existing hs⟩
+
+/-! ## Target-specific implementation of a new backend stays the maintainer's (version 6)
+
+The delegation does not place target-specific implementation of a new backend on `main`: such a
+pull request is approved and placed only by a maintainer's approval, in every world. -/
+
+/-- The delegation never covers a pull request that puts target-specific implementation of a
+new backend on `main`. -/
+theorem not_delegates_of_newTargetCode {pr : PullRequest} {a : Assessment}
+    (h : pr.newTargetCode = true) : pr.delegates a = false := by
+  simp [PullRequest.delegates, h]
+
+/-- `approve` of such a pull request by an actor who is not authorized is rejected in every
+world. -/
+theorem approve_rejected_of_newTargetCode {rec : AdmissionRecord} {pr : PullRequest}
+    {a : Assessment} (ha : s.assessment = some a) (hu : auth rec.actor = false)
+    (h : pr.newTargetCode = true) : step auth w s (.approve rec pr) = none :=
+  approve_rejected_of_not_delegated ha hu (not_delegates_of_newTargetCode h)
+
+/-- `admit directly` by such a pull request, with an approval by an actor who is not
+authorized, is rejected in every world. -/
+theorem admitDirectly_rejected_of_newTargetCode {q : Request} {rec : AdmissionRecord}
+    {pr : PullRequest} (hu : auth rec.actor = false) (h : pr.newTargetCode = true) :
+    step auth w s (.admitDirectly q rec pr) = none :=
+  admitDirectly_rejected_of_not_delegated hu (not_delegates_of_newTargetCode h)
 
 /-! ## Retain stays the maintainer's
 
