@@ -942,9 +942,10 @@ name = "Alpha"
         fail(f"an archived unit of evidentc-core: {e}")
     else:
         result = run_assess(req)
-        if "core.dependency-closure" in claims(req) or result["outcome"] == "eligible":
+        gap = [g for g in result.get("gaps", []) if g["criterion"] == "core.dependency-closure"]
+        if "core.dependency-closure" in claims(req) or [g["reason"] for g in gap] != ["unknown"]:
             fail("an archived unit of evidentc-core: its closure must stay unknown, "
-                 f"outcome {result['outcome']}, evidence {sorted(claims(req))}")
+                 f"gaps {result.get('gaps')}, evidence {sorted(claims(req))}")
         else:
             print("caught: an archived unit of evidentc-core keeps its closure unknown")
 
