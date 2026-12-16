@@ -15,5 +15,11 @@
  "destinations": [
   "evidentc-core"
  ],
- "scope": "u32 subtraction modulo 2^32 in the shared IR (Evidentc.Ir.Expr.sub, Rust wrapping_sub, WGSL u32 -), incubated as the wrapping-sum workaround for a - b in tile-pattern and other experiments, and used by tile-pattern's kernel, Lean v4.19.0"
+ "scope": "u32 subtraction modulo 2^32 in the shared IR (Evidentc.Ir.Expr.sub, Rust wrapping_sub, WGSL u32 -), incubated as the wrapping-sum workaround for a - b in tile-pattern and other experiments, and used by tile-pattern's kernel, Lean v4.19.0",
+ "external": {
+  "repository": "kamiazya/takakazu",
+  "commit": "0f2a0b193179354b6c2261596fd41d16fe5ba6d1",
+  "path": "experiments/tile-pattern",
+  "last-revision": "0f2a0b193179354b6c2261596fd41d16fe5ba6d1"
+ }
 }
