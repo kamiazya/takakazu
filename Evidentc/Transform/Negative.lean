@@ -1,4 +1,4 @@
-import TransformComposition.Program
+import Evidentc.Transform.Program
 
 /-!
 # Negative controls
@@ -18,9 +18,9 @@ import TransformComposition.Program
    end-to-end statement is made for it.
 -/
 
-namespace TransformComposition.Negative
+namespace Evidentc.Transform.Negative
 
-open Evidentc TransformComposition
+open Evidentc Evidentc.Transform
 
 /-- `x` rotated left by 0: the check of the shared IR refuses it. -/
 def rotlZero : Ir.Program where
@@ -96,4 +96,4 @@ theorem rustChecked_rejects (name : String) :
   simp only [rustChecked_run, Ir.Program.toRust?, rotlZero_rewrite_not_checked]
   rfl
 
-end TransformComposition.Negative
+end Evidentc.Transform.Negative
