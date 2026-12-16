@@ -1,6 +1,6 @@
-import TargetCapabilities.Capability
-import TargetCapabilities.RustLegal
-import TargetCapabilities.WgslLegal
+import Evidentc.Backend.Capability
+import Evidentc.Backend.RustLegal
+import Evidentc.Backend.WgslLegal
 
 /-!
 # Rust and WGSL adapters
@@ -24,7 +24,7 @@ declared too, so the target's legality enforces them, but nothing here proves th
 naga accepts every legal program; that is tested on the emitted files only.
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -94,7 +94,7 @@ def rustAssumptions : List String := ["rust_semantics_faithful", "rust_printer_f
 
 /-- A Rust capability: exact, proven by `Program.toRust_eval_of`. -/
 def rustCap (level : Level) (prereqs : List Reason) : Capability :=
-  ⟨level, .exact, prereqs, .proven, ["TargetCapabilities.Program.toRust_eval_of"], rustAssumptions⟩
+  ⟨level, .exact, prereqs, .proven, ["Evidentc.Backend.Program.toRust_eval_of"], rustAssumptions⟩
 
 /-- The Rust backend of the shared lowering. -/
 def rustBackend : Backend where
@@ -112,10 +112,10 @@ def rustBackend : Backend where
     | .names => rustCap .native [.nameNotLowerSnake, .rustKeyword, .nameOutOfScope]
     | .bindings => rustCap .native [.rustUnusedValue]
     | .results => ⟨.native, .exact, [], .proven,
-        ["TargetCapabilities.ArrayProgram.toRust_eval_of"], rustAssumptions⟩
+        ["Evidentc.Backend.ArrayProgram.toRust_eval_of"], rustAssumptions⟩
     | .state => ⟨.native, .exact,
         [.stateArity, .stateNameCaptured, .nameNotLowerSnake, .rustKeyword], .proven,
-        ["TargetCapabilities.ArrayProgram.toRustInPlace_run_of"], rustAssumptions⟩
+        ["Evidentc.Backend.ArrayProgram.toRustInPlace_run_of"], rustAssumptions⟩
 
 theorem rustBackend_consistent : rustBackend.declarationDiagnostics = [] := by decide
 
@@ -135,7 +135,7 @@ def wgslAssumptions : List String := ["wgsl_semantics_faithful", "wgsl_printer_f
 
 /-- A WGSL capability: exact, proven by `Program.toWgsl_eval_of`. -/
 def wgslCap (level : Level) (prereqs : List Reason) : Capability :=
-  ⟨level, .exact, prereqs, .proven, ["TargetCapabilities.Program.toWgsl_eval_of"], wgslAssumptions⟩
+  ⟨level, .exact, prereqs, .proven, ["Evidentc.Backend.Program.toWgsl_eval_of"], wgslAssumptions⟩
 
 /-- The WGSL backend of the shared lowering. -/
 def wgslBackend : Backend where
@@ -154,10 +154,10 @@ def wgslBackend : Backend where
     | .names => wgslCap .native [.nameNotLowerSnake, .wgslReservedName, .nameOutOfScope]
     | .bindings => wgslCap .native [.wgslRedeclaration]
     | .results => ⟨.native, .exact, [.wgslEmptyArray], .proven,
-        ["TargetCapabilities.ArrayProgram.toWgsl_eval_of"], wgslAssumptions⟩
+        ["Evidentc.Backend.ArrayProgram.toWgsl_eval_of"], wgslAssumptions⟩
     | .state => ⟨.native, .exact,
         [.stateArity, .stateNameCaptured, .nameNotLowerSnake, .wgslReservedName], .proven,
-        ["TargetCapabilities.ArrayProgram.toWgslInPlace_run_of"], wgslAssumptions⟩
+        ["Evidentc.Backend.ArrayProgram.toWgslInPlace_run_of"], wgslAssumptions⟩
 
 theorem wgslBackend_consistent : wgslBackend.declarationDiagnostics = [] := by decide
 
@@ -217,4 +217,4 @@ theorem wgslAdapter_emit_checked (name : String) {p : Ir.Program} (h : p.checked
     wgslAdapter.emit wgslAssumptions [] name p = .ok (p.toWgsl name) :=
   emit_of_checked wgslAdapter _ wgslBackend_consistent wgsl_opDiagnostics name h
 
-end TargetCapabilities
+end Evidentc.Backend

@@ -1,4 +1,4 @@
-import TargetCapabilities.Adapter
+import Evidentc.Backend.Adapter
 
 /-!
 # A capability difference, and the programs of the negative controls
@@ -13,9 +13,9 @@ is a checked program that rotates, used by the negative controls.
 (`Scope.rustAndWgsl`), and legal for neither target (`shiftFar_irValid`).
 -/
 
-namespace TargetCapabilities.Difference
+namespace Evidentc.Backend.Difference
 
-open Evidentc Evidentc.Ir TargetCapabilities
+open Evidentc Evidentc.Ir Evidentc.Backend
 
 /-- `rotl(x, 7) + x`: a checked program that uses rotation and `+`. -/
 def rotAdd : Program where
@@ -97,4 +97,4 @@ theorem shiftFar_rejected :
   rw [rustAdapter.emit_of_illegal _ _ _ (by decide), wgslAdapter.emit_of_illegal _ _ _ (by decide)]
   exact ⟨congrArg Except.error (by decide), congrArg Except.error (by decide)⟩
 
-end TargetCapabilities.Difference
+end Evidentc.Backend.Difference

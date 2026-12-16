@@ -1,4 +1,4 @@
-import TargetCapabilities.Split
+import Evidentc.Backend.Split
 
 /-!
 # The Rust lowering needs no WGSL restriction
@@ -16,7 +16,7 @@ The proofs follow those of `Evidentc.Ir.RustLower`, with the hypotheses taken fr
 lists instead of `checked`.
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -190,4 +190,4 @@ theorem Program.toRust_eval_of_legal (name : String) (p : Ir.Program)
     (p.toRust name).eval args = p.eval args :=
   Program.toRust_eval_of name p (semReady_of_legalFor .rust h) args
 
-end TargetCapabilities
+end Evidentc.Backend

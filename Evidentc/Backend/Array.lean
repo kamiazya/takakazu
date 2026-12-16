@@ -1,6 +1,6 @@
-import TargetCapabilities.Capability
-import TargetCapabilities.RustLegal
-import TargetCapabilities.WgslLegal
+import Evidentc.Backend.Capability
+import Evidentc.Backend.RustLegal
+import Evidentc.Backend.WgslLegal
 
 /-!
 # The second family: programs of several result words
@@ -8,7 +8,7 @@ import TargetCapabilities.WgslLegal
 `Evidentc.Ir.ArrayProgram` shares the expressions and statements of `Ir.Program` and has two
 checks of its own: `ArrayProgram.checked`, before the lowerings that return `[u32; N]` and
 `array<u32, N>`, and `ArrayProgram.inPlaceChecked`, before the lowerings that update a state
-array in place. Both are split here as the `u32` check is in `TargetCapabilities.Split`: the
+array in place. Both are split here as the `u32` check is in `Evidentc.Backend.Split`: the
 issues of the body and of every result are those of the first family, and the family adds its
 own reasons, `Reason.wgslEmptyArray` (WGSL's array type needs an element; Rust's `[u32; 0]` is
 a type), `Reason.stateArity` and `Reason.stateNameCaptured` (every target, `Scope.ir`).
@@ -30,7 +30,7 @@ the family: they accept what is legal for their target, with the issues that app
 otherwise. They are not `legalize`, which stays typed on `Ir.Program`.
 -/
 
-namespace TargetCapabilities
+namespace Evidentc.Backend
 
 open Evidentc Evidentc.Ir
 
@@ -423,4 +423,4 @@ theorem ArrayProgram.lower?_of_checked (name : String) {p : Ir.ArrayProgram}
   rw [ArrayProgram.checked_iff_issues] at h
   simp [ArrayProgram.rustLower?, ArrayProgram.wgslLower?, ArrayProgram.legalFor, h]
 
-end TargetCapabilities
+end Evidentc.Backend

@@ -1,4 +1,4 @@
-import TargetCapabilities.Difference
+import Evidentc.Backend.Difference
 
 /-!
 # Negative controls
@@ -30,9 +30,9 @@ are rejected by naga and by rustc.
    and accepted for a request of `tested` (`tested_rotation_accepted_for_tested`).
 -/
 
-namespace TargetCapabilities.Negative
+namespace Evidentc.Backend.Negative
 
-open Evidentc Evidentc.Ir TargetCapabilities TargetCapabilities.Difference
+open Evidentc Evidentc.Ir Evidentc.Backend Evidentc.Backend.Difference
 
 /-! ## 1. A false capability declaration -/
 
@@ -154,4 +154,4 @@ theorem tested_rotation_accepted_for_tested :
         rotAdd = .ok q :=
   (legalize_isOk_iff _ _ _ _).mpr ⟨by decide, by decide⟩
 
-end TargetCapabilities.Negative
+end Evidentc.Backend.Negative
