@@ -17,8 +17,10 @@ fails when:
     imports an entry module (`Evident.<Name>`, two components) or the root module `Evident`:
     entry modules import implementation modules, never the reverse;
   * an entry module of Evident imports another entry module or the root module;
-  * a module file is not imported by its library's root module, so that `lake build` of the
-    library would not build or check it;
+  * a module file is neither imported by its library's root module nor built by a glob of its
+    library in lakefile.toml (`globs = ["<Library>", "<Library>.+"]`), so that `lake build` of
+    the library would not build or check it. A glob decides what is built, not what the root
+    module exports: `import <Library>` gives only the modules the root module imports;
   * the root module imports a module that has no file;
   * a lakefile.toml requires a package other than the library's dependencies: evident
     requires none, evidentc requires evident only.
@@ -45,6 +47,7 @@ LIBRARIES = {
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
+GLOBS = re.compile(r'^globs\s*=\s*\[([^\]]*)\]', re.M)
 IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
 
@@ -118,8 +121,15 @@ def problems(root):
                         found.append(f"{path.relative_to(root)}: {kind}, {module}, imports "
                                      f"{imported}, an entry module or the root")
         listed = set(imports(main.read_text(encoding="utf-8")))
-        for module in sorted(set(modules) - listed):
-            found.append(f"{library}: {module} is not imported by {main.relative_to(root)}")
+        globs = set()
+        if lakefile.is_file():
+            for match in GLOBS.findall(lakefile.read_text(encoding="utf-8")):
+                globs |= set(re.findall(r'"([^"]*)"', match))
+        # `<Library>.+` builds every module under the library's directory (Lake's submodule glob).
+        built = set(modules) if f"{library}.+" in globs else set()
+        for module in sorted(set(modules) - listed - built):
+            found.append(f"{library}: {module} is not imported by {main.relative_to(root)} "
+                         f"and not built by a glob of {library}")
         for module in sorted(m for m in listed - set(modules) if m.split(".")[0] == library):
             found.append(f"{library}: {main.relative_to(root)} imports {module}, which has no file")
     # The libraries Evident and EvidentStd share std/lakefile.toml, so a problem of it is found
@@ -134,6 +144,7 @@ def check(root):
     if found:
         return 1
     print("boundary: every module of Evident, EvidentStd and Evidentc is imported by its root module "
+          "or built by a glob of its library, "
           "and imports only what its library may depend on; no implementation module of Evident "
           "imports an entry module, and no entry module imports another")
     return 0
@@ -170,6 +181,14 @@ CASES = [
      ["imports Mathlib.Data.Real.Basic"]),
     ("a module not imported by the root", {"Evidentc/C.lean": "def c := 1\n"},
      ["Evidentc.C is not imported"]),
+    ("a module built by the glob of evidentc, not imported by the root",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
+                       'name = "Evidentc"\nglobs = ["Evidentc", "Evidentc.+"]\n',
+      "Evidentc/C.lean": "def c := 1\n"}, []),
+    ("a glob of the root module alone does not build the others",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
+                       'name = "Evidentc"\nglobs = ["Evidentc"]\n',
+      "Evidentc/C.lean": "def c := 1\n"}, ["Evidentc.C is not imported"]),
     ("the root imports a missing module", {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.Gone\n"},
      ["Evidentc.Gone, which has no file"]),
     ("no root module", {"Evidentc.lean": None}, ["no root module"]),

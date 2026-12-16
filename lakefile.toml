@@ -10,3 +10,4 @@ path = "std"
 
 [[lean_lib]]
 name = "Evidentc"
+globs = ["Evidentc", "Evidentc.+"]

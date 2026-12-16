@@ -8,7 +8,9 @@
 #   2b. EntryModules.lean: each short name that an entry module of Evident exports, and each
 #      sampled deprecated alias in EvidentStd, is the canonical declaration.
 #   3. The axioms of every theorem of both libraries (Axioms.lean lists them all, from the
-#      environment): the output must equal axioms.txt, and scripts/check-axioms.py must accept
+#      environment; it is run with an import of every module file of evidentc added before its
+#      own imports, so a module that the root module Evidentc does not import, built by the
+#      library's glob, is listed too): the output must equal axioms.txt, and scripts/check-axioms.py must accept
 #      it: sorryAx never, and Lean.ofReduceBool only for the theorems of evidentc named in
 #      native.txt (never for evident). The
 #      comparison with axioms.txt is what catches a theorem that disappears; the count given to
@@ -46,8 +48,13 @@ echo "== 2b. entry modules and deprecated aliases"
 
 echo "== 3. axioms"
 out=$(mktemp)
-trap 'rm -f "$out"' EXIT
-(cd "$root" && mem lake env lean "$here/Axioms.lean") > "$out"
+every=$(mktemp -d)
+trap 'rm -rf "$out" "$every"' EXIT
+# Every module file of evidentc, then Axioms.lean as it is. Lean reads the imports before the
+# first command, so they must come first in one file.
+(cd "$root" && find Evidentc -name '*.lean' | LC_ALL=C sort | sed 's/\.lean$//; s#/#.#g; s/^/import /'
+  cat "$here/Axioms.lean") > "$every/Axioms.lean"
+(cd "$root" && mem lake env lean "$every/Axioms.lean") > "$out"
 count=$(grep -c "^'" "$out" || true)
 # Non-vacuity: the libraries have theorems, so an empty list means the listing broke.
 if [ "$count" -eq 0 ]; then
