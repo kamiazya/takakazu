@@ -424,7 +424,13 @@ def section_shift():
     xs = [0, 1, 0x80000000, 0xFFFFFFFF, 0x12345678, 0x9E3779B9]
     heat_s = [8, 8, 2, 40, 0, 13, 0xFFFFFFFF]  # u32Sets of experiments/scalar-params/Main.lean
     spec_s = [0, 1, 30, 31, 32, 33, 40, 63, 64, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF]
-    oracle = lambda x, s: x >> (s & 31)  # the emitted `>> (s & 31u32)`: Rust and WGSL agree
+    # The oracle is the IR's shift contract (Evidentc/Ir.lean, shrBy: `a >>> b.toNat`, which is
+    # 0 for b >= 32) applied to the amount the model states (scalar-params README:
+    # `>> (s & 31)`). It is NOT independent of the program's own expression; the blindness
+    # result below does not depend on it, because it is also checked oracle-free: the defect
+    # copy against the unmodified copy, in each mode.
+    def ir_shr(a, b): return 0 if b >= 32 else a >> b
+    oracle = lambda x, s: ir_shr(x, s & 31)
     emitted = lambda sem, x, s: sem.shr(x, s & 31)
     dropped = lambda sem, x, s: sem.shr(x, s)
     inputs = {"existing": [(x, s) for x in xs for s in heat_s],
@@ -432,6 +438,15 @@ def section_shift():
     control("S", "unmodified", emitted, oracle, inputs, {})
     E = {"mask_dropped": {"rust-debug": True, "rust-release": False, "wgsl": False}}
     control("S", "mask_dropped", dropped, oracle, inputs, E["mask_dropped"])
+    for mode in MODES:
+        sem = Sem(mode)
+        allin = inputs["existing"] + inputs["spec_boundary_set"]
+        diff = sum(run(dropped, sem, a) != run(emitted, sem, a) for a in allin)
+        record("S", check="oracle-free: mask_dropped vs unmodified copy", mode=mode,
+               inputs=len(allin), differing=diff,
+               expected_differing=("> 0" if mode == "rust-debug" else "0"))
+        if (diff > 0) != (mode == "rust-debug"):
+            RESULTS.append({"section": "S", "disagreements": 1, "mode": mode})
     return E
 
 

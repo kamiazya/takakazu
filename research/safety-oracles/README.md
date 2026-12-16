@@ -97,7 +97,8 @@ without it), x86_64 Linux, base revision above. No cargo, rustc or Lean process 
 read: the committed vectors and WESL of `tests/generation/expected/` and
 `experiments/overflow-policy/check_vectors.py` (run unmodified as a subprocess). Exit code 0
 means every unmodified copy passed its oracle and every planted defect was detected or blind
-exactly as predicted in the script (`expected` field); `out/results.json` holds every record.
+as the script's `expected` field states; `out/results.json` holds every record. Those
+expectations are not pre-registered predictions: see section 8.
 
 ## 3. Claims and independent falsifiers
 
@@ -115,8 +116,8 @@ existing suite actually runs (kinds 1-4 of section 1). Full records: `claims.jso
 | P4 constant shift < 32 | proven + tested | kind 3 with controls (rustc lint, naga) | none | falsifier exists |
 | P1 constant indices (`array_state`) | proven + tested (compile, validate) | kind 3 (rustc, naga constant index) | no `index = len` control in the suite | acceptance only |
 | P1 run-time indices (`IndexedProgram`) | proven | kind 2 for Rust that an experiment executes; **none** for WGSL (no trap; naga accepts run-time indices) | length-1 arrays and fuzzed programs never executed | model-only for WGSL |
-| P1/P5 gather clamp `min(k, 7)` | proven + tested | kind 1 (Python) and kind 2 (Rust bounds check) | `k` = 1, 6, 9 absent (not needed by any defect tried) | falsifier exists |
-| P4 `unsafe new_unchecked` (nonzero) | proven (bv_decide, trusts `Lean.ofReduceBool`) + tested (`--exhaustive` only) | kind 2: exhaustive run, only with `--exhaustive` | none with `--exhaustive` | falsifier exists |
+| P1/P5 gather clamp `min(k, 7)` | proven + tested | kind 1 (Python) and kind 2 (Rust bounds check) | `k` = 1, 6, 9 absent; `k = 9` is the pre-registered "clamp edge + 1" (the first `k` whose unclamped read reaches `index = len`) | falsifier exists; clamp edge + 1 not exercised |
+| P4 `unsafe new_unchecked` (nonzero) | proven (bv_decide, trusts `Lean.ofReduceBool`) + tested (`--exhaustive` only) | a test-oracle value assertion over all nonzero inputs, run in `--release` and only with `--exhaustive`; not a trap: in release `new_unchecked(0)` is undefined behaviour, and `debug_assert` is off | none with `--exhaustive` | falsifier exists |
 | P5 contract `requires state != 0` | assumed (Rust type; WGSL nothing) | kind 3 (compile_fail doctest) for Rust; none for WGSL | WGSL path is fed input 0 by design | assumed, and stated so |
 | P5 `bounded_u32_try` value < bound | proven + tested | kind 1 (Python from OpenBSD C) | none | falsifier exists |
 
@@ -158,7 +159,13 @@ i32 saturation bound off by one; widening carry dropped; cast compare `<=`; byte
 experiment builds `vectors_cpu.rs` with `rustc -O`. The type-derived extra values detected no
 defect that the existing edges missed.
 
-**S, shift by a run-time amount (scalar-params `heat_advance`, `>> (s & 31)`).** With the mask
+**S, shift by a run-time amount (scalar-params `heat_advance`, `>> (s & 31)`).** The oracle here
+is not independent: it is the IR's shift contract (`shrBy`, `a >>> b.toNat`, 0 for `b >= 32`)
+applied to the amount the model states, `s & 31`, which is the program's own expression. The
+blindness result does not depend on it: `controls.py` also compares the copy with the mask
+dropped against the unmodified copy, oracle-free, and they differ on no input under
+rust-release and WGSL semantics (both take the amount modulo 32) and differ under rust-debug
+(panic). With the mask
 dropped: rust-debug detected (12 of 42 existing inputs, panic); rust-release and WGSL BLIND on
 all 42 existing and 72 spec inputs, since both take the amount modulo 32. The heat vectors
 include `s = 40` and `2^32 - 1` but are run with `-O`.
@@ -172,8 +179,9 @@ clamp `else 9`, clamp test `<=` and clamp `k < 9 else 8` are each detected on th
 xorshift32 (13, 17, 5) on 1088/1088 rows, and `array_state` equals the xoshiro128 state update
 on 280/280. The step is linear over GF(2) with rank 32, so no nonzero word maps to 0, for all
 inputs, independently of the Lean proof. `^=` made `&=` in the first or third line: witness
-input 1 maps to 0 (detected). `^=` made `|=` in the second line: nonzero still preserved
-(correctly not flagged; that defect is a value defect, not a safety one).
+input 1 maps to 0 (detected). `^=` made `|=` in the second line: the step is then not linear,
+and no witness was found in the candidate set (single bits, pairs of bits, low runs); that is
+not a proof that it preserves nonzero.
 
 **N, naga 30.0.2 on the committed WESL (`public` removed).** Unmodified: accepted (3 files).
 `(*state)[4u]`: rejected ("Accessing index 4 is out of [0] bounds"). `t / 0u`: rejected
@@ -194,8 +202,11 @@ indices, and length-1 arrays at run time.
 
 Claims with a strong independent falsifier and boundary coverage: the overflow policies
 (Python and Rust std, boundary pairs, coverage assertions), `bounded_u32_try` (OpenBSD C
-reference), the gather clamp, the Rust side of `guarded_div_rem`, constant shifts, and
-nonzero preservation (with `--exhaustive`).
+reference), constant shifts, and nonzero preservation (with `--exhaustive`).
+
+Claims with an independent falsifier but a boundary gap: the Rust side of `guarded_div_rem`
+(the dividend `t = 2^32 - 1` occurs in 0 of 326 rows) and the gather clamp (the pre-registered
+"clamp edge + 1", `k = 9`, is never exercised).
 
 No defect was found in the generated code. The blind spots are blind spots of the oracles;
 in each case the production configuration (rustc `-O`, WGSL) gives the same value with or
@@ -211,8 +222,11 @@ observable consequence would be a panic in a debug build of a downstream consume
    an external (non-Lean) value oracle to `tests/generation`, as the experiments already have.
 3. State in the claims that the WGSL division guard is not observable at run time, so its
    evidence is the text grep and the proof, not a test.
-4. For WGSL index bounds, record that no run-time falsifier exists by construction; the
-   evidence is the proof plus naga for constant indices.
+4. For WGSL index bounds, record three points: WGSL does not trap on an out-of-range index,
+   so no run-time trap can falsify the claim; the fuzzed indexed programs are never executed;
+   and a value comparison (a GPU run against a reference) can still catch a defect that reads
+   a different cell, as section I shows for the clamp defects under the clamping model.
+5. Add `k = 9` (clamp edge + 1) and `k = 1`, `k = 6` to the gather vectors.
 
 ## 7. Limitations
 
@@ -225,11 +239,27 @@ observable consequence would be a panic in a debug build of a downstream consume
   were not observed on rustc or a GPU here. The rust-release masking and wrapping are as
   `Evidentc/Target/Rust.lean` documents.
 - Detection counts are on the listed inputs only; "no miss observed" is not a proof.
-- The CWE column is a mapping of what each falsifier would observe, not a certification.
+- The CWE mapping is a mapping of what each falsifier would observe, not a certification.
 - Not attempted (needs a cargo or Lean build): the generation suite's debug `cargo test`
   (`bash tests/generation/check.sh`), the exhaustive nonzero run
   (`bash tests/generation/check.sh --exhaustive`), the rustc side of the constant-index
   control, and executing fuzzed indexed programs (no harness exists). Their status here is
   unknown.
+- The WGSL specification text could not be fetched in this environment (w3.org was not
+  reachable), so the section numbers and the run-time division and shift rules cited here
+  rest on the repository's own comments (`Evidentc/Ir.lean`, `Evidentc/Target/Wgsl.lean`),
+  not on a reading of the specification.
 - SARD and SV-COMP (named in the issue) were not evaluated; this record covers only the
   repository's existing generated code.
+
+## 8. Pre-registration gaps
+
+Commit `99d8363` pre-registered the question, the hypothesis, the falsifier kinds, the
+type-derived boundary values, the CWE mapping and the evaluation criteria. It did not contain
+everything its refutation condition refers to. First committed in `c658c2c`, together with the
+measurements, were: section 3 (which the refutation condition names), the 13-claim list, the
+per-claim boundary lists, and the `expected` detection tables (`E` dicts) in `controls.py`
+(sections G, O, S, I, B). The expectations were written while the inventory was being read and
+before `controls.py` was first run, but nothing on the branch shows that order, so they are
+not pre-registered predictions. Read them as recorded outcomes that the script re-checks on
+every run.
