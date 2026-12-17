@@ -15,9 +15,9 @@ theorem M.denote_eq : ∀ (x₁ … xₖ : BitVec 32), M.denote [x₁, …, xₖ
 The theorem's proof is `rfl`, checked by the kernel when it is added, so the reader below is
 not trusted: a reader that built the wrong term fails with a kernel error, which fails the
 build. The command then leaves neither `M` nor `M.denote_eq` in the environment (the
-environment from before `M` is restored), so no model is left without its theorem; the
-library's axiom inventory does not list these generated theorems, since they have no
-declaration range.
+environment from before `M` is restored), so no model is left without its theorem. Both
+declarations get the range of the command, so the library's axiom inventory lists
+`M.denote_eq`.
 What the
 theorem relates is the elaborated definition, not the intent of its author; a definition that
 says something else than was meant is read as it is.
@@ -155,10 +155,13 @@ def elabModelFrontend : CommandElab := fun stx => do
       let model := mkApp2 (mkConst ``Model.mk) (← mkListLit (mkConst ``String) names.toList) bodyE
       -- Both declarations or neither: the kernel checks them synchronously (`Elab.async` off), so
       -- its error is thrown here, and the environment from before `M` is restored on any error,
-      -- including a runtime one (heartbeats, recursion depth).
+      -- including a runtime one (heartbeats, recursion depth). The ranges are in the
+      -- environment too, so a failed command leaves none.
       let env ← getEnv
       tryCatchRuntimeEx
         (withOptions (Elab.async.set · false) do
+          for declName in [name, name ++ `denote_eq] do
+            addDeclarationRangesFromSyntax declName stx stx[1]
           addAndCompile <| .defnDecl {
             name, levelParams := [], type := mkConst ``Model, value := model
             hints := .regular 0, safety := .safe }
