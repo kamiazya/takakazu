@@ -980,6 +980,35 @@ name = "Alpha"
         "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
         check=lambda c, _: None if "model.conformance" not in c and "model.claim-scope" not in c
         else "model claims without a manifest")
+    # A package unit whose manifest is missing or unreadable has lost the claims that could
+    # weaken its semantic assurance: the criterion stays unknown, never stronger than with
+    # the manifest. The first case is the same evidence with its manifest present.
+    tested_shared = [{"claim": "t", "target": "shared", "status": "tested", "scope": "1 = 1"}]
+
+    def semantic_assurance(want):
+        def check(c, _):
+            got = c.get("common.semantic-assurance", {}).get("status")
+            return None if got == want else \
+                f"common.semantic-assurance is {got or 'absent'}, not {want or 'absent'}"
+        return check
+
+    def unreadable_manifest(ev):
+        (ev / "placement-evidence-alpha" / "out" / "manifest.json").write_text("{\"claims\": 1}")
+        return ev
+
+    evidence_control(
+        "package unit with a manifest whose shared claim is tested",
+        evidence(tmp, repo, claims=tested_shared), None,
+        unit="alpha/package", dest="model-kernel", check=semantic_assurance("tested"))
+    evidence_control(
+        "package unit with out/manifest.json missing",
+        evidence(tmp, repo, manifest=False), "manifest out/manifest.json is missing",
+        unit="alpha/package", dest="model-kernel", check=semantic_assurance(None))
+    evidence_control(
+        "package unit with out/manifest.json unreadable",
+        unreadable_manifest(evidence(tmp, repo, claims=tested_shared)),
+        "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
+        check=semantic_assurance(None))
 
     # No theorem is no evidence: neither an Axioms.lean that prints nothing, nor a module
     # unit that lists no theorem, proves anything.
