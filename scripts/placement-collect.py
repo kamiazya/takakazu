@@ -1198,6 +1198,12 @@ class Evidence:
             if not names or len(set(names)) != len(names):
                 self.repo.problem(f"{exp}: axioms.txt reports no theorem, or one twice")
                 return None, "axiom reports are not one per theorem"
+            if "theorems" not in self.unit:
+                # The names the report prints are no list of what it must cover: a deleted
+                # report would go unnoticed and could only strengthen the result.
+                self.repo.problem(f"unit {self.unit['unit']}: names no theorems, and the axiom "
+                                  f"report of {exp} is no list of the theorems it must cover")
+                return None, "no theorems to read the axiom report for"
             printed = names
         if len(reports) != len(printed):
             self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
