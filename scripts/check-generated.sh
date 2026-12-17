@@ -32,8 +32,10 @@
 #       literals have the suffix u32 passes, and the rust mode rejects it without the suffixes
 #       (an out-of-range literal inferred as i32, a method call on a binding of unknown integer
 #       type: E0689) and with a comparison `t < 0u32` (unused_comparisons); naga rejects a
-#       second declaration of a name in one scope; and each mode fails with exit code 127
-#       when rustc or naga is not on PATH.
+#       second declaration of a name in one scope; a library built as the rust mode builds
+#       it, linked to a harness built with -O, panics on a u32 `+` that overflows and on a
+#       u32 shift by 32, and does not with `wrapping_add` and a shift amount masked with
+#       `& 31u32`; and each mode fails with exit code 127 when rustc or naga is not on PATH.
 #
 # Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
 # skipped check. Requires rustc (rust modes) and naga-cli (wgsl modes); GNU sed for the
@@ -41,7 +43,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '6,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '6,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -63,7 +65,8 @@ stem_of() {
 
 # A full library build, not --emit=metadata: rustc's deny-by-default arithmetic_overflow
 # lint, which rejects a constant shift of 32 or more on u32 (an assumption of the Rust AST
-# semantics in Evidentc/Target/Rust.lean), runs only when MIR is built.
+# semantics in Evidentc/Target/Rust.lean), runs only when MIR is built. No -O: the harnesses
+# that link the library get its overflow checks only while it is unoptimised (self-test).
 rust_build() {
   local out="$1" file="$2" stem
   stem=$(stem_of "$file")
@@ -371,6 +374,72 @@ EOF
     expect_reject "$rc" "$out/fixture_redef.log" 'redefinition of `x`' \
       "$out/fixture_redef.wesl (naga should reject a second declaration of x)"
     echo "fixture_redef.wesl: rejected by naga (redefinition of x)"
+
+    # Overflow checks at run time, built as the experiments build: the library by rust_build,
+    # the harness with -O and --extern. A `+` printed for `wrapping_add`, or a shift whose
+    # `& 31u32` was dropped, must panic in the harness on (0xFFFFFFFF, 1) and on a shift by 32.
+    # The checks follow the crate where a function is code-generated: a non-generic function
+    # without #[inline] is code-generated in the library, so they hold only while rust_build
+    # leaves the library unoptimised with overflow checks on. With an optimised library
+    # (-O, or -C opt-level=1), rustc 1.97 also code-generates such functions in the -O
+    # harness, which drops the checks even with -C overflow-checks=on in the library. This
+    # case fails if the checks are lost.
+    # One library holds the correct and the planted functions, so the case costs one -O build.
+    cat > "$out/fixture_wrap_ok.rs" <<'EOF'
+pub fn fixture_add(a: u32, b: u32) -> u32 {
+    a.wrapping_add(b)
+}
+
+pub fn fixture_shr(x: u32, s: u32) -> u32 {
+    x >> (s & 31u32)
+}
+EOF
+    sed -e 's/fn fixture_/fn planted_/' -e 's/a\.wrapping_add(b)/a + b/' -e 's/x >> (s & 31u32)/x >> s/' \
+      "$out/fixture_wrap_ok.rs" > "$out/fixture_wrap_planted.rs"
+    if [ "$(grep -c -e '^    a + b$' -e '^    x >> s$' "$out/fixture_wrap_planted.rs")" -ne 2 ]; then
+      echo "check-generated.sh: could not plant both defects in fixture_wrap_planted.rs" >&2
+      exit 1
+    fi
+    cat "$out/fixture_wrap_ok.rs" "$out/fixture_wrap_planted.rs" > "$out/fixture_wrap.rs"
+    cat > "$out/wrap_harness.rs" <<'EOF'
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let a: u32 = args[2].parse().unwrap();
+    let b: u32 = args[3].parse().unwrap();
+    let r = match args[1].as_str() {
+        "fixture_add" => fixture_wrap::fixture_add(a, b),
+        "fixture_shr" => fixture_wrap::fixture_shr(a, b),
+        "planted_add" => fixture_wrap::planted_add(a, b),
+        "planted_shr" => fixture_wrap::planted_shr(a, b),
+        _ => panic!("unknown function"),
+    };
+    println!("{r}");
+}
+EOF
+    rust_build "$out" "$out/fixture_wrap.rs"
+    rustc --edition=2021 -Dwarnings -O "$out/wrap_harness.rs" \
+      --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_harness"
+    # expect_run FN A B WANT: WANT is the printed result, or the panic message.
+    expect_run() {
+      local fn="$1" a="$2" b="$3" want="$4" log="$out/wrap_$1.log" rc
+      set +e
+      "$out/wrap_harness" "$fn" "$a" "$b" > "$log" 2>&1
+      rc=$?
+      set -e
+      case "$want" in
+        attempt*) expect_reject "$rc" "$log" "$want" "$fn($a, $b) (the -O harness should panic)" ;;
+        *) if [ "$rc" -ne 0 ] || [ "$(cat "$log")" != "$want" ]; then
+             cat "$log" >&2
+             echo "check-generated.sh: $fn($a, $b) should print $want and exit 0" >&2
+             exit 1
+           fi ;;
+      esac
+      echo "fixture_wrap.rs: $fn($a, $b) under a -O harness: $want"
+    }
+    expect_run fixture_add 4294967295 1 0
+    expect_run fixture_shr 1 32 1
+    expect_run planted_add 4294967295 1 'attempt to add with overflow'
+    expect_run planted_shr 1 32 'attempt to shift right with overflow'
 
     # A missing tool is an error with exit code 127 and a message, not a skipped check.
     expect_missing() {
