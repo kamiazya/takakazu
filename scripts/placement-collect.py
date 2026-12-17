@@ -135,7 +135,8 @@ boundaries):
               problem, and the evidence then does not bind to the revision. A theorem
               counts as proven only on ALLOWED_AXIOMS: in axioms.txt by its report, in a
               manifest (under out/ or in the repository) by the evidence text of a proven
-              claim, which is read as unknown when it mentions an axiom (AXIOM_MENTION).
+              claim, which is read as unknown when it is absent, not text or blank, or when
+              it mentions an axiom (AXIOM_MENTION).
   approvals   Reviews and comments saved from the GitHub API (a JSON list). An approval is a
               fenced block ```placement-approval``` in the body; its actor is the author's
               login only when GitHub says the author is an owner, a member or a collaborator,
@@ -1241,8 +1242,11 @@ class Evidence:
                 self.repo.problem(f"{exp}: manifest {p} is missing or has no claims")
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
-        # A claim whose target is missing or unknown weakens every result it could belong to.
-        shared = [c for _, c in claims if c.get("target") not in ("rust", "wesl")]
+        shared = [c for _, c in claims if c.get("target") == "shared"]
+        if shared or axioms is not None:
+            # A claim whose target is missing or unknown lowers the shared result, but never
+            # creates it.
+            shared += [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
         status, notes = None, []
         if axioms is not None:
             status, notes = axioms, [axioms_note]

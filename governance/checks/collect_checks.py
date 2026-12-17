@@ -991,6 +991,20 @@ name = "Alpha"
              proven_claims("Alpha.t", "Alpha.t_rust")[:1] + [untargeted], ("unknown", None))):
         evidence_control(name, evidence(tmp, repo, claims=manifest_claims), None,
                          unit="alpha/package", dest="model-kernel", check=model_statuses(want))
+    # Without Axioms.lean and without a shared claim there is no shared result, and a claim
+    # without a target does not create one: it is the rust claim with its target dropped.
+    r = build(tmp, {"experiments/alpha/Axioms.lean": None})
+    for name, target in (("a rust claim without Axioms.lean", {"target": "rust"}),
+                         ("a manifest claim without a target, and no shared result", {})):
+        claim = {"claim": "t_rust", "status": "proven", "scope": "1 = 1",
+                 "evidence": "Alpha.t_rust", **target}
+        req, _ = request(r, evidence(tmp, r, claims=[claim]), "alpha/package", "evidentc-core")
+        got = claims(req).get("common.semantic-assurance")
+        if got is not None:
+            fail(f"control {name}: common.semantic-assurance is {got['status']}, not absent")
+        elif not target:
+            print(f"caught: {name}")
+    repo = build(tmp)
 
     evidence_control(
         "missing axiom reports", evidence(tmp, repo, axioms="nothing\n"),
