@@ -23,7 +23,8 @@ Labels used below:
 
 Pins: branch `research/lean-native-frontend` at `0d7a8e7`; Lean `v4.36.0`, x86_64 Linux;
 rustc 1.97.0 for the Rust runs. `main` has moved on since (`da3c634`); in particular #709 is
-on `main` and not merged into this branch. No claim here covers another toolchain.
+on `main`. `main` (including #709) was merged into this branch after this file was written; no
+record here was re-run on that merge. No claim here covers another toolchain.
 
 ## 1. What each phase established, and what it did not
 
