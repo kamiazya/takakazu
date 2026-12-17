@@ -1243,10 +1243,12 @@ class Evidence:
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
         shared = [c for _, c in claims if c.get("target") == "shared"]
-        if shared or axioms is not None:
-            # A claim whose target is missing or unknown lowers the shared result, but never
-            # creates it.
-            shared += [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
+        # A claim whose target is missing or unknown lowers every result it could belong to,
+        # and creates one only when it is refuted, so that the result can only be refuted.
+        loose = [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
+        refuted = any(manifest_status(c) == "refuted" for c in loose)
+        if shared or axioms is not None or refuted:
+            shared += loose
         status, notes = None, []
         if axioms is not None:
             status, notes = axioms, [axioms_note]
@@ -1263,8 +1265,8 @@ class Evidence:
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
-        if model:  # Claims without a known target lower this result, but never create it.
-            model += [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
+        if model or refuted:
+            model += loose
         if "model.conformance" in required and model:
             s = "proven"
             for c in model:
