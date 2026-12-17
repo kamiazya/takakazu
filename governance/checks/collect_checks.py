@@ -40,12 +40,16 @@ on small git repositories built for each case.
    beside a well-formed one and a well-formed archived one of another destination, which are
    read.
    Axiom reports are read by the theorem each one names, not by their position: two swapped
-   reports, a name reported twice and a theorem without a report are each caught.
+   reports, a name reported twice and a theorem without a report are each caught. A unit of
+   the library suite without theorems of its own has no list to find a deleted report
+   against: deleting the report that names sorryAx must not strengthen its result.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
 A manifest claim that lacks a field must weaken a result, never strengthen it: a proven claim
 without evidence or with blank evidence is caught, and so is a claim without a target.
+Malformed evidence (a manifest claim that is not an object, a manifest or an axiom report that
+is not UTF-8) is a problem that names its file and its cause, never a traceback.
 
 Usage: python3 collect_checks.py COLLECTOR ASSESS ROOT
 """
@@ -742,6 +746,30 @@ name = "Alpha"
             fail(f"control a unit of a library with {name}: exit {code}: {err.strip()[-300:]}")
         else:
             print(f"caught: a unit of a library with {name}")
+    # The library suite's axiom report is read by the names it prints, so it is no list of the
+    # theorems it must cover: a unit of that suite with no theorems of its own has nothing to
+    # find a deleted report against. Deleting the one report that names sorryAx must not prove
+    # it, so such a unit gets no semantic assurance from the report, and a problem says why.
+    suite_unit = {**library, **unit_files([
+        {"unit": "library/package", "owner": "tests/library", "manifests": [],
+         "destinations": ["test-infrastructure"], "scope": "the library suite"}])}
+    r = build(tmp, suite_unit)
+    sorry_lib = LIBRARY_AXIOMS.replace("'Evidentc.Lib.t' depends on axioms: [propext]",
+                                       "'Evidentc.Lib.t' depends on axioms: [sorryAx]")
+    got = {}
+    for name, axioms in (("full", sorry_lib),
+                         ("less", sorry_lib.replace(
+                             "'Evidentc.Lib.t' depends on axioms: [sorryAx]\n", ""))):
+        req, problems = request(r, library_evidence(r, "lib-suite", axioms=axioms),
+                                "library/package", "test-infrastructure")
+        got[name] = (claims(req).get("common.semantic-assurance", {}).get("status"), problems)
+    rank = {None: 0, "unknown": 0, "assumed": 1, "tested": 2, "proven": 3}
+    name = "a unit of the library suite without theorems, less one axiom report"
+    if rank[got["less"][0]] > rank[got["full"][0]]:
+        fail(f"control {name}: common.semantic-assurance is {got['less'][0]}, stronger than "
+             f"{got['full'][0]} with the whole report")
+    else:
+        expect_problem(name, got["less"][1], "unit library/package: names no theorems")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")
@@ -1113,6 +1141,57 @@ name = "Alpha"
             manifest_text(text)(evidence(tmp, repo, claims=tested_shared)),
             "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
             check=semantic_assurance(None))
+    # Malformed evidence is a problem that names its file and its cause, never a traceback,
+    # and it drops what the file would have said, as a missing one does: a manifest with a
+    # claim that is not an object, a manifest that is not UTF-8, an axiom report that is not
+    # UTF-8. Each evidence is built when its case runs, since evidence() replaces the previous.
+    def evidence_bytes(rel, data, **kwargs):
+        def make():
+            ev = evidence(tmp, repo, **kwargs)
+            (ev / "placement-evidence-alpha" / rel).write_bytes(data)
+            return ev
+        return make
+
+    # An envelope that is not UTF-8 is read as a missing one, which leaves the shared tested
+    # claim of out/manifest.json at tested; every other case drops the result.
+    for name, make, unit, dest, text, *status in (
+            ("a manifest claim that is not an object",
+             evidence_bytes("out/manifest.json",
+                            json.dumps({"claims": tested_shared + [1]}).encode()),
+             "alpha/package", "model-kernel",
+             "manifest out/manifest.json has a claim that is not an object"),
+            ("a manifest that is not UTF-8",
+             evidence_bytes("out/manifest.json", b"{\"claims\": [\"\xff\"]}",
+                            claims=tested_shared),
+             "alpha/package", "model-kernel", "manifest out/manifest.json is not UTF-8 text"),
+            ("an axiom report that is not UTF-8",
+             evidence_bytes("axioms.txt", b"'Alpha.t' depends on axioms: [propext]\n\xff\n",
+                            manifest=False),
+             "alpha/core", "shared-math", "axioms.txt in placement-evidence-alpha is not UTF-8"),
+            ("an envelope that is not UTF-8",
+             evidence_bytes("envelope.json", b"{\"experiment\": \"\xff\"}",
+                            claims=tested_shared),
+             "alpha/package", "model-kernel", "envelope.json is not UTF-8 text", "tested"),
+            ("a malformed manifest of a check that did not succeed",
+             evidence_bytes("out/manifest.json", json.dumps({"claims": [1]}).encode(),
+                            outcome="failure"),
+             "alpha/package", "model-kernel",
+             "manifest out/manifest.json has a claim that is not an object")):
+        code, out, err = collect_raw("evidence", str(repo), str(make()), unit, dest,
+                                     "--assess", assess)
+        problems = [line[len("problem: "):] for line in err.splitlines()
+                    if line.startswith("problem: ")]
+        if code != 0:
+            fail(f"control {name}: exit {code}: {err.strip().splitlines()[-1:]}")
+        elif not has_problem(problems, text):
+            fail(f"control {name}: no problem containing {text!r}; got {problems}")
+        elif (claims(json.loads(out)).get("common.semantic-assurance", {}).get("status")
+              != (status[0] if status else None)):
+            fail(f"control {name}: common.semantic-assurance is "
+                 f"{claims(json.loads(out)).get('common.semantic-assurance')}, not "
+                 f"{status[0] if status else 'absent'}")
+        else:
+            print(f"caught: {name}")
 
     # Axiom reports are read by the theorem each one names, not by its position: alpha/core
     # names Alpha.t only, so a report of Alpha.u in Alpha.t's place must not prove it. A name
