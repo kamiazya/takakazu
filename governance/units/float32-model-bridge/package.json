@@ -1,0 +1,8 @@
+{
+ "unit": "float32-model-bridge/package",
+ "experiment": "float32-model-bridge",
+ "destinations": [
+  "external-integration"
+ ],
+ "scope": "a bridge between Lean core's logical model of Float32 (Float32.Model) and the binary32 bit model of evidentc: bit-for-bit agreement of +, -, * and the conversion from u32 proven on every input, and of fma against a reference fused multiply-add whose agreement with IEEE 754 is assumed; division and square root proven on special operands and checked on samples; witnesses of where they differ, Lean v4.36.0"
+}
