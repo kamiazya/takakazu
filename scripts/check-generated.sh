@@ -8,12 +8,13 @@
 #       Build each file as a Rust library (full build, -Dwarnings, unoptimised, overflow
 #       checks on) into OUT_DIR/lib<stem>.rlib, where <stem> is the file name without .rs; it
 #       is also the crate name.
-#   check-generated.sh harness HARNESS.rs -o OUT [--extern NAME=PATH]... [--opt release|none]
+#   check-generated.sh harness HARNESS.rs -o OUT [--extern NAME=PATH]... [--opt release|none|3]
 #                      [--overflow-checks on|off]
 #       Build HARNESS.rs as a binary OUT linked to the libraries the rust mode built, with the
 #       rust mode's -Dwarnings and edition. Optimisation and overflow checking are independent
-#       and always passed explicitly: --opt release is -O, --opt none is -C opt-level=0;
-#       --overflow-checks gives -C overflow-checks. The default, --opt release with
+#       and always passed explicitly: --opt release is -O, --opt none is -C opt-level=0,
+#       --opt 3 is -C opt-level=3 (on rustc 1.97, -O means the same level; --opt 3 names it
+#       explicitly); --overflow-checks gives -C overflow-checks. The default, --opt release with
 #       --overflow-checks on, is the verification harness: the emitted functions are checked
 #       for overflow wherever they are code-generated, also if #[inline] or generic (checked
 #       on rustc 1.97.0 by the self-test). A
@@ -49,10 +50,11 @@
 #       it, linked to a harness built with -O, panics on a u32 `+` that overflows and on a
 #       u32 shift by 32, and does not with `wrapping_add` and a shift amount masked with
 #       `& 31u32`; the same library, with these functions also as #[inline] and as generic
-#       functions, linked to a harness built by the harness mode with its defaults, panics on
-#       each of the six planted defects and returns the expected value from each of the six
-#       correct functions, and returns the same values from the correct functions with
-#       --overflow-checks off (what the planted ones do there is printed, not required); and
+#       functions, linked to a harness built by the harness mode with its defaults and with
+#       --opt 3, panics on each of the six planted defects and returns the expected value from
+#       each of the six correct functions, and returns the same values from the correct
+#       functions with --overflow-checks off (what the planted ones do there is printed, not
+#       required); the harness mode rejects --opt 2 with exit code 2; and
 #       each mode fails with exit code 127 when rustc or naga is not on PATH.
 #
 # Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
@@ -109,7 +111,8 @@ harness_flags() {
   case "$opt" in
     release) printf '%s\n' -O ;;
     none) printf '%s\n' -C opt-level=0 ;;
-    *) echo "check-generated.sh: --opt must be release or none, not '$opt'" >&2; return 2 ;;
+    3) printf '%s\n' -C opt-level=3 ;;
+    *) echo "check-generated.sh: --opt must be release, none or 3, not '$opt'" >&2; return 2 ;;
   esac
   case "$checks" in
     on | off) printf '%s\n' -C "overflow-checks=$checks" ;;
@@ -521,6 +524,27 @@ EOF
       --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_verify"
     "$BASH" "$self" harness "$out/wrap_harness.rs" --overflow-checks off \
       --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_release"
+    # --opt 3 sets the optimisation level alone: overflow checks stay on unless turned off. On
+    # rustc 1.97 -O is opt-level=3 too, so the run below checks that overflow checks survive;
+    # only the printed flags tell --opt 3 from a fall-back to -O.
+    "$BASH" "$self" harness "$out/wrap_harness.rs" --opt 3 \
+      --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_o3" | tee "$out/wrap_o3.log"
+    grep -qF -- "-C opt-level=3 -C overflow-checks=on ok" "$out/wrap_o3.log" || {
+      echo "check-generated.sh: harness --opt 3 did not build with -C opt-level=3 -C overflow-checks=on" >&2
+      exit 1
+    }
+    # An --opt value outside release, none and 3 is a usage error (exit code 2), not a default.
+    set +e
+    "$BASH" "$self" harness "$out/wrap_harness.rs" --opt 2 \
+      --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_o2" > "$out/wrap_o2.log" 2>&1
+    rc=$?
+    set -e
+    if [ "$rc" -ne 2 ] || [ -e "$out/wrap_o2" ] || ! grep -q -- "--opt must be release, none or 3, not '2'" "$out/wrap_o2.log"; then
+      cat "$out/wrap_o2.log" >&2
+      echo "check-generated.sh: harness --opt 2 exited with $rc, expected 2, a message and no binary" >&2
+      exit 1
+    fi
+    echo "harness --opt 2: rejected with exit code 2"
     # run_wrap BIN FN A B: run FN(A, B) in the harness OUT_DIR/BIN; sets rc and log.
     run_wrap() {
       log="$out/$1_$2.log"
@@ -551,6 +575,10 @@ EOF
       expect_run wrap_verify "fixture_shr$form" 1 32 1
       expect_run wrap_verify "planted_add$form" 4294967295 1 'attempt to add with overflow'
       expect_run wrap_verify "planted_shr$form" 1 32 'attempt to shift right with overflow'
+      expect_run wrap_o3 "fixture_add$form" 4294967295 1 0
+      expect_run wrap_o3 "fixture_shr$form" 1 32 1
+      expect_run wrap_o3 "planted_add$form" 4294967295 1 'attempt to add with overflow'
+      expect_run wrap_o3 "planted_shr$form" 1 32 'attempt to shift right with overflow'
       # The release build must compute the same values with the correct functions. Whether a
       # planted defect panics there depends on where rustc code-generates the function, so
       # it is printed, not required.

@@ -168,7 +168,7 @@ grep -q '^mismatch: line 7,' out/check_vectors_teeth.log \
 echo "check_vectors.py rejects a y one unit in the last place off"
 
 step "the compiled channel against the Lean vectors (bit equality up to NaN) and the proven bound"
-rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern assumed_ops=out/libassumed_ops.rlib -o out/vectors_cpu
+bash "$checker" harness vectors_cpu.rs -o out/vectors_cpu --extern assumed_ops=out/libassumed_ops.rlib
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
 python3 "$tc" grab-all "$rec" agree. out/vectors_cpu.log \
   '^(?P<key>vectors): (?P<compared>[0-9]+) results compared, (?P<nan>[0-9]+) both NaN \((?P<nan_differ>[0-9]+) of them with different bits\), (?P<mismatched>[0-9]+) mismatched$'
@@ -176,7 +176,7 @@ python3 "$tc" grab-all "$rec" "" out/vectors_cpu.log \
   '^(?P<key>domain): (?P<lines>[0-9]+) lines in the model.s domain, (?P<outside>[0-9]+) outside 21u, largest error (?P<max_u>[0-9.]+) u$'
 
 step "Rust's f32::exp on every 4096th magnitude of the domain against 1 ULP; M1 and M2 (control 1)"
-rustc --edition=2021 -Dwarnings -O sweep_cpu.rs --extern assumed_ops=out/libassumed_ops.rlib -o out/sweep_cpu
+bash "$checker" harness sweep_cpu.rs -o out/sweep_cpu --extern assumed_ops=out/libassumed_ops.rlib
 sym=$(nm -D out/sweep_cpu | awk '$1 == "U" && $2 ~ /^expf@/ { print $2 }')
 [ -n "$sym" ] || { echo "out/sweep_cpu does not import expf" >&2; exit 1; }
 python3 "$tc" set "$rec" expf "$sym"

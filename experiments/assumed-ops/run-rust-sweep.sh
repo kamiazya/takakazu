@@ -3,7 +3,9 @@
 # exp_native, on every f32 of the domain |x| <= 87 (2237399042 bit patterns), against the Rust
 # bound of 1 ULP; and the mutants M1 and M2 on every 64th magnitude. Run by hand; check.sh runs
 # the same sweep on every 4096th magnitude and verifies the claims against the committed record
-# records/rust-exp.json.
+# records/rust-exp.json. This script builds with -O alone, as recorded; check.sh adds
+# -C overflow-checks=on, which adds panics to integer arithmetic and leaves the f32 results as
+# they are.
 #
 # Usage: bash run-rust-sweep.sh
 #
