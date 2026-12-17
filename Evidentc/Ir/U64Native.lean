@@ -57,10 +57,8 @@ theorem append_data (a b : String) : (a ++ b).toList = a.toList ++ b.toList :=
   String.toList_append
 
 /-- `n_hi` names the upper half of `n` only: the names of halves determine `n`. -/
-theorem append_suffix_inj {n m s : String} (h : n ++ s = m ++ s) : n = m := by
-  have := congrArg String.toList h
-  simp only [append_data] at this
-  exact String.ext (List.append_cancel_right this)
+theorem append_suffix_inj {n m s : String} (h : n ++ s = m ++ s) : n = m :=
+  (String.append_left_inj s).mp h
 
 /-- The name of an upper half is never the name of a lower half. -/
 theorem hi_ne_lo (n m : String) : n ++ "_hi" ≠ m ++ "_lo" := by
