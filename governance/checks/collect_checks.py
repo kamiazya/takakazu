@@ -977,15 +977,20 @@ name = "Alpha"
         "axioms.txt has 0 reports for 1",
         check=lambda c, _: None if "common.semantic-assurance" not in c
         else "a semantic-assurance claim without axiom reports")
+    def no_axioms_txt(ev):
+        (ev / "placement-evidence-alpha" / "axioms.txt").unlink()
+        return ev
+
+    evidence_control(
+        "no axioms.txt", no_axioms_txt(evidence(tmp, repo)),
+        "no axioms.txt in placement-evidence-alpha",
+        check=lambda c, _: None if "common.semantic-assurance" not in c
+        else "a semantic-assurance claim without an axiom report")
     # A package unit reads its shared claims from its manifest as well, but a proven shared
     # claim is no axiom report: without a readable report its semantic assurance stays
     # unknown, as for a unit with modules, and never stronger than with a report that names
     # sorryAx. Each case keeps the default manifest, with one proven shared claim; each
     # evidence is built when its case runs, since evidence() replaces the previous one.
-    def no_axioms_txt(ev):
-        (ev / "placement-evidence-alpha" / "axioms.txt").unlink()
-        return ev
-
     package_assurance = (
         ("package unit with axioms.txt missing", lambda: no_axioms_txt(evidence(tmp, repo)),
          "no axioms.txt in placement-evidence-alpha", None),
