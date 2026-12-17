@@ -220,9 +220,11 @@ def status_le(a, b):
 
 def manifest_status(claim):
     """The status of a manifest claim for the report: unknown when it is not a status, or when
-    it is proven and its evidence mentions an axiom (AXIOM_MENTION)."""
+    it is proven and its evidence is not text, is blank or mentions an axiom (AXIOM_MENTION)."""
     status = claim.get("status") if claim.get("status") in STATUSES else "unknown"
-    if status == "proven" and AXIOM_MENTION.search(str(claim.get("evidence", ""))):
+    evidence = claim.get("evidence")
+    if status == "proven" and (not isinstance(evidence, str) or not evidence.strip()
+                               or AXIOM_MENTION.search(evidence)):
         return "unknown"
     return status
 
@@ -1239,7 +1241,8 @@ class Evidence:
                 self.repo.problem(f"{exp}: manifest {p} is missing or has no claims")
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
-        shared = [c for _, c in claims if c.get("target") == "shared"]
+        # A claim whose target is missing or unknown weakens every result it could belong to.
+        shared = [c for _, c in claims if c.get("target") not in ("rust", "wesl")]
         status, notes = None, []
         if axioms is not None:
             status, notes = axioms, [axioms_note]
@@ -1256,6 +1259,8 @@ class Evidence:
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
+        if model:  # Claims without a known target lower this result, but never create it.
+            model += [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
         if "model.conformance" in required and model:
             s = "proven"
             for c in model:
