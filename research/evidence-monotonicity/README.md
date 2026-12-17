@@ -4,6 +4,10 @@ Research record, not for merging. Nothing under `scripts/`, `governance/` or `.g
 changed by this branch; every collector variant below is a scratch copy under this directory
 or is read from a git object.
 
+What these results, the merged fixes and the verification-build work imply for the assurance
+architecture (completeness, the expected evidence set, collector and judge, the scope of Lean, a
+contract for downstream projects) is in [architecture.md](architecture.md).
+
 ## 1. Pre-registration
 
 This section was committed before any measurement was run.
