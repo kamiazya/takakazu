@@ -1,0 +1,196 @@
+{
+ "cold_build": {
+  "overflow_policy R": 91.7,
+  "scalar_params_u32 R": 0.7,
+  "gpu-conformance R": 1.1,
+  "overflow_policy R+OC": 91.5,
+  "scalar_params_u32 R+OC": 0.7,
+  "gpu-conformance R+OC": 1.1
+ },
+ "rebuild": {
+  "overflow_policy R": {
+   "n": 5,
+   "min": 0.63,
+   "median": 0.68,
+   "max": 0.77,
+   "all": [
+    0.75,
+    0.77,
+    0.68,
+    0.63,
+    0.66
+   ]
+  },
+  "overflow_policy R+OC": {
+   "n": 5,
+   "min": 0.67,
+   "median": 0.72,
+   "max": 0.74,
+   "all": [
+    0.71,
+    0.74,
+    0.73,
+    0.67,
+    0.72
+   ]
+  },
+  "scalar_params_u32 R": {
+   "n": 5,
+   "min": 0.61,
+   "median": 0.66,
+   "max": 0.72,
+   "all": [
+    0.61,
+    0.72,
+    0.66,
+    0.65,
+    0.7
+   ]
+  },
+  "scalar_params_u32 R+OC": {
+   "n": 5,
+   "min": 0.62,
+   "median": 0.66,
+   "max": 0.7,
+   "all": [
+    0.62,
+    0.7,
+    0.63,
+    0.66,
+    0.67
+   ]
+  },
+  "gpu-conformance R": {
+   "n": 5,
+   "min": 0.98,
+   "median": 1.06,
+   "max": 1.12,
+   "all": [
+    1.12,
+    1.06,
+    0.98,
+    1.01,
+    1.09
+   ]
+  },
+  "gpu-conformance R+OC": {
+   "n": 5,
+   "min": 0.95,
+   "median": 1.01,
+   "max": 1.03,
+   "all": [
+    1.01,
+    0.98,
+    0.95,
+    1.01,
+    1.03
+   ]
+  }
+ },
+ "run": {
+  "overflow_policy R": {
+   "n": 5,
+   "min": 1.9,
+   "median": 1.97,
+   "max": 2.05,
+   "all": [
+    2.01,
+    1.97,
+    1.95,
+    2.05,
+    1.9
+   ]
+  },
+  "overflow_policy R+OC": {
+   "n": 5,
+   "min": 1.86,
+   "median": 2.0,
+   "max": 2.06,
+   "all": [
+    2.06,
+    1.95,
+    2.05,
+    1.86,
+    2.0
+   ]
+  },
+  "scalar_params_u32 R": {
+   "n": 5,
+   "min": 0.42,
+   "median": 0.43,
+   "max": 0.46,
+   "all": [
+    0.44,
+    0.46,
+    0.43,
+    0.43,
+    0.42
+   ]
+  },
+  "scalar_params_u32 R+OC": {
+   "n": 5,
+   "min": 0.4,
+   "median": 0.42,
+   "max": 0.46,
+   "all": [
+    0.46,
+    0.44,
+    0.4,
+    0.42,
+    0.42
+   ]
+  },
+  "gpu-conformance R": {
+   "n": 5,
+   "min": 0.19,
+   "median": 0.19,
+   "max": 0.21,
+   "all": [
+    0.21,
+    0.19,
+    0.19,
+    0.19,
+    0.2
+   ]
+  },
+  "gpu-conformance R+OC": {
+   "n": 5,
+   "min": 0.19,
+   "median": 0.2,
+   "max": 0.21,
+   "all": [
+    0.2,
+    0.19,
+    0.19,
+    0.2,
+    0.21
+   ]
+  }
+ },
+ "size": {
+  "overflow_policy R": {
+   "bytes": 6558920,
+   "stripped": 4989440
+  },
+  "overflow_policy R+OC": {
+   "bytes": 6797608,
+   "stripped": 5155480
+  },
+  "scalar_params_u32 R": {
+   "bytes": 6557536,
+   "stripped": 4988112
+  },
+  "scalar_params_u32 R+OC": {
+   "bytes": 6796432,
+   "stripped": 5154168
+  },
+  "gpu-conformance R": {
+   "bytes": 11935712,
+   "stripped": 8442192
+  },
+  "gpu-conformance R+OC": {
+   "bytes": 12222480,
+   "stripped": 8652008
+  }
+ }
+}

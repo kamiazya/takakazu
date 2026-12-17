@@ -112,3 +112,122 @@ printed); otherwise the mismatch counts per set.
 
 The predictions say nothing about defects other than the two planted kinds, programs other
 than the three above, or a defect that overflows only on inputs that the sets do not contain.
+
+## 6. Results
+
+Observed on 2026-12-17, x86_64 Linux (4 CPUs, shared with other jobs), rustc 1.97.1 (LLVM
+22.1.6), Mesa lavapipe `mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, adapter "llvmpipe (LLVM
+20.1.2, 256 bits)", wgpu 30.0.2 (`results/environment.txt`, with the sha256 of the emitted
+files, which were generated with `lake exe generate` from the unmodified sources of `c47bd75`;
+copies of the two emitted Rust files are in `results/emitted/`). Raw data:
+`results/observe.json`, `results/cost.json` (R, R+OC) and `results/observe-D.json`,
+`results/cost-D.json` (D).
+
+Commands (SCRATCH is a directory outside the repository holding `emitted/`):
+
+```sh
+python3 -I harness/run.py setup SCRATCH
+SITE_U32='[".wrapping_add(r.wrapping_mul(p))", " + r.wrapping_mul(p)", ".wrapping_sub(r.wrapping_mul(p))"]' \
+  python3 -I harness/run.py observe SCRATCH results/observe.json
+python3 -I harness/run.py cost SCRATCH results/cost.json
+CONFS=D SITE_U32=... python3 -I harness/run.py observe SCRATCH results/observe-D.json   # then cost
+python3 -I harness/triggers.py SCRATCH/emitted > results/triggers.txt
+```
+
+### 6.1 Correctness on the unmodified emitted code (prediction 1: held)
+
+| Program | Sets (inputs) | R | R+OC | D |
+|---|---|---|---|---|
+| `overflow_policy` | vectors 4292, random 4194304 | exit 0, 0 mismatched | exit 0, identical lines | exit 0, identical lines |
+| `scalar_params_u32` | 7 sets x 131105 states | exit 0, 0 mismatched | exit 0, identical lines | exit 0, identical lines |
+| `gpu-conformance` | vectors 3075, random 4194304 | exit 0, 0 mismatched | exit 0, identical lines | exit 0, identical lines |
+
+"Identical lines" means every printed line per set, the FNV-1a 64 hashes of input, CPU output
+and GPU output included, equals the R run. No panic in any configuration: no false positive
+from the emitted code, the harness of `src/bin/*.rs`, or wgpu/naga/wesl, on these inputs.
+
+### 6.2 Detection power (predictions 2, 3, 4: held)
+
+| Program | Defect (one site) | R | R+OC | D |
+|---|---|---|---|---|
+| `overflow_policy` | `plus`: `a.wrapping_add(b)` -> `(a + b)` in `u32_wrapping_add` | exit 0, lines identical to unmodified (BLIND) | exit 101, `attempt to add with overflow` at `overflow_policy.rs:14:5`, in the vectors set | as R+OC |
+| `scalar_params_u32` | `plus`: outer `.wrapping_add(r.wrapping_mul(p))` -> `+ r.wrapping_mul(p)` | exit 0, identical (BLIND) | exit 101, `attempt to add with overflow` at `scalar_params_u32.rs:15:48`, in the set `default` | as R+OC |
+| `scalar_params_u32` | `mask`: `>> (s & 31u32)` -> `>> s` | exit 0, identical (BLIND) | exit 101, `attempt to shift right with overflow` at `:15:48`, after the sets `default`, `r_eighth`, `small` were printed, i.e. in `shift_40` | as R+OC |
+| `overflow_policy` | `control`: `wrapping_add` -> `wrapping_sub` (same site) | exit 1; 4264 of 4292 and 4194304 of 4194304 mismatched | identical to R | identical to R |
+| `scalar_params_u32` | `control`: the same site as `plus`, `wrapping_sub` | exit 1; mismatches in all 7 sets | identical to R | identical to R |
+
+Triggering inputs. The panic names the source line, not the input. That the panic is in the
+vectors set (overflow_policy) and in the set `default` (scalar_params_u32 `plus`) follows from no
+set line being printed before it; `shift_40` for `mask` from three set lines being printed. The
+input within the set is from a model of the Rust code (`harness/triggers.py`,
+`results/triggers.txt`), not observed: for overflow_policy `plus`, 1605 of the 4292 vector pairs
+overflow, the first being input 27, `(1, 4294967295)`; for scalar_params_u32 `plus`, 16 to 32 of
+the 33 vector states of each set overflow, the first being state 1 of `default` (all cells
+`4294967295`); for `mask`, every state of `shift_40` and `shift_max` panics (Rust's shift check
+depends on the amount alone), so the first is state 0 of `shift_40`.
+
+### 6.3 Cost (prediction 5: held)
+
+Wall seconds. Rebuild and run: 5 repetitions interleaved R, R+OC; min / median / max. D was
+measured afterwards, interleaved with nothing (section 7).
+
+| Measure | R | R+OC | D |
+|---|---|---|---|
+| cold build, dependencies + `overflow_policy` (1 repetition) | 91.7 | 91.5 | 44.9 |
+| rebuild `overflow_policy` | 0.63 / 0.68 / 0.77 | 0.67 / 0.72 / 0.74 | 0.43 / 0.46 / 0.49 |
+| rebuild `scalar_params_u32` | 0.61 / 0.66 / 0.72 | 0.62 / 0.66 / 0.70 | 0.47 / 0.48 / 0.52 |
+| rebuild `gpu-conformance` | 0.98 / 1.06 / 1.12 | 0.95 / 1.01 / 1.03 | 0.72 / 0.82 / 0.88 |
+| run `overflow_policy` | 1.90 / 1.97 / 2.05 | 1.86 / 2.00 / 2.06 | 13.49 / 13.75 / 14.67 |
+| run `scalar_params_u32` | 0.42 / 0.43 / 0.46 | 0.40 / 0.42 / 0.46 | 3.64 / 3.81 / 3.87 |
+| run `gpu-conformance` | 0.19 / 0.19 / 0.21 | 0.19 / 0.20 / 0.21 | 1.24 / 1.25 / 1.27 |
+| stripped size `overflow_policy` (bytes) | 4989440 | 5155480 (+3.3%) | 13230992 |
+| stripped size `scalar_params_u32` | 4988112 | 5154168 (+3.3%) | 13227960 |
+| stripped size `gpu-conformance` | 8442192 | 8652008 (+2.5%) | 25125936 |
+
+R and R+OC differ by less than the spread of the repetitions in every time measured; the
+stripped binaries are 2.5-3.3% larger. D builds in about half the cold time and runs 6.5 to 9
+times slower.
+
+## 7. Deviations from the pre-registration
+
+- Cold build: one empty target directory per configuration, not per program. The first program
+  built (`overflow_policy`) carries the whole dependency build; the other two then built in
+  0.7-1.3 s, which are rebuilds of their own crate, not cold builds, and are left out of the
+  table (they are in `results/cost.json`).
+- D was added to `harness/run.py` (the `CONFS` variable) after the R and R+OC runs, and run
+  separately, so its times are not interleaved with R and R+OC.
+- The scalar_params_u32 `plus` site was chosen after generation: the outer `wrapping_add` of
+  the stencil sum (the emitted file has two `wrapping_add` in the sum and three in the
+  indices).
+- The triggering input within a set is modelled, not observed (section 6.2).
+- Only the programs were run, not the run scripts: no record check, no WGSL negative control.
+  This host has Mesa 25.2.8, not the 26.2.4 of the committed records, so the record checks
+  would fail on the driver version regardless of the configuration.
+
+## 8. Limitations
+
+- Three programs, one machine, one driver; the other experiment programs of gpu-conformance
+  (wave, splitmix64, exp, prefix_xor, two_sum, fixed_point, posterize, storage, scalar_params,
+  conversions) were not built with overflow checks, so a false positive there (in their harness
+  code or emitted code) is not excluded.
+- Detection needs an input on which the planted operation overflows. The defects here overflow
+  on many inputs of the existing sets; a `+` at a site whose operands never overflow on the sets
+  is not detected by R+OC either. Only `+` for `wrapping_add` and a dropped `& 31u32` were
+  planted; `wrapping_sub`/`wrapping_mul` printed as `-`/`*` and left shifts were not.
+- Under R these defects change no value: release `+` on `u32` wraps and release `>>` masks the
+  amount. The defect is a printed text that no longer says what the IR says, which a consumer
+  building with overflow checks (any debug build) would see as a panic.
+- In R+OC a detected defect is a panic (exit 101) that stops the program at the first
+  overflowing input, so the sets after it are not compared and the mismatch counts are not
+  printed. The run scripts fail on any nonzero exit of the main run (`set -euo pipefail`, the
+  program piped into `tee`), but their negative controls require exit 1 exactly; that interaction was not
+  run.
+- Cold build times are one repetition on a machine shared with other jobs.
+
+## 9. Decisions for the maintainer (not proposed here)
+
+- Whether to build gpu-conformance's programs with overflow checks (environment variable or a
+  profile in `Cargo.toml`), given no false positive and no measurable time cost on this subset.
+- If so, whether to first run the remaining programs under R+OC to look for false positives.
+- Whether a panic (exit 101) should be reported as its own outcome by the run scripts, distinct
+  from a mismatch (exit 1).
