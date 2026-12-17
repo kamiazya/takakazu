@@ -14,9 +14,10 @@ theorem M.denote_eq : ∀ (x₁ … xₖ : BitVec 32), M.denote [x₁, …, xₖ
 
 The theorem's proof is `rfl`, checked by the kernel when it is added, so the reader below is
 not trusted: a reader that built the wrong term fails with a kernel error, which fails the
-build (the unchecked constant left in the file's environment would appear as its own axiom of
-`M.denote_eq`; the library's axiom inventory does not list these generated theorems, since they
-have no declaration range, so that is not checked by the library suite).
+build. The command then leaves neither `M` nor `M.denote_eq` in the environment (the
+environment from before `M` is restored), so no model is left without its theorem; the
+library's axiom inventory does not list these generated theorems, since they have no
+declaration range.
 What the
 theorem relates is the elaborated definition, not the intent of its author; a definition that
 says something else than was meant is read as it is.
@@ -152,13 +153,22 @@ def elabModelFrontend : CommandElab := fun stx => do
         names := names.push (mkStrLit xName.toString)
       let bodyE ← reifyBody fn xs.toList body
       let model := mkApp2 (mkConst ``Model.mk) (← mkListLit (mkConst ``String) names.toList) bodyE
-      addAndCompile <| .defnDecl {
-        name, levelParams := [], type := mkConst ``Model, value := model
-        hints := .regular 0, safety := .safe }
-      let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 xs.toList)
-      let rhs := mkAppN (mkConst fn) xs
-      let type ← mkForallFVars xs (← mkEq lhs rhs)
-      let value ← mkLambdaFVars xs (← mkEqRefl rhs)
-      addDecl <| .thmDecl { name := name ++ `denote_eq, levelParams := [], type, value }
+      -- Both declarations or neither: the kernel checks them synchronously (`Elab.async` off), so
+      -- its error is thrown here, and the environment from before `M` is restored on any error,
+      -- including a runtime one (heartbeats, recursion depth).
+      let env ← getEnv
+      tryCatchRuntimeEx
+        (withOptions (Elab.async.set · false) do
+          addAndCompile <| .defnDecl {
+            name, levelParams := [], type := mkConst ``Model, value := model
+            hints := .regular 0, safety := .safe }
+          let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 xs.toList)
+          let rhs := mkAppN (mkConst fn) xs
+          let type ← mkForallFVars xs (← mkEq lhs rhs)
+          let value ← mkLambdaFVars xs (← mkEqRefl rhs)
+          addDecl <| .thmDecl { name := name ++ `denote_eq, levelParams := [], type, value })
+        fun e => do
+          setEnv env
+          throw e
 
 end Evidentc.Frontend.Reify
