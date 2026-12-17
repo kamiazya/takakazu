@@ -9,7 +9,8 @@ safety-oracles record: a plain Rust `+` panics on overflow with overflow checks 
 with them off; `x >> s` panics for s >= 32 with overflow checks on and takes s modulo 32 with
 them off) and prints the counts it predicts. `observe` copies each kernel into a scratch
 directory, plants each defect by exact text replacement (the number of replaced occurrences is
-asserted), compiles it in three modes with rustc, runs it on the inputs, and compares every
+asserted), compiles it in five modes with rustc (three single-file modes and two
+split builds, library plus harness), runs it on the inputs, and compares every
 output with the model, with an oracle, and with the unmodified copy in the same mode. It writes
 research/debug-release/results/results.json and exits 1 on any outcome the README did not
 pre-register.
@@ -33,7 +34,15 @@ MODES = {
     "debug": ["-C", "opt-level=0", "-C", "debug-assertions=on", "-C", "overflow-checks=on"],
     "plain": [],  # rustc with no flags: opt-level 0, debug assertions and overflow checks on
 }
-CHECKED = {"release": False, "debug": True, "plain": True}
+# Split builds: the kernel as its own library crate, the harness built with -O against it, as
+# the experiments' check.sh do (scripts/check-generated.sh `rust_build`: the library without -O;
+# the harness `rustc -O ... --extern`). "split_lib_O" builds the library with -O as well.
+SPLIT = {
+    "split": ["--crate-type", "lib", "-Dwarnings"],
+    "split_lib_O": ["--crate-type", "lib", "-Dwarnings", "-O"],
+}
+CHECKED = {"release": False, "debug": True, "plain": True, "split": True, "split_lib_O": False}
+ALL_MODES = list(MODES) + list(SPLIT)
 
 
 class Panic(Exception):
@@ -292,7 +301,7 @@ def predict():
     for kernel, spec in KERNELS.items():
         inputs, _, _ = inputs_and_oracle(kernel)
         for variant in spec["variants"]:
-            for mode in MODES:
+            for mode in ALL_MODES:
                 base = [model(kernel, "unmodified", mode, n, a) for n, a in inputs]
                 _, panics, differs = summarize_model(kernel, variant, mode, inputs, base)
                 table.append({"kernel": kernel, "variant": variant, "mode": mode,
@@ -304,7 +313,7 @@ def predict():
 # ----------------------------------------------------------------------------------------
 # Observation on rustc.
 # ----------------------------------------------------------------------------------------
-def build_source(kernel, variant):
+def kernel_source(kernel, variant):
     text = open(os.path.join(HERE, "kernels", kernel + ".rs")).read()
     rep = KERNELS[kernel]["variants"][variant]
     if rep is not None:
@@ -314,9 +323,34 @@ def build_source(kernel, variant):
             raise SystemExit(f"defect {kernel}/{variant}: {found} matches of {old!r}, "
                              f"expected {count}")
         text = text.replace(old, new)
+    return text
+
+
+def harness_source(kernel):
     harness = open(os.path.join(HERE, "harness", kernel + ".rs")).read()
     common = open(os.path.join(HERE, "harness", "common.rs")).read()
-    return text + "\n" + harness + "\n" + common
+    return harness + "\n" + common
+
+
+def compile_mode(work, kernel, variant, mode):
+    """Build one executable; returns its path. Single file for MODES, two crates for SPLIT."""
+    stem = os.path.join(work, f"{kernel}_{variant}_{mode}")
+    if mode in MODES:
+        src = stem + ".rs"
+        open(src, "w").write(kernel_source(kernel, variant) + "\n" + harness_source(kernel))
+        subprocess.run(["rustc", "--edition=2021", *MODES[mode], src, "-o", stem],
+                       check=True, capture_output=True, text=True)
+        return stem
+    os.makedirs(stem + "_d", exist_ok=True)
+    lib_src, lib = os.path.join(stem + "_d", "kernel.rs"), os.path.join(stem + "_d", "libkernel.rlib")
+    open(lib_src, "w").write(kernel_source(kernel, variant))
+    subprocess.run(["rustc", "--edition=2021", *SPLIT[mode], "--crate-name", "kernel", lib_src,
+                    "-o", lib], check=True, capture_output=True, text=True)
+    main_src = os.path.join(stem + "_d", "main.rs")
+    open(main_src, "w").write("use kernel::*;\n" + harness_source(kernel))
+    subprocess.run(["rustc", "--edition=2021", "-O", main_src, "--extern", f"kernel={lib}",
+                    "-o", stem], check=True, capture_output=True, text=True)
+    return stem
 
 
 def observe():
@@ -329,13 +363,11 @@ def observe():
             stdin = "".join(f"{n} {' '.join(map(str, a))}\n" for n, a in inputs)
             observed = {}
             for variant in spec["variants"]:
-                src = os.path.join(work, f"{kernel}_{variant}.rs")
-                open(src, "w").write(build_source(kernel, variant))
-                for mode, flags in MODES.items():
-                    exe = os.path.join(work, f"{kernel}_{variant}_{mode}")
+                for mode in ALL_MODES:
+                    flags = MODES[mode] if mode in MODES else \
+                        ["lib:"] + SPLIT[mode] + ["main:", "-O"]
                     t0 = time.time()
-                    subprocess.run(["rustc", "--edition=2021", *flags, src, "-o", exe],
-                                   check=True, capture_output=True, text=True)
+                    exe = compile_mode(work, kernel, variant, mode)
                     t1 = time.time()
                     p = subprocess.run([exe], input=stdin, capture_output=True, text=True)
                     t2 = time.time()
@@ -382,10 +414,11 @@ def observe():
                 cur = observed[(r["variant"], r["mode"])]
                 r["differs_from_unmodified_same_mode"] = sum(a != b for a, b in zip(cur, base))
             # Unmodified copy: identical outputs in all modes.
-            u = [observed[("unmodified", m)] for m in MODES]
+            u = [observed[("unmodified", m)] for m in ALL_MODES]
+            same_all = all(x == u[0] for x in u)
             results.append({"kernel": kernel, "check": "unmodified outputs identical across "
-                            "release, debug and plain", "identical": u[0] == u[1] == u[2]})
-            if not u[0] == u[1] == u[2]:
+                            "all modes", "modes": ALL_MODES, "identical": same_all})
+            if not same_all:
                 unexpected.append(results[-1])
             # Negative control of the oracle comparison: one expected word changed.
             planted = [list(w) for w in oracle]
@@ -409,7 +442,7 @@ def observe():
         elif v.startswith("control_"):
             bad |= r["differs_from_unmodified_same_mode"] == 0
         else:  # a planted safety defect
-            if mode == "release":
+            if not CHECKED[mode]:
                 bad |= r["panics"] != 0 or r["differs_from_unmodified_same_mode"] != 0
             else:
                 bad |= r["panics"] == 0

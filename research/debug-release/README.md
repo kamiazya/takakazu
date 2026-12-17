@@ -119,6 +119,78 @@ whose output differs from the unmodified copy in the same mode.
 - **The release comparison is vacuous** if a control does not differ from the unmodified copy
   in release.
 
-## 3. Results
+## 3. Results of the pre-registered run (release, debug, plain)
 
-Pending (committed separately, after this pre-registration).
+Observed with rustc 1.97.0 (2d8144b78 2026-07-07, LLVM 22.1.6) on x86_64 Linux, Python 3.13.18,
+at the pre-registration commit `695620d` plus one edit: the comment of `kernels/shift_scalar.rs`
+quoted the expression `x >> (s & 31u32)`, so the first run stopped with "2 matches, expected 1"
+(the exact-count guard of the defect planting); the comment was reworded, the code unchanged.
+Total time 6.2 s (36 builds). Raw data: `results/results.json` of that run (in the commit that
+adds this section).
+
+Every per-input output of every run agreed with the model (0 disagreements in 36 runs), and
+every pre-registered count was observed exactly:
+
+| Kernel | Variant | release: panics / differs | debug: panics / differs | plain: panics / differs | Message |
+|---|---|---|---|---|---|
+| guarded_div (326) | unmodified | 0 / 0 | 0 / 0 | 0 / 0 | |
+| | plus_for_wrapping_add | 0 / 0 BLIND | 186 / 186 | 186 / 186 | attempt to add with overflow |
+| | control_wrapping_sub | 0 / 296 | 0 / 296 | 0 / 296 | |
+| overflow_policy (8584) | unmodified | 0 / 0 | 0 / 0 | 0 / 0 | |
+| | plus_for_wrapping_add | 0 / 0 BLIND | 3210 / 3210 | 3210 / 3210 | attempt to add with overflow |
+| | control_wrapping_sub | 0 / 7331 | 0 / 7331 | 0 / 7331 | |
+| heat_advance (231) | unmodified | 0 / 0 | 0 / 0 | 0 / 0 | |
+| | plus_for_wrapping_add | 0 / 0 BLIND | 142 / 142 | 142 / 142 | attempt to add with overflow |
+| | mask_dropped | 0 / 0 BLIND | 66 / 66 | 66 / 66 | attempt to shift right with overflow |
+| | control_mask_30 | 0 / 63 | 0 / 63 | 0 / 63 | |
+| shift_scalar (42) | unmodified | 0 / 0 | 0 / 0 | 0 / 0 | |
+| | mask_dropped | 0 / 0 BLIND | 12 / 12 | 12 / 12 | attempt to shift right with overflow |
+| | control_mask_30 | 0 / 7 | 0 / 7 | 0 / 7 | |
+
+Unmodified copies: equal to their oracles on every input and identical across the three modes.
+Negative control of the oracle comparison (one oracle word flipped): exactly 1 mismatch for each
+kernel. Negative control of the model comparison (observed, run from a scratch copy, not
+committed): the same run with the model told that release also has overflow checks reports 5
+unexpected rows, the release rows of the five planted defects, with 186, 3210, 142, 66 and 12
+per-input disagreements.
+
+No refutation condition was met. The safety-oracles predictions for G (`wrapping_add` as `+`:
+debug 186 of 326, release BLIND) and S (mask dropped: debug 12 of 42, release BLIND) agree with
+rustc 1.97.0, input for input.
+
+## 4. Addendum, pre-registered after section 3 and before its run: how check.sh builds
+
+Reading the build commands after the run above showed that the premise "checked only in
+release" needs a qualification. The experiments do not compile the emitted Rust together with
+the harness: `scripts/check-generated.sh:67-72` (`rust_build`, used by every
+`bash "$checker" rust ...`) builds the emitted file as a LIBRARY with
+`rustc --edition=2021 --crate-type lib -Dwarnings`, that is WITHOUT `-O`, and the harness is then
+built with `-O` and linked to that library (`experiments/overflow-policy/check.sh:162,175`;
+`experiments/scalar-params/check.sh:345,350-351` for `heat_advance`). Overflow checks are a
+setting of the crate whose MIR is built, so the hypothesis is that the emitted functions keep
+the debug checks even though the harness is `-O`.
+
+Two more modes, `run.py` `SPLIT`:
+
+- `split`: the kernel copy as a library with exactly `rust_build`'s flags, the harness with
+  `-O --extern kernel=...`;
+- `split_lib_O`: the same with `-O` added to the library (as
+  `experiments/f32-transcendentals/check.sh:180` builds one of its libraries).
+
+Predictions (the model with overflow checks on for `split`, off for `split_lib_O`):
+
+| Kernel | Variant | split: panics / differs | split_lib_O: panics / differs |
+|---|---|---|---|
+| all | unmodified | 0 / 0 | 0 / 0 |
+| guarded_div | plus_for_wrapping_add | 186 / 186 | 0 / 0 (BLIND) |
+| overflow_policy | plus_for_wrapping_add | 3210 / 3210 | 0 / 0 (BLIND) |
+| heat_advance | plus_for_wrapping_add | 142 / 142 | 0 / 0 (BLIND) |
+| heat_advance | mask_dropped | 66 / 66 | 0 / 0 (BLIND) |
+| shift_scalar | mask_dropped | 12 / 12 | 0 / 0 (BLIND) |
+| controls | as in section 2 | as release | as release |
+
+Refutation: if `split` panics on no input for a planted defect (for example because the `-O`
+harness inlines the function and drops the check), the premise of #705 holds for the experiment
+build as it stands; if `split` panics with the counts above, the experiments' existing harnesses
+already run the emitted code with overflow checks on, and the gap is narrower than #705 states.
+Per-input model agreement and the other conditions of section 2 apply unchanged.
