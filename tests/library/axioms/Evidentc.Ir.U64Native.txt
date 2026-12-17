@@ -4,7 +4,7 @@
 'Evidentc.Ir.U64Native.Rust.Expr.eval_toPair' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.U64Native.Rust.FnDef.toPairProgram_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.U64Native.append_data' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Ir.U64Native.append_suffix_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64Native.append_suffix_inj' depends on axioms: [propext, Quot.sound]
 'Evidentc.Ir.U64Native.corr_params' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.U64Native.execLets_isSome' depends on axioms: [propext, Quot.sound]
 'Evidentc.Ir.U64Native.execLets_toPair' depends on axioms: [propext, Classical.choice, Quot.sound]

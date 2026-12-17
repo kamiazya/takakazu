@@ -1194,9 +1194,9 @@ class Evidence:
             self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
                               f"{len(printed)} #print axioms lines")
             return None, "axiom reports do not match Axioms.lean"
-        report = dict(zip(printed, (r[1] for r in reports)))
-        names = {r[0] for r in reports}
-        if names != set(printed):
+        # A report counts for the theorem it names, never for the line at its position.
+        report = {r[0]: r[1] for r in reports}
+        if len(report) != len(reports) or set(report) != set(printed):
             self.repo.problem(f"{exp}: axioms.txt reports other theorems than Axioms.lean")
             return None, "axiom reports do not match Axioms.lean"
         wanted = self.unit.get("theorems", printed)
@@ -1252,16 +1252,16 @@ class Evidence:
         status, notes = None, []
         if axioms is not None:
             status, notes = axioms, [axioms_note]
-        elif self.ran:
-            notes.append(axioms_note)
         if shared:
             s = "proven"
             for c in shared:
                 s = meet(s, manifest_status(c))
             status = s if status is None else meet(status, s)
             notes.append(f"{len(shared)} shared claims" + axiom_note(shared))
-        if "common.semantic-assurance" in required and status is not None \
-                and (axioms is not None or "modules" not in self.unit):
+        # Without a readable axiom report the criterion stays unknown for every unit, a package
+        # unit too: a proven shared claim is no report of the axioms its theorems trust. A missing
+        # manifest drops claims that could only weaken the result, so it stays unknown then too.
+        if "common.semantic-assurance" in required and axioms is not None and not missing:
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
