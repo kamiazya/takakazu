@@ -15,9 +15,11 @@
 #       and always passed explicitly: --opt release is -O, --opt none is -C opt-level=0;
 #       --overflow-checks gives -C overflow-checks. The default, --opt release with
 #       --overflow-checks on, is the verification harness: the emitted functions are checked
-#       for overflow wherever they are code-generated, also if #[inline] or generic. A
+#       for overflow wherever they are code-generated, also if #[inline] or generic (checked
+#       on rustc 1.97.0 by the self-test). A
 #       benchmark measures the normal release build, --overflow-checks off, since the checks
-#       change its timing. Prints the flags it used.
+#       change its timing. Prints the optimisation and overflow-check flags it used. Each
+#       option is given once and takes a value that does not start with --.
 #   check-generated.sh wgsl FILE...
 #       Parse and validate each file as WGSL with naga, whatever its extension (.wesl too).
 #   check-generated.sh rust-shift32 OUT_DIR FILE.rs...
@@ -156,11 +158,12 @@ case "$mode" in
     bin="" opt=release checks=on externs=()
     while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || usage
+      case "$2" in --*) usage ;; esac
       case "$1" in
         --extern) externs+=(--extern "$2") ;;
-        -o) bin="$2" ;;
-        --opt) opt="$2" ;;
-        --overflow-checks) checks="$2" ;;
+        -o) [ -z "$bin" ] || usage; bin="$2" ;;
+        --opt) [ -z "${opt_set:-}" ] || usage; opt="$2"; opt_set=1 ;;
+        --overflow-checks) [ -z "${checks_set:-}" ] || usage; checks="$2"; checks_set=1 ;;
         *) usage ;;
       esac
       shift 2
