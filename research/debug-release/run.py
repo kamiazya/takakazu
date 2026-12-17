@@ -245,7 +245,7 @@ KERNELS = {
     "overflow_policy": {
         "variants": {
             "unmodified": None,
-            "plus_for_wrapping_add": ("a.wrapping_add(b)", "(a + b)", 6),
+            "plus_for_wrapping_add": ("a.wrapping_add(b)", "a + b", 6),
             "control_wrapping_sub": ("a.wrapping_add(b)", "a.wrapping_sub(b)", 6),
         },
     },

@@ -71,7 +71,7 @@ is a count check, not a check of the values. The scalar-params states are not cr
 ### Variants
 
 - `plus_for_wrapping_add`: `a0.wrapping_add(a1)` -> `(a0 + a1)` (guarded_div, 1 site);
-  every `a.wrapping_add(b)` -> `(a + b)` (overflow_policy, 6 sites); the outer
+  every `a.wrapping_add(b)` -> `(a + b)` (overflow_policy, 6 sites; `a + b` from section 4 on); the outer
   `.wrapping_add(r.wrapping_mul(p))` -> `+` (heat_advance, 1 site).
 - `mask_dropped`: `>> (s & 31u32)` -> `>> s` (heat_advance, shift_scalar).
 - Controls that change values (to show the release comparison can detect something):
@@ -189,8 +189,108 @@ Predictions (the model with overflow checks on for `split`, off for `split_lib_O
 | shift_scalar | mask_dropped | 12 / 12 | 0 / 0 (BLIND) |
 | controls | as in section 2 | as release | as release |
 
+Deviation recorded before any split result was read: the first run with these modes stopped
+when building the `overflow_policy` `plus_for_wrapping_add` library, because `-Dwarnings`
+rejected the planted text `(a + b)` with `unused_parens` ("unnecessary parentheses around block
+return value", at the two sites `else { (a + b) }` and `== 0u32 { (a + b) }`). That rejection is an
+artefact of how the defect was parenthesised, not a safety check: the defect is now planted as
+`a + b` without parentheses (the same value at all six sites, since `+` binds tighter than `^`
+and `<`), and every mode is rerun with it. The `guarded_div` split builds had completed in that
+run; their outputs were not recorded.
+
 Refutation: if `split` panics on no input for a planted defect (for example because the `-O`
 harness inlines the function and drops the check), the premise of #705 holds for the experiment
 build as it stands; if `split` panics with the counts above, the experiments' existing harnesses
 already run the emitted code with overflow checks on, and the gap is narrower than #705 states.
 Per-input model agreement and the other conditions of section 2 apply unchanged.
+
+## 5. Results with the split builds
+
+Same environment; 65 runs (13 variants x 5 modes) in 13.8 s; `results/results.json`. With the
+defect text of section 4, the release, debug and plain counts are those of section 3 again, and:
+
+| Kernel | Variant | split: panics / differs | split_lib_O: panics / differs |
+|---|---|---|---|
+| guarded_div | plus_for_wrapping_add | 186 / 186 | 0 / 0 BLIND |
+| overflow_policy | plus_for_wrapping_add | 3210 / 3210 | 0 / 0 BLIND |
+| heat_advance | plus_for_wrapping_add | 142 / 142 | 0 / 0 BLIND |
+| heat_advance | mask_dropped | 66 / 66 | 0 / 0 BLIND |
+| shift_scalar | mask_dropped | 12 / 12 | 0 / 0 BLIND |
+| guarded_div / overflow_policy | control_wrapping_sub | 0 / 296, 0 / 7331 | 0 / 296, 0 / 7331 |
+| heat_advance / shift_scalar | control_mask_30 | 0 / 63, 0 / 7 | 0 / 63, 0 / 7 |
+
+Unmodified copies: 0 panics, equal to the oracle, identical across all five modes. Model
+disagreements: 0 in 65 runs. Panic messages as pre-registered. Unexpected outcomes: 0.
+
+The `-O` harness does not remove the checks of a library built without `-O`: whether the
+library's flags or the harness's decide is what the two split modes separate, and the library's
+decide.
+
+## 6. Comparison with the safety-oracles model
+
+| Case | Model (safety-oracles, Python) | rustc 1.97.0 | Status |
+|---|---|---|---|
+| G, `wrapping_add` as `+`, 326 committed rows | debug detected 186 (panic); release BLIND | debug and plain 186 panics, `attempt to add with overflow`; release 0 differing | agrees, input for input; now **tested** on rustc 1.97.0, x86_64 Linux |
+| S, mask dropped, 42 inputs | debug detected 12 (panic); release BLIND | debug and plain 12 panics, `attempt to shift right with overflow`; release 0 differing | agrees, input for input; **tested** as above |
+| O, `+` for `wrapping_add`, overflow-policy | release exit 0 (BLIND); debug detected (no count stated) | release BLIND; debug 3210 of 8584 (2 of the 13 functions only) | agrees |
+| (new) heat_advance, both defects | not modelled at the kernel level | `+`: debug 142 of 231; mask: debug 66 of 231; release BLIND for both | agrees with this record's model |
+
+The rustc semantics the model assumed (wrap and mask modulo 32 with overflow checks off; panic
+with them on) were observed on every input used here. That is a test on these inputs, with one
+rustc version on one host, not a proof.
+
+What the model did not represent is the build: the safety-oracles record, and #705, read the
+`-O` on the harness as "the emitted Rust is checked only in release". By the commands in the
+repository (not run here: they need a Lean build), `scripts/check-generated.sh:67-72` builds the
+emitted library without `-O`, and the split mode reproduces that shape on rustc: the planted
+defects panic. For overflow-policy and scalar-params, whose harnesses link that library and
+whose generated vectors include the overflowing and `s >= 32` inputs (sections 3 and 5, on the
+reproduced inputs), a `+` for `wrapping_add` or a dropped mask in the emitted code would make the
+harness panic and `check.sh` fail. The premise of #705 is therefore **refuted for the experiment
+harnesses that link `rust_build`'s library**, as far as these copies represent them, and holds
+where the emitted Rust is built with `-O`: `tests/gpu-conformance` (`cargo build --release`,
+which includes the emitted file as a module, for example
+`tests/gpu-conformance/src/bin/overflow_policy.rs:25`, `run-overflow-policy.sh:39`) and any
+library built with `-O` (`experiments/f32-transcendentals/check.sh:180`, binary32 code).
+
+## 7. Proposal (not a change)
+
+1. No new debug run is needed for the experiments that link `rust_build`'s library: their
+   existing harness run already executes the emitted functions with overflow checks on. What is
+   missing is a guard that keeps it so: nothing fails if `-O` is ever added to `rust_build`.
+   The cheapest guard is a teeth case in the self-test of `scripts/check-generated.sh` (which
+   every experiment's `check.sh` runs first): build a two-line library with `a + b` through
+   `rust_build`, link a `-O` harness, and require a panic on `(0xFFFFFFFF, 1)`; and the same
+   with `x >> s` on `s = 32`. Cost measured here for the same shape: 0.24 to 0.28 s per split
+   build (library plus harness), under 0.03 s per run, so about 0.6 s for both cases, once per
+   `check.sh`.
+2. `tests/gpu-conformance` builds the emitted Rust in release. If its CPU-side comparison is
+   meant as a falsifier of these defects, a `[profile.release] overflow-checks = true` in its
+   Cargo.toml (or a debug build of the same binary) would cover it; its cost was not measured.
+3. `tests/generation` already runs `cargo test` in the debug profile on the committed
+   `guarded_div` and its 326 vectors, which by section 3 catches `+` for `wrapping_add` on 186
+   rows; a planted `+` in `mutants.py` would make that a recorded teeth case.
+
+## 8. Limitations
+
+- `heat_advance` is a transliteration of the IR program, not the generated text; the
+  overflow-policy kernel is the README's printed text for 2 of 13 functions. Only `guarded_div`
+  is a committed generated file.
+- The experiment inputs (overflow-policy's 8584 argument lists, scalar-params' 231 vectors) are
+  reproduced in Python from the Lean definitions, not read from `lake exe generate vectors`; only
+  the overflow-policy count is cross-checked (against the GPU record). The `shift_scalar` values
+  of `x` are the safety-oracles record's choice, not committed vectors, and its oracle is not
+  independent of the program.
+- rustc 1.97.0 here; the repository's records name 1.97.1. One host (x86_64 Linux).
+- No `check.sh` was run (it needs a Lean build), so the claim about the experiments' build is
+  from reading the commands plus the split-mode reproduction, not from an observed `check.sh`.
+- The other experiments of section 1 (splitmix64, fixed-point, bounded-u32, contract-shrinking,
+  wave-grid, and those with no printed text) were not run. Detection counts are on the listed
+  inputs only.
+
+## Reproduce
+
+```
+python3 -I research/debug-release/run.py predict   # model counts, no rustc
+python3 -I research/debug-release/run.py observe   # about 15 s; writes results/results.json
+```
