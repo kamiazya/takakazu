@@ -1250,8 +1250,9 @@ class Evidence:
             status = s if status is None else meet(status, s)
             notes.append(f"{len(shared)} shared claims" + axiom_note(shared))
         # Without a readable axiom report the criterion stays unknown for every unit, a package
-        # unit too: a proven shared claim is no report of the axioms its theorems trust.
-        if "common.semantic-assurance" in required and axioms is not None:
+        # unit too: a proven shared claim is no report of the axioms its theorems trust. A missing
+        # manifest drops claims that could only weaken the result, so it stays unknown then too.
+        if "common.semantic-assurance" in required and axioms is not None and not missing:
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
