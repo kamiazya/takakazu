@@ -40,7 +40,9 @@ on small git repositories built for each case.
    beside a well-formed one and a well-formed archived one of another destination, which are
    read.
    Axiom reports are read by the theorem each one names, not by their position: two swapped
-   reports, a name reported twice and a theorem without a report are each caught.
+   reports, a name reported twice and a theorem without a report are each caught. A unit of
+   the library suite without theorems of its own has no list to find a deleted report
+   against: deleting the report that names sorryAx must not strengthen its result.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
@@ -742,6 +744,30 @@ name = "Alpha"
             fail(f"control a unit of a library with {name}: exit {code}: {err.strip()[-300:]}")
         else:
             print(f"caught: a unit of a library with {name}")
+    # The library suite's axiom report is read by the names it prints, so it is no list of the
+    # theorems it must cover: a unit of that suite with no theorems of its own has nothing to
+    # find a deleted report against. Deleting the one report that names sorryAx must not prove
+    # it, so such a unit gets no semantic assurance from the report, and a problem says why.
+    suite_unit = {**library, **unit_files([
+        {"unit": "library/package", "owner": "tests/library", "manifests": [],
+         "destinations": ["test-infrastructure"], "scope": "the library suite"}])}
+    r = build(tmp, suite_unit)
+    sorry_lib = LIBRARY_AXIOMS.replace("'Evidentc.Lib.t' depends on axioms: [propext]",
+                                       "'Evidentc.Lib.t' depends on axioms: [sorryAx]")
+    got = {}
+    for name, axioms in (("full", sorry_lib),
+                         ("less", sorry_lib.replace(
+                             "'Evidentc.Lib.t' depends on axioms: [sorryAx]\n", ""))):
+        req, problems = request(r, library_evidence(r, "lib-suite", axioms=axioms),
+                                "library/package", "test-infrastructure")
+        got[name] = (claims(req).get("common.semantic-assurance", {}).get("status"), problems)
+    rank = {None: 0, "unknown": 0, "assumed": 1, "tested": 2, "proven": 3}
+    name = "a unit of the library suite without theorems, less one axiom report"
+    if rank[got["less"][0]] > rank[got["full"][0]]:
+        fail(f"control {name}: common.semantic-assurance is {got['less'][0]}, stronger than "
+             f"{got['full'][0]} with the whole report")
+    else:
+        expect_problem(name, got["less"][1], "unit library/package: names no theorems")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")
