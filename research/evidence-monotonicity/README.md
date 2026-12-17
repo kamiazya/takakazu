@@ -159,3 +159,186 @@ Every violation is recorded with `E`, the operator, the unit, destination and cr
 
 What a pass shows: no violation on the drawn sets and operators, under the fixture. It is
 *tested*, not *proven*; a miss is possible outside the generator's domain.
+
+## 2. Reproduce
+
+```
+export PATH=$HOME/.elan/bin:$PATH
+(cd governance && lake build assess policy-table)
+research/evidence-monotonicity/run.sh          # N=80, seed 711; about 7 minutes
+```
+
+`run.sh` builds the variants in a temporary directory (B and A from git objects, C by the
+one-line substitution, D by applying `proposed-fixes.diff` to C), runs `monotonicity.py` and
+`repro.py` on each, and checks the Lean sketch. Outputs: `results/{B,A,C,D}.json` (violation
+signatures with counts, the smallest reproduction per signature, controls, information),
+`results/summary.txt` (sha256 of each variant and the totals), `results/repro.tsv`,
+`results/lean.txt`.
+
+Environment of the recorded run: Python 3.13, Lean 4.36.0, base `c47bd75`, PR #708 head
+`94345c0`. Two runs with the same seed gave identical totals for B, A and C.
+
+**Deviation from the pre-registration.** In the first run the working-tree operators (1.3,
+item 10), applied to the first 8 random sets only, met no set on which a strengthening was
+possible. Two fixed evidence sets in the shapes of #686 and #710 were then put before the random
+ones (`fixed` in `monotonicity.py`); the random sets and all other operators are unchanged. The
+comment item of the approvals fixture gained `issue_url` (as the GitHub API returns it) when the
+approvals fix of D was written. Variant D, the proposals, was added after the measurement of
+B, A and C, and is a proposal, not a pre-registered subject.
+
+## 3. Inventory of evidence inputs
+
+Line numbers are of `scripts/placement-collect.py` at `c47bd75`.
+
+| input | read at | feeds | absence or failure today |
+|---|---|---|---|
+| `envelope.json` (`experiment`, `outcome`, `sha`) | `Evidence.__init__` 1117–1133 | `common.reproducible` (`reproducible` 1149); `validation` and `revision` of every item that `add` builds without explicit values: semantic assurance, model.conformance, model.claim-scope | absent: no reproducible item, every other item `unverified` (`invalidEvidence`); a missing field or another `sha`: items unbound (`invalidEvidence`). A JSON non-object crashes (R1) |
+| `axioms.txt` | `axioms_status` 1163–1212 (read 1178, zip by position 1194) | `common.semantic-assurance` | unreadable or count mismatch: `None`; base B then lets a package unit's shared claims decide (#686) |
+| `Axioms.lean` (repository) | `axioms_status` 1168 | the theorem list for the axiom report | absent: `None`, same as above (#686 also through this path) |
+| claims manifests `out/*.json` (CI) and other paths (repository) | `manifests` 1214, `manifest_status` 221 (`AXIOM_MENTION` 194) | `common.semantic-assurance` (target `shared`, 1242), `model.conformance` (`rust`, `wesl`, 1258), `model.claim-scope` (all, 1266) | missing or no `claims` list: all claims dropped; with B and A the axiom report then decides (#710). A non-object claim crashes (R2) |
+| approvals JSON | `parse_approvals` 1303 (commit check 1330) | the `approvals` of the request (`currentFor` in `assess`); not wired in CI | per item; a dropped `commit_id` accepts a review on another commit (F7) |
+| `lakefile.toml`, `lake-manifest.json`, Lean modules (repository) | `read_lake` 348, `check_manifest` 475, `read_imports` 545, `graph` 750; working-tree changes `Repo.__init__` 308, `mark_changed` 328 | `core/std/math.dependency-closure` (through `assess` on the graph, `Evidence.closure` 1276) | unreadable or stale: package incomplete, closure `incomplete` (unknown). Tested by operators 10 on 10 sets, no violation |
+| unit files `governance/units/**` | `load_units` 1010, `check_theorems` 1042 | which criteria and theorems are read | any malformation stops the collection (`Failure`) |
+| `tested-claims.txt`, `ci.json`, `Cargo.*` (repository) | `read_other_edges` 695 (`read_text` 699 unguarded), `read_cargo` 651 | facts only, no criterion | `tested-claims.txt` deleted from the working tree crashes (R3) |
+| `policy-table` next to `assess` | `policy_table` 1083 | which criteria apply | failure stops the collection |
+
+## 4. Results
+
+Pairs (E, E') per variant: 3231 (82 evidence sets, all single-step operators, 4 unit and
+destination pairs each, plus working-tree operators on 10 sets). Counts are of (pair, unit,
+destination, criterion) violations.
+
+| variant | signatures | level R | level A | gate | identity control | strengthening control | approvals |
+|---|---|---|---|---|---|---|---|
+| B base | 49 | 226 | 122 | 2 | 0 | 174 | 1 |
+| A #708 | 31 | 96 | 79 | 2 | 0 | 174 | 1 |
+| C #708 + #710 fix | 17 | 54 | 44 | 2 | 0 | 166 | 1 |
+| D proposal | 9 | 26 | 21 | 2 | 0 | 135 | 0 |
+
+Level-R violations of `common.semantic-assurance` attributed by cause (`axioms_status` is
+`None` under E' -> #686; the manifest is missing under E' -> #710): B 130 #686 and 42 #710;
+A 0 #686 and 42 #710; C 0 and 0.
+
+Hypotheses:
+
+- **H0** holds: identity 0 violations on every variant; strengthening control 135–174.
+- **H1** holds: B shows #686 (delete, every corruption, a dropped report line, and deleting
+  `Axioms.lean` in the working tree) and #710 (delete, every corruption of the manifest).
+- **H2** holds: A has no #686 signature; #710 remains (42).
+- **H3** holds: C has neither.
+- **H4a–f** all observed on C. H4b was observed through `model.conformance` in the random
+  run and through `common.semantic-assurance` in `repro.py` (F4).
+- **H5** holds (section 6).
+
+Status of these results: *tested* on the fixture and the generator's domain; not proven for
+the collector.
+
+## 5. Findings
+
+Each row of `results/repro.tsv` is a minimal reproduction: the fixture of `monotonicity.py`,
+the evidence set E, the edited files of E', and the criterion's effective support / `assess`
+state under each. Rows below are for C (B and A behave the same except F1, F2).
+
+| id | operator | unit -> destination, criterion | E | E' on C | fixed by D |
+|---|---|---|---|---|---|
+| F1 (#686) | delete `axioms.txt` | alpha/package -> evidentc-core, semantic-assurance | unknown/insufficient | absent/unknown (B: proven/met) | yes (#708) |
+| F2 (#710) | delete `out/manifest.json` | same | tested/insufficient | absent/unknown (A: proven/met) | yes (one line) |
+| F3a | drop a weaker shared claim | same | unknown/insufficient | proven/met | no |
+| F3b | drop a claim without scope | alpha/package -> model-kernel, model.claim-scope | refuted/refuted | proven/met | no |
+| F3c | drop `target` of a weaker shared claim | alpha/package -> evidentc-core, semantic-assurance | unknown/insufficient | proven/met | yes |
+| F3d | drop an `assumed` rust claim beside a `tested` one | alpha/package -> model-kernel, **gate** (with the judged criteria attested) | insufficient | **eligible** | no |
+| F4 | drop `evidence` of a proven claim that names an axiom | alpha/package -> evidentc-core, semantic-assurance | unknown/insufficient | proven/met | yes |
+| F5 | drop the middle line of a report wrapped over three lines (`[propext,` / ` sorryAx,` / ` Quot.sound]`) | alpha/core -> shared-math, semantic-assurance | unknown/insufficient | proven/met | no |
+| F6 | swap two report blocks of `axioms.txt` (deletes nothing) | same | unknown/insufficient | proven/met | yes |
+| F7 | drop `commit_id` from a review on another commit | approvals | rejected | accepted | yes |
+| R1 | `envelope.json` is `[]` | any | — | uncaught `AttributeError` (exit 1, not 2) | yes |
+| R2 | a claim that is not an object (`{"claims": [1]}`) | any | — | uncaught `AttributeError` | yes |
+| R3 | `tested-claims.txt` deleted from the working tree | collection | — | uncaught `FileNotFoundError` | yes |
+
+R1–R3 are not strengthenings (no report is produced) but break the documented exit-code
+contract (2 for a failed collection).
+
+Two classes remain on D and cannot be closed inside the collector as it is:
+
+- **F3a, F3b, F3d (drop a claim)**: a manifest has no declared claim set, so a manifest with
+  one claim fewer is a well-formed manifest. Every meet runs over fewer claims, and
+  `model.claim-scope` loses its refutation.
+- **F5 (drop a line inside a wrapped report)**: the remainder is a well-formed report. The
+  count check (`#print axioms` lines vs reports) sees theorems, not axioms.
+
+Closing them needs a reference that the deletion cannot also remove: for claims, a declared
+claim set (in the unit file, or the `tested-claims.txt` of the experiment for tested claims);
+for axioms, the committed shards (as `tests/library` already has) or a digest of `axioms.txt`
+recorded where the artifact cannot change it. The collector's own trust boundary says the
+artifact's content "is trusted as written by the workflow"; under that boundary F3a/b/d and F5
+are out of scope, and the invariant should say so. This is a decision, not a defect fix.
+
+### Fix proposals (not applied)
+
+`proposed-fixes.diff` is a unified diff against C (#708 plus the #710 line). It is not applied
+to `scripts/`; `run.sh` applies it to a temporary copy (variant D). Summary:
+
+- F4: a proven claim whose `evidence` is absent, not text, or blank is read as unknown.
+- F3c: a claim whose target is missing or unknown stays in the shared meet, and in the model
+  meet when that meet exists (it lowers a result, never creates one).
+- F6: reports are matched to theorems by the name they print, with duplicates rejected.
+- F7: only an item with `issue_url` (an issue comment) may lack `commit_id`; anything else must
+  carry the commit it approves.
+- R1–R3: a non-object envelope is read as one that names nothing (with a problem); a manifest
+  with a non-object claim is read as missing; an unreadable `tested-claims.txt` is a problem.
+
+Checks of D: the property run (table above: only the two reference-less classes remain) and the
+existing `governance/checks/collect_checks.py` run against D, whose fixture controls are all
+caught as for C (104 `caught` lines each; section 7 for the repository part).
+
+Not checked for D: real CI manifests (whether every proven claim carries `evidence` and every
+claim a known `target`; reading the generators suggests so, e.g. the checks of `conversions`
+and `fixed-point` read `c["evidence"]`), and real approvals payloads.
+
+## 6. Lean feasibility
+
+`lean/Monotone.lean` (checked with `cd governance && lake env lean ...`, no mathlib, seconds):
+
+- `Weaker q' q r`: every valid meeting support of `q'` has one in `q`; every valid opposition
+  of `q` has one in `q'`; if `q` is not fresh for `r`, neither is `q'`.
+- `judge_none_of_weaker`: `Weaker q' q r -> q'.judge r = none -> q.judge r = none`.
+- `eligible_of_weaker`: for a well-posed `q`, the same destination, and `Weaker` for every
+  requirement, `q'` eligible implies `q` eligible.
+- `stale_removal_strengthens`, `opposition_removal_strengthens` (by `decide`): deleting an
+  unverified item turns `invalidEvidence` into met, and deleting an opposing item turns
+  `conflicting` into met. So `assess` is **not** monotone under deleting request items; it
+  treats its request as complete.
+
+All four depend on `propext`, `Classical.choice`, `Quot.sound` only (`results/lean.txt`).
+Negative control: `lean/NegativeControl.lean`, the same proof without the staleness
+hypothesis, is rejected; `stale_removal_strengthens` is a counterexample to that statement.
+
+What this does and does not cover. *Proven*: the Lean side is monotone in `Weaker`. *Not
+covered*: that the collector maps a degradation of its files to a `Weaker` request; that is
+where every defect above lives. A proof for the whole evaluator needs a model of the collector
+in Lean: the file-to-claims readers (axiom report parser, manifest reader, envelope reader) as
+functions over an abstract evidence type with an information order, the meet over claims, and
+the emit conditions of `assurance_and_model`. The emit conditions and meets are small; the
+parsers (regexes, JSON) are the costly part, and the reference-less classes (F3a/b/d, F5) would
+show up there as unprovable obligations unless the evidence type carries the declared claim set
+and the per-theorem axiom sets as data. A cheaper middle step is to keep the property check as
+a regression control next to `collect_checks.py` (it is standard library only).
+
+## 7. Limitations
+
+- One fixture (alpha/beta), two units, four destinations; `tests/<suite>` units and library
+  units (`tests/library`, where reports are read by name) were not generated. The library
+  path does not zip by position, so F6 does not apply there; F5 does by reading.
+- The generator's domain is small (3 theorems, at most 4 claims, a fixed set of axiom lists);
+  all operators are single-step. No multi-step degradation was tried.
+- The gate comparison needs synthetic attestations for the judged criteria; without them the
+  outcome is never `eligible` on collector output.
+- Approvals were checked on a hand-written list of four items, not on generated ones; dropping a
+  whole item cannot add an approval because `parse_approvals` reads items independently (by
+  reading the code, not tested).
+- Working-tree operators ran on 10 evidence sets only.
+- No mutant of `assess` was run (question 3 of #711 for the Lean side); the Lean theorems above
+  cover `judge` under `Weaker` instead.
+- `collect_checks.py` part 1 (the repository) reports two closures as `incomplete` in this
+  worktree on C and D alike, because the untracked `lean/*.lean` files of this directory
+  count as changed Lean inputs; part 2 (the fixture) is unaffected.
