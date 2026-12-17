@@ -39,6 +39,8 @@ on small git repositories built for each case.
    experiment's, a path that leaves its repository, a repository that is not <owner>/<name>),
    beside a well-formed one and a well-formed archived one of another destination, which are
    read.
+   Axiom reports are read by the theorem each one names, not by their position: two swapped
+   reports, a name reported twice and a theorem without a report are each caught.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
@@ -1055,6 +1057,40 @@ name = "Alpha"
             manifest_text(text)(evidence(tmp, repo, claims=tested_shared)),
             "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
             check=semantic_assurance(None))
+
+    # Axiom reports are read by the theorem each one names, not by its position: alpha/core
+    # names Alpha.t only, so a report of Alpha.u in Alpha.t's place must not prove it. A name
+    # reported twice, or a theorem with no report, is a problem and proves nothing.
+    two = {"experiments/alpha/Axioms.lean": "import Alpha\n#print axioms Alpha.t\n"
+                                            "#print axioms Alpha.u\n"}
+    clean_t, sorry_t = ("'Alpha.t' depends on axioms: [propext]\n",
+                        "'Alpha.t' depends on axioms: [propext, sorryAx]\n")
+    clean_u = "'Alpha.u' depends on axioms: [propext]\n"
+    for name, edits, axioms, text, want in (
+            ("two swapped axiom reports", two, clean_u + sorry_t, None, "unknown"),
+            ("an axiom report of one name twice",
+             {"experiments/alpha/Axioms.lean": two["experiments/alpha/Axioms.lean"]
+              + "#print axioms Alpha.u\n"}, clean_u + sorry_t + sorry_t,
+             "axioms.txt reports other theorems than Axioms.lean", None),
+            ("a theorem without an axiom report", two, clean_u, "axioms.txt has 1 reports for 2",
+             None)):
+        r = build(tmp, edits)
+        req, problems = request(r, evidence(tmp, r, axioms=axioms, manifest=False),
+                                "alpha/core", "shared-math")
+        got = claims(req).get("common.semantic-assurance", {}).get("status")
+        if text is not None and not has_problem(problems, text):
+            fail(f"control {name}: no problem containing {text!r}; got {problems}")
+        elif got != want:
+            fail(f"control {name}: common.semantic-assurance is {got}, not {want}")
+        else:
+            print(f"caught: {name}")
+    r = build(tmp, two)
+    req, problems = request(r, evidence(tmp, r, axioms=clean_u + clean_t, manifest=False),
+                            "alpha/core", "shared-math")
+    got = claims(req).get("common.semantic-assurance", {}).get("status")
+    if problems or got != "proven":
+        fail(f"positive evidence: axiom reports in another order than Axioms.lean: "
+             f"common.semantic-assurance is {got}, problems {problems}")
 
     # No theorem is no evidence: neither an Axioms.lean that prints nothing, nor a module
     # unit that lists no theorem, proves anything.

@@ -1191,9 +1191,9 @@ class Evidence:
             self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
                               f"{len(printed)} #print axioms lines")
             return None, "axiom reports do not match Axioms.lean"
-        report = dict(zip(printed, (r[1] for r in reports)))
-        names = {r[0] for r in reports}
-        if names != set(printed):
+        # A report counts for the theorem it names, never for the line at its position.
+        report = {r[0]: r[1] for r in reports}
+        if len(report) != len(reports) or set(report) != set(printed):
             self.repo.problem(f"{exp}: axioms.txt reports other theorems than Axioms.lean")
             return None, "axiom reports do not match Axioms.lean"
         wanted = self.unit.get("theorems", printed)
