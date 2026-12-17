@@ -1251,7 +1251,9 @@ class Evidence:
                 s = meet(s, manifest_status(c))
             status = s if status is None else meet(status, s)
             notes.append(f"{len(shared)} shared claims" + axiom_note(shared))
-        if "common.semantic-assurance" in required and status is not None \
+        # A missing manifest drops claims that could only weaken the result, so without it the
+        # criterion stays unknown rather than resting on the axiom report alone.
+        if "common.semantic-assurance" in required and status is not None and not missing \
                 and (axioms is not None or "modules" not in self.unit):
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
