@@ -3,6 +3,7 @@
 Usage (from the repository root or anywhere):
     python3 -I research/debug-release/run.py predict      # model predictions only, no rustc
     python3 -I research/debug-release/run.py observe      # build and run on rustc, compare
+    python3 -I research/debug-release/run.py negctl-model # the comparison with a wrong model
 
 `predict` evaluates a Python model of the target semantics (the same rules as the
 safety-oracles record: a plain Rust `+` panics on overflow with overflow checks on and wraps
@@ -353,7 +354,35 @@ def compile_mode(work, kernel, variant, mode):
     return stem
 
 
-def observe():
+# Section 9 probe: the library built as rust_build builds it (no -O), the harness with and
+# without -O. Expected outcome per harness mode, as measured by an independent review.
+PROBE_EXPECTED = {
+    "-O": {"add_plain": "PANIC", "shr_plain": "PANIC", "add_inline": "0", "shr_inline": "1",
+           "add_generic": "0", "shr_generic": "1"},
+    "none": {k: "PANIC" for k in ("add_plain", "shr_plain", "add_inline", "shr_inline",
+                                  "add_generic", "shr_generic")},
+}
+
+
+def probe(work):
+    d = os.path.join(HERE, "probe")
+    lib = os.path.join(work, "libprobe.rlib")
+    subprocess.run(["rustc", "--edition=2021", "--crate-type", "lib", "-Dwarnings",
+                    "--crate-name", "probe", os.path.join(d, "lib.rs"), "-o", lib],
+                   check=True, capture_output=True, text=True)
+    observed = {}
+    for mode, flags in (("-O", ["-O"]), ("none", [])):
+        exe = os.path.join(work, "probe_main_" + ("O" if flags else "none"))
+        subprocess.run(["rustc", "--edition=2021", "-Dwarnings", *flags,
+                        os.path.join(d, "main.rs"), "--extern", f"probe={lib}", "-o", exe],
+                       check=True, capture_output=True, text=True)
+        out = subprocess.run([exe], check=True, capture_output=True, text=True).stdout
+        observed[mode] = dict(line.split() for line in out.splitlines())
+    return {"check": "probe: library without -O (rust_build flags), harness -O and without; "
+            "plain, #[inline] and generic fns", "expected": PROBE_EXPECTED, "observed": observed}
+
+
+def observe(out_name="results.json"):
     work = tempfile.mkdtemp(prefix="debug-release-")
     results, unexpected = [], []
     t_all = time.time()
@@ -429,6 +458,9 @@ def observe():
                             "mismatches": n})
             if n != 1:
                 unexpected.append(results[-1])
+        results.append(probe(work))
+        if results[-1]["observed"] != results[-1]["expected"]:
+            unexpected.append(results[-1])
     finally:
         shutil.rmtree(work, ignore_errors=True)
     # Verdicts against the pre-registration (README section 2).
@@ -454,7 +486,7 @@ def observe():
         "total_seconds": round(time.time() - t_all, 2),
     }
     os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
-    with open(os.path.join(HERE, "results", "results.json"), "w") as fh:
+    with open(os.path.join(HERE, "results", out_name), "w") as fh:
         json.dump({"environment": env, "results": results,
                    "unexpected": len(unexpected)}, fh, indent=1)
         fh.write("\n")
@@ -468,7 +500,7 @@ def observe():
             print(json.dumps(r))
     print(f"rustc: {env['rustc'].splitlines()[0]}; total {env['total_seconds']} s; "
           f"unexpected: {len(unexpected)}")
-    return 1 if unexpected else 0
+    return unexpected
 
 
 def main():
@@ -477,7 +509,22 @@ def main():
             print(json.dumps(r))
         return 0
     if sys.argv[1:] == ["observe"]:
-        return observe()
+        return 1 if observe() else 0
+    if sys.argv[1:] == ["negctl-model"]:
+        # Negative control of the per-input model comparison: a WRONG model that gives release
+        # overflow checks too. It must flag exactly the release rows of the five planted safety
+        # defects, and nothing else.
+        CHECKED["release"] = True
+        bad = observe("negctl-model.json")
+        rows = sorted((r["kernel"], r["variant"], r["mode"]) for r in bad if "variant" in r)
+        want = sorted([("guarded_div", "plus_for_wrapping_add", "release"),
+                       ("overflow_policy", "plus_for_wrapping_add", "release"),
+                       ("heat_advance", "plus_for_wrapping_add", "release"),
+                       ("heat_advance", "mask_dropped", "release"),
+                       ("shift_scalar", "mask_dropped", "release")])
+        ok = rows == want and len(bad) == len(want)
+        print("negative control of the model comparison:", "as expected" if ok else "NOT as expected")
+        return 0 if ok else 1
     print(__doc__, file=sys.stderr)
     return 2
 

@@ -80,7 +80,8 @@ is a count check, not a check of the values. The scalar-params states are not cr
 
 ### Modes
 
-- release: `rustc --edition=2021 -O` (as every experiment's `check.sh` builds);
+- release: `rustc --edition=2021 -O` (as every experiment's `check.sh` builds; corrected in
+  section 4: `check.sh` builds the harness with `-O`, the emitted library without it);
 - debug: `rustc --edition=2021 -C opt-level=0 -C debug-assertions=on -C overflow-checks=on`;
 - plain: `rustc --edition=2021` with no flags (predicted to behave as debug).
 
@@ -126,7 +127,8 @@ at the pre-registration commit `695620d` plus one edit: the comment of `kernels/
 quoted the expression `x >> (s & 31u32)`, so the first run stopped with "2 matches, expected 1"
 (the exact-count guard of the defect planting); the comment was reworded, the code unchanged.
 Total time 6.2 s (36 builds). Raw data: `results/results.json` of that run (in the commit that
-adds this section).
+adds this section, `a15f2bf`; that file came from the three-mode `run.py` of `695620d`, and later
+commits overwrite it with the five-mode run).
 
 Every per-input output of every run agreed with the model (0 disagreements in 36 runs), and
 every pre-registered count was observed exactly:
@@ -149,10 +151,11 @@ every pre-registered count was observed exactly:
 
 Unmodified copies: equal to their oracles on every input and identical across the three modes.
 Negative control of the oracle comparison (one oracle word flipped): exactly 1 mismatch for each
-kernel. Negative control of the model comparison (observed, run from a scratch copy, not
-committed): the same run with the model told that release also has overflow checks reports 5
-unexpected rows, the release rows of the five planted defects, with 186, 3210, 142, 66 and 12
-per-input disagreements.
+kernel. Negative control of the model comparison: the same run with the model told that release also
+has overflow checks reports 5 unexpected rows, the release rows of the five planted defects,
+with 186, 3210, 142, 66 and 12 per-input disagreements. It was first run from a scratch copy;
+it is now reproducible as `run.py negctl-model` (section 9), which writes
+`results/negctl-model.json` and exits 0 only when exactly those 5 rows are flagged.
 
 No refutation condition was met. The safety-oracles predictions for G (`wrapping_add` as `+`:
 debug 186 of 326, release BLIND) and S (mask dropped: debug 12 of 42, release BLIND) agree with
@@ -166,9 +169,11 @@ the harness: `scripts/check-generated.sh:67-72` (`rust_build`, used by every
 `bash "$checker" rust ...`) builds the emitted file as a LIBRARY with
 `rustc --edition=2021 --crate-type lib -Dwarnings`, that is WITHOUT `-O`, and the harness is then
 built with `-O` and linked to that library (`experiments/overflow-policy/check.sh:162,175`;
-`experiments/scalar-params/check.sh:345,350-351` for `heat_advance`). Overflow checks are a
-setting of the crate whose MIR is built, so the hypothesis is that the emitted functions keep
-the debug checks even though the harness is `-O`.
+`experiments/scalar-params/check.sh:345,350-351` for `heat_advance`). The hypothesis was that
+the emitted functions keep the debug checks even though the harness is `-O`. (The reason first
+written here, that overflow checks are a setting of the crate whose MIR is built, is wrong in
+general; see section 9: the checks follow the crate where the code is code-generated, which is
+the library only for a non-generic function without `#[inline]`.)
 
 Two more modes, `run.py` `SPLIT`:
 
@@ -222,9 +227,11 @@ defect text of section 4, the release, debug and plain counts are those of secti
 Unmodified copies: 0 panics, equal to the oracle, identical across all five modes. Model
 disagreements: 0 in 65 runs. Panic messages as pre-registered. Unexpected outcomes: 0.
 
-The `-O` harness does not remove the checks of a library built without `-O`: whether the
-library's flags or the harness's decide is what the two split modes separate, and the library's
-decide.
+For these kernels, the `-O` harness does not remove the checks of a library built without `-O`:
+the two split modes separate the library's flags from the harness's, and here the library's
+decide. That holds because every kernel here is a non-generic `pub fn` without `#[inline]`, so it
+is code-generated in the library crate. Section 9 shows that a `#[inline]` or a generic function
+in the same library loses the checks under a `-O` harness.
 
 ## 6. Comparison with the safety-oracles model
 
@@ -245,13 +252,41 @@ repository (not run here: they need a Lean build), `scripts/check-generated.sh:6
 emitted library without `-O`, and the split mode reproduces that shape on rustc: the planted
 defects panic. For overflow-policy and scalar-params, whose harnesses link that library and
 whose generated vectors include the overflowing and `s >= 32` inputs (sections 3 and 5, on the
-reproduced inputs), a `+` for `wrapping_add` or a dropped mask in the emitted code would make the
+reproduced inputs), and whose emitted functions are non-generic and carry no `#[inline]`
+(every Rust function template of the printers is `pub fn $fn_name(...)` with no attribute and no
+type parameter: `Evidentc/Target/Rust.lean:657,665,683`, `Evidentc/Target/RustIndexed.lean:135`,
+`Evidentc/Target/RustF32Indexed.lean:135`, `Evidentc/Ir/U64Native/Rust.lean:113`; no
+`#[inline` occurs under `Evidentc/`; the committed `guarded_div.rs` and the README-printed texts
+agree), a `+` for `wrapping_add` or a dropped mask in the emitted code would make the
 harness panic and `check.sh` fail. The premise of #705 is therefore **refuted for the experiment
 harnesses that link `rust_build`'s library**, as far as these copies represent them, and holds
 where the emitted Rust is built with `-O`: `tests/gpu-conformance` (`cargo build --release`,
 which includes the emitted file as a module, for example
 `tests/gpu-conformance/src/bin/overflow_policy.rs:25`, `run-overflow-policy.sh:39`) and any
-library built with `-O` (`experiments/f32-transcendentals/check.sh:180`, binary32 code).
+library built with `-O` (`experiments/f32-transcendentals/check.sh:180`, binary32 code). It also
+holds in another form for `storage-lowering`, which only compiles its emitted Rust through the
+shared checker (`experiments/storage-lowering/check.sh:152,254`) and never runs it on vectors:
+there the emitted Rust is executed in no profile.
+
+Build profile per experiment (from an independent review that traced every `check.sh`; the line
+numbers were spot-checked for overflow-policy, scalar-params, fixed-point, splitmix64,
+wave-grid, contract-shrinking, bounded-u32, f32-transcendentals and storage-lowering):
+
+| Experiment | Emitted library | Harness | Overflow checks in emitted code |
+|---|---|---|---|
+| overflow-policy | rust_build (no -O) check.sh:162 | -O --extern :175 | on |
+| scalar-params (incl. heat_advance) | rust_build :125,:345 | -O --extern :166,:350 | on |
+| splitmix64, fixed-point, bounded-u32, wave-grid, prefix-xor, refined-values, two-sum, dimensioned-quantities, metamorphic-relations, exp-f32, posterize-f32, assumed-ops | rust_build or the same flags inline (e.g. fixed-point:247) | -O --extern | on |
+| contract-shrinking | rust_build :218 | -O :240-244 | on |
+| bounded-u32 unit | rustc --test, no -O :151 | same crate | on |
+| f32-transcendentals mutants | lib with -O :180 | -O | off (f32 code only) |
+| storage-lowering | rust_build only | none | never executed |
+| certifying-bfs, semiring-graph | handwritten, -O | -O | off (not emitted) |
+| tests/generation step 8 | cargo test / cargo hack test, dev profile, RUSTFLAGS=-Dwarnings | - | on |
+| tests/generation step 11 | cargo test --release (xorshift, constant shifts only) | - | off |
+| tests/gpu-conformance | cargo build --release with #[path] mod generated | - | off |
+
+"On" assumes the emitted functions stay non-generic and without `#[inline]` (section 9).
 
 ## 7. Proposal (not a change)
 
@@ -263,7 +298,11 @@ library built with `-O` (`experiments/f32-transcendentals/check.sh:180`, binary3
    `rust_build`, link a `-O` harness, and require a panic on `(0xFFFFFFFF, 1)`; and the same
    with `x >> s` on `s = 32`. Cost measured here for the same shape: 0.24 to 0.28 s per split
    build (library plus harness), under 0.03 s per run, so about 0.6 s for both cases, once per
-   `check.sh`.
+   `check.sh`. A handwritten two-line library cannot catch the printer starting to emit
+   `#[inline]` or a generic function, which would silently remove the checks (section 9). So the
+   guard should also either check the emitted Rust for the absence of `#[inline]` and of generic
+   functions, or build its library from the printer's own output form (a function printed by
+   the Rust printer, with a `+` planted in it).
 2. `tests/gpu-conformance` builds the emitted Rust in release. If its CPU-side comparison is
    meant as a falsifier of these defects, a `[profile.release] overflow-checks = true` in its
    Cargo.toml (or a debug build of the same binary) would cover it; its cost was not measured.
@@ -284,13 +323,40 @@ library built with `-O` (`experiments/f32-transcendentals/check.sh:180`, binary3
 - rustc 1.97.0 here; the repository's records name 1.97.1. One host (x86_64 Linux).
 - No `check.sh` was run (it needs a Lean build), so the claim about the experiments' build is
   from reading the commands plus the split-mode reproduction, not from an observed `check.sh`.
+- The conclusion about the experiments' build depends on the emitted functions being
+  non-generic and without `#[inline]` (section 9); that is read from the printer templates, not
+  enforced by any check.
+- `storage-lowering` executes its emitted Rust in no profile, so nothing here bears on it.
+- The split harness is built without `-Dwarnings` (`run.py`, `compile_mode`), which the real
+  harnesses use; that lint level does not change code generation.
 - The other experiments of section 1 (splitmix64, fixed-point, bounded-u32, contract-shrinking,
   wave-grid, and those with no printed text) were not run. Detection counts are on the listed
   inputs only.
+
+## 9. Probe: where the overflow checks come from
+
+Added after an independent review. `probe/lib.rs` holds the same two operations (`a + b`,
+`x >> s`) as a plain `pub fn`, a `#[inline] pub fn` and a generic fn; it is built with
+`rust_build`'s flags (no `-O`), and `probe/main.rs` calls each on `(0xFFFFFFFF, 1)` and `(1, 32)`
+under `catch_unwind`, built once with `-O` and once without. Run by `run.py observe` (the last
+record of `results/results.json`); rustc 1.97.0:
+
+| Harness | plain fn | `#[inline]` fn | generic fn |
+|---|---|---|---|
+| `-O` | panic (`+` and `>>`) | no panic: 0 and 1 | no panic: 0 and 1 |
+| no `-O` | panic | panic | panic |
+
+So the checks follow the crate where the function is code-generated (for an inline or generic
+function, the harness), not the crate that defines it. The emitted Rust keeps its checks under the
+experiments' `-O` harnesses only because the printers emit non-generic functions without
+`#[inline]` (section 6). This reproduces the reviewer's measurement; it is a test on one rustc
+version, and rustc's cross-crate inlining heuristics could change it for small plain functions
+in a later version.
 
 ## Reproduce
 
 ```
 python3 -I research/debug-release/run.py predict   # model counts, no rustc
 python3 -I research/debug-release/run.py observe   # about 15 s; writes results/results.json
+python3 -I research/debug-release/run.py negctl-model   # wrong-model control; results/negctl-model.json
 ```

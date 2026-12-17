@@ -3,7 +3,7 @@
   "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)\nbinary: rustc\ncommit-hash: 2d8144b7880597b6e6d3dfd63a9a9efae3f533d3\ncommit-date: 2026-07-07\nhost: x86_64-unknown-linux-gnu\nrelease: 1.97.0\nLLVM version: 22.1.6\n",
   "python": "3.13.18",
   "host": "x86_64 Linux",
-  "total_seconds": 13.83
+  "total_seconds": 14.05
  },
  "results": [
   {
@@ -17,8 +17,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.236,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.223,
+   "run_seconds": 0.001,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -33,8 +33,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.127,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.114,
+   "run_seconds": 0.003,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -49,8 +49,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.131,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.116,
+   "run_seconds": 0.003,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -65,8 +65,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.256,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.259,
+   "run_seconds": 0.001,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -81,23 +81,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.284,
-   "run_seconds": 0.002,
-   "oracle": "committed vectors.txt (Lean model, compiled)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "guarded_div",
-   "variant": "plus_for_wrapping_add",
-   "mode": "release",
-   "rustc_flags": "-O",
-   "inputs": 326,
-   "panics": 0,
-   "panic_messages": {},
-   "differs_from_oracle": 0,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.251,
+   "compile_seconds": 0.257,
    "run_seconds": 0.001,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 0
@@ -105,6 +89,22 @@
   {
    "kernel": "guarded_div",
    "variant": "plus_for_wrapping_add",
+   "mode": "release",
+   "rustc_flags": "-O",
+   "inputs": 326,
+   "panics": 0,
+   "panic_messages": {},
+   "differs_from_oracle": 0,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.237,
+   "run_seconds": 0.002,
+   "oracle": "committed vectors.txt (Lean model, compiled)",
+   "differs_from_unmodified_same_mode": 0
+  },
+  {
+   "kernel": "guarded_div",
+   "variant": "plus_for_wrapping_add",
    "mode": "debug",
    "rustc_flags": "-C opt-level=0 -C debug-assertions=on -C overflow-checks=on",
    "inputs": 326,
@@ -115,7 +115,7 @@
    "differs_from_oracle": 186,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.134,
+   "compile_seconds": 0.126,
    "run_seconds": 0.003,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 186
@@ -133,7 +133,7 @@
    "differs_from_oracle": 186,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.128,
+   "compile_seconds": 0.124,
    "run_seconds": 0.003,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 186
@@ -151,7 +151,7 @@
    "differs_from_oracle": 186,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.258,
+   "compile_seconds": 0.283,
    "run_seconds": 0.002,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 186
@@ -167,8 +167,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.29,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.255,
+   "run_seconds": 0.001,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -183,7 +183,7 @@
    "differs_from_oracle": 296,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.257,
+   "compile_seconds": 0.231,
    "run_seconds": 0.002,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 296
@@ -199,7 +199,7 @@
    "differs_from_oracle": 296,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.132,
+   "compile_seconds": 0.131,
    "run_seconds": 0.003,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 296
@@ -215,7 +215,7 @@
    "differs_from_oracle": 296,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.122,
+   "compile_seconds": 0.124,
    "run_seconds": 0.002,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 296
@@ -231,7 +231,7 @@
    "differs_from_oracle": 296,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.259,
+   "compile_seconds": 0.296,
    "run_seconds": 0.002,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 296
@@ -247,7 +247,7 @@
    "differs_from_oracle": 296,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.289,
+   "compile_seconds": 0.286,
    "run_seconds": 0.001,
    "oracle": "committed vectors.txt (Lean model, compiled)",
    "differs_from_unmodified_same_mode": 296
@@ -280,7 +280,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.243,
+   "compile_seconds": 0.224,
    "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
@@ -296,7 +296,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.117,
+   "compile_seconds": 0.138,
    "run_seconds": 0.015,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
@@ -313,7 +313,7 @@
    "model_disagreements": 0,
    "first_model_disagreement": null,
    "compile_seconds": 0.129,
-   "run_seconds": 0.015,
+   "run_seconds": 0.016,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -328,8 +328,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.263,
-   "run_seconds": 0.004,
+   "compile_seconds": 0.253,
+   "run_seconds": 0.006,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -344,7 +344,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.287,
+   "compile_seconds": 0.262,
    "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
@@ -360,7 +360,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.255,
+   "compile_seconds": 0.226,
    "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
@@ -378,7 +378,7 @@
    "differs_from_oracle": 3210,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.132,
+   "compile_seconds": 0.115,
    "run_seconds": 0.023,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 3210
@@ -396,8 +396,8 @@
    "differs_from_oracle": 3210,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.132,
-   "run_seconds": 0.023,
+   "compile_seconds": 0.119,
+   "run_seconds": 0.024,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 3210
   },
@@ -414,7 +414,7 @@
    "differs_from_oracle": 3210,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.243,
+   "compile_seconds": 0.28,
    "run_seconds": 0.011,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 3210
@@ -430,8 +430,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.275,
-   "run_seconds": 0.005,
+   "compile_seconds": 0.261,
+   "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -446,7 +446,7 @@
    "differs_from_oracle": 7331,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.235,
+   "compile_seconds": 0.239,
    "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 7331
@@ -462,7 +462,7 @@
    "differs_from_oracle": 7331,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.127,
+   "compile_seconds": 0.121,
    "run_seconds": 0.015,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 7331
@@ -478,7 +478,7 @@
    "differs_from_oracle": 7331,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.112,
+   "compile_seconds": 0.142,
    "run_seconds": 0.015,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 7331
@@ -494,7 +494,7 @@
    "differs_from_oracle": 7331,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.264,
+   "compile_seconds": 0.305,
    "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 7331
@@ -510,7 +510,7 @@
    "differs_from_oracle": 7331,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.269,
+   "compile_seconds": 0.297,
    "run_seconds": 0.004,
    "oracle": "experiments/overflow-policy/check_vectors.py POLICIES (Python, from Rust std docs)",
    "differs_from_unmodified_same_mode": 7331
@@ -543,7 +543,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.244,
+   "compile_seconds": 0.278,
    "run_seconds": 0.002,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 0
@@ -559,7 +559,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.135,
+   "compile_seconds": 0.138,
    "run_seconds": 0.003,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 0
@@ -575,197 +575,197 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.129,
-   "run_seconds": 0.003,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "unmodified",
-   "mode": "split",
-   "rustc_flags": "lib: --crate-type lib -Dwarnings main: -O",
-   "inputs": 231,
-   "panics": 0,
-   "panic_messages": {},
-   "differs_from_oracle": 0,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.271,
-   "run_seconds": 0.002,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "unmodified",
-   "mode": "split_lib_O",
-   "rustc_flags": "lib: --crate-type lib -Dwarnings -O main: -O",
-   "inputs": 231,
-   "panics": 0,
-   "panic_messages": {},
-   "differs_from_oracle": 0,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.263,
-   "run_seconds": 0.002,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "plus_for_wrapping_add",
-   "mode": "release",
-   "rustc_flags": "-O",
-   "inputs": 231,
-   "panics": 0,
-   "panic_messages": {},
-   "differs_from_oracle": 0,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.235,
-   "run_seconds": 0.002,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "plus_for_wrapping_add",
-   "mode": "debug",
-   "rustc_flags": "-C opt-level=0 -C debug-assertions=on -C overflow-checks=on",
-   "inputs": 231,
-   "panics": 142,
-   "panic_messages": {
-    "attempt to add with overflow": 142
-   },
-   "differs_from_oracle": 142,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.124,
-   "run_seconds": 0.003,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 142
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "plus_for_wrapping_add",
-   "mode": "plain",
-   "rustc_flags": "(none)",
-   "inputs": 231,
-   "panics": 142,
-   "panic_messages": {
-    "attempt to add with overflow": 142
-   },
-   "differs_from_oracle": 142,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.12,
-   "run_seconds": 0.003,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 142
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "plus_for_wrapping_add",
-   "mode": "split",
-   "rustc_flags": "lib: --crate-type lib -Dwarnings main: -O",
-   "inputs": 231,
-   "panics": 142,
-   "panic_messages": {
-    "attempt to add with overflow": 142
-   },
-   "differs_from_oracle": 142,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.27,
-   "run_seconds": 0.002,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 142
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "plus_for_wrapping_add",
-   "mode": "split_lib_O",
-   "rustc_flags": "lib: --crate-type lib -Dwarnings -O main: -O",
-   "inputs": 231,
-   "panics": 0,
-   "panic_messages": {},
-   "differs_from_oracle": 0,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.271,
-   "run_seconds": 0.002,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "mask_dropped",
-   "mode": "release",
-   "rustc_flags": "-O",
-   "inputs": 231,
-   "panics": 0,
-   "panic_messages": {},
-   "differs_from_oracle": 0,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.244,
-   "run_seconds": 0.002,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 0
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "mask_dropped",
-   "mode": "debug",
-   "rustc_flags": "-C opt-level=0 -C debug-assertions=on -C overflow-checks=on",
-   "inputs": 231,
-   "panics": 66,
-   "panic_messages": {
-    "attempt to shift right with overflow": 66
-   },
-   "differs_from_oracle": 66,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.129,
-   "run_seconds": 0.003,
-   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 66
-  },
-  {
-   "kernel": "heat_advance",
-   "variant": "mask_dropped",
-   "mode": "plain",
-   "rustc_flags": "(none)",
-   "inputs": 231,
-   "panics": 66,
-   "panic_messages": {
-    "attempt to shift right with overflow": 66
-   },
-   "differs_from_oracle": 66,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.12,
+   "compile_seconds": 0.146,
    "run_seconds": 0.004,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
-   "differs_from_unmodified_same_mode": 66
+   "differs_from_unmodified_same_mode": 0
   },
   {
    "kernel": "heat_advance",
-   "variant": "mask_dropped",
+   "variant": "unmodified",
    "mode": "split",
    "rustc_flags": "lib: --crate-type lib -Dwarnings main: -O",
    "inputs": 231,
-   "panics": 66,
+   "panics": 0,
+   "panic_messages": {},
+   "differs_from_oracle": 0,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.255,
+   "run_seconds": 0.002,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 0
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "unmodified",
+   "mode": "split_lib_O",
+   "rustc_flags": "lib: --crate-type lib -Dwarnings -O main: -O",
+   "inputs": 231,
+   "panics": 0,
+   "panic_messages": {},
+   "differs_from_oracle": 0,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.261,
+   "run_seconds": 0.002,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 0
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "plus_for_wrapping_add",
+   "mode": "release",
+   "rustc_flags": "-O",
+   "inputs": 231,
+   "panics": 0,
+   "panic_messages": {},
+   "differs_from_oracle": 0,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.23,
+   "run_seconds": 0.002,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 0
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "plus_for_wrapping_add",
+   "mode": "debug",
+   "rustc_flags": "-C opt-level=0 -C debug-assertions=on -C overflow-checks=on",
+   "inputs": 231,
+   "panics": 142,
    "panic_messages": {
-    "attempt to shift right with overflow": 66
+    "attempt to add with overflow": 142
    },
-   "differs_from_oracle": 66,
+   "differs_from_oracle": 142,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.13,
+   "run_seconds": 0.004,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 142
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "plus_for_wrapping_add",
+   "mode": "plain",
+   "rustc_flags": "(none)",
+   "inputs": 231,
+   "panics": 142,
+   "panic_messages": {
+    "attempt to add with overflow": 142
+   },
+   "differs_from_oracle": 142,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.137,
+   "run_seconds": 0.003,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 142
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "plus_for_wrapping_add",
+   "mode": "split",
+   "rustc_flags": "lib: --crate-type lib -Dwarnings main: -O",
+   "inputs": 231,
+   "panics": 142,
+   "panic_messages": {
+    "attempt to add with overflow": 142
+   },
+   "differs_from_oracle": 142,
    "model_disagreements": 0,
    "first_model_disagreement": null,
    "compile_seconds": 0.275,
    "run_seconds": 0.002,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 142
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "plus_for_wrapping_add",
+   "mode": "split_lib_O",
+   "rustc_flags": "lib: --crate-type lib -Dwarnings -O main: -O",
+   "inputs": 231,
+   "panics": 0,
+   "panic_messages": {},
+   "differs_from_oracle": 0,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.246,
+   "run_seconds": 0.002,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 0
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "mask_dropped",
+   "mode": "release",
+   "rustc_flags": "-O",
+   "inputs": 231,
+   "panics": 0,
+   "panic_messages": {},
+   "differs_from_oracle": 0,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.227,
+   "run_seconds": 0.002,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 0
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "mask_dropped",
+   "mode": "debug",
+   "rustc_flags": "-C opt-level=0 -C debug-assertions=on -C overflow-checks=on",
+   "inputs": 231,
+   "panics": 66,
+   "panic_messages": {
+    "attempt to shift right with overflow": 66
+   },
+   "differs_from_oracle": 66,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.115,
+   "run_seconds": 0.003,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 66
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "mask_dropped",
+   "mode": "plain",
+   "rustc_flags": "(none)",
+   "inputs": 231,
+   "panics": 66,
+   "panic_messages": {
+    "attempt to shift right with overflow": 66
+   },
+   "differs_from_oracle": 66,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.117,
+   "run_seconds": 0.003,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
+   "differs_from_unmodified_same_mode": 66
+  },
+  {
+   "kernel": "heat_advance",
+   "variant": "mask_dropped",
+   "mode": "split",
+   "rustc_flags": "lib: --crate-type lib -Dwarnings main: -O",
+   "inputs": 231,
+   "panics": 66,
+   "panic_messages": {
+    "attempt to shift right with overflow": 66
+   },
+   "differs_from_oracle": 66,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.255,
+   "run_seconds": 0.002,
+   "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 66
   },
   {
@@ -779,7 +779,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.271,
+   "compile_seconds": 0.255,
    "run_seconds": 0.002,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 0
@@ -811,8 +811,8 @@
    "differs_from_oracle": 63,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.143,
-   "run_seconds": 0.004,
+   "compile_seconds": 0.116,
+   "run_seconds": 0.003,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 63
   },
@@ -827,7 +827,7 @@
    "differs_from_oracle": 63,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.118,
+   "compile_seconds": 0.126,
    "run_seconds": 0.003,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 63
@@ -843,7 +843,7 @@
    "differs_from_oracle": 63,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.273,
+   "compile_seconds": 0.247,
    "run_seconds": 0.002,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 63
@@ -859,7 +859,7 @@
    "differs_from_oracle": 63,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.254,
+   "compile_seconds": 0.256,
    "run_seconds": 0.002,
    "oracle": "experiments/scalar-params/check_u32_heat.py step (Python, from the formula)",
    "differs_from_unmodified_same_mode": 63
@@ -892,7 +892,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.235,
+   "compile_seconds": 0.221,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 0
@@ -908,7 +908,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.116,
+   "compile_seconds": 0.113,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 0
@@ -940,7 +940,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.247,
+   "compile_seconds": 0.295,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 0
@@ -956,7 +956,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.243,
+   "compile_seconds": 0.265,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 0
@@ -972,8 +972,8 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.209,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.242,
+   "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 0
   },
@@ -982,24 +982,6 @@
    "variant": "mask_dropped",
    "mode": "debug",
    "rustc_flags": "-C opt-level=0 -C debug-assertions=on -C overflow-checks=on",
-   "inputs": 42,
-   "panics": 12,
-   "panic_messages": {
-    "attempt to shift right with overflow": 12
-   },
-   "differs_from_oracle": 12,
-   "model_disagreements": 0,
-   "first_model_disagreement": null,
-   "compile_seconds": 0.112,
-   "run_seconds": 0.002,
-   "oracle": "IR shift contract on s & 31 (not independent of the program)",
-   "differs_from_unmodified_same_mode": 12
-  },
-  {
-   "kernel": "shift_scalar",
-   "variant": "mask_dropped",
-   "mode": "plain",
-   "rustc_flags": "(none)",
    "inputs": 42,
    "panics": 12,
    "panic_messages": {
@@ -1016,6 +998,24 @@
   {
    "kernel": "shift_scalar",
    "variant": "mask_dropped",
+   "mode": "plain",
+   "rustc_flags": "(none)",
+   "inputs": 42,
+   "panics": 12,
+   "panic_messages": {
+    "attempt to shift right with overflow": 12
+   },
+   "differs_from_oracle": 12,
+   "model_disagreements": 0,
+   "first_model_disagreement": null,
+   "compile_seconds": 0.126,
+   "run_seconds": 0.001,
+   "oracle": "IR shift contract on s & 31 (not independent of the program)",
+   "differs_from_unmodified_same_mode": 12
+  },
+  {
+   "kernel": "shift_scalar",
+   "variant": "mask_dropped",
    "mode": "split",
    "rustc_flags": "lib: --crate-type lib -Dwarnings main: -O",
    "inputs": 42,
@@ -1026,8 +1026,8 @@
    "differs_from_oracle": 12,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.271,
-   "run_seconds": 0.001,
+   "compile_seconds": 0.258,
+   "run_seconds": 0.002,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 12
   },
@@ -1042,7 +1042,7 @@
    "differs_from_oracle": 0,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.25,
+   "compile_seconds": 0.254,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 0
@@ -1058,8 +1058,8 @@
    "differs_from_oracle": 7,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.257,
-   "run_seconds": 0.002,
+   "compile_seconds": 0.246,
+   "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 7
   },
@@ -1074,7 +1074,7 @@
    "differs_from_oracle": 7,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.124,
+   "compile_seconds": 0.131,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 7
@@ -1090,7 +1090,7 @@
    "differs_from_oracle": 7,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.123,
+   "compile_seconds": 0.131,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 7
@@ -1106,8 +1106,8 @@
    "differs_from_oracle": 7,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.267,
-   "run_seconds": 0.001,
+   "compile_seconds": 0.274,
+   "run_seconds": 0.002,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 7
   },
@@ -1122,7 +1122,7 @@
    "differs_from_oracle": 7,
    "model_disagreements": 0,
    "first_model_disagreement": null,
-   "compile_seconds": 0.255,
+   "compile_seconds": 0.28,
    "run_seconds": 0.001,
    "oracle": "IR shift contract on s & 31 (not independent of the program)",
    "differs_from_unmodified_same_mode": 7
@@ -1143,6 +1143,45 @@
    "kernel": "shift_scalar",
    "check": "negative control: one oracle word flipped, compared with the unmodified release outputs",
    "mismatches": 1
+  },
+  {
+   "check": "probe: library without -O (rust_build flags), harness -O and without; plain, #[inline] and generic fns",
+   "expected": {
+    "-O": {
+     "add_plain": "PANIC",
+     "shr_plain": "PANIC",
+     "add_inline": "0",
+     "shr_inline": "1",
+     "add_generic": "0",
+     "shr_generic": "1"
+    },
+    "none": {
+     "add_plain": "PANIC",
+     "shr_plain": "PANIC",
+     "add_inline": "PANIC",
+     "shr_inline": "PANIC",
+     "add_generic": "PANIC",
+     "shr_generic": "PANIC"
+    }
+   },
+   "observed": {
+    "-O": {
+     "add_plain": "PANIC",
+     "shr_plain": "PANIC",
+     "add_inline": "0",
+     "shr_inline": "1",
+     "add_generic": "0",
+     "shr_generic": "1"
+    },
+    "none": {
+     "add_plain": "PANIC",
+     "shr_plain": "PANIC",
+     "add_inline": "PANIC",
+     "shr_inline": "PANIC",
+     "add_generic": "PANIC",
+     "shr_generic": "PANIC"
+    }
+   }
   }
  ],
  "unexpected": 0
