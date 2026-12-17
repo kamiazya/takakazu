@@ -288,6 +288,28 @@ Worth extracting [proposed]:
 - the outcome classes of #706 with an explicit exit-code mapping;
 - the build-conditions block of section 6.
 
+A candidate for a shared verification design, recorded at the maintainer's request [proposed]:
+the gpu-conformance verification build of #731 and its outcome classes.
+
+- A named verification profile next to the unchanged release profile: `verify` inherits
+  `release` and adds `overflow-checks = true`, for every crate of the build. One variable selects
+  `release` for comparison, and each run prints the profile and toolchain it used.
+- One exit-code classification shared by every run: 0 passed, 1 mismatch, and every other code an
+  execution failure, named (101 panic, 2 usage or setup error, above 128 signal). A main run must
+  pass. A negative control must end in a mismatch before its own conditions are checked, so a
+  panic never counts as detection.
+- What it showed on one host (x86_64 Linux, rustc 1.97.1, Mesa lavapipe 25.2.8)
+  [measured: #731]:
+  - the same exit codes, printed lines and records under both profiles, with no panic;
+  - a cold build of 87 s against 85-86 s;
+  - with a planted overflow, five controls fail naming the panic, two of which passed wrongly
+    under release.
+  - In CI the full gpu-conformance run, WESL mutation testing included, passed under `verify`.
+
+Using it elsewhere means a per-project mapping of each tool's exit codes onto the classes (a
+compile failure, for example, is not an exit code of these programs) and a measurement on that
+project's own code. Neither is done here.
+
 Stay local [proposed]: the collector's file formats and artifact layout, the unit layout and the
 policy's destinations and criteria, the protected-file list, thresholds and counts, and the choice
 among options A to F.
