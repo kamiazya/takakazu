@@ -17,9 +17,9 @@ Every statement carries one tag:
 ### 1.1 The order
 
 - The status order is the one of `Evident.Verification.Assurance.Status`: `proven` is the top,
-  `refuted` the bottom, `tested` and `assumed` are incomparable, `unknown` is below both.
+  `refuted` the bottom, `tested` and `assumed` are incomparable
   [Lean: `tested_assumed_incomparable`, `refuted_le`, `le_proven`,
-  `std/Evident/Verification/Assurance.lean`] The collector reimplements it in Python
+  `std/Evident/Verification/Assurance.lean`], and `unknown` is below both [measured: code, `ble`] The collector reimplements it in Python
   (`status_le`, `meet` in `scripts/placement-collect.py`). [measured: code at `da3c634`]
 - For monotonicity, the study orders *support*, not status: `unknown`, `refuted`, absent and
   invalid evidence form one bottom, because the judge reads each of them as a gap; met is above
@@ -36,7 +36,7 @@ Every statement carries one tag:
 |---|---|---|
 | #708 (`bbb571d`) | #686 | no `common.semantic-assurance` without a readable axiom report |
 | #712 (`99398a3`) | #710 | no `common.semantic-assurance` while a declared manifest is missing or has no `claims` list |
-| #725 (`c856c1d`) | #719 | each theorem reads only the report that names it; order and foreign reports cannot change a result |
+| #725 (`c856c1d`) | #719 | each theorem reads only the report that names it; order and foreign reports cannot change a result (controls only: the defect needs two edits at once, which the single-step brute-force check does not reach) |
 | #727 (`da3c634`) | #720 | a `proven` claim without usable `evidence` reads `unknown`; a claim without a target only lowers |
 
 [measured: #711 post-merge comment] Over 24630 axiom-report states (402960 operations) and 577464
@@ -52,8 +52,9 @@ state space, not proofs.
   `unknown -> proven` cases. Not reachable with today's 114 units (all 10 library-suite units
   declare `theorems`), but one new unit file would reach it. [measured: #711, #729]
 - **#733** (open): deleting a whole claim raises a result (405338 cases for a claim weaker than
-  `proven`; 3720 and 2292 for a `proven` claim without a target or without a scope). The counts
-  rose after the fixes because more states read as weaker, not because a new path opened.
+  `proven`; 3720 and 2292 for a `proven` claim without a target or without a scope). The first
+  count rose after the fixes (from 284110) because more states read as weaker, not because a new
+  path opened; the other two fell (from 19896 and 10164).
   [measured: #711, #733]
 - **#732** (open): a refutation is lost without a problem in three paths (axiom report removed
   since #708: 6792 -> 45156 cases; an `out/` manifest removed when CI did not run: 50880 cases;
@@ -178,8 +179,8 @@ either a decision about *what an absence means* or a parse that dropped informat
   `not_currentFor_of_not_eligible`, `Properties.lean`]
 - The meet over claims is never stronger than a premise. [Lean: `meetAll_le`, `combineStatus_le`,
   `no_silent_weakening`, `std/Evident/Verification/Assurance.lean`]
-- The judge is monotone in the order `Weaker` (fewer meeting valid supports, no less opposition,
-  no less staleness). [Lean, research only: `judge_none_of_weaker`, `eligible_of_weaker`,
+- The judge is monotone in the order `Weaker` (every valid meeting support of the weaker request has one in the stronger, and likewise
+  for opposition and staleness, as defined in README section 6). [Lean, research only: `judge_none_of_weaker`, `eligible_of_weaker`,
   `Monotone.lean`; axioms `propext`, `Classical.choice`, `Quot.sound`, README section 6]
 
 ### 4.2 What could be stated for collector to judge [proposed, not checked]
@@ -209,7 +210,7 @@ theorem judge_none_of_degraded (x : Expected) {o o' : Observations} (h : o' ⊑ 
 
 | outside Lean | covered by |
 |---|---|
-| file I/O, JSON and regex parsing, UTF-8 | `collect_checks.py` controls (121, each red before its fix) [measured: #711] |
+| file I/O, JSON and regex parsing, UTF-8 | `collect_checks.py` controls (121; the 12 added by the four fixes fail on the collector before them) [measured: #711] |
 | "a degraded file parses to a lower observation" | the brute-force harness of #711, identity control 0 and strengthening control detected [measured: README H0, #711] |
 | the detection power of both | mutation: re-introducing #686 or #710 is detected (README H1); the fixes' controls fail on the old collector (12) [measured] |
 | CI writing the artifacts, GitHub API payloads | trust boundary in `docs/placement-policy.md`, Trust boundaries; not tested |
@@ -229,8 +230,10 @@ measured work:
    a vacuous run (#706). How classes map to exit codes must be stated: #731 maps 0 passed, 1
    mismatch, 101 panic, 2 usage or setup error, above 128 signal, and records that exit 2 does
    not separate a compile failure from other setup errors. [measured: #731]
-3. **Monotonicity requirement.** Deleting or corrupting any part of the evidence never yields a
-   stronger result; a lost refutation is reported, not silent. Checked by single-step
+3. **Monotonicity requirement.** Relative to the required set of point 1, deleting or corrupting
+   any part of the evidence never yields a stronger result; a lost refutation is reported, not
+   silent. This is a requirement [proposed]; today it is tested on a bounded state space, not
+   proven (section 1.4). Checked by single-step
    degradation with an identity and a strengthening control, and by a mutation that re-introduces
    a known defect. [measured method: README, #711]
 4. **Verification build conditions** named in every record (section 6).
@@ -251,16 +254,19 @@ measured work:
   verdict. [measured: #723 section 11] #731 (open) adds a `verify` profile and names each exit
   class. [measured: #731, x86_64 Linux, rustc 1.97.1, Mesa lavapipe 25.2.8]
 - **Toolchain.** The self-tests were measured on rustc 1.97.0; gpu-conformance on 1.97.1.
-  `tests/gpu-conformance/Cargo.toml` declares `rust-version = "1.97.1"`, a minimum, not an exact
-  pin. [measured: file] The governance judge is built with Lean 4.36.0 (README section 2).
+  `tests/gpu-conformance/Cargo.toml` declares `rust-version = "1.97.1"`, which is a minimum; CI
+  pins the toolchain exactly (`RUST_TOOLCHAIN: 1.97.1`, set as `RUSTUP_TOOLCHAIN` in the
+  gpu-conformance and experiments workflows), so only a local run relies on the minimum alone.
+  [measured: files] The governance judge is built with Lean 4.36.0 (README section 2). [measured: lean-toolchain]
 - **Driver.** Two gpu-conformance records from Mesa 26.2.4 differ from 25.2.8, one in its
   agreement counts. [measured: #723 section 11.6]
 - **Where the setting reaches.** `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS` reaches every crate,
   dependencies included, and shares `target/release` with the release build; `-C overflow-checks`
-  on a harness reaches that crate only. [measured: #723 section 11.6, #716]
+  on a harness reaches that crate only. [measured: #723 section 11.6 for the environment setting;
+  inferred for the harness flag]
 - **What a record carries today.** The CI envelope holds `experiment` (or `suite`), `outcome` and
   `sha`, no toolchain. 106 of the 114 unit `scope` strings name a Lean version (for example
-  "Lean v4.19.0"), none a Rust toolchain version or a driver, and the judge compares scopes by equality only. [measured: code, `governance/units/`]
+  "Lean v4.19.0"), none a Rust toolchain version or a driver version (one, `stateful-lifecycle`, names lavapipe), and the judge compares scopes by equality only. [measured: code, `governance/units/`]
 
 **How a record should name its build conditions** [proposed]: the exact toolchain and how it was
 selected (pinned file, environment, or minimum); every profile setting that differs from the
@@ -299,7 +305,7 @@ in downstream projects.
 4. Is the observation/derive split of section 3.3 worth a schema change later, given that all
    defects so far were in the collector?
 5. Should verification records name build conditions as observations now, and should
-   gpu-conformance pin an exact toolchain rather than a minimum?
+   local gpu-conformance runs pin the exact toolchain that CI already pins?
 
 ## 9. Limits
 
