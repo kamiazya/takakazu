@@ -10,10 +10,10 @@
 # Requires what run.sh requires, and out/ of experiments/two-sum (run its check.sh first).
 # Steps: build the binary two_sum (cargo feature two-sum) and run it on the vectors and random
 # sets. Its exit code is 0 when every relation held and 1 when one failed; both are results to
-# record (WGSL allows reassociation, which breaks the sum relations), and only a usage or setup
-# error (exit code 2) stops the script. Then a negative control: a copy of the WGSL whose
-# dekker_two_prod_err multiplies al by bh in place of al by bl, the last term, must make the
-# Dekker relation fail on pairs of both sets. Last, the record of the run (record.sh):
+# record (WGSL allows reassociation, which breaks the sum relations), and any other exit code, an
+# execution failure (record.sh, exit_class), stops the script. Then a negative control: a copy
+# of the WGSL whose dekker_two_prod_err multiplies al by bh in place of al by bl, the last term,
+# must make the Dekker relation fail on pairs of both sets. Last, the record of the run (record.sh):
 # out/two-sum-record.json must equal records/two-sum.json, the date apart.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -36,8 +36,8 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features two-sum --bin two_sum
-bin=target/release/two_sum
+build --features two-sum --bin two_sum
+bin=$bindir/two_sum
 
 mkdir -p out
 echo "== two-sum: GPU against CPU, and the relations on the GPU's results"
@@ -47,10 +47,10 @@ main_code=$?
 set -e
 cat out/two-sum.txt
 if [ "$main_code" != 0 ] && [ "$main_code" != 1 ]; then
-  echo "two_sum: exit code $main_code (usage or setup error)" >&2
+  echo "two_sum: $(exit_class "$main_code"), expected 0 or 1" >&2
   exit 1
 fi
-echo "two_sum: exit code $main_code"
+echo "two_sum: $(exit_class "$main_code")"
 
 echo "== negative control: the last term of dekker_two_prod_err multiplies al by bh"
 sed 's/((al) \* (bh))) + ((al) \* (bl))/((al) * (bh))) + ((al) * (bh))/' "$gen/two_sum.wesl" > out/two_sum_dekker_mutant.wesl
@@ -62,6 +62,7 @@ set +e
 "$bin" out/two_sum_dekker_mutant.wesl "$gen/vectors.txt" 65536 > out/two-sum-mutant.txt
 code=$?
 set -e
+control_exit '' "$code"
 grep -E '^(vectors|random) relations' out/two-sum-mutant.txt
 if [ "$code" != 1 ] || grep -qE 'dekker_two_prod_err 0 of' out/two-sum-mutant.txt; then
   echo "negative control: exit code $code, expected 1 with Dekker relation failures in both sets" >&2

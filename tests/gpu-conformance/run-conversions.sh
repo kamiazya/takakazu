@@ -41,12 +41,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features conversions --bin conversions
-bin=target/release/conversions
+build --features conversions --bin conversions
+bin=$bindir/conversions
 
 mkdir -p out
 echo "== conversions: GPU against the prototype"
-"$bin" "$wgsl" "$vectors" ${1:+"$1"} | tee out/conversions.txt
+run_main out/conversions.txt "$bin" "$wgsl" "$vectors" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program on FILE must exit with 1, with mismatched words in both
 # sets.
@@ -56,6 +56,7 @@ expect_mismatch() {
   "$bin" "$2" "$vectors" 4096 > "out/$1.txt"
   code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^conversions [a-z]+\.[a-z0-9_]+: ' "out/$1.txt"
   if [ "$code" != 1 ] \
     || ! grep -qE '^conversions vectors\.[a-z0-9_]+: [0-9]+ inputs, [1-9][0-9]* mismatched' "out/$1.txt" \

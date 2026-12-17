@@ -82,13 +82,13 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features storage-lowering --bin storage --bin storage_uniform
-bin=target/release/storage
-ubin=target/release/storage_uniform
+build --features storage-lowering --bin storage --bin storage_uniform
+bin=$bindir/storage
+ubin=$bindir/storage_uniform
 
 mkdir -p out
 echo "== storage: both forms on the GPU against the CPU"
-"$bin" "$gen/default" "$gen/n64" ${1:+"$1"} ${2:+"$2"} | tee out/storage.txt
+run_main out/storage.txt "$bin" "$gen/default" "$gen/n64" ${1:+"$1"} ${2:+"$2"}
 
 echo "== negative control: a changed coefficient"
 mkdir -p out/storage-mutant/default
@@ -100,6 +100,7 @@ set +e
 "$bin" out/storage-mutant/default "$gen/n64" 64 1 > out/storage-mutant.txt
 code=$?
 set -e
+control_exit '' "$code"
 grep -E '^storage n8 ' out/storage-mutant.txt
 if [ "$code" != 1 ] || grep -qE '^storage n8 (vectors|unit): .* 0 kernel mismatched' out/storage-mutant.txt; then
   echo "negative control: exit code $code, expected 1 with kernel mismatches in every 8 x 8 set" >&2
@@ -109,8 +110,8 @@ echo "negative control: the changed coefficient was found"
 
 u="$gen/uniform"
 echo "== storage_uniform: the entry points with a uniform binding against the Lean programs"
-"$ubin" "$u/wave_kernel.wgsl" "$u/gather_kernel.wgsl" "$u/wave_vectors.txt" "$u/gather_vectors.txt" \
-  | tee out/storage-uniform.txt
+run_main out/storage-uniform.txt "$ubin" "$u/wave_kernel.wgsl" "$u/gather_kernel.wgsl" \
+  "$u/wave_vectors.txt" "$u/gather_vectors.txt"
 
 # uniform_control LABEL WAVE GATHER WHAT: a run with a changed kernel must exit with 1, and WHAT
 # (wave: each of the three wave sets with compared vectors, the sets with finite coefficients;
@@ -121,6 +122,7 @@ uniform_control() {
   "$ubin" "$2" "$3" "$u/wave_vectors.txt" "$u/gather_vectors.txt" > "out/storage-uniform-$label.txt"
   code=$?
   set -e
+  control_exit "$label" "$code"
   grep -E '^uniform (wave [a-z_]+|gather): ' "out/storage-uniform-$label.txt"
   python3 -I -c 'import re, sys
 what, path = sys.argv[1], sys.argv[2]

@@ -34,12 +34,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features exp --bin exp
-bin=target/release/exp
+build --features exp --bin exp
+bin=$bindir/exp
 
 mkdir -p out
 echo "== exp_f32: GPU against CPU"
-"$bin" "$gen/exp_f32.wesl" "$gen/vectors.txt" | tee out/exp.txt
+run_main out/exp.txt "$bin" "$gen/exp_f32.wesl" "$gen/vectors.txt"
 
 echo "== negative control"
 sed 's/(0\.0001984126984126984)/(0.001984126984126984)/' "$gen/exp_f32.wesl" > out/exp_mutant.wesl
@@ -49,10 +49,7 @@ set +e
 code=$?
 set -e
 tail -n 3 out/exp_mutant.txt
-if [ "$code" != 1 ]; then
-  echo "negative control: exit code $code, expected 1" >&2
-  exit 1
-fi
+control_exit '' "$code"
 echo "negative control: the last coefficient times ten was found outside the tolerance"
 
 echo "== record"

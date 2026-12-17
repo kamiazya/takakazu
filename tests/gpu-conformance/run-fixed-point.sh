@@ -34,12 +34,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features fixed-point --bin fixed_point
-bin=target/release/fixed_point
+build --features fixed-point --bin fixed_point
+bin=$bindir/fixed_point
 
 mkdir -p out
 echo "== fixed-point filter: GPU against CPU"
-"$bin" "$gen/fixed_point.wesl" "$gen/vectors.txt" ${1:+"$1"} | tee out/fixed-point.txt
+run_main out/fixed-point.txt "$bin" "$gen/fixed_point.wesl" "$gen/vectors.txt" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program on FILE must exit with 1, with mismatched GPU words in
 # both sets.
@@ -49,6 +49,7 @@ expect_mismatch() {
   "$bin" "$2" "$gen/vectors.txt" 65536 > "out/$1.txt"
   code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^fixed_point ' "out/$1.txt"
   if [ "$code" != 1 ] || grep -qE '^fixed_point [a-z]+: [0-9]+ inputs, 0 mismatched words' "out/$1.txt"; then
     echo "negative control $1: exit code $code, expected 1 with mismatched GPU words in both sets" >&2

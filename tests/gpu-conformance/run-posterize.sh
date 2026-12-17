@@ -37,12 +37,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features posterize --bin posterize
-bin=target/release/posterize
+build --features posterize --bin posterize
+bin=$bindir/posterize
 
 mkdir -p out
 echo "== posterize: GPU against CPU"
-"$bin" "$gen/posterize_f32.wesl" "$gen/vectors.txt" | tee out/posterize.txt
+run_main out/posterize.txt "$bin" "$gen/posterize_f32.wesl" "$gen/vectors.txt"
 
 echo "== negative control"
 sed 's/(1\.) < (m)/(2.) < (m)/' "$gen/posterize_f32.wesl" > out/posterize_mutant.wesl
@@ -51,11 +51,8 @@ set +e
 "$bin" out/posterize_mutant.wesl "$gen/vectors.txt" > out/posterize_mutant.txt
 code=$?
 set -e
+control_exit '' "$code"
 grep -E '^(vectors|exhaustive):' out/posterize_mutant.txt
-if [ "$code" != 1 ]; then
-  echo "negative control: exit code $code, expected 1" >&2
-  exit 1
-fi
 echo "negative control: the upper bound of the clamp compared as 2 was found to differ"
 
 echo "== record"
