@@ -1,0 +1,140 @@
+name: ir-fuzz-oracle
+
+# The execution oracle of the IR fuzz (bash tests/ir-fuzz/check.sh --oracle, #742): the default
+# 8000 rounds and their checks, then the structured orc_* programs and every u32 program in
+# scope run with rustc against the words of the IR's eval, the per-construct minimum counts,
+# and the negative controls of the oracle. It is not a required check and does not run on pull
+# requests or pushes: it runs on a schedule and by hand, so that its wall time and stability on
+# the CI runner are measured before any decision to require it (#752). It uploads the outcome
+# files of both populations and the standard output with the elapsed seconds on every line.
+on:
+  schedule:
+    - cron: "43 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The same runner image, Rust toolchain and naga-cli as the ir-fuzz job of experiments.yml.
+  RUNNER_IMAGE: ubuntu-26.04
+  NAGA_CLI_VERSION: 30.0.2
+  RUST_TOOLCHAIN: 1.97.1
+
+jobs:
+  ir-fuzz-oracle:
+    name: ir-fuzz --oracle
+    runs-on: ubuntu-26.04
+    # A local run took about 11 minutes on 4 CPUs (#747); 30 leaves room for a cold build.
+    timeout-minutes: 30
+    env:
+      SUITE_DIR: tests/ir-fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the Lean toolchain versions
+        id: elan-key
+        run: |
+          hash=$(sort -u lean-toolchain std/lean-toolchain governance/lean-toolchain experiments/*/lean-toolchain tests/*/lean-toolchain | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      # Restore only: the ir-fuzz job of experiments.yml saves these caches on main.
+      - name: Restore elan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ steps.elan-key.outputs.hash }}
+      - name: Restore the shared library builds
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .lake/build
+            std/.lake/build
+          key: shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-${{ hashFiles('Evidentc.lean', 'Evidentc/**/*.lean', 'std/**/*.lean') }}
+          restore-keys: |
+            shared-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml', 'std/lean-toolchain', 'std/lake-manifest.json', 'std/lakefile.toml') }}-
+      - name: Restore the build of the suite
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/ir-fuzz/.lake/build
+          key: tests-ir-fuzz-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-lake-build-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'tests/ir-fuzz/lean-toolchain', 'tests/ir-fuzz/lake-manifest.json') }}
+      - name: Install elan (toolchain from lean-toolchain)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.4.0/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  $RUNNER_TEMP/elan-init.sh" | sha256sum -c -
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+      - name: Restore naga-cli
+        id: naga-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/naga
+          key: naga-cli-${{ runner.os }}-${{ env.RUNNER_IMAGE }}-${{ env.NAGA_CLI_VERSION }}
+      - name: Install naga-cli
+        env:
+          CACHE_HIT: ${{ steps.naga-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install naga-cli --locked --version "$NAGA_CLI_VERSION" --root "$HOME/.local/naga"
+          fi
+          test "$("$HOME/.local/naga/bin/naga" --version)" = "$NAGA_CLI_VERSION"
+          echo "$HOME/.local/naga/bin" >> "$GITHUB_PATH"
+      - name: Show tool versions
+        run: |
+          cat "$SUITE_DIR/lean-toolchain"
+          lean --version
+          lake --version
+          rustc --version
+          python3 --version
+          naga --version
+          nproc
+      # Every line of standard output gets the seconds since the start, so that the time of each
+      # step of check.sh (its "==>" lines) can be read from the log.
+      - name: Run the fuzz with the oracle
+        id: run
+        run: |
+          log="$RUNNER_TEMP/ir-fuzz-oracle/stdout.txt"
+          mkdir -p "$(dirname "$log")"
+          start=$(date +%s)
+          set +e
+          bash "$SUITE_DIR/check.sh" --oracle 2>&1 \
+            | while IFS= read -r line; do printf '%s %s\n' "$(( $(date +%s) - start ))" "$line"; done \
+            | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "exit $status, wall $(( $(date +%s) - start )) s" | tee -a "$log"
+          exit "$status"
+      - name: Collect the outcomes
+        if: always() && steps.run.outcome != 'skipped'
+        run: |
+          dest="$RUNNER_TEMP/ir-fuzz-oracle"
+          out="$SUITE_DIR/out/fuzz"
+          for f in oracle/outcomes.tsv oracle/manifest.tsv orc/outcomes.tsv orc/manifest.tsv; do
+            if [ -f "$out/$f" ]; then
+              mkdir -p "$dest/$(dirname "$f")"
+              cp "$out/$f" "$dest/$f"
+            fi
+          done
+          grep '==>' "$dest/stdout.txt" > "$dest/steps.txt" || true
+      - name: Upload the outcomes
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ir-fuzz-oracle
+          path: ${{ runner.temp }}/ir-fuzz-oracle
+          if-no-files-found: error
+          retention-days: 30
