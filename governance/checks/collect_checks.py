@@ -1126,7 +1126,9 @@ name = "Alpha"
             return ev
         return make
 
-    for name, make, unit, dest, text in (
+    # An envelope that is not UTF-8 is read as a missing one, which leaves the shared tested
+    # claim of out/manifest.json at tested; every other case drops the result.
+    for name, make, unit, dest, text, *status in (
             ("a manifest claim that is not an object",
              evidence_bytes("out/manifest.json",
                             json.dumps({"claims": tested_shared + [1]}).encode()),
@@ -1139,7 +1141,16 @@ name = "Alpha"
             ("an axiom report that is not UTF-8",
              evidence_bytes("axioms.txt", b"'Alpha.t' depends on axioms: [propext]\n\xff\n",
                             manifest=False),
-             "alpha/core", "shared-math", "axioms.txt in placement-evidence-alpha is not UTF-8")):
+             "alpha/core", "shared-math", "axioms.txt in placement-evidence-alpha is not UTF-8"),
+            ("an envelope that is not UTF-8",
+             evidence_bytes("envelope.json", b"{\"experiment\": \"\xff\"}",
+                            claims=tested_shared),
+             "alpha/package", "model-kernel", "envelope.json is not UTF-8 text", "tested"),
+            ("a malformed manifest of a check that did not succeed",
+             evidence_bytes("out/manifest.json", json.dumps({"claims": [1]}).encode(),
+                            outcome="failure"),
+             "alpha/package", "model-kernel",
+             "manifest out/manifest.json has a claim that is not an object")):
         code, out, err = collect_raw("evidence", str(repo), str(make()), unit, dest,
                                      "--assess", assess)
         problems = [line[len("problem: "):] for line in err.splitlines()
@@ -1148,9 +1159,11 @@ name = "Alpha"
             fail(f"control {name}: exit {code}: {err.strip().splitlines()[-1:]}")
         elif not has_problem(problems, text):
             fail(f"control {name}: no problem containing {text!r}; got {problems}")
-        elif "common.semantic-assurance" in claims(json.loads(out)):
+        elif (claims(json.loads(out)).get("common.semantic-assurance", {}).get("status")
+              != (status[0] if status else None)):
             fail(f"control {name}: common.semantic-assurance is "
-                 f"{claims(json.loads(out))['common.semantic-assurance']['status']}, not absent")
+                 f"{claims(json.loads(out)).get('common.semantic-assurance')}, not "
+                 f"{status[0] if status else 'absent'}")
         else:
             print(f"caught: {name}")
 

@@ -1117,10 +1117,16 @@ class Evidence:
         self.where = Path(evidence_dir) / artifact
         self.items = []
         self.has_check = (repo.root / exp / "check.sh").exists()
-        self.envelope = read_json(self.where / "envelope.json")
         self.ran = False
         self.commit = repo.revision
-        if self.envelope is None:
+        try:
+            self.envelope, undecoded = read_json(self.where / "envelope.json"), None
+        except UnicodeDecodeError as e:
+            self.envelope, undecoded = None, e
+        if undecoded is not None:
+            repo.problem(f"{self.where.name}/envelope.json is not UTF-8 text ({undecoded}); the "
+                         f"CI outcome of the check of {exp} is unknown")
+        elif self.envelope is None:
             if self.has_check:
                 repo.problem(f"{exp}: no envelope.json in {self.where.name}; the CI outcome of "
                              "its check is unknown")
@@ -1246,7 +1252,9 @@ class Evidence:
         axioms, axioms_note = self.axioms_status()
         claims, missing = self.manifests()
         for p, why in missing:
-            if self.ran or not p.startswith("out/"):
+            # A manifest under out/ may be absent when the check did not succeed, but one that
+            # exists and is malformed is reported whatever the outcome.
+            if self.ran or not p.startswith("out/") or (self.where / p).exists():
                 self.repo.problem(f"{exp}: manifest {p} {why}")
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
