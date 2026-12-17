@@ -767,7 +767,7 @@ name = "Alpha"
         fail(f"control {name}: common.semantic-assurance is {got['less'][0]}, stronger than "
              f"{got['full'][0]} with the whole report")
     else:
-        expect_problem(name, got["less"][1], "unit library/package: ")
+        expect_problem(name, got["less"][1], "unit library/package: names no theorems")
     r = deps_control("changed input", {"experiments/alpha/Alpha.lean": "import Beta\n"},
                      "experiments/alpha/Alpha.lean: changed from", commit_edits=False,
                      package="alpha/package")
