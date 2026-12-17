@@ -141,8 +141,8 @@ python3 "$tc" grab "$rec" splitmix64.oracle.count out/splitmix64/oracle.log '^Le
 grep -E '^Lean (reference )?vectors equal' out/two-sum/oracle.log out/splitmix64/oracle.log
 
 step "the Rust adapters, and their decisions against the Lean table"
-rustc --edition=2021 -Dwarnings -O runner/rust_two_sum.rs --extern two_sum=out/two-sum/libtwo_sum.rlib -o out/two-sum/runner
-rustc --edition=2021 -Dwarnings -O runner/rust_splitmix64.rs --extern splitmix64=out/splitmix64/libsplitmix64.rlib -o out/splitmix64/runner
+bash ../../scripts/check-generated.sh harness runner/rust_two_sum.rs -o out/two-sum/runner --extern two_sum=out/two-sum/libtwo_sum.rlib
+bash ../../scripts/check-generated.sh harness runner/rust_splitmix64.rs -o out/splitmix64/runner --extern splitmix64=out/splitmix64/libsplitmix64.rlib
 ./out/two-sum/runner self-test out/table.txt | tee out/self-test.log
 ./out/splitmix64/runner self-test out/table.txt
 python3 "$tc" grab "$rec" table.rows out/self-test.log '^self-test: ([0-9]+) rows of the Lean table decided alike'
@@ -201,8 +201,8 @@ python3 verify_record.py "$rec" splitmix64.rust. specs/splitmix64.spec --require
   $(record_files splitmix64 out/splitmix64/splitmix64.rs runner/rust_splitmix64.rs ../../experiments/splitmix64/check_vectors.py)
 
 step "the same counts from the experiments' own vectors_cpu.rs on the same vectors"
-rustc --edition=2021 -Dwarnings -O ../../experiments/two-sum/vectors_cpu.rs --extern two_sum=out/two-sum/libtwo_sum.rlib -o out/two-sum/vectors_cpu
-rustc --edition=2021 -Dwarnings -O ../../experiments/splitmix64/vectors_cpu.rs --extern splitmix64=out/splitmix64/libsplitmix64.rlib -o out/splitmix64/vectors_cpu
+bash ../../scripts/check-generated.sh harness ../../experiments/two-sum/vectors_cpu.rs -o out/two-sum/vectors_cpu --extern two_sum=out/two-sum/libtwo_sum.rlib
+bash ../../scripts/check-generated.sh harness ../../experiments/splitmix64/vectors_cpu.rs -o out/splitmix64/vectors_cpu --extern splitmix64=out/splitmix64/libsplitmix64.rlib
 # Without random pairs (count 0) two-sum's program fails its own negative controls of the
 # relations, which need random pairs, so its exit code is not read; its line of the compared
 # vector words is. Those relations are checked by experiments/two-sum/check.sh.

@@ -144,10 +144,12 @@ for copy in changed inf; do
 done
 
 step "the hand-written Rust realizations and the BFS of certifying-bfs against the Lean rows"
-rustc --edition=2021 --crate-type lib -Dwarnings -O ../certifying-bfs/bfs_cert.rs -o out/libbfs_cert.rlib
-rustc --edition=2021 --crate-type lib -Dwarnings -O semiring_graph.rs -o out/libsemiring_graph.rlib
-rustc --edition=2021 -Dwarnings -O vectors_cpu.rs --extern bfs_cert=out/libbfs_cert.rlib \
-  --extern semiring_graph=out/libsemiring_graph.rlib -o out/vectors_cpu
+# The libraries are built with overflow checks as well as the harness: a plain function of a
+# library built with -O alone has none, whatever the harness is built with.
+rustc --edition=2021 --crate-type lib -Dwarnings -O -C overflow-checks=on ../certifying-bfs/bfs_cert.rs -o out/libbfs_cert.rlib
+rustc --edition=2021 --crate-type lib -Dwarnings -O -C overflow-checks=on semiring_graph.rs -o out/libsemiring_graph.rlib
+bash ../../scripts/check-generated.sh harness vectors_cpu.rs -o out/vectors_cpu \
+  --extern bfs_cert=out/libbfs_cert.rlib --extern semiring_graph=out/libsemiring_graph.rlib
 python3 "$tc" set "$rec" rustc "$(rustc --version | cut -d' ' -f2)"
 python3 "$tc" set "$rec" host "$(uname -m) $(uname -s)"
 ./out/vectors_cpu out/vectors.txt | tee out/vectors_cpu.log
