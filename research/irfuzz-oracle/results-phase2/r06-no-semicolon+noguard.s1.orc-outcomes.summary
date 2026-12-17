@@ -1,0 +1,20 @@
+# 4978 non-passing outcomes (r06-no-semicolon+noguard.s1.orc-outcomes, 361451 bytes, not kept); counts by kind, outcome and detail
+orc_arr	compile-failure	811	error: expected `;`, found keyword `for`
+orc_arr	compile-failure	808	error: expected `;`, found keyword `let`
+orc_inpl	compile-failure	811	error: expected `;`, found keyword `for`
+orc_inpl	compile-failure	808	error: expected `;`, found keyword `let`
+orc_prog	compile-failure	753	error: expected `;`, found keyword `for`
+orc_prog	compile-failure	841	error: expected `;`, found keyword `let`
+orc_rw_arr	compile-failure	18	error: expected `;`, found keyword `for`
+orc_rw_arr	compile-failure	31	error: expected `;`, found keyword `let`
+orc_rw_inpl	compile-failure	18	error: expected `;`, found keyword `for`
+orc_rw_inpl	compile-failure	31	error: expected `;`, found keyword `let`
+orc_rw_prog	compile-failure	19	error: expected `;`, found keyword `for`
+orc_rw_prog	compile-failure	29	error: expected `;`, found keyword `let`
+# first three lines of each outcome and detail
+orc_arr_1007	compile-failure	0	error: expected `;`, found keyword `for`
+orc_arr_1023	compile-failure	0	error: expected `;`, found keyword `for`
+orc_arr_1027	compile-failure	0	error: expected `;`, found keyword `for`
+orc_arr_1019	compile-failure	0	error: expected `;`, found keyword `let`
+orc_arr_1021	compile-failure	0	error: expected `;`, found keyword `let`
+orc_arr_103	compile-failure	0	error: expected `;`, found keyword `let`

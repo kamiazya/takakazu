@@ -1,0 +1,6 @@
+accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387

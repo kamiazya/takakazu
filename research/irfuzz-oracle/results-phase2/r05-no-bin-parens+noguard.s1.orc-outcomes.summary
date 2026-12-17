@@ -1,0 +1,29 @@
+# 5112 non-passing outcomes (r05-no-bin-parens+noguard.s1.orc-outcomes, 449783 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	464	panic: attempt to shift left with overflow
+orc_arr	exec-failure	436	panic: attempt to shift right with overflow
+orc_arr	mismatch	642	mismatch
+orc_inpl	exec-failure	464	panic: attempt to shift left with overflow
+orc_inpl	exec-failure	436	panic: attempt to shift right with overflow
+orc_inpl	mismatch	642	mismatch
+orc_prog	exec-failure	445	panic: attempt to shift left with overflow
+orc_prog	exec-failure	448	panic: attempt to shift right with overflow
+orc_prog	mismatch	679	mismatch
+orc_rw_arr	exec-failure	27	panic: attempt to shift left with overflow
+orc_rw_arr	exec-failure	33	panic: attempt to shift right with overflow
+orc_rw_arr	mismatch	90	mismatch
+orc_rw_inpl	exec-failure	27	panic: attempt to shift left with overflow
+orc_rw_inpl	exec-failure	33	panic: attempt to shift right with overflow
+orc_rw_inpl	mismatch	90	mismatch
+orc_rw_prog	exec-failure	32	panic: attempt to shift left with overflow
+orc_rw_prog	exec-failure	29	panic: attempt to shift right with overflow
+orc_rw_prog	mismatch	95	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1009	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1023	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1003	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1017	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1031	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_101	mismatch	22	9 of 22 vectors; args [32, 2147483647, 2147483648] expected [481276868, 4115800256, 3588435770] got [481276884, 4115800280, 4125306682]
+orc_arr_1015	mismatch	13	12 of 13 vectors; args [1] expected [2] got [3]
+orc_arr_1059	mismatch	14	14 of 14 vectors; args [0] expected [2147483649] got [2147484656]

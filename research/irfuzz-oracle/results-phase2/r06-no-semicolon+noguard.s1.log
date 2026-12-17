@@ -1,0 +1,141 @@
+rust: 5 programs in 5 batches, 7 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error: expected `;`, found keyword `for`
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+orc_* (oracle): generated 12000, accepted 12000 (program 4000/4000, array 4000/4000, in place 4000/4000); rewritten: program 321, array 321, in place 321
+accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_114: error: expected `;`, found `x`
+  rustc rejected arr_1866: error: expected `;`, found `y`
+  rustc rejected arr_2315: error: expected `;`, found `x`
+  rustc rejected arr_2398: error: expected `;`, found `y`
+  rustc rejected arr_319: error: expected `;`, found `x`
+  rustc rejected arr_3560: error: expected `;`, found `s`
+  rustc rejected arr_3743: error: expected `;`, found keyword `for`
+  rustc rejected arr_3833: error: expected `;`, found `y`
+  rustc rejected arr_4129: error: expected `;`, found keyword `for`
+  rustc rejected arr_4229: error: expected `;`, found `t`
+  rustc rejected arr_451: error: expected `;`, found `x`
+  rustc rejected arr_5061: error: expected `;`, found `t`
+  rustc rejected arr_5194: error: expected `;`, found `s`
+  rustc rejected arr_5204: error: expected `;`, found `t`
+  rustc rejected arr_5249: error: expected `;`, found `s`
+  rustc rejected arr_5477: error: expected `;`, found `x`
+  rustc rejected arr_6186: error: expected `;`, found `y`
+  rustc rejected arr_6228: error: expected `;`, found `x`
+  rustc rejected arr_6426: error: expected `;`, found `t`
+  rustc rejected arr_6457: error: expected `;`, found `x`
+  rustc rejected arr_6623: error: expected `;`, found keyword `for`
+  rustc rejected arr_6650: error: expected `;`, found `x`
+  rustc rejected arr_7238: error: expected `;`, found `s`
+  rustc rejected arr_7791: error: expected `;`, found keyword `for`
+  rustc rejected arr_802: error: expected `;`, found `s`
+  rustc rejected arr_929: error: expected `;`, found `s`
+  rustc rejected f32_1859: error: expected `;`, found `x`
+  rustc rejected f32_422: error: expected `;`, found keyword `for`
+  rustc rejected f32_4246: error: expected `;`, found `t`
+  rustc rejected f32_6029: error: expected `;`, found `x`
+  rustc rejected f32_791: error: expected `;`, found `t`
+  rustc rejected hp_0: error: expected `;`, found keyword `for`
+  rustc rejected hp_1003: error: expected `;`, found keyword `for`
+  rustc rejected hp_1006: error: expected `;`, found keyword `for`
+  rustc rejected hp_1008: error: expected `;`, found keyword `for`
+  rustc rejected hp_1009: error: expected `;`, found keyword `for`
+  rustc rejected hp_1010: error: expected `;`, found keyword `for`
+  rustc rejected hp_1013: error: expected `;`, found keyword `for`
+  rustc rejected hp_1014: error: expected `;`, found keyword `for`
+  rustc rejected hp_102: error: expected `;`, found keyword `for`
+  rustc rejected hp_1020: error: expected `;`, found keyword `for`
+  rustc rejected hp_1023: error: expected `;`, found keyword `for`
+  rustc rejected hp_1024: error: expected `;`, found keyword `for`
+  rustc rejected hp_1026: error: expected `;`, found keyword `for`
+  rustc rejected hp_1027: error: expected `;`, found keyword `for`
+  rustc rejected hp_1036: error: expected `;`, found keyword `for`
+  rustc rejected hp_1040: error: expected `;`, found keyword `for`
+  rustc rejected hp_1042: error: expected `;`, found keyword `for`
+  rustc rejected hp_1045: error: expected `;`, found keyword `for`
+  rustc rejected hp_1046: error: expected `;`, found keyword `for`
+  rustc rejected hp_1047: error: expected `;`, found keyword `for`
+  rustc rejected hp_1050: error: expected `;`, found keyword `for`
+  rustc rejected hp_1052: error: expected `;`, found keyword `for`
+  rustc rejected hp_1055: error: expected `;`, found keyword `for`
+  rustc rejected hp_1057: error: expected `;`, found keyword `for`
+  rustc rejected hp_1058: error: expected `;`, found keyword `for`
+  rustc rejected hp_1061: error: expected `;`, found keyword `for`
+  rustc rejected hp_1071: error: expected `;`, found keyword `for`
+  rustc rejected hp_1072: error: expected `;`, found keyword `for`
+  rustc rejected hp_1075: error: expected `;`, found keyword `for`
+... (12126 lines not kept: one line per rejected or failing program) ...
+  compile-failure: orc_arr_1049: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1051: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1053: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1063: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1065: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1071: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1077: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1081: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1089: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_109: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1091: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1095: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1105: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_111: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1119: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1123: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1133: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1139: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1147: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1151: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1157: error: expected `;`, found keyword `let`
+  compile-failure: orc_arr_1161: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1165: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1175: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1185: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1189: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_119: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1195: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1199: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1203: error: expected `;`, found keyword `for`
+  compile-failure: orc_arr_1205: error: expected `;`, found keyword `let`
+  ... 4938 more (orc/outcomes.tsv)
+oracle: 5490 programs failed or are missing
+oracle: 4978 orc_* programs failed, were refused by the checks or are missing
+oracle: orc_*: 0 executed programs with loop1, below 200
+oracle: orc_*: 0 executed programs with loop1 effective, below 200
+oracle: orc_*: 0 executed programs with loop1 with a boundary literal, below 100
+oracle outcomes: passed 10495, mismatch 0, exec-failure 0, compile-failure 5490, evaluator-refusal 0, checker-refusal 23650, skipped 4611, missing 0
+  prog: checker-refusal 7829, compile-failure 37, passed 134
+  rw_prog: compile-failure 15, passed 28
+  arr: checker-refusal 7866, compile-failure 26, passed 108
+  rw_arr: compile-failure 16, passed 58
+  inpl: checker-refusal 7955, compile-failure 4, passed 41
+  rw_inpl: compile-failure 2, passed 18
+  hp: compile-failure 2714, passed 5286
+  rw_hp: compile-failure 2676, passed 4822
+oracle executed: programs 10495, vectors 229085 (boundary 73465, all equal 72401, random 83219)
+oracle executed programs with: div 64, shlBy 37, shrBy 45, sub 66, rotl 96, select 235, loop1 0, shl 113, shr 117
+orc outcomes: passed 7985, mismatch 0, exec-failure 0, compile-failure 4978, evaluator-refusal 0, checker-refusal 0, missing 0
+  orc_prog: compile-failure 1594, passed 2406
+  orc_rw_prog: compile-failure 48, passed 273
+  orc_arr: compile-failure 1619, passed 2381
+  orc_rw_arr: compile-failure 49, passed 272
+  orc_inpl: compile-failure 1619, passed 2381
+  orc_rw_inpl: compile-failure 49, passed 272
+orc executed: programs 7985, vectors 153484 (boundary 55895, all equal 37170, random 60419)
+orc executed programs with: div 2566, shlBy 2170, shrBy 2191, sub 2204, rotl 7985, select 4440, loop1 0, shl 3028, shr 2998
+orc executed programs with the construct effective: div 2233, shlBy 1731, shrBy 1715, sub 2034, rotl 7970, select 3973, loop1 0
+orc executed programs with a boundary literal in the construct: div 1385, shlBy 1048, shrBy 1074, sub 522, rotl 6805, select 2456, loop1 0
+orc generated programs (orc_prog, orc_arr) by target: div 1143, shlBy 1143, shrBy 1143, sub 1143, rotl 1143, select 1143, loop1 1142

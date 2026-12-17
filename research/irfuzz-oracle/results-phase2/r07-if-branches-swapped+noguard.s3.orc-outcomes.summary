@@ -1,0 +1,29 @@
+# 6360 non-passing outcomes (r07-if-branches-swapped+noguard.s3.orc-outcomes, 613266 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	369	panic: attempt to calculate the remainder with a divisor of 
+orc_arr	exec-failure	327	panic: attempt to divide by zero
+orc_arr	mismatch	1194	mismatch
+orc_inpl	exec-failure	369	panic: attempt to calculate the remainder with a divisor of 
+orc_inpl	exec-failure	327	panic: attempt to divide by zero
+orc_inpl	mismatch	1194	mismatch
+orc_prog	exec-failure	386	panic: attempt to calculate the remainder with a divisor of 
+orc_prog	exec-failure	326	panic: attempt to divide by zero
+orc_prog	mismatch	1167	mismatch
+orc_rw_arr	exec-failure	51	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_arr	exec-failure	117	panic: attempt to divide by zero
+orc_rw_arr	mismatch	72	mismatch
+orc_rw_inpl	exec-failure	51	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_inpl	exec-failure	117	panic: attempt to divide by zero
+orc_rw_inpl	mismatch	72	mismatch
+orc_rw_prog	exec-failure	43	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_prog	exec-failure	112	panic: attempt to divide by zero
+orc_rw_prog	mismatch	66	mismatch
+# first three lines of each outcome and detail
+orc_arr_101	mismatch	22	10 of 22 vectors; args [0, 1] expected [4294909956, 268435072] got [4294909953, 134216832]
+orc_arr_1017	mismatch	22	15 of 22 vectors; args [0, 1, 31] expected [1064416, 246840, 4294720256] got [15840, 245816, 4294720000]
+orc_arr_1027	mismatch	14	14 of 14 vectors; args [0] expected [4107368253] got [0]
+orc_arr_1013	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1015	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1035	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1023	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1043	exec-failure	0	panic: attempt to divide by zero
+orc_arr_105	exec-failure	0	panic: attempt to divide by zero

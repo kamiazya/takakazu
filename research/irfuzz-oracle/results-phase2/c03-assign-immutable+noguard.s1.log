@@ -1,0 +1,570 @@
+uncaught exception: teeth_assign_param is checked
+orc_* (oracle): generated 12000, accepted 12000 (program 4000/4000, array 4000/4000, in place 4000/4000); rewritten: program 321, array 321, in place 321
+accepted: program 222, array 178, in place 63, f32 742, indexed 53, f32 indexed 64, indexed runs 1967
+rewritten: program 73, array 101, in place 35, indexed 28, f32 indexed 44, indexed runs 1399, f32 160
+divided by a power of two: f32 67, f32 indexed 23
+divided by a rounded reciprocal: f32 184, rounding changed 30
+accepted u32 programs and arrays with: / 71, << by an expression 47, >> by an expression 61, - 77
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_117: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_1264: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_1264: error: value passed to `a` is never read
+  rustc rejected arr_1516: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_1572: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_1572: error: value passed to `a` is never read
+  rustc rejected arr_1634: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_1767: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_2327: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_2439: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_2919: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_3317: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_3317: error: value passed to `a` is never read
+  rustc rejected arr_333: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_333: error: value passed to `c` is never read
+  rustc rejected arr_335: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_3481: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_3528: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_3528: error: value passed to `a` is never read
+  rustc rejected arr_3542: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_3607: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_3782: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_3923: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_3923: error: value passed to `a` is never read
+  rustc rejected arr_3960: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_3960: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_3960: error: value passed to `b` is never read
+  rustc rejected arr_3960: error: value passed to `c` is never read
+  rustc rejected arr_4062: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_4309: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_4309: error: value passed to `a` is never read
+  rustc rejected arr_4368: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_4368: error: value passed to `b` is never read
+  rustc rejected arr_4398: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_4588: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_4984: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_5215: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_523: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_5441: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_5760: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_5791: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_5791: error: value passed to `b` is never read
+  rustc rejected arr_5814: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_5847: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_5847: error: value passed to `c` is never read
+  rustc rejected arr_6347: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_6473: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_6473: error: value passed to `c` is never read
+  rustc rejected arr_6712: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_6786: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_6952: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_6952: error: value passed to `a` is never read
+  rustc rejected arr_7019: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_7084: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_7334: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected arr_7365: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected arr_7365: error: value passed to `c` is never read
+  rustc rejected arr_7665: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_864: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_968: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected arr_968: error: value passed to `b` is never read
+  rustc rejected f32_1926: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_1952: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_2872: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_32: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_3441: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_3997: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_4177: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_4324: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_5590: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_5775: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected f32_6647: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_6835: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_7107: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_7254: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_756: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected f32_882: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected idx_1069: error[E0384]: cannot assign twice to immutable variable `y`
+  rustc rejected inpl_1264: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_1264: error: value assigned to `a` is never read
+  rustc rejected inpl_1516: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected inpl_1634: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected inpl_3317: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_3317: error: value assigned to `a` is never read
+  rustc rejected inpl_333: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected inpl_333: error: value assigned to `c` is never read
+  rustc rejected inpl_335: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected inpl_3607: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_3782: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_4309: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_4309: error: value assigned to `a` is never read
+  rustc rejected inpl_4368: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected inpl_4368: error: value assigned to `b` is never read
+  rustc rejected inpl_5441: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected inpl_5791: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected inpl_5791: error: value assigned to `b` is never read
+  rustc rejected inpl_6347: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_6786: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_7019: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected inpl_7334: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected inpl_7365: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected inpl_7365: error: value assigned to `c` is never read
+  rustc rejected inpl_7665: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected prog_118: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_118: error: value passed to `c` is never read
+  rustc rejected prog_1291: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_1545: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_1640: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_1640: error: value passed to `b` is never read
+  rustc rejected prog_1973: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_1973: error: value passed to `b` is never read
+  rustc rejected prog_2068: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_2136: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_2136: error: value passed to `a` is never read
+  rustc rejected prog_2277: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_2391: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_2464: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_2510: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_2878: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_2920: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_3110: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_3217: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_3430: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_3768: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_3927: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_3927: error: value passed to `a` is never read
+  rustc rejected prog_4085: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_4088: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_4134: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_4248: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_444: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_4573: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_47: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_4733: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_4912: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_4912: error: value passed to `b` is never read
+  rustc rejected prog_496: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_5031: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_5068: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_5677: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_5677: error: value passed to `b` is never read
+  rustc rejected prog_5913: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_6131: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_6162: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_6162: error: value passed to `c` is never read
+  rustc rejected prog_620: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_6264: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_6376: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_6376: error: value passed to `a` is never read
+  rustc rejected prog_6680: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7005: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7151: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7175: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7387: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7453: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7491: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_756: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_7628: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_7689: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected prog_7860: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected prog_7860: error: value passed to `b` is never read
+  rustc rejected prog_7867: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_787: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected prog_967: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rr_f32_1926: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rr_f32_3997: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rr_f32_4177: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rr_f32_5775: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rr_f32_7254: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rr_f32_756: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_1516: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_arr_1634: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_1767: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_2327: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_2439: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_2919: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_3317: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_3317: error: value passed to `a` is never read
+  rustc rejected rw_arr_333: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_arr_333: error: value passed to `c` is never read
+  rustc rejected rw_arr_335: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_3481: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_3607: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_3960: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_3960: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_arr_3960: error: value passed to `b` is never read
+  rustc rejected rw_arr_3960: error: value passed to `c` is never read
+  rustc rejected rw_arr_4062: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_arr_4309: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_4309: error: value passed to `a` is never read
+  rustc rejected rw_arr_4368: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_4368: error: value passed to `b` is never read
+  rustc rejected rw_arr_4398: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_4588: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_5215: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_5441: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_5791: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_5791: error: value passed to `b` is never read
+  rustc rejected rw_arr_6347: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_7019: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_arr_7334: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_arr_7365: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_arr_7365: error: value passed to `c` is never read
+  rustc rejected rw_arr_7665: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_864: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_968: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_arr_968: error: value passed to `b` is never read
+  rustc rejected rw_f32_1926: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_f32_3997: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_f32_4177: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_f32_5775: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_f32_7254: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_f32_756: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_idx_1069: error[E0384]: cannot assign twice to immutable variable `y`
+  rustc rejected rw_inpl_1516: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected rw_inpl_1634: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected rw_inpl_3317: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected rw_inpl_3317: error: value assigned to `a` is never read
+  rustc rejected rw_inpl_333: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected rw_inpl_333: error: value assigned to `c` is never read
+  rustc rejected rw_inpl_335: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected rw_inpl_3607: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected rw_inpl_4309: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected rw_inpl_4309: error: value assigned to `a` is never read
+  rustc rejected rw_inpl_4368: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected rw_inpl_4368: error: value assigned to `b` is never read
+  rustc rejected rw_inpl_5441: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected rw_inpl_5791: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected rw_inpl_5791: error: value assigned to `b` is never read
+  rustc rejected rw_inpl_6347: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected rw_inpl_7019: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected rw_inpl_7334: error[E0384]: cannot assign twice to immutable variable `a`
+  rustc rejected rw_inpl_7365: error[E0384]: cannot assign twice to immutable variable `c`
+  rustc rejected rw_inpl_7365: error: value assigned to `c` is never read
+  rustc rejected rw_inpl_7665: error[E0384]: cannot assign twice to immutable variable `b`
+  rustc rejected rw_prog_118: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_118: error: value passed to `c` is never read
+  rustc rejected rw_prog_1640: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_1640: error: value passed to `b` is never read
+  rustc rejected rw_prog_1973: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_1973: error: value passed to `b` is never read
+  rustc rejected rw_prog_2136: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_2136: error: value passed to `a` is never read
+  rustc rejected rw_prog_2277: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_2878: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_3217: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_3430: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_3768: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_4134: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_4248: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_444: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_4573: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_47: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_4733: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_4912: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_4912: error: value passed to `b` is never read
+  rustc rejected rw_prog_5068: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_5677: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_5677: error: value passed to `b` is never read
+  rustc rejected rw_prog_6162: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_6162: error: value passed to `c` is never read
+  rustc rejected rw_prog_6264: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_6376: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_6376: error: value passed to `a` is never read
+  rustc rejected rw_prog_6680: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_7151: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_7175: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_7387: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_7491: error[E0384]: cannot assign to immutable argument `a`
+  rustc rejected rw_prog_7628: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_7689: error[E0384]: cannot assign to immutable argument `c`
+  rustc rejected rw_prog_7860: error[E0384]: cannot assign to immutable argument `b`
+  rustc rejected rw_prog_7860: error: value passed to `b` is never read
+  rustc rejected rw_prog_7867: error[E0384]: cannot assign to immutable argument `a`
+  naga rejected arr_117: error: invalid left-hand side of assignment
+  naga rejected arr_1264: error: invalid left-hand side of assignment
+  naga rejected arr_1516: error: invalid left-hand side of assignment
+  naga rejected arr_1572: error: invalid left-hand side of assignment
+  naga rejected arr_1634: error: invalid left-hand side of assignment
+  naga rejected arr_1767: error: invalid left-hand side of assignment
+  naga rejected arr_2327: error: invalid left-hand side of assignment
+  naga rejected arr_2439: error: invalid left-hand side of assignment
+  naga rejected arr_2919: error: invalid left-hand side of assignment
+  naga rejected arr_3317: error: invalid left-hand side of assignment
+  naga rejected arr_333: error: invalid left-hand side of assignment
+  naga rejected arr_335: error: invalid left-hand side of assignment
+  naga rejected arr_3481: error: invalid left-hand side of assignment
+  naga rejected arr_3528: error: invalid left-hand side of assignment
+  naga rejected arr_3542: error: invalid left-hand side of assignment
+  naga rejected arr_3607: error: invalid left-hand side of assignment
+  naga rejected arr_3782: error: invalid left-hand side of assignment
+  naga rejected arr_3923: error: invalid left-hand side of assignment
+  naga rejected arr_3960: error: invalid left-hand side of assignment
+  naga rejected arr_4062: error: invalid left-hand side of assignment
+  naga rejected arr_4309: error: invalid left-hand side of assignment
+  naga rejected arr_4368: error: invalid left-hand side of assignment
+  naga rejected arr_4398: error: invalid left-hand side of assignment
+  naga rejected arr_4588: error: invalid left-hand side of assignment
+  naga rejected arr_4984: error: invalid left-hand side of assignment
+  naga rejected arr_5215: error: invalid left-hand side of assignment
+  naga rejected arr_523: error: invalid left-hand side of assignment
+  naga rejected arr_5441: error: invalid left-hand side of assignment
+  naga rejected arr_5760: error: invalid left-hand side of assignment
+  naga rejected arr_5791: error: invalid left-hand side of assignment
+  naga rejected arr_5814: error: invalid left-hand side of assignment
+  naga rejected arr_5847: error: invalid left-hand side of assignment
+  naga rejected arr_6347: error: invalid left-hand side of assignment
+  naga rejected arr_6473: error: invalid left-hand side of assignment
+  naga rejected arr_6712: error: invalid left-hand side of assignment
+  naga rejected arr_6786: error: invalid left-hand side of assignment
+  naga rejected arr_6952: error: invalid left-hand side of assignment
+  naga rejected arr_7019: error: invalid left-hand side of assignment
+  naga rejected arr_7084: error: invalid left-hand side of assignment
+  naga rejected arr_7334: error: invalid left-hand side of assignment
+  naga rejected arr_7365: error: invalid left-hand side of assignment
+  naga rejected arr_7665: error: invalid left-hand side of assignment
+  naga rejected arr_864: error: invalid left-hand side of assignment
+  naga rejected arr_968: error: invalid left-hand side of assignment
+  naga rejected f32_1926: error: invalid left-hand side of assignment
+  naga rejected f32_1952: error: invalid left-hand side of assignment
+  naga rejected f32_2872: error: invalid left-hand side of assignment
+  naga rejected f32_32: error: invalid left-hand side of assignment
+  naga rejected f32_3441: error: invalid left-hand side of assignment
+  naga rejected f32_3997: error: invalid left-hand side of assignment
+  naga rejected f32_4177: error: invalid left-hand side of assignment
+  naga rejected f32_4324: error: invalid left-hand side of assignment
+  naga rejected f32_5590: error: invalid left-hand side of assignment
+  naga rejected f32_5775: error: invalid left-hand side of assignment
+  naga rejected f32_6647: error: invalid left-hand side of assignment
+  naga rejected f32_6835: error: invalid left-hand side of assignment
+  naga rejected f32_7107: error: invalid left-hand side of assignment
+  naga rejected f32_7254: error: invalid left-hand side of assignment
+  naga rejected f32_756: error: invalid left-hand side of assignment
+  naga rejected f32_882: error: invalid left-hand side of assignment
+  naga rejected idx_1069: error: invalid left-hand side of assignment
+  naga rejected inpl_1264: error: invalid left-hand side of assignment
+  naga rejected inpl_1516: error: invalid left-hand side of assignment
+  naga rejected inpl_1634: error: invalid left-hand side of assignment
+  naga rejected inpl_3317: error: invalid left-hand side of assignment
+  naga rejected inpl_333: error: invalid left-hand side of assignment
+  naga rejected inpl_335: error: invalid left-hand side of assignment
+  naga rejected inpl_3607: error: invalid left-hand side of assignment
+  naga rejected inpl_3782: error: invalid left-hand side of assignment
+  naga rejected inpl_4309: error: invalid left-hand side of assignment
+  naga rejected inpl_4368: error: invalid left-hand side of assignment
+  naga rejected inpl_5441: error: invalid left-hand side of assignment
+  naga rejected inpl_5791: error: invalid left-hand side of assignment
+  naga rejected inpl_6347: error: invalid left-hand side of assignment
+  naga rejected inpl_6786: error: invalid left-hand side of assignment
+  naga rejected inpl_7019: error: invalid left-hand side of assignment
+  naga rejected inpl_7334: error: invalid left-hand side of assignment
+  naga rejected inpl_7365: error: invalid left-hand side of assignment
+  naga rejected inpl_7665: error: invalid left-hand side of assignment
+  naga rejected prog_118: error: invalid left-hand side of assignment
+  naga rejected prog_1291: error: invalid left-hand side of assignment
+  naga rejected prog_1545: error: invalid left-hand side of assignment
+  naga rejected prog_1640: error: invalid left-hand side of assignment
+  naga rejected prog_1973: error: invalid left-hand side of assignment
+  naga rejected prog_2068: error: invalid left-hand side of assignment
+  naga rejected prog_2136: error: invalid left-hand side of assignment
+  naga rejected prog_2277: error: invalid left-hand side of assignment
+  naga rejected prog_2391: error: invalid left-hand side of assignment
+  naga rejected prog_2464: error: invalid left-hand side of assignment
+  naga rejected prog_2510: error: invalid left-hand side of assignment
+  naga rejected prog_2878: error: invalid left-hand side of assignment
+  naga rejected prog_2920: error: invalid left-hand side of assignment
+  naga rejected prog_3110: error: invalid left-hand side of assignment
+  naga rejected prog_3217: error: invalid left-hand side of assignment
+  naga rejected prog_3430: error: invalid left-hand side of assignment
+  naga rejected prog_3768: error: invalid left-hand side of assignment
+  naga rejected prog_3927: error: invalid left-hand side of assignment
+  naga rejected prog_4085: error: invalid left-hand side of assignment
+  naga rejected prog_4088: error: invalid left-hand side of assignment
+  naga rejected prog_4134: error: invalid left-hand side of assignment
+  naga rejected prog_4248: error: invalid left-hand side of assignment
+  naga rejected prog_444: error: invalid left-hand side of assignment
+  naga rejected prog_4573: error: invalid left-hand side of assignment
+  naga rejected prog_47: error: invalid left-hand side of assignment
+  naga rejected prog_4733: error: invalid left-hand side of assignment
+  naga rejected prog_4912: error: invalid left-hand side of assignment
+  naga rejected prog_496: error: invalid left-hand side of assignment
+  naga rejected prog_5031: error: invalid left-hand side of assignment
+  naga rejected prog_5068: error: invalid left-hand side of assignment
+  naga rejected prog_5677: error: invalid left-hand side of assignment
+  naga rejected prog_5913: error: invalid left-hand side of assignment
+  naga rejected prog_6131: error: invalid left-hand side of assignment
+  naga rejected prog_6162: error: invalid left-hand side of assignment
+  naga rejected prog_620: error: invalid left-hand side of assignment
+  naga rejected prog_6264: error: invalid left-hand side of assignment
+  naga rejected prog_6376: error: invalid left-hand side of assignment
+  naga rejected prog_6680: error: invalid left-hand side of assignment
+  naga rejected prog_7005: error: invalid left-hand side of assignment
+  naga rejected prog_7151: error: invalid left-hand side of assignment
+  naga rejected prog_7175: error: invalid left-hand side of assignment
+  naga rejected prog_7387: error: invalid left-hand side of assignment
+  naga rejected prog_7453: error: invalid left-hand side of assignment
+  naga rejected prog_7491: error: invalid left-hand side of assignment
+  naga rejected prog_756: error: invalid left-hand side of assignment
+  naga rejected prog_7628: error: invalid left-hand side of assignment
+  naga rejected prog_7689: error: invalid left-hand side of assignment
+  naga rejected prog_7860: error: invalid left-hand side of assignment
+  naga rejected prog_7867: error: invalid left-hand side of assignment
+  naga rejected prog_787: error: invalid left-hand side of assignment
+  naga rejected prog_967: error: invalid left-hand side of assignment
+  naga rejected rr_f32_1926: error: invalid left-hand side of assignment
+  naga rejected rr_f32_3997: error: invalid left-hand side of assignment
+  naga rejected rr_f32_4177: error: invalid left-hand side of assignment
+  naga rejected rr_f32_5775: error: invalid left-hand side of assignment
+  naga rejected rr_f32_7254: error: invalid left-hand side of assignment
+  naga rejected rr_f32_756: error: invalid left-hand side of assignment
+  naga rejected rw_arr_1516: error: invalid left-hand side of assignment
+  naga rejected rw_arr_1634: error: invalid left-hand side of assignment
+  naga rejected rw_arr_1767: error: invalid left-hand side of assignment
+  naga rejected rw_arr_2327: error: invalid left-hand side of assignment
+  naga rejected rw_arr_2439: error: invalid left-hand side of assignment
+  naga rejected rw_arr_2919: error: invalid left-hand side of assignment
+  naga rejected rw_arr_3317: error: invalid left-hand side of assignment
+  naga rejected rw_arr_333: error: invalid left-hand side of assignment
+  naga rejected rw_arr_335: error: invalid left-hand side of assignment
+  naga rejected rw_arr_3481: error: invalid left-hand side of assignment
+  naga rejected rw_arr_3607: error: invalid left-hand side of assignment
+  naga rejected rw_arr_3960: error: invalid left-hand side of assignment
+  naga rejected rw_arr_4062: error: invalid left-hand side of assignment
+  naga rejected rw_arr_4309: error: invalid left-hand side of assignment
+  naga rejected rw_arr_4368: error: invalid left-hand side of assignment
+  naga rejected rw_arr_4398: error: invalid left-hand side of assignment
+  naga rejected rw_arr_4588: error: invalid left-hand side of assignment
+  naga rejected rw_arr_5215: error: invalid left-hand side of assignment
+  naga rejected rw_arr_5441: error: invalid left-hand side of assignment
+  naga rejected rw_arr_5791: error: invalid left-hand side of assignment
+  naga rejected rw_arr_6347: error: invalid left-hand side of assignment
+  naga rejected rw_arr_7019: error: invalid left-hand side of assignment
+  naga rejected rw_arr_7334: error: invalid left-hand side of assignment
+  naga rejected rw_arr_7365: error: invalid left-hand side of assignment
+  naga rejected rw_arr_7665: error: invalid left-hand side of assignment
+  naga rejected rw_arr_864: error: invalid left-hand side of assignment
+  naga rejected rw_arr_968: error: invalid left-hand side of assignment
+  naga rejected rw_f32_1926: error: invalid left-hand side of assignment
+  naga rejected rw_f32_3997: error: invalid left-hand side of assignment
+  naga rejected rw_f32_4177: error: invalid left-hand side of assignment
+  naga rejected rw_f32_5775: error: invalid left-hand side of assignment
+  naga rejected rw_f32_7254: error: invalid left-hand side of assignment
+  naga rejected rw_f32_756: error: invalid left-hand side of assignment
+  naga rejected rw_idx_1069: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_1516: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_1634: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_3317: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_333: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_335: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_3607: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_4309: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_4368: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_5441: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_5791: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_6347: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_7019: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_7334: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_7365: error: invalid left-hand side of assignment
+  naga rejected rw_inpl_7665: error: invalid left-hand side of assignment
+  naga rejected rw_prog_118: error: invalid left-hand side of assignment
+  naga rejected rw_prog_1640: error: invalid left-hand side of assignment
+  naga rejected rw_prog_1973: error: invalid left-hand side of assignment
+  naga rejected rw_prog_2136: error: invalid left-hand side of assignment
+  naga rejected rw_prog_2277: error: invalid left-hand side of assignment
+  naga rejected rw_prog_2878: error: invalid left-hand side of assignment
+  naga rejected rw_prog_3217: error: invalid left-hand side of assignment
+  naga rejected rw_prog_3430: error: invalid left-hand side of assignment
+  naga rejected rw_prog_3768: error: invalid left-hand side of assignment
+  naga rejected rw_prog_4134: error: invalid left-hand side of assignment
+  naga rejected rw_prog_4248: error: invalid left-hand side of assignment
+  naga rejected rw_prog_444: error: invalid left-hand side of assignment
+  naga rejected rw_prog_4573: error: invalid left-hand side of assignment
+  naga rejected rw_prog_47: error: invalid left-hand side of assignment
+  naga rejected rw_prog_4733: error: invalid left-hand side of assignment
+  naga rejected rw_prog_4912: error: invalid left-hand side of assignment
+  naga rejected rw_prog_5068: error: invalid left-hand side of assignment
+  naga rejected rw_prog_5677: error: invalid left-hand side of assignment
+  naga rejected rw_prog_6162: error: invalid left-hand side of assignment
+  naga rejected rw_prog_6264: error: invalid left-hand side of assignment
+  naga rejected rw_prog_6376: error: invalid left-hand side of assignment
+  naga rejected rw_prog_6680: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7151: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7175: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7387: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7491: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7628: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7689: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7860: error: invalid left-hand side of assignment
+  naga rejected rw_prog_7867: error: invalid left-hand side of assignment
+rust: 20811 programs in 417 batches, 274 rejections, 5407 allowed (unread parameter or loop counter)
+wgsl: 20811 programs in 417 batches, 215 rejections
+rust (no WGSL): 12963 programs in 260 batches, 0 rejections, 1981 allowed (unread parameter or loop counter)
+  evaluator-refusal: arr_117: 
+  evaluator-refusal: arr_1264: 
+  evaluator-refusal: arr_1516: 
+  evaluator-refusal: arr_1572: 
+  evaluator-refusal: arr_1634: 
+  evaluator-refusal: arr_1767: 
+  evaluator-refusal: arr_2327: 
+  evaluator-refusal: arr_2439: 
+  evaluator-refusal: arr_2919: 
+  evaluator-refusal: arr_3317: 
+  evaluator-refusal: arr_333: 
+  evaluator-refusal: arr_335: 
+  evaluator-refusal: arr_3481: 
+  evaluator-refusal: arr_3528: 
+  evaluator-refusal: arr_3542: 
+  evaluator-refusal: arr_3607: 
+  evaluator-refusal: arr_3782: 
+  evaluator-refusal: arr_3923: 
+  evaluator-refusal: arr_3960: 
+  evaluator-refusal: arr_4062: 
+  evaluator-refusal: arr_4309: 
+  evaluator-refusal: arr_4368: 
+  evaluator-refusal: arr_4398: 
+  evaluator-refusal: arr_4588: 
+  evaluator-refusal: arr_4984: 
+  evaluator-refusal: arr_5215: 
+  evaluator-refusal: arr_523: 
+  evaluator-refusal: arr_5441: 
+  evaluator-refusal: arr_5760: 
+  evaluator-refusal: arr_5791: 
+  evaluator-refusal: arr_5814: 
+  evaluator-refusal: arr_5847: 
+  evaluator-refusal: arr_6347: 
+  evaluator-refusal: arr_6473: 
+  evaluator-refusal: arr_6712: 
+  evaluator-refusal: arr_6786: 
+  evaluator-refusal: arr_6952: 
+  evaluator-refusal: arr_7019: 
+  evaluator-refusal: arr_7084: 
+  evaluator-refusal: arr_7334: 
+  ... 145 more (oracle/outcomes.tsv)
+oracle (phase-1 population, reported, not a condition): 90 executed programs with div, below 200
+oracle (phase-1 population, reported, not a condition): 62 executed programs with shlBy, below 200
+oracle (phase-1 population, reported, not a condition): 78 executed programs with shrBy, below 200
+oracle (phase-1 population, reported, not a condition): 82 executed programs with sub, below 200
+oracle (phase-1 population, reported, not a condition): 124 executed programs with rotl, below 200
+oracle: 185 programs failed or are missing
+oracle outcomes: passed 15985, mismatch 0, exec-failure 0, compile-failure 0, evaluator-refusal 185, checker-refusal 23537, skipped 4641, missing 0
+  prog: checker-refusal 7778, evaluator-refusal 51, passed 171
+  rw_prog: evaluator-refusal 30, passed 43
+  arr: checker-refusal 7822, evaluator-refusal 44, passed 134
+  rw_arr: evaluator-refusal 27, passed 74
+  inpl: checker-refusal 7937, evaluator-refusal 18, passed 45
+  rw_inpl: evaluator-refusal 15, passed 20
+  hp: passed 8000
+  rw_hp: passed 7498
+oracle executed: programs 15985, vectors 349122 (boundary 111895, all equal 110502, random 126725)
+oracle executed programs with: div 90, shlBy 62, shrBy 78, sub 82, rotl 124, select 318, loop1 3558, shl 164, shr 172
+orc outcomes: passed 12963, mismatch 0, exec-failure 0, compile-failure 0, evaluator-refusal 0, checker-refusal 0, missing 0
+  orc_prog: passed 4000
+  orc_rw_prog: passed 321
+  orc_arr: passed 4000
+  orc_rw_arr: passed 321
+  orc_inpl: passed 4000
+  orc_rw_inpl: passed 321
+orc executed: programs 12963, vectors 249565 (boundary 90741, all equal 60725, random 98099)
+orc executed programs with: div 3872, shlBy 3562, shrBy 3613, sub 3563, rotl 12963, select 7080, loop1 4978, shl 5069, shr 5039
+orc executed programs with the construct effective: div 3255, shlBy 2720, shrBy 2750, sub 3186, rotl 12935, select 6076, loop1 4059
+orc executed programs with a boundary literal in the construct: div 2088, shlBy 1701, shrBy 1762, sub 805, rotl 11113, select 4008, loop1 1995
+orc generated programs (orc_prog, orc_arr) by target: div 1143, shlBy 1143, shrBy 1143, sub 1143, rotl 1143, select 1143, loop1 1142

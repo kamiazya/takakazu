@@ -1,0 +1,134 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+orc_* (oracle): generated 12000, accepted 12000 (program 4000/4000, array 4000/4000, in place 4000/4000); rewritten: program 321, array 293, in place 293
+accepted: program 177, array 121, in place 41, f32 631, indexed 40, f32 indexed 67, indexed runs 1881
+rewritten: program 44, array 62, in place 24, indexed 15, f32 indexed 52, indexed runs 1337, f32 161
+divided by a power of two: f32 51, f32 indexed 29
+divided by a rounded reciprocal: f32 178, rounding changed 16
+accepted u32 programs and arrays with: / 55, << by an expression 30, >> by an expression 39, - 64
+polynomials: accepted 8000, in Horner's form 7540, Horner's form not kept 371
+rust: 20371 programs in 408 batches, 0 rejections, 5211 allowed (unread parameter or loop counter)
+wgsl: 20371 programs in 408 batches, 0 rejections
+rust (no WGSL): 12907 programs in 259 batches, 0 rejections, 1969 allowed (unread parameter or loop counter)
+  mismatch: arr_1052: 21 of 22 vectors; args [0, 1, 31] expected [25] got [2147483678]
+  mismatch: arr_1186: 17 of 22 vectors; args [0, 1, 31] expected [1, 0] got [251658270, 0]
+  mismatch: arr_1377: 18 of 22 vectors; args [0, 1, 31] expected [62] got [536870942]
+  mismatch: arr_139: 18 of 22 vectors; args [0, 1, 31] expected [63516] got [65011740]
+  mismatch: arr_1710: 14 of 14 vectors; args [0] expected [1156750514, 901930512] got [1156750514, 1387991866]
+  mismatch: arr_2296: 18 of 22 vectors; args [0, 1] expected [0, 0, 5] got [5, 5, 4]
+  mismatch: arr_2364: 20 of 22 vectors; args [1, 31] expected [28, 28] got [2147483678, 2147483678]
+  mismatch: arr_2800: 12 of 14 vectors; args [1] expected [536870913, 536870913] got [9, 9]
+  mismatch: arr_3452: 16 of 22 vectors; args [0, 1] expected [524542] got [8446]
+  mismatch: arr_3753: 19 of 22 vectors; args [0, 1] expected [3467397931, 3467397931] got [2872750381, 2872750381]
+  mismatch: arr_3910: 4 of 15 vectors; args [255] expected [231] got [225]
+  mismatch: arr_4091: 17 of 22 vectors; args [1, 31, 32] expected [62] got [16777278]
+  mismatch: arr_4116: 17 of 22 vectors; args [0, 1, 31] expected [3221225472] got [1073741824]
+  mismatch: arr_4323: 18 of 22 vectors; args [0, 1] expected [8388608] got [512]
+  mismatch: arr_4541: 17 of 22 vectors; args [1, 31] expected [4294967264, 65536, 4294967264] got [4294967264, 262144, 4294967264]
+  mismatch: arr_4686: 14 of 14 vectors; args [0] expected [0, 505366015] got [0, 4058117215]
+  mismatch: arr_485: 17 of 22 vectors; args [0, 1, 31] expected [4063262] got [1015838]
+  mismatch: arr_5179: 2 of 22 vectors; args [0, 0] expected [825324726, 390816531] got [3056677236, 390816531]
+  mismatch: arr_5305: 18 of 22 vectors; args [1, 31, 32] expected [0, 32830, 32830] got [0, 524350, 524350]
+  mismatch: arr_5338: 16 of 22 vectors; args [0, 1, 31] expected [4294967167, 4294967264] got [4261412863, 4294967264]
+  mismatch: arr_5494: 16 of 22 vectors; args [0, 1, 31] expected [3090400147, 4294967292] got [4294967295, 4294967294]
+  mismatch: arr_5953: 18 of 22 vectors; args [0, 1, 31] expected [4294965217] got [4292870113]
+  mismatch: arr_6291: 6 of 22 vectors; args [32, 2147483647] expected [4096, 2147483647] got [0, 2147483647]
+  mismatch: arr_6410: 14 of 15 vectors; args [1] expected [528482304] got [4294966815]
+  mismatch: arr_741: 18 of 22 vectors; args [0, 1, 31] expected [14, 4294967295] got [268435486, 4294967295]
+  mismatch: arr_7479: 13 of 22 vectors; args [1, 31, 32] expected [8192, 63] got [524288, 63]
+  mismatch: arr_932: 12 of 22 vectors; args [1, 31] expected [7, 8126718] got [0, 8126718]
+  mismatch: inpl_2364: 20 of 22 vectors; args [1, 31] expected [28, 28] got [2147483678, 2147483678]
+  mismatch: inpl_3753: 19 of 22 vectors; args [0, 1] expected [3467397931, 3467397931] got [2872750381, 2872750381]
+  mismatch: inpl_3910: 4 of 15 vectors; args [255] expected [231] got [225]
+  mismatch: inpl_5179: 2 of 22 vectors; args [0, 0] expected [825324726, 390816531] got [3056677236, 390816531]
+  mismatch: inpl_5305: 18 of 22 vectors; args [1, 31, 32] expected [0, 32830, 32830] got [0, 524350, 524350]
+  mismatch: inpl_6291: 6 of 22 vectors; args [32, 2147483647] expected [4096, 2147483647] got [0, 2147483647]
+  mismatch: inpl_6410: 14 of 15 vectors; args [1] expected [528482304] got [4294966815]
+  mismatch: inpl_932: 12 of 22 vectors; args [1, 31] expected [7, 8126718] got [0, 8126718]
+  mismatch: prog_1202: 4 of 13 vectors; args [1774345399] expected [4269797375] got [4286573535]
+  mismatch: prog_1233: 11 of 13 vectors; args [1] expected [9] got [536870913]
+  mismatch: prog_1394: 17 of 22 vectors; args [0, 1, 31] expected [3254779872] got [4294963296]
+  mismatch: prog_1488: 1 of 22 vectors; args [3018726967, 1836957866] expected [1769644767] got [3]
+  mismatch: prog_1664: 11 of 14 vectors; args [1] expected [513] got [1]
+  ... 53 more (oracle/outcomes.tsv)
+oracle (phase-1 population, reported, not a condition): 95 executed programs with div, below 200
+oracle (phase-1 population, reported, not a condition): 49 executed programs with shlBy, below 200
+oracle (phase-1 population, reported, not a condition): 67 executed programs with shrBy, below 200
+oracle (phase-1 population, reported, not a condition): 111 executed programs with sub, below 200
+oracle (phase-1 population, reported, not a condition): 118 executed programs with rotl, below 200
+  mismatch: orc_arr_1: 14 of 14 vectors; args [0] expected [2476991651] got [2444646836]
+  mismatch: orc_arr_1001: 21 of 22 vectors; args [0, 1, 31] expected [1073741840, 24903936, 197132289] got [68, 17285376, 31809]
+  mismatch: orc_arr_1003: 20 of 22 vectors; args [0, 1] expected [33554432, 262144] got [128, 16384]
+  mismatch: orc_arr_1005: 21 of 22 vectors; args [0, 1, 31] expected [601882624, 16515072, 249] got [63496, 270336, 3758096388]
+  mismatch: orc_arr_1007: 21 of 22 vectors; args [0, 1] expected [515, 3670016] got [8388611, 20480]
+  mismatch: orc_arr_1009: 21 of 22 vectors; args [0, 1, 31] expected [2179989520, 1015878, 285697] got [32505919, 540938112, 4290772993]
+  mismatch: orc_arr_101: 21 of 22 vectors; args [0, 1, 31] expected [2952790051, 4026531857, 3758604295] got [301, 578, 2155610362]
+  mismatch: orc_arr_1011: 21 of 22 vectors; args [0, 1, 31] expected [253984, 2147483679, 1985] got [150470656, 33, 2080374785]
+  mismatch: orc_arr_1013: 13 of 14 vectors; args [1] expected [1041] got [272629761]
+  mismatch: orc_arr_1015: 20 of 22 vectors; args [0, 1] expected [1073741824, 1073741824] got [4, 4]
+  mismatch: orc_arr_1017: 22 of 22 vectors; args [0, 1, 31] expected [2147487760, 132120578, 8257537] got [1048639, 2147517440, 540673]
+  mismatch: orc_arr_1019: 11 of 12 vectors; args [1] expected [536862980] got [1089994760]
+  mismatch: orc_arr_1021: 22 of 22 vectors; args [0, 1] expected [4160749595, 1824] got [2147483165, 1749024768]
+  mismatch: orc_arr_1023: 22 of 22 vectors; args [0, 1, 31] expected [2147485985, 5742592, 3196059653] got [1075839046, 16973824, 32261]
+  mismatch: orc_arr_1025: 22 of 22 vectors; args [0, 1] expected [1073758208, 1073740816] got [2147745777, 251658243]
+  mismatch: orc_arr_1027: 22 of 22 vectors; args [0, 1] expected [3319915142, 2276035351] got [98689618, 2425583736]
+  mismatch: orc_arr_1029: 21 of 22 vectors; args [0, 1, 31] expected [3013, 163004, 3221225244] got [2113928977, 3221389079, 1073740991]
+  mismatch: orc_arr_103: 22 of 22 vectors; args [0, 1] expected [3381522272, 2470321816] got [2227113827, 1153929100]
+  mismatch: orc_arr_1031: 22 of 22 vectors; args [0, 1, 31] expected [621900157, 2066857693, 522851720] got [2123119711, 1906413946, 3234547656]
+  mismatch: orc_arr_1033: 13 of 15 vectors; args [1] expected [536870912] got [8]
+  mismatch: orc_arr_1035: 22 of 22 vectors; args [0, 1, 31] expected [1664160732, 645145079, 757292043] got [1660763316, 1889735259, 1405620654]
+  mismatch: orc_arr_1037: 22 of 22 vectors; args [0, 1, 31] expected [268499698, 4043314049, 98566146] got [72351762, 775946500, 1177]
+  mismatch: orc_arr_1039: 11 of 13 vectors; args [1] expected [2200388193] got [2200904289]
+  mismatch: orc_arr_1041: 22 of 22 vectors; args [0, 1] expected [1118056758, 709039428] got [3265540404, 1152008979]
+  mismatch: orc_arr_1043: 20 of 22 vectors; args [0, 1] expected [262145, 3] got [16385, 2147483649]
+  mismatch: orc_arr_1045: 14 of 15 vectors; args [1] expected [2510117936] got [362634290]
+  mismatch: orc_arr_1047: 21 of 22 vectors; args [0, 1, 31] expected [1040187458, 4026531967, 260062721] got [3221229455, 1073742328, 260062721]
+  mismatch: orc_arr_1049: 12 of 13 vectors; args [0] expected [581274056] got [2728757657]
+  mismatch: orc_arr_105: 21 of 22 vectors; args [0, 1, 31] expected [97, 2034112, 2031741] got [3221225518, 2090795008, 3223257096]
+  mismatch: orc_arr_1051: 13 of 15 vectors; args [1] expected [3875036423] got [3908590727]
+  mismatch: orc_arr_1053: 21 of 22 vectors; args [0, 1, 31] expected [268435458, 33016, 253953] got [504, 3758227459, 16252929]
+  mismatch: orc_arr_1055: 13 of 15 vectors; args [1] expected [65] got [17]
+  mismatch: orc_arr_1057: 21 of 22 vectors; args [0, 1, 31] expected [32256, 132120576, 8126465] got [138412032, 33792, 507905]
+  mismatch: orc_arr_1059: 22 of 22 vectors; args [0, 1, 31] expected [17684128, 607623237, 928665733] got [1091426003, 1606645164, 3796910966]
+  mismatch: orc_arr_1061: 22 of 22 vectors; args [0, 1] expected [30, 162816] got [32, 130056192]
+  mismatch: orc_arr_1063: 19 of 21 vectors; args [0, 1] expected [67108864, 1048576] got [64, 4096]
+  mismatch: orc_arr_1065: 13 of 15 vectors; args [1] expected [3758096448] got [3825205248]
+  mismatch: orc_arr_1067: 11 of 13 vectors; args [1] expected [131071] got [32767]
+  mismatch: orc_arr_1069: 13 of 15 vectors; args [1] expected [1032101359] got [2105843179]
+  mismatch: orc_arr_107: 14 of 15 vectors; args [1] expected [2097152] got [2048]
+  ... 12844 more (orc/outcomes.tsv)
+oracle: 93 programs failed or are missing
+oracle: 12884 orc_* programs failed, were refused by the checks or are missing
+oracle outcomes: passed 15916, mismatch 93, exec-failure 0, compile-failure 0, evaluator-refusal 0, checker-refusal 23661, skipped 4362, missing 0
+  prog: checker-refusal 7823, mismatch 33, passed 144
+  rw_prog: mismatch 6, passed 38
+  arr: checker-refusal 7879, mismatch 27, passed 94
+  rw_arr: mismatch 14, passed 48
+  inpl: checker-refusal 7959, mismatch 8, passed 33
+  rw_inpl: mismatch 5, passed 19
+  hp: passed 8000
+  rw_hp: passed 7540
+oracle executed: programs 16009, vectors 349972 (boundary 112063, all equal 110866, random 127043)
+oracle executed programs with: div 95, shlBy 49, shrBy 67, sub 111, rotl 118, select 276, loop1 3484, shl 149, shr 155
+orc outcomes: passed 23, mismatch 12884, exec-failure 0, compile-failure 0, evaluator-refusal 0, checker-refusal 0, missing 0
+  orc_prog: mismatch 3994, passed 6
+  orc_rw_prog: mismatch 320, passed 1
+  orc_arr: mismatch 3992, passed 8
+  orc_rw_arr: mismatch 293
+  orc_inpl: mismatch 3992, passed 8
+  orc_rw_inpl: mismatch 293
+orc executed: programs 12907, vectors 247457 (boundary 90349, all equal 59864, random 97244)
+orc executed programs with: div 3794, shlBy 3577, shrBy 3546, sub 3445, rotl 12907, select 6945, loop1 5052, shl 4975, shr 5020
+orc executed programs with the construct effective: div 3209, shlBy 2675, shrBy 2653, sub 3068, rotl 12884, select 6041, loop1 4111
+orc executed programs with a boundary literal in the construct: div 1990, shlBy 1737, shrBy 1679, sub 744, rotl 11091, select 3911, loop1 1979
+orc generated programs (orc_prog, orc_arr) by target: div 1143, shlBy 1143, shrBy 1143, sub 1143, rotl 1143, select 1143, loop1 1142

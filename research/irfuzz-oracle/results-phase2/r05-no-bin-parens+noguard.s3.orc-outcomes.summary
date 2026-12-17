@@ -1,0 +1,29 @@
+# 4985 non-passing outcomes (r05-no-bin-parens+noguard.s3.orc-outcomes, 434961 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	439	panic: attempt to shift left with overflow
+orc_arr	exec-failure	477	panic: attempt to shift right with overflow
+orc_arr	mismatch	608	mismatch
+orc_inpl	exec-failure	439	panic: attempt to shift left with overflow
+orc_inpl	exec-failure	477	panic: attempt to shift right with overflow
+orc_inpl	mismatch	608	mismatch
+orc_prog	exec-failure	432	panic: attempt to shift left with overflow
+orc_prog	exec-failure	451	panic: attempt to shift right with overflow
+orc_prog	mismatch	630	mismatch
+orc_rw_arr	exec-failure	33	panic: attempt to shift left with overflow
+orc_rw_arr	exec-failure	31	panic: attempt to shift right with overflow
+orc_rw_arr	mismatch	82	mismatch
+orc_rw_inpl	exec-failure	33	panic: attempt to shift left with overflow
+orc_rw_inpl	exec-failure	31	panic: attempt to shift right with overflow
+orc_rw_inpl	mismatch	82	mismatch
+orc_rw_prog	exec-failure	27	panic: attempt to shift left with overflow
+orc_rw_prog	exec-failure	22	panic: attempt to shift right with overflow
+orc_rw_prog	mismatch	83	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1021	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1023	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1001	mismatch	11	6 of 11 vectors; args [1] expected [1107296256] got [1107296257]
+orc_arr_1029	mismatch	14	13 of 14 vectors; args [1] expected [57791830] got [57791831]
+orc_arr_1033	mismatch	13	12 of 13 vectors; args [1] expected [3330872775] got [3330873031]
+orc_arr_1003	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_101	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1055	exec-failure	0	panic: attempt to shift right with overflow

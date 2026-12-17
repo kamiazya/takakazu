@@ -1,0 +1,46 @@
+# 12907 non-passing outcomes (r08-method-args-swapped+noguard.s2.orc-outcomes, 1255946 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	21	panic: attempt to calculate the remainder with a divisor of 
+orc_arr	exec-failure	15	panic: attempt to divide by zero
+orc_arr	exec-failure	101	panic: attempt to shift left with overflow
+orc_arr	exec-failure	84	panic: attempt to shift right with overflow
+orc_arr	mismatch	3779	mismatch
+orc_inpl	exec-failure	21	panic: attempt to calculate the remainder with a divisor of 
+orc_inpl	exec-failure	15	panic: attempt to divide by zero
+orc_inpl	exec-failure	101	panic: attempt to shift left with overflow
+orc_inpl	exec-failure	84	panic: attempt to shift right with overflow
+orc_inpl	mismatch	3779	mismatch
+orc_prog	exec-failure	28	panic: attempt to calculate the remainder with a divisor of 
+orc_prog	exec-failure	17	panic: attempt to divide by zero
+orc_prog	exec-failure	83	panic: attempt to shift left with overflow
+orc_prog	exec-failure	88	panic: attempt to shift right with overflow
+orc_prog	mismatch	3784	mismatch
+orc_rw_arr	exec-failure	2	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_arr	exec-failure	1	panic: attempt to divide by zero
+orc_rw_arr	exec-failure	6	panic: attempt to shift left with overflow
+orc_rw_arr	exec-failure	3	panic: attempt to shift right with overflow
+orc_rw_arr	mismatch	281	mismatch
+orc_rw_inpl	exec-failure	2	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_inpl	exec-failure	1	panic: attempt to divide by zero
+orc_rw_inpl	exec-failure	6	panic: attempt to shift left with overflow
+orc_rw_inpl	exec-failure	3	panic: attempt to shift right with overflow
+orc_rw_inpl	mismatch	281	mismatch
+orc_rw_prog	exec-failure	2	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_prog	exec-failure	2	panic: attempt to shift left with overflow
+orc_rw_prog	exec-failure	2	panic: attempt to shift right with overflow
+orc_rw_prog	mismatch	315	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	mismatch	14	14 of 14 vectors; args [0] expected [2476991651] got [188499196]
+orc_arr_1001	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [1073741840, 24903936, 197132289] got [1, 253952, 27]
+orc_arr_1003	mismatch	22	22 of 22 vectors; args [0, 1] expected [33554432, 262144] got [100, 3221225476]
+orc_arr_1029	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1053	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1077	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_103	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1049	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1089	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1197	exec-failure	0	panic: attempt to divide by zero
+orc_arr_157	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1921	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1219	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1483	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1707	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero

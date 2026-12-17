@@ -1,0 +1,11 @@
+# 12917 non-passing outcomes (r03-rotate-right+noguard.s3.orc-outcomes, 1342672 bytes, not kept); counts by kind, outcome and detail
+orc_arr	mismatch	3996	mismatch
+orc_inpl	mismatch	3996	mismatch
+orc_prog	mismatch	3989	mismatch
+orc_rw_arr	mismatch	313	mismatch
+orc_rw_inpl	mismatch	313	mismatch
+orc_rw_prog	mismatch	310	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	mismatch	22	21 of 22 vectors; args [0, 1] expected [2097148, 1065353216] got [2044, 4294959107]
+orc_arr_1001	mismatch	11	10 of 11 vectors; args [1] expected [1107296256] got [8388612]
+orc_arr_1003	mismatch	15	15 of 15 vectors; args [0] expected [1565725273] got [1434285268]

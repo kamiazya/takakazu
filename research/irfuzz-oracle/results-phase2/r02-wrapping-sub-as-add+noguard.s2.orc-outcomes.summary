@@ -1,0 +1,11 @@
+# 3068 non-passing outcomes (r02-wrapping-sub-as-add+noguard.s2.orc-outcomes, 330671 bytes, not kept); counts by kind, outcome and detail
+orc_arr	mismatch	963	mismatch
+orc_inpl	mismatch	963	mismatch
+orc_prog	mismatch	991	mismatch
+orc_rw_arr	mismatch	42	mismatch
+orc_rw_inpl	mismatch	42	mismatch
+orc_rw_prog	mismatch	67	mismatch
+# first three lines of each outcome and detail
+orc_arr_101	mismatch	22	18 of 22 vectors; args [1, 31, 32] expected [2952791888, 1073742748, 3221750164] got [2952791951, 3221226427, 2148008352]
+orc_arr_1011	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [253984, 2147483679, 1985] got [253986, 2147483680, 2241]
+orc_arr_1021	mismatch	22	16 of 22 vectors; args [1, 31] expected [2147483725, 31233] got [2214592587, 31185]

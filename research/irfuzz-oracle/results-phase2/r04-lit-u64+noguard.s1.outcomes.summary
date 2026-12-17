@@ -1,0 +1,22 @@
+# 15915 non-passing outcomes (r04-lit-u64+noguard.s1.outcomes, 929324 bytes, not kept); counts by kind, outcome and detail
+arr	compile-failure	11	error[E0308]: `if` and `else` have incompatible types
+arr	compile-failure	110	error[E0308]: mismatched types
+hp	compile-failure	7994	error[E0308]: mismatched types
+inpl	compile-failure	3	error[E0308]: `if` and `else` have incompatible types
+inpl	compile-failure	38	error[E0308]: mismatched types
+prog	compile-failure	12	error[E0308]: `if` and `else` have incompatible types
+prog	compile-failure	135	error[E0308]: mismatched types
+rw_arr	compile-failure	5	error[E0308]: `if` and `else` have incompatible types
+rw_arr	compile-failure	67	error[E0308]: mismatched types
+rw_hp	compile-failure	7479	error[E0308]: mismatched types
+rw_inpl	compile-failure	1	error[E0308]: `if` and `else` have incompatible types
+rw_inpl	compile-failure	19	error[E0308]: mismatched types
+rw_prog	compile-failure	5	error[E0308]: `if` and `else` have incompatible types
+rw_prog	compile-failure	36	error[E0308]: mismatched types
+# first three lines of each outcome and detail
+arr_114	compile-failure	0	error[E0308]: mismatched types
+arr_1140	compile-failure	0	error[E0308]: mismatched types
+arr_1233	compile-failure	0	error[E0308]: mismatched types
+arr_1484	compile-failure	0	error[E0308]: `if` and `else` have incompatible types
+arr_3876	compile-failure	0	error[E0308]: `if` and `else` have incompatible types
+arr_4396	compile-failure	0	error[E0308]: `if` and `else` have incompatible types

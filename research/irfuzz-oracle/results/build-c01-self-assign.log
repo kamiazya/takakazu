@@ -1,0 +1,181 @@
+⚠ [6/97] Replayed Evident.Numerics.Binary32
+warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
+  this
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Nat.testBit, h31, Nat.shiftRight_eq_div_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:724:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:733:23: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evident/Numerics/Binary32.lean:752:21: This simp argument is unused:
+  Bool.not_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [le, lt, h, Int.not_le.mp h, decide_false, decide_true, Bool.and_false, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:766:77: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:789:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:795:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evident/Numerics/Binary32.lean:812:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:823:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:914:45: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [14/97] Replayed Evidentc.Target.Loop
+warning: Evidentc/Target/Loop.lean:59:29: This simp argument is unused:
+  forRange_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Nat.add_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [16/97] Replayed Evidentc.Target.Memory
+warning: Evidentc/Target/Memory.lean:67:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:72:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:77:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:82:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:102:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:106:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:110:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:114:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [18/97] Replayed Evidentc.Template
+warning: Evidentc/Template.lean:23:18: `String.mk` has been deprecated: Use `String.ofList` instead
+
+Hint: Replace the deprecated name:
+  String.m̵k̵o̲f̲L̲i̲s̲t̲
+✔ [40/97] Built Evidentc.Target.Rust (2.1s)
+✔ [42/97] Built Evidentc.Target.RustIndexed (428ms)
+✔ [45/97] Built Evidentc.Target.RustF32Indexed (455ms)
+✔ [47/97] Built Evidentc.Target.RustF32Indexed:c.o (480ms)
+✔ [48/97] Built Evidentc.Target.Rust:c.o (1.7s)
+✔ [49/97] Built Evidentc.Target.Cost (946ms)
+✖ [52/97] Building Evidentc.Ir (5.0s)
+trace: .> LEAN_PATH=$SCRATCH/tree/std/.lake/build/lib/lean:$SCRATCH/tree/.lake/build/lib/lean:$SCRATCH/tree/tests/ir-fuzz/.lake/build/lib/lean $LEAN_HOME/bin/lean $SCRATCH/tree/Evidentc/Ir.lean -o $SCRATCH/tree/.lake/build/lib/lean/Evidentc/Ir.olean -i $SCRATCH/tree/.lake/build/lib/lean/Evidentc/Ir.ilean -c $SCRATCH/tree/.lake/build/ir/Evidentc/Ir.c --setup $SCRATCH/tree/.lake/build/ir/Evidentc/Ir.setup.json --json
+warning: Evidentc/Ir.lean:563:14: Variable name `e` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _e
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: Evidentc/Ir.lean:687:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir.lean:689:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+error: Evidentc/Ir.lean:878:0: Expression
+  decide
+    ({ params := ["a", "b"], body := [Stmt.decl "y" (Expr.var "b"), Stmt.assign "y" (Expr.var "y")],
+          result := (Expr.var "a").xor (Expr.var "y") }.checked =
+      false)
+did not evaluate to `true`
+warning: Evidentc/Ir.lean:1622:40: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir.lean:1644:12: This simp argument is unused:
+  hvl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [huv, Binary32.lt_trans huv hvl] at hul ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1644:17: This simp argument is unused:
+  huv
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hvl, Binary32.lt_trans huv hvl] at hul ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1678:28: This simp argument is unused:
+  hx
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Binary32.rne, hy, Binary32.lt_of_isNaN_right]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1698:28: This simp argument is unused:
+  hx
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Binary32.rne, hy, Binary32.lt_of_isNaN_left]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1718:61: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir.lean:1725:56: This simp argument is unused:
+  Option.bind_some
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.pure_def, Option.some.injEq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1725:74: This simp argument is unused:
+  Option.bind_some
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.pure_def, Option.some.injEq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1726:23: This simp argument is unused:
+  Option.some.injEq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.bind_some, Option.pure_def]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+Some required targets logged failures:
+- Evidentc.Ir
+error: build failed

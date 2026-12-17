@@ -1,0 +1,11 @@
+# 4111 non-passing outcomes (r10-for-inclusive+noguard.s2.orc-outcomes, 434223 bytes, not kept); counts by kind, outcome and detail
+orc_arr	mismatch	1355	mismatch
+orc_inpl	mismatch	1355	mismatch
+orc_prog	mismatch	1308	mismatch
+orc_rw_arr	mismatch	28	mismatch
+orc_rw_inpl	mismatch	28	mismatch
+orc_rw_prog	mismatch	37	mismatch
+# first three lines of each outcome and detail
+orc_arr_1001	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [1073741840, 24903936, 197132289] got [1342177296, 27001088, 205520897]
+orc_arr_1003	mismatch	22	18 of 22 vectors; args [31, 32] expected [3154116639, 24641567] got [3154116638, 24117279]
+orc_arr_1005	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [601882624, 16515072, 249] got [601882626, 16547840, 377]

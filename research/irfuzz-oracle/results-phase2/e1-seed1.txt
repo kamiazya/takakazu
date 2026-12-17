@@ -1,0 +1,28 @@
+E1 at 8000 rounds, seed 1 ($P1 = the phase-1 binary, built from 7fe9c2f, sha256 cf0c3be41fb13d19...;
+$P2 = the phase-2 binary, sha256 5b411774bcf9edae..., the same build as check.sh's).
+File lists: (cd OUT && find . -type f | LC_ALL=C sort | xargs sha256sum), taken right after generation.
+
+Without --oracle:
+  $P1 OUT 8000 1   vs   $P2 OUT 8000 1
+  stdout sha256: 67047feaafcc1f7c01607166d5a96cd73395ce01703d475d9f9140578fe8ae8b vs 67047feaafcc1f7c01607166d5a96cd73395ce01703d475d9f9140578fe8ae8b
+  file list (41192 files) sha256: e519deeae0af9ab47b0519445cf9d06124a084e150a794fda2d7a9b62120c4e5 vs e519deeae0af9ab47b0519445cf9d06124a084e150a794fda2d7a9b62120c4e5
+
+With --oracle:
+  $P1 --oracle OUT 8000 1   vs   check.sh --oracle (out/fuzz; orc/ and the build directories and
+  oracle/outcomes.tsv of compile.py excluded from the list)
+  file list (57178 files) sha256: 35a2cccdc17b149a5159127ac6e69a2e1dc7ee0388366285690709b299c0937d vs 35a2cccdc17b149a5159127ac6e69a2e1dc7ee0388366285690709b299c0937d
+  stdout without the line 'orc_* (oracle): ...': sha256 67047feaafcc1f7c01607166d5a96cd73395ce01703d475d9f9140578fe8ae8b vs 67047feaafcc1f7c01607166d5a96cd73395ce01703d475d9f9140578fe8ae8b
+  oracle/outcomes.tsv (phase-1 compile.py run on $P1's output vs phase-2 compile.py run in check.sh):
+    1847324b9acb693d7d95d5ec539954340d659cab5a5664bdf04732fd07ad3c0e vs 1847324b9acb693d7d95d5ec539954340d659cab5a5664bdf04732fd07ad3c0e
+  phase-1 compile.py run on $P1's output, stdout:
+    oracle outcomes: passed 15985, mismatch 0, exec-failure 0, compile-failure 0, evaluator-refusal 0, checker-refusal 23650, skipped 4611, missing 0
+      prog: checker-refusal 7829, passed 171
+      rw_prog: passed 43
+      arr: checker-refusal 7866, passed 134
+      rw_arr: passed 74
+      inpl: checker-refusal 7955, passed 45
+      rw_inpl: passed 20
+      hp: passed 8000
+      rw_hp: passed 7498
+    oracle executed: programs 15985, vectors 349122 (boundary 111895, all equal 110502, random 126725)
+    oracle executed programs with: div 90, shlBy 62, shrBy 78, sub 82, rotl 124, select 318, loop1 3558, shl 164, shr 172

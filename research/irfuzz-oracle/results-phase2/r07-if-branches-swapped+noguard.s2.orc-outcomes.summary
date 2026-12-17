@@ -1,0 +1,29 @@
+# 6279 non-passing outcomes (r07-if-branches-swapped+noguard.s2.orc-outcomes, 602404 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	371	panic: attempt to calculate the remainder with a divisor of 
+orc_arr	exec-failure	322	panic: attempt to divide by zero
+orc_arr	mismatch	1182	mismatch
+orc_inpl	exec-failure	371	panic: attempt to calculate the remainder with a divisor of 
+orc_inpl	exec-failure	322	panic: attempt to divide by zero
+orc_inpl	mismatch	1182	mismatch
+orc_prog	exec-failure	383	panic: attempt to calculate the remainder with a divisor of 
+orc_prog	exec-failure	321	panic: attempt to divide by zero
+orc_prog	mismatch	1163	mismatch
+orc_rw_arr	exec-failure	42	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_arr	exec-failure	98	panic: attempt to divide by zero
+orc_rw_arr	mismatch	71	mismatch
+orc_rw_inpl	exec-failure	42	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_inpl	exec-failure	98	panic: attempt to divide by zero
+orc_rw_inpl	mismatch	71	mismatch
+orc_rw_prog	exec-failure	47	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_prog	exec-failure	112	panic: attempt to divide by zero
+orc_rw_prog	mismatch	81	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1003	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1013	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1005	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1047	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1051	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1023	mismatch	22	13 of 22 vectors; args [2147483647, 2147483648, 4294967295] expected [2147482607, 2147319806, 251658238] got [2143288305, 2147385310, 268427262]
+orc_arr_1027	mismatch	22	22 of 22 vectors; args [0, 1] expected [3319915142, 2276035351] got [101, 2163712]
+orc_arr_103	mismatch	22	22 of 22 vectors; args [0, 1] expected [3381522272, 2470321816] got [2471677544, 650632360]

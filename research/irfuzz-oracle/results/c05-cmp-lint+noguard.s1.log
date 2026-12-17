@@ -1,0 +1,55 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+accepted: program 172, array 136, in place 45, f32 729, indexed 52, f32 indexed 64, indexed runs 1973
+rewritten: program 45, array 77, in place 20, indexed 28, f32 indexed 44, indexed runs 1404, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 53, << by an expression 37, >> by an expression 50, - 58
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_2102: error: comparison is useless due to type limits
+  rustc rejected arr_7186: error: comparison is useless due to type limits
+  rustc rejected f32_7461: error: comparison is useless due to type limits
+  rustc rejected f32_993: error: comparison is useless due to type limits
+  rustc rejected ridx_3739: error: comparison is useless due to type limits
+  rustc rejected ridx_4384: error: comparison is useless due to type limits
+  rustc rejected ridx_4993: error: comparison is useless due to type limits
+  rustc rejected ridx_4993: error: comparison is useless due to type limits
+  rustc rejected rw_arr_2102: error: comparison is useless due to type limits
+  rustc rejected rw_arr_3833: error: comparison is useless due to type limits
+  rustc rejected rw_arr_6772: error: comparison is useless due to type limits
+  rustc rejected rw_arr_7186: error: comparison is useless due to type limits
+  rustc rejected rw_idx_1305: error: comparison is useless due to type limits
+  rustc rejected rw_prog_197: error: comparison is useless due to type limits
+  rustc rejected rw_prog_5041: error: comparison is useless due to type limits
+  rustc rejected rw_ridx_3739: error: comparison is useless due to type limits
+  rustc rejected rw_ridx_4384: error: comparison is useless due to type limits
+  rustc rejected rw_ridx_4993: error: comparison is useless due to type limits
+  rustc rejected rw_ridx_4993: error: comparison is useless due to type limits
+rust: 20619 programs in 413 batches, 19 rejections, 5397 allowed (unread parameter or loop counter)
+wgsl: 20619 programs in 413 batches, 0 rejections
+oracle: 94 executed programs with div, below 200
+oracle: 65 executed programs with shlBy, below 200
+oracle: 81 executed programs with shrBy, below 200
+oracle: 84 executed programs with sub, below 200
+oracle: 128 executed programs with rotl, below 200
+oracle outcomes: passed 15993, mismatch 0, exec-failure 0, compile-failure 0, evaluator-refusal 0, checker-refusal 23647, skipped 4626, missing 0
+  prog: checker-refusal 7828, passed 172
+  rw_prog: passed 45
+  arr: checker-refusal 7864, passed 136
+  rw_arr: passed 77
+  inpl: checker-refusal 7955, passed 45
+  rw_inpl: passed 20
+  hp: passed 8000
+  rw_hp: passed 7498
+oracle executed: programs 15993, vectors 349272 (boundary 111951, all equal 110537, random 126784)
+oracle executed programs with: div 94, shlBy 65, shrBy 81, sub 84, rotl 128, select 326, loop1 3558, shl 168, shr 177
