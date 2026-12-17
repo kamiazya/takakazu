@@ -197,7 +197,7 @@ error: hybrid_frontend [capability]: in LeanNativeFrontend.Models.addOdd, no rea
 hybrid_frontend addOddH from addOdd
 run_meta absent `LeanNativeFrontend.Models.addOddH
 
--- Today: a kernel error, and the model constant stays in the environment.
+-- Today: a kernel error; since c47bd75 (model_frontend leaves no model behind), no constant stays.
 /--
 error: (kernel) declaration type mismatch, 'LeanNativeFrontend.Models.addOddModel.denote_eq' has type
   ∀ (a b : BitVec 32), addOdd a b = addOdd a b
@@ -206,9 +206,6 @@ but it is expected to have type
 -/
 #guard_msgs in
 model_frontend addOddModel from addOdd
-/--
-error: LeanNativeFrontend.Models.addOddModel is in the environment
--/
 #guard_msgs in
 run_meta absent `LeanNativeFrontend.Models.addOddModel
 
