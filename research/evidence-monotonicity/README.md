@@ -178,6 +178,16 @@ signatures with counts, the smallest reproduction per signature, controls, infor
 Environment of the recorded run: Python 3.13, Lean 4.36.0, base `c47bd75`, PR #708 head
 `94345c0`. Two runs with the same seed gave identical totals for B, A and C.
 
+**Correction: what variant C is.** Sections 1.1 and the tables below call C "#708 plus the
+one-line fix of #710". C is #708's condition with `and not missing` appended:
+`... in required and axioms is not None and not missing`. That combination exists in no pull
+request. The fix of #710 as proposed in PR #712 (head `e4ccba8`) is a different condition, on
+top of the base rather than of #708:
+`status is not None and not missing and (axioms is not None or "modules" not in self.unit)`.
+C is therefore a scratch combination of the two ideas, not "the #710 fix". An independent
+reviewer re-ran F3–F6 and R1–R3 (section 5) on PR #712's head `e4ccba8` and got the same
+results as on C. That re-run is the reviewer's; it is not recorded in `results/`.
+
 **Deviation from the pre-registration.** In the first run the working-tree operators (1.3,
 item 10), applied to the first 8 random sets only, met no set on which a strengthening was
 possible. Two fixed evidence sets in the shapes of #686 and #710 were then put before the random
@@ -212,7 +222,7 @@ destination, criterion) violations.
 |---|---|---|---|---|---|---|---|
 | B base | 49 | 226 | 122 | 2 | 0 | 174 | 1 |
 | A #708 | 31 | 96 | 79 | 2 | 0 | 174 | 1 |
-| C #708 + #710 fix | 17 | 54 | 44 | 2 | 0 | 166 | 1 |
+| C (#708 condition + `and not missing`; in no PR) | 17 | 54 | 44 | 2 | 0 | 166 | 1 |
 | D proposal | 9 | 26 | 21 | 2 | 0 | 135 | 0 |
 
 Level-R violations of `common.semantic-assurance` attributed by cause (`axioms_status` is
@@ -237,7 +247,8 @@ the collector.
 
 Each row of `results/repro.tsv` is a minimal reproduction: the fixture of `monotonicity.py`,
 the evidence set E, the edited files of E', and the criterion's effective support / `assess`
-state under each. Rows below are for C (B and A behave the same except F1, F2).
+state under each. Rows below are for C, the scratch combination of section 2 (B and A
+behave the same except F1, F2).
 
 | id | operator | unit -> destination, criterion | E | E' on C | fixed by D |
 |---|---|---|---|---|---|
@@ -258,6 +269,27 @@ state under each. Rows below are for C (B and A behave the same except F1, F2).
 R1–R3 are not strengthenings (no report is produced) but break the documented exit-code
 contract (2 for a failed collection).
 
+### Realism and severity
+
+None of F3–F6 has been observed to strengthen a result on a real unit today. Each was shown on
+the synthetic fixture only. What each would need on a real unit (the trigger lines are an
+independent reviewer's reading of the repository; the `Report.lean` and `experiments.yml`
+lines were also checked when this section was written):
+
+| id | what it needs on a real unit | severity today |
+|---|---|---|
+| F1, F2 | an `axioms.txt` or a manifest missing or unreadable in an artifact | real (#686, #710) |
+| F3a, F3b | a generator that does not emit a weak claim; the collector cannot tell | latent; needs a declared claim set to close |
+| F3c | a manifest claim without `target`; `Evidentc/Report.lean:90` always writes `target`, so only a hand-written generator or tampering | low |
+| F3d | the gate flip needs the judged criteria met; here they are synthetic attestations | latent; the per-criterion part is F3a |
+| F4 | a proven claim without `evidence`; `Evidentc/Report.lean:92` always writes `evidence`, and no experiment uses `--native` today | low |
+| F5 | CI writes `axioms.txt` only after a successful run (`.github/workflows/experiments.yml:392`), and the experiments' check-axioms step rejects `sorryAx`, so E is already proven on a real unit and there is nothing to strengthen | low |
+| F6 | as F5, and also a unit whose `theorems` are a strict subset of the `#print axioms` lines | low |
+| F7 | `--approvals` is not wired into any workflow | latent |
+| R1 | a non-object `envelope.json` | robustness |
+| R2 | one malformed manifest aborts the whole report, all units included | robustness, wider than one unit |
+| R3 | a tracked `tested-claims.txt` deleted from the working tree | robustness |
+
 Two classes remain on D and cannot be closed inside the collector as it is:
 
 - **F3a, F3b, F3d (drop a claim)**: a manifest has no declared claim set, so a manifest with
@@ -275,7 +307,8 @@ are out of scope, and the invariant should say so. This is a decision, not a def
 
 ### Fix proposals (not applied)
 
-`proposed-fixes.diff` is a unified diff against C (#708 plus the #710 line). It is not applied
+`proposed-fixes.diff` is a unified diff against C (the scratch combination of section 2, not
+any pull request's head). It is not applied
 to `scripts/`; `run.sh` applies it to a temporary copy (variant D). Summary:
 
 - F4: a proven claim whose `evidence` is absent, not text, or blank is read as unknown.
@@ -310,8 +343,10 @@ and `fixed-point` read `c["evidence"]`), and real approvals payloads.
   treats its request as complete.
 
 All four depend on `propext`, `Classical.choice`, `Quot.sound` only (`results/lean.txt`).
-Negative control: `lean/NegativeControl.lean`, the same proof without the staleness
-hypothesis, is rejected; `stale_removal_strengthens` is a counterexample to that statement.
+`lean/NegativeControl.lean` repeats the proof without the staleness hypothesis and is
+rejected. That shows only that one proof attempt fails, not that the statement is false. The
+machine-checked counterexample is `stale_removal_strengthens`, a `decide` proof against the
+real `judge`: it is an instance that the statement without staleness would have to cover.
 
 What this does and does not cover. *Proven*: the Lean side is monotone in `Weaker`. *Not
 covered*: that the collector maps a degradation of its files to a `Weaker` request; that is
