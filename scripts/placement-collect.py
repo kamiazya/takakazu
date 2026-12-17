@@ -1166,7 +1166,7 @@ class Evidence:
         if self.envelope is None:
             return
         outcome = self.envelope.get("outcome")
-        source = f"CI: {self.home}/check.sh {outcome} at {self.commit[:12]}"
+        source = f"CI: {self.home}/check.sh {outcome} {self.at()}"
         if outcome == "success":
             self.add("common.reproducible", "empirical", "supports", "tested", source)
         elif outcome == "failure":

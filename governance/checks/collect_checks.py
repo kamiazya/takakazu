@@ -1205,12 +1205,18 @@ name = "Alpha"
     name = "an artifact without an envelope, bound to no commit"
     code, out, err = collect_raw("evidence", str(repo), str(no_envelope()), "alpha/package",
                                  "model-kernel", "--assess", assess)
-    bound = [e["claim"] for e in json.loads(out)["evidence"] if code == 0
-             and (e["revision"]["commit"] == rev or f"at {rev[:12]}" in e["source"])]
+    read = json.loads(out)["evidence"] if code == 0 else []
+    bound = [e["claim"] for e in read
+             if e["revision"]["commit"] == rev or f"at {rev[:12]}" in e["source"]]
+    unsaid = [e["claim"] for e in read
+              if e["source"].startswith("CI:") and "at an unknown commit" not in e["source"]]
     if code != 0:
         fail(f"control {name}: exit {code}: {err.strip().splitlines()[-1:]}")
     elif bound:
         fail(f"control {name}: {bound} bound to the assessed revision {rev[:12]}")
+    elif unsaid or "common.semantic-assurance" not in [e["claim"] for e in read]:
+        fail(f"control {name}: {unsaid or 'no semantic-assurance result'} do not say the "
+             "commit is unknown")
     else:
         print(f"caught: {name}")
     name = "an artifact without an envelope, for a unit without a check.sh"
