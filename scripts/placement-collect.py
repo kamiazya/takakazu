@@ -1118,18 +1118,22 @@ class Evidence:
         self.items = []
         self.has_check = (repo.root / exp / "check.sh").exists()
         self.ran = False
-        self.commit = repo.revision
+        # Only an envelope says which commit the artifact's files come from. Without a readable
+        # one the commit is unknown, never the revision being assessed, as for an envelope that
+        # names no commit. A missing one is reported when the unit has a check.sh or its artifact
+        # exists.
+        self.commit = ""
         try:
             self.envelope, undecoded = read_json(self.where / "envelope.json"), None
         except UnicodeDecodeError as e:
             self.envelope, undecoded = None, e
         if undecoded is not None:
             repo.problem(f"{self.where.name}/envelope.json is not UTF-8 text ({undecoded}); the "
-                         f"CI outcome of the check of {exp} is unknown")
+                         f"CI outcome of the check of {exp} and its commit are unknown")
         elif self.envelope is None:
-            if self.has_check:
+            if self.has_check or self.where.exists():
                 repo.problem(f"{exp}: no envelope.json in {self.where.name}; the CI outcome of "
-                             "its check is unknown")
+                             "its check and its commit are unknown")
         else:
             self.commit = str(self.envelope.get("sha", ""))
             if self.envelope.get(key) != name:
@@ -1140,6 +1144,9 @@ class Evidence:
                 repo.problem(f"{exp}: the CI evidence is from {self.commit[:12] or 'no commit'}, "
                              f"not {repo.revision[:12]}")
             self.ran = self.envelope.get("outcome") == "success"
+
+    def at(self):
+        return f"at {self.commit[:12]}" if self.commit else "at an unknown commit"
 
     def add(self, claim, cls, direction, status, source, validation=None, revision=None):
         self.items.append({
@@ -1287,7 +1294,7 @@ class Evidence:
         # manifest drops claims that could only weaken the result, so it stays unknown then too.
         if "common.semantic-assurance" in required and axioms is not None and not missing:
             self.from_status("common.semantic-assurance", status,
-                             "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
+                             "CI: " + "; ".join(notes) + f" {self.at()}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
         if model or refuted:
             model += loose
@@ -1296,8 +1303,7 @@ class Evidence:
             for c in model:
                 s = meet(s, manifest_status(c))
             self.from_status("model.conformance", s,
-                             f"CI: {len(model)} rust and wesl claims{axiom_note(model)} at "
-                             f"{self.commit[:12]}")
+                             f"CI: {len(model)} rust and wesl claims{axiom_note(model)} {self.at()}")
         if "model.claim-scope" in required and claims:
             bad = [c.get("claim", "?") for _, c in claims
                    if not c.get("scope") or c.get("target") not in ("shared", "rust", "wesl")]
