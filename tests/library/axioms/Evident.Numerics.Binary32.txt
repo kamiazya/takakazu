@@ -10,8 +10,8 @@
 'Evident.Numerics.Binary32.le_of_isNaN_right' depends on axioms: [propext]
 'Evident.Numerics.Binary32.le_zero_zero' does not depend on any axioms
 'Evident.Numerics.Binary32.log2Aux_eq' depends on axioms: [propext, Quot.sound]
-'Evident.Numerics.Binary32.log2_eq' depends on axioms: [propext, Quot.sound]
-'Evident.Numerics.Binary32.log2_eq_nat_log2' depends on axioms: [propext, Quot.sound]
+'Evident.Numerics.Binary32.log2_eq' does not depend on any axioms
+'Evident.Numerics.Binary32.log2_eq_nat_log2' does not depend on any axioms
 'Evident.Numerics.Binary32.lt_inf_of_isFinite' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Numerics.Binary32.lt_of_isNaN_left' depends on axioms: [propext]
 'Evident.Numerics.Binary32.lt_of_isNaN_right' depends on axioms: [propext]
