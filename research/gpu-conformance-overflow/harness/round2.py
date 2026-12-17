@@ -138,7 +138,7 @@ def compared(lines):
 def run(mirror, bins, mutants, conf, binname, args):
     cwd = mirror / "tests/gpu-conformance"
     args = [str(mutants / a[2:]) if a.startswith("M/") else a for a in args]
-    env = {"PATH": "/usr/bin:/bin", "HOME": "/root", "VK_DRIVER_FILES": ICD, "VK_ICD_FILENAMES": ICD}
+    env = {"PATH": "/usr/bin:/bin", "VK_DRIVER_FILES": ICD, "VK_ICD_FILENAMES": ICD}
     t = time.monotonic()
     p = subprocess.run([str(bins / conf / binname)] + args, cwd=cwd, env=env, capture_output=True, text=True)
     dt = time.monotonic() - t

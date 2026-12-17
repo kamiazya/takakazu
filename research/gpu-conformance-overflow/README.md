@@ -407,16 +407,18 @@ R / R+OC; (d) wall seconds of the main run, min / median / max, interleaved R, R
 | `wave` | exit 0; 208 + 262144 + 262144 pairs, 0 mismatched | none | none | 2 of 2: exit 1, met / same | 2.51 / 2.63 / 2.73 | 2.54 / 2.58 / 2.67 | -1.9% |
 
 Every repetition printed the same
-compared lines as the first. No line of stderr in any run of either configuration contained
-`panicked` or `attempt to`. That the setting reached the build is shown by the binaries: each
+compared lines as the first. No line of stderr in the observation runs or in the script logs of
+either configuration contained `panicked` or `attempt to`; the timing runs did not record stderr,
+and for them only the exit status was checked. That the setting reached the build is shown by the binaries: each
 R+OC binary contains the message `attempt to add with overflow` and no R binary does, and each
 is 3.6-3.7% larger unstripped (`environment.txt`); round one showed that the setting makes the
 emitted module of a bin check its arithmetic (planted `+`).
 
-Predictions (section 10.3): 1 (a) held, 2 (b) held, 3 (c) held, 4 (d) held: every median within
-10%. Two programs are worth a closer look. `posterize`: the three R+OC runs are all slower than
-the three R runs (+3.3% median, outside the spread), so a small cost is likely there, though
-within the 10%. `storage`: +12.2% median, inside R's spread (4.90 to 6.37), so the prediction
+Predictions (section 10.3): 1 (a) held, 2 (b) held, 3 (c) held, 4 (d) held: every median except
+`storage`'s within 10%, and `storage` by the spread rule of section 10.3. Two programs are worth a closer look. `posterize`: the three R+OC runs are all slower than
+the three R runs (+3.3% median, outside the spread), which is consistent with a small cost, though
+within the 10%; with three runs each, a complete separation arises by chance with probability
+1/20, and R always ran first. `storage`: +12.2% median, inside R's spread (4.90 to 6.37), so the prediction
 holds by its own rule; 10 further interleaved repetitions (not pre-registered, section 11.3)
 give, over all 15, R 4.90 / 5.76 / 6.37 and R+OC 4.85 / 5.98 / 6.85, +3.8%, with the spreads
 overlapping. The difference is not resolved from run to run noise on this shared machine.
@@ -479,6 +481,15 @@ run accepts 0 and 1 and reports any other status as "usage or setup error".
 - Order: the scripts ran first and the harness after, because the harness reuses the changed
   WGSL/WESL files that the R script runs wrote (so that the controls are the scripts' own text).
 - `storage`: 10 interleaved repetitions added after the first 5 (section 11.1).
+- `harness/round2.py`, which section 10.2 names, was written after the section 10 commit and
+  committed with the results, so it was not frozen before the runs.
+  The committed copy differs from the
+  one that ran in one place: the runs also set `HOME` in the child environment, to the running
+  user's home directory, and that entry was removed from the copy before committing.
+- `results/round2/observe.json` and `time.json` are reduced from the harness output, not its raw
+  form: the field `ok` is renamed `script_condition_met`, each run's stdout is replaced by the
+  sha256 of its lines (`lines_sha256`), and the two extra `storage` batches are gathered under
+  `storage_extra`. The raw output was not kept.
 - Prediction 5's premise (every script fails at its record) was wrong, as section 11.1 says.
 
 ### 11.4 Anomalies
@@ -496,7 +507,13 @@ observations did not match what was expected, none of them caused by overflow ch
    and `scalar-params-u32.json` belong to `run.sh`, not run in this round, and
    `lavapipe-2026-12-06-evident-kernels.json` is compared by no run).
 3. The `storage` main run varies from 4.9 to 6.9 s between repetitions in both configurations;
-   the cause was not investigated, and the R versus R+OC difference is within it.
+   the R versus R+OC difference is within it. Looked at: the 15 values per configuration in
+   `time.json` (`storage` and `storage_extra`, in run order) show no trend with run order and no
+   difference between the first and the later batches. Not established: the cause. The likely
+   one is load from other jobs on this 4-CPU machine, since the driver runs the shaders on CPU
+   threads, but that was not tested; the binaries were not kept. To test it: rebuild both
+   configurations as in section 10.2 and repeat `storage` on an idle machine, or with the driver's
+   thread count fixed, and compare the spread.
 
 ### 11.5 Limitations
 
@@ -517,8 +534,8 @@ the overflow setting but the conditions around it: the exact toolchain (the crat
 and the locked `wesl` crates refuse rustc 1.97.0, and the records pin rustc 1.97.1), the GPU driver (two records
 from Mesa 26.2.4 differ from this host's 25.2.8, one of them in its agreement counts), and the
 path the run scripts read the binaries from (`target/release/<bin>`, which R and R+OC share when
-the setting is passed through the environment, so each switch rebuilds the dependencies, about
-95 s here). The overflow setting itself changed no output and no verdict here and cost a few
+the setting is passed through the environment, so each switch rebuilds the dependencies; round one measured a cold
+build at about 92 s, section 6.3). The overflow setting itself changed no output and no verdict here and cost a few
 percent of run time at most, but it applied to every crate of the build, dependencies included,
 and the observable difference between "the comparison found a mismatch" and "the program
 panicked" exists only in the exit status (1 against 101), which the scripts do not name. A
