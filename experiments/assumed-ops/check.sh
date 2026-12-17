@@ -83,9 +83,10 @@ step "axioms of the theorems"
 axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
-# compiler (Lean.ofReduceBool). 36: the moved theorems are printed under both names (AssumedOps.Names),
-# and the 10 theorems of the calls of two arguments (AssumedOps.Binary).
-python3 -I ../../scripts/check-axioms.py check --count 36 <<<"$axioms"
+# compiler (Lean.ofReduceBool). 40: the moved theorems are printed under both names (AssumedOps.Names),
+# the 10 theorems of the calls of two arguments (AssumedOps.Binary), and the 4 of the listing of
+# the assumed calls and the example with sin and pow (AssumedOps.Calls).
+python3 -I ../../scripts/check-axioms.py check --count 40 <<<"$axioms"
 
 checker=../../scripts/check-generated.sh
 # What the checks observe, for the tested claims of the manifest (scripts/tested-claims.py).
