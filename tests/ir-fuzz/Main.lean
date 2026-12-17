@@ -36,7 +36,9 @@ Each round also writes, from a stream of its own, a program with a polynomial in
 accepted, how many were rewritten in Horner's form, and in how many Horner's form applies but
 is not kept.
 `fuzz --oracle OUT_DIR COUNT SEED` writes the same programs and, for the `u32` programs, the
-vectors of the oracle (see below) to `OUT_DIR/oracle`.
+vectors of the oracle (see below) to `OUT_DIR/oracle`; and, from a stream of its own, one
+`orc_*` program per round for the oracle alone (Rust only, `OUT_DIR/orc`; see `orcRound`), with
+one more line of standard output that counts them.
 `fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
 rustc and naga must reject.
 -/
@@ -476,6 +478,319 @@ def programVectors (p : Program) (random : List (List Nat)) : Option String :=
 def arrayVectors (shape : String) (q : ArrayProgram) (random : List (List Nat)) : Option String :=
   vectorsText shape q.params.length q.results.length (oracleArgs q.params.length random) q.eval
 
+/-! ## The `orc_*` population of the oracle (`fuzz --oracle`)
+
+Programs for the oracle alone, valid by construction, from a stream of their own (seeded from
+the state XOR `0x9E3779B97F4A7C15`, so the other programs are those of the same seed). Round
+`k` draws one program, an `Ir.Program` for even `k` and an `Ir.ArrayProgram` (as many results
+as parameters, so also in place) for odd `k`, that targets the construct `orcTargets[k % 7]`.
+The rules: the left operand of every binary operation reads a variable; divisors are a non-zero
+literal, a `select` of two non-zero literals, or the guard `select .eq g 0 t g` (a third of the
+divisions); shift amounts are `b & k`, `b % m` or a literal below `32`; rotation amounts are
+`1` to `31` but not `16`; a literal slot takes a boundary word in 40% of draws, never `- 0`,
+`- 0x80000000`, `& 0`, `* 0`, `| 0xFFFFFFFF`, nor a right `0` of `<`; names are fresh (`a`,
+`b`, `c`, `v0`..., `i0`); a loop of count at least `1` assigns `x = x ^ e`, `e` reading the
+counter or `x`; the results read every variable, combined with `+` and rotations. -/
+
+def orcTargets : List String := ["div", "shlBy", "shrBy", "sub", "rotl", "select", "loop1"]
+
+/-- A literal slot: a word of `bs` (the boundary words the slot admits) in 40% of draws, else a
+word of `other`. -/
+def orcPick (bs : List Nat) (other : G Nat) : G Nat := do
+  if (← chance 40) && !bs.isEmpty then pick bs else other
+
+/-- 32 random bits other than the words of `bad`. -/
+def orcWord (bad : List Nat) : G Nat := do
+  let w := (← next) * 2 + (← next) % 2
+  return if bad.contains w then 0x2468ACE1 else w
+
+def orcLit (bad : List Nat) : G Expr := do
+  return .lit (BitVec.ofNat 32 (← orcPick (boundary.filter (!bad.contains ·)) (orcWord bad)))
+
+/-- A rotation amount: `1` to `31`, not `16`. -/
+def orcRot : G Nat := orcPick [1, 31] do
+  let k := (← next) % 30 + 1
+  return if k ≥ 16 then k + 1 else k
+
+partial def genOE (vars : List String) : Nat → G Expr
+  | 0 => do return .var (← pick vars)
+  | d + 1 => do
+    let a ← genOE vars d
+    match (← next) % 12 with
+    | 0 => return a
+    | 1 => return .xor a (← orcRhs vars d [])
+    | 2 => return .add a (← orcRhs vars d [])
+    | 3 => return .mul a (← orcRhs vars d [0])
+    | 4 => return .and a (← orcRhs vars d [0])
+    | 5 => return .or a (← orcRhs vars d [0xFFFFFFFF])
+    | 6 => return .not a
+    | 7 => do
+      let k ← orcPick [0, 1, 31] (do return (← next) % 32)
+      return if (← next) % 2 == 0 then .shl a k else .shr a k
+    | 8 => return .rem a (← orcDivisor vars d)
+    | _ => orcConstruct (← pick (orcTargets.take 6)) vars d
+where
+  /-- A right operand: an expression or a literal other than the words of `bad`. -/
+  orcRhs (vars : List String) (d : Nat) (bad : List Nat) : G Expr := do
+    if ← chance 50 then genOE vars d else orcLit bad
+  orcDivisor (vars : List String) (d : Nat) : G Expr := do
+    let nz : G Expr := orcLit [0]
+    match (← next) % 3 with
+    | 0 => do let g ← genOE vars d; return .select .eq g (.lit 0) (← nz) g
+    | 1 => nz
+    | _ => do
+      let op ← pick [CmpOp.eq, .lt]
+      return .select op (← genOE vars d) (← orcRhs vars d (if op == .lt then [0] else []))
+        (← nz) (← nz)
+  orcAmount (vars : List String) (d : Nat) : G Expr := do
+    match (← next) % 3 with
+    | 0 => do
+      let x ← genOE vars d
+      return .and x (.lit (BitVec.ofNat 32 (← orcPick [1, 31] (do return (← next) % 30 + 1))))
+    | 1 => do
+      let x ← genOE vars d
+      return .rem x (.lit (BitVec.ofNat 32 (← orcPick [1, 31, 32] (do return (← next) % 32 + 1))))
+    | _ => do return .lit (BitVec.ofNat 32 (← orcPick [0, 1, 31] (do return (← next) % 32)))
+  /-- The construct `c` (one of the first six of `orcTargets`) at the top. -/
+  orcConstruct (c : String) (vars : List String) (d : Nat) : G Expr := do
+    let a ← genOE vars d
+    match c with
+    | "div" => return .div a (← orcDivisor vars d)
+    | "shlBy" => return .shlBy a (← orcAmount vars d)
+    | "shrBy" => return .shrBy a (← orcAmount vars d)
+    | "sub" => return .sub a (← orcRhs vars d [0, 0x80000000])
+    | "rotl" => return .rotl a (← orcRot)
+    | _ => do
+      let op ← pick [CmpOp.eq, .lt]
+      let b ← orcRhs vars d (if op == .lt then [0] else [])
+      let t ← genOE vars d
+      return .select op a b t (← orcRhs vars d [])
+
+/-- The variables `vs` combined with `+` and rotations: `((v0 rotl k) + v1) rotl k' + v2 ...`. -/
+def orcCombine : List String → G Expr
+  | [] => return .lit 0
+  | v :: vs => vs.foldlM (fun acc w => do return .add (.rotl acc (← orcRot)) (.var w)) (.var v)
+
+/-- The parameters, the body and the variables (parameters and declarations) of an `orc_*`
+program that targets `target`. -/
+def genOrcBody (target : String) : G (List String × List Stmt × List String) := do
+  let ps := ["a", "b", "c"].take ((← next) % 3 + 1)
+  let nd := (← next) % 3 + 1
+  let ti := (← next) % nd
+  let mut vars := ps
+  let mut body : List Stmt := []
+  let mut decls : List String := []
+  for j in [0:nd] do
+    let e ← if j == ti && target != "loop1" then genOE.orcConstruct target vars 1
+      else genOE vars ((← next) % 2 + 1)
+    let n := s!"v{j}"
+    body := body ++ [.decl n e]
+    vars := vars ++ [n]
+    decls := decls ++ [n]
+  if target == "loop1" || (← chance 30) then
+    let i := "i0"
+    let count ← orcPick [1, 31, 32] (do return (← next) % 3 + 2)
+    let first := (← next) % decls.length
+    let xs := (decls.drop first ++ decls.take first).take ((← next) % 2 + 1)
+    let mut assigns : List Stmt := []
+    for x in xs do
+      let lead ← pick [i, x]
+      let e0 ← genOE (i :: vars) 1
+      let e := if e0.reads i || e0.reads x then e0 else .add (.var lead) e0
+      assigns := assigns ++ [.assign x (.xor (.var x) e)]
+    body := body ++ [.loop i count assigns]
+  return (ps, body, vars)
+
+/-- The `orc_*` program of round `k`, with its random argument tuples. -/
+def genOrc (k : Nat) : G (String × (Program ⊕ ArrayProgram) × List (List Nat)) := do
+  let target := orcTargets[k % orcTargets.length]!
+  let (ps, body, vars) ← genOrcBody target
+  let prog ← if k % 2 == 0 then do
+      pure (Sum.inl (⟨ps, body, ← orcCombine vars⟩ : Program))
+    else do
+      let mut rs := []
+      for j in [0:ps.length] do
+        rs := rs ++ [← orcCombine (vars.drop j ++ vars.take j)]
+      pure (Sum.inr (⟨ps, body, rs⟩ : ArrayProgram))
+  let rnd ← (List.range 8).mapM fun _ => (List.range 3).mapM fun _ => genWord
+  return (target, prog, rnd)
+
+instance : Inhabited Stmt := ⟨.decl "x" (.lit 0)⟩
+
+/-- The construct `c` of `orcTargets` replaced everywhere by its counterpart among the #697
+mutants: `-` as `+` (r02), `rotl k` as a rotation right by `k` (r03), the values of a `select`
+swapped (r07), a loop that runs once more (r10), `>>` by an expression as `<<` (w01) and `<<`
+as `>>` (the reverse of w01), and `a / b` as `b / a` (the operand swap of r08; no #697 mutant
+changes `/`). -/
+partial def mutE (c : String) : Expr → Expr
+  | .var n => .var n
+  | .lit v => .lit v
+  | .xor a b => .xor (mutE c a) (mutE c b)
+  | .and a b => .and (mutE c a) (mutE c b)
+  | .or a b => .or (mutE c a) (mutE c b)
+  | .not a => .not (mutE c a)
+  | .shl a k => .shl (mutE c a) k
+  | .shr a k => .shr (mutE c a) k
+  | .add a b => .add (mutE c a) (mutE c b)
+  | .sub a b => if c == "sub" then .add (mutE c a) (mutE c b) else .sub (mutE c a) (mutE c b)
+  | .mul a b => .mul (mutE c a) (mutE c b)
+  | .rotl a k => .rotl (mutE c a) (if c == "rotl" then 32 - k else k)
+  | .rem a b => .rem (mutE c a) (mutE c b)
+  | .div a b => if c == "div" then .div (mutE c b) (mutE c a) else .div (mutE c a) (mutE c b)
+  | .shlBy a b => if c == "shlBy" then .shrBy (mutE c a) (mutE c b) else .shlBy (mutE c a) (mutE c b)
+  | .shrBy a b => if c == "shrBy" then .shlBy (mutE c a) (mutE c b) else .shrBy (mutE c a) (mutE c b)
+  | .select op a b t f =>
+    if c == "select" then .select op (mutE c a) (mutE c b) (mutE c f) (mutE c t)
+    else .select op (mutE c a) (mutE c b) (mutE c t) (mutE c f)
+
+partial def mutS (c : String) : Stmt → Stmt
+  | .decl n e => .decl n (mutE c e)
+  | .assign n e => .assign n (mutE c e)
+  | .loop i n body => .loop i (if c == "loop1" then n + 1 else n) (body.map (mutS c))
+
+/-- The constructs of `cons` (among `orcTargets`) whose counterpart (`mutE`, `mutS`) changes
+the words of `eval` on at least one of the argument tuples `args`, against `expected`. -/
+def orcEffective (cons : List String) (args : List (List Nat))
+    (mutated : String → List (BitVec 32) → Option (List (BitVec 32)))
+    (expected : List (BitVec 32) → Option (List (BitVec 32))) : List String :=
+  orcTargets.filter fun c => cons.contains c && args.any fun a =>
+    let a' := a.map (BitVec.ofNat 32)
+    mutated c a' != expected a'
+
+def litOf : Expr → List Nat
+  | .lit v => [v.toNat]
+  | _ => []
+
+def isGuard : Expr → Bool
+  | .select .eq a (.lit 0) _ f => f == a
+  | _ => false
+
+/-- The literal slots of a `select`: its comparison's right operand (not the `0` of a guard)
+and its two values. -/
+def selectSlots : Expr → List Nat
+  | e@(.select _ _ b t f) => (if isGuard e then [] else litOf b) ++ litOf t ++ litOf f
+  | _ => []
+
+/-- The literal slots of the operands of one node, by construct: a divisor (`divSlots`), a
+shift amount (the literal, the `k` of `b & k`, the `m` of `b % m`), the right operand of `-`,
+a rotation amount, and a `select`. -/
+def nodeSlots : Expr → List (String × Nat)
+  | .div _ b => (match b with | .lit v => [v.toNat] | _ => selectSlots b).map ("div", ·)
+  | .shlBy _ b => (amtSlots b).map ("shlBy", ·)
+  | .shrBy _ b => (amtSlots b).map ("shrBy", ·)
+  | .sub _ b => (litOf b).map ("sub", ·)
+  | .rotl _ k => [("rotl", k)]
+  | e@(.select ..) => (selectSlots e).map ("select", ·)
+  | _ => []
+where
+  amtSlots : Expr → List Nat
+    | .lit v => [v.toNat]
+    | .and _ b | .rem _ b => litOf b
+    | _ => []
+
+partial def liveLoopCounts : List Stmt → List Nat
+  | [] => []
+  | .loop _ n body :: ss => (if n ≥ 1 then n :: liveLoopCounts body else []) ++ liveLoopCounts ss
+  | _ :: ss => liveLoopCounts ss
+
+/-- The literal slots of the code that runs, by construct (a loop's slot is its count). -/
+def orcSlots (body : List Stmt) (results : List Expr) : List (String × Nat) :=
+  ((results ++ liveExprs body).flatMap Expr.subterms).flatMap nodeSlots ++
+    (liveLoopCounts body).map ("loop1", ·)
+
+/-- The constructs with a boundary word in a literal slot of the code that runs. -/
+def orcBoundary (body : List Stmt) (results : List Expr) : List String :=
+  let s := orcSlots body results
+  orcTargets.filter fun c => s.any fun (c', v) => c' == c && boundary.contains v
+
+/-- Count the literal slots of a generated `orc_*` program: per construct of `orcTargets`, the
+slots (counter `34 + 2j`) and those with a boundary word (`35 + 2j`); then the divisions (`48`)
+and the guarded ones (`49`). -/
+def orcCountSlots (counts : Array Nat) (body : List Stmt) (results : List Expr) : Array Nat := Id.run do
+  let mut c := counts
+  for (t, v) in orcSlots body results do
+    let j := orcTargets.idxOf t
+    c := c.modify (34 + 2 * j) (· + 1)
+    if boundary.contains v then c := c.modify (35 + 2 * j) (· + 1)
+  for e in (results ++ liveExprs body).flatMap Expr.subterms do
+    if let .div _ b := e then
+      c := c.modify 48 (· + 1)
+      if isGuard b then c := c.modify 49 (· + 1)
+  return c
+
+/-- Write an `orc_*` program in scope of the oracle: its Rust (no WGSL), and its line in
+`orc/manifest.tsv` (name, status, constructs, effective constructs, constructs with a boundary
+literal, target), with its vectors (`orc/NAME.vec`) when `eval` gives them. -/
+def orcRecord (h : IO.FS.Handle) (out name target rust : String) (cons eff bnd : List String) :
+    Option String → IO Unit
+  | some v => do
+    IO.FS.writeFile s!"{out}/orc/{name}.rs" (rust ++ "\n")
+    IO.FS.writeFile s!"{out}/orc/{name}.vec" v
+    h.putStrLn s!"{name}\trun\t{",".intercalate cons}\t{",".intercalate eff}\t{",".intercalate bnd}\t{target}"
+  | none => h.putStrLn s!"{name}\tevaluator-refusal\t{",".intercalate cons}\t\t\t{target}"
+
+/-- The `orc_*` programs of round `k`: the program, its rewrite, and, for an array, the
+program in place and its in-place rewrite. A program that the checks refuse is a
+`checker-refusal` line (a generator bug on the unmutated tree, which fails the oracle run). -/
+def orcRound (out : String) (h : IO.FS.Handle) (k : Nat) (counts : Array Nat)
+    (orc : String × (Program ⊕ ArrayProgram) × List (List Nat)) : IO (Array Nat) := do
+  let (target, prog, rnd) := orc
+  let mut counts := counts
+  let refused (n : String) := h.putStrLn s!"{n}\tchecker-refusal\t\t\t\t{target}"
+  match prog with
+  | .inl p =>
+    counts := counts.modify 25 (· + 1)
+    counts := orcCountSlots counts p.body [p.result]
+    let args := (oracleArgs p.params.length rnd).map (·.2)
+    let expected (a : List (BitVec 32)) := (p.eval a).map ([·])
+    let rec' (n : String) (r : Program) : IO Unit := do
+      let cons := constructs r.body [r.result]
+      let eff := orcEffective cons args (fun c a => ((mutP c r).eval a).map ([·])) expected
+      orcRecord h out n target (r.toRust n).print cons eff (orcBoundary r.body [r.result])
+        (programVectors p rnd)
+    if p.checked then
+      counts := counts.modify 26 (· + 1)
+      rec' s!"orc_prog_{k}" p
+      let r := p.rewrite.1
+      if r != p then
+        unless r.checked do throw (IO.userError s!"the rewrite of orc_prog_{k} is not checked")
+        counts := counts.modify 31 (· + 1)
+        rec' s!"orc_rw_prog_{k}" r
+    else refused s!"orc_prog_{k}"
+  | .inr q =>
+    counts := counts.modify 27 (· + 1)
+    counts := orcCountSlots counts q.body q.results
+    let args := (oracleArgs q.params.length rnd).map (·.2)
+    let rec' (n shape rust : String) (r : ArrayProgram) : IO Unit := do
+      let cons := constructs r.body r.results
+      let eff := orcEffective cons args (fun c a => (mutA c r).eval a) q.eval
+      orcRecord h out n target rust cons eff (orcBoundary r.body r.results) (arrayVectors shape q rnd)
+    if q.checked then
+      counts := counts.modify 28 (· + 1)
+      rec' s!"orc_arr_{k}" "array" (q.toRust s!"orc_arr_{k}").print q
+      let r := q.rewrite.1
+      if r != q then
+        unless r.checked do throw (IO.userError s!"the rewrite of orc_arr_{k} is not checked")
+        counts := counts.modify 32 (· + 1)
+        rec' s!"orc_rw_arr_{k}" "array" (r.toRust s!"orc_rw_arr_{k}").print r
+    else refused s!"orc_arr_{k}"
+    counts := counts.modify 29 (· + 1)
+    if q.inPlaceChecked "state" then
+      counts := counts.modify 30 (· + 1)
+      rec' s!"orc_inpl_{k}" "inplace" (q.toRustInPlace s!"orc_inpl_{k}" "state").print q
+      let r := (q.rewriteInPlace "state").1
+      if r != q then
+        unless r.inPlaceChecked "state" do
+          throw (IO.userError s!"the in-place rewrite of orc_inpl_{k} does not pass inPlaceChecked")
+        counts := counts.modify 33 (· + 1)
+        rec' s!"orc_rw_inpl_{k}" "inplace" (r.toRustInPlace s!"orc_rw_inpl_{k}" "state").print r
+    else refused s!"orc_inpl_{k}"
+  return counts
+where
+  mutP (c : String) (p : Program) : Program := ⟨p.params, p.body.map (mutS c), mutE c p.result⟩
+  mutA (c : String) (q : ArrayProgram) : ArrayProgram :=
+    ⟨q.params, q.body.map (mutS c), q.results.map (mutE c)⟩
+
 /-- One round: one program of each kind; write those that the checks accept, and count them.
 For an accepted `Ir.Program` or `Ir.ArrayProgram` that the rewrites of `Evidentc.Ir.Rewrite`
 change, also write the lowering of the rewritten program (`rw_prog_*`, `rw_arr_*`), and count
@@ -496,8 +811,8 @@ reciprocal is not exact.
 With `oracle` (`fuzz --oracle`), the `u32` programs in scope are also recorded for the oracle
 (`oracleRecord`, `oracleRefused`); the tuples come from a stream of their own, seeded from the
 state as `genPoly`'s is, so the programs are those of the same seed without the oracle. -/
-def round (out : String) (k : Nat) (counts : Array Nat) (oracle : Option IO.FS.Handle := none) :
-    G (IO (Array Nat)) := do
+def round (out : String) (k : Nat) (counts : Array Nat) (oracle : Option IO.FS.Handle := none)
+    (orcH : Option IO.FS.Handle := none) : G (IO (Array Nat)) := do
   let p ← genProgram
   let q ← genArray
   let f ← genF32
@@ -510,6 +825,8 @@ def round (out : String) (k : Nat) (counts : Array Nat) (oracle : Option IO.FS.H
   let s ← get
   let rnd := if oracle.isSome then (genTuples 8).run' (s ^^^ 0x2545F4914F6CDD1D) else []
   let (rp0, rq, rh) := (rnd.getD 0 [], rnd.getD 1 [], rnd.getD 2 [])
+  -- The `orc_*` program of the round, from a stream of its own (`orcRound`).
+  let orc := if orcH.isSome then some ((genOrc k).run' (s ^^^ 0x9E3779B97F4A7C15)) else none
   return do
     let mut counts := counts
     if p.checked then
@@ -632,6 +949,7 @@ def round (out : String) (k : Nat) (counts : Array Nat) (oracle : Option IO.FS.H
         if divs != 0 then counts := counts.modify 15 (· + 1)
         emit out s!"rw_fidx_{k}" "rs" (r.toRust s!"rw_fidx_{k}").print
         emit out s!"rw_fidx_{k}" "wgsl" (r.toWgsl s!"rw_fidx_{k}").print
+    if let (some h, some o) := (orcH, orc) then counts ← orcRound out h k counts o
     return counts
 
 /-- Programs that the checks reject for scope alone, each with a statement in a loop of count
@@ -670,13 +988,30 @@ def main (args : List String) : IO UInt32 := do
         IO.FS.createDirAll s!"{out}/oracle"
         pure (some (← IO.FS.Handle.mk s!"{out}/oracle/manifest.tsv" .write))
       else pure none
+    let orcH ← if oracle.isSome then do
+        IO.FS.createDirAll s!"{out}/orc"
+        pure (some (← IO.FS.Handle.mk s!"{out}/orc/manifest.tsv" .write))
+      else pure none
     let mut state := seed
-    let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    -- Counters 0 to 24 for the programs above, 25 to 49 for the `orc_*` programs (`orcRound`).
+    let mut counts : Array Nat := Array.replicate 50 0
     for k in [0:count] do
-      let (act, s) := (round out k counts oracle).run state
+      let (act, s) := (round out k counts oracle orcH).run state
       counts ← act
       state := s
     if let some h := oracle then h.flush
+    if let some h := orcH then
+      h.flush
+      let gen := counts[25]! + counts[27]! + counts[29]!
+      let acc := counts[26]! + counts[28]! + counts[30]!
+      IO.println s!"orc_* (oracle): generated {gen}, accepted {acc} (program {counts[25]!}/{counts[26]!}, \
+        array {counts[27]!}/{counts[28]!}, in place {counts[29]!}/{counts[30]!}); rewritten: \
+        program {counts[31]!}, array {counts[32]!}, in place {counts[33]!}"
+      -- The literal slots of the generated `orc_*` programs, per construct, and the divisions.
+      let rows := (List.range orcTargets.length).map fun j =>
+        s!"{orcTargets[j]!}\t{counts[34 + 2 * j]!}\t{counts[35 + 2 * j]!}"
+      IO.FS.writeFile s!"{out}/orc/literals.tsv" ("construct\tslots\tboundary\n" ++
+        "\n".intercalate rows ++ s!"\ndivisions\t{counts[48]!}\t-\nguarded divisions\t{counts[49]!}\t-\n")
     IO.println s!"accepted: program {counts[0]!}, array {counts[1]!}, in place {counts[2]!}, \
       f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}, \
       indexed runs {counts[11]!}"

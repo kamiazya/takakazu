@@ -1,0 +1,14 @@
+id	apply	build	noguard_build
+base	-	ok	-
+r01-add-token	clean	guard-failed(3)	ok, guards off in 4 files
+r02-wrapping-sub-as-add	clean	guard-failed(1)	ok, guards off in 1 files
+r03-rotate-right	clean	guard-failed(1)	ok, guards off in 1 files
+r04-lit-u64	clean	guard-failed(10)	ok, guards off in 5 files
+r05-no-bin-parens	clean	guard-failed(3)	ok, guards off in 2 files
+r06-no-semicolon	clean	guard-failed(6)	ok, guards off in 2 files
+r07-if-branches-swapped	clean	guard-failed(3)	ok, guards off in 2 files
+r08-method-args-swapped	clean	guard-failed(3)	ok, guards off in 5 files
+r10-for-inclusive	clean	guard-failed(2)	ok, guards off in 5 files
+r11-param-separator	clean	guard-failed(5)	ok, guards off in 4 files
+c03-assign-immutable	clean	guard-failed(2)	ok, guards off in 2 files
+c04-counter-mutable	clean	ok	-

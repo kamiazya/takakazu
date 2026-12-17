@@ -1,0 +1,42 @@
+# 12963 non-passing outcomes (r08-method-args-swapped+noguard.s1.orc-outcomes, 1263592 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	24	panic: attempt to calculate the remainder with a divisor of 
+orc_arr	exec-failure	10	panic: attempt to divide by zero
+orc_arr	exec-failure	90	panic: attempt to shift left with overflow
+orc_arr	exec-failure	108	panic: attempt to shift right with overflow
+orc_arr	mismatch	3768	mismatch
+orc_inpl	exec-failure	24	panic: attempt to calculate the remainder with a divisor of 
+orc_inpl	exec-failure	10	panic: attempt to divide by zero
+orc_inpl	exec-failure	90	panic: attempt to shift left with overflow
+orc_inpl	exec-failure	108	panic: attempt to shift right with overflow
+orc_inpl	mismatch	3768	mismatch
+orc_prog	exec-failure	30	panic: attempt to calculate the remainder with a divisor of 
+orc_prog	exec-failure	7	panic: attempt to divide by zero
+orc_prog	exec-failure	90	panic: attempt to shift left with overflow
+orc_prog	exec-failure	76	panic: attempt to shift right with overflow
+orc_prog	mismatch	3797	mismatch
+orc_rw_arr	exec-failure	2	panic: attempt to shift left with overflow
+orc_rw_arr	exec-failure	10	panic: attempt to shift right with overflow
+orc_rw_arr	mismatch	309	mismatch
+orc_rw_inpl	exec-failure	2	panic: attempt to shift left with overflow
+orc_rw_inpl	exec-failure	10	panic: attempt to shift right with overflow
+orc_rw_inpl	mismatch	309	mismatch
+orc_rw_prog	exec-failure	1	panic: attempt to calculate the remainder with a divisor of 
+orc_rw_prog	exec-failure	4	panic: attempt to shift left with overflow
+orc_rw_prog	exec-failure	3	panic: attempt to shift right with overflow
+orc_rw_prog	mismatch	313	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	mismatch	22	22 of 22 vectors; args [0, 1] expected [2636120096, 1452280274] got [17, 26]
+orc_arr_1001	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [66, 1148, 1015809] got [1, 1, 126977]
+orc_arr_1003	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [293600511, 3790078461, 3892408320] got [147455, 2147483648, 12289]
+orc_arr_1089	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_111	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_125	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1179	exec-failure	0	panic: attempt to divide by zero
+orc_arr_2043	exec-failure	0	panic: attempt to divide by zero
+orc_arr_2067	exec-failure	0	panic: attempt to divide by zero
+orc_arr_1205	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1323	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1351	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1473	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_151	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero
+orc_arr_1609	exec-failure	0	panic: attempt to calculate the remainder with a divisor of zero

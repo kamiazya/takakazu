@@ -13,7 +13,8 @@
 #                      times), as #697's run.sh does. The binary goes to SCRATCH/bins/ID.
 #   eval SEED ID...    eval-one.sh for each binary at SEED, three at a time.
 #
-# Logs: results/build-ID.log (build), results/ID.sSEED (verdicts), .log, .outcomes.
+# Logs: results/build-ID.log (build), results/ID.sSEED (verdicts), .log, .outcomes; in RES
+# instead of results/ when RES is set (phase 2: RES=.../results-phase2).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -23,7 +24,7 @@ shift 2
 POWER=${POWER:-f8bf873a58550255ccc6fb28bd4db982acd14613}
 tree=$scratch/tree
 bins=$scratch/bins
-res=$here/results
+res=${RES:-$here/results}
 mkdir -p "$scratch" "$bins" "$res"
 export PATH="$HOME/.elan/bin:$PATH" MALLOC_ARENA_MAX=2 TMPDIR="$scratch"
 

@@ -4,12 +4,18 @@
 Usage:
   compile.py check DIR      every .rs and .wgsl in DIR must pass, except for the allowances
                             below; exit code 1 otherwise, with each rejection listed.
+  compile.py check-rust DIR the same for the .rs files of a directory without WGSL (the
+                            orc_* programs of `fuzz --oracle`, DIR/orc).
   compile.py teeth DIR      every .rs and every .wgsl in DIR must be rejected (rustc with an
                             error other than an allowance, naga with any error).
   compile.py run DIR --rounds N [--min-programs N] [--min-vectors N] [--min-construct N]
                             the oracle: run the u32 programs of `fuzz --oracle` on their vectors
                             (DIR/oracle) and compare the words (below).
   compile.py controls DIR   the negative controls of the oracle, on 50 programs that `run` passed.
+
+`run` also runs the orc_* programs of `fuzz --oracle` (DIR/orc), a population of its own: it is
+reported apart, and the minimum counts apply to it alone; the other population (the phase-1
+population) is reported with the same minimum counts, which are not a condition of the exit code.
 
 The programs are concatenated into batches (each function has its own name), so that rustc
 runs once per batch: rustc --edition=2021 --crate-type lib -D warnings, a full build as
@@ -148,6 +154,9 @@ INJECT = {
 
 def kind(name):
     return name.rsplit("_", 1)[0]
+
+
+ORC_KINDS = ("orc_prog", "orc_rw_prog", "orc_arr", "orc_rw_arr", "orc_inpl", "orc_rw_inpl")
 
 
 def parse_vec(text):
@@ -331,6 +340,30 @@ def load(directory):
     return manifest, progs, skipped, unlisted, broken
 
 
+def load_orc(directory):
+    """The orc_* population (DIR/orc): manifest {name: (status, constructs, effective,
+    boundary, target)}, the runnable programs, and the .rs files not in the manifest or without
+    vectors."""
+    odir = os.path.join(directory, "orc")
+    manifest = {}
+    with open(os.path.join(odir, "manifest.tsv")) as f:
+        for line in f:
+            name, status, cons, eff, bnd, target = line.rstrip("\n").split("\t")
+            manifest[name] = (status, *[[c for c in x.split(",") if c] for x in (cons, eff, bnd)], target)
+    rs = {n: s for n, s in programs(odir, ".rs")}
+    unlisted = sorted(n for n in rs if n not in manifest)
+    progs, broken = [], []
+    for name in sorted(manifest):
+        if manifest[name][0] != "run":
+            continue
+        vec = os.path.join(odir, name + ".vec")
+        if name not in rs or not os.path.exists(vec):
+            broken.append(name)
+            continue
+        progs.append({"name": name, "src": rs[name], "vec": parse_vec(open(vec).read())})
+    return manifest, progs, unlisted + broken
+
+
 def opt(args, key, default):
     return int(args[args.index(key) + 1]) if key in args else default
 
@@ -391,16 +424,108 @@ def oracle_run(directory, args):
     if len(bad) > 40:
         print(f"  ... {len(bad) - 40} more (oracle/outcomes.tsv)", file=sys.stderr)
     failures = [f"{len(bad)} programs failed or are missing"] if bad else []
-    if len(executed) < mins[0]:
-        failures.append(f"{len(executed)} executed programs, below {mins[0]}")
-    if vectors < mins[1]:
-        failures.append(f"{vectors} executed vectors, below {mins[1]}")
-    for c in CONSTRUCTS:
-        if per_cons[c] < mins[2]:
-            failures.append(f"{per_cons[c]} executed programs with {c}, below {mins[2]}")
+    # The minimum counts of the phase-1 population: reported, not a condition of the exit code.
+    for f in below_minimums(len(executed), vectors, per_cons, mins):
+        print("oracle (phase-1 population, reported, not a condition): " + f, file=sys.stderr)
+    orc = os.path.isdir(os.path.join(directory, "orc"))
+    if orc:
+        failures += orc_run(directory, rounds, mins)
     for f in failures:
         print("oracle: " + f, file=sys.stderr)
     return 1 if failures else 0
+
+
+def below_minimums(programs, vectors, per_cons, mins, extra=()):
+    out = []
+    if programs < mins[0]:
+        out.append(f"{programs} executed programs, below {mins[0]}")
+    if vectors < mins[1]:
+        out.append(f"{vectors} executed vectors, below {mins[1]}")
+    for c in CONSTRUCTS:
+        if per_cons[c] < mins[2]:
+            out.append(f"{per_cons[c]} executed programs with {c}, below {mins[2]}")
+    for label, counts, minimum in extra:
+        for c in CONSTRUCTS:
+            if counts[c] < minimum:
+                out.append(f"{counts[c]} executed programs with {c} {label}, below {minimum}")
+    return out
+
+
+def orc_run(directory, rounds, mins):
+    """Run the orc_* population; return its failures. Its minimum counts: those of `run` on
+    executed programs and vectors, and per construct (each of CONSTRUCTS) the executed programs
+    that run it, the executed programs in which its counterpart mutant (`mutE` of Main.lean)
+    changes a word of eval (effective), at the same minimum, and the executed programs with a
+    boundary word in its operand, at half that minimum. A checker refusal of an orc_* program
+    fails the run (a generator bug on the unmutated tree; under a mutant that changes the checks,
+    the outcome of that mutant)."""
+    odir = os.path.join(directory, "orc")
+    work = os.path.join(odir, "build")
+    os.makedirs(work, exist_ok=True)
+    manifest, progs, broken = load_orc(directory)
+    res = run_all(work, progs)
+    outcome = {}
+    for name, m in manifest.items():
+        if m[0] != "run":
+            outcome[name] = (m[0], 0, "")
+    for p in progs:
+        outcome[p["name"]] = res.get(p["name"], ("missing", 0, "no outcome recorded"))
+    for name in broken:
+        outcome[name] = ("missing", 0, "no vectors, no program, or not in the manifest")
+    # Enumeration: round k has orc_prog_k (k even) or orc_arr_k and orc_inpl_k (k odd).
+    if rounds is not None:
+        for k in range(rounds):
+            for b in (("orc_prog",) if k % 2 == 0 else ("orc_arr", "orc_inpl")):
+                if f"{b}_{k}" not in manifest:
+                    outcome[f"{b}_{k}"] = ("missing", 0, "not in the manifest")
+    with open(os.path.join(odir, "outcomes.tsv"), "w") as f:
+        for name in sorted(outcome):
+            o, n, detail = outcome[name]
+            f.write(f"{name}\t{o}\t{n}\t{detail}\n")
+    counts = {}
+    for o, _, _ in outcome.values():
+        counts[o] = counts.get(o, 0) + 1
+    executed = [p for p in progs if outcome[p["name"]][0] in ("passed", "mismatch")]
+    vectors = sum(len(p["vec"][3]) for p in executed)
+    tags = {}
+    for p in executed:
+        for t, _, _ in p["vec"][3]:
+            tags[t] = tags.get(t, 0) + 1
+    per_kind = {}
+    for name, (o, _, _) in outcome.items():
+        per_kind.setdefault(kind(name), {}).setdefault(o, 0)
+        per_kind[kind(name)][o] += 1
+
+    def count(field):
+        return {c: sum(1 for p in executed if c in manifest[p["name"]][field]) for c in CONSTRUCTS + REPORTED}
+
+    per_cons, eff, bnd = count(1), count(2), count(3)
+    targeted = {c: sum(1 for n, m in manifest.items() if m[4] == c and kind(n) in ("orc_prog", "orc_arr"))
+                for c in CONSTRUCTS}
+    order = ("passed", "mismatch", "exec-failure", "compile-failure", "evaluator-refusal",
+             "checker-refusal", "missing")
+    print("orc outcomes: " + ", ".join(f"{o} {counts.get(o, 0)}" for o in order))
+    for k in ORC_KINDS:
+        print(f"  {k}: " + ", ".join(f"{o} {n}" for o, n in sorted(per_kind.get(k, {}).items())))
+    print(f"orc executed: programs {len(executed)}, vectors {vectors} "
+          f"(boundary {tags.get('b', 0)}, all equal {tags.get('e', 0)}, random {tags.get('r', 0)})")
+    print("orc executed programs with: " + ", ".join(f"{c} {per_cons[c]}" for c in CONSTRUCTS + REPORTED))
+    print("orc executed programs with the construct effective: " + ", ".join(f"{c} {eff[c]}" for c in CONSTRUCTS))
+    print("orc executed programs with a boundary literal in the construct: " +
+          ", ".join(f"{c} {bnd[c]}" for c in CONSTRUCTS))
+    print("orc generated programs (orc_prog, orc_arr) by target: " + ", ".join(f"{c} {targeted[c]}" for c in CONSTRUCTS))
+    bad = [(n, o, d) for n, (o, _, d) in sorted(outcome.items())
+           if o in ("mismatch", "exec-failure", "compile-failure", "evaluator-refusal", "missing",
+                    "checker-refusal")]
+    for n, o, d in bad[:40]:
+        print(f"  {o}: {n}: {d}", file=sys.stderr)
+    if len(bad) > 40:
+        print(f"  ... {len(bad) - 40} more (orc/outcomes.tsv)", file=sys.stderr)
+    failures = [f"{len(bad)} orc_* programs failed, were refused by the checks or are missing"] if bad else []
+    failures += ["orc_*: " + f for f in below_minimums(
+        len(executed), vectors, per_cons, mins,
+        (("effective", eff, mins[2]), ("with a boundary literal", bnd, mins[2] // 2)))]
+    return failures
 
 
 def oracle_controls(directory):
@@ -461,13 +586,23 @@ def oracle_main(mode, directory, args):
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] in ("run", "controls"):
         return oracle_main(sys.argv[1], sys.argv[2], sys.argv[3:])
-    if len(sys.argv) != 3 or sys.argv[1] not in ("check", "teeth"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("check", "teeth", "check-rust"):
         print(__doc__, file=sys.stderr)
         return 2
     mode, directory = sys.argv[1], sys.argv[2]
     work = os.path.join(directory, "build")
     os.makedirs(work, exist_ok=True)
     rs, wgsl = programs(directory, ".rs"), programs(directory, ".wgsl")
+    if mode == "check-rust":
+        with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
+            rust = list(pool.map(lambda a: rust_batch(work, *a),
+                                 enumerate(rs[i:i + BATCH] for i in range(0, len(rs), BATCH))))
+        rejected = [r for rej, _ in rust for r in rej]
+        print(f"rust (no WGSL): {len(rs)} programs in {len(rust)} batches, {len(rejected)} rejections, "
+              f"{sum(a for _, a in rust)} allowed (unread parameter or loop counter)")
+        for name, msg in rejected:
+            print(f"  rustc rejected {name}: {msg}", file=sys.stderr)
+        return 1 if rejected or not rs else 0
     if mode == "teeth":
         rs_batches = [[p] for p in rs]
         wgsl_batches = [[p] for p in wgsl]

@@ -1,0 +1,141 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+orc_* (oracle): generated 12000, accepted 12000 (program 4000/4000, array 4000/4000, in place 4000/4000); rewritten: program 321, array 321, in place 321
+accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_1471: error: unnecessary parentheses around method argument
+  rustc rejected arr_1575: error: unnecessary parentheses around method argument
+  rustc rejected arr_2035: error: unnecessary parentheses around method argument
+  rustc rejected arr_212: error: unnecessary parentheses around method argument
+  rustc rejected arr_2719: error: unnecessary parentheses around method argument
+  rustc rejected arr_2719: error: unnecessary parentheses around method argument
+  rustc rejected arr_3671: error: unnecessary parentheses around method argument
+  rustc rejected arr_3833: error: unnecessary parentheses around method argument
+  rustc rejected arr_4097: error: unnecessary parentheses around method argument
+  rustc rejected arr_4114: error: unnecessary parentheses around method argument
+  rustc rejected arr_4129: error: unnecessary parentheses around method argument
+  rustc rejected arr_4155: error: unnecessary parentheses around method argument
+  rustc rejected arr_4229: error: unnecessary parentheses around method argument
+  rustc rejected arr_4380: error: unnecessary parentheses around method argument
+  rustc rejected arr_451: error: unnecessary parentheses around method argument
+  rustc rejected arr_4648: error: unnecessary parentheses around method argument
+  rustc rejected arr_4755: error: unnecessary parentheses around method argument
+  rustc rejected arr_4817: error: unnecessary parentheses around method argument
+  rustc rejected arr_4817: error: unnecessary parentheses around method argument
+  rustc rejected arr_4905: error: unnecessary parentheses around method argument
+  rustc rejected arr_5061: error: unnecessary parentheses around method argument
+  rustc rejected arr_5477: error: unnecessary parentheses around method argument
+  rustc rejected arr_5788: error: unnecessary parentheses around method argument
+  rustc rejected arr_6186: error: unnecessary parentheses around method argument
+  rustc rejected arr_6426: error: unnecessary parentheses around method argument
+  rustc rejected arr_6650: error: unnecessary parentheses around method argument
+  rustc rejected arr_6772: error: unnecessary parentheses around method argument
+  rustc rejected arr_6772: error: unnecessary parentheses around method argument
+  rustc rejected arr_6783: error: unnecessary parentheses around method argument
+  rustc rejected arr_6878: error: unnecessary parentheses around method argument
+  rustc rejected arr_7049: error: unnecessary parentheses around method argument
+  rustc rejected arr_7063: error: unnecessary parentheses around method argument
+  rustc rejected arr_7484: error: unnecessary parentheses around method argument
+  rustc rejected arr_806: error: unnecessary parentheses around method argument
+  rustc rejected arr_806: error: unnecessary parentheses around method argument
+  rustc rejected arr_915: error: unnecessary parentheses around method argument
+  rustc rejected arr_993: error: unnecessary parentheses around method argument
+  rustc rejected f32_1076: error: unnecessary parentheses around method argument
+  rustc rejected f32_2850: error: unnecessary parentheses around method argument
+  rustc rejected f32_4246: error: unnecessary parentheses around method argument
+  rustc rejected f32_5900: error: unnecessary parentheses around method argument
+  rustc rejected idx_3452: error: unnecessary parentheses around method argument
+  rustc rejected idx_3856: error: unnecessary parentheses around method argument
+  rustc rejected idx_4131: error: unnecessary parentheses around method argument
+  rustc rejected idx_5545: error: unnecessary parentheses around method argument
+  rustc rejected idx_6701: error: unnecessary parentheses around method argument
+  rustc rejected idx_923: error: unnecessary parentheses around method argument
+  rustc rejected inpl_212: error: unnecessary parentheses around method argument
+  rustc rejected inpl_4380: error: unnecessary parentheses around method argument
+  rustc rejected inpl_6426: error: unnecessary parentheses around method argument
+  rustc rejected inpl_6650: error: unnecessary parentheses around method argument
+  rustc rejected inpl_7049: error: unnecessary parentheses around method argument
+  rustc rejected inpl_806: error: unnecessary parentheses around method argument
+  rustc rejected inpl_806: error: unnecessary parentheses around method argument
+  rustc rejected inpl_915: error: unnecessary parentheses around method argument
+  rustc rejected prog_1099: error: unnecessary parentheses around method argument
+  rustc rejected prog_1142: error: unnecessary parentheses around method argument
+  rustc rejected prog_1162: error: unnecessary parentheses around method argument
+  rustc rejected prog_1396: error: unnecessary parentheses around method argument
+  rustc rejected prog_1425: error: unnecessary parentheses around method argument
+  rustc rejected prog_1536: error: unnecessary parentheses around method argument
+... (3783 lines not kept: one line per rejected or failing program) ...
+  mismatch: orc_arr_101: 22 of 22 vectors; args [0, 1, 31] expected [774541954, 2336809716, 2634592980] got [3465090851, 4, 4194305]
+  mismatch: orc_arr_1011: 22 of 22 vectors; args [0, 1] expected [3339611553, 2068011161] got [33554464, 31]
+  mismatch: orc_arr_1013: 15 of 15 vectors; args [0] expected [4294967295] got [436207616]
+  mismatch: orc_arr_1015: 10 of 13 vectors; args [0] expected [0] got [1]
+  mismatch: orc_arr_1017: 15 of 15 vectors; args [0] expected [2036895982] got [856821760]
+  mismatch: orc_arr_1019: 22 of 22 vectors; args [0, 1] expected [128, 8388608] got [409603, 13107200]
+  mismatch: orc_arr_1021: 22 of 22 vectors; args [0, 1] expected [3894411263, 128] got [2097159, 36]
+  mismatch: orc_arr_1023: 15 of 15 vectors; args [0] expected [0] got [7]
+  mismatch: orc_arr_1025: 22 of 22 vectors; args [0, 1] expected [989438393, 2638008541] got [3313917695, 15872]
+  mismatch: orc_arr_1027: 13 of 15 vectors; args [0] expected [3383668285] got [3383668286]
+  mismatch: orc_arr_1029: 12 of 12 vectors; args [0] expected [0] got [26]
+  mismatch: orc_arr_103: 22 of 22 vectors; args [0, 1] expected [65568, 1310720] got [45, 13]
+  mismatch: orc_arr_1031: 13 of 14 vectors; args [0] expected [0] got [31]
+  mismatch: orc_arr_1033: 22 of 22 vectors; args [0, 1] expected [2864988272, 1029791831] got [2864890037, 4063232]
+  mismatch: orc_arr_1035: 22 of 22 vectors; args [0, 1, 31] expected [2210430464, 544342016, 2541748225] got [62916544, 1920, 393217]
+  mismatch: orc_arr_1037: 12 of 12 vectors; args [0] expected [4160749631] got [2147483661]
+  mismatch: orc_arr_1039: 22 of 22 vectors; args [0, 1] expected [1181358803, 4241310551] got [32768, 2147483654]
+  mismatch: orc_arr_1041: 15 of 15 vectors; args [0] expected [0] got [24]
+  mismatch: orc_arr_1043: 22 of 22 vectors; args [0, 1, 31] expected [65011714, 2151677967, 2031617] got [31, 10, 43]
+  mismatch: orc_arr_1045: 22 of 22 vectors; args [0, 1] expected [63, 2147485632] got [2147483648, 12]
+  mismatch: orc_arr_1047: 22 of 22 vectors; args [0, 1] expected [3221229568, 16777218] got [2147483649, 50]
+  mismatch: orc_arr_1049: 22 of 22 vectors; args [0, 1, 31] expected [268451330, 4160749636, 2146435092] got [570136483, 8, 161]
+  mismatch: orc_arr_105: 14 of 14 vectors; args [0] expected [0] got [2048]
+  mismatch: orc_arr_1051: 22 of 22 vectors; args [0, 1, 31] expected [141901996, 162168058, 37986772] got [76858501, 32, 11]
+  mismatch: orc_arr_1053: 22 of 22 vectors; args [0, 1] expected [1726430706, 4066830109] got [2568552975, 393216]
+  mismatch: orc_arr_1055: 22 of 22 vectors; args [0, 1, 31] expected [2147517535, 318767112, 1588737] got [287900415, 2147483659, 40961]
+  mismatch: orc_arr_1057: 22 of 22 vectors; args [0, 1, 31] expected [2136, 138461184, 254049] got [27, 720896, 2]
+  mismatch: orc_arr_1059: 14 of 14 vectors; args [0] expected [2147483649] got [63]
+  mismatch: orc_arr_1061: 22 of 22 vectors; args [0, 1, 31] expected [1051310140, 330682422, 132804724] got [520095232, 1984, 2147483664]
+  mismatch: orc_arr_1063: 21 of 21 vectors; args [0, 1] expected [3621067053, 1599366327] got [31, 62]
+  mismatch: orc_arr_1065: 22 of 22 vectors; args [0, 1, 31] expected [2147483693, 4359, 977141761] got [1, 12, 2]
+  mismatch: orc_arr_1067: 14 of 14 vectors; args [0] expected [668838149] got [65]
+  mismatch: orc_arr_1069: 12 of 13 vectors; args [0] expected [0] got [33554432]
+  mismatch: orc_arr_107: 14 of 14 vectors; args [0] expected [0] got [30]
+  ... 12923 more (orc/outcomes.tsv)
+oracle: 163 programs failed or are missing
+oracle: 12963 orc_* programs failed, were refused by the checks or are missing
+oracle outcomes: passed 15822, mismatch 144, exec-failure 19, compile-failure 0, evaluator-refusal 0, checker-refusal 23650, skipped 4611, missing 0
+  prog: checker-refusal 7829, exec-failure 7, mismatch 53, passed 111
+  rw_prog: exec-failure 3, mismatch 13, passed 27
+  arr: checker-refusal 7866, exec-failure 5, mismatch 43, passed 86
+  rw_arr: exec-failure 3, mismatch 21, passed 50
+  inpl: checker-refusal 7955, exec-failure 1, mismatch 10, passed 34
+  rw_inpl: mismatch 4, passed 16
+  hp: passed 8000
+  rw_hp: passed 7498
+oracle executed: programs 15966, vectors 348737 (boundary 111762, all equal 110397, random 126578)
+oracle executed programs with: div 82, shlBy 58, shrBy 74, sub 77, rotl 119, select 302, loop1 3558, shl 152, shr 160
+orc outcomes: passed 0, mismatch 12264, exec-failure 699, compile-failure 0, evaluator-refusal 0, checker-refusal 0, missing 0
+  orc_prog: exec-failure 203, mismatch 3797
+  orc_rw_prog: exec-failure 8, mismatch 313
+  orc_arr: exec-failure 232, mismatch 3768
+  orc_rw_arr: exec-failure 12, mismatch 309
+  orc_inpl: exec-failure 232, mismatch 3768
+  orc_rw_inpl: exec-failure 12, mismatch 309
+orc executed: programs 12264, vectors 235785 (boundary 85848, all equal 57134, random 92803)
+orc executed programs with: div 3716, shlBy 3286, shrBy 3336, sub 3250, rotl 12264, select 6748, loop1 4453, shl 4640, shr 4597
+orc executed programs with the construct effective: div 3121, shlBy 2499, shrBy 2530, sub 2910, rotl 12237, select 5777, loop1 3630
+orc executed programs with a boundary literal in the construct: div 2010, shlBy 1564, shrBy 1614, sub 774, rotl 10482, select 3811, loop1 1776
+orc generated programs (orc_prog, orc_arr) by target: div 1143, shlBy 1143, shrBy 1143, sub 1143, rotl 1143, select 1143, loop1 1142

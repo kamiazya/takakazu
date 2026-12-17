@@ -1,0 +1,46 @@
+# 5490 non-passing outcomes (r06-no-semicolon+noguard.s1.outcomes, 374459 bytes, not kept); counts by kind, outcome and detail
+arr	compile-failure	6	error: expected `;`, found `s`
+arr	compile-failure	4	error: expected `;`, found `t`
+arr	compile-failure	8	error: expected `;`, found `x`
+arr	compile-failure	4	error: expected `;`, found `y`
+arr	compile-failure	4	error: expected `;`, found keyword `for`
+hp	compile-failure	2714	error: expected `;`, found keyword `for`
+inpl	compile-failure	1	error: expected `;`, found `s`
+inpl	compile-failure	2	error: expected `;`, found `t`
+inpl	compile-failure	1	error: expected `;`, found `x`
+prog	compile-failure	7	error: expected `;`, found `s`
+prog	compile-failure	10	error: expected `;`, found `t`
+prog	compile-failure	9	error: expected `;`, found `x`
+prog	compile-failure	8	error: expected `;`, found `y`
+prog	compile-failure	2	error: expected `;`, found keyword `for`
+prog	compile-failure	1	error: expected `;`, found keyword `let`
+rw_arr	compile-failure	4	error: expected `;`, found `s`
+rw_arr	compile-failure	1	error: expected `;`, found `t`
+rw_arr	compile-failure	6	error: expected `;`, found `x`
+rw_arr	compile-failure	2	error: expected `;`, found `y`
+rw_arr	compile-failure	3	error: expected `;`, found keyword `for`
+rw_hp	compile-failure	2676	error: expected `;`, found keyword `for`
+rw_inpl	compile-failure	1	error: expected `;`, found `s`
+rw_inpl	compile-failure	1	error: expected `;`, found `x`
+rw_prog	compile-failure	3	error: expected `;`, found `s`
+rw_prog	compile-failure	3	error: expected `;`, found `t`
+rw_prog	compile-failure	4	error: expected `;`, found `x`
+rw_prog	compile-failure	3	error: expected `;`, found `y`
+rw_prog	compile-failure	2	error: expected `;`, found keyword `for`
+# first three lines of each outcome and detail
+arr_114	compile-failure	0	error: expected `;`, found `x`
+arr_2315	compile-failure	0	error: expected `;`, found `x`
+arr_319	compile-failure	0	error: expected `;`, found `x`
+arr_1866	compile-failure	0	error: expected `;`, found `y`
+arr_2398	compile-failure	0	error: expected `;`, found `y`
+arr_3833	compile-failure	0	error: expected `;`, found `y`
+arr_3560	compile-failure	0	error: expected `;`, found `s`
+arr_5194	compile-failure	0	error: expected `;`, found `s`
+arr_5249	compile-failure	0	error: expected `;`, found `s`
+arr_3743	compile-failure	0	error: expected `;`, found keyword `for`
+arr_4129	compile-failure	0	error: expected `;`, found keyword `for`
+arr_6623	compile-failure	0	error: expected `;`, found keyword `for`
+arr_4229	compile-failure	0	error: expected `;`, found `t`
+arr_5061	compile-failure	0	error: expected `;`, found `t`
+arr_5204	compile-failure	0	error: expected `;`, found `t`
+prog_4651	compile-failure	0	error: expected `;`, found keyword `let`

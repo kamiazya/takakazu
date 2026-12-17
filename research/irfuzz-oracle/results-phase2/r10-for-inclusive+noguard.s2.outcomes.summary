@@ -1,0 +1,11 @@
+# 5195 non-passing outcomes (r10-for-inclusive+noguard.s2.outcomes, 415190 bytes, not kept); counts by kind, outcome and detail
+arr	mismatch	1	mismatch
+hp	mismatch	2607	mismatch
+prog	mismatch	2	mismatch
+rw_arr	mismatch	1	mismatch
+rw_hp	mismatch	2582	mismatch
+rw_prog	mismatch	2	mismatch
+# first three lines of each outcome and detail
+arr_2800	mismatch	14	12 of 14 vectors; args [1] expected [536870913, 536870913] got [524289, 524289]
+hp_0	mismatch	22	22 of 22 vectors; args [0, 1] expected [254] got [1]
+hp_1001	mismatch	21	21 of 21 vectors; args [0, 1] expected [1, 0] got [30, 0]

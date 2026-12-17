@@ -9,6 +9,9 @@
 # the oracle. Unlike check.sh, the oracle runs even when an existing step fails (when the
 # generator ran), so that both verdicts are recorded. RESULT_FILE gets one line of key=value
 # fields; RESULT_FILE.log the output; RESULT_FILE.outcomes the oracle's non-passing outcomes.
+# Phase 2: when the generator writes the orc_* population (out/orc), `compile.py check-rust` on
+# it (field orclint, not one of the existing steps), its outcomes in the fields orc_*, and its
+# non-passing outcomes in RESULT_FILE.orc-outcomes.
 set -uo pipefail
 bin=$1 compile=$2 seed=$3 result=$4 rounds=8000 min=10
 work=$(mktemp -d "${TMPDIR:-/tmp}/oracle-eval.XXXXXX")
@@ -35,6 +38,11 @@ if ! python3 -I "$compile" check "$work/fuzz" >> "$log" 2>&1; then
   [ "$fuzz" = survived ] && fuzz=killed step=compile
 fi
 check_seconds=$(( $(date +%s) - check_start ))
+orclint=not-run
+if [ -d "$work/fuzz/orc" ]; then
+  orclint=passed
+  python3 -I "$compile" check-rust "$work/fuzz/orc" >> "$log" 2>&1 || orclint=failed
+fi
 while IFS='|' read -r prefix expected; do
   counts=$(sed -n "s/^$prefix: //p" "$work/accepted.txt" | grep -o ' [0-9][0-9]*' | tr -d ' ')
   if [ "$(echo "$counts" | grep -c .)" -ne "$expected" ]; then
@@ -59,4 +67,9 @@ run_seconds=$(( $(date +%s) - run_start ))
 grep -v -P '\t(passed|checker-refusal|skipped)\t' "$work/fuzz/oracle/outcomes.tsv" > "$result.outcomes" || true
 summary=$(sed -n 's/^oracle outcomes: //p' "$log" | tr -d ',' |
   awk '{for (i = 1; i < NF; i += 2) printf "%s%s=%s", (i > 1 ? " " : ""), $i, $(i + 1)}')
+if [ -f "$work/fuzz/orc/outcomes.tsv" ]; then
+  grep -v -P '\tpassed\t' "$work/fuzz/orc/outcomes.tsv" > "$result.orc-outcomes" || true
+  summary="$summary orclint=$orclint $(sed -n 's/^orc outcomes: //p' "$log" | tr -d ',' |
+    awk '{for (i = 1; i < NF; i += 2) printf "%sorc_%s=%s", (i > 1 ? " " : ""), $i, $(i + 1)}')"
+fi
 echo "fuzz=$fuzz step=$step oracle=$oracle $summary seed=$seed generate=$gen_seconds check=$check_seconds run=$run_seconds seconds=$(( $(date +%s) - start ))" > "$result"

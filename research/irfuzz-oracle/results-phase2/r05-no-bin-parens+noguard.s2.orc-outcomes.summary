@@ -1,0 +1,29 @@
+# 4921 non-passing outcomes (r05-no-bin-parens+noguard.s2.orc-outcomes, 426822 bytes, not kept); counts by kind, outcome and detail
+orc_arr	exec-failure	462	panic: attempt to shift left with overflow
+orc_arr	exec-failure	445	panic: attempt to shift right with overflow
+orc_arr	mismatch	601	mismatch
+orc_inpl	exec-failure	462	panic: attempt to shift left with overflow
+orc_inpl	exec-failure	445	panic: attempt to shift right with overflow
+orc_inpl	mismatch	601	mismatch
+orc_prog	exec-failure	422	panic: attempt to shift left with overflow
+orc_prog	exec-failure	474	panic: attempt to shift right with overflow
+orc_prog	mismatch	631	mismatch
+orc_rw_arr	exec-failure	27	panic: attempt to shift left with overflow
+orc_rw_arr	exec-failure	28	panic: attempt to shift right with overflow
+orc_rw_arr	mismatch	65	mismatch
+orc_rw_inpl	exec-failure	27	panic: attempt to shift left with overflow
+orc_rw_inpl	exec-failure	28	panic: attempt to shift right with overflow
+orc_rw_inpl	mismatch	65	mismatch
+orc_rw_prog	exec-failure	21	panic: attempt to shift left with overflow
+orc_rw_prog	exec-failure	30	panic: attempt to shift right with overflow
+orc_rw_prog	mismatch	87	mismatch
+# first three lines of each outcome and detail
+orc_arr_1	mismatch	14	14 of 14 vectors; args [0] expected [2476991651] got [2288492927]
+orc_arr_1001	mismatch	22	9 of 22 vectors; args [31, 32, 2147483647] expected [3489692697, 538849311, 4232052896] got [3489692698, 2686332959, 4232061088]
+orc_arr_1017	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [2147487760, 132120578, 8257537] got [2147487759, 132120576, 8126465]
+orc_arr_1013	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1027	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1045	exec-failure	0	panic: attempt to shift right with overflow
+orc_arr_1023	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1035	exec-failure	0	panic: attempt to shift left with overflow
+orc_arr_1093	exec-failure	0	panic: attempt to shift left with overflow

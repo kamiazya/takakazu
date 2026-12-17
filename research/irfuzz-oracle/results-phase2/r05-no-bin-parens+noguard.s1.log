@@ -1,0 +1,153 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+orc_* (oracle): generated 12000, accepted 12000 (program 4000/4000, array 4000/4000, in place 4000/4000); rewritten: program 321, array 321, in place 321
+accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_1866: error: this arithmetic operation will overflow
+  rustc rejected arr_3833: error: this arithmetic operation will overflow
+  rustc rejected arr_5828: error: this arithmetic operation will overflow
+  rustc rejected f32_6213: error: this arithmetic operation will overflow
+  rustc rejected idx_1514: error: this arithmetic operation will overflow
+  rustc rejected idx_4131: error: this arithmetic operation will overflow
+  rustc rejected idx_5364: error: this arithmetic operation will overflow
+  rustc rejected prog_1229: error: this arithmetic operation will overflow
+  rustc rejected prog_1366: error: this arithmetic operation will overflow
+  rustc rejected prog_2770: error: this arithmetic operation will overflow
+  rustc rejected prog_3627: error: this arithmetic operation will overflow
+  rustc rejected prog_4947: error: this arithmetic operation will overflow
+  rustc rejected ridx_2565: error: this arithmetic operation will overflow
+  rustc rejected ridx_4320: error: this arithmetic operation will overflow
+  rustc rejected ridx_586: error: this arithmetic operation will overflow
+  rustc rejected ridx_7529: error: this arithmetic operation will overflow
+  rustc rejected rw_arr_5828: error: this arithmetic operation will overflow
+  rustc rejected rw_idx_4131: error: this arithmetic operation will overflow
+  rustc rejected rw_prog_3627: error: this arithmetic operation will overflow
+rust: 20596 programs in 412 batches, 19 rejections, 5397 allowed (unread parameter or loop counter)
+wgsl: 20596 programs in 412 batches, 0 rejections
+rust (no WGSL): 12963 programs in 260 batches, 0 rejections, 1981 allowed (unread parameter or loop counter)
+  mismatch: arr_1312: 21 of 22 vectors; args [0, 1, 31] expected [0, 71303168, 8388639] got [1638704140, 71303168, 8388639]
+  exec-failure: arr_1393: panic: attempt to shift right with overflow
+  mismatch: arr_1414: 9 of 12 vectors; args [1] expected [1048577] got [1]
+  exec-failure: arr_1471: panic: attempt to shift left with overflow
+  mismatch: arr_1575: 13 of 13 vectors; args [0] expected [0, 0] got [4294967295, 0]
+  exec-failure: arr_1866: panic: attempt to shift right with overflow
+  mismatch: arr_1898: 17 of 22 vectors; args [0, 1] expected [1, 1] got [0, 0]
+  exec-failure: arr_2719: panic: attempt to shift left with overflow
+  mismatch: arr_3511: 13 of 22 vectors; args [32, 2147483647] expected [2147480804, 2147480804] got [2147479558, 2147479558]
+  exec-failure: arr_3833: panic: attempt to shift left with overflow
+  exec-failure: arr_4097: panic: attempt to shift left with overflow
+  mismatch: arr_4129: 16 of 22 vectors; args [1, 31, 32] expected [4294967108, 0] got [4294967132, 0]
+  mismatch: arr_4155: 11 of 22 vectors; args [31, 32, 2147483647] expected [0, 0] got [31, 0]
+  exec-failure: arr_4402: panic: attempt to shift left with overflow
+  mismatch: arr_451: 15 of 22 vectors; args [1, 31] expected [260048896, 131779393, 131779393] got [260048896, 1976691352, 1976691352]
+  exec-failure: arr_4817: panic: attempt to shift right with overflow
+  exec-failure: arr_4905: panic: attempt to shift left with overflow
+  mismatch: arr_5194: 12 of 13 vectors; args [1] expected [11, 20, 11] got [10, 22, 10]
+  mismatch: arr_5249: 13 of 13 vectors; args [0] expected [0] got [4294967295]
+  exec-failure: arr_5274: panic: attempt to shift left with overflow
+  mismatch: arr_573: 22 of 22 vectors; args [0, 1, 31] expected [30, 30] got [25, 25]
+  exec-failure: arr_5828: panic: attempt to shift left with overflow
+  mismatch: arr_6127: 20 of 22 vectors; args [0, 1, 31] expected [1054, 0, 1054] got [1054, 33554432, 1054]
+  mismatch: arr_6200: 15 of 15 vectors; args [0] expected [0, 0, 0] got [0, 1, 0]
+  exec-failure: arr_6228: panic: attempt to shift right with overflow
+  exec-failure: arr_635: panic: attempt to shift right with overflow
+  exec-failure: arr_6457: panic: attempt to shift right with overflow
+  mismatch: arr_659: 18 of 22 vectors; args [1, 31, 32] expected [4294967230, 193] got [4294967262, 193]
+  exec-failure: arr_6772: panic: attempt to shift right with overflow
+  mismatch: arr_6783: 13 of 22 vectors; args [0, 1] expected [2702580193, 0, 0] got [2702580193, 4294967294, 0]
+  mismatch: arr_7049: 16 of 22 vectors; args [1, 31] expected [3025926289, 4294967295] got [3025926273, 4294967295]
+  mismatch: arr_7238: 8 of 22 vectors; args [2147483647, 2147483648] expected [2147483647, 2147483647, 2147483647] got [4294967295, 4294967295, 4294967295]
+  mismatch: arr_7484: 20 of 22 vectors; args [0, 1, 31] expected [0, 94] got [2147483649, 94]
+  exec-failure: arr_7791: panic: attempt to shift right with overflow
+  mismatch: arr_7935: 13 of 22 vectors; args [32, 2147483647, 2147483648] expected [2863311509, 2863311509, 2863311509] got [2863311530, 2863311530, 2863311530]
+  mismatch: arr_7969: 10 of 22 vectors; args [31, 32, 2147483647] expected [2148532255] got [2148532224]
+  mismatch: arr_7970: 14 of 22 vectors; args [31, 32] expected [2228287] got [3276863]
+  mismatch: arr_802: 9 of 15 vectors; args [1] expected [1, 1] got [0, 0]
+  exec-failure: arr_83: panic: attempt to shift left with overflow
+  mismatch: arr_929: 12 of 22 vectors; args [4294967295, 0, 1] expected [3093107438] got [3093115630]
+  ... 87 more (oracle/outcomes.tsv)
+oracle (phase-1 population, reported, not a condition): 74 executed programs with div, below 200
+oracle (phase-1 population, reported, not a condition): 35 executed programs with shlBy, below 200
+oracle (phase-1 population, reported, not a condition): 46 executed programs with shrBy, below 200
+oracle (phase-1 population, reported, not a condition): 73 executed programs with sub, below 200
+oracle (phase-1 population, reported, not a condition): 110 executed programs with rotl, below 200
+  exec-failure: orc_arr_1: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1003: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1009: panic: attempt to shift left with overflow
+  mismatch: orc_arr_101: 9 of 22 vectors; args [32, 2147483647, 2147483648] expected [481276868, 4115800256, 3588435770] got [481276884, 4115800280, 4125306682]
+  mismatch: orc_arr_1015: 12 of 13 vectors; args [1] expected [2] got [3]
+  exec-failure: orc_arr_1017: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1023: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_103: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1031: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1037: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1039: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1045: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1055: panic: attempt to shift right with overflow
+  mismatch: orc_arr_1059: 14 of 14 vectors; args [0] expected [2147483649] got [2147484656]
+  exec-failure: orc_arr_107: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1073: panic: attempt to shift right with overflow
+  mismatch: orc_arr_1085: 12 of 12 vectors; args [0] expected [1] got [4294967264]
+  mismatch: orc_arr_1087: 20 of 22 vectors; args [0, 1, 31] expected [4192384, 3246194758, 1644183045] got [4190336, 3246194757, 1610628613]
+  exec-failure: orc_arr_1093: panic: attempt to shift left with overflow
+  mismatch: orc_arr_1095: 14 of 14 vectors; args [0] expected [3562071238] got [4294967295]
+  exec-failure: orc_arr_1099: panic: attempt to shift left with overflow
+  mismatch: orc_arr_1101: 14 of 15 vectors; args [1] expected [4237770155] got [2147483656]
+  exec-failure: orc_arr_1107: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1121: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1125: panic: attempt to shift right with overflow
+  mismatch: orc_arr_1127: 3 of 15 vectors; args [2147483648] expected [1844811396] got [3069889377]
+  exec-failure: orc_arr_113: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1131: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1143: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_1149: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1151: panic: attempt to shift left with overflow
+  exec-failure: orc_arr_1163: panic: attempt to shift left with overflow
+  mismatch: orc_arr_1169: 12 of 13 vectors; args [1] expected [8193] got [8192]
+  exec-failure: orc_arr_1171: panic: attempt to shift right with overflow
+  mismatch: orc_arr_1175: 18 of 22 vectors; args [1, 31] expected [2684354590, 331350017] got [2751463454, 339738625]
+  mismatch: orc_arr_1177: 7 of 13 vectors; args [31] expected [3590766393] got [3582639929]
+  exec-failure: orc_arr_1189: panic: attempt to shift right with overflow
+  mismatch: orc_arr_119: 18 of 22 vectors; args [31, 32] expected [394264576, 39] got [394264606, 99]
+  exec-failure: orc_arr_1191: panic: attempt to shift right with overflow
+  exec-failure: orc_arr_121: panic: attempt to shift right with overflow
+  ... 5072 more (orc/outcomes.tsv)
+oracle: 127 programs failed or are missing
+oracle: 5112 orc_* programs failed, were refused by the checks or are missing
+oracle outcomes: passed 15858, mismatch 80, exec-failure 47, compile-failure 0, evaluator-refusal 0, checker-refusal 23650, skipped 4611, missing 0
+  prog: checker-refusal 7829, exec-failure 17, mismatch 22, passed 132
+  rw_prog: exec-failure 3, mismatch 5, passed 35
+  arr: checker-refusal 7866, exec-failure 17, mismatch 24, passed 93
+  rw_arr: exec-failure 10, mismatch 15, passed 49
+  inpl: checker-refusal 7955, mismatch 8, passed 37
+  rw_inpl: mismatch 6, passed 14
+  hp: passed 8000
+  rw_hp: passed 7498
+oracle executed: programs 15938, vectors 348259 (boundary 111566, all equal 110313, random 126380)
+oracle executed programs with: div 74, shlBy 35, shrBy 46, sub 73, rotl 110, select 275, loop1 3556, shl 129, shr 135
+orc outcomes: passed 7851, mismatch 2238, exec-failure 2874, compile-failure 0, evaluator-refusal 0, checker-refusal 0, missing 0
+  orc_prog: exec-failure 893, mismatch 679, passed 2428
+  orc_rw_prog: exec-failure 61, mismatch 95, passed 165
+  orc_arr: exec-failure 900, mismatch 642, passed 2458
+  orc_rw_arr: exec-failure 60, mismatch 90, passed 171
+  orc_inpl: exec-failure 900, mismatch 642, passed 2458
+  orc_rw_inpl: exec-failure 60, mismatch 90, passed 171
+orc executed: programs 10089, vectors 193922 (boundary 70623, all equal 46998, random 76301)
+orc executed programs with: div 3286, shlBy 1856, shrBy 1925, sub 2974, rotl 10089, select 5775, loop1 3947, shl 3167, shr 3162
+orc executed programs with the construct effective: div 2769, shlBy 1308, shrBy 1378, sub 2659, rotl 10065, select 4953, loop1 3182
+orc executed programs with a boundary literal in the construct: div 1774, shlBy 869, shrBy 929, sub 674, rotl 8644, select 3335, loop1 1565
+orc generated programs (orc_prog, orc_arr) by target: div 1143, shlBy 1143, shrBy 1143, sub 1143, rotl 1143, select 1143, loop1 1142

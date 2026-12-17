@@ -52,6 +52,13 @@
 # programs with each of /, << and >> by an expression, -, rotl, select and a loop of count at
 # least 1), and `compile.py controls`, the negative controls of the oracle (a flipped expected
 # word, a panic, a deleted call, an infinite loop: each exactly one failure).
+# The generator also writes, from a stream of its own, one `orc_*` program per round to
+# out/fuzz/orc (valid by construction, Rust only; see orcRound in Main.lean), which must pass
+# rustc -D warnings (`compile.py check-rust`) and which `compile.py run` runs as a population of
+# its own: the minimum counts above apply to it alone, with, per construct, also 200 executed
+# programs in which the construct's counterpart mutant changes a word of eval and 100 with a
+# boundary word in its operand, and every orc_* program must be accepted by the checks. The
+# other programs are reported with the same minimum counts, which do not fail the run.
 #
 # Usage: bash tests/ir-fuzz/check.sh [--exhaustive | --oracle]
 set -euo pipefail
@@ -208,6 +215,8 @@ for c in $poly; do
 done
 
 if [ "$ORACLE" -eq 1 ]; then
+  step "oracle: every orc_* program through rustc -D warnings"
+  python3 compile.py check-rust out/fuzz/orc
   # The controls run even when the run fails, so that a failing run is reported in full.
   step "oracle: every u32 program in scope run on its vectors, with the words of the IR's eval"
   run_status=0

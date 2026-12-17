@@ -1,0 +1,11 @@
+# 5349 non-passing outcomes (r10-for-inclusive+noguard.s3.outcomes, 427574 bytes, not kept); counts by kind, outcome and detail
+arr	mismatch	1	mismatch
+hp	mismatch	2687	mismatch
+inpl	mismatch	1	mismatch
+rw_arr	mismatch	1	mismatch
+rw_hp	mismatch	2658	mismatch
+rw_inpl	mismatch	1	mismatch
+# first three lines of each outcome and detail
+arr_2350	mismatch	14	6 of 14 vectors; args [0] expected [2] got [3]
+hp_1001	mismatch	21	21 of 21 vectors; args [0, 1] expected [1] got [6]
+hp_1002	mismatch	22	18 of 22 vectors; args [1, 31] expected [63] got [31]
