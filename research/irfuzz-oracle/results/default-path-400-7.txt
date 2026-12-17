@@ -1,0 +1,8 @@
+$ mkdir a b; fuzz a 400 7 > a.out; fuzz --oracle b 400 7 > b.out
+exit 0
+exit 0
+$ cmp a.out b.out
+stdout identical
+$ diff -rq -x oracle a b
+no difference
+files in a: 2070

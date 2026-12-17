@@ -27,6 +27,20 @@ The generator (`Main.lean`) is deterministic. It mostly reads names in scope and
 
 `compile.py` concatenates the programs into batches of 50, runs `rustc --edition=2021 --crate-type lib -Dwarnings` (a full build, as `scripts/check-generated.sh` does) and `naga --input-kind wgsl` on each batch, and maps every error back to its program. A WGSL batch that naga rejects is validated again program by program.
 
+## Oracle (`--oracle`)
+
+```sh
+bash tests/ir-fuzz/check.sh --oracle      # 8000 rounds from seed 1, every step above, then the oracle
+```
+
+The steps above never run the printed code, so a printer that prints the wrong operator still passes them. With `--oracle` (run by hand; no workflow runs it), the generator (`fuzz --oracle`) writes the same programs as without it and, for every `u32` program in scope (`prog_*`, `arr_*`, `inpl_*`, `hp_*` and their rewrites `rw_*`), the words that `Ir.Program.eval` or `Ir.ArrayProgram.eval` of the program as generated, before any rewrite and any printing, returns on a list of argument tuples (`out/fuzz/oracle/NAME.vec`, in decimal by `Nat` printing, the arguments in the order of the IR's parameter list; a rewrite gets the vectors of the program it rewrites). The tuples are the rotations of `0, 1, 31, 32, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF` (every position takes every word, and the positions differ), each of those words in every position, and eight tuples from a stream of their own, seeded from the generator's state as that of `genPoly` is, so that the programs are those of the same seed. `out/fuzz/oracle/manifest.tsv` lists every program in scope with its status and the constructs it runs (outside loops of count `0`).
+
+`compile.py run` compiles the programs in batches of 50 with a generated `main` that calls each one on its vectors and compares the words (rustc with `--cap-lints warn`, since lints are the business of `compile.py check`, and `-C overflow-checks=on`), and runs each batch with a timeout of 10 seconds. Each program's calls run under `catch_unwind`; a timeout or a crash fails the program that was running, and the batch runs again from the next one. A batch that rustc rejects is checked program by program, and the programs that pass are built again. Every program gets one outcome (`out/fuzz/oracle/outcomes.tsv`): passed, mismatch, exec-failure (panic, timeout or crash), compile-failure, evaluator-refusal (`eval` returns nothing on an accepted program), checker-refusal, or skipped (`f32` and indexed programs, out of scope); a program in scope without an outcome is missing, and every round must list its four programs in scope. The run fails on any mismatch, execution failure, compile failure, evaluator refusal or missing program, and below 6000 executed programs, 60000 executed vectors, or 200 executed programs with each of `/`, `<<` and `>>` by an expression, `-`, `rotl`, `select` and a loop of count at least 1.
+
+`compile.py controls` then takes 50 programs that the run passed and changes the 25th: a flipped expected word must give exactly one mismatch, a `panic!` exactly one execution failure, a deleted call exactly one missing outcome, and an infinite loop exactly one timeout, the other 49 passing each time.
+
+The expected words come from the IR's `eval`, independent of the printer, the lowering and rustc, but not of the IR's semantics. It is a test on finitely many programs and tuples from one seed.
+
 ## Allowances
 
 rustc's `unused_variables` lint on a parameter that nothing reads (on the `pub fn` line, or, for an in-place program and its rewrite, on the `let` that reads the parameter from the state) or on a loop counter that nothing reads (on the `for` line) is counted and not a failure: the checks do not reject unread parameters and loop counters (see `Ir.Program.checked` and `Ir.ArrayProgram.inPlaceChecked`). Every other rustc error and every naga error fails the check.

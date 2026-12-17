@@ -35,6 +35,8 @@ Each round also writes, from a stream of its own, a program with a polynomial in
 (`genPoly`), and, where the rewrite keeps Horner's form, its rewrite, and counts how many were
 accepted, how many were rewritten in Horner's form, and in how many Horner's form applies but
 is not kept.
+`fuzz --oracle OUT_DIR COUNT SEED` writes the same programs and, for the `u32` programs, the
+vectors of the oracle (see below) to `OUT_DIR/oracle`.
 `fuzz --teeth OUT_DIR` writes programs that the checks reject, printed without the check, which
 rustc and naga must reject.
 -/
@@ -390,6 +392,90 @@ def hornerArgs : List (List (BitVec 32)) :=
 def emit (dir name ext text : String) : IO Unit :=
   IO.FS.writeFile s!"{dir}/{name}.{ext}" (text ++ "\n")
 
+/-! ## The oracle (`fuzz --oracle`)
+
+For every `u32` program in scope (`prog_*`, `arr_*`, `inpl_*`, `hp_*` and their rewrites), the
+words that `Ir.Program.eval` or `Ir.ArrayProgram.eval` of the program *as generated* (before any
+rewrite and any printing) returns on a list of argument tuples, written in decimal by `Nat`
+printing (not by `litTemplate` or `Expr.print`) to `oracle/NAME.vec`, the arguments in the order
+of the IR's parameter list. A rewrite gets the vectors of the program it rewrites.
+`oracle/manifest.tsv` lists every program in scope with its status (`run`, `checker-refusal`,
+`evaluator-refusal`) and the constructs it executes, for `compile.py run`. -/
+
+/-- Words at the edges of `u32`. -/
+def boundary : List Nat := [0, 1, 31, 32, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
+
+/-- A random word: often one of `lits`, else 32 random bits. -/
+def genWord : G Nat := do
+  if ← chance 30 then pick lits else return (← next) * 2 + (← next) % 2
+
+/-- The random tuples of one round (`n` tuples of three words for each of four programs). -/
+def genTuples (n : Nat) : G (List (List (List Nat))) :=
+  (List.range 4).mapM fun _ => (List.range n).mapM fun _ => (List.range 3).mapM fun _ => genWord
+
+/-- The argument tuples of a program with `n` parameters, each tagged: `b`, the boundary tuples
+(the rotations of `boundary`, so that every position takes every boundary word, `0` included,
+and the positions differ); `e`, a boundary word in every position (kept, but not counted as
+boundary tuples); `r`, the random tuples. A tuple already listed is left out. -/
+def oracleArgs (n : Nat) (random : List (List Nat)) : List (String × List Nat) :=
+  let rot := (List.range boundary.length).map fun r =>
+    ("b", (List.range n).map fun j => boundary[(r + j) % boundary.length]!)
+  let eq := boundary.map fun v => ("e", List.replicate n v)
+  let rnd := random.map fun t => ("r", t.take n)
+  (rot ++ eq ++ rnd).foldl (fun acc (t, a) => if acc.any (·.2 == a) then acc else acc ++ [(t, a)]) []
+
+/-- The text of a vectors file: a header `SHAPE PARAMS RESULTS`, then one line per tuple,
+`TAG ARGS : WORDS`, or `none` if `eval` returns nothing on a tuple (an evaluator refusal). -/
+def vectorsText (shape : String) (n m : Nat) (args : List (String × List Nat))
+    (f : List (BitVec 32) → Option (List (BitVec 32))) : Option String := do
+  let lines ← args.mapM fun (t, a) => do
+    let r ← f (a.map (BitVec.ofNat 32))
+    pure s!"{t} {" ".intercalate (a.map toString)} : {" ".intercalate (r.map (toString ·.toNat))}"
+  pure (s!"{shape} {n} {m}\n" ++ "\n".intercalate lines ++ "\n")
+
+/-- The expressions that run: those of the statements, except in loops of count `0`. -/
+partial def liveExprs : List Stmt → List Expr
+  | [] => []
+  | .decl _ e :: ss | .assign _ e :: ss => e :: liveExprs ss
+  | .loop _ n body :: ss => (if n ≥ 1 then liveExprs body else []) ++ liveExprs ss
+
+/-- The constructs that a program runs (`liveExprs`), for the minimum counts of the oracle. -/
+def constructs (body : List Stmt) (results : List Expr) : List String :=
+  let subs := (results ++ liveExprs body).flatMap Expr.subterms
+  let has (f : Expr → Bool) := subs.any f
+  let tags : List (String × Bool) := [
+    ("div", has fun | .div .. => true | _ => false),
+    ("shl", has fun | .shl .. | .shlBy .. => true | _ => false),
+    ("shlBy", has fun | .shlBy .. => true | _ => false),
+    ("shr", has fun | .shr .. | .shrBy .. => true | _ => false),
+    ("shrBy", has fun | .shrBy .. => true | _ => false),
+    ("sub", has fun | .sub .. => true | _ => false),
+    ("rotl", has fun | .rotl .. => true | _ => false),
+    ("select", has fun | .select .. => true | _ => false),
+    ("loop1", body.any fun | .loop _ n _ => n ≥ 1 | _ => false)]
+  tags.filterMap fun (t, b) => if b then some t else none
+
+/-- Record a program in scope of the oracle: its vectors, or an evaluator refusal (`none`). -/
+def oracleRecord (h : IO.FS.Handle) (out name : String) (cons : List String) :
+    Option String → IO Unit
+  | some v => do
+    IO.FS.writeFile s!"{out}/oracle/{name}.vec" v
+    h.putStrLn s!"{name}\trun\t{",".intercalate cons}"
+  | none => h.putStrLn s!"{name}\tevaluator-refusal\t{",".intercalate cons}"
+
+/-- Record a program that the check refuses. -/
+def oracleRefused (oracle : Option IO.FS.Handle) (name : String) : IO Unit := do
+  if let some h := oracle then h.putStrLn s!"{name}\tchecker-refusal\t"
+
+/-- The vectors of an `Ir.Program`. -/
+def programVectors (p : Program) (random : List (List Nat)) : Option String :=
+  vectorsText "scalar" p.params.length 1 (oracleArgs p.params.length random)
+    fun a => (p.eval a).map ([·])
+
+/-- The vectors of an `Ir.ArrayProgram`, as an array (`array`) or in place (`inplace`). -/
+def arrayVectors (shape : String) (q : ArrayProgram) (random : List (List Nat)) : Option String :=
+  vectorsText shape q.params.length q.results.length (oracleArgs q.params.length random) q.eval
+
 /-- One round: one program of each kind; write those that the checks accept, and count them.
 For an accepted `Ir.Program` or `Ir.ArrayProgram` that the rewrites of `Evidentc.Ir.Rewrite`
 change, also write the lowering of the rewritten program (`rw_prog_*`, `rw_arr_*`), and count
@@ -406,8 +492,12 @@ and, separately, that `F32Program.rewriteDivRecip` of `Evidentc.Ir.F32DivRecip` 
 a literal as a multiplication by its rounded reciprocal, which changes the rounding, then the
 same exact rewrites) changes (`rr_f32_*`, which must be checked). The programs in which a
 division was replaced are counted too, and for `rewriteDivRecip` those in which a replaced
-reciprocal is not exact. -/
-def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := do
+reciprocal is not exact.
+With `oracle` (`fuzz --oracle`), the `u32` programs in scope are also recorded for the oracle
+(`oracleRecord`, `oracleRefused`); the tuples come from a stream of their own, seeded from the
+state as `genPoly`'s is, so the programs are those of the same seed without the oracle. -/
+def round (out : String) (k : Nat) (counts : Array Nat) (oracle : Option IO.FS.Handle := none) :
+    G (IO (Array Nat)) := do
   let p ← genProgram
   let q ← genArray
   let f ← genF32
@@ -417,6 +507,9 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
   -- The polynomial programs come from a stream of their own, seeded from the state, so that
   -- the programs of the other kinds are those of the same seed without them.
   let hp := genPoly.run' ((← get) ^^^ 0x5DEECE66D)
+  let s ← get
+  let rnd := if oracle.isSome then (genTuples 8).run' (s ^^^ 0x2545F4914F6CDD1D) else []
+  let (rp0, rq, rh) := (rnd.getD 0 [], rnd.getD 1 [], rnd.getD 2 [])
   return do
     let mut counts := counts
     if p.checked then
@@ -424,27 +517,39 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
       counts := countOps counts (p.result :: stmtExprs p.body)
       emit out s!"prog_{k}" "rs" (p.toRust s!"prog_{k}").print
       emit out s!"prog_{k}" "wgsl" (p.toWgsl s!"prog_{k}").print
+      let pv := if oracle.isSome then programVectors p rp0 else none
+      if let some h := oracle then oracleRecord h out s!"prog_{k}" (constructs p.body [p.result]) pv
       let r := p.rewrite.1
       if r != p then
         unless r.checked do throw (IO.userError s!"the rewrite of prog_{k} is not checked")
         counts := counts.modify 6 (· + 1)
         emit out s!"rw_prog_{k}" "rs" (r.toRust s!"rw_prog_{k}").print
         emit out s!"rw_prog_{k}" "wgsl" (r.toWgsl s!"rw_prog_{k}").print
+        if let some h := oracle then
+          oracleRecord h out s!"rw_prog_{k}" (constructs r.body [r.result]) pv
+    else oracleRefused oracle s!"prog_{k}"
     if q.checked then
       counts := counts.modify 1 (· + 1)
       counts := countOps counts (q.results ++ stmtExprs q.body)
       emit out s!"arr_{k}" "rs" (q.toRust s!"arr_{k}").print
       emit out s!"arr_{k}" "wgsl" (q.toWgsl s!"arr_{k}").print
+      let qv := if oracle.isSome then arrayVectors "array" q rq else none
+      if let some h := oracle then oracleRecord h out s!"arr_{k}" (constructs q.body q.results) qv
       let r := q.rewrite.1
       if r != q then
         unless r.checked do throw (IO.userError s!"the rewrite of arr_{k} is not checked")
         counts := counts.modify 7 (· + 1)
         emit out s!"rw_arr_{k}" "rs" (r.toRust s!"rw_arr_{k}").print
         emit out s!"rw_arr_{k}" "wgsl" (r.toWgsl s!"rw_arr_{k}").print
+        if let some h := oracle then
+          oracleRecord h out s!"rw_arr_{k}" (constructs r.body r.results) qv
+    else oracleRefused oracle s!"arr_{k}"
     if q.inPlaceChecked "state" then
       counts := counts.modify 2 (· + 1)
       emit out s!"inpl_{k}" "rs" (q.toRustInPlace s!"inpl_{k}" "state").print
       emit out s!"inpl_{k}" "wgsl" (q.toWgslInPlace s!"inpl_{k}" "state").print
+      let iv := if oracle.isSome then arrayVectors "inplace" q rq else none
+      if let some h := oracle then oracleRecord h out s!"inpl_{k}" (constructs q.body q.results) iv
       let r := (q.rewriteInPlace "state").1
       if r != q then
         unless r.inPlaceChecked "state" do
@@ -452,6 +557,9 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
         counts := counts.modify 8 (· + 1)
         emit out s!"rw_inpl_{k}" "rs" (r.toRustInPlace s!"rw_inpl_{k}" "state").print
         emit out s!"rw_inpl_{k}" "wgsl" (r.toWgslInPlace s!"rw_inpl_{k}" "state").print
+        if let some h := oracle then
+          oracleRecord h out s!"rw_inpl_{k}" (constructs r.body r.results) iv
+    else oracleRefused oracle s!"inpl_{k}"
     if f.checked then
       counts := counts.modify 3 (· + 1)
       emit out s!"f32_{k}" "rs" (f.toRust s!"f32_{k}").print
@@ -496,6 +604,8 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
       counts := counts.modify 21 (· + 1)
       emit out s!"hp_{k}" "rs" (hp.toRust s!"hp_{k}").print
       emit out s!"hp_{k}" "wgsl" (hp.toWgsl s!"hp_{k}").print
+      let hv := if oracle.isSome then arrayVectors "array" hp rh else none
+      if let some h := oracle then oracleRecord h out s!"hp_{k}" (constructs hp.body hp.results) hv
       let (r, log) := hp.rewrite
       -- Horner's form applies, but the program shared without it is not more costly.
       if log.horner == 0 && hp.foldConstants.hornerCount != 0 then counts := counts.modify 23 (· + 1)
@@ -508,6 +618,9 @@ def round (out : String) (k : Nat) (counts : Array Nat) : G (IO (Array Nat)) := 
         counts := counts.modify 22 (· + 1)
         emit out s!"rw_hp_{k}" "rs" (r.toRust s!"rw_hp_{k}").print
         emit out s!"rw_hp_{k}" "wgsl" (r.toWgsl s!"rw_hp_{k}").print
+        if let some h := oracle then
+          oracleRecord h out s!"rw_hp_{k}" (constructs r.body r.results) hv
+    else oracleRefused oracle s!"hp_{k}"
     if fp.checked then
       counts := counts.modify 5 (· + 1)
       emit out s!"fidx_{k}" "rs" (fp.toRust s!"fidx_{k}").print
@@ -550,15 +663,20 @@ def teeth (out : String) : IO Unit := do
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["--teeth", out] => teeth out; return 0
-  | [out, count, seed] =>
+  | [out, count, seed] | ["--oracle", out, count, seed] =>
     let (some count, some seed) := (count.toNat?, seed.toNat?)
       | IO.eprintln "COUNT and SEED must be natural numbers"; return 2
+    let oracle ← if args.head? == some "--oracle" then do
+        IO.FS.createDirAll s!"{out}/oracle"
+        pure (some (← IO.FS.Handle.mk s!"{out}/oracle/manifest.tsv" .write))
+      else pure none
     let mut state := seed
     let mut counts : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for k in [0:count] do
-      let (act, s) := (round out k counts).run state
+      let (act, s) := (round out k counts oracle).run state
       counts ← act
       state := s
+    if let some h := oracle then h.flush
     IO.println s!"accepted: program {counts[0]!}, array {counts[1]!}, in place {counts[2]!}, \
       f32 {counts[3]!}, indexed {counts[4]!}, f32 indexed {counts[5]!}, \
       indexed runs {counts[11]!}"
@@ -571,4 +689,4 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"polynomials: accepted {counts[21]!}, in Horner's form {counts[22]!}, \
       Horner's form not kept {counts[23]!}"
     return 0
-  | _ => IO.eprintln "usage: fuzz OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2
+  | _ => IO.eprintln "usage: fuzz [--oracle] OUT_DIR COUNT SEED | fuzz --teeth OUT_DIR"; return 2

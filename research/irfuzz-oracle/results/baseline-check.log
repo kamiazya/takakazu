@@ -1,0 +1,44 @@
+0 rustc 1.97.0 (2d8144b78 2026-07-07)
+0 naga 30.0.2
+0 ==> lake build of the shared evidentc library alone (repository root, no mathlib)
+205 Build completed successfully (231 jobs).
+205 ==> self-test of scripts/lean-mem.py (the resident bound stops a process over it)
+206 lean-mem.py self-test passed (9 cases)
+206 ==> named rewrite of an Ir.Program: the theorems about mixHiRewritten checked under 3 GiB of resident memory
+220 ==> memory bound has teeth: deciding mixHiRewritten.checked by evaluation in the kernel exceeds it
+239 ==> lake build (the fuzz generator)
+241 Build completed successfully (97 jobs).
+241 ==> teeth: rustc and naga reject programs that the checks reject for scope
+242 rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+242 wgsl: 4 programs in 4 batches, 4 rejections
+242 ==> fuzz: 8000 rounds from seed 1, every accepted program through rustc and naga
+556 accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+556 rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+556 divided by a power of two: f32 62, f32 indexed 23
+556 divided by a rounded reciprocal: f32 178, rounding changed 29
+556 accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+556 polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+563 rust: 20596 programs in 412 batches, 0 rejections, 5397 allowed (unread parameter or loop counter)
+563 wgsl: 20596 programs in 412 batches, 0 rejections
+563 ==> fuzz: at least 10 accepted programs of every kind
+563 ==> fuzz: at least 10 rewritten programs of each of seven kinds, through rustc and naga above
+563 ==> fuzz: at least 10 f32 and f32 indexed programs with a division by a power of two replaced
+563 ==> fuzz: at least 10 f32 programs changed by rewriteDivRecip (any of its rewrites), and as many with a division replaced by a rounded reciprocal that changes the rounding
+563 ==> fuzz: at least 10 accepted programs and arrays with each of /, << and >> by an expression, and -
+563 ==> fuzz: at least 10 accepted polynomial programs, as many rewritten in Horner's form (through rustc and naga above), and as many in which Horner's form applies but is not kept
+563 ==> oracle: every u32 program in scope run on its vectors, with the words of the IR's eval
+594 oracle outcomes: passed 15985, mismatch 0, exec-failure 0, compile-failure 0, evaluator-refusal 0, checker-refusal 23650, skipped 4611, missing 0
+594 oracle executed: programs 15985, vectors 349122 (boundary 111895, all equal 110502, random 126725)
+594 oracle executed programs with: div 90, shlBy 62, shrBy 78, sub 82, rotl 124, select 318, loop1 3558, shl 164, shr 172
+594 oracle: 90 executed programs with div, below 200
+594 oracle: 62 executed programs with shlBy, below 200
+594 oracle: 78 executed programs with shrBy, below 200
+594 oracle: 82 executed programs with sub, below 200
+594 oracle: 124 executed programs with rotl, below 200
+594 ==> oracle: negative controls (a flipped word, a panic, a deleted call, an infinite loop)
+596 control flipped expected word: arr_2536 mismatch (1 of 22 vectors; args [0, 1, 31] expected [31, 30, 0] got [30, 30, 0]); the other 49: passed -> as expected
+596 control panic mid-batch: arr_2536 exec-failure (panic: negative control); the other 49: passed -> as expected
+597 control deleted call: arr_2536 missing (); the other 49: passed -> as expected
+607 control infinite loop: arr_2536 exec-failure (timeout (10 s)); the other 49: passed -> as expected
+607 FAIL: oracle: every u32 program in scope run on its vectors, with the words of the IR's eval (exit code 1)
+exit=1 total=607s

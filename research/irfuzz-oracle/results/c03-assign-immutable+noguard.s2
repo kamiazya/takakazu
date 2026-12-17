@@ -1,0 +1,1 @@
+fuzz=killed step=teeth-generator oracle=failed passed=16009 mismatch=0 exec-failure=0 compile-failure=0 evaluator-refusal=159 checker-refusal=23557 skipped=4402 missing=0 seed=2 generate=306 check=10 run=60 seconds=378

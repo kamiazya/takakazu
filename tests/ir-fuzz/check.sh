@@ -42,7 +42,18 @@
 # in which Horner's form applies but is not kept. The run is
 # deterministic: the same seed gives the same programs.
 #
-# Usage: bash tests/ir-fuzz/check.sh [--exhaustive]
+# With --oracle (8000 rounds, as without a flag; not run by any workflow), the generator also
+# writes, for every u32 program in scope (Ir.Program, Ir.ArrayProgram as an array and in place,
+# the polynomial programs, and their rewrites), the words that the IR's eval of the program as
+# generated returns on boundary and random argument tuples (from a stream of its own, so the
+# programs are those of the same seed), and two more steps run: `compile.py run` compiles those
+# programs with a generated main, runs them and compares the words (every program in scope must
+# have an outcome; at least 6000 executed programs, 60000 executed vectors and 200 executed
+# programs with each of /, << and >> by an expression, -, rotl, select and a loop of count at
+# least 1), and `compile.py controls`, the negative controls of the oracle (a flipped expected
+# word, a panic, a deleted call, an infinite loop: each exactly one failure).
+#
+# Usage: bash tests/ir-fuzz/check.sh [--exhaustive | --oracle]
 set -euo pipefail
 
 # Pull requests and pushes to main run 8000 rounds, in a few minutes; --exhaustive (the daily
@@ -50,10 +61,12 @@ set -euo pipefail
 # the negative control included. The minimum counts scale with the rounds: the rarest count,
 # rewritten Ir.IndexedProgram, was 138 in 60000 rounds (about 18 in 8000).
 SEED=1
+ORACLE=0
 case "${1:-}" in
   "") ROUNDS=8000; MIN_ACCEPTED=10 ;;
   --exhaustive) ROUNDS=60000; MIN_ACCEPTED=100 ;;
-  *) echo "usage: check.sh [--exhaustive]" >&2; exit 2 ;;
+  --oracle) ROUNDS=8000; MIN_ACCEPTED=10; ORACLE=1 ;;
+  *) echo "usage: check.sh [--exhaustive | --oracle]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")"
@@ -145,7 +158,11 @@ python3 compile.py teeth out/teeth
 step "fuzz: $ROUNDS rounds from seed $SEED, every accepted program through rustc and naga"
 rm -rf out/fuzz
 mkdir -p out/fuzz
-lake exe fuzz out/fuzz "$ROUNDS" "$SEED" | tee out/accepted.txt
+if [ "$ORACLE" -eq 1 ]; then
+  lake exe fuzz --oracle out/fuzz "$ROUNDS" "$SEED" | tee out/accepted.txt
+else
+  lake exe fuzz out/fuzz "$ROUNDS" "$SEED" | tee out/accepted.txt
+fi
 python3 compile.py check out/fuzz
 
 step "fuzz: at least $MIN_ACCEPTED accepted programs of every kind"
@@ -189,6 +206,18 @@ poly=$(sed -n 's/^polynomials: //p' out/accepted.txt | grep -o ' [0-9][0-9]*' | 
 for c in $poly; do
   [ "$c" -ge "$MIN_ACCEPTED" ] || { echo "only $c polynomial programs in one of the counts" >&2; exit 1; }
 done
+
+if [ "$ORACLE" -eq 1 ]; then
+  # The controls run even when the run fails, so that a failing run is reported in full.
+  step "oracle: every u32 program in scope run on its vectors, with the words of the IR's eval"
+  run_status=0
+  python3 compile.py run out/fuzz --rounds "$ROUNDS" --min-programs 6000 --min-vectors 60000 \
+    --min-construct 200 || run_status=$?
+  step "oracle: negative controls (a flipped word, a panic, a deleted call, an infinite loop)"
+  python3 compile.py controls out/fuzz
+  current="oracle: every u32 program in scope run on its vectors, with the words of the IR's eval"
+  [ "$run_status" -eq 0 ] || exit "$run_status"
+fi
 
 current=""
 echo "All ir-fuzz checks passed."

@@ -1,0 +1,129 @@
+arr_1591	exec-failure	0	panic: attempt to shift right with overflow
+arr_2079	mismatch	22	20 of 22 vectors; args [1, 31] expected [30] got [31]
+arr_2332	mismatch	14	13 of 14 vectors; args [1] expected [516900284, 4294967292] got [516900284, 4294967293]
+arr_2350	mismatch	14	14 of 14 vectors; args [0] expected [2] got [4294967295]
+arr_2421	mismatch	14	13 of 14 vectors; args [1] expected [0, 1] got [1, 1]
+arr_2526	exec-failure	0	panic: attempt to shift left with overflow
+arr_2816	mismatch	22	11 of 22 vectors; args [1, 31, 32] expected [0, 62] got [0, 33]
+arr_3040	mismatch	22	22 of 22 vectors; args [0, 1] expected [1, 4194304, 1] got [1, 0, 1]
+arr_3233	mismatch	14	9 of 14 vectors; args [0] expected [0, 0] got [2147483648, 2147483648]
+arr_3287	exec-failure	0	panic: attempt to shift left with overflow
+arr_3918	mismatch	14	12 of 14 vectors; args [0] expected [1, 1, 1] got [1, 1, 4294967295]
+arr_3983	mismatch	22	10 of 22 vectors; args [32, 2147483647] expected [2147483607, 2147483607] got [2147483615, 2147483615]
+arr_4103	mismatch	22	6 of 22 vectors; args [31, 32, 2147483647] expected [2147483584, 2147483648] got [2147418048, 2147483648]
+arr_4168	mismatch	22	18 of 22 vectors; args [31, 32] expected [54, 54] got [33, 33]
+arr_4386	exec-failure	0	panic: attempt to shift left with overflow
+arr_443	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [4294836254, 4294836254, 4294836254] got [4294963201, 4294963201, 4294963201]
+arr_465	mismatch	22	2 of 22 vectors; args [2147483648, 4294967295] expected [64, 2147483647] got [128, 2147483647]
+arr_4756	exec-failure	0	panic: attempt to shift right with overflow
+arr_4850	mismatch	22	11 of 22 vectors; args [1, 31, 32] expected [63, 63] got [62, 62]
+arr_5506	mismatch	14	12 of 14 vectors; args [0] expected [0, 0, 0] got [7, 7, 504042525]
+arr_5979	exec-failure	0	panic: attempt to shift left with overflow
+arr_6160	mismatch	15	13 of 15 vectors; args [0] expected [0, 0, 0] got [1814049966, 1814049966, 1814049966]
+arr_6180	mismatch	22	19 of 22 vectors; args [0, 1] expected [0, 0] got [1, 1]
+arr_6560	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [4294967295, 30] got [4294967264, 1]
+arr_677	mismatch	22	13 of 22 vectors; args [0, 1, 31] expected [31] got [1]
+arr_7336	mismatch	22	12 of 22 vectors; args [0, 1, 31] expected [1023, 31] got [1022, 31]
+arr_749	mismatch	22	9 of 22 vectors; args [31, 32] expected [846443715] got [24]
+arr_7540	mismatch	14	6 of 14 vectors; args [1] expected [4, 16385] got [8, 16385]
+arr_7792	mismatch	15	14 of 15 vectors; args [1] expected [4294967295] got [4294967294]
+arr_7890	mismatch	22	13 of 22 vectors; args [1, 31, 32] expected [262144, 262144] got [0, 262144]
+arr_7917	mismatch	22	19 of 22 vectors; args [1, 31, 32] expected [1985, 1985] got [65473, 65473]
+arr_7929	mismatch	13	12 of 13 vectors; args [1] expected [0, 2042838940] got [1, 2042838940]
+arr_7997	mismatch	13	11 of 13 vectors; args [1] expected [3, 0] got [3, 2]
+arr_88	mismatch	22	11 of 22 vectors; args [31, 32, 2147483647] expected [2147483453] got [2147483455]
+inpl_2350	mismatch	14	14 of 14 vectors; args [0] expected [2] got [4294967295]
+inpl_3983	mismatch	22	10 of 22 vectors; args [32, 2147483647] expected [2147483607, 2147483607] got [2147483615, 2147483615]
+inpl_4168	mismatch	22	18 of 22 vectors; args [31, 32] expected [54, 54] got [33, 33]
+inpl_4386	exec-failure	0	panic: attempt to shift left with overflow
+inpl_443	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [4294836254, 4294836254, 4294836254] got [4294963201, 4294963201, 4294963201]
+inpl_465	mismatch	22	2 of 22 vectors; args [2147483648, 4294967295] expected [64, 2147483647] got [128, 2147483647]
+inpl_5979	exec-failure	0	panic: attempt to shift left with overflow
+inpl_6180	mismatch	22	19 of 22 vectors; args [0, 1] expected [0, 0] got [1, 1]
+inpl_7792	mismatch	15	14 of 15 vectors; args [1] expected [4294967295] got [4294967294]
+prog_1124	exec-failure	0	panic: attempt to shift left with overflow
+prog_1159	mismatch	22	13 of 22 vectors; args [31, 32, 2147483647] expected [2147483599] got [2147483632]
+prog_1276	mismatch	22	20 of 22 vectors; args [1, 31] expected [4294967294] got [4294967295]
+prog_146	mismatch	22	20 of 22 vectors; args [1, 31, 32] expected [4294836224] got [4294901761]
+prog_1590	exec-failure	0	panic: attempt to shift left with overflow
+prog_1611	exec-failure	0	panic: attempt to shift right with overflow
+prog_2144	mismatch	22	20 of 22 vectors; args [0, 1] expected [0] got [1]
+prog_218	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [1] got [4294967289]
+prog_2348	mismatch	22	18 of 22 vectors; args [31, 32] expected [7] got [2]
+prog_2845	mismatch	14	13 of 14 vectors; args [0] expected [620] got [155]
+prog_308	mismatch	12	12 of 12 vectors; args [0] expected [65281] got [4294967041]
+prog_3141	exec-failure	0	panic: attempt to shift left with overflow
+prog_3505	mismatch	22	11 of 22 vectors; args [0, 1, 31] expected [0] got [4]
+prog_3631	mismatch	22	9 of 22 vectors; args [2147483647, 2147483648] expected [4294967295] got [4194312191]
+prog_3893	mismatch	14	13 of 14 vectors; args [1] expected [15] got [14]
+prog_3959	mismatch	13	5 of 13 vectors; args [2147483648] expected [8] got [0]
+prog_3968	exec-failure	0	panic: attempt to shift right with overflow
+prog_3997	mismatch	22	19 of 22 vectors; args [0, 1] expected [0] got [1]
+prog_4210	mismatch	22	10 of 22 vectors; args [1, 31, 32] expected [10] got [0]
+prog_4334	exec-failure	0	panic: attempt to shift left with overflow
+prog_4411	exec-failure	0	panic: attempt to shift right with overflow
+prog_4772	mismatch	22	5 of 22 vectors; args [2147483648, 4294967295] expected [268435457] got [268435456]
+prog_5048	exec-failure	0	panic: attempt to shift right with overflow
+prog_5271	exec-failure	0	panic: attempt to shift left with overflow
+prog_5440	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [4294967265] got [3221225502]
+prog_5474	mismatch	12	2 of 12 vectors; args [3109409302] expected [2830607360] got [4294966272]
+prog_5495	mismatch	14	7 of 14 vectors; args [0] expected [3093892450] got [3857527166]
+prog_5535	mismatch	12	11 of 12 vectors; args [1] expected [0] got [2]
+prog_5582	mismatch	15	12 of 15 vectors; args [1] expected [2147483648] got [2147483649]
+prog_5598	exec-failure	0	panic: attempt to shift right with overflow
+prog_5659	exec-failure	0	panic: attempt to shift left with overflow
+prog_5671	mismatch	22	7 of 22 vectors; args [2147483648, 4294967295, 0] expected [0] got [16]
+prog_6237	mismatch	22	18 of 22 vectors; args [1, 31] expected [0] got [15]
+prog_6675	exec-failure	0	panic: attempt to shift left with overflow
+prog_6751	exec-failure	0	panic: attempt to shift left with overflow
+prog_7027	mismatch	22	11 of 22 vectors; args [32, 2147483647] expected [0] got [16777215]
+prog_7133	exec-failure	0	panic: attempt to shift right with overflow
+prog_7227	exec-failure	0	panic: attempt to shift right with overflow
+prog_7306	mismatch	12	12 of 12 vectors; args [0] expected [7936] got [243]
+prog_7677	mismatch	22	20 of 22 vectors; args [1, 31] expected [0] got [1]
+prog_885	mismatch	13	5 of 13 vectors; args [31] expected [31] got [3221225503]
+prog_92	mismatch	15	14 of 15 vectors; args [0] expected [0] got [4294967295]
+prog_932	mismatch	22	12 of 22 vectors; args [32, 2147483647] expected [2146783197] got [2147483610]
+rw_arr_1591	exec-failure	0	panic: attempt to shift right with overflow
+rw_arr_2332	mismatch	14	13 of 14 vectors; args [1] expected [516900284, 4294967292] got [516900284, 4294967293]
+rw_arr_2350	mismatch	14	13 of 14 vectors; args [1] expected [3] got [2]
+rw_arr_3040	mismatch	22	22 of 22 vectors; args [0, 1] expected [1, 4194304, 1] got [1, 0, 1]
+rw_arr_3233	mismatch	14	9 of 14 vectors; args [0] expected [0, 0] got [2147483648, 2147483648]
+rw_arr_3287	mismatch	22	21 of 22 vectors; args [0, 1, 31] expected [2, 4262461409] got [4294967295, 4262461409]
+rw_arr_3918	mismatch	14	12 of 14 vectors; args [0] expected [1, 1, 1] got [1, 1, 4294967295]
+rw_arr_3983	mismatch	22	10 of 22 vectors; args [32, 2147483647] expected [2147483607, 2147483607] got [2147483615, 2147483615]
+rw_arr_4168	mismatch	22	18 of 22 vectors; args [31, 32] expected [54, 54] got [33, 33]
+rw_arr_4386	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [4294967265, 4294967265, 511024469] got [4294967265, 4294967265, 1750178067]
+rw_arr_443	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [4294836254, 4294836254, 4294836254] got [4294963201, 4294963201, 4294963201]
+rw_arr_4756	exec-failure	0	panic: attempt to shift right with overflow
+rw_arr_5506	mismatch	14	12 of 14 vectors; args [0] expected [0, 0, 0] got [7, 7, 504042525]
+rw_arr_6180	mismatch	22	19 of 22 vectors; args [0, 1] expected [0, 0] got [1, 1]
+rw_arr_7540	mismatch	14	6 of 14 vectors; args [1] expected [4, 16385] got [8, 16385]
+rw_arr_7792	mismatch	15	14 of 15 vectors; args [1] expected [4294967295] got [4294967294]
+rw_arr_7890	mismatch	22	13 of 22 vectors; args [1, 31, 32] expected [262144, 262144] got [0, 262144]
+rw_arr_7917	mismatch	22	19 of 22 vectors; args [1, 31, 32] expected [1985, 1985] got [65473, 65473]
+rw_arr_7929	mismatch	13	12 of 13 vectors; args [1] expected [0, 2042838940] got [1, 2042838940]
+rw_arr_7997	mismatch	13	11 of 13 vectors; args [1] expected [3, 0] got [3, 2]
+rw_inpl_2350	mismatch	14	13 of 14 vectors; args [1] expected [3] got [2]
+rw_inpl_3983	mismatch	22	10 of 22 vectors; args [32, 2147483647] expected [2147483607, 2147483607] got [2147483615, 2147483615]
+rw_inpl_4168	mismatch	22	18 of 22 vectors; args [31, 32] expected [54, 54] got [33, 33]
+rw_inpl_4386	mismatch	22	22 of 22 vectors; args [0, 1, 31] expected [4294967265, 4294967265, 511024469] got [4294967265, 4294967265, 1750178067]
+rw_inpl_443	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [4294836254, 4294836254, 4294836254] got [4294963201, 4294963201, 4294963201]
+rw_inpl_6180	mismatch	22	19 of 22 vectors; args [0, 1] expected [0, 0] got [1, 1]
+rw_inpl_7792	mismatch	15	14 of 15 vectors; args [1] expected [4294967295] got [4294967294]
+rw_prog_1124	exec-failure	0	panic: attempt to shift left with overflow
+rw_prog_1159	mismatch	22	13 of 22 vectors; args [31, 32, 2147483647] expected [2147483599] got [2147483632]
+rw_prog_2845	mismatch	14	13 of 14 vectors; args [0] expected [620] got [155]
+rw_prog_3141	exec-failure	0	panic: attempt to shift left with overflow
+rw_prog_3505	mismatch	22	11 of 22 vectors; args [0, 1, 31] expected [0] got [4]
+rw_prog_3631	mismatch	22	9 of 22 vectors; args [2147483647, 2147483648] expected [4294967295] got [4194312191]
+rw_prog_4334	exec-failure	0	panic: attempt to shift left with overflow
+rw_prog_4411	exec-failure	0	panic: attempt to shift right with overflow
+rw_prog_4772	mismatch	22	5 of 22 vectors; args [2147483648, 4294967295] expected [268435457] got [268435456]
+rw_prog_5048	mismatch	22	20 of 22 vectors; args [0, 1, 31] expected [0] got [31]
+rw_prog_5271	exec-failure	0	panic: attempt to shift left with overflow
+rw_prog_5440	mismatch	22	19 of 22 vectors; args [0, 1, 31] expected [4294967265] got [3221225502]
+rw_prog_5474	mismatch	12	2 of 12 vectors; args [3109409302] expected [2830607360] got [4294966272]
+rw_prog_5535	mismatch	12	11 of 12 vectors; args [1] expected [0] got [2]
+rw_prog_5598	exec-failure	0	panic: attempt to shift right with overflow
+rw_prog_932	mismatch	22	12 of 22 vectors; args [32, 2147483647] expected [2146783197] got [2147483610]

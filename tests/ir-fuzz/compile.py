@@ -6,6 +6,10 @@ Usage:
                             below; exit code 1 otherwise, with each rejection listed.
   compile.py teeth DIR      every .rs and every .wgsl in DIR must be rejected (rustc with an
                             error other than an allowance, naga with any error).
+  compile.py run DIR --rounds N [--min-programs N] [--min-vectors N] [--min-construct N]
+                            the oracle: run the u32 programs of `fuzz --oracle` on their vectors
+                            (DIR/oracle) and compare the words (below).
+  compile.py controls DIR   the negative controls of the oracle, on 50 programs that `run` passed.
 
 The programs are concatenated into batches (each function has its own name), so that rustc
 runs once per batch: rustc --edition=2021 --crate-type lib -D warnings, a full build as
@@ -108,7 +112,355 @@ def wgsl_batch(work, index, progs):
     return rejected
 
 
+# The oracle (`run`, `controls`).
+#
+# `fuzz --oracle` writes, for every u32 program in scope (prog_, arr_, inpl_, hp_ and their
+# rewrites rw_*), the words that the IR's eval of the program as generated returns on a list of
+# argument tuples (DIR/oracle/NAME.vec, in decimal; a rewrite gets the vectors of the program it
+# rewrites), and DIR/oracle/manifest.tsv: every program in scope with its status (run,
+# checker-refusal, evaluator-refusal) and the constructs it runs. `run` compiles the programs in
+# batches of BATCH with a generated `main` that calls each program on its vectors and compares
+# the words (rustc only: --cap-lints warn, since the lints are the business of `check`, and
+# -C overflow-checks=on), and runs each batch with a timeout. Each program's calls run under
+# catch_unwind, so a panic is that program's execution failure; a timeout or a crash is the
+# failure of the program that was running, and the batch is run again from the next program. A
+# batch that rustc rejects is checked program by program (rustc --emit=metadata), each program
+# that fails alone is a compile failure, and the rest is built again (one program at a time if
+# that fails too). Every program gets one outcome: passed, mismatch, exec-failure (panic,
+# timeout or crash), compile-failure, evaluator-refusal, checker-refusal, or skipped (the
+# programs out of scope: f32, indexed); a program in scope with no outcome is missing. The run
+# fails on any mismatch, execution failure, compile failure, evaluator refusal or missing
+# program, and below the minimum counts of executed programs (passed or mismatch), executed
+# vectors and executed programs per construct.
+
+IN_SCOPE = ("prog", "rw_prog", "arr", "rw_arr", "inpl", "rw_inpl", "hp", "rw_hp")
+BASE_KINDS = ("prog", "arr", "inpl", "hp")
+CONSTRUCTS = ("div", "shlBy", "shrBy", "sub", "rotl", "select", "loop1")
+REPORTED = ("shl", "shr")
+TIMEOUT = 10
+RUSTC_RUN = ["rustc", "--edition=2021", "--cap-lints", "warn", "-C", "overflow-checks=on",
+             "-C", "opt-level=0", "-C", "debuginfo=0"]
+INJECT = {
+    "panic": '    if std::hint::black_box(true) { panic!("negative control"); }\n',
+    "loop": "    if std::hint::black_box(true) { loop { std::hint::black_box(0u32); } }\n",
+}
+
+
+def kind(name):
+    return name.rsplit("_", 1)[0]
+
+
+def parse_vec(text):
+    lines = text.strip("\n").split("\n")
+    shape, n, m = lines[0].split()
+    vecs = []
+    for line in lines[1:]:
+        tag, rest = line.split(" ", 1)
+        args, exp = rest.split(" : ")
+        vecs.append((tag, [int(x) for x in args.split()], [int(x) for x in exp.split()]))
+    return shape, int(n), int(m), vecs
+
+
+def test_fn(prog):
+    """The Rust function that calls the program on its vectors: (vectors, mismatches, first)."""
+    name, (shape, n, m, vecs) = prog["name"], prog["vec"]
+    rows = ", ".join(f"([{', '.join(f'{a}u32' for a in args)}], [{', '.join(f'{e}u32' for e in exp)}])"
+                     for _, args, exp in vecs)
+    call_args = ", ".join(f"a[{i}]" for i in range(n))
+    got = {"scalar": f"[{name}({call_args})]", "array": f"{name}({call_args})",
+           "inplace": f"{{ let mut s = *a; {name}(&mut s); s }}"}[shape]
+    return (f"fn t_{name}() -> (usize, usize, String) {{\n"
+            f"    let v: &[([u32; {n}], [u32; {m}])] = &[{rows}];\n"
+            f"    let mut bad = 0usize;\n    let mut first = String::new();\n"
+            f"    for (a, e) in v.iter() {{\n        let got: [u32; {m}] = {got};\n"
+            f"        if got != *e {{\n            if bad == 0 {{ first = format!(\"args {{:?}} expected {{:?}} got {{:?}}\", a, e, got); }}\n"
+            f"            bad += 1;\n        }}\n    }}\n    (v.len(), bad, first)\n}}\n")
+
+
+MAIN = '''
+fn main() {
+    use std::io::Write;
+    std::panic::set_hook(Box::new(|_| {}));
+    let start: usize = std::env::args().nth(1).map(|s| s.parse().unwrap()).unwrap_or(0);
+    let mut out = std::io::stdout();
+    for (i, (name, t)) in TESTS.iter().enumerate().skip(start) {
+        writeln!(out, "S {} {}", i, name).unwrap();
+        out.flush().unwrap();
+        match std::panic::catch_unwind(*t) {
+            Ok((n, bad, first)) => writeln!(out, "D {} {} {} {} {}", i, name, n, bad, first).unwrap(),
+            Err(e) => {
+                let msg = e.downcast_ref::<&str>().map(|s| s.to_string())
+                    .or_else(|| e.downcast_ref::<String>().cloned()).unwrap_or_default();
+                writeln!(out, "P {} {} {}", i, name, msg.replace('\\n', " ")).unwrap();
+            }
+        }
+        out.flush().unwrap();
+    }
+    writeln!(out, "END").unwrap();
+}
+'''
+
+
+def harness(progs):
+    """The source of a batch: each program and its test function, then the table and main."""
+    text = ""
+    for p in progs:
+        src = p["src"]
+        if p.get("inject"):
+            i = src.index("{\n") + 2
+            src = src[:i] + INJECT[p["inject"]] + src[i:]
+        text += src + test_fn(p)
+    called = [p for p in progs if not p.get("uncalled")]
+    text += "const TESTS: &[(&str, fn() -> (usize, usize, String))] = &[\n"
+    text += "".join(f'    ("{p["name"]}", t_{p["name"]}),\n' for p in called)
+    text += "];\n" + MAIN
+    return text, called
+
+
+def run_exe(exe, called):
+    """Run the batch from program 0; on a timeout or a crash, the running program fails and the
+    batch runs again from the next one. Return {name: (outcome, vectors, detail)}."""
+    res, start = {}, 0
+    while start < len(called):
+        try:
+            r = subprocess.run([exe, str(start)], capture_output=True, timeout=TIMEOUT)
+            out, why = r.stdout, f"crash (exit code {r.returncode})"
+        except subprocess.TimeoutExpired as e:
+            out, why = e.stdout or b"", f"timeout ({TIMEOUT} s)"
+        running, done = None, False
+        for line in out.decode(errors="replace").split("\n"):
+            parts = line.split(" ", 5)
+            if parts[0] == "S":
+                running = int(parts[1])
+            elif parts[0] == "D":
+                n, bad = int(parts[3]), int(parts[4])
+                res[parts[2]] = ("passed", n, "") if bad == 0 else \
+                    ("mismatch", n, f"{bad} of {n} vectors; " + (parts[5] if len(parts) > 5 else ""))
+                running = None
+            elif parts[0] == "P":
+                res[parts[2]] = ("exec-failure", 0, "panic: " + line.split(" ", 3)[3] if len(parts) > 3 else "panic")
+                running = None
+            elif parts[0] == "END":
+                done = True
+        if done:
+            break
+        failed = running if running is not None else start
+        res[called[failed]["name"]] = ("exec-failure", 0, why)
+        start = failed + 1
+    return res
+
+
+def build(work, stem, progs, metadata=False):
+    """Compile the batch; return (ok, executable or None, stderr)."""
+    text, called = harness(progs)
+    src = os.path.join(work, stem + ".rs")
+    with open(src, "w") as f:
+        f.write(text)
+    exe = os.path.join(work, stem)
+    cmd = RUSTC_RUN + ["--crate-name", stem, src, "-o", exe]
+    if metadata:
+        cmd = RUSTC_RUN + ["--crate-name", stem, "--emit=metadata", src, "--out-dir", os.path.join(work, stem + ".meta")]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    os.remove(src)
+    if metadata:
+        subprocess.run(["rm", "-rf", os.path.join(work, stem + ".meta")])
+    return r.returncode == 0, exe, called, r.stderr
+
+
+def run_batch(work, stem, progs):
+    """Outcomes of a batch: {name: (outcome, vectors, detail)} for the programs that are called."""
+    ok, exe, called, err = build(work, stem, progs)
+    res = {}
+    if not ok:
+        rest = []
+        for i, p in enumerate(progs):
+            ok1, _, _, err1 = build(work, f"{stem}_m{i}", [p], metadata=True)
+            if ok1:
+                rest.append(p)
+            elif not p.get("uncalled"):
+                first = next((l for l in err1.split("\n") if l.startswith("error")), err1[:200])
+                res[p["name"]] = ("compile-failure", 0, first.strip())
+        if not rest:
+            return res
+        ok, exe, called, err = build(work, stem, rest)
+        if not ok:
+            for i, p in enumerate(rest):
+                ok1, exe1, called1, err1 = build(work, f"{stem}_p{i}", [p])
+                if ok1:
+                    res.update(run_exe(exe1, called1))
+                    os.remove(exe1)
+                elif not p.get("uncalled"):
+                    first = next((l for l in err1.split("\n") if l.startswith("error")), err1[:200])
+                    res[p["name"]] = ("compile-failure", 0, first.strip())
+            return res
+    res.update(run_exe(exe, called))
+    os.remove(exe)
+    return res
+
+
+def run_all(work, progs):
+    batches = [progs[i:i + BATCH] for i in range(0, len(progs), BATCH)]
+    res = {}
+    with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
+        for r in pool.map(lambda a: run_batch(work, f"run_{a[0]}", a[1]), enumerate(batches)):
+            res.update(r)
+    return res
+
+
+def load(directory):
+    """The manifest, the runnable programs and the skipped and unlisted .rs files."""
+    odir = os.path.join(directory, "oracle")
+    manifest = {}
+    with open(os.path.join(odir, "manifest.tsv")) as f:
+        for line in f:
+            name, status, cons = line.rstrip("\n").split("\t")
+            manifest[name] = (status, [c for c in cons.split(",") if c])
+    rs = {n: s for n, s in programs(directory, ".rs")}
+    skipped = sorted(n for n in rs if kind(n) not in IN_SCOPE)
+    unlisted = sorted(n for n in rs if kind(n) in IN_SCOPE and n not in manifest)
+    progs, broken = [], []
+    for name in sorted(manifest):
+        status, _ = manifest[name]
+        if status != "run":
+            continue
+        vec = os.path.join(odir, name + ".vec")
+        if name not in rs or not os.path.exists(vec):
+            broken.append(name)
+            continue
+        progs.append({"name": name, "src": rs[name], "vec": parse_vec(open(vec).read())})
+    return manifest, progs, skipped, unlisted, broken
+
+
+def opt(args, key, default):
+    return int(args[args.index(key) + 1]) if key in args else default
+
+
+def oracle_run(directory, args):
+    rounds = opt(args, "--rounds", None)
+    mins = (opt(args, "--min-programs", 0), opt(args, "--min-vectors", 0), opt(args, "--min-construct", 0))
+    work = os.path.join(directory, "oracle-build")
+    os.makedirs(work, exist_ok=True)
+    manifest, progs, skipped, unlisted, broken = load(directory)
+    res = run_all(work, progs)
+    outcome = {}
+    for name, (status, _) in manifest.items():
+        if status != "run":
+            outcome[name] = (status, 0, "")
+    for p in progs:
+        outcome[p["name"]] = res.get(p["name"], ("missing", 0, "no outcome recorded"))
+    for name in broken + unlisted:
+        outcome[name] = ("missing", 0, "no vectors, no program, or not in the manifest")
+    for name in skipped:
+        outcome[name] = ("skipped", 0, "")
+    # Enumeration: every round has its four programs in scope in the manifest.
+    if rounds is not None:
+        for k in range(rounds):
+            for b in BASE_KINDS:
+                if f"{b}_{k}" not in manifest:
+                    outcome[f"{b}_{k}"] = ("missing", 0, "not in the manifest")
+    with open(os.path.join(directory, "oracle", "outcomes.tsv"), "w") as f:
+        for name in sorted(outcome):
+            o, n, detail = outcome[name]
+            f.write(f"{name}\t{o}\t{n}\t{detail}\n")
+    counts = {}
+    for o, _, _ in outcome.values():
+        counts[o] = counts.get(o, 0) + 1
+    executed = [p for p in progs if outcome[p["name"]][0] in ("passed", "mismatch")]
+    vectors = sum(len(p["vec"][3]) for p in executed)
+    tags = {}
+    for p in executed:
+        for t, _, _ in p["vec"][3]:
+            tags[t] = tags.get(t, 0) + 1
+    per_kind = {}
+    for name, (o, _, _) in outcome.items():
+        per_kind.setdefault(kind(name), {}).setdefault(o, 0)
+        per_kind[kind(name)][o] += 1
+    per_cons = {c: sum(1 for p in executed if c in manifest[p["name"]][1]) for c in CONSTRUCTS + REPORTED}
+    order = ("passed", "mismatch", "exec-failure", "compile-failure", "evaluator-refusal",
+             "checker-refusal", "skipped", "missing")
+    print("oracle outcomes: " + ", ".join(f"{o} {counts.get(o, 0)}" for o in order))
+    for k in IN_SCOPE:
+        print(f"  {k}: " + ", ".join(f"{o} {n}" for o, n in sorted(per_kind.get(k, {}).items())))
+    print(f"oracle executed: programs {len(executed)}, vectors {vectors} "
+          f"(boundary {tags.get('b', 0)}, all equal {tags.get('e', 0)}, random {tags.get('r', 0)})")
+    print("oracle executed programs with: " + ", ".join(f"{c} {per_cons[c]}" for c in CONSTRUCTS + REPORTED))
+    bad = [(n, o, d) for n, (o, _, d) in sorted(outcome.items())
+           if o in ("mismatch", "exec-failure", "compile-failure", "evaluator-refusal", "missing")]
+    for n, o, d in bad[:40]:
+        print(f"  {o}: {n}: {d}", file=sys.stderr)
+    if len(bad) > 40:
+        print(f"  ... {len(bad) - 40} more (oracle/outcomes.tsv)", file=sys.stderr)
+    failures = [f"{len(bad)} programs failed or are missing"] if bad else []
+    if len(executed) < mins[0]:
+        failures.append(f"{len(executed)} executed programs, below {mins[0]}")
+    if vectors < mins[1]:
+        failures.append(f"{vectors} executed vectors, below {mins[1]}")
+    for c in CONSTRUCTS:
+        if per_cons[c] < mins[2]:
+            failures.append(f"{per_cons[c]} executed programs with {c}, below {mins[2]}")
+    for f in failures:
+        print("oracle: " + f, file=sys.stderr)
+    return 1 if failures else 0
+
+
+def oracle_controls(directory):
+    """Four negative controls on 50 programs that `run` passed; the 25th is changed."""
+    outcomes = {}
+    with open(os.path.join(directory, "oracle", "outcomes.tsv")) as f:
+        for line in f:
+            name, o = line.split("\t")[:2]
+            outcomes[name] = o
+    _, progs, _, _, _ = load(directory)
+    chosen = [p for p in progs if outcomes.get(p["name"]) == "passed"][:BATCH]
+    if len(chosen) < BATCH:
+        print(f"controls: only {len(chosen)} passed programs", file=sys.stderr)
+        return 1
+    x = chosen[BATCH // 2]["name"]
+    work = os.path.join(directory, "oracle-controls")
+    os.makedirs(work, exist_ok=True)
+
+    def variant(change):
+        ps = []
+        for p in chosen:
+            q = dict(p)
+            if p["name"] == x:
+                change(q)
+            ps.append(q)
+        return ps
+
+    def flip(q):
+        shape, n, m, vecs = q["vec"]
+        tag, args, exp = vecs[0]
+        q["vec"] = (shape, n, m, [(tag, args, [exp[0] ^ 1] + exp[1:])] + vecs[1:])
+
+    controls = [
+        ("flipped expected word", flip, "mismatch", None),
+        ("panic mid-batch", lambda q: q.update(inject="panic"), "exec-failure", "panic"),
+        ("deleted call", lambda q: q.update(uncalled=True), "missing", None),
+        ("infinite loop", lambda q: q.update(inject="loop"), "exec-failure", "timeout"),
+    ]
+    failed = 0
+    for i, (label, change, expected, why) in enumerate(controls):
+        res = run_batch(work, f"control_{i}", variant(change))
+        got = {p["name"]: res.get(p["name"], ("missing", 0, ""))[:3:2] for p in chosen}
+        others = sorted({o for n, (o, _) in got.items() if n != x})
+        o, detail = got[x]
+        ok = o == expected and (why is None or detail.startswith(why)) and others == ["passed"]
+        print(f"control {label}: {x} {o} ({detail}); the other {BATCH - 1}: {', '.join(others)}"
+              f" -> {'as expected' if ok else 'NOT as expected'}")
+        failed += not ok
+    return 1 if failed else 0
+
+
+def oracle_main(mode, directory, args):
+    if mode == "run":
+        return oracle_run(directory, args)
+    return oracle_controls(directory)
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] in ("run", "controls"):
+        return oracle_main(sys.argv[1], sys.argv[2], sys.argv[3:])
     if len(sys.argv) != 3 or sys.argv[1] not in ("check", "teeth"):
         print(__doc__, file=sys.stderr)
         return 2
