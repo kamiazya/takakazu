@@ -1243,18 +1243,16 @@ class Evidence:
         status, notes = None, []
         if axioms is not None:
             status, notes = axioms, [axioms_note]
-        elif self.ran:
-            notes.append(axioms_note)
         if shared:
             s = "proven"
             for c in shared:
                 s = meet(s, manifest_status(c))
             status = s if status is None else meet(status, s)
             notes.append(f"{len(shared)} shared claims" + axiom_note(shared))
-        # A missing manifest drops claims that could only weaken the result, so without it the
-        # criterion stays unknown rather than resting on the axiom report alone.
-        if "common.semantic-assurance" in required and status is not None and not missing \
-                and (axioms is not None or "modules" not in self.unit):
+        # Without a readable axiom report the criterion stays unknown for every unit, a package
+        # unit too: a proven shared claim is no report of the axioms its theorems trust. A missing
+        # manifest drops claims that could only weaken the result, so it stays unknown then too.
+        if "common.semantic-assurance" in required and axioms is not None and not missing:
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]

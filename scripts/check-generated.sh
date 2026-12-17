@@ -5,8 +5,21 @@
 #
 # Usage:
 #   check-generated.sh rust OUT_DIR FILE.rs...
-#       Build each file as a Rust library (full build, -Dwarnings) into OUT_DIR/lib<stem>.rlib,
-#       where <stem> is the file name without .rs; it is also the crate name.
+#       Build each file as a Rust library (full build, -Dwarnings, unoptimised, overflow
+#       checks on) into OUT_DIR/lib<stem>.rlib, where <stem> is the file name without .rs; it
+#       is also the crate name.
+#   check-generated.sh harness HARNESS.rs -o OUT [--extern NAME=PATH]... [--opt release|none]
+#                      [--overflow-checks on|off]
+#       Build HARNESS.rs as a binary OUT linked to the libraries the rust mode built, with the
+#       rust mode's -Dwarnings and edition. Optimisation and overflow checking are independent
+#       and always passed explicitly: --opt release is -O, --opt none is -C opt-level=0;
+#       --overflow-checks gives -C overflow-checks. The default, --opt release with
+#       --overflow-checks on, is the verification harness: the emitted functions are checked
+#       for overflow wherever they are code-generated, also if #[inline] or generic (checked
+#       on rustc 1.97.0 by the self-test). A
+#       benchmark measures the normal release build, --overflow-checks off, since the checks
+#       change its timing. Prints the optimisation and overflow-check flags it used. Each
+#       option is given once and takes a value that does not start with --.
 #   check-generated.sh wgsl FILE...
 #       Parse and validate each file as WGSL with naga, whatever its extension (.wesl too).
 #   check-generated.sh rust-shift32 OUT_DIR FILE.rs...
@@ -32,8 +45,15 @@
 #       literals have the suffix u32 passes, and the rust mode rejects it without the suffixes
 #       (an out-of-range literal inferred as i32, a method call on a binding of unknown integer
 #       type: E0689) and with a comparison `t < 0u32` (unused_comparisons); naga rejects a
-#       second declaration of a name in one scope; and each mode fails with exit code 127
-#       when rustc or naga is not on PATH.
+#       second declaration of a name in one scope; a library built as the rust mode builds
+#       it, linked to a harness built with -O, panics on a u32 `+` that overflows and on a
+#       u32 shift by 32, and does not with `wrapping_add` and a shift amount masked with
+#       `& 31u32`; the same library, with these functions also as #[inline] and as generic
+#       functions, linked to a harness built by the harness mode with its defaults, panics on
+#       each of the six planted defects and returns the expected value from each of the six
+#       correct functions, and returns the same values from the correct functions with
+#       --overflow-checks off (what the planted ones do there is printed, not required); and
+#       each mode fails with exit code 127 when rustc or naga is not on PATH.
 #
 # Exit code 0 means every file passed. A missing tool is an error (exit code 127), never a
 # skipped check. Requires rustc (rust modes) and naga-cli (wgsl modes); GNU sed for the
@@ -41,7 +61,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '6,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '/^# Usage:/,/^#$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -61,14 +81,40 @@ stem_of() {
   echo "${name%.*}"
 }
 
+# Flags shared by every rustc build of this script: the emitted library and the harnesses.
+rust_flags=(--edition=2021 -Dwarnings)
+
 # A full library build, not --emit=metadata: rustc's deny-by-default arithmetic_overflow
 # lint, which rejects a constant shift of 32 or more on u32 (an assumption of the Rust AST
-# semantics in Evidentc/Target/Rust.lean), runs only when MIR is built.
+# semantics in Evidentc/Target/Rust.lean), runs only when MIR is built. No -O: a harness
+# built with -O and without -C overflow-checks=on gets the library's overflow checks only
+# while the library is unoptimised (self-test). -C overflow-checks=on is explicit, apart from
+# the optimisation: the checks are compiled into the library's MIR only when it is on, and a
+# harness cannot add them back to an #[inline] or generic function, or to a function an
+# optimised library lets the harness code-generate (self-test, harness mode).
 rust_build() {
   local out="$1" file="$2" stem
   stem=$(stem_of "$file")
-  rustc --edition=2021 --crate-type lib -Dwarnings --crate-name "$stem" \
+  rustc "${rust_flags[@]}" -C overflow-checks=on --crate-type lib --crate-name "$stem" \
     "$file" -o "$out/lib$stem.rlib"
+}
+
+# harness_flags OPT CHECKS: the rustc flags of a harness build. Optimisation and overflow
+# checking are independent settings, and both are always passed explicitly rather than left
+# to rustc's defaults for -O. An #[inline] or generic function of the library is
+# code-generated in the harness, and keeps the overflow checks of the library's MIR only if
+# the harness is built with -C overflow-checks=on (self-test); both crates need it.
+harness_flags() {
+  local opt="$1" checks="$2"
+  case "$opt" in
+    release) printf '%s\n' -O ;;
+    none) printf '%s\n' -C opt-level=0 ;;
+    *) echo "check-generated.sh: --opt must be release or none, not '$opt'" >&2; return 2 ;;
+  esac
+  case "$checks" in
+    on | off) printf '%s\n' -C "overflow-checks=$checks" ;;
+    *) echo "check-generated.sh: --overflow-checks must be on or off, not '$checks'" >&2; return 2 ;;
+  esac
 }
 
 # The emitted WESL uses no WESL-only feature (no imports, no conditional compilation), so it
@@ -101,8 +147,32 @@ case "$mode" in
     mkdir -p "$out"
     for f in "$@"; do
       rust_build "$out" "$f"
-      echo "$f: rustc --edition=2021 --crate-type lib -Dwarnings ok"
+      echo "$f: rustc ${rust_flags[*]} -C overflow-checks=on --crate-type lib ok"
     done
+    ;;
+
+  harness)
+    [ "$#" -ge 1 ] || usage
+    require rustc
+    src="$1"; shift
+    bin="" opt=release checks=on externs=()
+    while [ "$#" -gt 0 ]; do
+      [ "$#" -ge 2 ] || usage
+      case "$2" in --*) usage ;; esac
+      case "$1" in
+        --extern) externs+=(--extern "$2") ;;
+        -o) [ -z "$bin" ] || usage; bin="$2" ;;
+        --opt) [ -z "${opt_set:-}" ] || usage; opt="$2"; opt_set=1 ;;
+        --overflow-checks) [ -z "${checks_set:-}" ] || usage; checks="$2"; checks_set=1 ;;
+        *) usage ;;
+      esac
+      shift 2
+    done
+    [ -n "$bin" ] || usage
+    flags=$(harness_flags "$opt" "$checks") || exit 2
+    mapfile -t flags <<< "$flags"
+    rustc "${rust_flags[@]}" "${flags[@]}" "$src" "${externs[@]}" -o "$bin"
+    echo "$src: rustc ${rust_flags[*]} ${flags[*]} ok"
     ;;
 
   wgsl)
@@ -372,6 +442,130 @@ EOF
       "$out/fixture_redef.wesl (naga should reject a second declaration of x)"
     echo "fixture_redef.wesl: rejected by naga (redefinition of x)"
 
+    # Overflow checks at run time, built as the experiments build: the library by rust_build,
+    # the harness with -O and --extern. A `+` printed for `wrapping_add`, or a shift whose
+    # `& 31u32` was dropped, must panic in the harness on (0xFFFFFFFF, 1) and on a shift by 32.
+    # The checks follow the crate where a function is code-generated: a non-generic function
+    # without #[inline] is code-generated in the library, so they hold only while rust_build
+    # leaves the library unoptimised with overflow checks on. With an optimised library
+    # (-O, or -C opt-level=1), rustc 1.97 also code-generates such functions in the -O
+    # harness, which drops the checks even with -C overflow-checks=on in the library. This
+    # case fails if the checks are lost.
+    # One library holds the correct and the planted functions, so the case costs one library
+    # build. The #[inline] and generic forms are code-generated in the harness that calls them
+    # (a type parameter alone is enough), so they keep their checks only if the harness is
+    # built with -C overflow-checks=on too: they are the case of the harness mode below.
+    cat > "$out/fixture_wrap_ok.rs" <<'EOF'
+pub fn fixture_add(a: u32, b: u32) -> u32 {
+    a.wrapping_add(b)
+}
+
+pub fn fixture_shr(x: u32, s: u32) -> u32 {
+    x >> (s & 31u32)
+}
+
+#[inline]
+pub fn fixture_add_inline(a: u32, b: u32) -> u32 {
+    a.wrapping_add(b)
+}
+
+#[inline]
+pub fn fixture_shr_inline(x: u32, s: u32) -> u32 {
+    x >> (s & 31u32)
+}
+
+pub fn fixture_add_generic<T>(a: u32, b: u32) -> u32 {
+    a.wrapping_add(b)
+}
+
+pub fn fixture_shr_generic<T>(x: u32, s: u32) -> u32 {
+    x >> (s & 31u32)
+}
+EOF
+    sed -e 's/fn fixture_/fn planted_/' -e 's/a\.wrapping_add(b)/a + b/' -e 's/x >> (s & 31u32)/x >> s/' \
+      "$out/fixture_wrap_ok.rs" > "$out/fixture_wrap_planted.rs"
+    if [ "$(grep -c -e '^    a + b$' -e '^    x >> s$' "$out/fixture_wrap_planted.rs")" -ne 6 ]; then
+      echo "check-generated.sh: could not plant all six defects in fixture_wrap_planted.rs" >&2
+      exit 1
+    fi
+    cat "$out/fixture_wrap_ok.rs" "$out/fixture_wrap_planted.rs" > "$out/fixture_wrap.rs"
+    cat > "$out/wrap_harness.rs" <<'EOF'
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let a: u32 = args[2].parse().unwrap();
+    let b: u32 = args[3].parse().unwrap();
+    let r = match args[1].as_str() {
+        "fixture_add" => fixture_wrap::fixture_add(a, b),
+        "fixture_shr" => fixture_wrap::fixture_shr(a, b),
+        "planted_add" => fixture_wrap::planted_add(a, b),
+        "planted_shr" => fixture_wrap::planted_shr(a, b),
+        "fixture_add_inline" => fixture_wrap::fixture_add_inline(a, b),
+        "fixture_shr_inline" => fixture_wrap::fixture_shr_inline(a, b),
+        "planted_add_inline" => fixture_wrap::planted_add_inline(a, b),
+        "planted_shr_inline" => fixture_wrap::planted_shr_inline(a, b),
+        "fixture_add_generic" => fixture_wrap::fixture_add_generic::<()>(a, b),
+        "fixture_shr_generic" => fixture_wrap::fixture_shr_generic::<()>(a, b),
+        "planted_add_generic" => fixture_wrap::planted_add_generic::<()>(a, b),
+        "planted_shr_generic" => fixture_wrap::planted_shr_generic::<()>(a, b),
+        _ => panic!("unknown function"),
+    };
+    println!("{r}");
+}
+EOF
+    rust_build "$out" "$out/fixture_wrap.rs"
+    rustc --edition=2021 -Dwarnings -O "$out/wrap_harness.rs" \
+      --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_harness"
+    # The same harness through the harness mode: the verification build (its defaults) and the
+    # release build that a benchmark uses.
+    "$BASH" "$self" harness "$out/wrap_harness.rs" \
+      --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_verify"
+    "$BASH" "$self" harness "$out/wrap_harness.rs" --overflow-checks off \
+      --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_release"
+    # run_wrap BIN FN A B: run FN(A, B) in the harness OUT_DIR/BIN; sets rc and log.
+    run_wrap() {
+      log="$out/$1_$2.log"
+      set +e
+      "$out/$1" "$2" "$3" "$4" > "$log" 2>&1
+      rc=$?
+      set -e
+    }
+    # expect_run [BIN] FN A B WANT: WANT is the printed result, or the panic message. BIN is
+    # wrap_harness unless given.
+    expect_run() {
+      local bin=wrap_harness
+      [ "$#" -eq 4 ] || { bin="$1"; shift; }
+      local fn="$1" a="$2" b="$3" want="$4"
+      run_wrap "$bin" "$fn" "$a" "$b"
+      case "$want" in
+        attempt*) expect_reject "$rc" "$log" "$want" "$fn($a, $b) (harness $bin should panic)" ;;
+        *) if [ "$rc" -ne 0 ] || [ "$(cat "$log")" != "$want" ]; then
+             cat "$log" >&2
+             echo "check-generated.sh: $fn($a, $b) in harness $bin should print $want and exit 0" >&2
+             exit 1
+           fi ;;
+      esac
+      echo "fixture_wrap.rs: $fn($a, $b) in harness $bin: $want"
+    }
+    for form in "" _inline _generic; do
+      expect_run wrap_verify "fixture_add$form" 4294967295 1 0
+      expect_run wrap_verify "fixture_shr$form" 1 32 1
+      expect_run wrap_verify "planted_add$form" 4294967295 1 'attempt to add with overflow'
+      expect_run wrap_verify "planted_shr$form" 1 32 'attempt to shift right with overflow'
+      # The release build must compute the same values with the correct functions. Whether a
+      # planted defect panics there depends on where rustc code-generates the function, so
+      # it is printed, not required.
+      expect_run wrap_release "fixture_add$form" 4294967295 1 0
+      expect_run wrap_release "fixture_shr$form" 1 32 1
+      run_wrap wrap_release "planted_add$form" 4294967295 1
+      echo "fixture_wrap.rs: planted_add$form(4294967295, 1) in harness wrap_release (recorded): exit $rc, $(grep -m 1 -o -e "attempt to [a-z ]*" -e "^[0-9][0-9]*$" "$log")"
+      run_wrap wrap_release "planted_shr$form" 1 32
+      echo "fixture_wrap.rs: planted_shr$form(1, 32) in harness wrap_release (recorded): exit $rc, $(grep -m 1 -o -e "attempt to [a-z ]*" -e "^[0-9][0-9]*$" "$log")"
+    done
+    expect_run fixture_add 4294967295 1 0
+    expect_run fixture_shr 1 32 1
+    expect_run planted_add 4294967295 1 'attempt to add with overflow'
+    expect_run planted_shr 1 32 'attempt to shift right with overflow'
+
     # A missing tool is an error with exit code 127 and a message, not a skipped check.
     expect_missing() {
       local tool="$1" log="$out/missing_$1_$2.log" rc
@@ -388,6 +582,7 @@ EOF
       echo "mode $1 without $tool on PATH: exit code 127, required tool not found"
     }
     expect_missing rustc rust "$out" "$out/fixture_shift.rs"
+    expect_missing rustc harness "$out/wrap_harness.rs" -o "$out/wrap_missing"
     expect_missing naga wgsl "$out/fixture_shift.wesl"
     expect_missing rustc rust-shift32 "$out" "$out/fixture_shift.rs"
     expect_missing naga wgsl-shift32 "$out" "$out/fixture_shift.wesl"
