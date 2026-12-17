@@ -37,12 +37,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features scalar-params --bin scalar_params
-bin=target/release/scalar_params
+build --features scalar-params --bin scalar_params
+bin=$bindir/scalar_params
 
 mkdir -p out
 echo "== scalar_params: GPU against CPU"
-"$bin" "$gen/scalar_params.wesl" "$gen/vectors.txt" ${1:+"$1"} | tee out/scalar-params.txt
+run_main out/scalar-params.txt "$bin" "$gen/scalar_params.wesl" "$gen/vectors.txt" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program must exit with 1 on FILE, with mismatches in every set
 # that has compared pairs.
@@ -51,6 +51,7 @@ expect_mismatch() {
   "$bin" "$2" "$gen/vectors.txt" > "out/$1.txt"
   local code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^wave_step ' "out/$1.txt"
   if [ "$code" != 1 ] || grep -E '^wave_step ' "out/$1.txt" | grep -vE ' 0 compared,' \
     | grep -qE ' 0 mismatched values'; then

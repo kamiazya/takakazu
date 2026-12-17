@@ -34,12 +34,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features splitmix64 --bin splitmix64
-bin=target/release/splitmix64
+build --features splitmix64 --bin splitmix64
+bin=$bindir/splitmix64
 
 mkdir -p out
 echo "== splitmix64: GPU against CPU"
-"$bin" "$gen/splitmix64.wesl" "$gen/vectors.txt" ${1:+"$1"} | tee out/splitmix64.txt
+run_main out/splitmix64.txt "$bin" "$gen/splitmix64.wesl" "$gen/vectors.txt" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program on FILE must exit with 1, with mismatched GPU words in
 # both sets and none of the CPU words differing from the native implementation.
@@ -49,6 +49,7 @@ expect_mismatch() {
   "$bin" "$2" "$gen/vectors.txt" 4096 > "out/$1.txt"
   code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^splitmix64 ' "out/$1.txt"
   if [ "$code" != 1 ] || grep -qE '^splitmix64 [a-z]+: [0-9]+ states, 0 mismatched words' "out/$1.txt" \
     || grep -qE ' [1-9][0-9]* native mismatched words' "out/$1.txt"; then

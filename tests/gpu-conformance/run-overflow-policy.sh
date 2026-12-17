@@ -36,12 +36,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features overflow-policy --bin overflow_policy
-bin=target/release/overflow_policy
+build --features overflow-policy --bin overflow_policy
+bin=$bindir/overflow_policy
 
 mkdir -p out
 echo "== overflow policies: GPU against CPU"
-"$bin" "$gen/overflow_policy.wesl" "$gen/vectors.txt" ${1:+"$1"} | tee out/overflow-policy.txt
+run_main out/overflow-policy.txt "$bin" "$gen/overflow_policy.wesl" "$gen/vectors.txt" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program on FILE must exit with 1, with mismatched GPU words in
 # both sets and no CPU word differing from the standard library.
@@ -51,6 +51,7 @@ expect_mismatch() {
   "$bin" "$2" "$gen/vectors.txt" 4096 > "out/$1.txt"
   code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^overflow_policy ' "out/$1.txt"
   if [ "$code" != 1 ] || grep -qE '^overflow_policy [a-z]+: [0-9]+ inputs, 0 mismatched words' "out/$1.txt" \
     || grep -qE ' [1-9][0-9]* native mismatched words' "out/$1.txt"; then
