@@ -1193,6 +1193,48 @@ name = "Alpha"
         else:
             print(f"caught: {name}")
 
+    # Only an envelope binds an artifact to a commit. Without one, what is read from the artifact
+    # is bound to no commit, never to the revision being assessed; and the missing envelope is
+    # a problem whether or not the unit has a check.sh.
+    def no_envelope():
+        ev = evidence(tmp, repo, claims=tested_shared)
+        (ev / "placement-evidence-alpha" / "envelope.json").unlink()
+        return ev
+
+    rev = head(repo)
+    name = "an artifact without an envelope, bound to no commit"
+    code, out, err = collect_raw("evidence", str(repo), str(no_envelope()), "alpha/package",
+                                 "model-kernel", "--assess", assess)
+    read = json.loads(out)["evidence"] if code == 0 else []
+    bound = [e["claim"] for e in read
+             if e["revision"]["commit"] == rev or f"at {rev[:12]}" in e["source"]]
+    unsaid = [e["claim"] for e in read
+              if e["source"].startswith("CI:") and "at an unknown commit" not in e["source"]]
+    if code != 0:
+        fail(f"control {name}: exit {code}: {err.strip().splitlines()[-1:]}")
+    elif bound:
+        fail(f"control {name}: {bound} bound to the assessed revision {rev[:12]}")
+    elif unsaid or "common.semantic-assurance" not in [e["claim"] for e in read]:
+        fail(f"control {name}: {unsaid or 'no semantic-assurance result'} do not say the "
+             "commit is unknown")
+    else:
+        print(f"caught: {name}")
+    name = "an artifact without an envelope, for a unit without a check.sh"
+    check = repo / "experiments" / "alpha" / "check.sh"
+    saved = check.read_bytes()
+    check.unlink()
+    try:
+        code, out, err = collect_raw("evidence", str(repo), str(no_envelope()), "alpha/package",
+                                     "model-kernel", "--assess", assess)
+    finally:
+        check.write_bytes(saved)
+    problems = [line[len("problem: "):] for line in err.splitlines()
+                if line.startswith("problem: ")]
+    if code != 0:
+        fail(f"control {name}: exit {code}: {err.strip().splitlines()[-1:]}")
+    else:
+        expect_problem(name, problems, "no envelope.json in placement-evidence-alpha")
+
     # Axiom reports are read by the theorem each one names, not by its position: alpha/core
     # names Alpha.t only, so a report of Alpha.u in Alpha.t's place must not prove it. A name
     # reported twice, or a theorem with no report, is a problem and proves nothing.
