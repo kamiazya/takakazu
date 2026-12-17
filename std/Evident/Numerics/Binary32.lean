@@ -247,12 +247,12 @@ theorem log2Aux_eq : ∀ fuel n, n ≤ fuel → log2Aux fuel n = n.log2
 
 /-- `Nat.log2` (`log2_eq`). In Lean core v4.36.0, `Nat.log2` (`Init/Data/Nat/Log2.lean`) is
 defined by `Nat.rec` and the kernel reduces it, so a statement about finitely many results of
-the operations below can be proven by `decide +kernel`, without `native_decide` and its axiom
-`Lean.ofReduceBool`.
+the operations below can be proven by `decide +kernel`, without `native_decide` and the axiom
+it adds.
 
-This definition was written for Lean core v4.19.0, where `Nat.log2` was defined by
-well-founded recursion and the kernel did not reduce it; `log2` was then `log2Aux n n`, which
-`log2Aux_eq` proves equal to `Nat.log2`. -/
+`log2` was first written for Lean core v4.19.0, where `Nat.log2` was defined by well-founded
+recursion and the kernel did not reduce it; `log2` was then `log2Aux n n`, which `log2Aux_eq`
+proves equal to `Nat.log2`. -/
 def log2 (n : Nat) : Nat := n.log2
 
 @[csimp] theorem log2_eq_nat_log2 : @log2 = @Nat.log2 := rfl
