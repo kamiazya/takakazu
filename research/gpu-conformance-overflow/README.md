@@ -8,7 +8,9 @@ decision. It answers the comparison the maintainer asked for in kamiazya/takakaz
 Pre-registration: sections 1 to 5 were committed in `a4da189` before any lake or cargo run of
 this record. The evidence is that commit's local commit time, 2026-12-17T01:23:54Z, and that it
 contains only this README; the commit was not pushed at that time, so no third party can
-confirm the order.
+confirm the order. After the run, one sentence of section 2 was corrected for a typo (the
+two environment variables were written as one, `VK_DRIVER_FILES=VK_ICD_FILENAMES=...`); its
+meaning is unchanged, and `git diff a4da189 HEAD` shows every later change to sections 1 to 5.
 
 ## 1. Question
 
