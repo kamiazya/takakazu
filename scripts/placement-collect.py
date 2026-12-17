@@ -1243,8 +1243,10 @@ class Evidence:
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
         shared = [c for _, c in claims if c.get("target") == "shared"]
-        # A claim whose target is missing or unknown lowers every result it could belong to,
-        # and creates one only when it is refuted, so that the result can only be refuted.
+        # A claim whose target is missing or unknown lowers every result it could belong to. It
+        # creates a model.conformance result only when it is refuted, so that result can only be
+        # refuted; common.semantic-assurance is reported only with an axiom report (below), so
+        # there it can only lower a result.
         loose = [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
         refuted = any(manifest_status(c) == "refuted" for c in loose)
         if shared or axioms is not None or refuted:
