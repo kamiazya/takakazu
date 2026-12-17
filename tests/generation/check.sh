@@ -47,7 +47,8 @@
 #     that calls guarded_div_rem with eight arguments must be rejected;
 #  8. cargo test of expected/, then cargo hack test --each-feature and --all-features (the
 #     opt-in GPU test runs where a Vulkan adapter is found, and otherwise prints that it was
-#     skipped);
+#     skipped); the check of the GPU test lines must reject copies of the two logs without the
+#     line of one function, with it cut by a `test ... ok` line, or after a `test ... `;
 #  9. teeth: in a copy of expected/ with the first shift amount of the Rust step changed, exactly
 #     the vector test fails; the same with a constant of each fixture changed and the vector
 #     test of that fixture; in a copy whose link entry imports and calls an undeclared name,
@@ -113,7 +114,7 @@ step() {
   echo "==> $1"
 }
 
-for tool in lake cargo cargo-hack rustc naga python3 sha256sum diff cmp sed; do
+for tool in lake cargo cargo-hack rustc naga python3 sha256sum diff cmp sed awk; do
   command -v "$tool" >/dev/null || { echo "FAIL: required tool not found: $tool" >&2; exit 127; }
 done
 rust_version=$(rustc --version | cut -d' ' -f2)
@@ -500,18 +501,54 @@ cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --each-feature --
 cargo hack test "${lt[@]}" --manifest-path "$crate/Cargo.toml" --all-features -- --show-output 2>&1 | tee out/cargo-hack-all.log
 # What the opt-in GPU test did: matched on an adapter, or skipped without one.
 # The line goes through the harness's capture and --show-output prints it after the tests, whole.
-# Each run with the feature gpu-test must print one of the two; nothing else is required.
-for log in out/cargo-hack-each.log out/cargo-hack-all.log; do
-  grep -Eq '^generation-reference gpu-test: (SKIPPED, .*: the WESL function random::xorshift32::xorshift32_step was not run|random::xorshift32::xorshift32_step matched [0-9]+ vectors)' "$log" \
-    || { echo "$log: no line of the GPU test" >&2; exit 1; }
-  # The GPU test of each function of the fixtures: matched, or skipped for that function.
-  for fn in fixture::array_state::array_state_next fixture::array_state::array_state_advance \
-    fixture::guarded_div::guarded_div_rem; do
-    grep -Eq "^generation-reference gpu-test: (SKIPPED, .*: the WESL function $fn was not run|$fn matched [0-9]+ vectors)" "$log" \
-      || { echo "$log: no line of the GPU test of $fn" >&2; exit 1; }
+# Each run with the feature gpu-test must print one of the two for the model and for each
+# function of the fixtures; nothing else is required.
+gpu_lines() { # LOG: the line of the GPU test of each function, from the start of a line
+  local fn
+  for fn in random::xorshift32::xorshift32_step fixture::array_state::array_state_next \
+    fixture::array_state::array_state_advance fixture::guarded_div::guarded_div_rem; do
+    grep -Eq "^generation-reference gpu-test: (SKIPPED, .*: the WESL function $fn was not run|$fn matched [0-9]+ vectors)" "$1" \
+      || { echo "$1: no line of the GPU test of $fn" >&2; return 1; }
   done
+}
+for log in out/cargo-hack-each.log out/cargo-hack-all.log; do
+  gpu_lines "$log" || exit 1
 done
 grep -h '^generation-reference gpu-test: ' out/cargo-hack-all.log
+# Teeth, on copies of the two logs: without the line of one function, with the line cut inside
+# the function's name by a `test ... ok` line of the harness, or with the line after a
+# `test ... ` that the harness had not ended, the check must name that function. The list is
+# written out again rather than shared with gpu_lines, so that dropping a function from the
+# check fails here.
+rm -rf out/gpu-teeth
+mkdir -p out/gpu-teeth
+for log in out/cargo-hack-each.log out/cargo-hack-all.log; do
+  for fn in random::xorshift32::xorshift32_step fixture::array_state::array_state_next \
+    fixture::array_state::array_state_advance fixture::guarded_div::guarded_div_rem; do
+    for shape in missing split prefixed; do
+      d="out/gpu-teeth/$(basename "$log" .log)-${fn##*::}-$shape"
+      awk -v fn="$fn" -v shape="$shape" '
+        index($0, "generation-reference gpu-test: ") == 1 && (i = index($0, " " fn " ")) {
+          if (shape == "missing") next
+          if (shape == "split") {
+            i += 1 + int(length(fn) / 2)
+            print substr($0, 1, i - 1) "test gpu_teeth ... ok"
+            print substr($0, i)
+            next
+          }
+          print "test gpu_teeth ... " $0
+          print "ok"
+          next
+        }
+        { print }' "$log" > "$d.log"
+      cmp -s "$log" "$d.log" && { echo "gpu teeth $d: no line of $fn changed" >&2; exit 1; }
+      gpu_lines "$d.log" 2> "$d.err" && { echo "gpu teeth $d: the check accepted the log" >&2; exit 1; }
+      grep -qxF "$d.log: no line of the GPU test of $fn" "$d.err" \
+        || { cat "$d.err" >&2; echo "gpu teeth $d: rejected, but not for $fn" >&2; exit 1; }
+    done
+  done
+  echo "gpu teeth: $log without, cut inside and after a test fragment, the line of each function: rejected"
+done
 # The number of vectors the GPU test matched, when a Vulkan adapter was found.
 if grep -q '^generation-reference gpu-test: .* matched' out/cargo-hack-all.log; then
   python3 -I "$tc" grab "$rec" gpu.vectors out/cargo-hack-all.log \
