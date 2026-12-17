@@ -14,8 +14,9 @@ Usage:
   compile.py controls DIR   the negative controls of the oracle, on 50 programs that `run` passed.
 
 `run` also runs the orc_* programs of `fuzz --oracle` (DIR/orc), a population of its own: it is
-reported apart, and the minimum counts apply to it alone; the other population (the phase-1
-population) is reported with the same minimum counts, which are not a condition of the exit code.
+reported apart, and the minimum counts apply to it alone; the other population (the programs of
+check.sh's default run) is reported with the same minimum counts, which are not a condition of the
+exit code. Without DIR/orc, or with no orc_* program, `run` fails.
 
 The programs are concatenated into batches (each function has its own name), so that rustc
 runs once per batch: rustc --edition=2021 --crate-type lib -D warnings, a full build as
@@ -424,12 +425,14 @@ def oracle_run(directory, args):
     if len(bad) > 40:
         print(f"  ... {len(bad) - 40} more (oracle/outcomes.tsv)", file=sys.stderr)
     failures = [f"{len(bad)} programs failed or are missing"] if bad else []
-    # The minimum counts of the phase-1 population: reported, not a condition of the exit code.
+    # The minimum counts of the default run's programs: reported, not a condition of the exit code.
     for f in below_minimums(len(executed), vectors, per_cons, mins):
-        print("oracle (phase-1 population, reported, not a condition): " + f, file=sys.stderr)
-    orc = os.path.isdir(os.path.join(directory, "orc"))
-    if orc:
+        print("oracle (programs of the default run, reported, not a condition): " + f, file=sys.stderr)
+    # The minimum counts apply to the orc_* population, so it must be there.
+    if os.path.isdir(os.path.join(directory, "orc")):
         failures += orc_run(directory, rounds, mins)
+    else:
+        failures.append(f"no orc_* population ({os.path.join(directory, 'orc')} is missing; run `fuzz --oracle`)")
     for f in failures:
         print("oracle: " + f, file=sys.stderr)
     return 1 if failures else 0
@@ -463,6 +466,8 @@ def orc_run(directory, rounds, mins):
     work = os.path.join(odir, "build")
     os.makedirs(work, exist_ok=True)
     manifest, progs, broken = load_orc(directory)
+    if not manifest:
+        return [f"no orc_* program in {os.path.join(odir, 'manifest.tsv')}"]
     res = run_all(work, progs)
     outcome = {}
     for name, m in manifest.items():
