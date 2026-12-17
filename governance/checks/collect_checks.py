@@ -23,7 +23,9 @@ on small git repositories built for each case.
    [[lean_lib]]), a glob outside its library or of the wrong type, a lakefile.lean, a
    missing Cargo.lock, CI evidence from another commit or of a failed check, an axiom outside the
    allowed set (in an axiom report, or named in the evidence of a proven manifest claim),
-   missing axiom reports, a missing manifest, approvals from an outside author
+   missing axiom reports (also, for a package unit with a proven shared claim, a missing or
+   malformed axioms.txt, beside its report naming sorryAx and its report on the allowed
+   axioms), a missing manifest, approvals from an outside author
    or on another commit, and failures of the collection itself (exit status 2), among them
    each way a unit can leave its layout: a file that holds another unit or a unit of another
    experiment, a file not in the format of the repository, one that is not JSON, a file or
@@ -977,11 +979,84 @@ name = "Alpha"
         "axioms.txt has 0 reports for 1",
         check=lambda c, _: None if "common.semantic-assurance" not in c
         else "a semantic-assurance claim without axiom reports")
+    def no_axioms_txt(ev):
+        (ev / "placement-evidence-alpha" / "axioms.txt").unlink()
+        return ev
+
+    evidence_control(
+        "no axioms.txt", no_axioms_txt(evidence(tmp, repo)),
+        "no axioms.txt in placement-evidence-alpha",
+        check=lambda c, _: None if "common.semantic-assurance" not in c
+        else "a semantic-assurance claim without an axiom report")
+    # A package unit reads its shared claims from its manifest as well, but a proven shared
+    # claim is no axiom report: without a readable report its semantic assurance stays
+    # unknown, as for a unit with modules, and never stronger than with a report that names
+    # sorryAx. Each case keeps the default manifest, with one proven shared claim; each
+    # evidence is built when its case runs, since evidence() replaces the previous one.
+    package_assurance = (
+        ("package unit with axioms.txt missing", lambda: no_axioms_txt(evidence(tmp, repo)),
+         "no axioms.txt in placement-evidence-alpha", None),
+        ("package unit with axioms.txt malformed",
+         lambda: evidence(tmp, repo, axioms="nothing\n"),
+         "axioms.txt has 0 reports for 1", None),
+        ("package unit with an axiom report naming sorryAx",
+         lambda: evidence(tmp, repo,
+                          axioms="'Alpha.t' depends on axioms: [propext, sorryAx]\n"),
+         None, "unknown"),
+        ("package unit with an axiom report on the allowed axioms",
+         lambda: evidence(tmp, repo), None, "proven"))
+    for name, ev, text, want in package_assurance:
+        req, problems = request(repo, ev(), "alpha/package", "model-kernel")
+        got = claims(req).get("common.semantic-assurance", {}).get("status")
+        messages = []
+        if text is not None and not has_problem(problems, text):
+            messages.append(f"no problem containing {text!r}; got {problems}")
+        if text is None and problems:
+            messages.append(f"problems {problems}")
+        if got != want:
+            messages.append(f"common.semantic-assurance is {got}, not {want or 'absent'}")
+        if messages:
+            fail(f"control {name}: " + "; ".join(messages))
+        else:
+            print(f"{'read' if want == 'proven' else 'caught'}: {name}")
     evidence_control(
         "missing manifest", evidence(tmp, repo, manifest=False),
         "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
         check=lambda c, _: None if "model.conformance" not in c and "model.claim-scope" not in c
         else "model claims without a manifest")
+    # A package unit whose manifest is missing or unreadable has lost the claims that could
+    # weaken its semantic assurance: the criterion stays unknown, never stronger than with
+    # the manifest. The first case is the same evidence with its manifest present.
+    tested_shared = [{"claim": "t", "target": "shared", "status": "tested", "scope": "1 = 1"}]
+
+    def semantic_assurance(want):
+        def check(c, _):
+            got = c.get("common.semantic-assurance", {}).get("status")
+            return None if got == want else \
+                f"common.semantic-assurance is {got or 'absent'}, not {want or 'absent'}"
+        return check
+
+    def manifest_text(text):
+        def edit(ev):
+            (ev / "placement-evidence-alpha" / "out" / "manifest.json").write_text(text)
+            return ev
+        return edit
+
+    evidence_control(
+        "package unit with a manifest whose shared claim is tested",
+        evidence(tmp, repo, claims=tested_shared), None,
+        unit="alpha/package", dest="model-kernel", check=semantic_assurance("tested"))
+    evidence_control(
+        "package unit with out/manifest.json missing",
+        evidence(tmp, repo, manifest=False), "manifest out/manifest.json is missing",
+        unit="alpha/package", dest="model-kernel", check=semantic_assurance(None))
+    for name, text in (("malformed (claims not a list)", "{\"claims\": 1}"),
+                       ("not JSON", "{\"claims\": [")):
+        evidence_control(
+            f"package unit with out/manifest.json {name}",
+            manifest_text(text)(evidence(tmp, repo, claims=tested_shared)),
+            "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
+            check=semantic_assurance(None))
 
     # Axiom reports are read by the theorem each one names, not by its position: alpha/core
     # names Alpha.t only, so a report of Alpha.u in Alpha.t's place must not prove it. A name
@@ -1033,6 +1108,17 @@ name = "Alpha"
                  f"{claims(req)['common.semantic-assurance']}")
         else:
             print(f"caught: {name}")
+    # A unit that declares no manifest (manifests: []) has none to lose: its axiom report alone
+    # still decides its semantic assurance.
+    r = build(tmp, only_units(
+        {"unit": "alpha/package", "experiment": "alpha", "manifests": [],
+         "destinations": ["evidentc-core", "model-kernel"], "scope": "the package"}))
+    req, problems = request(r, evidence(tmp, r, manifest=False), "alpha/package", "model-kernel")
+    got = claims(req).get("common.semantic-assurance", {}).get("status")
+    if got != "proven" or any("manifest" in p for p in problems):
+        fail(f"positive: a unit with manifests: [] gives {got}, problems {problems}")
+    else:
+        print("read: a unit with manifests: [] on its axiom report")
     repo = build(tmp)
 
     # Approvals.
