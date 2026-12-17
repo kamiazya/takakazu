@@ -257,3 +257,99 @@ times slower.
 - If so, whether to first run the remaining programs under R+OC to look for false positives.
 - Whether a panic (exit 101) should be reported as its own outcome by the run scripts, distinct
   from a mismatch (exit 1).
+
+## 10. Second round: the remaining programs (pre-registration)
+
+Written and committed before any lake or cargo run of this round. Every result of this round is
+stated for this host only: the rustc named in section 11, Mesa lavapipe 25.2.8 (the package of
+section 6), x86_64 Linux. Nothing in it is claimed for another toolchain, driver or machine.
+
+### 10.1 Programs
+
+The binaries of `tests/gpu-conformance/src/bin` at `c47bd75` are 13; round one covered
+`overflow_policy` and `scalar_params_u32` (and the main program). The other 11, with the run
+script that runs each and its negative controls (all of them change the WGSL or WESL that the
+GPU runs, never the Rust):
+
+| Program | Script | Inputs of the main run (the script's defaults) | Negative controls (expected: exit 1 and the script's condition on the printed lines) |
+|---|---|---|---|
+| `conversions` | `run-conversions.sh` | vectors + random | `conversions_zero_extend`, `conversions_or1` |
+| `exp` | `run-exp.sh` | vectors + 16777216 random | the coefficient 1/7! times ten |
+| `fixed_point` | `run-fixed-point.sh` | vectors + random | `fixed_point_shift12`, `fixed_point_noparity` |
+| `posterize` | `run-posterize.sh` | vectors + all 2^32 f32 bit patterns | the clamp bound compared as 2 |
+| `prefix_xor` | `run-prefix-xor.sh` | vectors + random | `prefix_xor_shift`, `prefix_xor_carry` |
+| `scalar_params` | `run-scalar-params.sh` | every parameter set of the vectors | the mutated lowerings `swap`, `as_element` |
+| `splitmix64` | `run-splitmix64.sh` | vectors + random | `splitmix64_carry`, `splitmix64_const` |
+| `storage` | `run-storage.sh` | 8 x 8 and 64 x 64 grids, default counts | the coefficient 0.2 changed to 0.21 |
+| `storage_uniform` | `run-storage.sh` | the wave and gather vectors | `swap-fields`, `same-field`, `as-element`, `gather-swap-fields` |
+| `two_sum` | `run-two-sum.sh` | vectors + random (exit 0 or 1 both accepted) | the last Dekker term `al * bh` |
+| `wave` | `run-wave.sh` | vectors, unit and scaled sets | `wave_coef_mutant`, `wave_index_mutant` |
+
+That is 20 negative controls. `storage` and `storage_uniform` are built by one cargo command.
+
+### 10.2 Method
+
+- **Inputs.** The emitted files are generated with `lake build generate` and `lake exe generate`
+  as each experiment's `check.sh` does. `wave-grid` and `exp-f32` require mathlib in their
+  `lakefile.toml`, and this host has no copy of it; their generators do not import mathlib
+  (`exp-f32/Main.lean` says so; `wave-grid`'s `generate` imports `WaveGrid` and `Evidentc`).
+  If lake cannot resolve the manifest without fetching mathlib, they are generated from a
+  scratch copy of the experiment's sources whose `lakefile.toml` keeps only the generator's
+  libraries and the path requirement on evidentc; section 11 then says so. `run-storage.sh`
+  generates its own inputs in `experiments/storage-lowering/out/` (an ignored directory).
+- **Scratch mirrors.** As in round one, one mirror tree per configuration outside the
+  repository: a copy of `tests/gpu-conformance` (sources, `Cargo.toml`, `Cargo.lock`, `shaders/`,
+  `records/`, the scripts; no `target/` or `out/`), `scripts/` as a symbolic link, and
+  `experiments/<name>/out/...` holding the generated files (for `storage-lowering`, a symbolic
+  link to the experiment, since its script runs lake there). The run scripts read
+  `target/release/<bin>`, so each configuration needs its own mirror; R+OC is the same mirror
+  content with `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true` in the environment of every cargo
+  call. `tests/gpu-conformance` itself is not edited.
+- **Toolchain.** The scripts call `cargo` and `rustc` of the default toolchain, which is
+  rustc 1.97.0 on this host, while the crate declares `rust-version = "1.97.1"`. If cargo 1.97.0
+  refuses to build the crate for that reason, every build of this round uses 1.97.1
+  (`RUSTUP_TOOLCHAIN=1.97.1`, as round one did with `cargo +1.97.1`), and the results are stated
+  for 1.97.1, not 1.97.0. `--ignore-rust-version` is not used.
+- **Observations.** A harness (`harness/round2.py`) runs, per configuration, the main run and
+  every negative control with the arguments the script uses, and records the exit status,
+  the printed lines and any panic message. It applies the script's own condition to each
+  control. Then each run script is run once per configuration in its mirror, and its log and
+  exit status are kept, to see how the script itself judges the runs. The scripts are
+  expected to fail at their last step, the comparison with the committed record, because the
+  records name Mesa 26.2.4; that failure is separated from R versus R+OC by comparing the two
+  configurations' printed lines directly.
+- **Comparison (b).** Every line a program prints, minus the lines that name the adapter and
+  driver (identical in both, recorded once) and minus the measured times of `storage`'s
+  `timing` lines (they vary between runs; their counts are compared).
+- **Run time (d).** Wall time of the main run of each program, interleaved R, R+OC; 5
+  repetitions each, or 3 for a program whose first run takes longer than 60 s. Min, median,
+  max. The printed lines of every repetition must equal those of the first.
+- **Cleanup.** The mirrors' `target/` and `out/` are deleted at the end; only summaries and
+  small raw files are committed under `results/round2/`.
+
+### 10.3 Predictions and what refutes them
+
+1. **(a) No false positive.** No program panics in R+OC on its main run. Basis: the harness
+   code of each program uses `wrapping_*` for its hashes and pseudo-random generators, and the
+   emitted Rust that round one read printed wrapping operations as `wrapping_*`. Refuted by any
+   panic or exit status other than R's. Where a panic is most likely if it exists: a loop
+   counter over all 2^32 inputs (`posterize`), index arithmetic with a large constant in the
+   emitted Rust (`wave`, `storage`), u32 products (`fixed_point`, `splitmix64`).
+2. **(b) No output difference.** Every compared line of every program and control is the same
+   in R and R+OC. Refuted by one differing line.
+3. **(c) Controls unchanged.** Each of the 20 controls gives exit 1 in R+OC as in R, and passes
+   the script's condition in both. The CPU side of a control is the unmodified Rust on the same
+   inputs as the main run, so no new overflow is expected on it; the only code that sees the
+   changed GPU words is the comparison. Refuted by a control that panics (exit 101) in R+OC,
+   or that passes in one configuration and fails in the other. A control that expects a
+   mismatch and panics instead is reported as such, and the script's verdict on it recorded.
+4. **(d) Run time.** The median of R+OC is within 10% of R's for every program, or the
+   difference is inside the spread (min to max) of the repetitions. Refuted by a median
+   difference larger than 10% and outside the spread. One machine, shared with other jobs:
+   a measurement here, not a bound.
+5. **The scripts.** Run in a mirror, each script passes its main run and every control in both
+   configurations and fails at the record comparison, on the same keys in R and R+OC. Refuted by
+   a script that fails earlier in one configuration, or on different keys.
+
+These predictions say nothing about planted defects in the emitted Rust (round one), about
+inputs that the sets do not contain, or about other hosts.
