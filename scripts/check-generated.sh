@@ -13,7 +13,8 @@
 #       Build HARNESS.rs as a binary OUT linked to the libraries the rust mode built, with the
 #       rust mode's -Dwarnings and edition. Optimisation and overflow checking are independent
 #       and always passed explicitly: --opt release is -O, --opt none is -C opt-level=0,
-#       --opt 3 is -C opt-level=3; --overflow-checks gives -C overflow-checks. The default, --opt release with
+#       --opt 3 is -C opt-level=3 (on rustc 1.97, -O means the same level; --opt 3 names it
+#       explicitly); --overflow-checks gives -C overflow-checks. The default, --opt release with
 #       --overflow-checks on, is the verification harness: the emitted functions are checked
 #       for overflow wherever they are code-generated, also if #[inline] or generic (checked
 #       on rustc 1.97.0 by the self-test). A
@@ -523,7 +524,9 @@ EOF
       --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_verify"
     "$BASH" "$self" harness "$out/wrap_harness.rs" --overflow-checks off \
       --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_release"
-    # --opt 3 sets the optimisation level alone: overflow checks stay on unless turned off.
+    # --opt 3 sets the optimisation level alone: overflow checks stay on unless turned off. On
+    # rustc 1.97 -O is opt-level=3 too, so the run below checks that overflow checks survive;
+    # only the printed flags tell --opt 3 from a fall-back to -O.
     "$BASH" "$self" harness "$out/wrap_harness.rs" --opt 3 \
       --extern fixture_wrap="$out/libfixture_wrap.rlib" -o "$out/wrap_o3" | tee "$out/wrap_o3.log"
     grep -qF -- "-C opt-level=3 -C overflow-checks=on ok" "$out/wrap_o3.log" || {
