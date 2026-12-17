@@ -1004,12 +1004,22 @@ name = "Alpha"
             fail(f"control {name}: common.semantic-assurance is {got['status']}, not absent")
         elif not target:
             print(f"caught: {name}")
-    # A refuted claim stays refuted without its target: it makes both results it could belong
-    # to refuted, where without it there would be none.
+    # A refuted claim stays refuted without its target: each result it could belong to is what
+    # it is with the claim's target shared or rust, refuted where that result exists.
     refuted_claim = {"claim": "c", "status": "refuted", "scope": "1 = 1", "evidence": "Alpha.t"}
-    req, _ = request(r, evidence(tmp, r, claims=[refuted_claim]), "alpha/package",
-                     "model-kernel")
-    message = model_statuses(("refuted", "refuted"))(claims(req), req)
+
+    def refuted_request(target):
+        cl = [{**refuted_claim, **target}]
+        req, _ = request(r, evidence(tmp, r, claims=cl), "alpha/package", "model-kernel")
+        return req, claims(req)
+
+    want = (refuted_request({"target": "shared"})[1].get("common.semantic-assurance", {})
+            .get("status"),
+            refuted_request({"target": "rust"})[1].get("model.conformance", {}).get("status"))
+    req, c = refuted_request({})
+    message = model_statuses(want)(c, req)
+    if "refuted" not in want:
+        message = f"no targeted claim gives a refuted result: {want}"
     if message:
         fail(f"control a refuted claim without a target: {message}")
     else:
