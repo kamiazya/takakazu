@@ -46,6 +46,8 @@ An incomplete reading must make a closure incomplete, never allowed; every failu
 error (exit code 1), never a skipped check.
 A manifest claim that lacks a field must weaken a result, never strengthen it: a proven claim
 without evidence or with blank evidence is caught, and so is a claim without a target.
+Malformed evidence (a manifest claim that is not an object, a manifest or an axiom report that
+is not UTF-8) is a problem that names its file and its cause, never a traceback.
 
 Usage: python3 collect_checks.py COLLECTOR ASSESS ROOT
 """
@@ -1113,6 +1115,44 @@ name = "Alpha"
             manifest_text(text)(evidence(tmp, repo, claims=tested_shared)),
             "manifest out/manifest.json is missing", unit="alpha/package", dest="model-kernel",
             check=semantic_assurance(None))
+    # Malformed evidence is a problem that names its file and its cause, never a traceback,
+    # and it drops what the file would have said, as a missing one does: a manifest with a
+    # claim that is not an object, a manifest that is not UTF-8, an axiom report that is not
+    # UTF-8. Each evidence is built when its case runs, since evidence() replaces the previous.
+    def evidence_bytes(rel, data, **kwargs):
+        def make():
+            ev = evidence(tmp, repo, **kwargs)
+            (ev / "placement-evidence-alpha" / rel).write_bytes(data)
+            return ev
+        return make
+
+    for name, make, unit, dest, text in (
+            ("a manifest claim that is not an object",
+             evidence_bytes("out/manifest.json",
+                            json.dumps({"claims": tested_shared + [1]}).encode()),
+             "alpha/package", "model-kernel",
+             "manifest out/manifest.json has a claim that is not an object"),
+            ("a manifest that is not UTF-8",
+             evidence_bytes("out/manifest.json", b"{\"claims\": [\"\xff\"]}",
+                            claims=tested_shared),
+             "alpha/package", "model-kernel", "manifest out/manifest.json is not UTF-8 text"),
+            ("an axiom report that is not UTF-8",
+             evidence_bytes("axioms.txt", b"'Alpha.t' depends on axioms: [propext]\n\xff\n",
+                            manifest=False),
+             "alpha/core", "shared-math", "axioms.txt in placement-evidence-alpha is not UTF-8")):
+        code, out, err = collect_raw("evidence", str(repo), str(make()), unit, dest,
+                                     "--assess", assess)
+        problems = [line[len("problem: "):] for line in err.splitlines()
+                    if line.startswith("problem: ")]
+        if code != 0:
+            fail(f"control {name}: exit {code}: {err.strip().splitlines()[-1:]}")
+        elif not has_problem(problems, text):
+            fail(f"control {name}: no problem containing {text!r}; got {problems}")
+        elif "common.semantic-assurance" in claims(json.loads(out)):
+            fail(f"control {name}: common.semantic-assurance is "
+                 f"{claims(json.loads(out))['common.semantic-assurance']['status']}, not absent")
+        else:
+            print(f"caught: {name}")
 
     # Axiom reports are read by the theorem each one names, not by its position: alpha/core
     # names Alpha.t only, so a report of Alpha.u in Alpha.t's place must not prove it. A name
