@@ -44,6 +44,8 @@ on small git repositories built for each case.
 
 An incomplete reading must make a closure incomplete, never allowed; every failure here is an
 error (exit code 1), never a skipped check.
+A manifest claim that lacks a field must weaken a result, never strengthen it: a proven claim
+without evidence or with blank evidence is caught, and so is a claim without a target.
 
 Usage: python3 collect_checks.py COLLECTOR ASSESS ROOT
 """
@@ -339,8 +341,10 @@ def evidence(tmp, repo, outcome="success", sha=None, axioms=None, manifest=True,
         else "'Alpha.t' depends on axioms: [propext]\n")
     if manifest:
         (d / "out" / "manifest.json").write_text(json.dumps({"claims": claims or [
-            {"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1"},
-            {"claim": "t_rust", "target": "rust", "status": "tested", "scope": "1 = 1"}]}))
+            {"claim": "t", "target": "shared", "status": "proven", "scope": "1 = 1",
+             "evidence": "Alpha.t"},
+            {"claim": "t_rust", "target": "rust", "status": "tested", "scope": "1 = 1",
+             "evidence": "Alpha.t_rust"}]}))
     return where
 
 
@@ -973,6 +977,58 @@ name = "Alpha"
     message = model_statuses(("proven", "proven"))(claims(req), req)
     if message:
         fail(f"positive evidence: manifest claims on the allowed axioms: {message}")
+    # A proven claim whose evidence is absent or blank names nothing its axioms could be
+    # checked against, so it is not proven here. A claim without a target weakens every result
+    # it could belong to (the shared one, and the rust and wesl one when there is one), but
+    # never creates one.
+    no_evidence, blank_evidence = proven_claims("Alpha.t", "Alpha.t_rust"), \
+        proven_claims("   ", "Alpha.t_rust")
+    del no_evidence[0]["evidence"]
+    untargeted = {"claim": "u", "status": "unknown", "scope": "1 = 1"}
+    for name, manifest_claims, want in (
+            ("a proven manifest claim without evidence", no_evidence, ("unknown", "proven")),
+            ("a proven manifest claim with blank evidence", blank_evidence,
+             ("unknown", "proven")),
+            ("a manifest claim without a target",
+             proven_claims("Alpha.t", "Alpha.t_rust") + [untargeted], ("unknown", "unknown")),
+            ("a manifest claim without a target, and no rust or wesl claim",
+             proven_claims("Alpha.t", "Alpha.t_rust")[:1] + [untargeted], ("unknown", None))):
+        evidence_control(name, evidence(tmp, repo, claims=manifest_claims), None,
+                         unit="alpha/package", dest="model-kernel", check=model_statuses(want))
+    # Without Axioms.lean and without a shared claim there is no shared result, and a claim
+    # without a target does not create one: it is the rust claim with its target dropped.
+    r = build(tmp, {"experiments/alpha/Axioms.lean": None})
+    for name, target in (("a rust claim without Axioms.lean", {"target": "rust"}),
+                         ("a manifest claim without a target, and no shared result", {})):
+        claim = {"claim": "t_rust", "status": "proven", "scope": "1 = 1",
+                 "evidence": "Alpha.t_rust", **target}
+        req, _ = request(r, evidence(tmp, r, claims=[claim]), "alpha/package", "evidentc-core")
+        got = claims(req).get("common.semantic-assurance")
+        if got is not None:
+            fail(f"control {name}: common.semantic-assurance is {got['status']}, not absent")
+        elif not target:
+            print(f"caught: {name}")
+    # A refuted claim stays refuted without its target: each result it could belong to is what
+    # it is with the claim's target shared or rust, refuted where that result exists.
+    refuted_claim = {"claim": "c", "status": "refuted", "scope": "1 = 1", "evidence": "Alpha.t"}
+
+    def refuted_request(target):
+        cl = [{**refuted_claim, **target}]
+        req, _ = request(r, evidence(tmp, r, claims=cl), "alpha/package", "model-kernel")
+        return req, claims(req)
+
+    want = (refuted_request({"target": "shared"})[1].get("common.semantic-assurance", {})
+            .get("status"),
+            refuted_request({"target": "rust"})[1].get("model.conformance", {}).get("status"))
+    req, c = refuted_request({})
+    message = model_statuses(want)(c, req)
+    if "refuted" not in want:
+        message = f"no targeted claim gives a refuted result: {want}"
+    if message:
+        fail(f"control a refuted claim without a target: {message}")
+    else:
+        print("caught: a refuted claim without a target")
+    repo = build(tmp)
 
     evidence_control(
         "missing axiom reports", evidence(tmp, repo, axioms="nothing\n"),

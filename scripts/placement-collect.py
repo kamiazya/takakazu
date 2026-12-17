@@ -135,7 +135,8 @@ boundaries):
               problem, and the evidence then does not bind to the revision. A theorem
               counts as proven only on ALLOWED_AXIOMS: in axioms.txt by its report, in a
               manifest (under out/ or in the repository) by the evidence text of a proven
-              claim, which is read as unknown when it mentions an axiom (AXIOM_MENTION).
+              claim, which is read as unknown when it is absent, not text or blank, or when
+              it mentions an axiom (AXIOM_MENTION).
   approvals   Reviews and comments saved from the GitHub API (a JSON list). An approval is a
               fenced block ```placement-approval``` in the body; its actor is the author's
               login only when GitHub says the author is an owner, a member or a collaborator,
@@ -220,9 +221,11 @@ def status_le(a, b):
 
 def manifest_status(claim):
     """The status of a manifest claim for the report: unknown when it is not a status, or when
-    it is proven and its evidence mentions an axiom (AXIOM_MENTION)."""
+    it is proven and its evidence is not text, is blank or mentions an axiom (AXIOM_MENTION)."""
     status = claim.get("status") if claim.get("status") in STATUSES else "unknown"
-    if status == "proven" and AXIOM_MENTION.search(str(claim.get("evidence", ""))):
+    evidence = claim.get("evidence")
+    if status == "proven" and (not isinstance(evidence, str) or not evidence.strip()
+                               or AXIOM_MENTION.search(evidence)):
         return "unknown"
     return status
 
@@ -1240,6 +1243,14 @@ class Evidence:
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
         shared = [c for _, c in claims if c.get("target") == "shared"]
+        # A claim whose target is missing or unknown lowers every result it could belong to. It
+        # creates a model.conformance result only when it is refuted, so that result can only be
+        # refuted; common.semantic-assurance is reported only with an axiom report (below), so
+        # there it can only lower a result.
+        loose = [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
+        refuted = any(manifest_status(c) == "refuted" for c in loose)
+        if shared or axioms is not None or refuted:
+            shared += loose
         status, notes = None, []
         if axioms is not None:
             status, notes = axioms, [axioms_note]
@@ -1256,6 +1267,8 @@ class Evidence:
             self.from_status("common.semantic-assurance", status,
                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
+        if model or refuted:
+            model += loose
         if "model.conformance" in required and model:
             s = "proven"
             for c in model:
