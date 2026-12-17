@@ -33,12 +33,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features wave --bin wave
-bin=target/release/wave
+build --features wave --bin wave
+bin=$bindir/wave
 
 mkdir -p out
 echo "== wave: GPU against CPU"
-"$bin" "$gen/wave_grid.wesl" "$gen/vectors.txt" ${1:+"$1"} | tee out/wave.txt
+run_main out/wave.txt "$bin" "$gen/wave_grid.wesl" "$gen/vectors.txt" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program must exit with 1 on FILE, with mismatches in every set.
 expect_mismatch() {
@@ -46,6 +46,7 @@ expect_mismatch() {
   "$bin" "$2" "$gen/vectors.txt" 4096 > "out/$1.txt"
   local code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^wave_step ' "out/$1.txt"
   if [ "$code" != 1 ] || grep -qE '^wave_step .* 0 mismatched values' "out/$1.txt"; then
     echo "negative control $1: exit code $code, expected 1 with mismatches in every set" >&2
