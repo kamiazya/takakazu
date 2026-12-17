@@ -47,12 +47,12 @@ if command -v dpkg-query > /dev/null; then
   dpkg-query -W -f='package: ${Package} ${Version}\n' mesa-vulkan-drivers libvulkan1 || true
 fi
 
-cargo build --release --locked
-bin=target/release/gpu-conformance
+build
+bin=$bindir/gpu-conformance
 
 mkdir -p out/mutant
 echo "== conformance"
-"$bin" ${1:+"$1"} | tee out/conformance.txt
+run_main out/conformance.txt "$bin" ${1:+"$1"}
 
 echo "== negative control"
 cp shaders/*.wesl out/mutant/
@@ -64,10 +64,7 @@ set +e
 code=$?
 set -e
 cat out/mutant.txt
-if [ "$code" != 1 ]; then
-  echo "negative control: exit code $code, expected 1" >&2
-  exit 1
-fi
+control_exit '' "$code"
 mismatch_lines=$(grep -E '^[a-z0-9_]+ (vectors|random): ' out/mutant.txt | sed -E 's/^([a-z0-9_]+ [a-z]+): [0-9]+ items, ([0-9]+) mismatched.*/\1 \2/')
 expected="xorshift32_step vectors 1
 xorshift32_step random 1"
@@ -114,12 +111,15 @@ cargo test --locked --manifest-path out/crate-mutant/Cargo.toml --target-dir tar
 code=$?
 set -e
 failed=$(grep -E '^test .* \.\.\. FAILED$' out/crate-mutant.txt | sed -E 's/^test (.*) \.\.\. FAILED$/\1/')
-if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_matches_lean_vectors" ]; then
+# The test must fail at its vector comparison (the assertion that names the function on the
+# GPU), not by a panic elsewhere in it, such as an overflow check.
+if [ "$code" = 0 ] || [ "$failed" != "random_xorshift32_tests::wesl_on_gpu_matches_lean_vectors" ] \
+    || ! grep -qF 'xorshift32_step on the GPU (' out/crate-mutant.txt; then
   cat out/crate-mutant.txt
   echo "crate gpu-test negative control: exit code $code, failed tests: $failed" >&2
   exit 1
 fi
-echo "crate gpu-test negative control: only $failed failed"
+echo "crate gpu-test negative control: only $failed failed, at its vector comparison"
 
 # Mutation testing of those GPU tests (wesl-mutants.py): each semantic mutant of a generated
 # WESL module, in classes by compiler construct, must fail only the GPU test of the mutated
@@ -153,11 +153,12 @@ sp=../../experiments/scalar-params
     lake exe generate u32-mutant wesl "$m" > "out/u32/mutants/$m/scalar_params_u32.wesl"
   done
 )
-cargo build --release --locked --features scalar-params-u32 --bin scalar_params_u32
-ubin=target/release/scalar_params_u32
+build --features scalar-params-u32 --bin scalar_params_u32
+ubin=$bindir/scalar_params_u32
 
 echo "== scalar-params u32: GPU against CPU"
-"$ubin" "$sp/out/u32/scalar_params_u32.wesl" "$sp/out/u32/vectors.txt" | tee out/scalar-params-u32.txt
+run_main out/scalar-params-u32.txt \
+  "$ubin" "$sp/out/u32/scalar_params_u32.wesl" "$sp/out/u32/vectors.txt"
 
 for m in swap as_element; do
   echo "== scalar-params u32: negative control, the mutated lowering $m"
@@ -165,6 +166,7 @@ for m in swap as_element; do
   "$ubin" "$sp/out/u32/mutants/$m/scalar_params_u32.wesl" "$sp/out/u32/vectors.txt" 1024 > "out/scalar-params-u32-$m.txt"
   code=$?
   set -e
+  control_exit "$m" "$code"
   grep -E '^heat_advance ' "out/scalar-params-u32-$m.txt"
   if [ "$code" != 1 ] || grep -qE '^heat_advance .* 0 mismatched words' "out/scalar-params-u32-$m.txt"; then
     echo "negative control $m: exit code $code, expected 1 with mismatched words in every set" >&2

@@ -35,12 +35,12 @@ if command -v dpkg-query > /dev/null; then
 fi
 rustc --version
 
-cargo build --release --locked --features prefix-xor --bin prefix_xor
-bin=target/release/prefix_xor
+build --features prefix-xor --bin prefix_xor
+bin=$bindir/prefix_xor
 
 mkdir -p out
 echo "== prefix_xor and prefix_xor_u64: GPU against CPU"
-"$bin" "$gen/prefix_xor.wesl" "$gen/vectors.txt" ${1:+"$1"} | tee out/prefix-xor.txt
+run_main out/prefix-xor.txt "$bin" "$gen/prefix_xor.wesl" "$gen/vectors.txt" ${1:+"$1"}
 
 # expect_mismatch NAME FILE: the program on FILE must exit with 1, with mismatched GPU words in
 # both sets and none of the CPU words differing from the native implementation.
@@ -50,6 +50,7 @@ expect_mismatch() {
   "$bin" "$2" "$gen/vectors.txt" 4096 > "out/$1.txt"
   code=$?
   set -e
+  control_exit "$1" "$code"
   grep -E '^prefix_xor ' "out/$1.txt"
   if [ "$code" != 1 ] || grep -qE '^prefix_xor [a-z]+: [0-9]+ inputs, 0 mismatched words' "out/$1.txt" \
     || grep -qE ' [1-9][0-9]* native mismatched words' "out/$1.txt"; then

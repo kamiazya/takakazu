@@ -16,6 +16,16 @@ wesl = "=0.6.0"
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 pollster = "=1.0.3"
 
+# The profile that the run scripts build the programs with by default (record.sh): release with
+# overflow checks, which make an integer overflow in the Rust that a program compares with, or in
+# the program itself, a panic (exit code 101) rather than a wrapped value. It applies to every
+# crate of the build, dependencies included. The release profile is left as it is, for comparison
+# (GPU_CONFORMANCE_PROFILE=release). This crate is its own workspace root, so cargo reads its
+# profiles.
+[profile.verify]
+inherits = "release"
+overflow-checks = true
+
 [features]
 # Builds the binary wave (src/bin/wave.rs), which compiles in the Rust function that
 # experiments/wave-grid generates into its out/ directory; run-wave.sh runs it.
