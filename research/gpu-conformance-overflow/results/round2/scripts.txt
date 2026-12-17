@@ -1,0 +1,117 @@
+# Each run script, run once per configuration in its mirror (README section 11.1).
+# Per script: the exit status, then the lines of its log that state a control's verdict, the
+# record comparison, or a panic (grep -E '^negative control|^two_sum: exit code|observed what|: recorded |differs from|panicked').
+== R run-conversions.sh: conversions exit 0
+no GPU word differs from the prototype where WGSL determines it
+negative control conversions_zero_extend: found
+negative control conversions_or1: found
+the run observed what records/conversions.json records (recorded 2026-12-03)
+== R run-exp.sh: exp exit 0
+negative control: the last coefficient times ten was found outside the tolerance
+the run observed what records/exp.json records (recorded 2026-12-05)
+== R run-fixed-point.sh: fixed-point exit 0
+negative control fixed_point_shift12: found
+negative control fixed_point_noparity: found
+the run observed what records/fixed-point.json records (recorded 2026-12-03)
+== R run-posterize.sh: posterize exit 1
+negative control: the upper bound of the clamp compared as 2 was found to differ
+adapter: recorded 'llvmpipe (LLVM 22.1.2, 256 bits)', observed 'llvmpipe (LLVM 20.1.2, 256 bits)'
+agree.exhaustive.mismatched: recorded '8388607', observed '0'
+agree.total.mismatched: recorded '8388670', observed '0'
+agree.vectors.mismatched: recorded '63', observed '0'
+driver-info: recorded 'Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)', observed 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)'
+exhaustive.identical: recorded '4286578689', observed '4294967296'
+package.libvulkan1: recorded '1.4.341.0-1', observed '1.3.275.0-1build1'
+package.mesa-vulkan-drivers: recorded '26.2.4-1ubuntu1~26.04.1', observed '25.2.8-0ubuntu0.24.04.5'
+total.identical: recorded '4286598653', observed '4294987323'
+vectors.identical: recorded '19964', observed '20027'
+the run differs from records/posterize.json. If this run is the one to claim, copy out/posterize-record.json to records/posterize.json, update the claims that name it, and regenerate.
+== R run-prefix-xor.sh: prefix-xor exit 0
+negative control prefix_xor_shift: found
+negative control prefix_xor_carry: found
+the run observed what records/prefix-xor.json records (recorded 2026-12-02)
+== R run-scalar-params.sh: scalar-params exit 0
+negative control: the mutant swap was found
+negative control: the mutant as_element was found
+the run observed what records/scalar-params.json records (recorded 2026-12-05)
+== R run-splitmix64.sh: splitmix64 exit 0
+negative control splitmix64_carry: found
+negative control splitmix64_const: found
+the run observed what records/splitmix64.json records (recorded 2026-12-02)
+== R run-storage.sh: storage exit 1
+negative control: the changed coefficient was found
+negative control swap-fields: caught
+negative control same-field: caught
+negative control as-element: caught
+negative control gather-swap-fields: caught
+adapter: recorded 'llvmpipe (LLVM 22.1.2, 256 bits)', observed 'llvmpipe (LLVM 20.1.2, 256 bits)'
+driver-info: recorded 'Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)', observed 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)'
+package.libvulkan1: recorded '1.4.341.0-1', observed '1.3.275.0-1build1'
+package.mesa-vulkan-drivers: recorded '26.2.4-1ubuntu1~26.04.1', observed '25.2.8-0ubuntu0.24.04.5'
+the run differs from out/storage-committed-compared.json. If this run is the one to claim, copy out/storage-observed-compared.json to out/storage-committed-compared.json, update the claims that name it, and regenerate.
+the run differs from records/storage.json (keys measured. apart). If this run is the one to claim, copy out/storage-record.json (with its keys measured.) to records/storage.json and update the claims.
+== R run-two-sum.sh: two-sum exit 0
+two_sum: exit code 1
+negative control: the changed Dekker term fails the relation on the GPU in both sets
+the run observed what records/two-sum.json records (recorded 2026-12-05)
+== R run-wave.sh: wave exit 0
+negative control: the changed coefficient was found
+negative control: the changed index was found
+the run observed what records/wave.json records (recorded 2026-12-05)
+== R+OC run-conversions.sh: conversions exit 0
+no GPU word differs from the prototype where WGSL determines it
+negative control conversions_zero_extend: found
+negative control conversions_or1: found
+the run observed what records/conversions.json records (recorded 2026-12-03)
+== R+OC run-exp.sh: exp exit 0
+negative control: the last coefficient times ten was found outside the tolerance
+the run observed what records/exp.json records (recorded 2026-12-05)
+== R+OC run-fixed-point.sh: fixed-point exit 0
+negative control fixed_point_shift12: found
+negative control fixed_point_noparity: found
+the run observed what records/fixed-point.json records (recorded 2026-12-03)
+== R+OC run-posterize.sh: posterize exit 1
+negative control: the upper bound of the clamp compared as 2 was found to differ
+adapter: recorded 'llvmpipe (LLVM 22.1.2, 256 bits)', observed 'llvmpipe (LLVM 20.1.2, 256 bits)'
+agree.exhaustive.mismatched: recorded '8388607', observed '0'
+agree.total.mismatched: recorded '8388670', observed '0'
+agree.vectors.mismatched: recorded '63', observed '0'
+driver-info: recorded 'Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)', observed 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)'
+exhaustive.identical: recorded '4286578689', observed '4294967296'
+package.libvulkan1: recorded '1.4.341.0-1', observed '1.3.275.0-1build1'
+package.mesa-vulkan-drivers: recorded '26.2.4-1ubuntu1~26.04.1', observed '25.2.8-0ubuntu0.24.04.5'
+total.identical: recorded '4286598653', observed '4294987323'
+vectors.identical: recorded '19964', observed '20027'
+the run differs from records/posterize.json. If this run is the one to claim, copy out/posterize-record.json to records/posterize.json, update the claims that name it, and regenerate.
+== R+OC run-prefix-xor.sh: prefix-xor exit 0
+negative control prefix_xor_shift: found
+negative control prefix_xor_carry: found
+the run observed what records/prefix-xor.json records (recorded 2026-12-02)
+== R+OC run-scalar-params.sh: scalar-params exit 0
+negative control: the mutant swap was found
+negative control: the mutant as_element was found
+the run observed what records/scalar-params.json records (recorded 2026-12-05)
+== R+OC run-splitmix64.sh: splitmix64 exit 0
+negative control splitmix64_carry: found
+negative control splitmix64_const: found
+the run observed what records/splitmix64.json records (recorded 2026-12-02)
+== R+OC run-storage.sh: storage exit 1
+negative control: the changed coefficient was found
+negative control swap-fields: caught
+negative control same-field: caught
+negative control as-element: caught
+negative control gather-swap-fields: caught
+adapter: recorded 'llvmpipe (LLVM 22.1.2, 256 bits)', observed 'llvmpipe (LLVM 20.1.2, 256 bits)'
+driver-info: recorded 'Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)', observed 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)'
+package.libvulkan1: recorded '1.4.341.0-1', observed '1.3.275.0-1build1'
+package.mesa-vulkan-drivers: recorded '26.2.4-1ubuntu1~26.04.1', observed '25.2.8-0ubuntu0.24.04.5'
+the run differs from out/storage-committed-compared.json. If this run is the one to claim, copy out/storage-observed-compared.json to out/storage-committed-compared.json, update the claims that name it, and regenerate.
+the run differs from records/storage.json (keys measured. apart). If this run is the one to claim, copy out/storage-record.json (with its keys measured.) to records/storage.json and update the claims.
+== R+OC run-two-sum.sh: two-sum exit 0
+two_sum: exit code 1
+negative control: the changed Dekker term fails the relation on the GPU in both sets
+the run observed what records/two-sum.json records (recorded 2026-12-05)
+== R+OC run-wave.sh: wave exit 0
+negative control: the changed coefficient was found
+negative control: the changed index was found
+the run observed what records/wave.json records (recorded 2026-12-05)

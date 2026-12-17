@@ -1,0 +1,70 @@
+base revision: c47bd75 (this branch adds only research/)
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+LLVM version: 22.1.6
+cargo 1.97.1 (c980f4866 2026-06-30)
+default toolchain: rustc 1.97.0 (2d8144b78 2026-07-07) (cargo refuses the crate: see README section 11)
+package: libvulkan1 1.3.275.0-1build1
+package: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5
+Linux 6.18.44-fc-v2771 x86_64
+cpus: 4
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+lean: Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+generated files (sha256; wave-grid and exp-f32 from a scratch copy without mathlib, README section 11):
+9632a39a05537b69ffcd1ec821c2a708ba2910f709aeaa38fcd179497a97e6e1  experiments/conversions/out/vectors.txt
+c040ccd923143e8364e12c5658d160dfc6a89caf70084b2b7052760030ea01b8  experiments/conversions/prototype/conversions.rs
+9279609d033df7b5d84ae895da7e9d1cfa482b097268668bf6f9abba1e65aa8e  experiments/conversions/prototype/conversions.wgsl
+3fb7b5440ac6fab58146c9338d1b60a92d5fc2d22c26d90623c6b184df39cf1b  experiments/exp-f32/out/exp_f32.rs
+45c7336c7b01a4e6aab3ff259675af7a0bb4f21e1c8c10843d90b2fa688f1938  experiments/exp-f32/out/exp_f32.wesl
+d821472e792584818c36f87919b71818c07aee983d48ddf8e770484b67fbf0bf  experiments/exp-f32/out/vectors.txt
+f8433a547d05baed545e37dfd187663e5f32f2485a181aefb563cb55f92aa1f7  experiments/fixed-point/out/fixed_point.rs
+9cf088af30fb6cac7d7d00b996330df8fe3d37559894395f373e77f5d1068325  experiments/fixed-point/out/fixed_point.wesl
+32b7ebd47e1dbf34cf7ce087b71d60d84f30deabd5f811a3931915bfd7151cac  experiments/fixed-point/out/vectors.txt
+1a098b4f745b47eb7e143a57019365f1a1d9e59c4d5607c1491ff95ea4c6b1b3  experiments/posterize-f32/out/posterize_f32.rs
+db98ce9cb252b88d67e5b0ad2abe7a65659d1c633bf9c6c3a69c3455896ae196  experiments/posterize-f32/out/posterize_f32.wesl
+efb8ea6c1bc04eb6414a134cd0cd7115ef63eaf25bf3bcb6238c6db3c1ec35cd  experiments/posterize-f32/out/vectors.txt
+1342fd17e693d682a4da53132ecf90c6282ae75b516239ccf3b2f5b1a466fb8c  experiments/prefix-xor/out/prefix_xor.rs
+7031d9f30a658e82b083e0c41de7a5291b11a6963367aea3edccd0ad2dc4ef16  experiments/prefix-xor/out/prefix_xor.wesl
+5bdb9eb4f888fdf86c7202673afb10f52dbcaef8f9a6c302341f98f38b91d7ed  experiments/prefix-xor/out/vectors.txt
+552b3da0b1ca1d00f7b3092fc9974d8f42082c9063e61e04faed9c5ea6875cfb  experiments/scalar-params/out/mutants/as_element/scalar_params.wesl
+dcaef23afc56aa3564b7060a9510e50666296f450ef200d69c4362b84d082f33  experiments/scalar-params/out/mutants/swap/scalar_params.wesl
+ba3b34c40595f419923d0b5e252746a1eecac260f5fb774d61d07811a9bcbcd0  experiments/scalar-params/out/scalar_params.rs
+8fbd9372a01f2ace54021a5148904f803d5c336c59ba8e7abbe240bc5c36126c  experiments/scalar-params/out/scalar_params.wesl
+6cfbdf8c112c50fe6f3fc7c3d22b625ec631f24b9e61d621bb7e8a52fe34dcbb  experiments/scalar-params/out/vectors.txt
+747d3c91b191312a5de550d73d74c0031ffc96a28a58ae0616de258386c9ebd1  experiments/splitmix64/out/splitmix64.rs
+af52a06762cf1e2550ad92e8c0520380f1380f87d3b37dc431043988f9da018f  experiments/splitmix64/out/splitmix64.wesl
+42d63060fad73332bb6842751cad4b0bed6b2d9ec0752623d69dc60500165ead  experiments/splitmix64/out/vectors.txt
+946cb7f5ee2189fc0512ee8b40b888b7824f8565f94094ff5bd8f03003a2ad69  experiments/two-sum/out/two_sum.rs
+99c2401dd8351401588484c0567d021c8e25f4e272495f283cc487489ed405a0  experiments/two-sum/out/two_sum.wesl
+3358c70cf2d48810c030d9959875a4793f1ff638f02715ec68c4d03fced92636  experiments/two-sum/out/vectors.txt
+17f10deffd4aa59521c7e82fa7447e8a74064d30b41618f9b3d0dcf173bb992d  experiments/wave-grid/out/default/vectors.txt
+d43785dd18d243c86d8ab2bb675f18628663a6109cd67b2e8c41ecc8f31974af  experiments/wave-grid/out/default/wave_grid.rs
+fa92455402d27b7548f08adac0ce0a61b58e686375aa1194a8f2309cdac834ae  experiments/wave-grid/out/default/wave_grid.wesl
+storage-lowering inputs written by run-storage.sh (sha256):
+e85caa68b9166f5cb719d8c6077ff5c7980614e13864761abf6637401ea4b8da  experiments/storage-lowering/out/default/vectors.txt
+54a30bff92fc62901bf35f24a7370aaefb4f41179da86a8b22ed0d5b7b79cac4  experiments/storage-lowering/out/default/wave_kernel.wgsl
+ba693e51a8e914ea493511a4d42a889ef5cad8b792e3f35326876fc61593d435  experiments/storage-lowering/out/default/wave_kernel_no_bounds.wgsl
+d9183a613644f4cdb423a2fcc117bba5fafe0c9eefabab2446ba938fcc368162  experiments/storage-lowering/out/default/wave_loop.rs
+ce06d7c1af2322bd49d82dfc8bcfbf7482988bf625fd0cbdee77ac889c79a0a9  experiments/storage-lowering/out/default/wave_loop.wesl
+359c34aaade4ecc211397bd9b4ad9d9d45f53f2edcb1d40e6705dd965c94ddd6  experiments/storage-lowering/out/n64/vectors.txt
+8a4919ed403319352c0ae107b393a860c4ac13818da890e7293051dbe86cc3ee  experiments/storage-lowering/out/n64/wave_kernel.wgsl
+067128c94b30070822929463eb99a163fa12d573b862c3e4f5bdbaed990d8928  experiments/storage-lowering/out/n64/wave_loop.rs
+057fc6b5a7180bab7b22d876efb9eca625b9df6d7cb2f077199a07f66a768cec  experiments/storage-lowering/out/n64/wave_loop.wesl
+8976d8326a605e72aa424ce60f5802a30c826159f3a0affc25add05ba2421ff6  experiments/storage-lowering/out/uniform/gather_kernel.wgsl
+f94b9dd8f900b2706dbb84a39bb939635263bf18adb49e0b3056dc2731bbfbcc  experiments/storage-lowering/out/uniform/gather_vectors.txt
+f2d4e63835ee6c60d5d877176d14fe4b3a6038d725b293af2c0035ba2b1c0cee  experiments/storage-lowering/out/uniform/mutant_as-element.wgsl
+90eeb635d56301becc6d8137d4122f0fae97100dddba8aff4f3c72d6080ad149  experiments/storage-lowering/out/uniform/mutant_same-field.wgsl
+1ce3093ee3b3b66c0edb8731f360967ea255f8166fc28bab477cfa7fdeec1cc6  experiments/storage-lowering/out/uniform/mutant_swap-fields.wgsl
+e834e4d1320d7f2fb092a21e31f3a83e1d9f39cff7796464427fbba4b733726b  experiments/storage-lowering/out/uniform/wave_kernel.wgsl
+7d6596d1be20f5a1dd82e29f3abf396ec47afbba72f7d6dda3b1118aae197300  experiments/storage-lowering/out/uniform/wave_vectors.txt
+binaries (bytes, unstripped): name R R+OC; count of the string 'attempt to add with overflow' in R / R+OC
+conversions 6556544 6793992 0 1
+exp 6550904 6791664 0 1
+fixed_point 6556152 6794880 0 1
+posterize 6549624 6790672 0 1
+prefix_xor 6554392 6792992 0 1
+scalar_params 6563312 6805424 0 1
+splitmix64 6552840 6791520 0 1
+storage 6577776 6819112 0 1
+storage_uniform 6574312 6814904 0 1
+two_sum 6564824 6806552 0 1
+wave 6563704 6804552 0 1

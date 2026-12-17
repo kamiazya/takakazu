@@ -1,0 +1,390 @@
+{
+ "conversions": {
+  "R": {
+   "n": 5,
+   "min": 0.44,
+   "median": 0.45,
+   "max": 0.47,
+   "all": [
+    0.44,
+    0.46,
+    0.44,
+    0.47,
+    0.45
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.41,
+   "median": 0.45,
+   "max": 0.47,
+   "all": [
+    0.47,
+    0.45,
+    0.43,
+    0.46,
+    0.41
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "exp": {
+  "R": {
+   "n": 5,
+   "min": 0.72,
+   "median": 0.73,
+   "max": 0.74,
+   "all": [
+    0.72,
+    0.74,
+    0.73,
+    0.73,
+    0.74
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.7,
+   "median": 0.76,
+   "max": 0.77,
+   "all": [
+    0.7,
+    0.76,
+    0.71,
+    0.77,
+    0.77
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "fixed_point": {
+  "R": {
+   "n": 5,
+   "min": 0.46,
+   "median": 0.49,
+   "max": 0.5,
+   "all": [
+    0.49,
+    0.5,
+    0.46,
+    0.5,
+    0.48
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.45,
+   "median": 0.47,
+   "max": 0.51,
+   "all": [
+    0.45,
+    0.47,
+    0.5,
+    0.51,
+    0.47
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "posterize": {
+  "R": {
+   "n": 3,
+   "min": 59.46,
+   "median": 60.71,
+   "max": 61.66,
+   "all": [
+    61.66,
+    59.46,
+    60.71
+   ]
+  },
+  "R+OC": {
+   "n": 3,
+   "min": 62.47,
+   "median": 62.7,
+   "max": 63.72,
+   "all": [
+    63.72,
+    62.47,
+    62.7
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "prefix_xor": {
+  "R": {
+   "n": 5,
+   "min": 0.93,
+   "median": 0.95,
+   "max": 1.02,
+   "all": [
+    1.02,
+    0.98,
+    0.94,
+    0.93,
+    0.95
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.94,
+   "median": 0.95,
+   "max": 1.0,
+   "all": [
+    1.0,
+    0.94,
+    0.95,
+    0.94,
+    0.95
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "scalar_params": {
+  "R": {
+   "n": 5,
+   "min": 0.25,
+   "median": 0.25,
+   "max": 0.25,
+   "all": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.24,
+   "median": 0.25,
+   "max": 0.29,
+   "all": [
+    0.24,
+    0.25,
+    0.29,
+    0.25,
+    0.26
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "splitmix64": {
+  "R": {
+   "n": 5,
+   "min": 0.48,
+   "median": 0.51,
+   "max": 0.51,
+   "all": [
+    0.5,
+    0.51,
+    0.51,
+    0.51,
+    0.48
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.49,
+   "median": 0.5,
+   "max": 0.51,
+   "all": [
+    0.5,
+    0.51,
+    0.5,
+    0.5,
+    0.49
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "storage": {
+  "R": {
+   "n": 5,
+   "min": 4.9,
+   "median": 5.33,
+   "max": 6.37,
+   "all": [
+    5.33,
+    4.9,
+    5.92,
+    5.17,
+    6.37
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 5.34,
+   "median": 5.98,
+   "max": 6.42,
+   "all": [
+    6.42,
+    5.78,
+    5.98,
+    6.04,
+    5.34
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "storage_uniform": {
+  "R": {
+   "n": 5,
+   "min": 0.24,
+   "median": 0.27,
+   "max": 0.28,
+   "all": [
+    0.26,
+    0.27,
+    0.27,
+    0.28,
+    0.24
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.26,
+   "median": 0.28,
+   "max": 0.3,
+   "all": [
+    0.29,
+    0.27,
+    0.3,
+    0.26,
+    0.28
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "two_sum": {
+  "R": {
+   "n": 5,
+   "min": 0.62,
+   "median": 0.65,
+   "max": 0.67,
+   "all": [
+    0.67,
+    0.62,
+    0.65,
+    0.66,
+    0.64
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 0.61,
+   "median": 0.64,
+   "max": 0.66,
+   "all": [
+    0.66,
+    0.61,
+    0.65,
+    0.64,
+    0.63
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "wave": {
+  "R": {
+   "n": 5,
+   "min": 2.51,
+   "median": 2.63,
+   "max": 2.73,
+   "all": [
+    2.6,
+    2.51,
+    2.64,
+    2.63,
+    2.73
+   ]
+  },
+  "R+OC": {
+   "n": 5,
+   "min": 2.54,
+   "median": 2.58,
+   "max": 2.67,
+   "all": [
+    2.58,
+    2.61,
+    2.67,
+    2.54,
+    2.57
+   ]
+  },
+  "repetitions_identical": true,
+  "R_equals_ROC": true
+ },
+ "storage_extra": [
+  {
+   "R": {
+    "n": 5,
+    "min": 5.35,
+    "median": 5.86,
+    "max": 6.17,
+    "all": [
+     6.17,
+     5.35,
+     6.09,
+     5.48,
+     5.86
+    ]
+   },
+   "R+OC": {
+    "n": 5,
+    "min": 4.85,
+    "median": 6.16,
+    "max": 6.85,
+    "all": [
+     6.2,
+     6.05,
+     6.16,
+     4.85,
+     6.85
+    ]
+   },
+   "repetitions_identical": true,
+   "R_equals_ROC": true
+  },
+  {
+   "R": {
+    "n": 5,
+    "min": 4.95,
+    "median": 5.76,
+    "max": 6.2,
+    "all": [
+     6.08,
+     5.76,
+     4.95,
+     6.2,
+     5.22
+    ]
+   },
+   "R+OC": {
+    "n": 5,
+    "min": 5.26,
+    "median": 5.86,
+    "max": 6.11,
+    "all": [
+     5.92,
+     5.28,
+     5.86,
+     5.26,
+     6.11
+    ]
+   },
+   "repetitions_identical": true,
+   "R_equals_ROC": true
+  }
+ ]
+}

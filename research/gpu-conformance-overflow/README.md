@@ -353,3 +353,178 @@ That is 20 negative controls. `storage` and `storage_uniform` are built by one c
 
 These predictions say nothing about planted defects in the emitted Rust (round one), about
 inputs that the sets do not contain, or about other hosts.
+
+## 11. Second round: results
+
+Section 10 was committed in `7eeeca9` (local commit time 2026-12-17T02:48:16Z), before any lake
+or cargo run of this round, and is unchanged since. Observed on 2026-12-17 on the host of
+section 6. **Every statement of this section holds for
+this host only: rustc 1.97.1 (LLVM 22.1.6), Mesa lavapipe 25.2.8-0ubuntu0.24.04.5 (adapter
+"llvmpipe (LLVM 20.1.2, 256 bits)"), wgpu 30.0.2, x86_64 Linux, 4 CPUs shared with other jobs.**
+It is not claimed for rustc 1.97.0, another Mesa or another machine. Raw data in
+`results/round2/`: `environment.txt` (versions, sha256 of every generated input, binary sizes),
+`observe.json` (one main run and every control per configuration: exit status, the script's
+condition, panic lines, count and sha256 of the compared lines; the harness output with the
+lines themselves left out), `time.json`, and `scripts.txt`
+(the verdict lines of each run script's log per configuration).
+
+Commands. The generated files were made as in section 6 (`lake build generate`, then
+`lake exe generate ...` in each experiment, with the subcommands of its `check.sh`; for
+`scalar-params` also `generate mutant wesl swap` and `as_element`), copied into the mirror of
+section 10.2, then, from `research/gpu-conformance-overflow/`, with `export
+RUSTUP_TOOLCHAIN=1.97.1`:
+
+```sh
+# in MIRROR/tests/gpu-conformance, once per configuration (R+OC: also
+# export CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true), deleting target/ and out/ before:
+for s in conversions exp fixed-point posterize prefix-xor scalar-params splitmix64 storage two-sum wave; do
+  bash run-$s.sh > LOGS/$CONF/$s.log 2>&1; echo "$s exit $?"
+done
+# then the 11 binaries of target/release are copied to BINS/$CONF/ and out/ to OUT-$CONF/
+python3 -I harness/round2.py observe MIRROR BINS OUT-R results-observe.json
+python3 -I harness/round2.py time MIRROR BINS results-time.json
+python3 -I harness/round2.py time MIRROR BINS extra1.json storage   # twice, extra1 and extra2
+```
+
+### 11.1 Results per program
+
+(a) is a panic or a different exit status in R+OC on the main run; (b) a differing compared
+line in any run (main or control); (c) the controls' exit status and the script's condition in
+R / R+OC; (d) wall seconds of the main run, min / median / max, interleaved R, R+OC.
+
+| Program | Main run (R and R+OC) | (a) | (b) | (c) controls | (d) R | (d) R+OC | median |
+|---|---|---|---|---|---|---|---|
+| `conversions` | exit 0; 3145 vectors + 4194304 random per conversion, 0 mismatched | none | none | 2 of 2: exit 1, met / exit 1, met | 0.44 / 0.45 / 0.47 | 0.41 / 0.45 / 0.47 | +0.0% |
+| `exp` | exit 0; 8031 vectors, 16777216 random, 0 outside 17u | none | none | 1 of 1: exit 1, met / same | 0.72 / 0.73 / 0.74 | 0.70 / 0.76 / 0.77 | +4.1% |
+| `fixed_point` | exit 0; 27776 + 4194304 inputs, 0 mismatched words | none | none | 2 of 2: exit 1, met / same | 0.46 / 0.49 / 0.50 | 0.45 / 0.47 / 0.51 | -4.1% |
+| `posterize` | exit 0; 20027 vectors, 2^32 patterns, 0 mismatched | none | none | 1 of 1: exit 1, met / same | 59.46 / 60.71 / 61.66 (n=3) | 62.47 / 62.70 / 63.72 (n=3) | +3.3% |
+| `prefix_xor` | exit 0; 2176 + 4194304 inputs, 0 mismatched | none | none | 2 of 2: exit 1, met / same | 0.93 / 0.95 / 1.02 | 0.94 / 0.95 / 1.00 | +0.0% |
+| `scalar_params` | exit 0; 6 sets of 8224 pairs, 0 mismatched | none | none | 2 of 2: exit 1, met / same | 0.25 / 0.25 / 0.25 | 0.24 / 0.25 / 0.29 | +0.0% |
+| `splitmix64` | exit 0; 1017 + 4194304 states, 0 mismatched | none | none | 2 of 2: exit 1, met / same | 0.48 / 0.51 / 0.51 | 0.49 / 0.50 / 0.51 | -2.0% |
+| `storage` | exit 0; n8 and n64 grids, 0 mismatched | none | none (times excluded, 10.2) | 1 of 1: exit 1, met / same | 4.90 / 5.33 / 6.37 | 5.34 / 5.98 / 6.42 | +12.2% |
+| `storage_uniform` | exit 0; 6 wave sets + gather, 0 mismatched | none | none | 4 of 4: exit 1, met / same | 0.24 / 0.27 / 0.28 | 0.26 / 0.28 / 0.30 | +3.7% |
+| `two_sum` | exit 1 (relations fail, which the script accepts), same counts | none | none | 1 of 1: exit 1, met / same | 0.62 / 0.65 / 0.67 | 0.61 / 0.64 / 0.66 | -1.5% |
+| `wave` | exit 0; 208 + 262144 + 262144 pairs, 0 mismatched | none | none | 2 of 2: exit 1, met / same | 2.51 / 2.63 / 2.73 | 2.54 / 2.58 / 2.67 | -1.9% |
+
+Every repetition printed the same
+compared lines as the first. No line of stderr in any run of either configuration contained
+`panicked` or `attempt to`. That the setting reached the build is shown by the binaries: each
+R+OC binary contains the message `attempt to add with overflow` and no R binary does, and each
+is 3.6-3.7% larger unstripped (`environment.txt`); round one showed that the setting makes the
+emitted module of a bin check its arithmetic (planted `+`).
+
+Predictions (section 10.3): 1 (a) held, 2 (b) held, 3 (c) held, 4 (d) held: every median within
+10%. Two programs are worth a closer look. `posterize`: the three R+OC runs are all slower than
+the three R runs (+3.3% median, outside the spread), so a small cost is likely there, though
+within the 10%. `storage`: +12.2% median, inside R's spread (4.90 to 6.37), so the prediction
+holds by its own rule; 10 further interleaved repetitions (not pre-registered, section 11.3)
+give, over all 15, R 4.90 / 5.76 / 6.37 and R+OC 4.85 / 5.98 / 6.85, +3.8%, with the spreads
+overlapping. The difference is not resolved from run to run noise on this shared machine.
+
+Prediction 5 (the scripts) held for R versus R+OC and was wrong in its premise: every script
+gave the same exit status, the same verdict lines and, where it failed, the same differing record
+keys in both configurations (`scripts.txt`), but 8 of the 10 scripts did not fail at all. Their
+committed records were made on Mesa 25.2.8 with rustc 1.97.1, the versions of this host, and the
+runs equalled them (the date apart). Only `run-posterize.sh` and `run-storage.sh` failed, at the
+record comparison, because their records name Mesa 26.2.4: `storage` on the adapter, driver and
+package keys only; `posterize` also on its agreement counts (recorded under 26.2.4: 8388607
+exhaustive results mismatched under the equality of `scripts/f32_results.rs`; observed here: 0,
+in both configurations). That is a difference between drivers, not between R and R+OC.
+
+### 11.2 The negative controls under R+OC
+
+All 20 controls change the WGSL or WESL that the GPU runs; the CPU side runs the unmodified Rust
+on the same inputs as the main run. In R+OC each gave exit 1 (not 101), the same printed lines as
+in R, and met its script's condition, and the run script printed its verdict line (`negative
+control ...: found` / `caught` / `was found`):
+
+| Script | Control | R+OC |
+|---|---|---|
+| `run-conversions.sh` | `conversions_zero_extend`, `conversions_or1` | exit 1, mismatched words in both sets |
+| `run-exp.sh` | coefficient 1/7! times ten | exit 1 |
+| `run-fixed-point.sh` | `fixed_point_shift12`, `fixed_point_noparity` | exit 1, mismatches in both sets |
+| `run-posterize.sh` | clamp bound compared as 2 | exit 1 |
+| `run-prefix-xor.sh` | `prefix_xor_shift`, `prefix_xor_carry` | exit 1, GPU mismatches, 0 native mismatches |
+| `run-scalar-params.sh` | `swap`, `as_element` | exit 1, mismatches in every compared set |
+| `run-splitmix64.sh` | `splitmix64_carry`, `splitmix64_const` | exit 1, GPU mismatches, 0 native mismatches |
+| `run-storage.sh` | coefficient 0.21 (`storage`) | exit 1, kernel mismatches in every 8 x 8 set |
+| `run-storage.sh` | `swap-fields`, `same-field`, `as-element`, `gather-swap-fields` (`storage_uniform`) | exit 1, a differing compared vector in each set |
+| `run-two-sum.sh` | Dekker term `al * bh` | exit 1, Dekker failures in both sets |
+| `run-wave.sh` | `wave_coef_mutant`, `wave_index_mutant` | exit 1, mismatches in every set |
+
+No control panicked, so no control that expects a mismatch was turned into a panic on these
+inputs. From reading the scripts (not run with a panicking binary): every control condition
+requires the exit status to be exactly 1, so a panic (101) would fail the control, with the
+script's message "exit code 101, expected 1", and would not count as a success; the message does
+not say that it was a panic. A panic in a main run would stop the script at that line (`set -e`
+and `pipefail` with `tee`) without a message of its own, except in `run-two-sum.sh`, whose main
+run accepts 0 and 1 and reports any other status as "usage or setup error".
+
+### 11.3 Deviations from the pre-registration (section 10)
+
+- Toolchain: cargo 1.97.0, the default toolchain, refuses the crate (minimal reproduction: in
+  `tests/gpu-conformance`, `cargo +1.97.0 build --release --locked --features conversions --bin
+  conversions` prints `error: rustc 1.97.0 is not supported by the following packages`, naming
+  `gpu-conformance`, `generation-reference`, `wesl`, `wesl-core`, `wesl-macros`, `wgsl-parse` and
+  `wgsl-types`, each `requires rustc 1.97.1`, and exits 101 before creating `target/`). As section 10.2 provided, all builds
+  used 1.97.1, and the results are stated for 1.97.1. The committed records also name 1.97.1.
+- `wave-grid` and `exp-f32`: generated from scratch copies of their tracked files with a
+  `lakefile.toml` that keeps only the generator (`WaveGrid` or `ExpF32` and `generate`) and the
+  path requirement on the repository root, as section 10.2 provided; lake would otherwise fetch
+  mathlib. That these inputs equal what the unmodified experiments generate is assumed (their
+  generators import no mathlib module), not checked byte for byte; the runs did equal the
+  committed records of `wave` and `exp`, which hold counts, not hashes.
+- One mirror, not one per configuration: R and then R+OC ran in the same mirror, with `target/`
+  and `out/` deleted before each, and the binaries copied aside after each.
+- Order: the scripts ran first and the harness after, because the harness reuses the changed
+  WGSL/WESL files that the R script runs wrote (so that the controls are the scripts' own text).
+- `storage`: 10 interleaved repetitions added after the first 5 (section 11.1).
+- Prediction 5's premise (every script fails at its record) was wrong, as section 11.1 says.
+
+### 11.4 Anomalies
+
+None between R and R+OC: no false positive, no differing line, no control changed. Three
+observations did not match what was expected, none of them caused by overflow checks:
+
+1. The default rustc of the host cannot build the crate (section 11.3, with the reproduction).
+   Cause: `rust-version = "1.97.1"` in `tests/gpu-conformance/Cargo.toml`, in the path
+   dependency `generation-reference` and in the locked `wesl` crates (`wesl`, `wesl-core`,
+   `wesl-macros`, `wgsl-parse`, `wgsl-types`).
+2. Eight run scripts passed their record comparison. Cause: their records were made on this
+   driver (Mesa 25.2.8) and rustc 1.97.1; of the records these ten scripts read, only
+   `posterize.json` and `storage.json` name Mesa 26.2.4 (of the other three that do, `lavapipe.json`
+   and `scalar-params-u32.json` belong to `run.sh`, not run in this round, and
+   `lavapipe-2026-12-06-evident-kernels.json` is compared by no run).
+3. The `storage` main run varies from 4.9 to 6.9 s between repetitions in both configurations;
+   the cause was not investigated, and the R versus R+OC difference is within it.
+
+### 11.5 Limitations
+
+- One host, one toolchain, one driver; the inputs are the scripts' default sets. A program that
+  overflows only on inputs outside these sets is not excluded.
+- No defect was planted in this round: it shows the absence of false positives and of changes,
+  not detection power, which round one measured on two programs.
+- The run times are wall times on a machine shared with other jobs, 5 repetitions (3 for
+  `posterize`). Build times were not measured in this round.
+- The harness restates each script's control condition; the scripts' own verdicts, run once
+  per configuration, agree with it on all 20 controls.
+- The behaviour of a script facing a panicking binary is read from the scripts, not observed.
+
+### 11.6 Observation for common verification-build conditions
+
+On this host, what decided whether a verification run could be made and compared at all was not
+the overflow setting but the conditions around it: the exact toolchain (the crate, its path dependency
+and the locked `wesl` crates refuse rustc 1.97.0, and the records pin rustc 1.97.1), the GPU driver (two records
+from Mesa 26.2.4 differ from this host's 25.2.8, one of them in its agreement counts), and the
+path the run scripts read the binaries from (`target/release/<bin>`, which R and R+OC share when
+the setting is passed through the environment, so each switch rebuilds the dependencies, about
+95 s here). The overflow setting itself changed no output and no verdict here and cost a few
+percent of run time at most, but it applied to every crate of the build, dependencies included,
+and the observable difference between "the comparison found a mismatch" and "the program
+panicked" exists only in the exit status (1 against 101), which the scripts do not name. A
+shared description of a verification build for Evidentc consumers would, from these
+observations, have to state at least: the toolchain version and how it is selected; each profile
+setting that differs from the product build (`overflow-checks`, `debug-assertions`,
+`opt-level`) and whether it reaches dependencies; where the verification binaries are written;
+the platform and driver identity that a record is valid for; and the outcome classes a run can
+end in (agreement, mismatch, panic, setup error) with how each is reported.
