@@ -288,8 +288,8 @@ to `scripts/`; `run.sh` applies it to a temporary copy (variant D). Summary:
   with a non-object claim is read as missing; an unreadable `tested-claims.txt` is a problem.
 
 Checks of D: the property run (table above: only the two reference-less classes remain) and the
-existing `governance/checks/collect_checks.py` run against D, whose fixture controls are all
-caught as for C (104 `caught` lines each; section 7 for the repository part).
+existing `governance/checks/collect_checks.py` run against D: exit 0, 104 controls caught, as
+for C (section 7).
 
 Not checked for D: real CI manifests (whether every proven claim carries `evidence` and every
 claim a known `target`; reading the generators suggests so, e.g. the checks of `conversions`
@@ -339,6 +339,7 @@ a regression control next to `collect_checks.py` (it is standard library only).
 - Working-tree operators ran on 10 evidence sets only.
 - No mutant of `assess` was run (question 3 of #711 for the Lean side); the Lean theorems above
   cover `judge` under `Weaker` instead.
-- `collect_checks.py` part 1 (the repository) reports two closures as `incomplete` in this
-  worktree on C and D alike, because the untracked `lean/*.lean` files of this directory
-  count as changed Lean inputs; part 2 (the fixture) is unaffected.
+- `collect_checks.py` against C and D: run before the results commit, part 1 (the
+  repository) reported two closures `incomplete` on both, because the then-untracked
+  `lean/*.lean` files here counted as changed Lean inputs; run again after the commit, both
+  exit 0 with 104 controls caught and no failure.
