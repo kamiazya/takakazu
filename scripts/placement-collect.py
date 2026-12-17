@@ -1078,7 +1078,7 @@ AXIOM_REPORT = re.compile(r"(?m)^'([^\n]+?)' (?:does not depend on any axioms"
 
 def read_json(path):
     try:
-        return json.loads(Path(path).read_text())
+        return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
 
@@ -1178,11 +1178,14 @@ class Evidence:
             # axioms.txt, their aggregate: its reports are read by the names they print.
             printed = None
         try:
-            text = (self.where / "axioms.txt").read_text()
+            text = (self.where / "axioms.txt").read_text(encoding="utf-8")
         except OSError:
             if self.ran:
                 self.repo.problem(f"{exp}: no axioms.txt in {self.where.name}")
             return None, "no axioms.txt"
+        except UnicodeDecodeError as e:
+            self.repo.problem(f"{exp}: axioms.txt in {self.where.name} is not UTF-8 text ({e})")
+            return None, "axioms.txt is not UTF-8 text"
         reports = AXIOM_REPORT.findall(text)
         if printed is None:
             names = [r[0] for r in reports]
@@ -1216,18 +1219,23 @@ class Evidence:
 
     def manifests(self):
         """The claims of the unit's manifests: under out/ from the CI artifact, elsewhere from
-        the repository at the revision."""
+        the repository at the revision; and each manifest that gives none, with why."""
         exp = self.home
         paths = self.unit.get("manifests", ["out/manifest.json"] if "modules" not in self.unit
                               else [])
         claims, missing = [], []
         for p in paths:
-            if p.startswith("out/"):
-                data = read_json(self.where / p)
-            else:
-                data = read_json(self.repo.root / exp / p)
+            path = self.where / p if p.startswith("out/") else self.repo.root / exp / p
+            try:
+                data = read_json(path)
+            except UnicodeDecodeError as e:
+                missing.append((p, f"is not UTF-8 text ({e})"))
+                continue
             if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
-                missing.append(p)
+                missing.append((p, "is missing or has no claims"))
+                continue
+            if not all(isinstance(c, dict) for c in data["claims"]):
+                missing.append((p, "has a claim that is not an object"))
                 continue
             for c in data["claims"]:
                 claims.append((p, c))
@@ -1237,9 +1245,9 @@ class Evidence:
         exp = self.home
         axioms, axioms_note = self.axioms_status()
         claims, missing = self.manifests()
-        for p in missing:
+        for p, why in missing:
             if self.ran or not p.startswith("out/"):
-                self.repo.problem(f"{exp}: manifest {p} is missing or has no claims")
+                self.repo.problem(f"{exp}: manifest {p} {why}")
         if missing:
             claims = []  # A partial set of claims would overstate the assurance.
         shared = [c for _, c in claims if c.get("target") == "shared"]
