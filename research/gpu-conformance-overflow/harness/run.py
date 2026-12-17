@@ -2,8 +2,7 @@
 """Release (R) versus release with overflow checks (R+OC) on a subset of gpu-conformance.
 
 Usage:
-  run.py setup   SCRATCH            mirror tree + emitted files (from SCRATCH/emitted/)
-  run.py build   SCRATCH CONF NAME  build every program of variant NAME in configuration CONF
+  run.py setup   SCRATCH            mirror tree (the emitted files are read from SCRATCH/emitted/)
   run.py observe SCRATCH OUT.json   build and run every variant in R and R+OC (sections 4.1, 4.2)
   run.py cost    SCRATCH OUT.json   cold builds, interleaved rebuilds and runs (section 4.3)
 

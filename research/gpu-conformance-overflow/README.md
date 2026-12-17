@@ -3,7 +3,12 @@
 Research record. Base revision: `c47bd75`. This branch changes no product code, no test
 suite and no CI setting; everything it writes is under `research/gpu-conformance-overflow/`.
 It does not propose a change to the required CI settings; it only records evidence for that
-decision.
+decision. It answers the comparison the maintainer asked for in kamiazya/takakazu#705.
+
+Pre-registration: sections 1 to 5 were committed in `a4da189` before any lake or cargo run of
+this record. The evidence is that commit's local commit time, 2026-12-17T01:23:54Z, and that it
+contains only this README; the commit was not pushed at that time, so no third party can
+confirm the order.
 
 ## 1. Question
 
@@ -30,8 +35,8 @@ the emitted Rust, build and run time, and binary size?
 
 Toolchain: `cargo +1.97.1` for every configuration (the crate's `rust-version` is 1.97.1; the
 default toolchain of the machine is 1.97.0). Lavapipe through
-`VK_DRIVER_FILES=VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`, as the run scripts set
-it. `CARGO_BUILD_JOBS=3`. Each configuration has its own `CARGO_TARGET_DIR`, so that switching
+`VK_DRIVER_FILES` and `VK_ICD_FILENAMES`, both set to
+`/usr/share/vulkan/icd.d/lvp_icd.json`, as the run scripts set them. `CARGO_BUILD_JOBS=3`. Each configuration has its own `CARGO_TARGET_DIR`, so that switching
 between them does not rebuild the other.
 
 ## 3. Subset and harness
@@ -123,14 +128,30 @@ copies of the two emitted Rust files are in `results/emitted/`). Raw data:
 `results/observe.json`, `results/cost.json` (R, R+OC) and `results/observe-D.json`,
 `results/cost-D.json` (D).
 
-Commands (SCRATCH is a directory outside the repository holding `emitted/`):
+Commands. SCRATCH is an absolute path to a directory outside the repository. The emitted files
+are generated from the repository root (`export PATH=$HOME/.elan/bin:$PATH` first):
 
 ```sh
+mkdir -p SCRATCH/emitted
+(cd experiments/overflow-policy && lake build generate \
+  && lake exe generate rust > SCRATCH/emitted/overflow_policy.rs \
+  && lake exe generate wesl > SCRATCH/emitted/overflow_policy.wesl \
+  && lake exe generate vectors > SCRATCH/emitted/overflow_policy_vectors.txt)
+(cd experiments/scalar-params && lake build generate \
+  && lake exe generate u32-rust > SCRATCH/emitted/scalar_params_u32.rs \
+  && lake exe generate u32-wesl > SCRATCH/emitted/scalar_params_u32.wesl \
+  && lake exe generate u32-vectors > SCRATCH/emitted/scalar_params_u32_vectors.txt)
+```
+
+The rest runs from `research/gpu-conformance-overflow/`:
+
+```sh
+export SITE_U32='[".wrapping_add(r.wrapping_mul(p))", " + r.wrapping_mul(p)", ".wrapping_sub(r.wrapping_mul(p))"]'
 python3 -I harness/run.py setup SCRATCH
-SITE_U32='[".wrapping_add(r.wrapping_mul(p))", " + r.wrapping_mul(p)", ".wrapping_sub(r.wrapping_mul(p))"]' \
-  python3 -I harness/run.py observe SCRATCH results/observe.json
+python3 -I harness/run.py observe SCRATCH results/observe.json
 python3 -I harness/run.py cost SCRATCH results/cost.json
-CONFS=D SITE_U32=... python3 -I harness/run.py observe SCRATCH results/observe-D.json   # then cost
+CONFS=D python3 -I harness/run.py observe SCRATCH results/observe-D.json
+CONFS=D python3 -I harness/run.py cost SCRATCH results/cost-D.json
 python3 -I harness/triggers.py SCRATCH/emitted > results/triggers.txt
 ```
 
@@ -159,12 +180,13 @@ from the emitted code, the harness of `src/bin/*.rs`, or wgpu/naga/wesl, on thes
 Triggering inputs. The panic names the source line, not the input. That the panic is in the
 vectors set (overflow_policy) and in the set `default` (scalar_params_u32 `plus`) follows from no
 set line being printed before it; `shift_40` for `mask` from three set lines being printed. The
-input within the set is from a model of the Rust code (`harness/triggers.py`,
-`results/triggers.txt`), not observed: for overflow_policy `plus`, 1605 of the 4292 vector pairs
+input within the set is not observed. For the two `plus` defects it is from a model of the Rust
+code (`harness/triggers.py`, `results/triggers.txt`): for overflow_policy `plus`, 1605 of the 4292 vector pairs
 overflow, the first being input 27, `(1, 4294967295)`; for scalar_params_u32 `plus`, 16 to 32 of
 the 33 vector states of each set overflow, the first being state 1 of `default` (all cells
-`4294967295`); for `mask`, every state of `shift_40` and `shift_max` panics (Rust's shift check
-depends on the amount alone), so the first is state 0 of `shift_40`.
+`4294967295`). For `mask` it is inferred, not modelled (`triggers.py` does not cover it): Rust's
+shift check depends on the amount alone, so every state of `shift_40` and `shift_max` should
+panic and the first should be state 0 of `shift_40`.
 
 ### 6.3 Cost (prediction 5: held)
 
@@ -184,7 +206,8 @@ measured afterwards, interleaved with nothing (section 7).
 | stripped size `scalar_params_u32` | 4988112 | 5154168 (+3.3%) | 13227960 |
 | stripped size `gpu-conformance` | 8442192 | 8652008 (+2.5%) | 25125936 |
 
-R and R+OC differ by less than the spread of the repetitions in every time measured; the
+In rebuild and run time, R and R+OC differ by less than the spread of the repetitions (the cold
+build had one repetition, so no spread); the
 stripped binaries are 2.5-3.3% larger. D builds in about half the cold time and runs 6.5 to 9
 times slower.
 
@@ -196,7 +219,8 @@ times slower.
   table (they are in `results/cost.json`).
 - D was added to `harness/run.py` (the `CONFS` variable) after the R and R+OC runs, and run
   separately, so its times are not interleaved with R and R+OC.
-- The scalar_params_u32 `plus` site was chosen after generation: the outer `wrapping_add` of
+- The scalar_params_u32 `plus` site is named in sections 6.2 and 7, not in section 5 as the
+  pre-registration said. It was chosen after generation: the outer `wrapping_add` of
   the stencil sum (the emitted file has two `wrapping_add` in the sum and three in the
   indices).
 - The triggering input within a set is modelled, not observed (section 6.2).
@@ -215,8 +239,8 @@ times slower.
   is not detected by R+OC either. Only `+` for `wrapping_add` and a dropped `& 31u32` were
   planted; `wrapping_sub`/`wrapping_mul` printed as `-`/`*` and left shifts were not.
 - Under R these defects change no value: release `+` on `u32` wraps and release `>>` masks the
-  amount. The defect is a printed text that no longer says what the IR says, which a consumer
-  building with overflow checks (any debug build) would see as a panic.
+  amount. The defect is a printed text that no longer says what the IR says, which any debug
+  build (or other build with overflow checks) would see as a panic on an overflowing input.
 - In R+OC a detected defect is a panic (exit 101) that stops the program at the first
   overflowing input, so the sets after it are not compared and the mismatch counts are not
   printed. The run scripts fail on any nonzero exit of the main run (`set -euo pipefail`, the
