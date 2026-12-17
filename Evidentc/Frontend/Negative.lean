@@ -27,7 +27,8 @@ import Evidentc.Frontend.Translate
    its parameters (`pointFree`) are each refused with an error that names the term.
 5. **No model without its theorem.** `addOdd` adds through an `Add` instance that subtracts;
    the reader takes the `+` for an addition, so the kernel rejects `addOddModel.denote_eq`, and
-   the command leaves neither `addOddModel` nor `addOddModel.denote_eq` in the environment.
+   the command leaves neither `addOddModel` nor `addOddModel.denote_eq` in the environment, nor
+   a declaration range for either. The models that are accepted, and their theorems, have one.
 -/
 
 namespace Evidentc.Frontend.Negative
@@ -202,5 +203,14 @@ run_meta do
   if env.contains `Evidentc.Frontend.Negative.addOddModel ||
       env.contains `Evidentc.Frontend.Negative.addOddModel.denote_eq then
     Lean.throwError "a failed model_frontend left a declaration behind"
+  for name in [`addOddModel, `addOddModel.denote_eq] do
+    if (← Lean.findDeclarationRangesCore? (`Evidentc.Frontend.Negative ++ name)).isSome then
+      Lean.throwError m!"a failed model_frontend left the declaration range of {name} behind"
+
+run_meta do
+  for model in [`shadowModel, `sub2Model, `shiftByModel, `maskedModel] do
+    for name in [model, model ++ `denote_eq] do
+      if (← Lean.findDeclarationRanges? (`Evidentc.Frontend.Negative ++ name)).isNone then
+        Lean.throwError m!"{name} has no declaration range"
 
 end Evidentc.Frontend.Negative
