@@ -1,0 +1,27 @@
+--- a/base/LeanNativeFrontend/B/Walk.lean
++++ b/base/LeanNativeFrontend/B/Walk.lean
+@@ -50,6 +50,7 @@
+ def shrBy (x y : BitVec 32) : BitVec 32 := x >>> y
+ def ltSelect (x y t f : BitVec 32) : BitVec 32 := if x < y then t else f
+ def addU (x y : UInt32) : UInt32 := x + y
++def addI (x y : Int32) : Int32 := x + y
+ end Ref
+ 
+ /-- What the IR's `select .lt x y t f` evaluates to. -/
+@@ -100,6 +101,7 @@
+ 
+ def bv32C : Carrier := ⟨bv32, table, id, true⟩
+ def u32C : Carrier := ⟨mkConst ``UInt32, [⟨``Ref.addU, ``Ir.Expr.add, #[], none⟩], mkApp (mkConst ``UInt32.toBitVec), false⟩
++def i32C : Carrier := ⟨mkConst ``Int32, [⟨``Ref.addI, ``Ir.Expr.add, #[], none⟩], mkApp (mkConst ``Int32.toBitVec), false⟩
+ 
+ def Carrier.isOf (c : Carrier) (t : Expr) : MetaM Bool := withNewMCtxDepth (isDefEq t c.ty)
+ 
+@@ -232,7 +234,7 @@
+       let (src, law?) ← if stx[4].isNone then pure (body, none) else do
+         let (b', p) ← reassociate f body
+         pure (b', some p)
+-      let some c ← [bv32C, u32C].findM? (·.isOf (← inferType body))
++      let some c ← [bv32C, u32C, i32C].findM? (·.isOf (← inferType body))
+         | refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32 or UInt32"
+       let mut vars := #[]
+       for x in xs do

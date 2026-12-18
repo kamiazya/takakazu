@@ -1,0 +1,58 @@
+--- a/base/LeanNativeFrontend/A/Reify.lean
++++ b/base/LeanNativeFrontend/A/Reify.lean
+@@ -53,6 +53,7 @@
+ def rShlBy (x y : BitVec 32) := x <<< y
+ def rShrBy (x y : BitVec 32) := x >>> y
+ def rSelect (x y t f : BitVec 32) := if x < y then t else f
++def rSelectEq (x y t f : BitVec 32) := if x = y then t else f
+ def rAddU (x y : UInt32) := x + y
+ 
+ namespace Reify
+@@ -69,6 +70,7 @@
+    (``rMul, ``Exp.mul, ``Inst.std), (``rDiv, ``Exp.div, ``Inst.std), (``rRem, ``Exp.rem, ``Inst.std),
+    (``rShl, ``Exp.shl, none), (``rShr, ``Exp.shr, none), (``rRotl, ``Exp.rotl, none),
+    (``rShlBy, ``Exp.shlBy, none), (``rShrBy, ``Exp.shrBy, none), (``rSelect, ``Exp.select, none),
++   (``rSelectEq, ``Exp.selectEq, none),
+    (``rAddU, ``Exp.add, ``Inst.u32)]
+ 
+ def kindName : Refusal.Kind → String
+--- a/base/LeanNativeFrontend/A/Term.lean
++++ b/base/LeanNativeFrontend/A/Term.lean
+@@ -51,6 +51,8 @@
+   | addAssoc (t : Inst) (w : Std.Associative (α := BitVec 32) (· + ·)) (a b c : Exp n)
+   /-- `if a < b then t else f`, unsigned. -/
+   | select (a b t f : Exp n)
++  /-- `if a = b then t else f`. -/
++  | selectEq (a b t f : Exp n)
+ 
+ inductive Body : Nat → Type where
+   | ret {n : Nat} (e : Exp n) : Body n
+@@ -79,6 +81,7 @@
+   | .shrBy a b => a.denote ρ >>> b.denote ρ
+   | .addAssoc _ _ a b c => (a.denote ρ + b.denote ρ) + c.denote ρ
+   | .select a b t f => if a.denote ρ < b.denote ρ then t.denote ρ else f.denote ρ
++  | .selectEq a b t f => if a.denote ρ = b.denote ρ then t.denote ρ else f.denote ρ
+ 
+ def Body.denote {n : Nat} : Body n → List (BitVec 32) → BitVec 32
+   | .ret e, ρ => e.denote ρ
+--- a/base/LeanNativeFrontend/A/Translate.lean
++++ b/base/LeanNativeFrontend/A/Translate.lean
+@@ -35,6 +35,7 @@
+   | .shrBy a b => .shrBy (a.toIr names) (b.toIr names)
+   | .addAssoc _ _ a b c => .add (a.toIr names) (.add (b.toIr names) (c.toIr names))
+   | .select a b t f => .select .lt (a.toIr names) (b.toIr names) (t.toIr names) (f.toIr names)
++  | .selectEq a b t f => .select .eq (a.toIr names) (b.toIr names) (t.toIr names) (f.toIr names)
+ 
+ def Body.toIr {n : Nat} (names : List String) : Body n → Except String (List Ir.Stmt × Ir.Expr)
+   | .ret e => .ok ([], e.toIr names)
+@@ -86,6 +87,10 @@
+     simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
+       Exp.toIr_eval names ρ env ha hn hl b, Exp.toIr_eval names ρ env ha hn hl t,
+       Exp.toIr_eval names ρ env ha hn hl f, Ir.CmpOp.apply, BitVec.ult_iff_lt]
++  | .selectEq a b t f => by
++    simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
++      Exp.toIr_eval names ρ env ha hn hl b, Exp.toIr_eval names ρ env ha hn hl t,
++      Exp.toIr_eval names ρ env ha hn hl f, Ir.CmpOp.apply]
+ 
+ theorem Body.toIr_eval {n : Nat} :
+     ∀ (b : Body n) (names : List String) (ρ : List (BitVec 32)) (env : Ir.Env)

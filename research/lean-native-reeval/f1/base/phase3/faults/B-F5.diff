@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -261,7 +261,7 @@
+         addAndCompile <| .defnDecl {
+           name, levelParams := [], type := mkConst ``Ir.Program, value := prog
+           hints := .regular 0, safety := .safe }
+-        addDecl <| .thmDecl { name := name ++ `eval_eq, levelParams := [], type, value }
++        addDecl <| .thmDecl { name := name ++ `eval_eq, levelParams := [], type := ← mkForallFVars xs (mkConst ``True), value := ← mkLambdaFVars xs (mkConst ``True.intro) }
+       catch ex =>
+         setEnv env
+         throw ex

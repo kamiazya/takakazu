@@ -1,0 +1,9 @@
+config	median_wall_s	median_maxrss_kib	min_wall_s	max_wall_s
+A	0.666	805608	0.649	0.714
+A-base	0.511	795580	0.485	0.597
+B	0.724	803952	0.680	0.771
+B-base	0.550	794288	0.492	0.616
+Cp	0.671	806048	0.616	0.675
+Cp-base	0.557	795312	0.515	0.573
+ratio Cp/A	wall_total=1.007	maxrss_total=1.001	wall_net_of_base=0.734 (net A 0.155s, net Cp 0.113s)	
+ratio B/A	wall_total=1.087	maxrss_total=0.998	wall_net_of_base=1.127 (net A 0.155s, net B 0.174s)	

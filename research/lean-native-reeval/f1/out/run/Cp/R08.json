@@ -1,0 +1,19 @@
+[
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.R08.R08 spec=F1.R08.spec dataInst=[instOfNatNat,instLTNat,Nat.decLt] certInst=[instOfNatNat,instLTNat,Nat.decLt,instHAdd,BitVec.instAdd] dataOps=[] certOps=[HAdd.hAdd] dataConsts=[Evidentc.Frontend.Model.mk,List.cons,String,List.nil,Evidentc.Frontend.Body.ret,OfNat.ofNat,Nat,instOfNatNat,Evidentc.Frontend.Exp.add,Evidentc.Frontend.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 14,
+   "line": 10
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R08.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 10
+  },
+  "severity": "information"
+ }
+]

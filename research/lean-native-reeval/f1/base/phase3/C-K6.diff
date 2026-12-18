@@ -1,0 +1,240 @@
+--- a/Evidentc/Frontend/Term.lean
++++ b/Evidentc/Frontend/Term.lean
+@@ -49,6 +49,8 @@
+   | shlBy (a b : Exp n)
+   /-- `a >>> b` by a `BitVec 32` amount. -/
+   | shrBy (a b : Exp n)
++  /-- `if a < b then t else f`, unsigned. -/
++  | select (a b t f : Exp n)
+   deriving Repr, DecidableEq
+ 
+ /-- A body over `n` variables in scope: a result, or a named `let` and the rest, which has one
+@@ -86,6 +88,7 @@
+   | .rotl a k => (a.denote ρ).rotateLeft k
+   | .shlBy a b => a.denote ρ <<< b.denote ρ
+   | .shrBy a b => a.denote ρ >>> b.denote ρ
++  | .select a b t f => if a.denote ρ < b.denote ρ then t.denote ρ else f.denote ρ
+ 
+ /-- The value of a body: each `let` adds its value in front of the values in scope. -/
+ def Body.denote {n : Nat} : Body n → List (BitVec 32) → BitVec 32
+--- a/Evidentc/Frontend/Translate.lean
++++ b/Evidentc/Frontend/Translate.lean
+@@ -43,6 +43,7 @@
+   | .rotl a k => .rotl (a.toIr names) k
+   | .shlBy a b => .shlBy (a.toIr names) (b.toIr names)
+   | .shrBy a b => .shrBy (a.toIr names) (b.toIr names)
++  | .select a b t f => .select .lt (a.toIr names) (b.toIr names) (t.toIr names) (f.toIr names)
+ 
+ /-- The diagnostic for a `let` whose name is already bound. -/
+ def boundTwiceMessage (x : String) : String :=
+@@ -126,6 +127,10 @@
+   | .shrBy a b => by
+     simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
+       Exp.toIr_eval names ρ env ha hn hl b, BitVec.ushiftRight_eq']
++  | .select a b t f => by
++    simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
++      Exp.toIr_eval names ρ env ha hn hl b, Exp.toIr_eval names ρ env ha hn hl t,
++      Exp.toIr_eval names ρ env ha hn hl f, Ir.CmpOp.apply, BitVec.ult_iff_lt]
+ 
+ /-- The statements of a body run, and its result returns the denotation. -/
+ theorem Body.toIr_eval {n : Nat} :
+--- a/research/lean-native-frontend/LeanNativeFrontend/Hybrid.lean
++++ b/research/lean-native-frontend/LeanNativeFrontend/Hybrid.lean
+@@ -81,8 +81,9 @@
+   thm : Name
+   /-- The head constant, with its universe levels. -/
+   head : Expr
+-  /-- Each argument of the right-hand side: the index of an operand, or a closed term. -/
+-  args : Array (Nat ⊕ Expr)
++  /-- The right-hand side with the values abstracted (`Expr.abstract`); a `UInt32` shape is
++  stated through `UInt32.toBitVec`, which is not part of the pattern. -/
++  pat : Expr
+   ctor : Name
+   arity : Nat
+ 
+@@ -98,7 +99,8 @@
+     let ops := xs[2:2 + k].toArray; let vals := xs[2 + k:2 + 2 * k].toArray
+     for i in [0:k] do
+       let hTy ← inferType xs[2 + 2 * k + i]!
+-      unless hTy == (← mkEq (mkApp3 (mkConst ``Exp.denote) n ρ ops[i]!) vals[i]!) do
++      let d := mkApp3 (mkConst ``Exp.denote) n ρ ops[i]!
++      unless hTy == (← mkEq d vals[i]!) || hTy == (← mkEq d (mkApp (mkConst ``UInt32.toBitVec) vals[i]!)) do
+         return ← bad m!"hypothesis {i} is not {ops[i]!}.denote ρ = {vals[i]!}"
+     let some (_, lhs, rhs) := concl.eq? | return ← bad "the conclusion is not an equation"
+     let node := lhs.getArg! 2
+@@ -107,13 +109,12 @@
+         lhs == mkApp3 (mkConst ``Exp.denote) n ρ node &&
+         node.getAppArgs == #[n] ++ ops do
+       return ← bad "the left side is not (C a₁ … aₖ).denote ρ"
++    let rhs := if rhs.isAppOfArity ``UInt32.toBitVec 1 then rhs.appArg! else rhs
+     let .const _ _ := rhs.getAppFn | return ← bad "the right side is not a constant applied"
+-    let args := rhs.getAppArgs.map fun t => match vals.idxOf? t with
+-      | some i => Sum.inl i | none => Sum.inr t
+-    unless (List.range k).all (fun i => (args.filter fun | .inl j => j == i | .inr _ => false).size == 1) &&
+-        args.all (fun | .inr t => !t.hasFVar | .inl _ => true) do
+-      return ← bad "each value must occur once, and every other argument must be closed"
+-    return { thm, head := rhs.getAppFn, args, ctor, arity := k }
++    let pat := rhs.abstract vals
++    unless vals.all (rhs.containsFVar ·.fvarId!) && !pat.hasFVar do
++      return ← bad "each value must occur, and nothing else may be a variable"
++    return { thm, head := rhs.getAppFn, pat, ctor, arity := k }
+ 
+ initialize registerBuiltinAttribute {
+   name := `hybrid_realizes
+@@ -127,30 +128,31 @@
+ /-! ## The walker -/
+ 
+ /-- The operands of `e` if it is the operation of `s`, compared by identity. -/
+-def Shape.match? (s : Shape) (e : Expr) : Option (Array Expr) := Id.run do
+-  let args := e.getAppArgs
+-  unless e.getAppFn == s.head && args.size == s.args.size do return none
+-  let mut ops := Array.replicate s.arity default
+-  for (a, p) in args.zip s.args do
+-    match p with
+-    | .inl i => ops := ops.set! i a
+-    | .inr t => unless a == t do return none
+-  return some ops
++def Shape.match? (s : Shape) (e : Expr) : Option (Array Expr) :=
++  let rec go (p e : Expr) (σ : Array (Option Expr)) : Option (Array (Option Expr)) :=
++    match p, e.consumeMData with
++    | .bvar i, e => let j := s.arity - 1 - i
++      match σ[j]! with | none => some (σ.set! j (some e)) | some e' => if e' == e then some σ else none
++    | .app pf pa, .app ef ea => (go pf ef σ).bind (go pa ea ·)
++    | p, e => if p == e then some σ else none
++  (go s.pat e (Array.replicate s.arity none)).bind (·.mapM id)
+ 
+ /-- The term `Exp n` of `e` and a proof of `t.denote ρ = e`, with `vars` the variables in scope. -/
+ partial def walk (fn : Name) (vars : List Expr) (ρ : Expr) (e : Expr) : MetaM (Expr × Expr) := do
+   let e := e.consumeMData
+   let n := mkNatLit vars.length
+-  let byRfl (t : Expr) : MetaM (Expr × Expr) := do
+-    return (t, ← mkExpectedTypeHint (← mkEqRefl e) (← mkEq (mkApp3 (mkConst ``Exp.denote) n ρ t) e))
+   let ty ← inferType e
+-  unless ← isBv32 ty do
+-    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32"
++  let u ← withNewMCtxDepth (isDefEq ty (mkConst ``UInt32))
++  let w := if u then mkApp (mkConst ``UInt32.toBitVec) e else e
++  let byRfl (t : Expr) : MetaM (Expr × Expr) := do
++    return (t, ← mkExpectedTypeHint (← mkEqRefl w) (← mkEq (mkApp3 (mkConst ``Exp.denote) n ρ t) w))
++  unless u || (← isBv32 ty) do
++    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32 or UInt32"
+   if e.isFVar then
+     let some i := vars.idxOf? e | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+     let lt := mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (mkNatLit i) n
+     return ← byRfl (mkApp3 (mkConst ``Exp.var) n (mkNatLit i) (← mkDecideProof lt))
+-  if !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
++  if !u && !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
+       e.isAppOfArity ``NatCast.natCast 3 || e.isAppOfArity ``Nat.cast 3) then
+     return ← byRfl (mkApp2 (mkConst ``Exp.lit) n e)
+   let .const c _ := e.getAppFn | refuse .capability m!"in {fn}, unsupported term{indentExpr e}"
+@@ -169,10 +171,15 @@
+     let thms := many.map fun (s, _) => s.thm
+     refuse .internal m!"in {fn}, the realizations {thms} all match{indentD (← showRef e)}"
+ 
++/-- The word of a `UInt32` (`UInt32.toBitVec`); a `BitVec 32` is its own word. -/
++def word (e : Expr) : MetaM Expr := do
++  return if ← withNewMCtxDepth (isDefEq (← inferType e) (mkConst ``UInt32)) then
++    mkApp (mkConst ``UInt32.toBitVec) e else e
++
+ /-- The term `Body n` of a body and a proof of `b.denote ρ = e`. -/
+ partial def walkBody (fn : Name) (vars : List Expr) (e : Expr) : MetaM (Expr × Expr) := do
+   let n := mkNatLit vars.length
+-  let ρ ← mkListLit bv32 vars
++  let ρ ← mkListLit bv32 (← vars.mapM fun x => word x)
+   match e.consumeMData with
+   | .letE x ty v b _ =>
+     unless ← isBv32 ty do
+@@ -241,24 +248,25 @@
+       let (src, law?) ← if stx[4].isNone then pure (body, none) else do
+         let (b', p) ← reassociate f body
+         pure (b', some p)
+-      unless ← isBv32 (← inferType body) do
+-        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32"
++      let carrier ← inferType body
++      unless (← isBv32 carrier) || (← withNewMCtxDepth (isDefEq carrier (mkConst ``UInt32))) do
++        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32 or UInt32"
+       let mut names := #[]
+       for x in xs do
+         let xName := (← x.fvarId!.getUserName).eraseMacroScopes
+-        unless ← isBv32 (← inferType x) do
+-          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot BitVec 32"
++        unless ← withNewMCtxDepth (isDefEq (← inferType x) carrier) do
++          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot {carrier}"
+         names := names.push (mkStrLit xName.toString)
+       let (bodyT, cert) ← walkBody f xs.toList src
+-      let ρ ← mkListLit bv32 xs.toList
++      let ρ ← mkListLit bv32 (← xs.toList.mapM fun x => word x)
+       let cert := match law? with
+         | none => cert
+         | some p => mkApp6 (mkConst ``Eq.trans [1]) bv32
+             (mkApp3 (mkConst ``Body.denote) (mkNatLit xs.size) bodyT ρ) src body cert p
+       let model := mkApp2 (mkConst ``Model.mk) (← mkListLit (mkConst ``String) names.toList) bodyT
+-      -- The statement: the fixed template `∀ xs, M.denote [xs] = spec xs`.
++      -- The statement: `∀ xs, M.denote [xs] = spec xs`, or `… = (spec xs).toBitVec` for `UInt32`.
+       let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) ρ
+-      let type ← mkForallFVars xs (mkApp3 (mkConst ``Eq [1]) bv32 lhs (mkAppN spec xs))
++      let type ← mkForallFVars xs (mkApp3 (mkConst ``Eq [1]) bv32 lhs (← word (mkAppN spec xs)))
+       let value ← mkLambdaFVars xs cert
+       let env ← getEnv
+       try
+--- a/research/lean-native-frontend/LeanNativeFrontend/Entries.lean
++++ b/research/lean-native-frontend/LeanNativeFrontend/Entries.lean
+@@ -37,4 +37,13 @@
+ @[hybrid_realizes] theorem shrBy (ha : a.denote ρ = x) (hb : b.denote ρ = y) :
+     (Exp.shrBy a b).denote ρ = x >>> y := by subst ha hb; rfl
+ 
++@[hybrid_realizes] theorem select {n : Nat} (ρ : List (BitVec 32)) (a b t f : Exp n)
++    (x y u v : BitVec 32) (ha : a.denote ρ = x) (hb : b.denote ρ = y) (ht : t.denote ρ = u)
++    (hf : f.denote ρ = v) : (Exp.select a b t f).denote ρ = if x < y then u else v := by
++  subst ha hb ht hf; rfl
++@[hybrid_realizes] theorem addU {n : Nat} (ρ : List (BitVec 32)) (a b : Exp n) (x y : UInt32)
++    (ha : a.denote ρ = x.toBitVec) (hb : b.denote ρ = y.toBitVec) :
++    (Exp.add a b).denote ρ = (x + y).toBitVec := by
++  simp only [Exp.denote, ha, hb, UInt32.toBitVec_add]
++
+ end LeanNativeFrontend.Entries
+--- a/research/lean-native-frontend/LeanNativeFrontend/Models.lean
++++ b/research/lean-native-frontend/LeanNativeFrontend/Models.lean
+@@ -170,7 +170,7 @@
+ def b16 (x : BitVec 16) : BitVec 16 := x + x
+ 
+ /--
+-error: hybrid_frontend [precondition]: the value of LeanNativeFrontend.Models.b16 is not written with its parameters, or its result is not BitVec 32
++error: hybrid_frontend [precondition]: the value of LeanNativeFrontend.Models.b16 is not written with its parameters, or its result is not BitVec 32 or UInt32
+ -/
+ #guard_msgs in
+ hybrid_frontend b16H from b16
+@@ -236,22 +236,9 @@
+ 
+ /-! ## N7: unsupported, opaque and unregistered terms -/
+ 
+-/--
+-error: hybrid_frontend [capability]: in Evidentc.Frontend.Negative.cond, no realization is registered for
+-  @ite (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))
+-    (@LT.lt (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))
+-      (@instLTBitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) x
+-      (@OfNat.ofNat (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) (nat_lit 5)
+-        (@BitVec.instOfNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) (nat_lit 5))))
+-    (@instDecidableLtBitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) x
+-      (@OfNat.ofNat (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) (nat_lit 5)
+-        (@BitVec.instOfNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) (nat_lit 5))))
+-    x
+-    (@OfNat.ofNat (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) (nat_lit 0)
+-      (@BitVec.instOfNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) (nat_lit 0)))
+--/
+-#guard_msgs in
+ hybrid_frontend condH from Negative.cond
++example : condH.toChecked = .ok
++    { params := ["x"], body := [], result := .select .lt (.var "x") (.lit 5) (.var "x") (.lit 0) } := rfl
+ /--
+ error: hybrid_frontend [capability]: in Evidentc.Frontend.Negative.callsRotl, no realization is registered for
+   rotl x (@OfNat.ofNat Nat (nat_lit 7) (instOfNatNat (nat_lit 7)))
+@@ -266,7 +253,7 @@
+ #guard_msgs in
+ hybrid_frontend innerLetH from innerLet
+ /--
+-error: hybrid_frontend [precondition]: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result is not BitVec 32
++error: hybrid_frontend [precondition]: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result is not BitVec 32 or UInt32
+ -/
+ #guard_msgs in
+ hybrid_frontend pointFreeH from pointFree

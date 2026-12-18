@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -151,7 +151,7 @@
+   match found.filter (·.2.2) with
+   | [(op, ops, _)] =>
+     let subs ← ops.mapM (walk fn c vars)
+-    let ir := mkAppN (mkConst op.ir) (op.irArgs ++ subs.map (·.1))
++    let ir := mkAppN (mkConst op.ir) (op.irArgs ++ (subs.map (·.1)).reverse)
+     let some v := (← getConstInfo op.ref).value? | refuse .internal m!"{op.ref} has no value"
+     let (f, last) := match op.bridge with
+       | some (d, br) => (mkConst d, some (mkAppN (mkConst br) ops))

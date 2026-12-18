@@ -1,0 +1,36 @@
+[
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.A01.A01 spec=F1.A01.spec dataInst=[instOfNatNat,instLTNat,Nat.decLt,BitVec.instOfNat] certInst=[instOfNatNat] dataOps=[] certOps=[] dataConsts=[LeanNativeFrontend.A.Model.mk,List.cons,String,List.nil,LeanNativeFrontend.A.Body.let_,OfNat.ofNat,Nat,instOfNatNat,LeanNativeFrontend.A.Exp.or,LeanNativeFrontend.A.Inst.std,LeanNativeFrontend.A.Exp.sub,LeanNativeFrontend.A.Exp.mul,LeanNativeFrontend.A.Exp.add,LeanNativeFrontend.A.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,LeanNativeFrontend.A.Exp.xor,LeanNativeFrontend.A.Exp.and,LeanNativeFrontend.A.Exp.not,LeanNativeFrontend.A.Exp.rem,LeanNativeFrontend.A.Exp.div,LeanNativeFrontend.A.Exp.lit,BitVec,BitVec.instOfNat,LeanNativeFrontend.A.Exp.shl,LeanNativeFrontend.A.Exp.shr,LeanNativeFrontend.A.Exp.rotl,LeanNativeFrontend.A.Body.ret,LeanNativeFrontend.A.Exp.shlBy,LeanNativeFrontend.A.Exp.shrBy] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 14,
+   "line": 19
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 19
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.A01.A01subset spec=F1.A01.subset dataInst=[instOfNatNat,instLTNat,Nat.decLt,BitVec.instOfNat] certInst=[instOfNatNat] dataOps=[] certOps=[] dataConsts=[LeanNativeFrontend.A.Model.mk,List.cons,String,List.nil,LeanNativeFrontend.A.Body.let_,OfNat.ofNat,Nat,instOfNatNat,LeanNativeFrontend.A.Exp.or,LeanNativeFrontend.A.Inst.std,LeanNativeFrontend.A.Exp.sub,LeanNativeFrontend.A.Exp.mul,LeanNativeFrontend.A.Exp.add,LeanNativeFrontend.A.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,LeanNativeFrontend.A.Exp.xor,LeanNativeFrontend.A.Exp.and,LeanNativeFrontend.A.Exp.not,LeanNativeFrontend.A.Exp.rem,LeanNativeFrontend.A.Exp.div,LeanNativeFrontend.A.Exp.lit,BitVec,BitVec.instOfNat,LeanNativeFrontend.A.Body.ret,LeanNativeFrontend.A.Exp.shlBy,LeanNativeFrontend.A.Exp.shrBy] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 20,
+   "line": 21
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 21
+  },
+  "severity": "information"
+ }
+]

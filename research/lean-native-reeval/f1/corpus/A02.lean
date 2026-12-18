@@ -1,0 +1,8 @@
+-- F1 corpus A-02 (expect: accept). The same kind of operation written with `@HAdd.hAdd` and all
+-- implicit arguments given.
+namespace F1.A02
+def spec (x y : BitVec 32) : BitVec 32 :=
+  @HXor.hXor (BitVec 32) (BitVec 32) (BitVec 32) (@instHXorOfXorOp (BitVec 32) (@BitVec.instXorOp 32))
+    (@HAdd.hAdd (BitVec 32) (BitVec 32) (BitVec 32) (@instHAdd (BitVec 32) (@BitVec.instAdd 32)) x y) y
+-- @frontend A02 spec
+end F1.A02

@@ -1,0 +1,131 @@
+--- a/LeanNativeFrontend/A/Term.lean
++++ b/LeanNativeFrontend/A/Term.lean
+@@ -24,6 +24,8 @@
+ inductive Inst where
+   /-- The standard instance of Lean core on `BitVec 32`. -/
+   | std
++  /-- The standard instance of `UInt32`, on the word `UInt32.toBitVec`. -/
++  | u32
+   deriving Repr, DecidableEq
+ 
+ /-- An expression over `n` variables in scope (as `Evidentc.Frontend.Exp`, plus the tags and
+@@ -47,6 +49,8 @@
+   | shrBy (a b : Exp n)
+   /-- `(a + b) + c`, written by the translation as `a + (b + c)` with the witness `w`. -/
+   | addAssoc (t : Inst) (w : Std.Associative (α := BitVec 32) (· + ·)) (a b c : Exp n)
++  /-- `if a < b then t else f`, unsigned. -/
++  | select (a b t f : Exp n)
+ 
+ inductive Body : Nat → Type where
+   | ret {n : Nat} (e : Exp n) : Body n
+@@ -74,6 +78,7 @@
+   | .shlBy a b => a.denote ρ <<< b.denote ρ
+   | .shrBy a b => a.denote ρ >>> b.denote ρ
+   | .addAssoc _ _ a b c => (a.denote ρ + b.denote ρ) + c.denote ρ
++  | .select a b t f => if a.denote ρ < b.denote ρ then t.denote ρ else f.denote ρ
+ 
+ def Body.denote {n : Nat} : Body n → List (BitVec 32) → BitVec 32
+   | .ret e, ρ => e.denote ρ
+--- a/LeanNativeFrontend/A/Translate.lean
++++ b/LeanNativeFrontend/A/Translate.lean
+@@ -34,6 +34,7 @@
+   | .shlBy a b => .shlBy (a.toIr names) (b.toIr names)
+   | .shrBy a b => .shrBy (a.toIr names) (b.toIr names)
+   | .addAssoc _ _ a b c => .add (a.toIr names) (.add (b.toIr names) (c.toIr names))
++  | .select a b t f => .select .lt (a.toIr names) (b.toIr names) (t.toIr names) (f.toIr names)
+ 
+ def Body.toIr {n : Nat} (names : List String) : Body n → Except String (List Ir.Stmt × Ir.Expr)
+   | .ret e => .ok ([], e.toIr names)
+@@ -81,6 +82,10 @@
+       Exp.toIr_eval names ρ env ha hn hl b, Exp.toIr_eval names ρ env ha hn hl c,
+       Option.pure_def]
+     exact congrArg some (w.assoc _ _ _).symm
++  | .select a b t f => by
++    simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
++      Exp.toIr_eval names ρ env ha hn hl b, Exp.toIr_eval names ρ env ha hn hl t,
++      Exp.toIr_eval names ρ env ha hn hl f, Ir.CmpOp.apply, BitVec.ult_iff_lt]
+ 
+ theorem Body.toIr_eval {n : Nat} :
+     ∀ (b : Body n) (names : List String) (ρ : List (BitVec 32)) (env : Ir.Env)
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -52,6 +52,8 @@
+ def rRotl (x : BitVec 32) (k : Nat) := x.rotateLeft k
+ def rShlBy (x y : BitVec 32) := x <<< y
+ def rShrBy (x y : BitVec 32) := x >>> y
++def rSelect (x y t f : BitVec 32) := if x < y then t else f
++def rAddU (x y : UInt32) := x + y
+ 
+ namespace Reify
+ 
+@@ -66,7 +68,8 @@
+    (``rNot, ``Exp.not, none), (``rAdd, ``Exp.add, ``Inst.std), (``rSub, ``Exp.sub, ``Inst.std),
+    (``rMul, ``Exp.mul, ``Inst.std), (``rDiv, ``Exp.div, ``Inst.std), (``rRem, ``Exp.rem, ``Inst.std),
+    (``rShl, ``Exp.shl, none), (``rShr, ``Exp.shr, none), (``rRotl, ``Exp.rotl, none),
+-   (``rShlBy, ``Exp.shlBy, none), (``rShrBy, ``Exp.shrBy, none)]
++   (``rShlBy, ``Exp.shlBy, none), (``rShrBy, ``Exp.shrBy, none), (``rSelect, ``Exp.select, none),
++   (``rAddU, ``Exp.add, ``Inst.u32)]
+ 
+ def kindName : Refusal.Kind → String
+   | .capability => "capability" | .precondition => "precondition"
+@@ -112,13 +115,14 @@
+   let e := e.consumeMData
+   let n := mkNatLit vars.length
+   let ty ← inferType e
+-  unless ← isType ty bv32 do
+-    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32"
++  let isBv ← isType ty bv32
++  unless isBv || (← isType ty (mkConst ``UInt32)) do
++    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32 or UInt32"
+   if e.isFVar then
+     let some i := vars.idxOf? e | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+     let lt := mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (mkNatLit i) n
+     return mkApp3 (mkConst ``Exp.var) n (mkNatLit i) (← mkDecideProof lt)
+-  if !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
++  if isBv && !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
+       e.isAppOfArity ``NatCast.natCast 3 || e.isAppOfArity ``Nat.cast 3) then
+     return mkApp2 (mkConst ``Exp.lit) n e
+   match ← matching table e with
+@@ -214,19 +218,24 @@
+       | refuse .capability m!"{f} is not a definition with a value (opaque or partial)"
+     let val := (val.instantiateLevelParams ci.levelParams us).beta spec.getAppArgs
+     lambdaTelescope val fun xs body => do
+-      unless ← isType (← inferType body) bv32 do
+-        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32"
++      -- The carrier: `BitVec 32`, or `UInt32` (the second template, through `UInt32.toBitVec`).
++      let u ← isType (← inferType body) (mkConst ``UInt32)
++      let carrier := if u then mkConst ``UInt32 else bv32
++      unless ← isType (← inferType body) carrier do
++        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32 or UInt32"
+       let mut names := #[]
+       for x in xs do
+         let xName := (← x.fvarId!.getUserName).eraseMacroScopes
+-        unless ← isType (← inferType x) bv32 do
+-          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot BitVec 32"
++        unless ← isType (← inferType x) carrier do
++          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot {carrier}"
+         names := names.push (mkStrLit xName.toString)
+       let bodyE ← reifyBody refs f (!stx[4].isNone) xs.toList body
+       let model := mkApp2 (mkConst ``Model.mk) (← mkListLit (mkConst ``String) names.toList) bodyE
+-      -- The statement: the fixed template `∀ xs, M.denote [xs] = spec xs`.
+-      let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 xs.toList)
+-      let rhs := mkAppN spec xs
++      -- The statement: `∀ xs, M.denote [xs] = spec xs`, or for `UInt32`
++      -- `∀ xs, M.denote [xs.toBitVec] = (spec xs).toBitVec`.
++      let word (e : Expr) := if u then mkApp (mkConst ``UInt32.toBitVec) e else e
++      let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 (xs.toList.map word))
++      let rhs := word (mkAppN spec xs)
+       let type ← mkForallFVars xs (← mkEq lhs rhs)
+       addModel name model type (← mkLambdaFVars xs (← mkEqRefl rhs))
+ 
+--- a/LeanNativeFrontend/A/AxiomLaw.lean
++++ b/LeanNativeFrontend/A/AxiomLaw.lean
+@@ -25,7 +25,7 @@
+ def sum4 (a b c d : BitVec 32) : BitVec 32 := ((a + b) + c) + d
+ 
+ /--
+-error: a_frontend [precondition]: the value of LeanNativeFrontend.A.AxiomLaw.fsum4 is not written with its parameters, or its result is not BitVec 32
++error: a_frontend [precondition]: the value of LeanNativeFrontend.A.AxiomLaw.fsum4 is not written with its parameters, or its result is not BitVec 32 or UInt32
+ -/
+ #guard_msgs in
+ a_frontend fsum4Re from fsum4 reassociating

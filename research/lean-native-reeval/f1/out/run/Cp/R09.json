@@ -1,0 +1,87 @@
+[
+ {
+  "caption": "",
+  "data": "hybrid_frontend [capability]: in F1.R09.op, no realization is registered for\n  sorryAx (Lean.Name \u2192 BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) false\n    `out.run.Cp.R09.8.42.8.47.42.47._sorry._@.out.run.Cp.R09.1894617720._hygCtx._hyg.11",
+  "endPos": {
+   "column": 29,
+   "line": 11
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 11
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R09.R09op",
+  "endPos": {
+   "column": 16,
+   "line": 12
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 12
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "declaration uses `sorry`",
+  "endPos": {
+   "column": 31,
+   "line": 13
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "hasSorry",
+  "pos": {
+   "column": 0,
+   "line": 13
+  },
+  "severity": "warning"
+ },
+ {
+  "caption": "",
+  "data": "declaration uses `sorry`",
+  "endPos": {
+   "column": 31,
+   "line": 13
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "hasSorry",
+  "pos": {
+   "column": 0,
+   "line": 13
+  },
+  "severity": "warning"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.R09.R09lit spec=F1.R09.lit dataInst=[instOfNatNat,instLTNat,Nat.decLt] certInst=[instOfNatNat,instLTNat,Nat.decLt,instHAdd,BitVec.instAdd] dataOps=[] certOps=[HAdd.hAdd] dataConsts=[Evidentc.Frontend.Model.mk,List.cons,String,List.nil,Evidentc.Frontend.Body.ret,OfNat.ofNat,Nat,instOfNatNat,Evidentc.Frontend.Exp.add,Evidentc.Frontend.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,Evidentc.Frontend.Exp.lit,BitVec.ofNat,sorryAx,Lean.Name,Bool.false,Lean.Name.num,Lean.Name.str,Lean.Name.anonymous] axioms=[propext,sorryAx,Quot.sound]",
+  "endPos": {
+   "column": 17,
+   "line": 14
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 14
+  },
+  "severity": "information"
+ }
+]

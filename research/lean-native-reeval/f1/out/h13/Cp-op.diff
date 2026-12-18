@@ -1,0 +1,105 @@
+--- a/base/LeanNativeFrontend/Entries.lean
++++ b/base/LeanNativeFrontend/Entries.lean
+@@ -36,5 +36,8 @@
+     (Exp.shlBy a b).denote ρ = x <<< y := by subst ha hb; rfl
+ @[hybrid_realizes] theorem shrBy (ha : a.denote ρ = x) (hb : b.denote ρ = y) :
+     (Exp.shrBy a b).denote ρ = x >>> y := by subst ha hb; rfl
++@[hybrid_realizes] theorem selectEq (c d t f : Exp n) (u v w z : BitVec 32) (hc : c.denote ρ = u)
++    (hd : d.denote ρ = v) (ht : t.denote ρ = w) (hf : f.denote ρ = z) :
++    (Exp.selectEq c d t f).denote ρ = if u = v then w else z := by subst hc hd ht hf; rfl
+ 
+ end LeanNativeFrontend.Entries
+--- a/base/LeanNativeFrontend/Hybrid.lean
++++ b/base/LeanNativeFrontend/Hybrid.lean
+@@ -81,8 +81,8 @@
+   thm : Name
+   /-- The head constant, with its universe levels. -/
+   head : Expr
+-  /-- Each argument of the right-hand side: the index of an operand, or a closed term. -/
+-  args : Array (Nat ⊕ Expr)
++  /-- The right-hand side with the values abstracted (`Expr.abstract`). -/
++  pat : Expr
+   ctor : Name
+   arity : Nat
+ 
+@@ -108,12 +108,10 @@
+         node.getAppArgs == #[n] ++ ops do
+       return ← bad "the left side is not (C a₁ … aₖ).denote ρ"
+     let .const _ _ := rhs.getAppFn | return ← bad "the right side is not a constant applied"
+-    let args := rhs.getAppArgs.map fun t => match vals.idxOf? t with
+-      | some i => Sum.inl i | none => Sum.inr t
+-    unless (List.range k).all (fun i => (args.filter fun | .inl j => j == i | .inr _ => false).size == 1) &&
+-        args.all (fun | .inr t => !t.hasFVar | .inl _ => true) do
+-      return ← bad "each value must occur once, and every other argument must be closed"
+-    return { thm, head := rhs.getAppFn, args, ctor, arity := k }
++    let pat := rhs.abstract vals
++    unless vals.all (rhs.containsFVar ·.fvarId!) && !pat.hasFVar do
++      return ← bad "each value must occur, and nothing else may be a variable"
++    return { thm, head := rhs.getAppFn, pat, ctor, arity := k }
+ 
+ initialize registerBuiltinAttribute {
+   name := `hybrid_realizes
+@@ -127,15 +125,14 @@
+ /-! ## The walker -/
+ 
+ /-- The operands of `e` if it is the operation of `s`, compared by identity. -/
+-def Shape.match? (s : Shape) (e : Expr) : Option (Array Expr) := Id.run do
+-  let args := e.getAppArgs
+-  unless e.getAppFn == s.head && args.size == s.args.size do return none
+-  let mut ops := Array.replicate s.arity default
+-  for (a, p) in args.zip s.args do
+-    match p with
+-    | .inl i => ops := ops.set! i a
+-    | .inr t => unless a == t do return none
+-  return some ops
++def Shape.match? (s : Shape) (e : Expr) : Option (Array Expr) :=
++  let rec go (p e : Expr) (σ : Array (Option Expr)) : Option (Array (Option Expr)) :=
++    match p, e.consumeMData with
++    | .bvar i, e => let j := s.arity - 1 - i
++      match σ[j]! with | none => some (σ.set! j (some e)) | some e' => if e' == e then some σ else none
++    | .app pf pa, .app ef ea => (go pf ef σ).bind (go pa ea ·)
++    | p, e => if p == e then some σ else none
++  (go s.pat e (Array.replicate s.arity none)).bind (·.mapM id)
+ 
+ /-- The term `Exp n` of `e` and a proof of `t.denote ρ = e`, with `vars` the variables in scope. -/
+ partial def walk (fn : Name) (vars : List Expr) (ρ : Expr) (e : Expr) : MetaM (Expr × Expr) := do
+--- a/vendor/evidentc/Evidentc/Frontend/Term.lean
++++ b/vendor/evidentc/Evidentc/Frontend/Term.lean
+@@ -49,6 +49,8 @@
+   | shlBy (a b : Exp n)
+   /-- `a >>> b` by a `BitVec 32` amount. -/
+   | shrBy (a b : Exp n)
++  /-- `if a = b then t else f`. -/
++  | selectEq (a b t f : Exp n)
+   deriving Repr, DecidableEq
+ 
+ /-- A body over `n` variables in scope: a result, or a named `let` and the rest, which has one
+@@ -86,6 +88,7 @@
+   | .rotl a k => (a.denote ρ).rotateLeft k
+   | .shlBy a b => a.denote ρ <<< b.denote ρ
+   | .shrBy a b => a.denote ρ >>> b.denote ρ
++  | .selectEq a b t f => if a.denote ρ = b.denote ρ then t.denote ρ else f.denote ρ
+ 
+ /-- The value of a body: each `let` adds its value in front of the values in scope. -/
+ def Body.denote {n : Nat} : Body n → List (BitVec 32) → BitVec 32
+--- a/vendor/evidentc/Evidentc/Frontend/Translate.lean
++++ b/vendor/evidentc/Evidentc/Frontend/Translate.lean
+@@ -43,6 +43,7 @@
+   | .rotl a k => .rotl (a.toIr names) k
+   | .shlBy a b => .shlBy (a.toIr names) (b.toIr names)
+   | .shrBy a b => .shrBy (a.toIr names) (b.toIr names)
++  | .selectEq a b t f => .select .eq (a.toIr names) (b.toIr names) (t.toIr names) (f.toIr names)
+ 
+ /-- The diagnostic for a `let` whose name is already bound. -/
+ def boundTwiceMessage (x : String) : String :=
+@@ -126,6 +127,10 @@
+   | .shrBy a b => by
+     simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
+       Exp.toIr_eval names ρ env ha hn hl b, BitVec.ushiftRight_eq']
++  | .selectEq a b t f => by
++    simp [Exp.toIr, Ir.Expr.eval, Exp.denote, Exp.toIr_eval names ρ env ha hn hl a,
++      Exp.toIr_eval names ρ env ha hn hl b, Exp.toIr_eval names ρ env ha hn hl t,
++      Exp.toIr_eval names ρ env ha hn hl f, Ir.CmpOp.apply]
+ 
+ /-- The statements of a body run, and its result returns the denotation. -/
+ theorem Body.toIr_eval {n : Nat} :

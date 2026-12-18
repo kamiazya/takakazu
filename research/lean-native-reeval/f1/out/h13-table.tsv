@@ -1,0 +1,29 @@
+edit	file	added	removed	hunks	trust
+A-op	base/LeanNativeFrontend/A/Reify.lean	2	0	2	trusted: meta reader, reference table, statement template
+A-op	base/LeanNativeFrontend/A/Term.lean	3	0	2	trusted: Exp and its denotation (the statement reads Model.denote)
+A-op	base/LeanNativeFrontend/A/Translate.lean	5	0	2	trusted: toIr and the statement of toIr_eval (proof kernel-checked)
+B-op	base/LeanNativeFrontend/B/Walk.lean	9	1	3	trusted: meta walker, table, statement template (bridge proofs kernel-checked)
+Cp-op	base/LeanNativeFrontend/Entries.lean	3	0	1	not trusted beyond the shape reader: registered theorems, kernel-checked
+Cp-op	base/LeanNativeFrontend/Hybrid.lean	14	17	3	trusted: shape reader, walker (C' reuses it)
+Cp-op	vendor/evidentc/Evidentc/Frontend/Term.lean	3	0	2	trusted, product evidentc: Exp and its denotation
+Cp-op	vendor/evidentc/Evidentc/Frontend/Translate.lean	5	0	2	trusted, product evidentc: toIr and toIr_eval's statement
+A-type	base/LeanNativeFrontend/A/Reify.lean	7	4	5	trusted: meta reader, reference table, statement template
+A-type	base/LeanNativeFrontend/A/Term.lean	2	0	1	trusted: Exp and its denotation (the statement reads Model.denote)
+B-type	base/LeanNativeFrontend/B/Walk.lean	3	1	3	trusted: meta walker, table, statement template (bridge proofs kernel-checked)
+Cp-type	base/LeanNativeFrontend/CPrime.lean	8	7	1	trusted: command, L4 gate, statement template
+Cp-type	base/LeanNativeFrontend/Entries.lean	3	0	1	not trusted beyond the shape reader: registered theorems, kernel-checked
+Cp-type	base/LeanNativeFrontend/Hybrid.lean	16	7	4	trusted: shape reader, walker (C' reuses it)
+A-realization	h13/realization/A.lean (new; counted from the realization marker)	10	0	1	new user file: definition and proofs kernel-checked; the binding statement R2_realizes is the author's claim
+B-realization	h13/realization/B.lean (new; counted from the realization marker)	10	0	1	new user file: definition and proofs kernel-checked; the binding statement R2_realizes is the author's claim
+Cp-realization	h13/realization/Cp.lean (new; counted from the realization marker)	10	0	1	new user file: definition and proofs kernel-checked; the binding statement R2_realizes is the author's claim
+
+summary	files	added	removed	hunks	trusted_files
+A-op	3	10	0	6	3
+B-op	1	9	1	3	1
+Cp-op	4	25	17	8	3
+A-type	2	9	4	6	2
+B-type	1	3	1	3	1
+Cp-type	3	27	14	6	2
+A-realization	1	10	0	1	0
+B-realization	1	10	0	1	0
+Cp-realization	1	10	0	1	0

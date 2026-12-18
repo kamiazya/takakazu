@@ -1,0 +1,36 @@
+[
+ {
+  "caption": "",
+  "data": "a_frontend [capability]: in F1.A06.spec, no constructor for\n  aux x",
+  "endPos": {
+   "column": 24,
+   "line": 7
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 7
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A06.A06",
+  "endPos": {
+   "column": 14,
+   "line": 8
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 8
+  },
+  "severity": "information"
+ }
+]

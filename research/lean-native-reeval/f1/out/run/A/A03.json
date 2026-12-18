@@ -1,0 +1,53 @@
+[
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.A03.A03 spec=F1.A03.spec dataInst=[instOfNatNat,instLTNat,Nat.decLt] certInst=[instOfNatNat] dataOps=[] certOps=[] dataConsts=[LeanNativeFrontend.A.Model.mk,List.cons,String,List.nil,LeanNativeFrontend.A.Body.let_,OfNat.ofNat,Nat,instOfNatNat,LeanNativeFrontend.A.Exp.add,LeanNativeFrontend.A.Inst.std,LeanNativeFrontend.A.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,LeanNativeFrontend.A.Exp.xor,LeanNativeFrontend.A.Body.ret,LeanNativeFrontend.A.Exp.sub] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 14,
+   "line": 12
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A03.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 12
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "a_frontend [capability]: in F1.A03.nested, no constructor for\n  have t :=\n    @HMul.hMul (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n      (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n      (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n      (@instHMul (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n        (@BitVec.instMul (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))))\n      y y;\n  @HXor.hXor (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n    (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n    (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n    (@instHXorOfXorOp (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n      (@BitVec.instXorOp (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))))\n    t x",
+  "endPos": {
+   "column": 32,
+   "line": 13
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A03.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 13
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A03.A03nested",
+  "endPos": {
+   "column": 20,
+   "line": 14
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A03.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 14
+  },
+  "severity": "information"
+ }
+]

@@ -1,0 +1,13 @@
+# Phase 2 of the Lean-native frontend research (#689): a bounded prototype of the hybrid
+# design (C). Research only: nothing in the repository imports it, and it requires the shared
+# evidentc library by path and Lean core only.
+name = "lean-native-frontend"
+defaultTargets = ["LeanNativeFrontend"]
+
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "LeanNativeFrontend"
+globs = ["LeanNativeFrontend.+"]

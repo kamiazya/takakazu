@@ -1,0 +1,87 @@
+[
+ {
+  "caption": "",
+  "data": "a_frontend [capability]: in F1.R06.opq, no constructor for\n  secret x",
+  "endPos": {
+   "column": 26,
+   "line": 14
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 14
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R06.R06opq",
+  "endPos": {
+   "column": 17,
+   "line": 15
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 15
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "`F1.R06.secretNat` not supported by code generator; consider marking definition as `noncomputable`",
+  "endPos": {
+   "column": 24,
+   "line": 16
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "lean.dependsOnNoncomputable._namedError",
+  "pos": {
+   "column": 0,
+   "line": 16
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R06.R06ax",
+  "endPos": {
+   "column": 16,
+   "line": 17
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 17
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.R06.R06opqlit spec=F1.R06.opqlit dataInst=[instOfNatNat,instLTNat,Nat.decLt] certInst=[instOfNatNat] dataOps=[] certOps=[] dataConsts=[LeanNativeFrontend.A.Model.mk,List.cons,String,List.nil,LeanNativeFrontend.A.Body.ret,OfNat.ofNat,Nat,instOfNatNat,LeanNativeFrontend.A.Exp.add,LeanNativeFrontend.A.Inst.std,LeanNativeFrontend.A.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,LeanNativeFrontend.A.Exp.lit,BitVec.ofNat,F1.R06.secretOpaqueNat] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 20,
+   "line": 20
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 20
+  },
+  "severity": "information"
+ }
+]

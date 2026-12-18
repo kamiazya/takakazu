@@ -1,0 +1,33 @@
+--- a/base/LeanNativeFrontend/B/Walk.lean
++++ b/base/LeanNativeFrontend/B/Walk.lean
+@@ -49,6 +49,7 @@
+ def shlBy (x y : BitVec 32) : BitVec 32 := x <<< y
+ def shrBy (x y : BitVec 32) : BitVec 32 := x >>> y
+ def ltSelect (x y t f : BitVec 32) : BitVec 32 := if x < y then t else f
++def eqSelect (x y t f : BitVec 32) : BitVec 32 := if x = y then t else f
+ def addU (x y : UInt32) : UInt32 := x + y
+ end Ref
+ 
+@@ -58,6 +59,12 @@
+ theorem selectLt_eq (x y t f : BitVec 32) : selectLt x y t f = if x < y then t else f := by
+   simp [selectLt, Ir.CmpOp.apply, BitVec.ult_iff_lt]
+ 
++/-- What the IR's `select .eq x y t f` evaluates to. -/
++def selectEq (x y t f : BitVec 32) : BitVec 32 := if Ir.CmpOp.eq.apply x y then t else f
++
++theorem selectEq_eq (x y t f : BitVec 32) : selectEq x y t f = if x = y then t else f := by
++  simp [selectEq, Ir.CmpOp.apply]
++
+ /-- A row of the table: the reference definition and the IR constructor of the operation, with
+ its leading arguments; for an operation whose IR evaluation is not `rfl`-equal to the reference,
+ the definition it evaluates to and the theorem relating the two (`bridge`). -/
+@@ -74,7 +81,8 @@
+    ⟨``Ref.mul, ``Ir.Expr.mul, #[], none⟩, ⟨``Ref.div, ``Ir.Expr.div, #[], none⟩,
+    ⟨``Ref.rem, ``Ir.Expr.rem, #[], none⟩, ⟨``Ref.shlBy, ``Ir.Expr.shlBy, #[], none⟩,
+    ⟨``Ref.shrBy, ``Ir.Expr.shrBy, #[], none⟩,
+-   ⟨``Ref.ltSelect, ``Ir.Expr.select, #[mkConst ``Ir.CmpOp.lt], some (``selectLt, ``selectLt_eq)⟩]
++   ⟨``Ref.ltSelect, ``Ir.Expr.select, #[mkConst ``Ir.CmpOp.lt], some (``selectLt, ``selectLt_eq)⟩,
++   ⟨``Ref.eqSelect, ``Ir.Expr.select, #[mkConst ``Ir.CmpOp.eq], some (``selectEq, ``selectEq_eq)⟩]
+ 
+ /-! ## Refusals -/
+ 

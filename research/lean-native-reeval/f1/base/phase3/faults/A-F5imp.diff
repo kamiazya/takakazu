@@ -1,0 +1,12 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -237,7 +237,8 @@
+       let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 (xs.toList.map word))
+       let rhs := word (mkAppN spec xs)
+       let type ← mkForallFVars xs (← mkEq lhs rhs)
+-      addModel name model type (← mkLambdaFVars xs (← mkEqRefl rhs))
++      let type ← mkForallFVars xs (← mkArrow (mkConst ``False) (← mkEq lhs rhs))
++      addModel name model type (← mkLambdaFVars xs (.lam `h (mkConst ``False) (← mkEqRefl rhs) .default))
+ 
+ end Reify
+ 

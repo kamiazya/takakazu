@@ -1,0 +1,36 @@
+[
+ {
+  "caption": "",
+  "data": "a_frontend [precondition]: the value of F1.A10.sum4 is not written with its parameters, or its result is not BitVec 32 or UInt32",
+  "endPos": {
+   "column": 41,
+   "line": 7
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A10.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 7
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A10.A10",
+  "endPos": {
+   "column": 14,
+   "line": 8
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A10.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 8
+  },
+  "severity": "information"
+ }
+]
