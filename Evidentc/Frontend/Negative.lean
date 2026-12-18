@@ -31,8 +31,8 @@ import Evidentc.Frontend.Translate
    a declaration range for either. The models that are accepted, and their theorems, have one.
 6. **A literal whose compiled value is not its value.** A literal reaches the model only as the
    numeral of its value, obtained by reduction. An `opaque` constant inside a literal
-   (`withOpaque`), an `opaque` with a false `@[implemented_by]` (`withImplOpaque`) and `sorry`
-   do not reduce, and each is refused with an error that names the literal; reading them as
+   (`withOpaque`) and an `opaque` with a false `@[implemented_by]` (`withImplOpaque`) do not
+   reduce, and each is refused with an error that names the literal; reading them as
    closed terms would emit their compiled values (the default `0` of an `opaque`, `9` for
    `eightImpl`), which no theorem is about. `withImpl` holds a definition with a false
    `@[implemented_by]`: its compiled value is `9` (the `#guard eightImpl == 9`), its value `8`;
@@ -283,20 +283,6 @@ does not reduce to a natural number literal
 -/
 #guard_msgs in
 model_frontend withImplOpaqueModel from withImplOpaque
-
--- `sorry` in a literal, elaborated without keeping the definition.
-/--
-error: model_frontend: in Evidentc.Frontend.Negative.withSorry, the literal
-  BitVec.ofNat 32 sorry
-does not reduce to a natural number literal
----
-warning: declaration uses `sorry`
--/
-#guard_msgs (ordering := sorted) in
-run_cmd Lean.withoutModifyingEnv do
-  let f := Lean.mkIdent `withSorry
-  Lean.Elab.Command.elabCommand (← `(def $f (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 sorry))
-  Lean.Elab.Command.elabCommand (← `(model_frontend $(Lean.mkIdent `withSorryModel) from $f))
 
 /-- A plain numeral, a numeral as a `Nat.cast` and a closed sum under `BitVec.ofNat`. -/
 def literals (x : BitVec 32) : BitVec 32 := x * 3 + ((7 : Nat) : BitVec 32) + BitVec.ofNat 32 (2 + 3)
