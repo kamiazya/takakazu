@@ -1,0 +1,1 @@
+{"name": "bad-fallback", "realize": {"Pipe.kernel": "gpu"}, "fallback": "cpu"}

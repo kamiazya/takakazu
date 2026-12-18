@@ -1,0 +1,1 @@
+{"name": "bad-validate", "realize": {"Pipe.validate": "gpu"}, "fallback": "none"}

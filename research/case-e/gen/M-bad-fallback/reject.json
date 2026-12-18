@@ -1,0 +1,14 @@
+{
+ "design": "M",
+ "details": [
+  "fallback 'cpu': only \"none\" is supported (no implicit rerouting)"
+ ],
+ "inputs_sha256": {
+  "dump": "83966ee91005bf9494a23039d9757d997e9c63c37359476735146fbed0b8bfde",
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "04b3afc6969c753932fe11b9e6529e49286edbee2f276e64a5d1ba5737be70e4",
+  "rule": "2aae6dfacb4b0e17e588237e84538ad99cdf81d3cc2d9c189c5e0c5a572a7be6",
+  "sites": "642a1aa20cc0e55ff80e13b88e7baeb908f242f60f8977cad4251bd1fd6eabdc"
+ },
+ "reject": "plan"
+}

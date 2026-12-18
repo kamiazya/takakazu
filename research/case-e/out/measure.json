@@ -1,0 +1,832 @@
+{
+ "closures": {
+  "L-bad-validate": {
+   "details": [
+    "product gpu: r2 Pipe.validate: can fail (mapM stage, result type Except); a GPU stage must be total",
+    "product gpu: r1 Pipe.validate: type is not u32 x u32^n -> u32",
+    "product gpu: r1 Pipe.validate: no WGSL template (type Except Pipe.Rejected (BitVec 32) is outside the WGSL fragment (u32 only))"
+   ],
+   "reject": "plan"
+  },
+  "L-dup": {
+   "details": [
+    "Pipe.fold16 referenced from crate pipe resolves to [('pipe', ()), ('pipe_cpu', ())]"
+   ],
+   "reject": "ambiguous"
+  },
+  "L-kernel": {
+   "crates": {
+    "pipe": [
+     "Rejected",
+     "fold16",
+     "post",
+     "pre",
+     "validate"
+    ],
+    "pipe_cpu": [
+     "kernel",
+     "normalize",
+     "rot13"
+    ],
+    "pipe_gpu": [
+     "normalize"
+    ],
+    "pipe_gpu (WGSL)": [
+     "fold16",
+     "kernel",
+     "rot13"
+    ]
+   },
+   "needed_by_both_products": {
+    "Rejected": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "fold16": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust",
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "kernel": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "normalize": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "post": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "pre": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "rot13": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "validate": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    }
+   },
+   "not_emitted": [
+    "legacy",
+    "pre_zero"
+   ]
+  },
+  "L-min": {
+   "crates": {
+    "pipe": [
+     "Rejected",
+     "fold16",
+     "post",
+     "pre",
+     "rot13",
+     "validate"
+    ],
+    "pipe_cpu": [
+     "kernel",
+     "normalize"
+    ],
+    "pipe_gpu": [
+     "normalize"
+    ],
+    "pipe_gpu (WGSL)": [
+     "fold16",
+     "kernel",
+     "rot13"
+    ]
+   },
+   "needed_by_both_products": {
+    "Rejected": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "fold16": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust",
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "kernel": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "normalize": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "post": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "pre": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "rot13": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "validate": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    }
+   },
+   "not_emitted": [
+    "legacy",
+    "pre_zero"
+   ]
+  },
+  "L-prekernel": {
+   "crates": {
+    "pipe": [
+     "Rejected",
+     "fold16",
+     "post",
+     "validate"
+    ],
+    "pipe_cpu": [
+     "kernel",
+     "normalize",
+     "pre",
+     "rot13"
+    ],
+    "pipe_gpu": [
+     "normalize"
+    ],
+    "pipe_gpu (WGSL)": [
+     "fold16",
+     "kernel",
+     "pre",
+     "rot13"
+    ]
+   },
+   "needed_by_both_products": {
+    "Rejected": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "fold16": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust",
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "kernel": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "normalize": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "post": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "pre": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "rot13": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "validate": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    }
+   },
+   "not_emitted": [
+    "legacy",
+    "pre_zero"
+   ]
+  },
+  "M-bad-fallback": {
+   "details": [
+    "fallback 'cpu': only \"none\" is supported (no implicit rerouting)"
+   ],
+   "reject": "plan"
+  },
+  "M-bad-validate": {
+   "details": [
+    "product gpu: r2 Pipe.validate: can fail (mapM stage, result type Except); a GPU stage must be total",
+    "product gpu: r1 Pipe.validate: type is not u32 x u32^n -> u32",
+    "product gpu: r1 Pipe.validate: no WGSL template (type Except Pipe.Rejected (BitVec 32) is outside the WGSL fragment (u32 only))"
+   ],
+   "reject": "plan"
+  },
+  "M-kernel": {
+   "crates": {
+    "pipe": [
+     "Rejected",
+     "fold16",
+     "post",
+     "pre",
+     "validate"
+    ],
+    "pipe_cpu": [
+     "kernel",
+     "normalize",
+     "rot13"
+    ],
+    "pipe_gpu": [
+     "normalize"
+    ],
+    "pipe_gpu (WGSL)": [
+     "fold16",
+     "kernel",
+     "rot13"
+    ]
+   },
+   "needed_by_both_products": {
+    "Rejected": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "fold16": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust",
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "kernel": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "normalize": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "post": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "pre": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "rot13": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "validate": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    }
+   },
+   "not_emitted": [
+    "legacy",
+    "pre_zero"
+   ]
+  },
+  "M-prekernel": {
+   "crates": {
+    "pipe": [
+     "Rejected",
+     "fold16",
+     "post",
+     "validate"
+    ],
+    "pipe_cpu": [
+     "kernel",
+     "normalize",
+     "pre",
+     "rot13"
+    ],
+    "pipe_gpu": [
+     "normalize"
+    ],
+    "pipe_gpu (WGSL)": [
+     "fold16",
+     "kernel",
+     "pre",
+     "rot13"
+    ]
+   },
+   "needed_by_both_products": {
+    "Rejected": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "fold16": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust",
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "kernel": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "normalize": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "post": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "pre": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "rot13": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "validate": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    }
+   },
+   "not_emitted": [
+    "legacy",
+    "pre_zero"
+   ]
+  },
+  "T-neg": {
+   "crates": {
+    "pipe": [
+     "fold16",
+     "post",
+     "pre"
+    ],
+    "pipe_cpu": [
+     "Rejected",
+     "kernel",
+     "normalize",
+     "rot13",
+     "validate"
+    ],
+    "pipe_gpu": [
+     "Rejected",
+     "normalize",
+     "validate"
+    ],
+    "pipe_gpu (WGSL)": [
+     "fold16",
+     "kernel",
+     "rot13"
+    ]
+   },
+   "needed_by_both_products": {
+    "Rejected": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "fold16": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust",
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "kernel": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "normalize": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    },
+    "post": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "pre": {
+     "cpu": [
+      "pipe:rust"
+     ],
+     "gpu": [
+      "pipe:rust"
+     ]
+    },
+    "rot13": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:wgsl"
+     ]
+    },
+    "validate": {
+     "cpu": [
+      "pipe_cpu:rust"
+     ],
+     "gpu": [
+      "pipe_gpu:rust"
+     ]
+    }
+   },
+   "not_emitted": [
+    "legacy",
+    "pre_zero"
+   ]
+  }
+ },
+ "dump_sha256": [
+  "83966ee91005bf94"
+ ],
+ "duplicated_rust_realisations": {
+  "L-bad-validate": null,
+  "L-dup": null,
+  "L-kernel": [],
+  "L-min": [],
+  "L-prekernel": [],
+  "M-bad-fallback": null,
+  "M-bad-validate": null,
+  "M-kernel": [],
+  "M-prekernel": [],
+  "T-neg": [
+   "Pipe.Rejected",
+   "Pipe.validate"
+  ]
+ },
+ "inputs_sha256": {
+  "L-bad-validate": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "0c1ffe7d8eb5f0cb"
+  },
+  "L-dup": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "320bdcab081c0cb7"
+  },
+  "L-kernel": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "bdcaa743e93844c0"
+  },
+  "L-min": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "ee2d7c6a3e86607e"
+  },
+  "L-prekernel": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "c92340e02f236f1a"
+  },
+  "M-bad-fallback": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "04b3afc6969c7539",
+   "rule": "2aae6dfacb4b0e17",
+   "sites": "642a1aa20cc0e55f"
+  },
+  "M-bad-validate": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "04b3afc6969c7539",
+   "rule": "2aae6dfacb4b0e17",
+   "sites": "fe5440f93fe3810a"
+  },
+  "M-kernel": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "04b3afc6969c7539",
+   "rule": "2aae6dfacb4b0e17",
+   "sites": "cabd174a2e7aa71d"
+  },
+  "M-prekernel": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "04b3afc6969c7539",
+   "rule": "2aae6dfacb4b0e17",
+   "sites": "6e8820fd39e71ecb"
+  },
+  "T-neg": {
+   "dump": "83966ee91005bf94",
+   "export": "34f75cb6de0d29bd",
+   "layout": "540fbbd5a852c4d7",
+   "rule": "2aae6dfacb4b0e17",
+   "sites": "cabd174a2e7aa71d"
+  }
+ },
+ "lean_decls": [
+  "Rejected",
+  "fold16",
+  "kernel",
+  "legacy",
+  "normalize",
+  "post",
+  "pre",
+  "pre_zero",
+  "rot13",
+  "validate"
+ ],
+ "lean_decls_per_site": [],
+ "lean_file_sha256": {
+  "lean/Fixtures/PipeE.lean": "6f428e36e7e3db72"
+ },
+ "lean_model_files": [
+  "lean/Fixtures/PipeE.lean"
+ ],
+ "logical_export": {
+  "L-kernel": "44cd0a7b3ae6a9fc",
+  "L-min": "44cd0a7b3ae6a9fc",
+  "L-prekernel": "44cd0a7b3ae6a9fc",
+  "M-kernel": "44cd0a7b3ae6a9fc",
+  "M-prekernel": "44cd0a7b3ae6a9fc",
+  "T-neg": "44cd0a7b3ae6a9fc"
+ },
+ "physical_api": {
+  "L-kernel": "7366abf774b2742d",
+  "L-min": "e08ac3d70e0c5ad1",
+  "L-prekernel": "68ba2bc81b4ba429",
+  "M-kernel": "7366abf774b2742d",
+  "M-prekernel": "68ba2bc81b4ba429",
+  "T-neg": "082b1545e33efa3f"
+ },
+ "physical_api_by_crate": {
+  "L-kernel": {
+   "pipe": "cf976eb60feeffe8",
+   "pipe_cpu": "38940157aafe5c0c",
+   "pipe_gpu": "d0528be0a15485c3"
+  },
+  "L-min": {
+   "pipe": "67549341baaffaa2",
+   "pipe_cpu": "38940157aafe5c0c",
+   "pipe_gpu": "d0528be0a15485c3"
+  },
+  "L-prekernel": {
+   "pipe": "aa40b428ede30c48",
+   "pipe_cpu": "38940157aafe5c0c",
+   "pipe_gpu": "a5422c42b0c1f0ef"
+  },
+  "M-kernel": {
+   "pipe": "cf976eb60feeffe8",
+   "pipe_cpu": "38940157aafe5c0c",
+   "pipe_gpu": "d0528be0a15485c3"
+  },
+  "M-prekernel": {
+   "pipe": "aa40b428ede30c48",
+   "pipe_cpu": "38940157aafe5c0c",
+   "pipe_gpu": "a5422c42b0c1f0ef"
+  },
+  "T-neg": {
+   "pipe": "341eb8afac4304f9",
+   "pipe_cpu": "a832d4b623a41c66",
+   "pipe_gpu": "5970c268aa6bb7b1"
+  }
+ },
+ "type_identity": {
+  "L-bad-validate": {
+   "definitions": {},
+   "uses_of_::pipe::Rejected": {}
+  },
+  "L-dup": {
+   "definitions": {},
+   "uses_of_::pipe::Rejected": {}
+  },
+  "L-kernel": {
+   "definitions": {
+    "pipe": 1
+   },
+   "uses_of_::pipe::Rejected": {
+    "pipe": 0,
+    "pipe_cpu": 2,
+    "pipe_gpu": 3
+   }
+  },
+  "L-min": {
+   "definitions": {
+    "pipe": 1
+   },
+   "uses_of_::pipe::Rejected": {
+    "pipe": 0,
+    "pipe_cpu": 2,
+    "pipe_gpu": 3
+   }
+  },
+  "L-prekernel": {
+   "definitions": {
+    "pipe": 1
+   },
+   "uses_of_::pipe::Rejected": {
+    "pipe": 0,
+    "pipe_cpu": 2,
+    "pipe_gpu": 3
+   }
+  },
+  "M-bad-fallback": {
+   "definitions": {},
+   "uses_of_::pipe::Rejected": {}
+  },
+  "M-bad-validate": {
+   "definitions": {},
+   "uses_of_::pipe::Rejected": {}
+  },
+  "M-kernel": {
+   "definitions": {
+    "pipe": 1
+   },
+   "uses_of_::pipe::Rejected": {
+    "pipe": 0,
+    "pipe_cpu": 2,
+    "pipe_gpu": 3
+   }
+  },
+  "M-prekernel": {
+   "definitions": {
+    "pipe": 1
+   },
+   "uses_of_::pipe::Rejected": {
+    "pipe": 0,
+    "pipe_cpu": 2,
+    "pipe_gpu": 3
+   }
+  },
+  "T-neg": {
+   "definitions": {
+    "pipe_cpu": 1,
+    "pipe_gpu": 1
+   },
+   "uses_of_::pipe::Rejected": {
+    "pipe": 0,
+    "pipe_cpu": 0,
+    "pipe_gpu": 0
+   }
+  }
+ }
+}

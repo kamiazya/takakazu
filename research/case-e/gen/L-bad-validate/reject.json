@@ -1,0 +1,14 @@
+{
+ "design": "L",
+ "details": [
+  "product gpu: r2 Pipe.validate: can fail (mapM stage, result type Except); a GPU stage must be total",
+  "product gpu: r1 Pipe.validate: type is not u32 x u32^n -> u32",
+  "product gpu: r1 Pipe.validate: no WGSL template (type Except Pipe.Rejected (BitVec 32) is outside the WGSL fragment (u32 only))"
+ ],
+ "inputs_sha256": {
+  "dump": "83966ee91005bf9494a23039d9757d997e9c63c37359476735146fbed0b8bfde",
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "0c1ffe7d8eb5f0cb0305fd8284ee2fd8c35735736409009ef23263b4a5668b52"
+ },
+ "reject": "plan"
+}

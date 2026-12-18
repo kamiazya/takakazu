@@ -1,0 +1,9 @@
+{"name": "L-kernel", "export": "E",
+ "crates": {"pipe": {"kind": "generated", "file": "pipe/lib.rs"}, "pipe_cpu": {"kind": "generated", "file": "pipe_cpu/lib.rs"}, "pipe_gpu": {"kind": "generated", "file": "pipe_gpu/lib.rs"}},
+ "place": [
+  ["Pipe", "pipe", []],
+  ["Pipe.normalize", "pipe_cpu", [], "cpu"],
+  ["Pipe.normalize", "pipe_gpu", [], "gpu"],
+  ["Pipe.kernel", "pipe_cpu", [], "cpu"],
+  ["Pipe.kernel", "pipe_gpu", [], "gpu"],
+  ["Pipe.rot13", "pipe_cpu", [], "cpu"]]}

@@ -1,0 +1,9 @@
+# Hand-written CPU-only consumer (research-only).
+[package]
+name = "cpu_only"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pipe_cpu = { path = "../pipe_cpu" }

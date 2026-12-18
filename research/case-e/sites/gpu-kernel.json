@@ -1,0 +1,1 @@
+{"name": "gpu-kernel", "realize": {"Pipe.kernel": "gpu"}, "fallback": "none"}
