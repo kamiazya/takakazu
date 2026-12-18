@@ -1,0 +1,11 @@
+# Research prototype (P1): several realizations of one model and declared, guarded substitution.
+# Lean core + evidentc + evident only (no mathlib). The shared evidentc library at the repository root.
+name = "realizations"
+defaultTargets = ["Realizations"]
+
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "Realizations"
