@@ -78,7 +78,7 @@ R + E + P means:
 | Refuses R-13 (c1), which N accepts | Refused at the plan with a type mismatch. N accepts (`N.c1_accepted`) | [pinned], [kernel-decided] |
 | Refuses R-12 (c2) | Refused at registration: `refused (capability): … relates its realization to half, not to F2.scale` | [pinned] |
 | Import order and local instances do not change the selection | Unchanged for the plans checked (c4: the plans are written out literally; c5: code reading, see §2) | [measured], [code reading] |
-| Deterministic and reproducible | Two clean builds gave identical results: 31 `.olean` hashes, the info messages and both import-order outputs. Determinism holds **per module import closure**, not per program (M4) | [measured] |
+| Deterministic and reproducible | Two clean builds gave identical results: 37 `.olean` hashes (31 before the review modules were added), the info messages and both import-order outputs. Determinism holds **per module import closure**, not per program (M4) | [measured] |
 | The relation is checked by the kernel | **Partly; the split is below** | [proof], [code reading] |
 | No new DSL or IR, no registry outside Lean | No new IR. The new syntax is three attribute names; the registry is a `SimplePersistentEnvExtension` | [code reading] |
 
@@ -427,3 +427,14 @@ pinned where relevant: `ib_rel` has `[propext, Quot.sound]`, and `planIb` has th
 - The cost of `isDefEq` in v2.
 - `csimp` and contract chains in M3 (stated in §7.1, not fixed).
 - Runs on another machine.
+
+## Note added after an independent reproduction
+
+An independent reproduction on another machine (commit `f7043741`) reproduced the 37 identical
+`.olean` hashes, the `OrderA`/`OrderB` refusal and the 120 guards. It found that `out/run.log` is
+stale: it reports 87 guards, from a run before the guard-count fix; the final count is 120. It also
+noted that, besides T, the raw order of entries in R's environment extension (a diagnostic line)
+changes with import order; the lines that decide selection do not change. Its counterexamples
+(recorded on #689) add two cases outside this report's scope: a relation theorem added with
+`debug.skipKernelTC` (caught by `leanchecker`, not by the axiom check) and user meta code writing
+registry entries directly (an instance of the trusted-meta-code limit in §7 and §10).

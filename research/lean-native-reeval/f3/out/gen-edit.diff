@@ -1,0 +1,18 @@
+diff -r out/gen/run2/L1/app/shaders/luma.wgsl out/gen/edit/L1/app/shaders/luma.wgsl
+2c2
+< // F3.CaseD.lumaW via F3.CaseD.lumaProgram (Evidentc.Ir.Program)
+---
+> // F3.CaseD.lumaW2 via F3.CaseD.lumaProgram2 (Evidentc.Ir.Program)
+4c4
+<     return ((((r & 255u) * 2u) + ((g & 255u) * 5u)) + (b & 255u)) >> 3u;
+---
+>     return ((((r & 255u) << 1u) + ((g & 255u) * 5u)) + (b & 255u)) >> 3u;
+diff -r out/gen/run2/L2/gpu/luma.wgsl out/gen/edit/L2/gpu/luma.wgsl
+2c2
+< // F3.CaseD.lumaW via F3.CaseD.lumaProgram (Evidentc.Ir.Program)
+---
+> // F3.CaseD.lumaW2 via F3.CaseD.lumaProgram2 (Evidentc.Ir.Program)
+4c4
+<     return ((((r & 255u) * 2u) + ((g & 255u) * 5u)) + (b & 255u)) >> 3u;
+---
+>     return ((((r & 255u) << 1u) + ((g & 255u) * 5u)) + (b & 255u)) >> 3u;

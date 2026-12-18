@@ -1,0 +1,512 @@
+'F3.Attack.Px2.b' does not depend on any axioms
+'F3.Attack.Px2.casesOn' does not depend on any axioms
+'F3.Attack.Px2.ctorIdx' does not depend on any axioms
+'F3.Attack.Px2.g' does not depend on any axioms
+'F3.Attack.Px2.mk.inj' does not depend on any axioms
+'F3.Attack.Px2.mk.injEq' depends on axioms: [propext]
+'F3.Attack.Px2.mk.noConfusion' does not depend on any axioms
+'F3.Attack.Px2.mk.sizeOf_spec' does not depend on any axioms
+'F3.Attack.Px2.noConfusion' does not depend on any axioms
+'F3.Attack.Px2.noConfusionType' does not depend on any axioms
+'F3.Attack.Px2.r' does not depend on any axioms
+'F3.Attack.Px2.recOn' does not depend on any axioms
+'F3.Attack.PxN.blue' does not depend on any axioms
+'F3.Attack.PxN.casesOn' does not depend on any axioms
+'F3.Attack.PxN.ctorIdx' does not depend on any axioms
+'F3.Attack.PxN.green' does not depend on any axioms
+'F3.Attack.PxN.mk.inj' does not depend on any axioms
+'F3.Attack.PxN.mk.injEq' depends on axioms: [propext]
+'F3.Attack.PxN.mk.noConfusion' does not depend on any axioms
+'F3.Attack.PxN.mk.sizeOf_spec' does not depend on any axioms
+'F3.Attack.PxN.noConfusion' does not depend on any axioms
+'F3.Attack.PxN.noConfusionType' does not depend on any axioms
+'F3.Attack.PxN.recOn' does not depend on any axioms
+'F3.Attack.PxN.red' does not depend on any axioms
+'F3.Attack.badProg' does not depend on any axioms
+'F3.Attack.expand_bits_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.expand_bits_self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.expand_err_huge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.hornerOut' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.horner_bits_as_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.idA' does not depend on any axioms
+'F3.Attack.idB' does not depend on any axioms
+'F3.Attack.injLand255' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.lumaA' depends on axioms: [propext, Quot.sound]
+'F3.Attack.lumaB' depends on axioms: [propext, Quot.sound]
+'F3.Attack.lumaC' depends on axioms: [propext, Quot.sound]
+'F3.Attack.lumaE2' depends on axioms: [propext, Quot.sound]
+'F3.Attack.lumaL' depends on axioms: [propext, Quot.sound]
+'F3.Attack.needGpuAgain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.needSneaky' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.planGpuAgain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.planSneaky' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.reassoc_err_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.recLuma' depends on axioms: [propext, Quot.sound]
+'F3.Attack.refOut' depends on axioms: [propext]
+'F3.Attack.rust_gpuAgain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.selfRef' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.sneaky' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.sneaky_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.sneaky_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Attack.sneaky_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Candidate.casesOn' depends on axioms: [propext]
+'F3.Candidate.compat' depends on axioms: [propext]
+'F3.Candidate.ctorIdx' depends on axioms: [propext]
+'F3.Candidate.mk.inj' depends on axioms: [propext]
+'F3.Candidate.mk.injEq' depends on axioms: [propext]
+'F3.Candidate.mk.noConfusion' depends on axioms: [propext]
+'F3.Candidate.mk.sizeOf_spec' depends on axioms: [propext]
+'F3.Candidate.noConfusion' depends on axioms: [propext]
+'F3.Candidate.noConfusionType' depends on axioms: [propext]
+'F3.Candidate.real' depends on axioms: [propext]
+'F3.Candidate.recOn' depends on axioms: [propext]
+'F3.Candidate.rel' depends on axioms: [propext]
+'F3.Candidate.relOk' depends on axioms: [propext]
+'F3.Candidate.sound' depends on axioms: [propext]
+'F3.CaseA.addChecked' does not depend on any axioms
+'F3.CaseA.addChecked_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.chk' does not depend on any axioms
+'F3.CaseA.chk_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.chk_words' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.claimOf' does not depend on any axioms
+'F3.CaseA.dom' does not depend on any axioms
+'F3.CaseA.dom32_of_fitsAll30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.fitsAll' does not depend on any axioms
+'F3.CaseA.fits_of_fits30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.need30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.need32o' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.need62' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.need64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.needRange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWordChecked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWordChecked_compat32o' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWordChecked_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWordChecked_not_compat64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWordChecked_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWordChecked_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord_compat30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord_not_compat64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord_rel_sum4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.oneWord_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.overflowCase' does not depend on any axioms
+'F3.CaseA.plan30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.plan32o' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.plan62' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.plan64wrong' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'F3.CaseA.refusal_kinds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.runtime_refusal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.sum4V' does not depend on any axioms
+'F3.CaseA.toInt_add_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords_compat30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords_compat62' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords_not_compat64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseA.twoWords_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.claimOf' does not depend on any axioms
+'F3.CaseB.decl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.mixB' depends on axioms: [propext, Quot.sound]
+'F3.CaseB.mixProgram' does not depend on any axioms
+'F3.CaseB.mixProgram_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.mixProgram_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.mixRust' does not depend on any axioms
+'F3.CaseB.mixRust_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.mixRust_lowered' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.mixWgsl' does not depend on any axioms
+'F3.CaseB.mixWgsl_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.mixWgsl_lowered' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.needCpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.needGpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.needOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.planCpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.planGpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.rustReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.rustReal_cpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.rustReal_gpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.rustReal_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.rustReal_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.total_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.total_rel' depends on axioms: [propext, Quot.sound]
+'F3.CaseB.total_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.wgslReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.wgslReal_gpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.wgslReal_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseB.wgslReal_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.Coeffs' does not depend on any axioms
+'F3.CaseC.cF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.cF_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.cQ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.claimOf' does not depend on any axioms
+'F3.CaseC.err_tight_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.exactReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.exactReal_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.exactReal_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.exactReal_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.expandF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.expandG' does not depend on any axioms
+'F3.CaseC.expand_bits_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.expand_err' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.hornerF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.hornerG' does not depend on any axioms
+'F3.CaseC.hornerQ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.hornerR' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.hornerR_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.hornerR_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.horner_bits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.horner_err' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.horner_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.horner_exact_generic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.mismatch_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.mismatches' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.needExact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.plan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.polyQ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.r14_bits' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'F3.CaseC.r14_claim' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'F3.CaseC.r14_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.r14_not_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassocF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassocG' does not depend on any axioms
+'F3.CaseC.reassocQ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassocR' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassocR_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassocR_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassoc_bits_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassoc_err' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.reassoc_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.refBits' does not depend on any axioms
+'F3.CaseC.sample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseC.x14' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Export1.lumaW_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Export1.need' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.Export1.plan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Export2.lumaW2_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Export2.lumaW_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Export2.need' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.Export2.plan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Layout.Item.api.elim' does not depend on any axioms
+'F3.CaseD.Layout.Item.api.inj' does not depend on any axioms
+'F3.CaseD.Layout.Item.api.injEq' depends on axioms: [propext]
+'F3.CaseD.Layout.Item.api.noConfusion' does not depend on any axioms
+'F3.CaseD.Layout.Item.api.sizeOf_spec' does not depend on any axioms
+'F3.CaseD.Layout.Item.casesOn' does not depend on any axioms
+'F3.CaseD.Layout.Item.ctorElim' does not depend on any axioms
+'F3.CaseD.Layout.Item.ctorElimType' does not depend on any axioms
+'F3.CaseD.Layout.Item.ctorIdx' does not depend on any axioms
+'F3.CaseD.Layout.Item.kernel.elim' does not depend on any axioms
+'F3.CaseD.Layout.Item.kernel.inj' does not depend on any axioms
+'F3.CaseD.Layout.Item.kernel.injEq' depends on axioms: [propext]
+'F3.CaseD.Layout.Item.kernel.noConfusion' does not depend on any axioms
+'F3.CaseD.Layout.Item.kernel.sizeOf_spec' does not depend on any axioms
+'F3.CaseD.Layout.Item.noConfusion' does not depend on any axioms
+'F3.CaseD.Layout.Item.noConfusionType' does not depend on any axioms
+'F3.CaseD.Layout.Item.recOn' does not depend on any axioms
+'F3.CaseD.Layout.Item.render' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Layout.Item.text.elim' does not depend on any axioms
+'F3.CaseD.Layout.Item.text.inj' does not depend on any axioms
+'F3.CaseD.Layout.Item.text.injEq' depends on axioms: [propext]
+'F3.CaseD.Layout.Item.text.noConfusion' does not depend on any axioms
+'F3.CaseD.Layout.Item.text.sizeOf_spec' does not depend on any axioms
+'F3.CaseD.Layout.Item.typePx.elim' does not depend on any axioms
+'F3.CaseD.Layout.Item.typePx.inj' does not depend on any axioms
+'F3.CaseD.Layout.Item.typePx.injEq' depends on axioms: [propext]
+'F3.CaseD.Layout.Item.typePx.noConfusion' does not depend on any axioms
+'F3.CaseD.Layout.Item.typePx.sizeOf_spec' does not depend on any axioms
+'F3.CaseD.Layout.L1' does not depend on any axioms
+'F3.CaseD.Layout.L2' does not depend on any axioms
+'F3.CaseD.Layout.Layout' does not depend on any axioms
+'F3.CaseD.Layout.e1' does not depend on any axioms
+'F3.CaseD.Layout.e2' does not depend on any axioms
+'F3.CaseD.Layout.fieldsOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Layout.printAll' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.Px.b' does not depend on any axioms
+'F3.CaseD.Px.casesOn' does not depend on any axioms
+'F3.CaseD.Px.ctorIdx' does not depend on any axioms
+'F3.CaseD.Px.g' does not depend on any axioms
+'F3.CaseD.Px.mk.inj' does not depend on any axioms
+'F3.CaseD.Px.mk.injEq' depends on axioms: [propext]
+'F3.CaseD.Px.mk.noConfusion' does not depend on any axioms
+'F3.CaseD.Px.mk.sizeOf_spec' does not depend on any axioms
+'F3.CaseD.Px.noConfusion' does not depend on any axioms
+'F3.CaseD.Px.noConfusionType' does not depend on any axioms
+'F3.CaseD.Px.r' does not depend on any axioms
+'F3.CaseD.Px.recOn' does not depend on any axioms
+'F3.CaseD.claimOf' does not depend on any axioms
+'F3.CaseD.decl' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.land255' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lo8' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.luma' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.lumaProgram' does not depend on any axioms
+'F3.CaseD.lumaProgram2' does not depend on any axioms
+'F3.CaseD.lumaProgram2_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaProgram2_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaProgram_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaProgram_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW2_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW2_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW2_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW_impl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.lumaW_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.needOf' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.toNat_lo8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.CaseD.total_compat' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.total_rel' depends on axioms: [propext, Quot.sound]
+'F3.CaseD.total_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.ClaimBitsOnSample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.ClaimErrorOnSample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.ClaimExact' does not depend on any axioms
+'F3.Compatible.accuracy' depends on axioms: [propext]
+'F3.Compatible.casesOn' depends on axioms: [propext]
+'F3.Compatible.covers' depends on axioms: [propext]
+'F3.Compatible.failures' depends on axioms: [propext]
+'F3.Compatible.recOn' depends on axioms: [propext]
+'F3.Compatible.status' depends on axioms: [propext]
+'F3.Control.land255Copy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Control.lumaCopy' depends on axioms: [propext, Quot.sound]
+'F3.Control.needGpu2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Control.planGpu2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Control.rustReal_gpu2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.Target.casesOn' does not depend on any axioms
+'F3.Emit.Target.ctorElim' does not depend on any axioms
+'F3.Emit.Target.ctorElimType' does not depend on any axioms
+'F3.Emit.Target.ctorIdx' does not depend on any axioms
+'F3.Emit.Target.noConfusion' does not depend on any axioms
+'F3.Emit.Target.noConfusionType' does not depend on any axioms
+'F3.Emit.Target.recOn' does not depend on any axioms
+'F3.Emit.Target.rust.elim' does not depend on any axioms
+'F3.Emit.Target.rust.sizeOf_spec' does not depend on any axioms
+'F3.Emit.Target.wgsl.elim' does not depend on any axioms
+'F3.Emit.Target.wgsl.sizeOf_spec' does not depend on any axioms
+'F3.Emit.arrText' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.codeKinds' does not depend on any axioms
+'F3.Emit.codeOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.emitPlan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.instBEqTarget' does not depend on any axioms
+'F3.Emit.instBEqTarget.beq' does not depend on any axioms
+'F3.Emit.instInhabitedTarget' does not depend on any axioms
+'F3.Emit.instInhabitedTarget.default' does not depend on any axioms
+'F3.Emit.instReprTarget' does not depend on any axioms
+'F3.Emit.instReprTarget.repr' does not depend on any axioms
+'F3.Emit.planned' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.printPlan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.progText' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.rustText' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.textExpr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Emit.wgslText' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Need.accept' does not depend on any axioms
+'F3.Need.casesOn' does not depend on any axioms
+'F3.Need.ctorIdx' does not depend on any axioms
+'F3.Need.mk.inj' does not depend on any axioms
+'F3.Need.mk.injEq' depends on axioms: [propext]
+'F3.Need.mk.noConfusion' does not depend on any axioms
+'F3.Need.mk.sizeOf_spec' does not depend on any axioms
+'F3.Need.name' does not depend on any axioms
+'F3.Need.noConfusion' does not depend on any axioms
+'F3.Need.noConfusionType' does not depend on any axioms
+'F3.Need.recOn' does not depend on any axioms
+'F3.Need.req' does not depend on any axioms
+'F3.Need.status' does not depend on any axioms
+'F3.Probe3.Rgb.b' does not depend on any axioms
+'F3.Probe3.Rgb.casesOn' does not depend on any axioms
+'F3.Probe3.Rgb.ctorIdx' does not depend on any axioms
+'F3.Probe3.Rgb.g' does not depend on any axioms
+'F3.Probe3.Rgb.mk.inj' does not depend on any axioms
+'F3.Probe3.Rgb.mk.injEq' depends on axioms: [propext]
+'F3.Probe3.Rgb.mk.noConfusion' does not depend on any axioms
+'F3.Probe3.Rgb.mk.sizeOf_spec' does not depend on any axioms
+'F3.Probe3.Rgb.noConfusion' does not depend on any axioms
+'F3.Probe3.Rgb.noConfusionType' does not depend on any axioms
+'F3.Probe3.Rgb.r' does not depend on any axioms
+'F3.Probe3.Rgb.recOn' does not depend on any axioms
+'F3.Probe3.Yuv.casesOn' does not depend on any axioms
+'F3.Probe3.Yuv.ctorIdx' does not depend on any axioms
+'F3.Probe3.Yuv.mk.inj' does not depend on any axioms
+'F3.Probe3.Yuv.mk.injEq' depends on axioms: [propext]
+'F3.Probe3.Yuv.mk.noConfusion' does not depend on any axioms
+'F3.Probe3.Yuv.mk.sizeOf_spec' does not depend on any axioms
+'F3.Probe3.Yuv.noConfusion' does not depend on any axioms
+'F3.Probe3.Yuv.noConfusionType' does not depend on any axioms
+'F3.Probe3.Yuv.recOn' does not depend on any axioms
+'F3.Probe3.Yuv.u' does not depend on any axioms
+'F3.Probe3.Yuv.v' does not depend on any axioms
+'F3.Probe3.Yuv.y' does not depend on any axioms
+'F3.Probe3.idxA' does not depend on any axioms
+'F3.Probe3.idxB' does not depend on any axioms
+'F3.Probe3.instBEqRgb' does not depend on any axioms
+'F3.Probe3.instBEqRgb.beq' does not depend on any axioms
+'F3.Probe3.instBEqYuv' does not depend on any axioms
+'F3.Probe3.instBEqYuv.beq' does not depend on any axioms
+'F3.Probe3.instBar' does not depend on any axioms
+'F3.Probe3.instFoo' does not depend on any axioms
+'F3.Probe3.instReprRgb' does not depend on any axioms
+'F3.Probe3.instReprRgb.repr' does not depend on any axioms
+'F3.Probe3.instReprYuv' does not depend on any axioms
+'F3.Probe3.instReprYuv.repr' does not depend on any axioms
+'F3.Probe3.t1' does not depend on any axioms
+'F3.Probe3.tagA' does not depend on any axioms
+'F3.Probe3.tagB' does not depend on any axioms
+'F3.Probe3.termEight' does not depend on any axioms
+'F3.Probe3.termSeven' does not depend on any axioms
+'F3.R.Entry.casesOn' does not depend on any axioms
+'F3.R.Entry.claim.elim' does not depend on any axioms
+'F3.R.Entry.claim.inj' does not depend on any axioms
+'F3.R.Entry.claim.injEq' depends on axioms: [propext]
+'F3.R.Entry.claim.noConfusion' does not depend on any axioms
+'F3.R.Entry.claim.sizeOf_spec' does not depend on any axioms
+'F3.R.Entry.compat.elim' does not depend on any axioms
+'F3.R.Entry.compat.inj' does not depend on any axioms
+'F3.R.Entry.compat.injEq' depends on axioms: [propext]
+'F3.R.Entry.compat.noConfusion' does not depend on any axioms
+'F3.R.Entry.compat.sizeOf_spec' does not depend on any axioms
+'F3.R.Entry.ctorElim' does not depend on any axioms
+'F3.R.Entry.ctorElimType' does not depend on any axioms
+'F3.R.Entry.ctorIdx' does not depend on any axioms
+'F3.R.Entry.noConfusion' does not depend on any axioms
+'F3.R.Entry.noConfusionType' does not depend on any axioms
+'F3.R.Entry.plan.elim' does not depend on any axioms
+'F3.R.Entry.plan.inj' does not depend on any axioms
+'F3.R.Entry.plan.injEq' depends on axioms: [propext]
+'F3.R.Entry.plan.noConfusion' does not depend on any axioms
+'F3.R.Entry.plan.sizeOf_spec' does not depend on any axioms
+'F3.R.Entry.recOn' does not depend on any axioms
+'F3.R.Entry.rel.elim' does not depend on any axioms
+'F3.R.Entry.rel.inj' does not depend on any axioms
+'F3.R.Entry.rel.injEq' depends on axioms: [propext]
+'F3.R.Entry.rel.noConfusion' does not depend on any axioms
+'F3.R.Entry.rel.sizeOf_spec' does not depend on any axioms
+'F3.R.Kind' does not depend on any axioms
+'F3.R.autoSelect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.candidates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.checkAxioms' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.checkGlobal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.checkNonEmpty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.claimKinds' does not depend on any axioms
+'F3.R.claimsFor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.constOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.entries' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.exactCarriers' does not depend on any axioms
+'F3.R.f3_claim' does not depend on any axioms
+'F3.R.f3_compat' does not depend on any axioms
+'F3.R.f3_plan' does not depend on any axioms
+'F3.R.f3_realizes' does not depend on any axioms
+'F3.R.hasCompat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.hasRel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.instBEqEntry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.instBEqEntry.beq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.instInhabitedEntry' does not depend on any axioms
+'F3.R.instInhabitedEntry.default' does not depend on any axioms
+'F3.R.instReprEntry' depends on axioms: [propext]
+'F3.R.instReprEntry.repr' depends on axioms: [propext]
+'F3.R.kindName' does not depend on any axioms
+'F3.R.planFor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.plans' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.rawOrder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.refuse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.relKinds' does not depend on any axioms
+'F3.R.statement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.R.stdAxioms' does not depend on any axioms
+'F3.Realization.Sound' does not depend on any axioms
+'F3.Realization.casesOn' does not depend on any axioms
+'F3.Realization.claim' does not depend on any axioms
+'F3.Realization.ctorIdx' does not depend on any axioms
+'F3.Realization.decl' does not depend on any axioms
+'F3.Realization.impl' does not depend on any axioms
+'F3.Realization.mk.inj' does not depend on any axioms
+'F3.Realization.mk.injEq' depends on axioms: [propext]
+'F3.Realization.mk.noConfusion' does not depend on any axioms
+'F3.Realization.mk.sizeOf_spec' does not depend on any axioms
+'F3.Realization.name' does not depend on any axioms
+'F3.Realization.noConfusion' does not depend on any axioms
+'F3.Realization.noConfusionType' does not depend on any axioms
+'F3.Realization.recOn' does not depend on any axioms
+'F3.Realizes' does not depend on any axioms
+'F3.RefusalKind' does not depend on any axioms
+'F3.Rel.exact' does not depend on any axioms
+'F3.Rel.within' does not depend on any axioms
+'F3.Tools.countDecls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.duplicates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.isLocal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.localDecls' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.mentions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.moduleOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.shape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.skip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.Tools.userName' does not depend on any axioms
+'F3.errAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F3.floatExact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.Dom' does not depend on any axioms
+'LeanNativeFrontend.M3.Fits' does not depend on any axioms
+'LeanNativeFrontend.M3.Meets' does not depend on any axioms
+'LeanNativeFrontend.M3.V' does not depend on any axioms
+'LeanNativeFrontend.M3.V.runR2' depends on axioms: [propext]
+'LeanNativeFrontend.M3.V.runR3' depends on axioms: [propext]
+'LeanNativeFrontend.M3.V.sum' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.add' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.args' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.casesOn' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.ctorIdx' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.hi' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.lo' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.mk.inj' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.mk.injEq' depends on axioms: [propext]
+'LeanNativeFrontend.M3.W2.mk.noConfusion' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.mk.sizeOf_spec' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.noConfusion' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.noConfusionType' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.ofInt' depends on axioms: [propext]
+'LeanNativeFrontend.M3.W2.recOn' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.val' does not depend on any axioms
+'LeanNativeFrontend.M3.W2.val_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.W2.val_ofInt' depends on axioms: [propext, Quot.sound]
+'LeanNativeFrontend.M3.carry' does not depend on any axioms
+'LeanNativeFrontend.M3.conds' does not depend on any axioms
+'LeanNativeFrontend.M3.dom32_of_fits30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.dom32_stricter' does not depend on any axioms
+'LeanNativeFrontend.M3.dom64_of_dom32' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.dom64_of_fits62' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.dom64_of_inputs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.enc32' depends on axioms: [propext]
+'LeanNativeFrontend.M3.enc32_toInt' depends on axioms: [propext, Quot.sound]
+'LeanNativeFrontend.M3.hiN' does not depend on any axioms
+'LeanNativeFrontend.M3.inside' does not depend on any axioms
+'LeanNativeFrontend.M3.loN' does not depend on any axioms
+'LeanNativeFrontend.M3.not_dom32_of_fits31' does not depend on any axioms
+'LeanNativeFrontend.M3.outside' does not depend on any axioms
+'LeanNativeFrontend.M3.q2_inputs_fit' does not depend on any axioms
+'LeanNativeFrontend.M3.q2_outside' does not depend on any axioms
+'LeanNativeFrontend.M3.q2_r2' depends on axioms: [propext]
+'LeanNativeFrontend.M3.q2_r3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.q3_program' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.q3_word' depends on axioms: [propext, Quot.sound]
+'LeanNativeFrontend.M3.r2' depends on axioms: [propext]
+'LeanNativeFrontend.M3.r2Program' does not depend on any axioms
+'LeanNativeFrontend.M3.r2Program_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r2Program_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r2Program_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r2Word' does not depend on any axioms
+'LeanNativeFrontend.M3.r2Word_agrees' depends on axioms: [propext, Quot.sound]
+'LeanNativeFrontend.M3.r2Word_wraps' depends on axioms: [propext]
+'LeanNativeFrontend.M3.r2_agrees' depends on axioms: [propext, Quot.sound]
+'LeanNativeFrontend.M3.r2_meets' depends on axioms: [propext, Quot.sound]
+'LeanNativeFrontend.M3.r2_not_meets_dom64' depends on axioms: [propext]
+'LeanNativeFrontend.M3.r2_refuses' depends on axioms: [propext]
+'LeanNativeFrontend.M3.r3' depends on axioms: [propext]
+'LeanNativeFrontend.M3.r3Program' does not depend on any axioms
+'LeanNativeFrontend.M3.r3Program_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3Program_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3Program_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3Word' does not depend on any axioms
+'LeanNativeFrontend.M3.r3Word_val' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3_meets_dom32' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.M3.r3_refuses' depends on axioms: [propext]
+'LeanNativeFrontend.M3.toInt_add3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LeanNativeFrontend.Models.sum4' does not depend on any axioms

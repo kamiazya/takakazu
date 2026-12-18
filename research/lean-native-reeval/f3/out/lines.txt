@@ -1,0 +1,11 @@
+F3/Registry.lean 219
+F3/Emit.lean 79
+F3/Tools.lean 106
+F3/CaseD/Layout.lean 69
+F3/Base.lean 92
+F3/CaseA.lean 328
+F3/CaseB.lean 142
+F3/CaseC.lean 161
+F3/CaseD/Lib.lean 99
+F3/CaseD/Export1.lean 25
+F3/CaseD/Export2.lean 27

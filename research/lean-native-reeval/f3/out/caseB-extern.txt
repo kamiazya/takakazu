@@ -1,0 +1,2 @@
+F3/CaseB.lean:18:No realization here uses `implemented_by` or `extern`; the evaluators `Rust.U32FnDef.eval` and
+F3/CaseB.lean:20:not check this: an `implemented_by` would pass every R check (F2 review M3).

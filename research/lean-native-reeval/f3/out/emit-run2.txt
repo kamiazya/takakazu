@@ -1,0 +1,57 @@
+=== caseA/src/sum4_30.rs
+// F3.CaseA.oneWord via LeanNativeFrontend.M3.r2Program (Evidentc.Ir.Program)
+pub fn sum4_30(a: u32, b: u32, c: u32, d: u32) -> u32 {
+    a.wrapping_add(b).wrapping_add(c).wrapping_add(d)
+}
+=== caseA/src/sum4_62.rs
+// F3.CaseA.twoWords via LeanNativeFrontend.M3.r3Program (Evidentc.Ir.ArrayProgram)
+pub fn sum4_62(a_hi: u32, a_lo: u32, b_hi: u32, b_lo: u32, c_hi: u32, c_lo: u32, d_hi: u32, d_lo: u32) -> [u32; 2] {
+    let s1_lo = a_lo.wrapping_add(b_lo);
+    let s1_hi = a_hi.wrapping_add(b_hi).wrapping_add(if s1_lo < a_lo { 1u32 } else { 0u32 });
+    let s2_lo = s1_lo.wrapping_add(c_lo);
+    let s2_hi = s1_hi.wrapping_add(c_hi).wrapping_add(if s2_lo < s1_lo { 1u32 } else { 0u32 });
+    let s3_lo = s2_lo.wrapping_add(d_lo);
+    [s2_hi.wrapping_add(d_hi).wrapping_add(if s3_lo < s2_lo { 1u32 } else { 0u32 }), s3_lo]
+}
+=== caseB/src/mix_cpu.rs
+// F3.CaseB.rustReal via F3.CaseB.mixRust (Evidentc.Rust.U32FnDef)
+pub fn mix(x: u32, y: u32) -> u32 {
+    (x ^ (y << 3u32)).wrapping_add(y)
+}
+=== caseB/mix_gpu.wgsl
+// F3.CaseB.wgslReal via F3.CaseB.mixWgsl (Evidentc.Wgsl.U32FnDef)
+fn mix(x: u32, y: u32) -> u32 {
+    return (x ^ (y << 3u)) + y;
+}
+=== L1/app/src/lib.rs
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Px { pub r: u32, pub g: u32, pub b: u32 }
+// F3.CaseD.lumaW via F3.CaseD.lumaProgram (Evidentc.Ir.Program)
+pub fn luma_kernel(r: u32, g: u32, b: u32) -> u32 {
+    (r & 255u32).wrapping_mul(2u32).wrapping_add((g & 255u32).wrapping_mul(5u32)).wrapping_add(b & 255u32) >> 3u32
+}
+pub fn luma(p: Px) -> u32 { luma_kernel(p.r, p.g, p.b) }
+=== L1/app/shaders/luma.wgsl
+struct Px { r: u32, g: u32, b: u32 }
+// F3.CaseD.lumaW via F3.CaseD.lumaProgram (Evidentc.Ir.Program)
+fn luma_kernel(r: u32, g: u32, b: u32) -> u32 {
+    return ((((r & 255u) * 2u) + ((g & 255u) * 5u)) + (b & 255u)) >> 3u;
+}
+fn luma(p: Px) -> u32 { return luma_kernel(p.r, p.g, p.b); }
+=== L2/common/src/lib.rs
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Px { pub r: u32, pub g: u32, pub b: u32 }
+// F3.CaseD.lumaW via F3.CaseD.lumaProgram (Evidentc.Ir.Program)
+pub fn luma_kernel(r: u32, g: u32, b: u32) -> u32 {
+    (r & 255u32).wrapping_mul(2u32).wrapping_add((g & 255u32).wrapping_mul(5u32)).wrapping_add(b & 255u32) >> 3u32
+}
+=== L2/cpu/src/lib.rs
+pub use common::Px;
+pub fn luma(p: Px) -> u32 { common::luma_kernel(p.r, p.g, p.b) }
+=== L2/gpu/luma.wgsl
+struct Px { r: u32, g: u32, b: u32 }
+// F3.CaseD.lumaW via F3.CaseD.lumaProgram (Evidentc.Ir.Program)
+fn luma_kernel(r: u32, g: u32, b: u32) -> u32 {
+    return ((((r & 255u) * 2u) + ((g & 255u) * 5u)) + (b & 255u)) >> 3u;
+}
+fn luma(p: Px) -> u32 { return luma_kernel(p.r, p.g, p.b); }

@@ -4,7 +4,12 @@ Research only; nothing here is adopted. This report covers pre-registration `PRE
 (H4.1, H4.2 with T1–T5 and their negative controls), §2 and §4. The pre-registration was checked
 at the start of both runs: sha256 `686acdc9…0d50981` matches `PREREG-SHA256.txt`.
 
-- **Base.** evidentc of `kamiazya/takakazu` main `6b164d7`, required by local path, read-only.
+- **Base.** evidentc of `kamiazya/takakazu` main `6b164d73e5a49c77f670fe5cf2b77b9c71417a17`,
+  required by local path, read-only.
+  - `lake-manifest.json` records it as a path dependency, without a revision. This line is the
+    record of the revision.
+  - An independent reproduction checked the git blob IDs of all 126 copied files against this
+    commit.
   Its build-directory snapshot hash `54fb49a8…` was the same before and after each run (the
   same value F2 recorded).
 - **Toolchain.** Lean v4.36.0 with Lean core, evidentc and evident only; no Mathlib.
@@ -214,6 +219,16 @@ under either root choice:
 
 ### 1.3 Counts [measured] (REVIEW: groups kept apart)
 
+**Exit code.** `tools/f4.py` exits with status 4 when the list `not_ok` is non-empty, and
+`run.sh` passes that status on. Here `not_ok` holds 5 records:
+- the 2 review records for T3 under root choice B that use the first implementation's rule
+  (`cpu-only`, `gpu`);
+- the 3 records for `ctl-proof-leak` in the Lean-IR view: the pre-registered one, and the two
+  review records under root choice B.
+
+The exit status 4 is therefore expected. An independent reproduction on another machine got
+the same status.
+
 | Group | Checks passed | Controls caught | By construction |
 |---|---|---|---|
 | Pre-registered H4.2 (T1–T5) | **10 of 10** | **16 of 17** (not caught: T3 `ctl-proof-leak`, IR view) | Checks: 1 wholly (T4) and 4 partly (T1 ×2: kernel and target parts; T3 ×2: the theorem part). Controls: 5 of 17 (T5 manifest) |
@@ -311,6 +326,20 @@ The other results:
    - The M8 and M1 files are local #754 records; they are not committed.
    - The binary was run as is. **Verified by the reviewer (REVIEW):** a binary rebuilt from
      `vendor/m8/` matched it (sha256 `6c064ac6…`). I did not repeat that rebuild.
+   - **Build configuration (added after the reproduction).** `vendor/m8/` now also holds the
+     `lakefile.toml`, `lake-manifest.json` (no dependencies) and `lean-toolchain` (v4.36.0) of
+     the M8 project. To build:
+     1. Put `Extract.lean` and `Whole.lean` under `M8/`, and `Main.lean` at the root.
+     2. Run `lake build m8-extract` (a `lean_lib` `M8`, globs `M8.+`, and a `lean_exe`
+        `m8-extract` with root `Main` and `supportInterpreter = true`).
+     3. The binary used here is that executable under the name `m8-extract-dyn`.
+   - **An independent reproduction on another machine** built the extractor from a hand-written
+     minimal lakefile (library `M8`, executable `m8-extract-dyn`, root `Main`,
+     `supportInterpreter = true`).
+     - Its binary had sha256 `d26b0c3f…`, not `6c064ac6…`.
+     - Its outputs on this input were identical.
+     - The binary hash therefore depends on the build setup [measured by the reproduction]. The
+       identity of the outputs holds for this input only.
    - A first manual run wrote the whole-environment output (143 MB) before filtering. It was
      deleted. `run.sh` filters through a pipe.
 4. **Fixture choices.**

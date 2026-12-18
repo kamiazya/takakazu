@@ -1,0 +1,89 @@
+== pre-registration
+PREREG.md: OK
+== p1 checkout (read-only)
+54fb49a82f67a8c3a371fa13f6fb910508effc4065813c4c9f8faed796320897 (recorded at F3 start: 54fb49a82f67a8c3a371fa13f6fb910508effc4065813c4c9f8faed796320897)
+== vendored evidentc sources vs p1 (lakefiles excluded: out/vendor-lakefile.diff)
+identical (124 files)
+== run 1: build ok in 132 s; Build completed successfully (98 jobs).
+9 files
+== run 2: build ok in 132 s; Build completed successfully (98 jobs).
+9 files
+== p1 checkout after
+unchanged
+== run 1 vs run 2
+info-run: identical (0 lines, sha256 e3b0c44298fc1c14)
+olean-run: identical (28 lines, sha256 c850f3d448e3b031)
+generated texts: identical (9 files, sha256 e79128712f776aac)
+== Rust: compile and test the generated code (hand-written harness)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== WGSL: naga 30.0.2
+./L1/app/shaders/luma.wgsl: valid
+./L2/gpu/luma.wgsl: valid
+./caseB/mix_gpu.wgsl: valid
+== shared items per Layout (count of definitions in the generated files)
+L1: struct Px (Rust) 1, fn luma_kernel (Rust) 1, struct Px (WGSL) 1, fn luma_kernel (WGSL) 1
+L2: struct Px (Rust) 1, fn luma_kernel (Rust) 1, struct Px (WGSL) 1, fn luma_kernel (WGSL) 1
+== case D edit-site check: Export 2's plan line changed (tools/Export2.edited.lean)
+edit: 4 changed lines in Export2.lean (1 plan line + pinned messages)
+9 files
+rebuilt modules: 4 (Built F3.CaseD.Export2 Built F3.CaseD.Layout Built F3.Summary Built F3 )
+changed olean: F3/CaseD/Export2.olean
+F3/CaseD/Export1.olean: unchanged
+F3/CaseD/Lib.olean: unchanged
+generated texts changed in: out/gen/edit/L1/app/shaders/luma.wgsl out/gen/edit/L2/gpu/luma.wgsl 
+restored: oleans equal run 2
+== case C measurements (compiled Float)
+horner: max |error| = 25747038375934725364933673911461/1427247692705959881058285969449495136382746624 ≈ 18039 × 1e-18; mismatches vs reference = 0 of 48
+expand: max |error| = 16369503057553777283487159822615/1427247692705959881058285969449495136382746624 ≈ 11469 × 1e-18; mismatches vs reference = 25 of 48
+reassoc: max |error| = 10619145839979284333968694985567/1427247692705959881058285969449495136382746624 ≈ 7440 × 1e-18; mismatches vs reference = 23 of 48
+expand vs reassoc differ on 18 of 48
+2^-45 ≈ 28421 × 1e-18, 2^-47 ≈ 7105 × 1e-18
+== case B: implemented_by / extern in the evaluators and lowerings used
+matches: 2
+== the copied F2 files and their F3 edits
+f2-copy.diff: +151 -55 lines
+== axioms
+declarations: 512
+ 240  does not depend on any axioms
+ 196  depends on axioms: [propext, Classical.choice, Quot.sound]
+  50  depends on axioms: [propext]
+  23  depends on axioms: [propext, Quot.sound]
+   3  depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+== review controls (F3/Review, pinned; earliest kept pins: out/review-v1/, -v2/ (re-review), -v3/ (second re-review))
+F3/Review/Claims.lean: 7 guards; changed since v1: 11 lines
+F3/Review/Dup3a.lean: 0 guards; changed since v3: 0 lines
+F3/Review/Dup3b.lean: 2 guards; changed since v3: 1 lines
+F3/Review/DupA.lean: 1 guards; changed since v1: 1 lines
+F3/Review/DupB.lean: 2 guards; changed since v1: 2 lines
+F3/Review/DupC.lean: 2 guards; changed since v2: 4 lines
+F3/Review/Emit2.lean: 7 guards; changed since v1: 0 lines
+== guards and theorems
+#guard_msgs: 65
+theorems: 128
+== lines (non-blank, non-comment-only; auxiliary)
+F3/Registry.lean 219
+F3/Emit.lean 79
+F3/Tools.lean 106
+F3/CaseD/Layout.lean 69
+F3/Base.lean 92
+F3/CaseA.lean 328
+F3/CaseB.lean 142
+F3/CaseC.lean 161
+F3/CaseD/Lib.lean 99
+F3/CaseD/Export1.lean 25
+F3/CaseD/Export2.lean 27
+== disk
+free: 222 MB
+9.1M	.lake 28M	vendor/evidentc/.lake 3.9M	vendor/evidentc/std/.lake 896K	out 
+exit 0
