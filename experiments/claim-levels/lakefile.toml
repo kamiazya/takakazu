@@ -1,0 +1,13 @@
+# claim-levels: what a claim is about (its subject), a fixed table of links between subjects,
+# and requirements on a subject, over wave-grid's claims copied as data. It depends on Lean core
+# and the shared evidentc library only (no mathlib).
+name = "claim-levels"
+defaultTargets = ["ClaimLevels"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ClaimLevels"
