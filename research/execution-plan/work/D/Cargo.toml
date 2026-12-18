@@ -1,0 +1,11 @@
+[package]
+name = "harness_d"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+app_a = { path = "../../hand/D/app_a" }
+app_b = { path = "../../hand/D/app_b" }

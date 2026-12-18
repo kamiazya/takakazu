@@ -1,0 +1,85 @@
+{
+ "api": [
+  "Pipe.normalize"
+ ],
+ "crate_deps": {
+  "pipe_core": []
+ },
+ "external_deps": {},
+ "fallback": "none",
+ "files": [
+  "pipe_core/Cargo.toml",
+  "pipe_core/lib.rs"
+ ],
+ "gpu_stages": [],
+ "inputs_sha256": {
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "8d01bec30eaede424f1ee4fc56f667b418b9c365f56ab9231d1b496eb3a1691b",
+  "plan": "3d2f22cf89a79eee78e29d2dd2fb43b346756138a017f99b6a52d9def0719995"
+ },
+ "placements": [
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.fold16",
+   "module": "-",
+   "rust": "fold16",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.kernel",
+   "module": "-",
+   "rust": "kernel",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.post",
+   "module": "-",
+   "rust": "post",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.pre",
+   "module": "-",
+   "rust": "pre",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.rot13",
+   "module": "-",
+   "rust": "rot13",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe_core",
+   "decl": "Pipe.validate",
+   "module": "-",
+   "rust": "validate",
+   "vis": "priv"
+  }
+ ],
+ "plan": "cpu",
+ "roots": [
+  "Pipe.normalize"
+ ],
+ "rust_decls": [
+  "Pipe.fold16",
+  "Pipe.kernel",
+  "Pipe.normalize",
+  "Pipe.post",
+  "Pipe.pre",
+  "Pipe.rot13",
+  "Pipe.validate"
+ ],
+ "wgsl_decls": []
+}

@@ -1,0 +1,4 @@
+{"name": "C-two-entries",
+ "realize": {"Pipe.kernel": ["gpu", "cpu"]},
+ "entries": {"normalize_gpu": {"Pipe.kernel": "gpu"}, "normalize_cpu": {"Pipe.kernel": "cpu"}},
+ "fallback": "none"}

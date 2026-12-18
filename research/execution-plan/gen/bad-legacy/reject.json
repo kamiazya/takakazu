@@ -1,0 +1,7 @@
+{
+ "details": [
+  "r4 Pipe.legacy: not in the Export closure"
+ ],
+ "plan": "bad-legacy",
+ "reject": "plan"
+}

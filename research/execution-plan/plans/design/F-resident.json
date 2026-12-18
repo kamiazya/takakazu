@@ -1,0 +1,1 @@
+{"name": "F-resident", "realize": {"Pipe.pre": "gpu", "Pipe.kernel": "gpu"}, "fallback": "none"}

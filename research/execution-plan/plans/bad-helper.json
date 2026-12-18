@@ -1,0 +1,1 @@
+{"name": "bad-helper", "realize": {"Pipe.fold16": "gpu"}, "fallback": "none"}

@@ -1,0 +1,15 @@
+# Research-only Lake project for X1 (library structure vs. execution plan). Lean core only.
+name = "x1"
+defaultTargets = ["Fixtures", "M1", "X1"]
+
+[[lean_lib]]
+name = "Fixtures"
+globs = ["Fixtures.+"]
+
+[[lean_lib]]
+name = "M1"
+globs = ["M1.+"]
+
+[[lean_lib]]
+name = "X1"
+globs = ["X1.Print"]

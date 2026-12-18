@@ -1,0 +1,7 @@
+{
+ "details": [
+  "r3 Pipe.fold16: not a pipeline stage (helpers follow their callers)"
+ ],
+ "plan": "bad-helper",
+ "reject": "plan"
+}

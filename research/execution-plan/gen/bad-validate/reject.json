@@ -1,0 +1,9 @@
+{
+ "details": [
+  "r2 Pipe.validate: can fail (mapM stage, result type Except); a GPU stage must be total",
+  "r1 Pipe.validate: type is not u32 x u32^n -> u32",
+  "r1 Pipe.validate: no WGSL template (type Except (BitVec 32) (BitVec 32) is outside the WGSL fragment (u32 only))"
+ ],
+ "plan": "bad-validate",
+ "reject": "plan"
+}

@@ -1,0 +1,10 @@
+[package]
+name = "harness_bfb"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+pipe = { path = "../../gen/Bfb/pipe" }

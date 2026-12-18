@@ -1,0 +1,1 @@
+{"name": "bad-legacy", "realize": {"Pipe.legacy": "gpu"}, "fallback": "none"}

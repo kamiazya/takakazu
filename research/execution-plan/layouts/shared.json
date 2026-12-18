@@ -1,0 +1,3 @@
+{"name": "shared", "export": "E",
+ "crates": {"pipe_core": {"kind": "generated", "file": "pipe_core/lib.rs"}},
+ "place": [["Pipe", "pipe_core", []]]}
