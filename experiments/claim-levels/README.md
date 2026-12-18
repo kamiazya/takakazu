@@ -221,7 +221,8 @@ hypothetical `proven` statuses: q 2 units, reflectance 6 units, κ ≤ 1 give 8 
 requirement with q's error dropped (6 units) is unmet (`twoStage_dropped_unmet`). With the kinds of
 evidence a downstream project typically has (stages `tested`, the κ claim `assumed`) the composition is `unknown`, because
 the meet of `tested` and `assumed` is `unknown`, and meets no requirement at `tested` or
-`assumed` whatever its bound (`twoStage_mixed_evidence_unmet`).
+`assumed` (`twoStage_mixed_evidence_unmet`). The theorem checks one bound, 100; no bound can
+meet the requirement because the status is `unknown`, but only that one bound is kernel-checked.
 
 ### (d) Platforms
 
@@ -261,7 +262,7 @@ Monotonicity is a property of the checker. The record still needs integrity, for
 shown by the controls. First, corruptions that are not weakenings upgrade: on wave-grid's claims,
 raising the printer and semantics claims to `proven` makes `program_matches_stencil@env:rust=proven`
 met; moving `stability` from `exact` to `finite:any` makes `stability@env:wgsl=assumed` met; and
-renaming `cpu_matches_reference` makes `gpu_values_other_platforms@env:wgsl=tested` met. Second,
+renaming `cpu_matches_reference` and moving it to `env:wgsl` makes `gpu_values_other_platforms@env:wgsl=tested` met. Second,
 a checker that lets a refuted record block a verdict cannot be monotone under deletion, and
 evident's two checkers do that (by the first claim with an id, and by failing closed on a refuted
 support). This checker is monotone because it does not let a refuted claim block (see the limits).
@@ -377,6 +378,21 @@ keep working.
   subject: conflicting evidence is not reported.
 - **One manifest only**, copied by hand. That the copy equals wave-grid's manifest is not
   checked.
+
+## Deviations from PREREG-2.md and review notes
+
+- **(e) renaming.** The rename control also moves the claim's subject to `env:wgsl`. A control
+  that changes the id alone is not included.
+- **(f) supports.** The "hazard" control is a conclusion with a single support, so it does not
+  exercise `Conclusion.addSupports` combining two supports, which PREREG-2.md registered. That
+  control is missing.
+- **Mutations.** The registered mutations ((a) keep only the second stage's assumptions,
+  (b) ignore the domain, (c) compose bounds with `max`, (d) ignore the platform, (e) drop the
+  status condition, (f) take the best path) were run by hand. Each made a control or a theorem
+  fail, and each file was restored and compared byte for byte with its original. They are not
+  re-run by `check.sh` or CI.
+- **Timing of the pre-registration.** PREREG-2.md is committed together with the results, so git
+  does not show that it was written first. Its edits after registration are listed at its end.
 
 ## Running
 

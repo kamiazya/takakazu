@@ -120,7 +120,7 @@ private def claim (id : String) (status : Status) : Claim :=
 def lavapipe25 : Platform := ⟨"lavapipe", "Mesa 25.2.8"⟩
 def lavapipe26 : Platform := ⟨"lavapipe", "Mesa 26.2.4"⟩
 
-/-- koukan's measured CPU/GPU agreement, on lavapipe in Mesa 25.2.8. -/
+/-- A measured CPU/GPU agreement, on lavapipe in Mesa 25.2.8. -/
 def measured : EnvClaim := ⟨claim "cpu_gpu_agreement" .tested, .on lavapipe25⟩
 
 /-- Negative control: it does not meet a requirement for Mesa 26.2.4. -/
