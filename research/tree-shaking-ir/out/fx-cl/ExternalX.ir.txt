@@ -1,0 +1,6 @@
+External.mixC
+External.mixRef
+External.useExt
+UInt32.add
+UInt32.shiftRight
+UInt32.xor

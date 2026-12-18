@@ -1,0 +1,18 @@
+A inputs {'export': '34f75cb6de0d', 'layout': '04b3afc6969c', 'plan': '3d2f22cf89a7'}
+   rust ['fold16', 'kernel', 'normalize', 'post', 'pre', 'rot13', 'validate'] wgsl [] ext []
+   files ['pipe/Cargo.toml', 'pipe/lib.rs']
+B inputs {'export': '34f75cb6de0d', 'layout': '04b3afc6969c', 'plan': 'cabd174a2e7a'}
+   rust ['fold16', 'normalize', 'post', 'pre', 'validate'] wgsl ['fold16', 'kernel', 'rot13'] ext wgpu,pollster
+   files ['pipe/Cargo.toml', 'pipe/gpu.rs', 'pipe/kernel.wgsl', 'pipe/lib.rs']
+Bfb inputs {'export': '34f75cb6de0d', 'layout': '04b3afc6969c', 'plan': '6d560b62a5e5'}
+   rust ['fold16', 'kernel', 'normalize', 'post', 'pre', 'rot13', 'validate'] wgsl ['fold16', 'kernel', 'rot13'] ext wgpu,pollster
+   files ['pipe/Cargo.toml', 'pipe/gpu.rs', 'pipe/kernel.wgsl', 'pipe/lib.rs']
+F inputs {'export': '34f75cb6de0d', 'layout': '04b3afc6969c', 'plan': '6e8820fd39e7'}
+   rust ['fold16', 'normalize', 'post', 'validate'] wgsl ['fold16', 'kernel', 'pre', 'rot13'] ext wgpu,pollster
+   files ['pipe/Cargo.toml', 'pipe/gpu.rs', 'pipe/kernel.wgsl', 'pipe/lib.rs']
+D inputs {'export': '34f75cb6de0d', 'layout': '8d01bec30eae', 'plan': '3d2f22cf89a7'}
+   rust ['fold16', 'kernel', 'normalize', 'post', 'pre', 'rot13', 'validate'] wgsl [] ext []
+   files ['pipe_core/Cargo.toml', 'pipe_core/lib.rs']
+H1 B layout/export sha equal to A: True | crate deps equal: True | roots equal: True | placement of common decls equal: True | decls not placed in Rust: ['Pipe.kernel', 'Pipe.rot13']
+H1 Bfb layout/export sha equal to A: True | crate deps equal: True | roots equal: True | placement of common decls equal: True | decls not placed in Rust: []
+H1 F layout/export sha equal to A: True | crate deps equal: True | roots equal: True | placement of common decls equal: True | decls not placed in Rust: ['Pipe.kernel', 'Pipe.pre', 'Pipe.rot13']

@@ -1,0 +1,5 @@
+     Locking 1 package to latest compatible version
+      Adding pipe v0.0.0 (<workdir>/x1/gen/Bwrong/pipe)
+    Checking pipe v0.0.0 (<workdir>/x1/gen/Bwrong/pipe)
+    Checking harness_bwrong v0.0.0 (<workdir>/x1/work/Bwrong)
+    Finished `dev` profile [unoptimized] target(s) in 0.28s

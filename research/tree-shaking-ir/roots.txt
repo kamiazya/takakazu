@@ -1,0 +1,6 @@
+S1 List.map
+S2 String.splitOn
+S3 Nat.toDigits
+S4 Lean.Json.compress
+S5 Std.HashMap.insert
+S6 List.map,String.splitOn,Nat.toDigits,Lean.Json.compress,Std.HashMap.insert

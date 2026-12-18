@@ -1,0 +1,5 @@
+     Locking 1 package to latest compatible version
+      Adding pipe v0.0.0 (<workdir>/x1/gen/F/pipe)
+    Checking pipe v0.0.0 (<workdir>/x1/gen/F/pipe)
+    Checking harness_f v0.0.0 (<workdir>/x1/work/F)
+    Finished `dev` profile [unoptimized] target(s) in 0.28s

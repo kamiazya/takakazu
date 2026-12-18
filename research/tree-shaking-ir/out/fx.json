@@ -1,0 +1,1923 @@
+{
+ "sets": {
+  "ChainA": {
+   "exports": [],
+   "externs": [
+    "UInt32.add",
+    "UInt32.shiftLeft",
+    "UInt32.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 3,
+   "ir_aux_shapes": {
+    "kernel-constant": 6
+   },
+   "ir_closure_size": 6,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Chain.a",
+     "Chain.b"
+    ]
+   },
+   "roots": [
+    "Chain.a"
+   ],
+   "unmapped": []
+  },
+  "ChainB": {
+   "exports": [],
+   "externs": [
+    "UInt32.add",
+    "UInt32.shiftLeft"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 4
+   },
+   "ir_closure_size": 4,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Chain.b",
+     "Chain.c"
+    ]
+   },
+   "roots": [
+    "Chain.b"
+   ],
+   "unmapped": []
+  },
+  "CrossNsR": {
+   "exports": [],
+   "externs": [
+    "UInt32.mul"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 2,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Geo.Vec.scale": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 2,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Geo.Vec.scale": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 2,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Geo.Vec.scale": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 2,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Geo.Vec.scale": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 2,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Geo.Vec.scale": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 2,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Geo.Vec.scale": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 1,
+   "ir_aux_shapes": {
+    "kernel-constant": 2
+   },
+   "ir_closure_size": 2,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "App.run",
+     "UInt32.mul"
+    ]
+   },
+   "roots": [
+    "App.run"
+   ],
+   "unmapped": []
+  },
+  "DiamondR": {
+   "exports": [],
+   "externs": [
+    "UInt32.add",
+    "UInt32.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 2,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 4
+   },
+   "ir_closure_size": 4,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Diamond.r",
+     "Diamond.base"
+    ]
+   },
+   "roots": [
+    "Diamond.r"
+   ],
+   "unmapped": []
+  },
+  "DiamondT": {
+   "exports": [],
+   "externs": [
+    "UInt32.add",
+    "UInt32.shiftLeft",
+    "UInt32.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 4,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 4,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 4,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 4,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 4,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 4,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 4,
+   "ir_aux_shapes": {
+    "kernel-constant": 7
+   },
+   "ir_closure_size": 7,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Diamond.top",
+     "Diamond.l"
+    ]
+   },
+   "roots": [
+    "Diamond.top"
+   ],
+   "unmapped": []
+  },
+  "ExternalS": {
+   "exports": [],
+   "externs": [
+    "UInt32.mul"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 5,
+     "excess": 4,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INST": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "External.Scale": "E-ERASED",
+      "External.Scale.mk": "E-AUX",
+      "External.Scale.scale": "E-PROJ",
+      "External.instScaleU32": "E-INST"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 5,
+     "excess": 4,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INST": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "External.Scale": "E-ERASED",
+      "External.Scale.mk": "E-AUX",
+      "External.Scale.scale": "E-PROJ",
+      "External.instScaleU32": "E-INST"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 5,
+     "excess": 4,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INST": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "External.Scale": "E-ERASED",
+      "External.Scale.mk": "E-AUX",
+      "External.Scale.scale": "E-PROJ",
+      "External.instScaleU32": "E-INST"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 5,
+     "excess": 4,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INST": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "External.Scale": "E-ERASED",
+      "External.Scale.mk": "E-AUX",
+      "External.Scale.scale": "E-PROJ",
+      "External.instScaleU32": "E-INST"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 5,
+     "excess": 4,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INST": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "External.Scale": "E-ERASED",
+      "External.Scale.mk": "E-AUX",
+      "External.Scale.scale": "E-PROJ",
+      "External.instScaleU32": "E-INST"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 5,
+     "excess": 4,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INST": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "External.Scale": "E-ERASED",
+      "External.Scale.mk": "E-AUX",
+      "External.Scale.scale": "E-PROJ",
+      "External.instScaleU32": "E-INST"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 1,
+   "ir_aux_shapes": {
+    "kernel-constant": 2
+   },
+   "ir_closure_size": 2,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "External.useScale",
+     "UInt32.mul"
+    ]
+   },
+   "roots": [
+    "External.useScale"
+   ],
+   "unmapped": []
+  },
+  "ExternalX": {
+   "exports": [],
+   "externs": [
+    "External.mixC",
+    "UInt32.add",
+    "UInt32.shiftRight",
+    "UInt32.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-IMPLSRC": 1
+     },
+     "excess_items": {
+      "External.mixSpec": "E-IMPLSRC"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-IMPLSRC": 1
+     },
+     "excess_items": {
+      "External.mixSpec": "E-IMPLSRC"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-IMPLSRC": 1
+     },
+     "excess_items": {
+      "External.mixSpec": "E-IMPLSRC"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-IMPLSRC": 1
+     },
+     "excess_items": {
+      "External.mixSpec": "E-IMPLSRC"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-IMPLSRC": 1
+     },
+     "excess_items": {
+      "External.mixSpec": "E-IMPLSRC"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-IMPLSRC": 1
+     },
+     "excess_items": {
+      "External.mixSpec": "E-IMPLSRC"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 3,
+   "ir_aux_shapes": {
+    "kernel-constant": 6
+   },
+   "ir_closure_size": 6,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "External.useExt",
+     "External.mixC"
+    ]
+   },
+   "roots": [
+    "External.useExt"
+   ],
+   "unmapped": []
+  },
+  "LibE1": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.mod",
+    "Nat.pow",
+    "Nat.shiftLeft",
+    "Nat.shiftRight",
+    "Nat.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 9,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 9,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 9,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 9,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 9,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 9,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 6,
+   "ir_aux_shapes": {
+    "kernel-constant": 14
+   },
+   "ir_closure_size": 14,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Lib.Rng.draw",
+     "Lib.Rng.next"
+    ]
+   },
+   "roots": [
+    "Lib.Rng.draw"
+   ],
+   "unmapped": []
+  },
+  "LibE2": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.mod",
+    "Nat.mul",
+    "Nat.pow"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 5,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 5,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 5,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 5,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 5,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 5,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 9
+   },
+   "ir_closure_size": 9,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Lib.Geo.len2",
+     "Lib.Geo.dot"
+    ]
+   },
+   "roots": [
+    "Lib.Geo.len2"
+   ],
+   "unmapped": []
+  },
+  "LibE3": {
+   "exports": [],
+   "externs": [
+    "Nat.lor",
+    "Nat.mod",
+    "Nat.mul",
+    "Nat.pow",
+    "Nat.shiftLeft",
+    "Nat.shiftRight",
+    "Nat.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 8,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 8,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 8,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 8,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 8,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 8,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 8,
+   "ir_aux_shapes": {
+    "_closed_N": 3,
+    "kernel-constant": 18
+   },
+   "ir_closure_size": 21,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Lib.Hash.hash2Fin",
+     "Lib.Bits.avalanche"
+    ]
+   },
+   "roots": [
+    "Lib.Hash.hash2Fin"
+   ],
+   "unmapped": []
+  },
+  "LibE4": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.mod",
+    "Nat.mul",
+    "Nat.pow",
+    "Nat.shiftLeft",
+    "Nat.shiftRight",
+    "Nat.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 17,
+     "excess": 6,
+     "excess_classes": {
+      "E-ERASED": 2,
+      "E-PROJ": 4
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ",
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 17,
+     "excess": 6,
+     "excess_classes": {
+      "E-ERASED": 2,
+      "E-PROJ": 4
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ",
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 17,
+     "excess": 6,
+     "excess_classes": {
+      "E-ERASED": 2,
+      "E-PROJ": 4
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ",
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 17,
+     "excess": 6,
+     "excess_classes": {
+      "E-ERASED": 2,
+      "E-PROJ": 4
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ",
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 17,
+     "excess": 6,
+     "excess_classes": {
+      "E-ERASED": 2,
+      "E-PROJ": 4
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ",
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 17,
+     "excess": 6,
+     "excess_classes": {
+      "E-ERASED": 2,
+      "E-PROJ": 4
+     },
+     "excess_items": {
+      "Lib.Geo.Pt": "E-ERASED",
+      "Lib.Geo.Pt.x": "E-PROJ",
+      "Lib.Geo.Pt.y": "E-PROJ",
+      "Lib.Rng.State": "E-ERASED",
+      "Lib.Rng.State.inc": "E-PROJ",
+      "Lib.Rng.State.s": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 11,
+   "ir_aux_shapes": {
+    "_closed_N": 2,
+    "kernel-constant": 21
+   },
+   "ir_closure_size": 23,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Lib.Geo.hashPt",
+     "Lib.Hash.hash2"
+    ]
+   },
+   "roots": [
+    "Lib.Geo.hashPt",
+    "Lib.Rng.draw"
+   ],
+   "unmapped": []
+  },
+  "RecursionE": {
+   "exports": [],
+   "externs": [
+    "Nat.decEq",
+    "Nat.sub"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-AUX": 1
+     },
+     "excess_items": {
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-AUX": 1
+     },
+     "excess_items": {
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 4,
+     "excess": 3,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-NOIR": 2
+     },
+     "excess_items": {
+      "Recursion.evenS._f": "E-NOIR",
+      "Recursion.fact.match_1": "E-AUX",
+      "Recursion.oddS._f": "E-NOIR"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-UR": 1
+     },
+     "missing_items": {
+      "Recursion.oddS": "M-UR"
+     }
+    },
+    "k.rtty": {
+     "closure": 4,
+     "excess": 3,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-NOIR": 2
+     },
+     "excess_items": {
+      "Recursion.evenS._f": "E-NOIR",
+      "Recursion.fact.match_1": "E-AUX",
+      "Recursion.oddS._f": "E-NOIR"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-UR": 1
+     },
+     "missing_items": {
+      "Recursion.oddS": "M-UR"
+     }
+    },
+    "ur.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-AUX": 1
+     },
+     "excess_items": {
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-AUX": 1
+     },
+     "excess_items": {
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 4
+   },
+   "ir_closure_size": 4,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": false,
+    "dropped": [
+     "Recursion.evenS",
+     "Nat.decEq"
+    ]
+   },
+   "roots": [
+    "Recursion.evenS"
+   ],
+   "unmapped": []
+  },
+  "RecursionU": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.decEq",
+    "Nat.decLt",
+    "Nat.mul",
+    "Nat.shiftRight",
+    "Nat.sub"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 9,
+     "excess": 2,
+     "excess_classes": {
+      "E-AUX": 2
+     },
+     "excess_items": {
+      "Recursion.ack.match_1": "E-AUX",
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 9,
+     "excess": 2,
+     "excess_classes": {
+      "E-AUX": 2
+     },
+     "excess_items": {
+      "Recursion.ack.match_1": "E-AUX",
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 12,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 3,
+      "E-NOIR": 3
+     },
+     "excess_items": {
+      "Recursion.ack._unary": "E-AUX",
+      "Recursion.ack.match_1": "E-AUX",
+      "Recursion.evenS._f": "E-NOIR",
+      "Recursion.fact._f": "E-NOIR",
+      "Recursion.fact.match_1": "E-AUX",
+      "Recursion.oddS._f": "E-NOIR"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-UR": 1
+     },
+     "missing_items": {
+      "Recursion.oddS": "M-UR"
+     }
+    },
+    "k.rtty": {
+     "closure": 12,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 3,
+      "E-NOIR": 3
+     },
+     "excess_items": {
+      "Recursion.ack._unary": "E-AUX",
+      "Recursion.ack.match_1": "E-AUX",
+      "Recursion.evenS._f": "E-NOIR",
+      "Recursion.fact._f": "E-NOIR",
+      "Recursion.fact.match_1": "E-AUX",
+      "Recursion.oddS._f": "E-NOIR"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-UR": 1
+     },
+     "missing_items": {
+      "Recursion.oddS": "M-UR"
+     }
+    },
+    "ur.rt": {
+     "closure": 9,
+     "excess": 2,
+     "excess_classes": {
+      "E-AUX": 2
+     },
+     "excess_items": {
+      "Recursion.ack.match_1": "E-AUX",
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 9,
+     "excess": 2,
+     "excess_classes": {
+      "E-AUX": 2
+     },
+     "excess_items": {
+      "Recursion.ack.match_1": "E-AUX",
+      "Recursion.fact.match_1": "E-AUX"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 7,
+   "ir_aux_shapes": {
+    "kernel-constant": 13
+   },
+   "ir_closure_size": 13,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": false,
+    "dropped": [
+     "Recursion.useAll",
+     "Nat.add"
+    ]
+   },
+   "roots": [
+    "Recursion.useAll"
+   ],
+   "unmapped": []
+  },
+  "SameShortB": {
+   "exports": [],
+   "externs": [
+    "UInt32.add",
+    "UInt32.shiftLeft"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 3,
+     "excess": 0,
+     "excess_classes": {},
+     "excess_items": {},
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 3,
+   "ir_aux_shapes": {
+    "kernel-constant": 5
+   },
+   "ir_closure_size": 5,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "SameShort.both",
+     "SameShort.A.step"
+    ]
+   },
+   "roots": [
+    "SameShort.both"
+   ],
+   "unmapped": []
+  },
+  "SharedStructA": {
+   "exports": [],
+   "externs": [
+    "UInt32.add"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 7,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "SharedStruct.Pt": "E-ERASED",
+      "SharedStruct.Pt.x": "E-PROJ",
+      "SharedStruct.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 7,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "SharedStruct.Pt": "E-ERASED",
+      "SharedStruct.Pt.x": "E-PROJ",
+      "SharedStruct.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 7,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "SharedStruct.Pt": "E-ERASED",
+      "SharedStruct.Pt.x": "E-PROJ",
+      "SharedStruct.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 7,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "SharedStruct.Pt": "E-ERASED",
+      "SharedStruct.Pt.x": "E-PROJ",
+      "SharedStruct.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 7,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "SharedStruct.Pt": "E-ERASED",
+      "SharedStruct.Pt.x": "E-PROJ",
+      "SharedStruct.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 7,
+     "excess": 3,
+     "excess_classes": {
+      "E-ERASED": 1,
+      "E-PROJ": 2
+     },
+     "excess_items": {
+      "SharedStruct.Pt": "E-ERASED",
+      "SharedStruct.Pt.x": "E-PROJ",
+      "SharedStruct.Pt.y": "E-PROJ"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 4,
+   "ir_aux_shapes": {
+    "_closed_N": 1,
+    "kernel-constant": 4
+   },
+   "ir_closure_size": 5,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "SharedStruct.useA",
+     "SharedStruct.Pt.add"
+    ]
+   },
+   "roots": [
+    "SharedStruct.useA"
+   ],
+   "unmapped": []
+  },
+  "SharedU1": {
+   "exports": [],
+   "externs": [
+    "UInt32.add",
+    "UInt32.mul"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 4
+   },
+   "ir_closure_size": 4,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Shared.user1",
+     "Shared.shared"
+    ]
+   },
+   "roots": [
+    "Shared.user1"
+   ],
+   "unmapped": []
+  },
+  "SharedU2": {
+   "exports": [],
+   "externs": [
+    "UInt32.mul",
+    "UInt32.xor"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 3,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Shared.K": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 4
+   },
+   "ir_closure_size": 4,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Shared.user2",
+     "Shared.shared"
+    ]
+   },
+   "roots": [
+    "Shared.user2"
+   ],
+   "unmapped": []
+  },
+  "UnusedR": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.mul",
+    "Nat.shiftRight"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Unused.safeDiv": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Unused.safeDiv": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Unused.safeDiv": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Unused.safeDiv": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Unused.safeDiv": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 4,
+     "excess": 1,
+     "excess_classes": {
+      "E-INLINED": 1
+     },
+     "excess_items": {
+      "Unused.safeDiv": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 3,
+   "ir_aux_shapes": {
+    "kernel-constant": 6
+   },
+   "ir_closure_size": 6,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "Unused.root",
+     "Nat.mul"
+    ]
+   },
+   "roots": [
+    "Unused.root",
+    "Unused.root2"
+   ],
+   "unmapped": []
+  }
+ }
+}

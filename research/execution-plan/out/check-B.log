@@ -1,0 +1,19 @@
+   Compiling thiserror v2.0.21
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+    Checking naga-types v30.0.2
+    Checking gpu-allocator v0.28.0
+    Checking wgpu-types v30.0.2
+    Checking ordered-float v5.5.1
+   Compiling zerocopy-derive v0.8.66
+    Checking zerocopy v0.8.66
+    Checking half v2.7.1
+    Checking naga v30.0.2
+    Checking wgpu-naga-bridge v30.0.2
+    Checking wgpu-hal v30.0.2
+    Checking wgpu-core-deps-windows-linux-android v30.0.2
+    Checking wgpu-core v30.0.2
+    Checking wgpu v30.0.2
+    Checking pipe v0.0.0 (<workdir>/x1/gen/B/pipe)
+    Checking harness_b v0.0.0 (<workdir>/x1/work/B)
+    Finished `dev` profile [unoptimized] target(s) in 17.24s

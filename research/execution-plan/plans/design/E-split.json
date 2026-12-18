@@ -1,0 +1,4 @@
+{"name": "E-split",
+ "realize": {"Pipe.kernel": "gpu"},
+ "fallback": "none",
+ "note": "needs a layout that assigns the GPU realisation of Pipe.kernel and the host composition to crate pipe_gpu; the M3 layout format has one crate per Lean prefix and cannot say this"}

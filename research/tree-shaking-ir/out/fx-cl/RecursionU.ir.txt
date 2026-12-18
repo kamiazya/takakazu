@@ -1,0 +1,13 @@
+Nat.add
+Nat.decEq
+Nat.decLt
+Nat.mul
+Nat.shiftRight
+Nat.sub
+Recursion.ack
+Recursion.evenS
+Recursion.fact
+Recursion.log2
+Recursion.loop
+Recursion.oddS
+Recursion.useAll
