@@ -29,6 +29,17 @@ import Evidentc.Frontend.Translate
    the reader takes the `+` for an addition, so the kernel rejects `addOddModel.denote_eq`, and
    the command leaves neither `addOddModel` nor `addOddModel.denote_eq` in the environment, nor
    a declaration range for either. The models that are accepted, and their theorems, have one.
+6. **A literal whose compiled value is not its value.** A literal reaches the model only as the
+   numeral of its value, obtained by reduction. An `opaque` constant inside a literal
+   (`withOpaque`), an `opaque` with a false `@[implemented_by]` (`withImplOpaque`) and `sorry`
+   do not reduce, and each is refused with an error that names the literal; reading them as
+   closed terms would emit their compiled values (the default `0` of an `opaque`, `9` for
+   `eightImpl`), which no theorem is about. `withImpl` holds a definition with a false
+   `@[implemented_by]`: its compiled value is `9` (the `#guard eightImpl == 9`), its value `8`;
+   the model holds the numeral `8` (`withImpl_program`, and `modelNumerals` reads it as the
+   numeral itself, not a term that reduces to it), and the emitted Rust adds `8u32` (a
+   `#guard`). A plain numeral, a numeral as a `Nat.cast` and a closed sum under `BitVec.ofNat`
+   are accepted as their numerals (`literals_program`, `modelNumerals`).
 -/
 
 namespace Evidentc.Frontend.Negative
@@ -207,8 +218,110 @@ run_meta do
     if (← Lean.findDeclarationRangesCore? (`Evidentc.Frontend.Negative ++ name)).isSome then
       Lean.throwError m!"a failed model_frontend left the declaration range of {name} behind"
 
+/-! ## 6. A literal whose compiled value is not its value -/
+
+/-- The arguments of `Exp.lit` in `e`, in the order they are written. -/
+partial def litArgs : Lean.Expr → List Lean.Expr
+  | e@(.app f a) => if e.isAppOfArity ``Exp.lit 2 then [a] else litArgs f ++ litArgs a
+  | .lam _ t b _ | .forallE _ t b _ => litArgs t ++ litArgs b
+  | .letE _ t v b _ => litArgs t ++ litArgs v ++ litArgs b
+  | .mdata _ e | .proj _ _ e => litArgs e
+  | _ => []
+
+/-- The literals of the model `name` as they are written in its value: `some n` for a numeral
+`OfNat.ofNat _ n _` with a raw `n`, `none` for any other term (one that only reduces to a
+numeral, such as `BitVec.ofNat 32 eightImpl`). `rfl` does not tell the two apart. -/
+def modelNumerals (name : Lean.Name) : Lean.MetaM (List (Option Nat)) := do
+  let some v := (← Lean.getConstInfo name).value? | Lean.throwError m!"{name} has no value"
+  return (litArgs v).map fun l =>
+    if l.isAppOfArity ``OfNat.ofNat 3 then (l.getArg! 1).rawNatLit? else none
+
+/-- No value the kernel can reduce; its compiled value is the default `0`. -/
+opaque secret : Nat
+
+def withOpaque (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 secret
+
+/--
+error: model_frontend: in Evidentc.Frontend.Negative.withOpaque, the literal
+  BitVec.ofNat 32 secret
+does not reduce to a natural number literal
+-/
+#guard_msgs in
+model_frontend withOpaqueModel from withOpaque
+
+def nine : Nat := 9
+
+/-- Its value is `8`; its compiled value is `9`. -/
+@[implemented_by nine] def eightImpl : Nat := 8
+
+-- The compiled value, as the code that `#guard` runs computes it.
+#guard eightImpl == 9
+
+def withImpl (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 eightImpl
+
+model_frontend withImplModel from withImpl
+
+/-- The model holds the value of the literal, `8`, not its compiled value. -/
+theorem withImpl_program :
+    withImplModel.toProgram = .ok { params := ["x"], body := [], result := .add (.var "x") (.lit 8) } :=
+  rfl
+
+-- The emitted Rust, computed by compiled code, adds `8`.
+#guard (match withImplModel.toChecked with
+  | .ok p => (p.toRust "f").print
+  | .error e => e) == "pub fn f(x: u32) -> u32 {\n    x.wrapping_add(8u32)\n}"
+
+/-- No value the kernel can reduce; its compiled value is `9`. -/
+@[implemented_by nine] opaque eightOpaque : Nat
+
+def withImplOpaque (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 eightOpaque
+
+/--
+error: model_frontend: in Evidentc.Frontend.Negative.withImplOpaque, the literal
+  BitVec.ofNat 32 eightOpaque
+does not reduce to a natural number literal
+-/
+#guard_msgs in
+model_frontend withImplOpaqueModel from withImplOpaque
+
+-- `sorry` in a literal, elaborated without keeping the definition.
+/--
+error: model_frontend: in Evidentc.Frontend.Negative.withSorry, the literal
+  BitVec.ofNat 32 sorry
+does not reduce to a natural number literal
+---
+warning: declaration uses `sorry`
+-/
+#guard_msgs (ordering := sorted) in
+run_cmd Lean.withoutModifyingEnv do
+  let f := Lean.mkIdent `withSorry
+  Lean.Elab.Command.elabCommand (← `(def $f (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 sorry))
+  Lean.Elab.Command.elabCommand (← `(model_frontend $(Lean.mkIdent `withSorryModel) from $f))
+
+/-- A plain numeral, a numeral as a `Nat.cast` and a closed sum under `BitVec.ofNat`. -/
+def literals (x : BitVec 32) : BitVec 32 := x * 3 + ((7 : Nat) : BitVec 32) + BitVec.ofNat 32 (2 + 3)
+
+model_frontend literalsModel from literals
+
+/-- Each literal of `literals` as its numeral. -/
+def literalsProgram : Ir.Program :=
+  { params := ["x"], body := [], result := .add (.add (.mul (.var "x") (.lit 3)) (.lit 7)) (.lit 5) }
+
+theorem literals_program : literalsModel.toProgram = .ok literalsProgram := rfl
+
+-- Each literal is held as the numeral itself, not as the term the definition wrote.
 run_meta do
-  for model in [`shadowModel, `sub2Model, `shiftByModel, `maskedModel] do
+  let mut wrong := #[]
+  for (model, expected) in [(`withImplModel, [some 8]), (`literalsModel, [some 3, some 7, some 5])] do
+    let found ← modelNumerals (`Evidentc.Frontend.Negative ++ model)
+    unless found == expected do
+      wrong := wrong.push m!"the literals of {model} are {found}, not the numerals {expected}"
+  unless wrong.isEmpty do
+    Lean.throwError (Lean.MessageData.joinSep wrong.toList "\n")
+
+run_meta do
+  for model in [`shadowModel, `sub2Model, `shiftByModel, `maskedModel, `withImplModel,
+      `literalsModel] do
     for name in [model, model ++ `denote_eq] do
       if (← Lean.findDeclarationRanges? (`Evidentc.Frontend.Negative ++ name)).isNone then
         Lean.throwError m!"{name} has no declaration range"

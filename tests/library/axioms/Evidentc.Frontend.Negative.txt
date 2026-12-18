@@ -1,3 +1,5 @@
+'Evidentc.Frontend.Negative.literalsModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Frontend.Negative.literals_program' depends on axioms: [propext]
 'Evidentc.Frontend.Negative.maskedModel.denote_eq' depends on axioms: [propext, Quot.sound]
 'Evidentc.Frontend.Negative.masked_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Frontend.Negative.masked_refuted' depends on axioms: [propext, Quot.sound]
@@ -11,3 +13,5 @@
 'Evidentc.Frontend.Negative.sub2Model.denote_eq' depends on axioms: [propext, Quot.sound]
 'Evidentc.Frontend.Negative.sub2Swapped_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Frontend.Negative.sub2_program' depends on axioms: [propext]
+'Evidentc.Frontend.Negative.withImplModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Frontend.Negative.withImpl_program' depends on axioms: [propext]
