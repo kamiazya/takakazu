@@ -263,8 +263,12 @@ downstream checks catch R-09 `lit`. Nothing catches `opqlit` (see "The false acc
 - **No new axiom gate is needed for `sorry`.** R-09 `lit` is caught by existing checks (the
   warning, `sorryAx` in `#print axioms`, check-axioms, `#eval` aborting). The F1 frontends could
   refuse it earlier, but that is a diagnostic convenience, not a safety gap.
-- **`implemented_by` is a question of which oracle counts.** The emitted code follows the kernel
-  value, so the claim holds. Only tests that compare with compiled Lean would see a difference.
+- **`implemented_by` on the specification is a question of which oracle counts.** For R-08
+  (`implemented_by` on the specification) the emitted code follows the kernel value, so the claim
+  holds, and only tests that compare with compiled Lean would see a difference. This does not hold
+  inside a literal: independent controls (outside this corpus, recorded on #689) placed a false
+  `implemented_by` inside a closed literal, and the printed Rust used the compiled value (9 or 6)
+  while the kernel value was 8 or 5. That case is the literal gap above and is tracked in #776.
   F5 should state that the oracle is the kernel value, or else refuse `implemented_by` / `extern`
   in the read closure.
 - **Positions:** no approach keeps them. An `Expr` taken from the environment has none. Sub-term
@@ -333,3 +337,11 @@ fixed, but those logs were not re-run. The field does not change any table.
    - `h13_run.sh` restores `base/` and `vendor/` through `trap … EXIT INT TERM`;
    - the log provenance table above was added;
    - D1 now states how the vendored lakefiles differ.
+
+## Note added after an independent reproduction
+
+An independent reproduction of `tools/reproduce.sh` regenerated the five tables byte for byte. It
+found that three extension test logs (`out/h13/{A,B,Cp}-type.test.log`) still show
+`spec=Int32.toBitVec`, the output of the probe before its fix, while the reproduction shows the
+definition name. This matches the earlier statement that the probe was fixed but those logs were
+not re-run; no table depends on that field.

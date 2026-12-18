@@ -9,5 +9,9 @@ It re-evaluates the Lean-native frontend study (#689, #692) against newer requir
 - `f1/` — F1, frontend approaches A, B and C′ on a fixed accept/reject corpus. `f1/REPORT.md` holds the
   verdicts, deviations and the independent review revisions; `f1/tools/reproduce.sh` rebuilds every table.
 
-F2 (binding a model to several realizations), F3 (concrete cases) and F4 (dependency classes and tree
-shaking) will be added when their reviews are complete.
+- `f2/` — F2, ways to bind one model to several realizations (names, Expr/type, typeclass, attribute plus
+  environment extension, bundling structure, existing pieces), with the reviewer's counterexamples and
+  post-hoc mitigations kept apart from the pre-registered verdicts.
+- `f4/` — F4, dependency classes and tree-shaking checks T1–T5 with negative controls.
+
+F3 (concrete cases) will be added when its review is complete.
