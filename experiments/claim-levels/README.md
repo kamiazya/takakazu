@@ -383,9 +383,11 @@ keep working.
 
 - **(e) renaming.** The rename control also moves the claim's subject to `env:wgsl`. A control
   that changes the id alone is not included.
-- **(f) supports.** The "hazard" control is a conclusion with a single support, so it does not
-  exercise `Conclusion.addSupports` combining two supports, which PREREG-2.md registered. That
-  control is missing.
+- **(f) supports.** The first version of the "hazard" control was a conclusion with a single
+  support, so it did not exercise `Conclusion.addSupports`, which PREREG-2.md registered. It now
+  records the CPU path's `unknown` claim and the GPU path's `tested` claim as two supports of
+  one conclusion: the support requirement at `tested` is met (by the GPU support alone), the
+  meet over paths is not, and the CPU support alone does not meet it.
 - **Mutations.** The registered mutations ((a) keep only the second stage's assumptions,
   (b) ignore the domain, (c) compose bounds with `max`, (d) ignore the platform, (e) drop the
   status condition, (f) take the best path) were run by hand. Each made a control or a theorem

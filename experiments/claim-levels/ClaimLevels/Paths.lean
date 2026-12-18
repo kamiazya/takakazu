@@ -197,10 +197,19 @@ theorem apiClaim_raise_from_none :
 #guard !decide (ApiSatisfied (claim (pathId "within_4ulp" .cpu) .proven :: gpuOnly)
                   "within_4ulp" [.gpu, .cpu, .hybrid] .tested)
 
--- The hazard the meet removes: the same evidence recorded as two independent supports of one
--- conclusion meets a requirement through either support, the GPU test alone.
+-- The hazard the meet removes: the CPU path's claim (`unknown`) and the GPU path's test
+-- (`tested`) recorded as two independent supports of one conclusion (`addSupports`). Either
+-- support meets a requirement, so the GPU test alone meets `tested` although the CPU path,
+-- which can run, has no evidence. The meet over paths does not meet it.
 #guard ({ conclusion := "within_4ulp", required := .tested, allowed := [] } :
           SupportRequirement).holds
-         [(Conclusion.ofClaim (claim "within_4ulp" .tested))]
+         [(Conclusion.ofClaim (claim "within_4ulp" .unknown)).addSupports
+            [(claim "within_4ulp" .tested).support]]
+#guard !decide (ApiSatisfied (claim (pathId "within_4ulp" .cpu) .unknown :: gpuOnly)
+                  "within_4ulp" [.gpu, .cpu] .tested)
+-- Control: with the CPU support alone, the requirement is unmet.
+#guard !({ conclusion := "within_4ulp", required := .tested, allowed := [] } :
+           SupportRequirement).holds
+          [Conclusion.ofClaim (claim "within_4ulp" .unknown)]
 
 end ClaimLevels.Paths
