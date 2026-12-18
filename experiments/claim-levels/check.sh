@@ -6,7 +6,7 @@
 # Steps: evident-std and the shared evidentc library each on its own; the dependency boundary
 # (this package requires evidentc only, and its modules import only Lean core, evidentc and
 # each other; a sample import of mathlib must be refused); the proofs and the `#guard` checks
-# of ClaimLevels/Requirements.lean, among them the negative control (every Lean process under a
+# of ClaimLevels/*.lean, among them the negative controls (every Lean process under a
 # bound of 3 GiB of resident memory); no native_decide; the axioms of the theorems; and the
 # evaluation table of Main.lean.
 #
@@ -94,7 +94,7 @@ axioms=$($lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean Axioms.lean)
 echo "$axioms"
 # --count is the number of `#print axioms` lines of Axioms.lean. No proof here may trust the
 # compiler (Lean.ofReduceBool).
-python3 -I ../../scripts/check-axioms.py check --count 21 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 67 <<<"$axioms"
 
 step "evaluation table (Main.lean)"
 $lean_mem "$rss_kib" --vm-kib "$vm_kib" -- lake env lean --run Main.lean | tee out/table.md
