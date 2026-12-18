@@ -1,0 +1,96 @@
+'F4.Controls.cpuGpuLeak' does not depend on any axioms
+'F4.Controls.cpuGpuLeak_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuGpuLeak_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuGpuLeak_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuProofLeak' does not depend on any axioms
+'F4.Controls.cpuProofLeakIr' does not depend on any axioms
+'F4.Controls.cpuProofLeakIr_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuProofLeakIr_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuProofLeakIr_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuProofLeak_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuProofLeak_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.cpuProofLeak_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.gpuLeakFn' does not depend on any axioms
+'F4.Controls.gpuLeakFn_eq' depends on axioms: [propext, Quot.sound]
+'F4.Controls.mk' does not depend on any axioms
+'F4.Controls.mk_compat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.mk_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.mk_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Controls.needGpuLeak' does not depend on any axioms
+'F4.Controls.needProofLeak' does not depend on any axioms
+'F4.Controls.needProofLeakIr' does not depend on any axioms
+'F4.Controls.proofLeakFn' does not depend on any axioms
+'F4.Controls.proofLeakFn_eq' depends on axioms: [propext, Quot.sound]
+'F4.Controls.proofLeakIrFn' does not depend on any axioms
+'F4.Controls.proofLeakIrFn_eq' depends on axioms: [propext, Quot.sound]
+'F4.Controls.slack' does not depend on any axioms
+'F4.Controls.slack_eq_zero' depends on axioms: [propext]
+'F4.Cpu.cpu' does not depend on any axioms
+'F4.Cpu.cpuScaleFn' does not depend on any axioms
+'F4.Cpu.cpuScaleFn_eq' depends on axioms: [propext, Quot.sound]
+'F4.Cpu.cpu_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Cpu.cpu_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Exports.Export.casesOn' does not depend on any axioms
+'F4.Exports.Export.claims' does not depend on any axioms
+'F4.Exports.Export.control' does not depend on any axioms
+'F4.Exports.Export.ctorIdx' does not depend on any axioms
+'F4.Exports.Export.device' does not depend on any axioms
+'F4.Exports.Export.extras' does not depend on any axioms
+'F4.Exports.Export.mk.inj' does not depend on any axioms
+'F4.Exports.Export.mk.injEq' depends on axioms: [propext]
+'F4.Exports.Export.mk.noConfusion' does not depend on any axioms
+'F4.Exports.Export.mk.sizeOf_spec' does not depend on any axioms
+'F4.Exports.Export.model' does not depend on any axioms
+'F4.Exports.Export.name' does not depend on any axioms
+'F4.Exports.Export.need' does not depend on any axioms
+'F4.Exports.Export.noConfusion' does not depend on any axioms
+'F4.Exports.Export.noConfusionType' does not depend on any axioms
+'F4.Exports.Export.recOn' does not depend on any axioms
+'F4.Exports.all' does not depend on any axioms
+'F4.Exports.ctlExportLeak' does not depend on any axioms
+'F4.Exports.ctlGpuLeak' does not depend on any axioms
+'F4.Exports.ctlProofLeak' does not depend on any axioms
+'F4.Exports.ctlProofLeakIr' does not depend on any axioms
+'F4.Exports.exportCpu' does not depend on any axioms
+'F4.Exports.exportGpu' does not depend on any axioms
+'F4.Exports.instReprExport' depends on axioms: [propext]
+'F4.Exports.instReprExport.repr' depends on axioms: [propext]
+'F4.Gpu.gpu' does not depend on any axioms
+'F4.Gpu.gpuK' does not depend on any axioms
+'F4.Gpu.gpuScaleFn' does not depend on any axioms
+'F4.Gpu.gpuScaleFn_near' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Gpu.gpu_rel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Gpu.gpu_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Gpu.gpu_within' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Gpu.mulHi' does not depend on any axioms
+'F4.Model.bound' does not depend on any axioms
+'F4.Model.le_scale_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Model.scale' does not depend on any axioms
+'F4.Model.scale_mono' depends on axioms: [propext, Quot.sound]
+'F4.Model.scale_within' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Needs.cpu_compat_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Needs.gpu_compat_approx' depends on axioms: [propext]
+'F4.Needs.need' does not depend on any axioms
+'F4.Needs.needApprox' does not depend on any axioms
+'F4.Needs.needExact' does not depend on any axioms
+'F4.Reg.candidatesOfModel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Reg.planCpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Reg.planGpu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Reg.planGpuLeak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Reg.planProofLeak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Reg.planProofLeakIr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'F4.Shared.Px.casesOn' does not depend on any axioms
+'F4.Shared.Px.ctorIdx' does not depend on any axioms
+'F4.Shared.Px.mk.inj' does not depend on any axioms
+'F4.Shared.Px.mk.injEq' depends on axioms: [propext]
+'F4.Shared.Px.mk.noConfusion' does not depend on any axioms
+'F4.Shared.Px.mk.sizeOf_spec' does not depend on any axioms
+'F4.Shared.Px.noConfusion' does not depend on any axioms
+'F4.Shared.Px.noConfusionType' does not depend on any axioms
+'F4.Shared.Px.recOn' does not depend on any axioms
+'F4.Shared.Px.v' does not depend on any axioms
+'F4.Shared.mulDiv' does not depend on any axioms
+'F4.Shared.mulDivImpl' does not depend on any axioms
+'F4.Shared.mulDiv_eq_impl' depends on axioms: [propext, Quot.sound]
+'F4.Shared.within' does not depend on any axioms
+'F4.Shared.word' does not depend on any axioms

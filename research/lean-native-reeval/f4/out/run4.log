@@ -1,0 +1,112 @@
+== pre-registration
+PREREG.md: OK
+== vendor copies
+83c2fe86f5e5ffe7  F2/Base.lean
+6a01a33785ab9ece  F2/Registry.lean
+be761526caef43ea  vendor/m9/IRDump.lean
+4377332120952563  vendor/m9/compare.py
+cbff953fede8adcd  vendor/m9/extra.py
+3ea4c1e061df867a  vendor/m9/why.py
+dependency snapshot 54fb49a82f67a8c3a371fa13f6fb910508effc4065813c4c9f8faed796320897
+== 1 build
+build ok in 5 s; Build completed successfully (33 jobs).
+== 2 selection
+6
+== 3 kernel graph (M8 extractor)
+modules 680 nodes_written 67246 env_constants 67121 graph_entries 67121 extract_failed 0
+import_s 0.111507 extract_s 12.143728
+F4 nodes: 142
+== 4 compiler IR (M9 IRDump)
+modules 680 ir_decls 39263 fdecl 38579 extern 684 findEnvDecl_kind_mismatch_or_missing 0
+import_s 0.574264 dump_s 0.966295
+closure RT_cpu-only ir size 6 no_ir_decl 0 []
+closure RT_gpu ir size 5 no_ir_decl 0 []
+closure RT_ctl-gpu-leak ir size 9 no_ir_decl 0 []
+closure RT_ctl-proof-leak ir size 6 no_ir_decl 0 []
+closure RT_ctl-export-leak ir size 6 no_ir_decl 0 []
+closure RT_ctl-proof-leak-ir ir size 9 no_ir_decl 0 []
+d3df20ddc5218707
+== 5 M9 compare.py / extra.py
+RT_cpu-only: ir=6 I_ir=2 unmapped=0 externs=4 lean_match=True neg_detected=True k.rt:C=6,miss=1,exc=5 ur.rt:C=6,miss=1,exc=5 cs.rt:C=7,miss=0,exc=5
+RT_gpu: ir=5 I_ir=2 unmapped=0 externs=3 lean_match=True neg_detected=True k.rt:C=7,miss=0,exc=5 ur.rt:C=7,miss=0,exc=5 cs.rt:C=7,miss=0,exc=5
+RT_ctl-gpu-leak: ir=9 I_ir=3 unmapped=0 externs=6 lean_match=True neg_detected=True k.rt:C=7,miss=1,exc=5 ur.rt:C=7,miss=1,exc=5 cs.rt:C=8,miss=0,exc=5
+RT_ctl-proof-leak: ir=6 I_ir=2 unmapped=0 externs=4 lean_match=True neg_detected=True k.rt:C=7,miss=1,exc=6 ur.rt:C=7,miss=1,exc=6 cs.rt:C=8,miss=0,exc=6
+RT_ctl-export-leak: ir=6 I_ir=2 unmapped=0 externs=4 lean_match=True neg_detected=True k.rt:C=6,miss=1,exc=5 ur.rt:C=6,miss=1,exc=5 cs.rt:C=7,miss=0,exc=5
+RT_ctl-proof-leak-ir: ir=9 I_ir=3 unmapped=0 externs=6 lean_match=True neg_detected=True k.rt:C=9,miss=1,exc=7 ur.rt:C=8,miss=1,exc=6 cs.rt:C=9,miss=0,exc=6
+== 6 F4 stages and checks
+PASS [check|H4.1|can fail] H4.1 cpu-only: pre-selection closure ∩ registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: [] of 6
+PASS [check|review|can fail] review: H4.1 roots+need cpu-only: ∩ realizations and runtime roots = []; selected closure visible before selection: ['F4.Shared.word'] of 6
+PASS [check|H4.1|can fail] H4.1 gpu: pre-selection closure ∩ registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: [] of 7
+PASS [check|review|can fail] review: H4.1 roots+need gpu: ∩ realizations and runtime roots = []; selected closure visible before selection: ['F4.Shared.word'] of 7
+PASS [check|H4.1|can fail] H4.1 ctl-gpu-leak: pre-selection closure ∩ registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: [] of 7
+PASS [check|review|can fail] review: H4.1 roots+need ctl-gpu-leak: ∩ realizations and runtime roots = []; selected closure visible before selection: ['F4.Shared.word'] of 7
+PASS [check|H4.1|can fail] H4.1 ctl-proof-leak: pre-selection closure ∩ registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: ['F4.Model.bound'] of 7
+PASS [check|review|can fail] review: H4.1 roots+need ctl-proof-leak: ∩ realizations and runtime roots = []; selected closure visible before selection: ['F4.Model.bound', 'F4.Shared.word'] of 7
+PASS [control|H4.1|can fail] H4.1 ctl-export-leak: pre-selection closure ∩ registered realizations and their runtime roots = ['F4.Cpu.cpu', 'F4.Cpu.cpuScaleFn']; selected realization's Lean closure visible before selection: ['F4.Cpu.cpuScaleFn', 'F4.Shared.Px', 'F4.Shared.Px.mk', 'F4.Shared.Px.v', 'F4.Shared.mulDiv', 'F4.Shared.word'] of 6
+PASS [control|review|can fail] review: H4.1 roots+need ctl-export-leak: ∩ realizations and runtime roots = ['F4.Cpu.cpu', 'F4.Cpu.cpuScaleFn']; selected closure visible before selection: ['F4.Cpu.cpuScaleFn', 'F4.Shared.Px', 'F4.Shared.Px.mk', 'F4.Shared.Px.v', 'F4.Shared.mulDiv', 'F4.Shared.word'] of 6
+PASS [check|posthoc|can fail] H4.1 ctl-proof-leak-ir: pre-selection closure ∩ registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: ['F4.Controls.slack', 'F4.Controls.slack.match_1'] of 8
+PASS [check|posthoc|can fail] review: H4.1 roots+need ctl-proof-leak-ir: ∩ realizations and runtime roots = []; selected closure visible before selection: ['F4.Controls.slack', 'F4.Controls.slack.match_1', 'F4.Shared.word'] of 8
+PASS [check|H4.2-prereg|partly by construction: kernel and target parts; only the IR part can fail] T1 cpu-only: exclusive deps of unselected ['F4.Gpu.gpuK', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi']; violations by part {'kernel (by construction)': [], 'IR (can fail)': [], 'target (by construction)': []}
+PASS [check|H4.2-prereg|partly by construction: kernel and target parts; only the IR part can fail] T1 gpu: exclusive deps of unselected ['F4.Cpu.cpuScaleFn', 'F4.Shared.mulDiv']; violations by part {'kernel (by construction)': [], 'IR (can fail)': [], 'target (by construction)': []}
+PASS [control|H4.2-prereg|can fail] T1-control union-of-candidates for cpu-only: violations by part {'kernel (by construction)': ['F4.Gpu.gpuK', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi'], 'IR (can fail)': ['F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi'], 'target (by construction)': []}
+PASS [control|H4.2-prereg|can fail] T1-control union-of-candidates for gpu: violations by part {'kernel (by construction)': ['F4.Cpu.cpuScaleFn', 'F4.Shared.mulDiv'], 'IR (can fail)': ['F4.Cpu.cpuScaleFn'], 'target (by construction)': []}
+PASS [check|H4.2-prereg|can fail] T2 cpu-only: GPU-only keys ['F4.Gpu.gpuK', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi', 'wgsl:entry']; violations []
+PASS [control|H4.2-prereg|can fail] T2-control ctl-gpu-leak: GPU deps ['F4.Gpu.mulHi']; generator refusals ['F4.Controls.gpuLeakFn: no rust entry', 'F4.Gpu.mulHi: no rust entry']
+PASS [check|H4.2-prereg|partly by construction: 'no theorem in a runtime set'; the proof-only part can fail (kclosure drops erased nodes; theorems have no IR decl)] T3 cpu-only: proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set []; in Lean IR runtime set []; theorems in runtime sets []
+PASS [check|review|can fail] review: T3 roots+need, rule as stated, cpu-only: proof-only ['F4.Model.bound']; need-derived ['F4.Needs.need', 'F4.Needs.needExact', 'F4.Shared.within', 'F4.Shared.word']; in target view []; in IR view []
+FAIL [check|review|can fail] review: T3 roots+need, first implementation's rule, cpu-only: proof-only ['F4.Model.bound', 'F4.Needs.need', 'F4.Needs.needExact', 'F4.Shared.within', 'F4.Shared.word']; need-derived ['F4.Needs.need', 'F4.Needs.needExact', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Shared.word']; in IR view []
+PASS [check|H4.2-prereg|partly by construction: 'no theorem in a runtime set'; the proof-only part can fail (kclosure drops erased nodes; theorems have no IR decl)] T3 gpu: proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set []; in Lean IR runtime set []; theorems in runtime sets []
+PASS [check|review|can fail] review: T3 roots+need, rule as stated, gpu: proof-only ['F4.Model.bound']; need-derived ['F4.Needs.need', 'F4.Needs.needApprox', 'F4.Shared.within', 'F4.Shared.word']; in target view []; in IR view []
+FAIL [check|review|can fail] review: T3 roots+need, first implementation's rule, gpu: proof-only ['F4.Model.bound', 'F4.Needs.need', 'F4.Needs.needApprox', 'F4.Shared.within', 'F4.Shared.word']; need-derived ['F4.Needs.need', 'F4.Needs.needApprox', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Shared.word']; in IR view []
+PASS [control|H4.2-prereg|can fail] T3-control ctl-proof-leak (target view): proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Model.bound']; in Lean IR runtime set []; theorems in runtime sets []
+FAIL [control|H4.2-prereg|can fail] T3-control ctl-proof-leak (Lean IR view): proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Model.bound']; in Lean IR runtime set []; theorems in runtime sets []
+PASS [control|review|can fail] review: T3-control roots+need, rule as stated, ctl-proof-leak (target view): proof-only ['F4.Model.bound']; need-derived ['F4.Controls.needProofLeak', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Model.bound']; in IR view []
+FAIL [control|review|can fail] review: T3-control roots+need, rule as stated, ctl-proof-leak (Lean IR view): proof-only ['F4.Model.bound']; need-derived ['F4.Controls.needProofLeak', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Model.bound']; in IR view []
+PASS [control|review|can fail] review: T3-control roots+need, first implementation's rule, ctl-proof-leak (target view): proof-only ['F4.Controls.needProofLeak', 'F4.Model.bound', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; need-derived ['F4.Controls.needProofLeak', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Model.bound', 'F4.Shared.word']; in IR view []
+FAIL [control|review|can fail] review: T3-control roots+need, first implementation's rule, ctl-proof-leak (Lean IR view): proof-only ['F4.Controls.needProofLeak', 'F4.Model.bound', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; need-derived ['F4.Controls.needProofLeak', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Model.bound', 'F4.Shared.word']; in IR view []
+PASS [control|posthoc|can fail] T3-control ctl-proof-leak-ir (target view): proof-only before selection ['F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Controls.slack', 'F4.Controls.slack.match_1']; in Lean IR runtime set ['F4.Controls.slack']; theorems in runtime sets []
+PASS [control|posthoc|can fail] T3-control ctl-proof-leak-ir (Lean IR view): proof-only before selection ['F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Controls.slack', 'F4.Controls.slack.match_1']; in Lean IR runtime set ['F4.Controls.slack']; theorems in runtime sets []
+PASS [control|posthoc|can fail] review: T3-control roots+need, rule as stated, ctl-proof-leak-ir (target view): proof-only ['F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound']; need-derived ['F4.Controls.needProofLeakIr', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Controls.slack', 'F4.Controls.slack.match_1']; in IR view ['F4.Controls.slack']
+PASS [control|posthoc|can fail] review: T3-control roots+need, rule as stated, ctl-proof-leak-ir (Lean IR view): proof-only ['F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound']; need-derived ['F4.Controls.needProofLeakIr', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Controls.slack', 'F4.Controls.slack.match_1']; in IR view ['F4.Controls.slack']
+PASS [control|posthoc|can fail] review: T3-control roots+need, first implementation's rule, ctl-proof-leak-ir (target view): proof-only ['F4.Controls.needProofLeakIr', 'F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; need-derived ['F4.Controls.needProofLeakIr', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Controls.slack', 'F4.Controls.slack.match_1', 'F4.Shared.word']; in IR view ['F4.Controls.slack']
+PASS [control|posthoc|can fail] review: T3-control roots+need, first implementation's rule, ctl-proof-leak-ir (Lean IR view): proof-only ['F4.Controls.needProofLeakIr', 'F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; need-derived ['F4.Controls.needProofLeakIr', 'F4.Needs.need', 'F4.Shared.within', 'F4.Shared.word']; in target view ['F4.Controls.slack', 'F4.Controls.slack.match_1', 'F4.Shared.word']; in IR view ['F4.Controls.slack']
+PASS [check|H4.2-prereg|by construction (layout rule)] T4 shared layout: units { f4_shared: ['F4.Shared.Px'], f4_cpu_only: ['F4.Cpu.cpuScaleFn', 'F4.Shared.mulDiv', 'F4.Shared.word'], f4_gpu: ['rust:host_pack'] }; emitted more than once []
+PASS [control|H4.2-prereg|can fail] T4-control per-Export copies: emitted more than once ['F4.Shared.Px']
+PASS [check|H4.2-prereg|can fail] T5 baseline: manifest complete: []
+PASS [check|H4.2-prereg|can fail] T5 baseline: target compilers accept: cargo rc 0, naga rc 0
+PASS [control|H4.2-prereg|by construction (the table is compared with itself)] T5-control drop-rust-F4.Shared.Px (shared type): manifest: ['rust f4_cpu_only: F4.Cpu.cpuScaleFn requires F4.Shared.Px', 'rust f4_gpu: rust:host_pack requires F4.Shared.Px', 'export cpu-only: rust key F4.Shared.Px not emitted']
+PASS [control|H4.2-prereg|can fail] T5-control drop-rust-F4.Shared.Px (shared type): target compiler: cargo rc 101 naga rc 0
+PASS [control|H4.2-prereg|by construction (the table is compared with itself)] T5-control drop-rust-F4.Shared.word (shared math def): manifest: ['rust f4_cpu_only: F4.Cpu.cpuScaleFn requires F4.Shared.word', 'export cpu-only: rust key F4.Shared.word not emitted']
+PASS [control|H4.2-prereg|can fail] T5-control drop-rust-F4.Shared.word (shared math def): target compiler: cargo rc 101 naga rc 0
+PASS [control|H4.2-prereg|by construction (the table is compared with itself)] T5-control drop-rust-F4.Shared.mulDiv (shared helper (csimp source)): manifest: ['rust f4_cpu_only: F4.Cpu.cpuScaleFn requires F4.Shared.mulDiv', 'export cpu-only: rust key F4.Shared.mulDiv not emitted']
+PASS [control|H4.2-prereg|can fail] T5-control drop-rust-F4.Shared.mulDiv (shared helper (csimp source)): target compiler: cargo rc 101 naga rc 0
+PASS [control|H4.2-prereg|by construction (the table is compared with itself)] T5-control drop-wgsl-F4.Gpu.mulHi (WGSL-only helper): manifest: ['wgsl: F4.Gpu.gpuScaleFn requires F4.Gpu.mulHi', 'export gpu: wgsl key F4.Gpu.mulHi not emitted']
+PASS [control|H4.2-prereg|can fail] T5-control drop-wgsl-F4.Gpu.mulHi (WGSL-only helper): target compiler: cargo rc 0 naga rc 1
+PASS [control|H4.2-prereg|by construction (the table is compared with itself)] T5-control drop-wgsl-wgsl_entry (target-only item): manifest: ['export gpu: wgsl key wgsl:entry not emitted']
+PASS [check|H4.2-prereg|can fail] T5 baseline Lean runtime set closed (IR): []
+PASS [control|H4.2-prereg|can fail] T5-control drop csimp target F4.Shared.mulDivImpl: IR check: [('F4.Cpu.cpuScaleFn', 'F4.Shared.mulDivImpl')]
+PASS [control|H4.2-prereg|can fail] T5-control drop extern Nat.mod (Lean primitive): IR check: [('F4.Cpu.cpuScaleFn', 'Nat.mod')]
+PASS [check|H4.2-prereg|can fail] T5 no false alarm: Lean runtime set without F4.Shared.word (inlined): word not an IR dependency
+PASS [check|review|can fail] review: requires rust F4.Cpu.cpuScaleFn: kernel-derived ['F4.Shared.Px', 'F4.Shared.mulDiv', 'F4.Shared.word']; table ['F4.Shared.Px', 'F4.Shared.mulDiv', 'F4.Shared.word']; target-only in table []; kernel successors without a rust entry []
+PASS [control|review|can fail] review: requires-control rust F4.Cpu.cpuScaleFn without Px: kernel-derived ['F4.Shared.Px', 'F4.Shared.mulDiv', 'F4.Shared.word']; perturbed table ['F4.Shared.mulDiv', 'F4.Shared.word']
+PASS [check|review|can fail] review: requires rust F4.Shared.Px: kernel-derived []; table []; target-only in table []; kernel successors without a rust entry []
+PASS [check|review|can fail] review: requires rust F4.Shared.mulDiv: kernel-derived []; table []; target-only in table []; kernel successors without a rust entry []
+PASS [check|review|can fail] review: requires rust F4.Shared.word: kernel-derived []; table []; target-only in table []; kernel successors without a rust entry []
+PASS [check|review|can fail] review: requires wgsl F4.Gpu.gpuK: kernel-derived []; table []; target-only in table []; kernel successors without a wgsl entry []
+PASS [check|review|can fail] review: requires wgsl F4.Gpu.gpuScaleFn: kernel-derived ['F4.Gpu.gpuK', 'F4.Gpu.mulHi', 'F4.Shared.Px']; table ['F4.Gpu.gpuK', 'F4.Gpu.mulHi', 'F4.Shared.Px']; target-only in table []; kernel successors without a wgsl entry []
+PASS [check|review|can fail] review: requires wgsl F4.Gpu.mulHi: kernel-derived []; table []; target-only in table []; kernel successors without a wgsl entry []
+PASS [check|review|can fail] review: requires wgsl F4.Shared.Px: kernel-derived []; table []; target-only in table []; kernel successors without a wgsl entry []
+PASS [check|review|can fail] review: requires wgsl F4.Shared.word: kernel-derived []; table []; target-only in table []; kernel successors without a wgsl entry []
+== summary {"H4.2-prereg": {"checks": 10, "checks_passed": 10, "checks_by_construction": 1, "checks_partly_by_construction": 4, "controls": 17, "controls_caught": 16, "controls_by_construction": 5}, "H4.1": {"checks": 4, "checks_passed": 4, "checks_by_construction": 0, "checks_partly_by_construction": 0, "controls": 1, "controls_caught": 1, "controls_by_construction": 0}, "posthoc": {"checks": 2, "checks_passed": 2, "checks_by_construction": 0, "checks_partly_by_construction": 0, "controls": 6, "controls_caught": 6, "controls_by_construction": 0}, "review": {"checks": 17, "checks_passed": 15, "checks_by_construction": 0, "checks_partly_by_construction": 0, "controls": 6, "controls_caught": 4, "controls_by_construction": 0}, "not_ok": ["review: T3 roots+need, first implementation's rule, cpu-only", "review: T3 roots+need, first implementation's rule, gpu", "T3-control ctl-proof-leak (Lean IR view)", "review: T3-control roots+need, rule as stated, ctl-proof-leak (Lean IR view)", "review: T3-control roots+need, first implementation's rule, ctl-proof-leak (Lean IR view)"]}
+f4.py exit 4
+== 7 mul_hi formula, axioms
+mul_hi pairs 200100 mismatches 0 []
+declarations: 96
+  57  does not depend on any axioms
+  27  depends on axioms: [propext, Classical.choice, Quot.sound]
+   6  depends on axioms: [propext, Quot.sound]
+   6  depends on axioms: [propext]
+dependency snapshot unchanged
+== disk
+/dev/vda          258020 70133       262 100% /
+3.1M	.lake 2.5M	out 

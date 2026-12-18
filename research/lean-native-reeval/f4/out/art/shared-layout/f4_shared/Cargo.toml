@@ -1,0 +1,6 @@
+[package]
+name = "f4_shared"
+version = "0.0.0"
+edition = "2021"
+publish = false
+

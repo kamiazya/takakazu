@@ -1,0 +1,35 @@
+== RT_cpu-only neg2=(('F4.Cpu.cpuScaleFn', 'F4.Shared.mulDivImpl'), True, 4) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 4}
+   E-AUX 1: ['F4.Shared.Px.mk']
+   E-CSIMPSRC 1: ['F4.Shared.mulDiv']
+   E-ERASED 1: ['F4.Shared.Px']
+   E-INLINED 1: ['F4.Shared.word']
+   E-PROJ 1: ['F4.Shared.Px.v']
+== RT_gpu neg2=(('F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi'), True, 3) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 3}
+   E-AUX 1: ['F4.Shared.Px.mk']
+   E-ERASED 1: ['F4.Shared.Px']
+   E-INLINED 2: ['F4.Gpu.gpuK', 'F4.Shared.word']
+   E-PROJ 1: ['F4.Shared.Px.v']
+== RT_ctl-gpu-leak neg2=(('F4.Controls.gpuLeakFn', 'F4.Gpu.mulHi'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 6}
+   E-AUX 1: ['F4.Shared.Px.mk']
+   E-CSIMPSRC 1: ['F4.Shared.mulDiv']
+   E-ERASED 1: ['F4.Shared.Px']
+   E-INLINED 1: ['F4.Shared.word']
+   E-PROJ 1: ['F4.Shared.Px.v']
+== RT_ctl-proof-leak neg2=(('F4.Controls.proofLeakFn', 'F4.Shared.mulDivImpl'), True, 4) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 4}
+   E-AUX 1: ['F4.Shared.Px.mk']
+   E-CSIMPSRC 1: ['F4.Shared.mulDiv']
+   E-ERASED 1: ['F4.Shared.Px']
+   E-INLINED 2: ['F4.Model.bound', 'F4.Shared.word']
+   E-PROJ 1: ['F4.Shared.Px.v']
+== RT_ctl-export-leak neg2=(('F4.Cpu.cpuScaleFn', 'F4.Shared.mulDivImpl'), True, 4) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 4}
+   E-AUX 1: ['F4.Shared.Px.mk']
+   E-CSIMPSRC 1: ['F4.Shared.mulDiv']
+   E-ERASED 1: ['F4.Shared.Px']
+   E-INLINED 1: ['F4.Shared.word']
+   E-PROJ 1: ['F4.Shared.Px.v']
+== RT_ctl-proof-leak-ir neg2=(('F4.Controls.proofLeakIrFn', 'F4.Shared.mulDivImpl'), True, 3) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 6}
+   E-AUX 2: ['F4.Controls.slack.match_1', 'F4.Shared.Px.mk']
+   E-CSIMPSRC 1: ['F4.Shared.mulDiv']
+   E-ERASED 1: ['F4.Shared.Px']
+   E-INLINED 1: ['F4.Shared.word']
+   E-PROJ 1: ['F4.Shared.Px.v']

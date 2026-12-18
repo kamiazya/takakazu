@@ -1,0 +1,29 @@
+# F2: binding one model to several realizations. Research only. Lean core + evidentc + evident.
+# evidentc is required by local path to an already-built checkout of takakazu main 6b164d7 (read-only).
+name = "f2"
+defaultTargets = ["F2"]
+
+[[require]]
+name = "evidentc"
+path = "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc"
+
+[[lean_lib]]
+name = "F2"
+# Lean v4.36 reserves about 1 GiB of address space per thread stack by default, which makes
+# `lean` abort at random ("failed to create thread") under the 8 GiB `ulimit -v` bound
+# (measured: VmPeak 4.8–8.0 GB, 3 of 4 runs aborted). 64 MiB stacks keep it at about 3 GB.
+moreLeanArgs = ["--tstack=65536"]
+
+# The reviewer's counterexamples (copied from the review, results pinned) and the v2 runs.
+[[lean_lib]]
+name = "Review"
+srcDir = "review"
+globs = ["CX", "CX2", "ExportA", "ExportB", "F2.Review.+", "V2.+"]
+moreLeanArgs = ["--tstack=65536"]
+
+# The re-review's v2 counterexamples (copied, results pinned), module names kept as `RV2.*`.
+[[lean_lib]]
+name = "RV2"
+srcDir = "review/v2"
+globs = ["RV2.+"]
+moreLeanArgs = ["--tstack=65536"]

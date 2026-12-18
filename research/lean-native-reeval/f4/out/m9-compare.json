@@ -1,0 +1,1021 @@
+{
+ "sets": {
+  "RT_cpu-only": {
+   "exports": [],
+   "externs": [
+    "Nat.decEq",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.mul"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "k.rtty": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rt": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rtty": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 6
+   },
+   "ir_closure_size": 6,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.mulDivImpl"
+    ]
+   },
+   "roots": [
+    "F4.Cpu.cpuScaleFn"
+   ],
+   "unmapped": []
+  },
+  "RT_ctl-export-leak": {
+   "exports": [],
+   "externs": [
+    "Nat.decEq",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.mul"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "k.rtty": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rt": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rtty": {
+     "closure": 6,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 6
+   },
+   "ir_closure_size": 6,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.mulDivImpl"
+    ]
+   },
+   "roots": [
+    "F4.Cpu.cpuScaleFn"
+   ],
+   "unmapped": []
+  },
+  "RT_ctl-gpu-leak": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.decEq",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.mul",
+    "Nat.shiftRight"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 8,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 8,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "k.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    }
+   },
+   "i_ir_size": 3,
+   "ir_aux_shapes": {
+    "kernel-constant": 9
+   },
+   "ir_closure_size": 9,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "F4.Controls.gpuLeakFn",
+     "F4.Gpu.mulHi"
+    ]
+   },
+   "roots": [
+    "F4.Controls.gpuLeakFn"
+   ],
+   "unmapped": []
+  },
+  "RT_ctl-proof-leak": {
+   "exports": [],
+   "externs": [
+    "Nat.decEq",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.mul"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 8,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Model.bound": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 8,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Model.bound": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 7,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Model.bound": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "k.rtty": {
+     "closure": 7,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Model.bound": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rt": {
+     "closure": 7,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Model.bound": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rtty": {
+     "closure": 7,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Model.bound": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 6
+   },
+   "ir_closure_size": 6,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "F4.Controls.proofLeakFn",
+     "F4.Shared.mulDivImpl"
+    ]
+   },
+   "roots": [
+    "F4.Controls.proofLeakFn"
+   ],
+   "unmapped": []
+  },
+  "RT_ctl-proof-leak-ir": {
+   "exports": [],
+   "externs": [
+    "Nat.add",
+    "Nat.decEq",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.mul",
+    "Nat.sub"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 9,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 2,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Controls.slack.match_1": "E-AUX",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 9,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 2,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Controls.slack.match_1": "E-AUX",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 9,
+     "excess": 7,
+     "excess_classes": {
+      "E-AUX": 2,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-NOIR": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Controls.slack._f": "E-NOIR",
+      "F4.Controls.slack.match_1": "E-AUX",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "k.rtty": {
+     "closure": 9,
+     "excess": 7,
+     "excess_classes": {
+      "E-AUX": 2,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-NOIR": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Controls.slack._f": "E-NOIR",
+      "F4.Controls.slack.match_1": "E-AUX",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rt": {
+     "closure": 8,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 2,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Controls.slack.match_1": "E-AUX",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    },
+    "ur.rtty": {
+     "closure": 8,
+     "excess": 6,
+     "excess_classes": {
+      "E-AUX": 2,
+      "E-CSIMPSRC": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 1,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Controls.slack.match_1": "E-AUX",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.mulDiv": "E-CSIMPSRC",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 1,
+     "missing_classes": {
+      "M-CSIMP": 1
+     },
+     "missing_items": {
+      "F4.Shared.mulDivImpl": "M-CSIMP"
+     }
+    }
+   },
+   "i_ir_size": 3,
+   "ir_aux_shapes": {
+    "kernel-constant": 9
+   },
+   "ir_closure_size": 9,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "F4.Controls.proofLeakIrFn",
+     "F4.Controls.slack"
+    ]
+   },
+   "roots": [
+    "F4.Controls.proofLeakIrFn"
+   ],
+   "unmapped": []
+  },
+  "RT_gpu": {
+   "exports": [],
+   "externs": [
+    "Nat.mod",
+    "Nat.mul",
+    "Nat.shiftRight"
+   ],
+   "graphs": {
+    "cs.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Gpu.gpuK": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "cs.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Gpu.gpuK": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Gpu.gpuK": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "k.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Gpu.gpuK": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rt": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Gpu.gpuK": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    },
+    "ur.rtty": {
+     "closure": 7,
+     "excess": 5,
+     "excess_classes": {
+      "E-AUX": 1,
+      "E-ERASED": 1,
+      "E-INLINED": 2,
+      "E-PROJ": 1
+     },
+     "excess_items": {
+      "F4.Gpu.gpuK": "E-INLINED",
+      "F4.Shared.Px": "E-ERASED",
+      "F4.Shared.Px.mk": "E-AUX",
+      "F4.Shared.Px.v": "E-PROJ",
+      "F4.Shared.word": "E-INLINED"
+     },
+     "missing": 0,
+     "missing_classes": {},
+     "missing_items": {}
+    }
+   },
+   "i_ir_size": 2,
+   "ir_aux_shapes": {
+    "kernel-constant": 5
+   },
+   "ir_closure_size": 5,
+   "lean_ir_match": true,
+   "negative_control": {
+    "detected": true,
+    "dropped": [
+     "F4.Gpu.gpuScaleFn",
+     "F4.Gpu.mulHi"
+    ]
+   },
+   "roots": [
+    "F4.Gpu.gpuScaleFn"
+   ],
+   "unmapped": []
+  }
+ }
+}

@@ -1,0 +1,181 @@
+⚠ [3/68] Replayed Evidentc.Transform.Pass
+warning: Evidentc/Transform/Pass.lean:216:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:219:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:224:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:229:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:234:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [10/68] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:264:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:383:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:388:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:592:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Verification/Assurance.lean:699:36: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.find?_append, hnone, Conclusion.addSupports]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:742:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:748:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [40/68] Replayed F2.Order.AB
+info: F2/Order/AB.lean:14:0: "T chosen: u32Checked"
+info: F2/Order/AB.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/AB.lean:18:2: plan `F2.Order.AB.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/AB.lean:20:0: "R raw: [compat needOrd:u32, compat needOrd:u32Checked, plan scale/needOrd:u32]"
+info: F2/Order/AB.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+ℹ [42/68] Replayed F2.Order.BA
+info: F2/Order/BA.lean:14:0: "T chosen: u32"
+info: F2/Order/BA.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/BA.lean:18:2: plan `F2.Order.BA.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/BA.lean:20:0: "R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"
+info: F2/Order/BA.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+✔ [56/68] Built RV2.TolLoose (894ms)
+✖ [58/68] Building RV2.OrderA (816ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --tstack=65536 /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/review/v2/RV2/OrderA.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/OrderA.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/OrderA.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/OrderA.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/OrderA.setup.json --json
+info: review/v2/RV2/OrderA.lean:6:0: some 100
+error: review/v2/RV2/OrderA.lean:5:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: some 100
+info: review/v2/RV2/OrderA.lean:12:2: plan `F2.RV2A.planHalf` of Export `RV2.OrderA`: F2.scale for F2.Review.needLoose uses F2.Review.halfSmall (within 100 ≤ 100)
+error: review/v2/RV2/OrderA.lean:11:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: plan `F2.RV2A.planHalf` of Export `RV2.OrderA`: F2.scale for F2.Review.needLoose uses F2.Review.halfSmall (within 100 ≤ 100)
+✖ [59/68] Building RV2.Main (1.1s)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --tstack=65536 /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/review/v2/RV2/Main.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/Main.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/Main.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/Main.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/Main.setup.json --json
+info: review/v2/RV2/Main.lean:8:2: plan `F2.RV2.planScale` of Export `RV2.Main`: F2.scale for F2.needNoOverflow9 uses F2.u32 (within 0 ≤ 0)
+error: review/v2/RV2/Main.lean:7:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: plan `F2.RV2.planScale` of Export `RV2.Main`: F2.scale for F2.needNoOverflow9 uses F2.u32 (within 0 ≤ 0)
+info: review/v2/RV2/Main.lean:20:2: plan `F2.RV2.planIrr` of Export `RV2.Main`: F2.scale for F2.RV2.needIrr uses F2.u32Checked (within 0 ≤ 1000)
+error: review/v2/RV2/Main.lean:19:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: plan `F2.RV2.planIrr` of Export `RV2.Main`: F2.scale for F2.RV2.needIrr uses F2.u32Checked (within 0 ≤ 1000)
+info: review/v2/RV2/Main.lean:23:0: ("plan F2.RV2.planScale", "plan F2.RV2.planIrr")
+error: review/v2/RV2/Main.lean:22:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: ("plan F2.RV2.planScale", "plan F2.RV2.planIrr")
+error: review/v2/RV2/Main.lean:31:11: refused (precondition): `F2.RV2.relTt`: the tolerance must be a numeral, not tt
+error: review/v2/RV2/Main.lean:30:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ error: refused (precondition): `F2.RV2.relTt`: the tolerance must be a numeral, not tt
+info: review/v2/RV2/Main.lean:40:0: (some 1, some 3)
+error: review/v2/RV2/Main.lean:39:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: (some 1, some 3)
+info: review/v2/RV2/Main.lean:60:0: 0
+error: review/v2/RV2/Main.lean:59:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: 0
+info: review/v2/RV2/Main.lean:64:0: true
+error: review/v2/RV2/Main.lean:63:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: true
+info: review/v2/RV2/Main.lean:83:0: 0
+error: review/v2/RV2/Main.lean:82:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: 0
+error: review/v2/RV2/Main.lean:101:11: refused (evidence): `F2.RV2.instR_rel`: `F2.RV2.instR` reaches [(F2.RV2.h6,
+  implemented_by F2.RV2.zero6)] with no registered contract
+error: review/v2/RV2/Main.lean:100:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ error: refused (evidence): `F2.RV2.instR_rel`: `F2.RV2.instR` reaches [(F2.RV2.h6,
++   implemented_by F2.RV2.zero6)] with no registered contract
+✔ [60/68] Built RV2.Cost2 (825ms)
+✖ [61/68] Building RV2.OrderB (759ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --tstack=65536 /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/review/v2/RV2/OrderB.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/OrderB.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/OrderB.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/OrderB.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/OrderB.setup.json --json
+info: review/v2/RV2/OrderB.lean:6:0: some 1
+error: review/v2/RV2/OrderB.lean:5:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ info: some 1
+error: review/v2/RV2/OrderB.lean:12:2: refused (capability): `F2.Review.halfSmall_rel` relates `F2.Review.halfSmall` to `F2.scale` within 100; `F2.Review.needLoose` allows 1
+error: review/v2/RV2/OrderB.lean:11:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ error: refused (capability): `F2.Review.halfSmall_rel` relates `F2.Review.halfSmall` to `F2.scale` within 100; `F2.Review.needLoose` allows 1
+✖ [62/68] Building RV2.Cost (812ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --tstack=65536 /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/review/v2/RV2/Cost.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/Cost.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/lib/lean/RV2/Cost.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/Cost.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f2/.lake/build/ir/RV2/Cost.setup.json --json
+error: review/v2/RV2/Cost.lean:24:2: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+error: review/v2/RV2/Cost.lean:23:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ error: maximum recursion depth has been reached
++ use `set_option maxRecDepth <num>` to increase limit
++ use `set_option diagnostics true` to get diagnostic information
+error: review/v2/RV2/Cost.lean:26:2: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+error: review/v2/RV2/Cost.lean:25:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+-
++ error: maximum recursion depth has been reached
++ use `set_option maxRecDepth <num>` to increase limit
++ use `set_option diagnostics true` to get diagnostic information
+Some required targets logged failures:
+- RV2.OrderA
+- RV2.Main
+- RV2.OrderB
+- RV2.Cost
+error: build failed

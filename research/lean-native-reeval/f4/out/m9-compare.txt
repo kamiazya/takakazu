@@ -1,0 +1,6 @@
+RT_cpu-only: ir=6 I_ir=2 unmapped=0 externs=4 lean_match=True neg_detected=True k.rt:C=6,miss=1,exc=5 ur.rt:C=6,miss=1,exc=5 cs.rt:C=7,miss=0,exc=5
+RT_gpu: ir=5 I_ir=2 unmapped=0 externs=3 lean_match=True neg_detected=True k.rt:C=7,miss=0,exc=5 ur.rt:C=7,miss=0,exc=5 cs.rt:C=7,miss=0,exc=5
+RT_ctl-gpu-leak: ir=9 I_ir=3 unmapped=0 externs=6 lean_match=True neg_detected=True k.rt:C=7,miss=1,exc=5 ur.rt:C=7,miss=1,exc=5 cs.rt:C=8,miss=0,exc=5
+RT_ctl-proof-leak: ir=6 I_ir=2 unmapped=0 externs=4 lean_match=True neg_detected=True k.rt:C=7,miss=1,exc=6 ur.rt:C=7,miss=1,exc=6 cs.rt:C=8,miss=0,exc=6
+RT_ctl-export-leak: ir=6 I_ir=2 unmapped=0 externs=4 lean_match=True neg_detected=True k.rt:C=6,miss=1,exc=5 ur.rt:C=6,miss=1,exc=5 cs.rt:C=7,miss=0,exc=5
+RT_ctl-proof-leak-ir: ir=9 I_ir=3 unmapped=0 externs=6 lean_match=True neg_detected=True k.rt:C=9,miss=1,exc=7 ur.rt:C=8,miss=1,exc=6 cs.rt:C=9,miss=0,exc=6

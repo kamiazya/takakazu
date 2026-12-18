@@ -1,0 +1,8 @@
+[package]
+name = "f4_cpu_only"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+f4_shared = { path = "../f4_shared" }

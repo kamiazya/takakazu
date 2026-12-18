@@ -1,0 +1,116 @@
+⚠ [2/50] Replayed Evidentc.Transform.Pass
+warning: Evidentc/Transform/Pass.lean:216:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:219:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:224:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:229:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:234:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [9/50] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:264:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:383:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:388:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:592:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Verification/Assurance.lean:699:36: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.find?_append, hnone, Conclusion.addSupports]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:742:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:748:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [11/50] Built F2.Base (275ms)
+✔ [13/50] Built F2.Registry (1.2s)
+✔ [14/50] Built F2.Model (529ms)
+✔ [17/50] Built F2.V2.Registry (1.3s)
+✔ [18/50] Built F2.Bad (216ms)
+✔ [21/50] Built F2.Mech.R (870ms)
+✔ [22/75] Built F2.Mech.T (290ms)
+✔ [23/75] Built F2.Mech.S (397ms)
+✔ [24/75] Built F2.Mech.E (281ms)
+✔ [25/75] Built F2.Mech.N (518ms)
+✔ [31/75] Built F2.Order.Common (796ms)
+✔ [32/75] Built F2.CaseD (751ms)
+✔ [33/75] Built F2.Fourth (1000ms)
+✔ [37/75] Built F2.Order.RegB (722ms)
+✔ [39/88] Built F2.Order.RegA (748ms)
+ℹ [42/88] Built F2.Order.BA (782ms)
+info: F2/Order/BA.lean:14:0: "T chosen: u32"
+info: F2/Order/BA.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/BA.lean:18:2: plan `F2.Order.BA.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/BA.lean:20:0: "R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"
+info: F2/Order/BA.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+✔ [43/88] Built F2.Review.P2 (745ms)
+✔ [44/88] Built F2.Review.P1 (809ms)
+ℹ [45/88] Built F2.Order.AB (759ms)
+info: F2/Order/AB.lean:14:0: "T chosen: u32Checked"
+info: F2/Order/AB.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/AB.lean:18:2: plan `F2.Order.AB.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/AB.lean:20:0: "R raw: [compat needOrd:u32, compat needOrd:u32Checked, plan scale/needOrd:u32]"
+info: F2/Order/AB.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+✔ [50/88] Built ExportB (753ms)
+✔ [51/88] Built ExportA (792ms)
+✔ [52/88] Built F2.Query (777ms)
+✔ [56/88] Built F2 (716ms)
+✔ [59/88] Built CX2 (823ms)
+✔ [60/88] Built CX (1.0s)
+✔ [63/88] Built RV2.TolLoose (707ms)
+✔ [64/88] Built V2.Setup (699ms)
+✔ [67/88] Built RV2.OrderA (744ms)
+✔ [68/88] Built RV2.Main (1.0s)
+✔ [69/88] Built RV2.Cost2 (862ms)
+✔ [70/88] Built RV2.OrderB (715ms)
+✔ [71/88] Built RV2.Cost (924ms)
+✔ [72/88] Built V2.Main (844ms)
+✔ [73/88] Built V2.P2 (746ms)
+✔ [74/88] Built V2.P1 (864ms)
+✔ [84/88] Built V2.ExportBA (781ms)
+✔ [86/88] Built V2.ExportAB (807ms)
+Build completed successfully (88 jobs).

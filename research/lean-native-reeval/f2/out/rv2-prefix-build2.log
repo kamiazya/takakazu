@@ -1,0 +1,85 @@
+⚠ [3/68] Replayed Evidentc.Transform.Pass
+warning: Evidentc/Transform/Pass.lean:216:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:219:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:224:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:229:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:234:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [10/68] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:264:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:383:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:388:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:592:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Verification/Assurance.lean:699:36: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.find?_append, hnone, Conclusion.addSupports]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:742:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:748:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [40/68] Replayed F2.Order.AB
+info: F2/Order/AB.lean:14:0: "T chosen: u32Checked"
+info: F2/Order/AB.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/AB.lean:18:2: plan `F2.Order.AB.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/AB.lean:20:0: "R raw: [compat needOrd:u32, compat needOrd:u32Checked, plan scale/needOrd:u32]"
+info: F2/Order/AB.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+ℹ [42/68] Replayed F2.Order.BA
+info: F2/Order/BA.lean:14:0: "T chosen: u32"
+info: F2/Order/BA.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/BA.lean:18:2: plan `F2.Order.BA.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/BA.lean:20:0: "R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"
+info: F2/Order/BA.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+✔ [58/68] Built RV2.OrderA (859ms)
+✔ [60/68] Built RV2.Main (1.1s)
+✔ [61/68] Built RV2.OrderB (832ms)
+✔ [62/68] Built RV2.Cost (859ms)
+Build completed successfully (68 jobs).
