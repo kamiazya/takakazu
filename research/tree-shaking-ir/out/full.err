@@ -1,0 +1,8 @@
+modules 2419 ir_decls 392837 fdecl 391809 extern 1028 findEnvDecl_kind_mismatch_or_missing 0
+import_s 2.717335 dump_s 12.588429
+closure S1 ir size 2 no_ir_decl 0 []
+closure S2 ir size 12 no_ir_decl 0 []
+closure S3 ir size 8 no_ir_decl 0 []
+closure S4 ir size 110 no_ir_decl 0 []
+closure S5 ir size 48 no_ir_decl 0 []
+closure S6 ir size 156 no_ir_decl 0 []

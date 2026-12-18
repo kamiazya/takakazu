@@ -1,0 +1,4 @@
+Nat.decEq
+Nat.sub
+Recursion.evenS
+Recursion.oddS

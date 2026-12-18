@@ -1,0 +1,5 @@
+SameShort.A.step
+SameShort.B.step
+SameShort.both
+UInt32.add
+UInt32.shiftLeft

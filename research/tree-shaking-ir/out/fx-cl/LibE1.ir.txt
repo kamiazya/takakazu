@@ -1,0 +1,14 @@
+BitVec.add
+BitVec.ofNat
+BitVec.shiftLeft
+Lib.Bits.mix
+Lib.Rng.draw
+Lib.Rng.next
+Lib.Rng.output
+Lib.Rng.xs
+Nat.add
+Nat.mod
+Nat.pow
+Nat.shiftLeft
+Nat.shiftRight
+Nat.xor

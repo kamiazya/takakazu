@@ -1,0 +1,6 @@
+Nat.add
+Nat.mul
+Nat.shiftRight
+Unused.root
+Unused.root2
+Unused.used

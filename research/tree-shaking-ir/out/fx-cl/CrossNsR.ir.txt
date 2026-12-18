@@ -1,0 +1,2 @@
+App.run
+UInt32.mul

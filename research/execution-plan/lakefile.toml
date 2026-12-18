@@ -12,4 +12,4 @@ globs = ["M1.+"]
 
 [[lean_lib]]
 name = "X1"
-globs = ["X1.Print"]
+globs = ["X1.+"]

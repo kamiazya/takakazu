@@ -1,0 +1,8 @@
+Nat.add
+Nat.decEq
+Nat.digitChar
+Nat.div
+Nat.mod
+Nat.sub
+Nat.toDigits
+Nat.toDigitsCore

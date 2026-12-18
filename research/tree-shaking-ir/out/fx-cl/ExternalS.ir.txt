@@ -1,0 +1,2 @@
+External.useScale
+UInt32.mul

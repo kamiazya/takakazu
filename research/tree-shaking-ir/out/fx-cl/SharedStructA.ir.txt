@@ -1,0 +1,5 @@
+SharedStruct.Pt.add
+SharedStruct.norm1
+SharedStruct.useA
+SharedStruct.useA._closed_0
+UInt32.add

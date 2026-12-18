@@ -1,0 +1,12 @@
+List.reverse._redArg
+List.reverseAux._redArg
+Nat.sub
+String.Pos.Raw.atEnd
+String.Pos.Raw.extract
+String.Pos.Raw.get
+String.Pos.Raw.next
+String.decEq
+String.splitOn
+String.splitOn._closed_0
+String.splitOnAux
+UInt32.decEq

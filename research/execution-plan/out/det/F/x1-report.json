@@ -1,0 +1,76 @@
+{
+ "api": [
+  "Pipe.normalize"
+ ],
+ "crate_deps": {
+  "pipe": []
+ },
+ "external_deps": {
+  "pipe": [
+   "wgpu = { version = \"=30.0.2\", default-features = false, features = [\"std\", \"parking_lot\", \"vulkan\", \"wgsl\"] }",
+   "pollster = \"=1.0.3\""
+  ]
+ },
+ "fallback": "none",
+ "files": [
+  "pipe/Cargo.toml",
+  "pipe/gpu.rs",
+  "pipe/kernel.wgsl",
+  "pipe/lib.rs"
+ ],
+ "gpu_stages": [
+  "Pipe.kernel",
+  "Pipe.pre"
+ ],
+ "inputs_sha256": {
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "04b3afc6969c753932fe11b9e6529e49286edbee2f276e64a5d1ba5737be70e4",
+  "plan": "6e8820fd39e71ecb10151c937ae5268aee85e3d95b993855adab0f70193c0a4a"
+ },
+ "placements": [
+  {
+   "crate": "pipe",
+   "decl": "Pipe.fold16",
+   "module": "-",
+   "rust": "fold16",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.post",
+   "module": "-",
+   "rust": "post",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.validate",
+   "module": "-",
+   "rust": "validate",
+   "vis": "priv"
+  }
+ ],
+ "plan": "gpu-pre-kernel",
+ "roots": [
+  "Pipe.normalize"
+ ],
+ "rust_decls": [
+  "Pipe.fold16",
+  "Pipe.normalize",
+  "Pipe.post",
+  "Pipe.validate"
+ ],
+ "wgsl_decls": [
+  "Pipe.fold16",
+  "Pipe.kernel",
+  "Pipe.pre",
+  "Pipe.rot13"
+ ]
+}

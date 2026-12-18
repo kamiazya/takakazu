@@ -1,0 +1,4 @@
+Diamond.base
+Diamond.r
+UInt32.add
+UInt32.xor

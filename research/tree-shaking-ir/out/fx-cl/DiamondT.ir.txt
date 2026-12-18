@@ -1,0 +1,7 @@
+Diamond.base
+Diamond.l
+Diamond.r
+Diamond.top
+UInt32.add
+UInt32.shiftLeft
+UInt32.xor

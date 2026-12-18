@@ -1,0 +1,37 @@
+== ChainA neg2=(('Chain.a', 'Chain.b'), True, 4) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 3}
+== ChainB neg2=(('Chain.b', 'Chain.c'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 2}
+== CrossNsR neg2=(('App.run', 'UInt32.mul'), True, 1) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 1}
+   E-INLINED 1: ['Geo.Vec.scale']
+== DiamondT neg2=(('Diamond.top', 'Diamond.l'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 3}
+== DiamondR neg2=(('Diamond.r', 'Diamond.base'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 2}
+== ExternalX neg2=(('External.useExt', 'External.mixC'), True, 1) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 4}
+   E-IMPLSRC 1: ['External.mixSpec']
+== ExternalS neg2=(('External.useScale', 'UInt32.mul'), True, 1) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 1}
+   E-AUX 1: ['External.Scale.mk']
+   E-ERASED 1: ['External.Scale']
+   E-INST 1: ['External.instScaleU32']
+   E-PROJ 1: ['External.Scale.scale']
+== LibE1 neg2=(('Lib.Rng.output', 'BitVec.add'), True, 2) init_edges=0 exports=0 [] ctor_leaves=1 extern_entry_kinds={'standard': 6}
+   E-ERASED 1: ['Lib.Rng.State']
+   E-PROJ 2: ['Lib.Rng.State.inc', 'Lib.Rng.State.s']
+== LibE2 neg2=(('Lib.Geo.dot', 'BitVec.add'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 4}
+   E-ERASED 1: ['Lib.Geo.Pt']
+   E-PROJ 2: ['Lib.Geo.Pt.x', 'Lib.Geo.Pt.y']
+== LibE3 neg2=(('Lib.Bits.rotl7', 'BitVec.shiftLeft'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 7}
+== LibE4 neg2=(('Lib.Rng.output', 'BitVec.add'), True, 2) init_edges=0 exports=0 [] ctor_leaves=1 extern_entry_kinds={'standard': 7}
+   E-ERASED 2: ['Lib.Geo.Pt', 'Lib.Rng.State']
+   E-PROJ 4: ['Lib.Geo.Pt.x', 'Lib.Geo.Pt.y', 'Lib.Rng.State.inc', 'Lib.Rng.State.s']
+== RecursionE neg2=(('Recursion.evenS', 'Recursion.oddS'), True, 1) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 2}
+   E-AUX 1: ['Recursion.fact.match_1']
+== RecursionU neg2=(('Recursion.log2', 'Nat.shiftRight'), True, 1) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 6}
+   E-AUX 2: ['Recursion.ack.match_1', 'Recursion.fact.match_1']
+== SameShortB neg2=(('SameShort.both', 'SameShort.A.step'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 2}
+== SharedU1 neg2=(('Shared.user1', 'Shared.shared'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 2}
+   E-INLINED 1: ['Shared.K']
+== SharedU2 neg2=(('Shared.user2', 'Shared.shared'), True, 2) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 2}
+   E-INLINED 1: ['Shared.K']
+== SharedStructA neg2=(('SharedStruct.useA', 'SharedStruct.Pt.add'), True, 1) init_edges=0 exports=0 [] ctor_leaves=1 extern_entry_kinds={'standard': 1}
+   E-ERASED 1: ['SharedStruct.Pt']
+   E-PROJ 2: ['SharedStruct.Pt.x', 'SharedStruct.Pt.y']
+== UnusedR neg2=(('Unused.used', 'Nat.add'), True, 1) init_edges=0 exports=0 [] ctor_leaves=0 extern_entry_kinds={'standard': 3}
+   E-INLINED 1: ['Unused.safeDiv']
