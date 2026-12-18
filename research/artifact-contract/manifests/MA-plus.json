@@ -1,0 +1,29 @@
+{
+ "note": "provisional, invented for P2 classification; not evidence",
+ "claims": [
+  {
+   "claim": "pre_zero",
+   "target": "shared",
+   "layer": "model",
+   "status": "proven",
+   "evidence": "Pipe.pre_zero (provisional)",
+   "scope": "pre 0 = 0"
+  },
+  {
+   "claim": "cpu_matches_reference",
+   "target": "rust",
+   "layer": "execution",
+   "status": "tested",
+   "evidence": "provisional",
+   "scope": "Pipe.normalize on 307 sampled cases and one 70000-element input, rustc host"
+  },
+  {
+   "claim": "validate_rejects_f",
+   "target": "shared",
+   "layer": "model",
+   "status": "proven",
+   "evidence": "provisional",
+   "scope": "validate x = Err x when the top nibble of x is 0xF"
+  }
+ ]
+}

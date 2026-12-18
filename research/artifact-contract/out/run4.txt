@@ -1,0 +1,35 @@
+schema: 33 record files valid; a record with a copied `claims` key is rejected
+exact 27/27  baseline 7/27  deterministic True
+P01  exp LP    got LP    ok   base P    ['also internal: files: shop_billing/lib.rs']
+P02  exp LP    got LP    ok   base P    ['also internal: files: shop_billing/lib.rs, shop_common/lib.rs, shop_report/lib.rs']
+P03  exp L     got L     ok   base I    ['also internal: files: shop_report/lib.rs']
+P04  exp L     got L     ok   base I    ['also internal: files: shop_billing/lib.rs']
+P05  exp L     got L     ok   base -    
+P06  exp LP    got LP    ok   base P    ['also internal: files: shop/lib.rs, shop_min/lib.rs; accessible-not-supported: shop::<pub mod billing>, shop::<pub mod common>, shop::<pub mod report>, shop_min::<pub mod billing>, shop_min::<pub mod common>, shop_min::<pub mod report>; layout assignment: Shop.Billing.discount, Shop.Billing.legacyFee, Shop.Billing.normalize, Shop.Billing.roundDown, Shop.Billing.total, Shop.Common.Price, Shop.Common.applyRate, Shop.Common.net, Shop.Common.rateSpec, Shop.Report.combine, Shop.Report.normalize, Shop.Report.score']
+P07  exp GPS   got GPS   ok   base P    ['also internal: files: pipe/Cargo.toml, pipe/gpu.rs, pipe/kernel.wgsl, pipe/lib.rs; accessible-not-supported: pipe::<pub mod gpu;>, pipe::<pub use gpu::{Gpu, GpuError};>, pipe::gpu::Gpu.adapter_info, pipe::gpu::Gpu.dispatches, pipe::gpu::Gpu.readbacks, pipe::gpu::Gpu.uploads, pipe::gpu::Gpu::max_len, pipe::gpu::Gpu::run_segment, pipe::gpu::Ran; internal layouts; layout assignment: Pipe.kernel, Pipe.rot13']
+P08  exp P     got P     ok   base I    ['also internal: files: pipe/Cargo.toml, pipe/lib.rs, pipe_core/Cargo.toml, pipe_core/lib.rs; layout assignment: Pipe.fold16, Pipe.kernel, Pipe.normalize, Pipe.post, Pipe.pre, Pipe.rot13, Pipe.validate']
+P09  exp PS    got PS    ok   base P    ['also internal: files: pipe/lib.rs; accessible-not-supported: pipe::gpu::Ran; layout assignment: Pipe.kernel, Pipe.rot13']
+P10  exp P     got P     ok   base P    ['also internal: files: pipe/gpu.rs']
+P11  exp P     got P     ok   base P    ['also internal: files: pipe/Cargo.toml, pipe/gpu.rs']
+P12  exp S     got S     ok   base I    ['also internal: files: pipe/kernel.wgsl, pipe/lib.rs; layout assignment: Pipe.pre']
+P13  exp S     got S     ok   base I    ['also internal: files: pipe/kernel.wgsl, pipe/lib.rs; layout assignment: Pipe.kernel, Pipe.post, Pipe.rot13']
+P14  exp GS    got GS    ok   base I    ['also internal: files: pipe/kernel.wgsl, pipe/lib.rs; layout assignment: Pipe.pre']
+P15  exp I     got I     ok   base P    
+P16  exp I     got I     ok   base I    
+P17  exp I     got I     ok   base P    
+P18  exp G     got G     ok   base -    
+P19  exp G     got G     ok   base -    
+P20  exp G     got G     ok   base -    
+N1   exp P     got P     ok   base I    ['also internal: files: pipe/gpu.rs']
+N2   exp G     got G     ok   base -    ['unmet requirement normalize_matches_reference=tested (have none)']
+N3   exp I     got I     ok   base P    
+N4   exp -     got -     ok   base -    
+N5   exp -     got -     ok   base -    
+N6   exp -     got -     ok   base -    
+N7   exp I     got I     ok   base I    ['aid lint: supported item hidden by doc(hidden): shop_billing::total']
+Q1   exp I     got I     ok   base I    
+L {'tp': 6, 'fp': 0, 'fn': 0, 'precision': 1.0, 'recall': 1.0, 'baseline': {'tp': 0, 'fp': 0, 'fn': 6, 'precision': None, 'recall': 0.0}}
+P {'tp': 9, 'fp': 0, 'fn': 0, 'precision': 1.0, 'recall': 1.0, 'baseline': {'tp': 7, 'fp': 3, 'fn': 2, 'precision': 0.7, 'recall': 0.7777777777777778}}
+S {'tp': 5, 'fp': 0, 'fn': 0, 'precision': 1.0, 'recall': 1.0, 'baseline': {'tp': 0, 'fp': 0, 'fn': 5, 'precision': None, 'recall': 0.0}}
+G {'tp': 6, 'fp': 0, 'fn': 0, 'precision': 1.0, 'recall': 1.0, 'baseline': {'tp': 0, 'fp': 0, 'fn': 6, 'precision': None, 'recall': 0.0}}
+I {'tp': 5, 'fp': 0, 'fn': 0, 'precision': 1.0, 'recall': 1.0, 'baseline': {'tp': 2, 'fp': 7, 'fn': 3, 'precision': 0.2222222222222222, 'recall': 0.4}}

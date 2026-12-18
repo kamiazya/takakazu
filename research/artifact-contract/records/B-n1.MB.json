@@ -1,0 +1,335 @@
+{
+ "assignment": [
+  {
+   "crate": "pipe",
+   "decl": "Pipe.fold16",
+   "module": "-",
+   "rust": "fold16",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.post",
+   "module": "-",
+   "rust": "post",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.pre",
+   "module": "-",
+   "rust": "pre",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.validate",
+   "module": "-",
+   "rust": "validate",
+   "vis": "priv"
+  }
+ ],
+ "crate_graph": {},
+ "dependencies": {
+  "pipe": [
+   {
+    "default_features": true,
+    "features": [],
+    "name": "pollster",
+    "optional": false,
+    "req": "=1.0.3"
+   },
+   {
+    "default_features": false,
+    "features": [
+     "parking_lot",
+     "std",
+     "vulkan",
+     "wgsl"
+    ],
+    "name": "wgpu",
+    "optional": false,
+    "req": "=30.0.2"
+   }
+  ]
+ },
+ "files": [
+  {
+   "owner": "gen:build",
+   "path": "pipe/Cargo.toml",
+   "role": "build",
+   "sha256": "9d6c651ee5c199c84aa5f580e25a9b262e5f5465eb101e415a4b1a3561e6ee26"
+  },
+  {
+   "owner": "gen:runtime-text",
+   "path": "pipe/gpu.rs",
+   "role": "module",
+   "sha256": "f7587124c1c61c179dfa5c45a6086716df9ca1d6d201c62c731411edae515857"
+  },
+  {
+   "owner": "gen:model",
+   "path": "pipe/kernel.wgsl",
+   "role": "shader",
+   "sha256": "935418c3b7e1f34b80a7d02a3343e6f7e1f86501368d9bf97d80fa1676221190"
+  },
+  {
+   "owner": "gen:model",
+   "path": "pipe/lib.rs",
+   "role": "crate-root",
+   "sha256": "74080a4cff50852e60a8161644213e0026a745114d2ac2b08dbb4231d5570302"
+  }
+ ],
+ "generator_note": "internal-only: runtime text refactor",
+ "guarantee": {
+  "manifest": "../manifests/MB.json",
+  "sha256": "5f0a6bcdb90c31b4c2f5e25ba6f165f356bc3197e1a0b68ebb5948153af6f530"
+ },
+ "inputs": {
+  "export_sha256": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "generator_inputs_sha256": {
+   "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+   "layout": "04b3afc6969c753932fe11b9e6529e49286edbee2f276e64a5d1ba5737be70e4",
+   "plan": "cabd174a2e7aa71de62e2066a3a1336a0228a5301dc8a0aab1aad426278312ab"
+  }
+ },
+ "layouts": [
+  {
+   "boundary": "internal",
+   "device": {
+    "address_space": "storage",
+    "align": 4,
+    "endianness": "little (WGSL)",
+    "size": "runtime",
+    "stride": 4,
+    "type": "array<u32>"
+   },
+   "host": {
+    "align": 4,
+    "endianness": "target",
+    "size": "runtime",
+    "stride": 4,
+    "type": "&[u32] / Vec<u32> (bytes via to_le_bytes)"
+   },
+   "name": "pipe/kernel.wgsl@binding(0) src",
+   "size_match": true
+  },
+  {
+   "boundary": "internal",
+   "device": {
+    "address_space": "storage",
+    "align": 4,
+    "endianness": "little (WGSL)",
+    "size": "runtime",
+    "stride": 4,
+    "type": "array<u32>"
+   },
+   "host": {
+    "align": 4,
+    "endianness": "target",
+    "size": "runtime",
+    "stride": 4,
+    "type": "&[u32] / Vec<u32> (bytes via to_le_bytes)"
+   },
+   "name": "pipe/kernel.wgsl@binding(1) dst",
+   "size_match": true
+  },
+  {
+   "boundary": "internal",
+   "device": {
+    "address_space": "uniform",
+    "align": 16,
+    "endianness": "little (WGSL)",
+    "size": 16,
+    "type": "vec4<u32>"
+   },
+   "host": {
+    "align": 4,
+    "endianness": "target",
+    "size": 16,
+    "type": "[u32; 4]"
+   },
+   "name": "pipe/kernel.wgsl@binding(2) params",
+   "size_match": true
+  }
+ ],
+ "logical": {
+  "api_types": {},
+  "per_root": {
+   "Pipe.normalize": {
+    "closure_value_fp": "9e3fd957eaf7de4e70cfc8768c5dda303b0d4a0e0fa66964b95b84e862c1a522",
+    "model_error_layers": 1,
+    "type_fp": "012579bee934002a89db0ca40176bf9322a53a8a030a201f7c85e337bd4b77a7"
+   }
+  },
+  "requires": {},
+  "roots": [
+   "Pipe.normalize"
+  ]
+ },
+ "physical": {
+  "accessible_not_supported": [
+   {
+    "doc_hidden": false,
+    "kind": "mod",
+    "path": "pipe::<pub mod gpu;>",
+    "sig": "pub mod gpu;"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "use",
+    "path": "pipe::<pub use gpu::{Gpu, GpuError};>",
+    "sig": "pub use gpu::{Gpu, GpuError};"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "field",
+    "path": "pipe::gpu::Gpu.adapter_info",
+    "sig": "pub adapter_info: String"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "field",
+    "path": "pipe::gpu::Gpu.dispatches",
+    "sig": "pub dispatches: AtomicUsize"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "field",
+    "path": "pipe::gpu::Gpu.readbacks",
+    "sig": "pub readbacks: AtomicUsize"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "field",
+    "path": "pipe::gpu::Gpu.uploads",
+    "sig": "pub uploads: AtomicUsize"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "fn",
+    "path": "pipe::gpu::Gpu::max_len",
+    "sig": "fn max_len(&self) -> usize"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "fn",
+    "path": "pipe::gpu::Gpu::run_segment",
+    "sig": "fn run_segment(&self, &[u32], &[(&str, [u32; 4])]) -> Result<Vec<u32>, pipe::gpu::GpuError>"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "enum",
+    "path": "pipe::gpu::Ran",
+    "sig": "Gpu CpuNoDevice CpuAfterGpuError(GpuError)"
+   }
+  ],
+  "api": [
+   {
+    "doc_hidden": false,
+    "kind": "struct",
+    "opaque": true,
+    "path": "pipe::gpu::Gpu"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 1,
+     "total": 1
+    },
+    "kind": "fn",
+    "lean": null,
+    "path": "pipe::gpu::Gpu::new",
+    "sig": "fn new() -> Result<pipe::gpu::Gpu, pipe::gpu::GpuError>"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "enum",
+    "path": "pipe::gpu::GpuError",
+    "variants": [
+     "NoAdapter(String)",
+     "RequestDevice(String)",
+     "TooLarge { len: usize, max: usize }",
+     "UnknownStage(String)",
+     "Device(String)",
+     "DeviceLost",
+     "Timeout",
+     "Map(String)"
+    ]
+   },
+   {
+    "async": false,
+    "device_param": [
+     "&pipe::gpu::Gpu"
+    ],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 1,
+     "realization": 1,
+     "total": 2
+    },
+    "kind": "fn",
+    "lean": "Pipe.normalize",
+    "path": "pipe::normalize",
+    "sig": "fn normalize(&pipe::gpu::Gpu, &[u32], u32) -> Result<Result<Vec<u32>, u32>, pipe::gpu::GpuError>"
+   }
+  ],
+  "required_resources": [
+   {
+    "backend_features": [
+     "vulkan"
+    ],
+    "handle": "pipe::gpu::Gpu",
+    "instance_backends": [
+     "VULKAN"
+    ],
+    "kind": "gpu-device"
+   }
+  ]
+ },
+ "realizations": {
+  "fallback": "none",
+  "segments": [
+   [
+    "Pipe.normalize",
+    [
+     "Pipe.kernel"
+    ]
+   ]
+  ],
+  "sites": {
+   "Pipe.fold16": [
+    "cpu",
+    "gpu"
+   ],
+   "Pipe.kernel": [
+    "gpu"
+   ],
+   "Pipe.normalize": [
+    "cpu"
+   ],
+   "Pipe.post": [
+    "cpu"
+   ],
+   "Pipe.pre": [
+    "cpu"
+   ],
+   "Pipe.rot13": [
+    "gpu"
+   ],
+   "Pipe.validate": [
+    "cpu"
+   ]
+  }
+ },
+ "schema": "p2-artefact-record/0"
+}

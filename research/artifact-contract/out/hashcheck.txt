@@ -1,0 +1,2 @@
+manifest hash mismatch: records/../manifests/MA.json
+exit=1

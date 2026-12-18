@@ -1,0 +1,83 @@
+{
+ "api": [
+  "Pipe.normalize"
+ ],
+ "crate_deps": {
+  "pipe": []
+ },
+ "external_deps": {
+  "pipe": [
+   "wgpu = { version = \"=30.0.2\", default-features = false, features = [\"std\", \"parking_lot\", \"vulkan\", \"wgsl\"] }",
+   "pollster = \"=1.0.3\""
+  ]
+ },
+ "fallback": "none",
+ "files": [
+  "pipe/Cargo.toml",
+  "pipe/gpu.rs",
+  "pipe/kernel.wgsl",
+  "pipe/lib.rs"
+ ],
+ "generator_note": "internal-only: runtime text refactor",
+ "gpu_stages": [
+  "Pipe.kernel"
+ ],
+ "inputs_sha256": {
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "04b3afc6969c753932fe11b9e6529e49286edbee2f276e64a5d1ba5737be70e4",
+  "plan": "cabd174a2e7aa71de62e2066a3a1336a0228a5301dc8a0aab1aad426278312ab"
+ },
+ "placements": [
+  {
+   "crate": "pipe",
+   "decl": "Pipe.fold16",
+   "module": "-",
+   "rust": "fold16",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.post",
+   "module": "-",
+   "rust": "post",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.pre",
+   "module": "-",
+   "rust": "pre",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.validate",
+   "module": "-",
+   "rust": "validate",
+   "vis": "priv"
+  }
+ ],
+ "plan": "gpu-kernel",
+ "roots": [
+  "Pipe.normalize"
+ ],
+ "rust_decls": [
+  "Pipe.fold16",
+  "Pipe.normalize",
+  "Pipe.post",
+  "Pipe.pre",
+  "Pipe.validate"
+ ],
+ "wgsl_decls": [
+  "Pipe.fold16",
+  "Pipe.kernel",
+  "Pipe.rot13"
+ ]
+}

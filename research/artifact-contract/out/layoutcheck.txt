@@ -1,0 +1,7 @@
+mixed {u8,u32,u8}: record predicts size 12 (repr(C) order)
+base: rustc exit 0 (as expected)
+type: rustc exit 0 (as expected)
+uniform: rustc exit 0 (as expected)
+neg-base: rustc exit 1 (as expected)
+mixed: rustc exit 1 (as expected)
+mixed8: rustc exit 0 (as expected)

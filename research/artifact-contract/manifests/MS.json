@@ -1,0 +1,21 @@
+{
+ "note": "provisional, invented for P2 classification; not evidence",
+ "claims": [
+  {
+   "claim": "apply_rate_zero",
+   "target": "shared",
+   "layer": "model",
+   "status": "proven",
+   "evidence": "Shop.Common.applyRate_zero (provisional)",
+   "scope": "applyRate 0 r = 0"
+  },
+  {
+   "claim": "shop_vectors",
+   "target": "rust",
+   "layer": "execution",
+   "status": "tested",
+   "evidence": "provisional",
+   "scope": "5 vector tests of total, discount, score, combine, chain"
+  }
+ ]
+}

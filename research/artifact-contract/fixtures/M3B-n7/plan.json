@@ -1,0 +1,131 @@
+{
+ "api": [
+  "Shop.Billing.discount",
+  "Shop.Billing.total",
+  "Shop.Common.Price",
+  "Shop.Report.combine",
+  "Shop.Report.score"
+ ],
+ "build": {
+  "crates": {
+   "shop_billing": {
+    "deps": [
+     "shop_common"
+    ],
+    "file": "shop_billing/lib.rs",
+    "kind": "generated",
+    "root": "shop_billing/lib.rs"
+   },
+   "shop_common": {
+    "deps": [],
+    "file": "shop_common/lib.rs",
+    "kind": "generated",
+    "root": "shop_common/lib.rs"
+   },
+   "shop_report": {
+    "deps": [
+     "shop_common"
+    ],
+    "file": "shop_report/lib.rs",
+    "kind": "generated",
+    "root": "shop_report/lib.rs"
+   }
+  },
+  "order": [
+   "shop_common",
+   "shop_billing",
+   "shop_report"
+  ]
+ },
+ "dups": {},
+ "files": [
+  "shop_billing/lib.rs",
+  "shop_common/lib.rs",
+  "shop_report/lib.rs"
+ ],
+ "instances": 10,
+ "items": 10,
+ "layout": "B",
+ "placements": [
+  {
+   "crate": "shop_billing",
+   "decl": "Shop.Billing.discount",
+   "module": "-",
+   "rust": "discount",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop_billing",
+   "decl": "Shop.Billing.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "priv"
+  },
+  {
+   "crate": "shop_billing",
+   "decl": "Shop.Billing.roundDown",
+   "module": "-",
+   "rust": "round_down",
+   "vis": "priv"
+  },
+  {
+   "crate": "shop_billing",
+   "decl": "Shop.Billing.total",
+   "module": "-",
+   "rust": "total",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop_common",
+   "decl": "Shop.Common.Price",
+   "module": "-",
+   "rust": "Price",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop_common",
+   "decl": "Shop.Common.applyRate",
+   "module": "-",
+   "rust": "apply_rate",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop_common",
+   "decl": "Shop.Common.net",
+   "module": "-",
+   "rust": "net",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop_report",
+   "decl": "Shop.Report.combine",
+   "module": "-",
+   "rust": "combine",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop_report",
+   "decl": "Shop.Report.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "priv"
+  },
+  {
+   "crate": "shop_report",
+   "decl": "Shop.Report.score",
+   "module": "-",
+   "rust": "score",
+   "vis": "pub"
+  }
+ ],
+ "pubnotapi": [
+  "Shop.Common.applyRate",
+  "Shop.Common.net"
+ ],
+ "roots": [
+  "Shop.Billing.discount",
+  "Shop.Billing.total",
+  "Shop.Report.combine",
+  "Shop.Report.score"
+ ]
+}
