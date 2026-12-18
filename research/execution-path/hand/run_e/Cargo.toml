@@ -1,0 +1,16 @@
+# Hand-written P3 harness (research-only): runs E1 case-E crates with path records. With the test double this is a
+# harness for the record logic only, not GPU evidence.
+[package]
+name = "run_e"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pipe = { path = "../pipe" }
+pipe_cpu = { path = "../pipe_cpu" }
+pipe_gpu = { path = "../pipe_gpu", features = ["wgpu"] }
+
+[features]
+# post-review addition: made a default feature only by `tools/assemble.sh double`; written into the record header
+p3_double = []

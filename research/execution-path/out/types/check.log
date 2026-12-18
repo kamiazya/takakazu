@@ -1,0 +1,53 @@
+free 349 MB
+check build/E-kernel-device --workspace: exit 0, warnings 0
+check build/E-kernel-device --workspace --features app/gpu: exit 0, warnings 0
+check build/E-kernel-device --workspace --features app/blocking: exit 0, warnings 0
+tree -e normal -p cpu_only (default): 
+tree -e normal -p app (default): 
+tree -e normal -p app --features gpu: naga v30.0.2 naga-types v30.0.2 wgpu v30.0.2 wgpu-core v30.0.2 wgpu-core-deps-windows-linux-android v30.0.2 wgpu-hal v30.0.2 wgpu-naga-bridge v30.0.2 wgpu-types v30.0.2 
+tree -e normal -p app --features blocking: naga v30.0.2 naga-types v30.0.2 pollster v1.0.3 wgpu v30.0.2 wgpu-core v30.0.2 wgpu-core-deps-windows-linux-android v30.0.2 wgpu-hal v30.0.2 wgpu-naga-bridge v30.0.2 wgpu-types v30.0.2 
+tree -e normal -p cpu_only (all): cpu_only v0.0.0 pipe v0.0.0 pipe_cpu v0.0.0 
+free 349 MB
+check build/E-prekernel-device --workspace: exit 0, warnings 0
+check build/E-prekernel-device --workspace --features app/gpu: exit 0, warnings 0
+check build/E-prekernel-device --workspace --features app/blocking: exit 0, warnings 0
+tree -e normal -p cpu_only (default): 
+tree -e normal -p app (default): 
+tree -e normal -p app --features gpu: naga v30.0.2 naga-types v30.0.2 wgpu v30.0.2 wgpu-core v30.0.2 wgpu-core-deps-windows-linux-android v30.0.2 wgpu-hal v30.0.2 wgpu-naga-bridge v30.0.2 wgpu-types v30.0.2 
+tree -e normal -p app --features blocking: naga v30.0.2 naga-types v30.0.2 pollster v1.0.3 wgpu v30.0.2 wgpu-core v30.0.2 wgpu-core-deps-windows-linux-android v30.0.2 wgpu-hal v30.0.2 wgpu-naga-bridge v30.0.2 wgpu-types v30.0.2 
+tree -e normal -p cpu_only (all): cpu_only v0.0.0 pipe v0.0.0 pipe_cpu v0.0.0 
+free 348 MB
+check build/X1-Bfb-device --workspace: exit 0, warnings 0
+free 348 MB
+check build/E-kernel-device-N1a -p run_e: exit 0, warnings 0
+free 347 MB
+check build/E-kernel-device-N1b -p run_e: exit 0, warnings 2
+warning: unused import: `HostReason`
+  --> pipe_gpu/lib.rs:26:31
+   |
+26 |     use ::pipe::path::{Event, HostReason, Outcome};
+--
+    Checking run_e v0.0.0 (build/E-kernel-device-N1b/run_e)
+    Finished `dev` profile [unoptimized] target(s) in 0.44s
+free 347 MB
+check build/E-kernel-device-N2a -p run_e: exit 0, warnings 3
+warning: unreachable statement
+   --> pipe_gpu/gpu.rs:187:9
+    |
+186 |         return Ok(input.to_vec());
+--
+warning: unused variable: `scope`
+   --> pipe_gpu/gpu.rs:141:13
+    |
+free 346 MB
+check build/E-kernel-device-N2b -p run_e: exit 0, warnings 0
+free 346 MB
+check build/E-kernel-device-N4b -p run_e: exit 0, warnings 0
+free 345 MB
+check build/X1-Bfb-device-N3 -p run_x1: exit 0, warnings 0
+free 345 MB
+test cpu_only app (E-kernel): exit 0; test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s 
+naga E-kernel kernel.wgsl: exit 0
+naga E-prekernel kernel.wgsl: exit 0
+naga X1-Bfb kernel.wgsl: exit 0
+free 345 MB

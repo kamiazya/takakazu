@@ -1,0 +1,3 @@
+{"name": "single", "export": "E",
+ "crates": {"pipe": {"kind": "generated", "file": "pipe/lib.rs"}},
+ "place": [["Pipe", "pipe", []]]}

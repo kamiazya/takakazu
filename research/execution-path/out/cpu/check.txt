@@ -1,0 +1,140 @@
+== out/cpu/E-kernel-cpu.jsonl: fixture E-kernel mode cpu control none runtime cpu p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:caller_chose': 308}
+   claims unsupported: none
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-N1a.jsonl: fixture E-kernel mode gpu control N1a runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: False
+   violations: {'dispatch-len': 9} (invalid records 9)
+   classes: {'device_read_back_used': 237, 'host_early:validation': 62, 'invalid': 9}
+   claims unsupported: {'gpu -> host_early:validation': 62, 'gpu -> invalid': 9}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-N1b.jsonl: fixture E-kernel mode gpu control N1b runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: False
+   violations: {'dispatch-unresolved': 62, 'model-error': 62} (invalid records 62)
+   classes: {'device_read_back_used': 237, 'host_early:empty_input': 9, 'invalid': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> invalid': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-N2a.jsonl: fixture E-kernel mode gpu control N2a runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: False
+   violations: {'dispatch-unresolved': 237, 'used-without-readback': 237} (invalid records 237)
+   classes: {'host_early:empty_input': 9, 'host_early:validation': 62, 'invalid': 237}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62, 'gpu -> invalid': 237}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-N2b.jsonl: fixture E-kernel mode gpu control N2b runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: False
+   violations: {'used-digest-mismatch': 236} (invalid records 236)
+   classes: {'device_read_back_used': 1, 'host_early:empty_input': 9, 'host_early:validation': 62, 'invalid': 236}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62, 'gpu -> invalid': 236}
+   rust class disagrees on valid records: 0
+   device_read_back_used 1; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-N4a.jsonl: fixture E-kernel mode gpu control N4a runtime double p3_double True stages ['stage_kernel']
+   records 307 / expected 308; valid run: False
+   violations: {'missing': 1} (invalid records 0)
+   classes: {'device_read_back_used': 236, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 236; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-N4b.jsonl: fixture E-kernel mode gpu control N4b runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: False
+   violations: {'frame': 62} (invalid records 62)
+   classes: {'device_read_back_used': 237, 'host_early:empty_input': 9, 'invalid': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> invalid': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-fail_after_dispatch.jsonl: fixture E-kernel mode gpu control none runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'dispatched_not_read': 237, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> dispatched_not_read': 237, 'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu-lost.jsonl: fixture E-kernel mode gpu control none runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'host_early:other:device_lost': 246, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:other:device_lost': 246, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-kernel-gpu.jsonl: fixture E-kernel mode gpu control none runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'device_read_back_used': 237, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-prekernel-cpu.jsonl: fixture E-prekernel mode cpu control none runtime cpu p3_double True stages ['stage_kernel', 'stage_pre']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:caller_chose': 308}
+   claims unsupported: none
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-prekernel-gpu-lost.jsonl: fixture E-prekernel mode gpu control none runtime double p3_double True stages ['stage_kernel', 'stage_pre']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'host_early:other:device_lost': 246, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:other:device_lost': 246, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/E-prekernel-gpu.jsonl: fixture E-prekernel mode gpu control none runtime double p3_double True stages ['stage_kernel', 'stage_pre']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'device_read_back_used': 237, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-device-N3.jsonl: fixture X1-Bfb mode device control N3 runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'device_read_back_used': 237, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-device-fail_after_dispatch.jsonl: fixture X1-Bfb mode device control none runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:after_gpu_error': 237, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-device-lost-N3.jsonl: fixture X1-Bfb mode device control N3 runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:after_gpu_error': 246, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> declared_cpu:after_gpu_error': 246, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-device-lost.jsonl: fixture X1-Bfb mode device control none runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:after_gpu_error': 246, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-device.jsonl: fixture X1-Bfb mode device control none runtime double p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'device_read_back_used': 237, 'host_early:empty_input': 9, 'host_early:validation': 62}
+   claims unsupported: {'gpu -> host_early:empty_input': 9, 'gpu -> host_early:validation': 62}
+   rust class disagrees on valid records: 0
+   device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-none-N3.jsonl: fixture X1-Bfb mode none control N3 runtime none p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:no_device': 308}
+   claims unsupported: {'gpu -> declared_cpu:no_device': 308}
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+== out/cpu/X1-Bfb-none.jsonl: fixture X1-Bfb mode none control none runtime none p3_double True stages ['stage_kernel']
+   records 308 / expected 308; valid run: True
+   violations: none (invalid records 0)
+   classes: {'declared_cpu:no_device': 308}
+   claims unsupported: none
+   rust class disagrees on valid records: 0
+   device_read_back_used 0; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]

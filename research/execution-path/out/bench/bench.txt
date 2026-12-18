@@ -1,0 +1,13 @@
+== all 308 calls: ns/call, median of 7 trials [min, max]
+e1 pipe_cpu::normalize (baseline)	1293.9	[1149.0, 1450.0]
+p3 pipe_cpu::normalize (untraced)	1230.1	[1147.7, 1473.8]
+p3 pipe_cpu::normalize_traced (Record)	2564.3	[2464.4, 2715.1]
+p3 pipe_gpu::normalize (untraced, TEST DOUBLE)	1338.9	[1278.6, 1470.0]
+p3 pipe_gpu::normalize_traced (Record, TEST DOUBLE)	5280.3	[5095.4, 5886.8]
+== 307 small calls: ns/call, median of 7 trials [min, max]
+e1 pipe_cpu::normalize (baseline)	147.9	[146.0, 156.8]
+p3 pipe_cpu::normalize (untraced)	146.6	[145.3, 153.6]
+p3 pipe_cpu::normalize_traced (Record)	279.9	[278.2, 286.4]
+p3 pipe_gpu::normalize (untraced, TEST DOUBLE)	181.8	[165.5, 186.2]
+p3 pipe_gpu::normalize_traced (Record, TEST DOUBLE)	510.4	[491.8, 538.2]
+ 02:12:30 up 32 min,  0 user,  load average: 0.86, 0.51, 0.34

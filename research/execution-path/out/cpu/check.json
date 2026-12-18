@@ -1,0 +1,720 @@
+[
+ {
+  "claims_unsupported": {},
+  "classes": {
+   "declared_cpu:caller_chose": 308
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/E-kernel-cpu.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "none (CPU site named)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "cpu",
+   "p3_double": true,
+   "runtime": "cpu",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:validation": 62,
+   "gpu -> invalid": 9
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:validation": 62,
+   "invalid": 9
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/E-kernel-gpu-N1a.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N1a",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 9,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": false,
+  "violations": {
+   "dispatch-len": 9
+  }
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> invalid": 62
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:empty_input": 9,
+   "invalid": 62
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/E-kernel-gpu-N1b.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N1b",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 62,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": false,
+  "violations": {
+   "dispatch-unresolved": 62,
+   "model-error": 62
+  }
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62,
+   "gpu -> invalid": 237
+  },
+  "classes": {
+   "host_early:empty_input": 9,
+   "host_early:validation": 62,
+   "invalid": 237
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/E-kernel-gpu-N2a.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N2a",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 237,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": false,
+  "violations": {
+   "dispatch-unresolved": 237,
+   "used-without-readback": 237
+  }
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62,
+   "gpu -> invalid": 236
+  },
+  "classes": {
+   "device_read_back_used": 1,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62,
+   "invalid": 236
+  },
+  "device_read_back_used": 1,
+  "file": "out/cpu/E-kernel-gpu-N2b.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N2b",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 236,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": false,
+  "violations": {
+   "used-digest-mismatch": 236
+  }
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "device_read_back_used": 236,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 236,
+  "file": "out/cpu/E-kernel-gpu-N4a.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N4a",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": false,
+  "violations": {
+   "missing": 1
+  }
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> invalid": 62
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:empty_input": 9,
+   "invalid": 62
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/E-kernel-gpu-N4b.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N4b",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 62,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": false,
+  "violations": {
+   "frame": 62
+  }
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> dispatched_not_read": 237,
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "dispatched_not_read": 237,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/E-kernel-gpu-fail_after_dispatch.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: true)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:other:device_lost": 246,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "host_early:other:device_lost": 246,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/E-kernel-gpu-lost.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/E-kernel-gpu.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-kernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {},
+  "classes": {
+   "declared_cpu:caller_chose": 308
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/E-prekernel-cpu.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "none (CPU site named)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-prekernel",
+   "header": true,
+   "mode": "cpu",
+   "p3_double": true,
+   "runtime": "cpu",
+   "stages": [
+    "stage_kernel",
+    "stage_pre"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:other:device_lost": 246,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "host_early:other:device_lost": 246,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/E-prekernel-gpu-lost.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-prekernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel",
+    "stage_pre"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/E-prekernel-gpu.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "E-prekernel",
+   "header": true,
+   "mode": "gpu",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel",
+    "stage_pre"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/X1-Bfb-device-N3.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N3",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "device",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "declared_cpu:after_gpu_error": 237,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/X1-Bfb-device-fail_after_dispatch.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: true)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "device",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> declared_cpu:after_gpu_error": 246,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "declared_cpu:after_gpu_error": 246,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/X1-Bfb-device-lost-N3.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)",
+   "calls": 308,
+   "control": "N3",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "device",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "declared_cpu:after_gpu_error": 246,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/X1-Bfb-device-lost.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "device",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> host_early:empty_input": 9,
+   "gpu -> host_early:validation": 62
+  },
+  "classes": {
+   "device_read_back_used": 237,
+   "host_early:empty_input": 9,
+   "host_early:validation": 62
+  },
+  "device_read_back_used": 237,
+  "file": "out/cpu/X1-Bfb-device.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "device",
+   "p3_double": true,
+   "runtime": "double",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {
+   "gpu -> declared_cpu:no_device": 308
+  },
+  "classes": {
+   "declared_cpu:no_device": 308
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/X1-Bfb-none-N3.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "none (no device given)",
+   "calls": 308,
+   "control": "N3",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "none",
+   "p3_double": true,
+   "runtime": "none",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ },
+ {
+  "claims_unsupported": {},
+  "classes": {
+   "declared_cpu:no_device": 308
+  },
+  "device_read_back_used": 0,
+  "file": "out/cpu/X1-Bfb-none.jsonl",
+  "gpu_evidence": 0,
+  "header": {
+   "adapter": "none (no device given)",
+   "calls": 308,
+   "control": "none",
+   "facts": {
+    "fallible_after_segment": false,
+    "length_preserving_before_segment": true
+   },
+   "fixture": "X1-Bfb",
+   "header": true,
+   "mode": "none",
+   "p3_double": true,
+   "runtime": "none",
+   "stages": [
+    "stage_kernel"
+   ]
+  },
+  "invalid_records": 0,
+  "rust_class_disagree": 0,
+  "scope": "harness_only (test double, or no build mark; not GPU evidence)",
+  "valid_run": true,
+  "violations": {}
+ }
+]

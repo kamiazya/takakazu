@@ -1,0 +1,1 @@
+summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)

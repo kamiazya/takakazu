@@ -1,0 +1,81 @@
+free 354 MB
+E-kernel-gpu: exit 0 summary E-kernel gpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+E-kernel-gpu-lost: exit 0 summary E-kernel gpu: calls 308, lean mismatches 0 (device errors 246 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)
+E-kernel-cpu: exit 0 summary E-kernel cpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter none (CPU site named)
+free 352 MB
+E-prekernel-gpu: exit 0 summary E-prekernel gpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+E-prekernel-gpu-lost: exit 0 summary E-prekernel gpu: calls 308, lean mismatches 0 (device errors 246 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)
+E-prekernel-cpu: exit 0 summary E-prekernel cpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter none (CPU site named)
+free 351 MB
+X1-Bfb-device: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+X1-Bfb-device-lost: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"cpu:after_gpu_error": 246, "gpu": 62}, adapter TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)
+X1-Bfb-none: exit 0 summary X1-Bfb none: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"cpu:no_device": 308}, adapter none (no device given)
+free 351 MB
+N1a: applied to pipe_gpu/gpu.rs
+E-kernel-gpu-N1a: exit 0 summary E-kernel gpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+free 350 MB
+N1b: applied to pipe_gpu/lib.rs
+warning: unused import: `HostReason`
+  --> pipe_gpu/lib.rs:26:31
+   |
+26 |     use ::pipe::path::{Event, HostReason, Outcome};
+   |                               ^^^^^^^^^^
+   |
+--
+warning: `pipe_gpu` (lib) generated 1 warning (run `cargo fix --lib -p pipe_gpu` to apply 1 suggestion)
+   Compiling run_e v0.0.0 (build/E-kernel-double-N1b/run_e)
+    Finished `dev` profile [unoptimized] target(s) in 0.44s
+E-kernel-gpu-N1b: exit 0 summary E-kernel gpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+free 350 MB
+N2a: applied to pipe_gpu/gpu.rs
+warning: unreachable statement
+  --> pipe_gpu/gpu.rs:75:9
+   |
+74 |           return Ok(input.to_vec());
+   |           ------------------------- any code following this expression is unreachable
+75 | /         if self.fail_after_dispatch {
+--
+warning: `pipe_gpu` (lib) generated 1 warning
+   Compiling run_e v0.0.0 (build/E-kernel-double-N2a/run_e)
+    Finished `dev` profile [unoptimized] target(s) in 0.44s
+E-kernel-gpu-N2a: exit 0 summary E-kernel gpu: calls 308, lean mismatches 236 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+free 349 MB
+N2b: applied to pipe_gpu/gpu.rs
+E-kernel-gpu-N2b: exit 0 summary E-kernel gpu: calls 308, lean mismatches 236 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+free 348 MB
+N4b: applied to pipe_gpu/lib.rs
+E-kernel-gpu-N4b: exit 0 summary E-kernel gpu: calls 308, lean mismatches 0 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+free 348 MB
+N3: applied to pipe/lib.rs
+N3: applied to pipe/lib.rs
+X1-Bfb-none-N3: exit 0 summary X1-Bfb none: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter none (no device given)
+X1-Bfb-device-lost-N3: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)
+X1-Bfb-device-N3: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+free 347 MB
+E-kernel-gpu-fail_after_dispatch: exit 0 summary E-kernel gpu: calls 308, lean mismatches 0 (device errors 237 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: true)
+free 347 MB
+X1-Bfb-device-fail_after_dispatch: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"cpu:after_gpu_error": 237, "gpu": 71}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: true)
+N4a: dropped the record of call 17
+checker exit 1 (1 expected: the controls)
+E-kernel-gpu: HOLDS
+E-kernel-gpu-lost: HOLDS
+E-kernel-cpu: HOLDS
+E-prekernel-gpu: HOLDS
+E-prekernel-gpu-lost: HOLDS
+E-prekernel-cpu: HOLDS
+X1-Bfb-device: HOLDS
+X1-Bfb-device-lost: HOLDS
+X1-Bfb-none: HOLDS
+E-kernel-gpu-N1a: HOLDS
+E-kernel-gpu-N1b: HOLDS (also fired: {'dispatch-unresolved': 62})
+E-kernel-gpu-N2a: HOLDS (also fired: {'dispatch-unresolved': 237})
+E-kernel-gpu-N2b: HOLDS
+X1-Bfb-none-N3: HOLDS
+X1-Bfb-device-lost-N3: HOLDS
+E-kernel-gpu-N4a: HOLDS
+E-kernel-gpu-N4b: HOLDS
+ALL HOLD
+-- exploratory (post-review, outside PREREG):
+E-kernel-gpu-fail_after_dispatch: HOLDS
+X1-Bfb-device-fail_after_dispatch: HOLDS
+ALL HOLD

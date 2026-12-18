@@ -1,0 +1,4 @@
+{"_note": "POST-REVIEW ADDITION, EXPLORATORY, OUTSIDE PREREG. Written before these runs. Test double only: P3_DOUBLE=fail_after_dispatch reports DeviceError after Dispatched.",
+ "E-kernel-gpu-fail_after_dispatch": {"violations": {}, "classes": {"host_early:validation": 62, "host_early:empty_input": 9, "dispatched_not_read": 237}, "unsupported": 308, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "X1-Bfb-device-fail_after_dispatch": {"violations": {}, "classes": {"host_early:validation": 62, "host_early:empty_input": 9, "declared_cpu:after_gpu_error": 237}, "unsupported": 71, "gpu_evidence": 0, "stages": ["stage_kernel"]}
+}

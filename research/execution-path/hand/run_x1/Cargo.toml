@@ -1,0 +1,14 @@
+# Hand-written P3 harness (research-only): re-counts X1's run of the plan with a declared CPU realisation by path.
+# With the test double this is a harness for the record logic only, not GPU evidence.
+[package]
+name = "run_x1"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pipe = { path = "../pipe" }
+
+[features]
+# post-review addition: made a default feature only by `tools/assemble.sh double`; written into the record header
+p3_double = []

@@ -1,0 +1,20 @@
+6487b72be9ffc8ed1a36382ec88147067cbc191b953defc78361953835a5c820  e1-case-e/tools/e1gen.py
+fa466bbc3981e7682fdfa288b48f484df44470d6f32a62bacec45e5ab4def01f  e1-case-e/tools/x1gen.py
+5abcf3619d48d64b75ca72cc3b3a240d9a00414a0640b188ed26b784c8a254f3  e1-case-e/tools/m3gen.py
+288c7c8fe62518d7c53abf549044e3ee7ead614bcebfbf1cbcfd73a85f4d6929  e1-case-e/tools/gpu_runtime_async.rs
+44735ba4054441d70fcc5ed47d22b165de9efa65e1aece544bfe930ca6720b29  x1/tools/gpu_runtime.rs
+# post-review addition: E1's hand-written consumers (copied unchanged to hand/app, hand/cpu_only) and E1's generated M-prekernel (copied to orig/E-prekernel)
+6e5b54e7eed71fd3bcd033641e29db28cd4617c69f179b12145aa5c62f1de136  e1-case-e/gen/M-prekernel/e1-report.json
+f5c874bdbefe15b3ef89444ff2368ab9fae74e2b66a161871a862f89bbd46e07  e1-case-e/gen/M-prekernel/pipe/Cargo.toml
+ff4b707f174683ef1b501d8d210b200c8f0c051e7cd9ae32a4ed811758f8f84b  e1-case-e/gen/M-prekernel/pipe/lib.rs
+7fff548c1e4eb06f832081a7ed5aa8222338e7aa39825193398b1c38772c4e61  e1-case-e/gen/M-prekernel/pipe_cpu/Cargo.toml
+7df84df27abfe163fe2fbaf62cb2edce312769b5cccd1ff652970ea3c33f0c92  e1-case-e/gen/M-prekernel/pipe_cpu/lib.rs
+eb9fc1a94bdcc4a01d256907d937857e8d579c981c30053ab699b697c1cafb45  e1-case-e/gen/M-prekernel/pipe_gpu/Cargo.toml
+33066337ae4b341095155544bd5d9bb3e2d8eea59fa8974b92835113f5136e9a  e1-case-e/gen/M-prekernel/pipe_gpu/gpu.rs
+401d665f21f994403b9980cc9ed2ba87615651368a34e2ff4a038bc1072c8aa8  e1-case-e/gen/M-prekernel/pipe_gpu/kernel.wgsl
+78a340a698007da199d24ac68c68ead0419d4d05e8058b125e96e43595344c05  e1-case-e/gen/M-prekernel/pipe_gpu/lib.rs
+18ce258ec12f53b756fc89235f92214d045dcfb26eda0106619cc5ef13e65c85  e1-case-e/hand/app/Cargo.toml
+d1c2fcc03a578222d113b416a6c2c659898345fb0fb58a94c79c715a58ad0bef  e1-case-e/hand/app/src/lib.rs
+ce10178b8faee995acdb639565048893d4500275d8986147a6b2f9f6bbcbf213  e1-case-e/hand/cpu_only/Cargo.toml
+ee42f3f0420ad8bca51e6c87c1ab7245f88bad168cb2e986227247271c9d73ec  e1-case-e/hand/cpu_only/src/lib.rs
+efb0a2d040ef142f8e70e81b4621bf4a06329cd150364aa1d9784dcf0a7aa729  e1-case-e/hand/cpu_only/tests/vectors.rs

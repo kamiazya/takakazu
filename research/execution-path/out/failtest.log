@@ -1,0 +1,18 @@
+# post-review: failure test of tools/run-cpu.sh on a copy of this directory with compile_error! inserted at the top of hand/run_e/src/main.rs (the copy was deleted afterwards)
+# script exit: 1; check.json, check.txt, verdict.txt: absent; E-* record files: 0
+NOT RUN: build E-kernel  failed
+NOT RUN: build E-prekernel  failed
+X1-Bfb-device: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+X1-Bfb-device-lost: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"cpu:after_gpu_error": 246, "gpu": 62}, adapter TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)
+X1-Bfb-none: exit 0 summary X1-Bfb none: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"cpu:no_device": 308}, adapter none (no device given)
+NOT RUN: build E-kernel N1a failed
+NOT RUN: build E-kernel N1b failed
+NOT RUN: build E-kernel N2a failed
+NOT RUN: build E-kernel N2b failed
+NOT RUN: build E-kernel N4b failed
+X1-Bfb-none-N3: exit 0 summary X1-Bfb none: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter none (no device given)
+X1-Bfb-device-lost-N3: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: true; fail after dispatch: false)
+X1-Bfb-device-N3: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"gpu": 308}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)
+NOT RUN: build E-kernel  failed
+X1-Bfb-device-fail_after_dispatch: exit 0 summary X1-Bfb device: calls 308, lean mismatches 0, traced != untraced 0, Ran labels {"cpu:after_gpu_error": 237, "gpu": 71}, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: true)
+FAILED: a build failed; no check and no verdict were written
