@@ -20,7 +20,7 @@ compiler names them by their former names in `Evidentc.Target.Binary32`.
 
 Modules come in two levels. Entry modules (`Evident.Contract`, `Evident.Assurance`) are short
 imports that export a curated set of short names. Implementation modules
-(`Evident.Verification.*`, `Evident.Numerics.*`) hold the canonical definitions and proofs,
+(`Evident.Verification.*`, `Evident.Numerics.*`, `Evident.Computation.*`) hold the canonical definitions and proofs,
 named after the module.
 The rules for adding and moving modules are in the skill
 `.agents/skills/organizing-evident-modules` at the repository root.
