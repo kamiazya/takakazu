@@ -121,6 +121,20 @@ jobs:
       - name: Self-test of the tested-claims script
         run: python3 -I scripts/tested-claims.py self-test
 
+      # The list of the library modules that no unit lists (governance/unlisted-modules.txt)
+      # only shrinks, or follows a rename that git reports: the script's own controls, then, on
+      # a pull request, the list at the head against the list at the merge base. In this job,
+      # which has the whole history. That the list is exact at the checkout is a step of
+      # governance/check.sh (the governance job).
+      - name: Self-test of the unit coverage script
+        run: python3 -I scripts/unit-coverage.py self-test
+      - name: The list of unlisted library modules only shrinks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I scripts/unit-coverage.py change . "$BASE" "$HEAD"
+
   # Each job checks the experiments in matrix.members one after another (the grouping is
   # `group` in scripts/experiments-matrix.py): a job pays for its runner, checkout and
   # toolchains once, and members that share a Lake dependency build it once. Each member keeps
