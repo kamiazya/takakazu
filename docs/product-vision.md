@@ -29,10 +29,10 @@ The IR structure, the optimization methods, the proof methods and the extent of 
 | quality requirement | What a realization of a model must satisfy or should optimize: a subject, metrics, hard constraints, optimization goals with their priority, and references to the guarantees that are required. |
 | hard constraint | A condition a realization must meet. A candidate that violates it is excluded. |
 | optimization goal | A metric by which the remaining candidates are ranked, in the priority the user gives. |
-| capability | Something available for realizing a model: a target feature, an existing library, a hardware feature, or a hand-written implementation. |
+| capability | Something available for realizing a model: a target feature, an existing library, a hardware feature, or a hand-written implementation. The word is wider here than the per-operation capability record of a backend. |
 | realization | One way to compute a model: an implementation with its input domain, its guarantee and where it runs. |
-| realization relation | A theorem whose statement names the model and says that a realization computes it, on a stated domain and to a stated guarantee. |
-| plan | A typed value that names the model, the requirement and the chosen realization, and records where the computation runs. It names no target package. |
+| realization relation | A theorem whose statement names the model and says that a realization computes it, on a stated domain and to a stated guarantee, under readings of the inputs and the result that the use states and the implementer does not choose. It is a different notion from the realization of a type in [type realization](type-realization.md). |
+| plan | A typed value that names the model, the requirement and the chosen realization, and records where the computation runs. It names no target package, that is, no generated crate or shader package; the place where a computation runs is not a package. |
 | decision time | When a choice is made: at code generation, at build, at initialization or at run time. |
 
 ## Models and requirements
@@ -55,7 +55,9 @@ Selection proceeds in a fixed order:
 4. If none remains, generation is refused with the reasons.
 5. The candidate set and the reasons for the selection are recorded.
 
-With accuracy first, an exact realization is preferred. With speed first, a faster realization is preferred within the error the requirements allow.
+Candidate data that is malformed or ambiguous, such as a name used twice or a metric given two values, is refused before the first step and is not repaired.
+
+With accuracy first, an exact realization is preferred. With speed first, a faster realization is preferred within the error the requirements allow. A cost that was not measured is not treated as a measured speed.
 
 Qualities that cannot be compared, ties and missing information are never resolved silently. The conditions under which a selection is determined are stated, and outside them the result says what is missing.
 
