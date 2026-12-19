@@ -16,12 +16,14 @@ defines:
 * `Requirement`, `Profile` and `check`, the check of a set of claims against a profile; a
   claim and a requirement may name a subject (what the claim is about, for example a model or
   the code generated from it), and a requirement reads the claims with its id and its
-  subject (`Requirement.Reads`);
-* `Interval` and `Domain`, a range of inputs as a box of closed integer intervals, with the
-  tests `Domain.sub` ("inside") and `Domain.disjoint`; a claim may state the range over which
-  it holds and a requirement the range over which it asks, and of the claims that a
-  requirement reads, the range decides which support it (`Requirement.Supports`) and which
-  refuted ones apply to it (`Requirement.Refutes`);
+  subject (`Requirement.Reads`). The check is strict: a requirement states a level, and
+  `check` allows no assumption, so a claim that carries one (`Claim.carried`: a named
+  assumption, or its own id when it is `assumed`) meets no requirement under it (the section
+  "The level and the allowed assumptions" below);
+* `Domain`, a range of inputs that a claim may state and a requirement may ask for, with the
+  tests `Domain.sub`, `Domain.disjoint` and `Domain.same`, and `Requirement.SatisfiedWith`,
+  the one definition of "satisfied" of which the three readings of a requirement are instances
+  (the section "Ranges" below);
 * `ClaimInventory` and `checkComplete`, the same check against the issuer's count of the
   records for each id and subject, which detects a removed record (the section "Completeness
   against an inventory" below);
@@ -29,7 +31,186 @@ defines:
   under named assumptions, a test on a stated range), `deriveSupports`, and
   `SupportRequirement` and `checkSupports`, the check of conclusions against a profile
   (the section "Supports" below, with its own list of theorems), and `checkSupportsComplete`,
-  that check against an inventory of supports.
+  that check against an inventory of supports;
+* `Requirement.SatisfiedAllowing`, `AllowingRequirement` and `checkAllowing`, the check of
+  claims against requirements that each state which assumptions a claim may carry (the section
+  "Requirements with allowed assumptions" below, with its own list of theorems), and
+  `Requirement.refusals`, the reasons why a requirement is not met, which tell a level that is
+  not reached from an assumption that is not allowed.
+
+## The level and the allowed assumptions
+
+A requirement asks two independent things of a claim: that its status reach a level, and that
+it carry no assumption outside a list that the requirement allows. `check` allows none;
+`checkAllowing` allows exactly the names that each requirement lists. For claims and
+requirements that state no range, the two are asked of every claim that the requirement reads
+(the claims with its id and its subject, `Requirement.Reads`;
+`Requirement.satisfied_iff_satisfiedByKey`); with ranges, of the records over one range that
+covers the asked one (the section "Ranges" below). Asking for the level `assumed` allows no
+assumption: under `check`, a claim whose status is `assumed` carries its own id, so it serves no
+requirement, one for `assumed`, `unknown` or `refuted` included
+(`Requirement.not_satisfied_of_assumed`).
+
+The table below is computed (the `#guard`s on `tableRow` at the end of this file). A row is one
+claim with the id `x`, no subject and no range, read by a requirement on `x` that names no
+subject and asks for no range: its status, and whether it names the assumption `h`. The table
+is the same for a claim and a requirement about one subject (a `#guard` there). A column is the
+level required. Each cell has four marks, for the allowed lists `[]` (the plain `check`), `[h]`,
+`[x]` and `[h, x]` in this order: `+` met, `-` not met.
+
+| claim `x`            | `proven` | `tested` | `assumed` | `unknown` | `refuted` |
+| -------------------- | -------- | -------- | --------- | --------- | --------- |
+| `proven`, no name    | `++++`   | `++++`   | `++++`    | `++++`    | `++++`    |
+| `proven`, names `h`  | `-+-+`   | `-+-+`   | `-+-+`    | `-+-+`    | `-+-+`    |
+| `tested`, no name    | `----`   | `++++`   | `----`    | `++++`    | `++++`    |
+| `tested`, names `h`  | `----`   | `-+-+`   | `----`    | `-+-+`    | `-+-+`    |
+| `assumed`, no name   | `----`   | `----`   | `--++`    | `--++`    | `--++`    |
+| `assumed`, names `h` | `----`   | `----`   | `---+`    | `---+`    | `---+`    |
+| `unknown`, no name   | `----`   | `----`   | `----`    | `++++`    | `++++`    |
+| `unknown`, names `h` | `----`   | `----`   | `----`    | `-+-+`    | `-+-+`    |
+| `refuted`, no name   | `----`   | `----`   | `----`    | `----`    | `++++`    |
+| `refuted`, names `h` | `----`   | `----`   | `----`    | `----`    | `-+-+`    |
+
+The last two columns follow from the order of the levels, which has `refuted` at the bottom, and
+they can surprise. Under the plain `check`, a requirement of the level `refuted` is met by every
+claim that carries nothing, a `refuted` claim that names no assumption included: it asks for no
+evidence. A requirement of the level `unknown` is met by the `proven`, `tested` and `unknown`
+claims that name no assumption. An `assumed` claim meets neither: it carries its own id.
+
+Three readings of the table:
+
+* *level `assumed`, allowed `[x]`* is how a named assumption is accepted. The claim
+  `rust_f32_is_ieee_binary32`, taken from a language reference, has the status `assumed`; the
+  requirement that accepts it names it: level `assumed`, allowed `[rust_f32_is_ieee_binary32]`;
+* *level `proven`, allowed `[h]`* is a proof that rests on `h`: an error bound proven under the
+  assumption `rust_f32_is_ieee_binary32` meets "`proven`, allowing
+  `rust_f32_is_ieee_binary32`", and does not meet "`proven`" alone;
+* *level `assumed`, nothing allowed* accepts only what needs no assumption: a `proven` claim
+  that names none. It does not accept an `assumed` claim.
+
+The level alone, without the assumptions, is `Requirement.SatisfiedLevel`. No check uses it; it
+states what `check` adds to it (`Requirement.Satisfied.satisfiedLevel`) and when the two agree
+(`Requirement.satisfied_iff_satisfiedLevel`).
+
+Migration from a `check` that compared statuses only. These uses change verdict, from met to
+unmet: a requirement for the level `assumed`, `unknown` or `refuted` that an `assumed` claim
+met (an `assumed` claim now meets no level under `check`), and a requirement, at any level, met
+by a claim that names assumptions. Each is written with `checkAllowing`, naming what is
+accepted. The theorem `Requirement.SatisfiedAllowing.satisfied` is removed, since it is false
+for the strict `Requirement.Satisfied`; its replacement is
+`Requirement.SatisfiedAllowing.satisfiedLevel`. The constructor `Strengthened.cons` gained a
+hypothesis: the stronger claim carries no assumption that the weaker did not. `Strengthened` is
+therefore a smaller relation than before, and a monotonicity theorem stated with it, `check_mono`
+or a user's own, now assumes that as well: it no longer covers a pair in which a claim gains an
+assumption. Both `Strengthened.cons` and `StrengthenedPlain.cons` also ask that the two claims
+name the same subject.
+
+## Ranges
+
+A claim may state the range of inputs that it is about (`Claim.domain`), and a requirement the
+range that it asks for (`Requirement.domain`). A range (`Domain`) is a list of constraints
+`lo ≤ variable ≤ hi` on integer variables, all of which hold; a variable that is not listed is
+unconstrained. Stating no range is not "every input": it is a case of its own, matched exactly,
+as the subject is.
+
+Two tests compare ranges, and both are sufficient only: `Domain.sub D E`, "every input of `D`
+is in `E`" (`Domain.sub_sound`), and `Domain.disjoint D E`, "no input is in both"
+(`Domain.disjoint_sound`). When a test answers `false`, nothing is known. "The same range" is
+`Domain.same`: each is inside the other, by `Domain.sub`. It is an equivalence
+(`Domain.same_refl`, `Domain.same_symm`, `Domain.same_trans`).
+
+A requirement is satisfied (`Requirement.SatisfiedWith`, of which `Requirement.Satisfied`,
+`Requirement.SatisfiedLevel` and `Requirement.SatisfiedAllowing` are instances) when:
+
+1. the range of some claim serves it (`Requirement.Serves`). A claim *supports* the requirement
+   when it has its id and its subject and its range covers the asked one
+   (`Requirement.Supports`: both state none, or `Domain.sub` places the asked range inside the
+   stated one). Its range *serves* when that claim meets the condition of the reading (it
+   reaches the level, and carries no assumption, or none outside the allowed list), and so does
+   every claim with the id and the subject over the same range;
+2. no refutation applies (`Requirement.Refutes`): a refuted claim with the id and the subject
+   applies unless `Domain.disjoint` places its range elsewhere than the asked one. A refuted
+   claim that states no range applies to every requirement that reads it, and every refuted
+   claim that a requirement with no range reads applies to it. A requirement for the level
+   `refuted`, which every status reaches, is excepted.
+
+What follows, by theorem, for the three readings:
+
+* a record that does not meet the condition defeats the range that it is over, and no other. A
+  test over `[0, 20]` beside a proof over `[0, 10]` does not fail a requirement for `proven`
+  over `[2, 5]`: adding a claim that is not a refutation that applies and that is over the
+  range of no supporting claim keeps "satisfied"
+  (`Requirement.SatisfiedWith.cons_of_other_range`). A test over `[0, 10]` beside that proof
+  does fail it: contradictory records over one range are not ignored
+  (`Requirement.not_serves_of_not_good`, `Requirement.not_satisfiedWith_of_not_good`);
+* a refutation that applies fails the requirement whatever supports it, also when its range
+  only overlaps the asked one (`Requirement.not_satisfiedWith_of_refutes`); a claim whose range
+  is provably elsewhere than a non-empty asked range changes nothing
+  (`Requirement.satisfiedWith_cons_of_disjoint`);
+* narrowing the asked range keeps "satisfied", with no other hypothesis
+  (`Requirement.SatisfiedWith.narrow`);
+* evidence is not reused beyond its range (`Requirement.not_satisfiedWith_of_no_claim_over`,
+  `Requirement.not_satisfiedWith_of_claims_without_domain`,
+  `Requirement.not_satisfiedWith_of_only_claims_over`), and a satisfied requirement over a
+  range has a claim that meets the condition over a range that contains every asked input
+  (`Requirement.SatisfiedWith.exists_covering`);
+* with no range on any claim and none on the requirement, each reading is what it was before
+  claims could state a range, with no other hypothesis
+  (`Requirement.satisfied_iff_satisfiedByKey`, `Requirement.satisfiedLevel_iff_satisfiedByKey`,
+  `Requirement.satisfiedAllowing_iff_satisfiedByKey`, `check_met_iff_of_no_domain`,
+  `Requirement.refusals_eq_of_no_domain`).
+
+Adding a claim can turn "met" into "unmet": a refutation that applies, or a record over the
+range that serves that does not meet the condition. Removing a claim can turn "unmet" into
+"met": either of those two records. The inventory detects a removal, and counts every record
+with the id and the subject whatever its range (the section "Completeness against an
+inventory").
+
+The limits:
+
+* the tests are not complete. `Domain.sub` answers `false` for some range inside another: an
+  empty range, and a range of which a constraint follows only from two constraints of the other
+  on one variable together. `Domain.disjoint` answers `false` for some ranges with no common
+  input. Either `false` is on the refusing side: a claim does not support, or a refutation
+  applies;
+* `Domain.same` is not complete either, and its `false` is on the accepting side: two records
+  over equal ranges that it does not relate are not compared, so the weaker does not defeat the
+  stronger (`Requirement.satisfied_of_range_not_recognised`). It relates two ranges exactly
+  when every constraint of each is implied by one constraint of the other on the same variable:
+  the same constraints in another order, a constraint repeated, a constraint added that
+  another already implies. It does not relate `0 ≤ v ≤ 10` with `5 ≤ v ≤ 20` to `5 ≤ v ≤ 10`,
+  nor two empty ranges written differently. Whoever issues claims writes one range in one way;
+* there is no union of ranges: two claims that cover the asked range only together do not
+  support it;
+* a refutation is never set aside because a stronger record exists over its range or over a
+  wider one, only because its range is provably elsewhere;
+* a derivation does not select a premise by its range: `deriveFromAbout` reads every record
+  with the id and the subject of a premise, and the conclusion over a range is at most
+  `unknown` unless every premise states a range that `Domain.sub` places around it
+  (`deriveAbout_status_le_unknown`). A conclusion of `derive`, which states no range, is at
+  most `unknown` when a premise states one (`derive_status_le_unknown_of_domain`);
+* a claim over a range becomes a support that is at most `unknown`
+  (`Claim.support_status_le_unknown_of_domain`): conclusions with supports carry no range.
+
+Migration from claims and requirements without ranges. `Claim` and `Requirement` each gained a
+last field, `domain`, with the default `none`: a literal written with the anonymous
+constructor needs one more `none`. Verdicts on claims and requirements that state no range are
+unchanged. These statements changed, because each is false once claims can state a range:
+`Requirement.not_satisfied_of_carried`, `Requirement.not_satisfied_of_assumed`,
+`Requirement.not_satisfied_of_assumptions`, `Requirement.not_satisfiedAllowing_of_not_allowed`
+and `Requirement.not_satisfiedAllowing_of_assumed` ask that every supporting claim be over the
+range of the claim named; `Requirement.not_satisfied_of_refuted` and
+`Requirement.not_satisfiedAllowing_of_refuted` ask that the range of the refuted claim be not
+provably elsewhere; `Requirement.Satisfied.satisfiedFirst` asks that the supporting claims be
+over one range, and `Requirement.SatisfiedFirst` reads the first supporting claim;
+`Requirement.satisfiedLevel_iff_satisfiedById`, `Requirement.satisfied_iff_satisfiedById`,
+`Requirement.satisfiedAllowing_iff_meets_support`, `Claim.support_of_no_subject`,
+`Conclusion.ofClaim_of_no_subject` and `deriveSupports_ofClaim` ask that no range be stated;
+`Strengthened.cons` and `StrengthenedPlain.cons` ask that the two claims state the same range,
+written the same, and `StrengthenedPlain.cons` that a claim that is not refuted be not replaced
+by a refuted one; `Requirement.satisfiedAllowing_iff` unfolds to the definition with ranges;
+`Requirement.level_mem_refusals` and `Requirement.assumptions_mem_refusals` report a supporting
+claim when no range serves, and a refutation that applies; `Refusal` gained `noCover`.
 
 What is proven, by theorem:
 
@@ -41,12 +222,39 @@ What is proven, by theorem:
   premise: `combineAssumptions_superset`, `combineAssumptions_assumed`;
 * a refuted premise makes the conclusion refuted: `combineStatus_refuted`;
 * the check is sound and complete: `check_met_iff`, `check_unmet_iff`;
-* strengthening evidence never turns "met" into "unmet": `check_mono`;
+* the check allows no assumption: a claim that is `assumed`, or that names an assumption,
+  serves no requirement and defeats the range that it is over, so it fails a requirement that
+  reads it, whatever the level required, when every supporting claim is over its range, as is
+  the case when no claim states a range
+  (`Requirement.not_satisfied_of_assumed`, `Requirement.not_satisfied_of_assumptions`); it is
+  `checkAllowing` with nothing allowed (`Requirement.satisfied_iff_satisfiedAllowing_nil`,
+  `checkAllowing_nil`, `check_met_iff_checkAllowing_nil`), so what it accepts is accepted under
+  every allowed list (`Requirement.Satisfied.satisfiedAllowing`); it is at most as permissive as
+  the level alone (`Requirement.Satisfied.satisfiedLevel`), and the same when no claim that the
+  requirement reads carries an assumption (`Requirement.satisfied_iff_satisfiedLevel`);
+* strengthening evidence never turns "met" into "unmet": `check_mono`, `checkAllowing_mono`,
+  where a stronger claim has the same id, subject and range, a status at least as strong, and
+  carries no assumption that the weaker did not (`Strengthened`). The plain check needs less:
+  of a claim that carries nothing, that what replaces it carries nothing and is at least as
+  strong, and of every claim, that it is not replaced by a refuted one unless it is refuted
+  (`StrengthenedPlain`, `check_mono_plain`; implied by `Strengthened`: `Strengthened.plain`).
+  It is not enough for `checkAllowing` (an `example` at the end of this file). Each relation
+  pairs claims of the same id, subject and range position by position. For one claim replaced
+  by one of the same id and range, the conditions of `Strengthened` are necessary, the same
+  subject included (`Strengthened.of_satisfiedAllowing_imp`); for one claim replaced by one of
+  the same id, subject and range, the condition of `StrengthenedPlain` on a claim that carries
+  nothing is necessary (`StrengthenedPlain.of_satisfied_imp`). That is all that is proven of
+  their minimality. `StrengthenedPlain` is not the weakest relation on lists under which the
+  plain check is monotone: the check is monotone on pairs of lists that it does not relate
+  (`StrengthenedPlain.not_of_satisfied_imp`,
+  `StrengthenedPlain.not_of_satisfied_imp_of_id_ne`,
+  `StrengthenedPlain.not_of_satisfied_imp_of_subject_ne`); whether `Strengthened` is the
+  weakest for `checkAllowing` is not stated here;
 * a requirement reads every claim with its id and its subject, so the verdict does not depend
   on the order of the claims (`Requirement.satisfied_perm`, `check_perm`) and a refuted claim
-  that it reads fails the requirement unless its range is provably disjoint from the required
-  one (`Requirement.not_satisfied_of_refuted`); this is at
-  most as permissive as reading the first such claim
+  that it reads, whose range is not provably elsewhere, fails the requirement
+  (`Requirement.not_satisfied_of_refuted`); when the supporting claims are over one range this
+  is at most as permissive as reading the first supporting claim
   (`Requirement.Satisfied.satisfiedFirst`), and the same when ids are pairwise distinct
   (`Requirement.satisfied_iff_satisfiedFirst`);
 * the subject is matched exactly: a requirement that names a subject is not satisfied by
@@ -55,32 +263,31 @@ What is proven, by theorem:
   (`Requirement.not_satisfied_of_only_claims_about`), and a claim that a requirement does
   not read, refuted or not, does not change its verdict
   (`Requirement.satisfied_cons_of_not_reads`, `Requirement.satisfied_cons_of_subject_ne`);
-  when no claim and no requirement names a subject, the verdict is the one of the reading by
-  id alone (`Requirement.satisfied_iff_satisfiedById`);
-* the tests on ranges are sound for the meaning of a range (`Domain.sub_sound`,
-  `Domain.disjoint_sound`), and `Domain.sub` is reflexive and transitive (`Domain.sub_refl`,
-  `Domain.sub_trans`);
-* evidence is not reused beyond its range: a requirement over a range is not satisfied by
-  claims whose ranges the test does not place around it, or that state none
-  (`Requirement.not_satisfied_of_no_claim_over`,
-  `Requirement.not_satisfied_of_claims_without_domain`), a requirement that asks for no range
-  is not satisfied by claims over a range (`Requirement.not_satisfied_of_only_claims_over`),
-  and a satisfied requirement over a range has a claim that reaches its status over a range
-  containing every point of the asked one (`Requirement.Satisfied.exists_covering`);
-* a refuted claim that a requirement reads fails it unless its range is provably elsewhere
-  (`Requirement.not_satisfied_of_refuted`, `Requirement.not_satisfied_of_refuted_no_domain`,
-  `Requirement.not_satisfied_of_refuted_of_no_domain`), and one that is provably elsewhere
-  than a non-empty asked range changes nothing (`Requirement.satisfied_cons_of_disjoint`);
-* when no claim and no requirement states a range, the verdict is the one of the reading by
-  id and subject (`Requirement.satisfied_iff_satisfiedByKey`);
-* narrowing the asked range keeps "satisfied" when every claim that supports over the
-  narrower range reaches the status (`Requirement.Satisfied.narrow`), and not in general
-  (`Requirement.narrowing_can_fail`);
+  when no claim and no requirement names a subject or states a range, the level is reached
+  exactly when it is under the reading by id alone
+  (`Requirement.satisfiedLevel_iff_satisfiedById`), and the
+  verdict is that one when no claim that the requirement reads carries an assumption
+  (`Requirement.satisfied_iff_satisfiedById`);
 * the check against an inventory is sound and complete (`checkComplete_met_iff`,
   `checkSupportsComplete_eq_nil_iff`), and against an inventory that the full records match,
   removing claims or supports never turns "unmet" into "met"
   (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`,
-  `SupportRequirement.SatisfiedComplete.of_sublist`).
+  `SupportRequirement.SatisfiedComplete.of_sublist`);
+* a requirement read with its allowed assumptions is at most as permissive as its level alone
+  (`Requirement.SatisfiedAllowing.satisfiedLevel`), and a claim that it reads and that carries
+  an assumption outside the list fails it whatever its status, when every supporting claim is
+  over its range (`Requirement.not_satisfiedAllowing_of_not_allowed`);
+* a requirement has no reason of refusal exactly when it is met
+  (`Requirement.refusals_eq_nil_iff`, `Requirement.refusals_nil_eq_nil_iff`), the reasons
+  do not depend on the order of the claims, up to their own order (`Requirement.refusals_perm`),
+  and each reason is reported exactly when it applies (`Requirement.noClaim_mem_refusals`,
+  `Requirement.noCover_mem_refusals`, `Requirement.level_mem_refusals`,
+  `Requirement.assumptions_mem_refusals`): a level that is not reached is reported also when
+  the assumptions of that claim are not allowed;
+* the check against an inventory does not depend on the order of the claims
+  (`checkComplete_perm`), and the check with allowed assumptions has an inventory form
+  (`checkAllowingComplete`) under which removing claims never turns "unmet" into "met"
+  (`Requirement.SatisfiedAllowingComplete.of_sublist`, `checkAllowingComplete_of_sublist`).
 
 What is not proven, and is false without an inventory: that removing claims never turns
 "unmet" into "met" (`Requirement.satisfied_of_refutation_deleted`).
@@ -92,33 +299,39 @@ Security propositions (threats and the propositions that rule them out inside th
   (`Requirement.Satisfied`), and every requirement that is not satisfied is reported
   (`check_unmet_of_not_satisfied`). A conclusion with a premise below a required status
   is itself below it (`no_silent_weakening`), so it cannot meet that requirement.
+* *A guarantee accepted without its conditions.* Under `check` no claim that carries an
+  assumption serves a requirement, and such a claim defeats the range that it is over
+  (`Requirement.Satisfied`, `Requirement.not_serves_of_not_good`,
+  `Requirement.not_satisfied_of_assumed`, `Requirement.not_satisfied_of_assumptions`); an
+  assumption is accepted only by a requirement that names it
+  (`Requirement.not_satisfiedAllowing_of_not_allowed`).
 * *An assumption disappearing on the way to a conclusion.* `combineAssumptions_superset`
   and `combineAssumptions_assumed`.
 * *A refuted premise hidden behind a conclusion.* `combineStatus_refuted`.
-* *A refuted claim hidden behind another claim with the same id.*
+* *A refuted claim hidden behind another claim with the same id.* A refuted claim fails the
+  requirement unless its range is provably elsewhere than the asked one, whatever the other
+  claims say and wherever it stands: `Requirement.not_satisfiedWith_of_refutes`,
   `Requirement.not_satisfied_of_refuted`, `Requirement.satisfied_perm`.
+* *A weaker record hidden behind a stronger one over the same range.*
+  `Requirement.not_serves_of_not_good`, `Requirement.not_satisfiedWith_of_not_good`. The limit
+  is the test `Domain.same` (`Requirement.satisfied_of_range_not_recognised`).
+* *Evidence over one range accepted for another.*
+  `Requirement.not_satisfiedWith_of_no_claim_over`,
+  `Requirement.not_satisfiedWith_of_claims_without_domain`,
+  `Requirement.not_satisfiedWith_of_only_claims_over`.
 * *A requirement met by a claim about something else.* A proof about a model does not meet a
   requirement on the code generated from it, and a requirement that names no subject is not
   met by a claim about some subject: `Requirement.not_satisfied_of_no_claim_about`,
   `Requirement.not_satisfied_of_only_claims_about`.
-* *A requirement met by evidence over other inputs.* A proof over one range does not meet a
-  requirement over a range that the test does not place inside it, and a claim that states no
-  range is not read as a claim over every input:
-  `Requirement.not_satisfied_of_no_claim_over`,
-  `Requirement.not_satisfied_of_claims_without_domain`,
-  `Requirement.Satisfied.exists_covering`. A derivation does not carry evidence beyond its
-  range either: `derive_status_le_unknown_of_domain`, `deriveAbout_status_le_unknown`.
-* *A refutation set aside because of its range.* Only a range that `Domain.disjoint` proves
-  to have no common point with the asked one sets a refutation aside:
-  `Requirement.not_satisfied_of_refuted`.
 * *A refuted claim or support removed from the records.* Detected only against an inventory
   that the issuer issued with the records: `Requirement.SatisfiedComplete.of_sublist`,
   `SupportRequirement.SatisfiedComplete.of_sublist`.
 
 What the model does not contain: whether a claim's evidence is what its status says
 (that a theorem exists, that a test ran) is outside it, and so is the meaning of a
-claim's scope. A tested claim's range written in its scope is text and is not read; a range
-that the check reads is stated in the claim's `domain` (below). The integrity
+claim's scope. A range written in a claim's scope is text and is not read; the range that the
+checks read is `Claim.domain`, and whether the evidence covers that range is outside the model.
+The integrity
 of an inventory (that it was not changed together with the records) is outside it too. A
 conclusion is still read as the first with its id: that the ids of conclusions are unique is
 a convention that the check of supports does not verify, so with two conclusions under one id
@@ -129,7 +342,20 @@ but only the claims they are given: there is no inventory for a derivation, so r
 refuted record of two records under one key turns a refuted conclusion into a proven one
 (`deriveFromAbout_refutation_deleted`), and a premise that is not named, or not passed to
 `derive` at all, is not missed. An inventory counts records: a refuted record replaced by a
-copy of another record keeps the count.
+copy of another record keeps the count, and so does a record whose range is rewritten.
+`check`, `checkComplete` and `checkAllowing` read the
+assumptions of the claims they are given, and a `Claim` has no way to say that its assumptions
+are not known: `assumptions = []` reads as "rests on no named assumption", so a claim built
+with an assumption left out is read as resting on none, and no inventory counts assumptions.
+This is the one way left to have `check` accept a conditional guarantee: to state the claim
+without its condition. A caller that may not know the assumptions of a claim keeps that state
+outside `Claim` and refuses such a claim before this check, as evidentc's requirement checker
+does: there, forgetting what is known about a claim never turns "unmet" into "met". What
+remains there too is a caller that states "no assumption" falsely. An assumption is a name, a
+string compared exactly with the names a requirement allows; names have no canonical form. No
+check decides whether an allowed assumption holds, and none reads a conclusion that rests on a
+tested claim and on an assumed claim together as anything but `unknown`. The reasons of refusal
+(`Requirement.refusals`) are per claim: they do not say which claim each reason is about.
 
 A subject is a label with equality: the model does not interpret it, and two subjects that
 are spelled differently are different. There is no claim "about every subject": a refuted
@@ -146,50 +372,11 @@ its premises as text, `id` or `id@subject` (`Claim.key`), which is ambiguous for
 contains `@`. Conclusions with supports, supports and requirements on supports are keyed by
 id only: they carry no subject, and their inventory (`Inventory`) is by id. A claim about a
 subject therefore becomes a support that is at most `unknown` (`Claim.support`,
-`Claim.support_status_le_unknown`), so that a requirement on supports, which names no
-subject, is not met by evidence about one; a claim with no subject becomes a support with its
-own status (`Claim.support_of_no_subject`).
-
-A range (`Domain`) is a box of closed intervals of integers, and the model does not interpret
-the integers or the names of the variables: the issuer of the claims and the author of the
-requirements choose one encoding (an integer input by itself, a binary32 input by an integer
-that is monotone in its value). What the model does not contain about ranges:
-
-* no union and no difference: two claims that cover the asked range only together do not
-  support a requirement, and a refutation is set aside only as a whole;
-* `Domain.sub` and `Domain.disjoint` are sufficient tests, not complete ones (an empty range,
-  or constraints that decide only together, can get the answer `false`); a wrong `false`
-  makes a check refuse. For an empty asked range both can answer `true`; a refuted claim is
-  then a supporting claim and fails the requirement;
-* every supporting claim must reach the required status, so a weaker claim over a range that
-  covers the asked one fails a requirement that a stronger claim over a smaller covering range
-  would meet alone, and narrowing the asked range can turn "met" into "unmet"
-  (`Requirement.narrowing_can_fail`);
-* a derived claim states no range unless its author states one (`deriveAbout`,
-  `deriveFromAbout`): the ranges of the premises are not intersected. The stated range is
-  checked to be inside the range of every premise (`domainWithin`), and a premise that states
-  no range does not support a conclusion over a range
-  (`deriveAbout_status_le_unknown_of_no_domain`): a premise that holds for every input, for
-  example a claim about a lowering, is issued over the range `some ⟨[]⟩`. A conclusion
-  records the keys of its premises, not their ranges, and a premise is named by its id and
-  subject, so every record with that key is a premise, whatever its range: a derivation
-  cannot select a record by its range, and a refuted record over a range elsewhere makes the
-  conclusion refuted although a requirement over the stated range would set it aside
-  (conservative: the conclusion is never stronger);
-* supports, conclusions with supports and requirements on supports carry no range: a claim
-  over a range becomes a support that is at most `unknown`
-  (`Claim.support_status_le_unknown_of_domain`);
-* an inventory counts the records for an id and a subject, whatever their ranges: a refuted
-  record whose range is changed to one elsewhere keeps the count and stops failing the
-  requirement, as a record replaced by a copy of another does;
-* a refuted claim over an empty range is treated as any other: it is set aside where
-  `Domain.disjoint` proves its range elsewhere, and applies where the test does not;
-* the reading is not per range. A reading that compares only records whose ranges are inside
-  one another (`Domain.sub` in both directions) is the known alternative, and is not what
-  this module does: a proof over `[0, 10]` with a test over `[0, 20]` does not meet a
-  requirement for `proven` over `[2, 5]`;
-* the text of a tested claim's scope is still not read: a range is evidence for the check only
-  when it is stated in `domain`.
+`Claim.support_status_le_unknown`), so that a requirement on supports for more than `unknown`,
+which names no subject, is not met by evidence about one; a claim with no subject becomes a
+support with its own status (`Claim.support_of_no_subject`). The checks of claims
+(`check`, `checkAllowing` and their inventory forms) do not go through `Claim.support`: they
+read the status of the claim itself, for the claims with the subject of the requirement.
 
 The namespace is `Evident.Verification.Assurance`, the name of this module, so that its names
 (`Claim`, `check`) do not collide with a model's own when `Evident` is opened. The entry module
@@ -228,8 +415,10 @@ refuted premise yields a refuted conclusion without a special case. A refuted co
 here means that this derivation is refuted (one of its premises is false), not that the
 negation of the conclusion is proven.
 
-A requirement for `unknown` is therefore met by every status except `refuted`, and a
-requirement for `refuted` is met by every status. -/
+The level `unknown` is therefore reached by every status except `refuted`, and the level
+`refuted` by every status. Reaching the level is one of the two things a requirement asks: a
+claim that carries an assumption that the requirement does not allow fails it at any level
+(`Requirement.Satisfied`, `Requirement.SatisfiedAllowing`). -/
 inductive Status where
   | proven
   | tested
@@ -303,8 +492,10 @@ end Status
 A claim may state over which inputs it holds, and a requirement over which inputs it asks for
 the claim: a `Domain`, a box of closed integer intervals. The two tests on domains,
 `Domain.sub` and `Domain.disjoint`, are sufficient tests, proven sound against the meaning of a
-domain (`Domain.Holds`): a wrong answer of either is always on the side that makes a check
-refuse. There is no union and no difference of domains.
+domain (`Domain.Holds`): a `false` answer of either for domains that are inside one another, or
+disjoint, makes a claim not support a requirement, or a refutation apply to it. `Domain.same`
+is `Domain.sub` in both directions; a `false` answer of it for two equal ranges is the one that
+can make a check accept (see `Domain.same`). There is no union and no difference of domains.
 -/
 
 /-- A closed interval of integers, `lo ≤ v ≤ hi`. It is empty when `hi < lo`. -/
@@ -372,7 +563,7 @@ def Domain.Holds (d : Domain) (x : String → Int) : Prop :=
 complete one: it answers `false` for some `d` inside `e`, namely when `d` is empty (an empty
 interval, or two constraints on one variable with no common point), or when a constraint of
 `e` follows only from two constraints of `d` on one variable together. A `false` answer makes
-a check refuse, never accept. The test is reflexive and transitive (`Domain.sub_refl`,
+a claim not support a requirement. The test is reflexive and transitive (`Domain.sub_refl`,
 `Domain.sub_trans`). -/
 def Domain.sub (d e : Domain) : Bool :=
   e.constraints.all fun q => d.constraints.any fun p => p.1 == q.1 && p.2.sub q.2
@@ -425,6 +616,41 @@ theorem Domain.disjoint_of_sub {d e f : Domain} (h1 : d.sub e = true)
   obtain ⟨p, hp, hpq, hsub⟩ := h1 q hq
   exact ⟨p, hp, r, hr, hpq.trans hqr, Interval.disjoint_of_sub hsub hdis⟩
 
+/-- `d.same e`, "the same range, possibly written differently": each is inside the other, as
+`Domain.sub` decides. It is an equivalence (`Domain.same_refl`, `Domain.same_symm`,
+`Domain.same_trans`), and two domains that it relates have the same points
+(`Domain.same_sound`).
+
+It is a sufficient test and not a complete one, as `Domain.sub` is: it answers `true` exactly
+when every constraint of each domain is implied by one constraint of the other on the same
+variable. So it recognises the constraints in another order, a constraint repeated, and a
+constraint added that one constraint already present implies. It answers `false` for two
+domains with the same points when a constraint of one follows only from two constraints of the
+other together (`0 ≤ v ≤ 10` with `5 ≤ v ≤ 20`, against `5 ≤ v ≤ 10`), and when both are empty
+and written differently (the `#guard`s at the end of this file). The check of a requirement
+compares records over the same range only (`Requirement.Serves`), so a `false` answer for two
+equal ranges makes it not compare two records that it should compare: this is the one wrong
+answer of a test on ranges that can make a check accept
+(`Requirement.satisfied_of_range_not_recognised`). -/
+def Domain.same (d e : Domain) : Bool := d.sub e && e.sub d
+
+theorem Domain.same_refl (d : Domain) : d.same d = true := by
+  simp [same, Domain.sub_refl]
+
+theorem Domain.same_symm (d e : Domain) : d.same e = e.same d := by
+  simp [same, Bool.and_comm]
+
+theorem Domain.same_trans {d e f : Domain} (h1 : d.same e = true) (h2 : e.same f = true) :
+    d.same f = true := by
+  simp only [same, Bool.and_eq_true] at *
+  exact ⟨Domain.sub_trans h1.1 h2.1, Domain.sub_trans h2.2 h1.2⟩
+
+/-- Soundness of `Domain.same`: the two domains have the same points. -/
+theorem Domain.same_sound {d e : Domain} (h : d.same e = true) (x : String → Int) :
+    d.Holds x ↔ e.Holds x := by
+  simp only [same, Bool.and_eq_true] at h
+  exact ⟨Domain.sub_sound h.1 x, Domain.sub_sound h.2 x⟩
+
 /-- A claim: an id (unique within a set of claims), a status, its evidence (a theorem
 name, or the program, platform and inputs of a test), its scope (what exactly is claimed,
 and where it stops), the keys of the claims it was derived from (`Claim.key`: the id of a
@@ -448,10 +674,59 @@ structure Claim where
   domain : Option Domain := none
   deriving Repr
 
+/-- `c.sameRange d`: the two claims are over the same range. Both state none, or both state one
+and `Domain.same` relates the two. A claim that states no range and a claim over a range are
+not over the same range, whatever the range. The limit of `Domain.same` applies: two equal
+ranges written differently can get the answer `false`. -/
+def Claim.sameRange (c d : Claim) : Bool :=
+  match c.domain, d.domain with
+  | none, none => true
+  | some D, some E => D.same E
+  | none, some _ => false
+  | some _, none => false
+
+theorem Claim.sameRange_refl (c : Claim) : c.sameRange c = true := by
+  unfold sameRange
+  cases c.domain with
+  | none => rfl
+  | some D => exact Domain.same_refl D
+
+theorem Claim.sameRange_symm (c d : Claim) : c.sameRange d = d.sameRange c := by
+  unfold sameRange
+  cases c.domain <;> cases d.domain <;> first | rfl | exact Domain.same_symm _ _
+
+theorem Claim.sameRange_trans {c d e : Claim} (h1 : c.sameRange d = true)
+    (h2 : d.sameRange e = true) : c.sameRange e = true := by
+  unfold sameRange at *
+  cases hc : c.domain <;> cases hd : d.domain <;> cases he : e.domain <;>
+    simp only [hc, hd, he] at h1 h2 ⊢ <;> try contradiction
+  exact Domain.same_trans h1 h2
+
+/-- Two claims that state no range are over the same range. -/
+theorem Claim.sameRange_of_no_domain {c d : Claim} (hc : c.domain = none)
+    (hd : d.domain = none) : c.sameRange d = true := by
+  simp [sameRange, hc, hd]
+
+/-- Two claims that state the same range, written the same, are over the same range. -/
+theorem Claim.sameRange_of_domain_eq {c d : Claim} (h : c.domain = d.domain) :
+    c.sameRange d = true := by
+  unfold sameRange
+  rw [h]
+  cases d.domain with
+  | none => rfl
+  | some D => exact Domain.same_refl D
+
 /-- The assumptions that a claim passes on to a conclusion derived from it: its own id
 when it is `assumed`, then its named assumptions. -/
 def Claim.carried (c : Claim) : List String :=
   (if c.status = .assumed then [c.id] else []) ++ c.assumptions
+
+/-- A claim carries nothing exactly when it is not `assumed` and names no assumption. The two
+ways of resting on an assumption are read together everywhere: by `check`, by `checkAllowing`
+and by a derivation. -/
+theorem Claim.carried_eq_nil_iff {c : Claim} :
+    c.carried = [] ↔ c.status ≠ .assumed ∧ c.assumptions = [] := by
+  by_cases h : c.status = .assumed <;> simp [Claim.carried, h]
 
 /-! ## Combination -/
 
@@ -957,6 +1232,45 @@ theorem deriveFrom_filter_no_subject (cs : List Claim) (id evidence scope : Stri
         by rw [List.flatMap_cons, List.flatMap_cons, hk, ih.2]⟩
   simp only [deriveFrom, deriveFromAbout, (hks _ hall).1, (hks _ hall).2]
 
+/-- Security: `deriveFromAbout` reads only the claims with the key of a premise, id and subject
+matched exactly: it gives the same conclusion from the claims of `cs` whose key is one of
+`premises`. A claim with the id of a premise and another subject, or none, is not read. -/
+theorem deriveFromAbout_filter_keys (cs : List Claim) (id : String) (subject : Option String)
+    (domain : Option Domain) (evidence scope : String)
+    (premises : List (String × Option String)) :
+    deriveFromAbout (cs.filter fun c => premises.contains (c.id, c.subject)) id subject domain
+        evidence scope premises =
+      deriveFromAbout cs id subject domain evidence scope premises := by
+  have hk : ∀ k ∈ premises,
+      recordsWith (cs.filter fun c => premises.contains (c.id, c.subject)) k =
+        recordsWith cs k := fun k hk => by
+    simp only [recordsWith, List.filter_filter]
+    refine List.filter_congr fun c _ => ?_
+    by_cases h : (c.id == k.1 && c.subject == k.2) = true
+    · have h' := h
+      simp only [Bool.and_eq_true, beq_iff_eq] at h'
+      have hmem : (c.id, c.subject) ∈ premises := by
+        rw [show (c.id, c.subject) = k from Prod.ext h'.1 h'.2]
+        exact hk
+      simp [h, hmem]
+    · simp [h]
+  have hks : ∀ ks : List (String × Option String), (∀ k ∈ ks, k ∈ premises) →
+      (ks.all fun k =>
+          !(recordsWith (cs.filter fun c => premises.contains (c.id, c.subject)) k).isEmpty) =
+          (ks.all fun k => !(recordsWith cs k).isEmpty) ∧
+        ks.flatMap (recordsWith (cs.filter fun c => premises.contains (c.id, c.subject))) =
+          ks.flatMap (recordsWith cs) := by
+    intro ks
+    induction ks with
+    | nil => exact fun _ => ⟨rfl, rfl⟩
+    | cons k ks ih =>
+      intro h
+      have ih := ih fun k hk => h k (List.mem_cons_of_mem _ hk)
+      have hk := hk k (h k (List.mem_cons_self ..))
+      exact ⟨by rw [List.all_cons, List.all_cons, hk, ih.1],
+        by rw [List.flatMap_cons, List.flatMap_cons, hk, ih.2]⟩
+  simp only [deriveFromAbout, (hks _ fun _ h => h).1, (hks _ fun _ h => h).2]
+
 private theorem recordsWith_none_eq_find {cs : List Claim} (hnd : (cs.map (·.id)).Nodup)
     (hs : ∀ c ∈ cs, c.subject = none) (i : String) :
     recordsWith cs (i, none) = (cs.find? (·.id == i)).toList := by
@@ -1003,13 +1317,16 @@ theorem deriveFrom_eq_deriveFromById {cs : List Claim} (hnd : (cs.map (·.id)).N
 
 /-! ## Requirement profiles -/
 
-/-- A requirement: the claim `claim` about `subject` must reach the status `required`. The key
-of a requirement is the pair of its id and its subject, matched exactly
+/-- A requirement: the claim `claim` about `subject` must reach the status `required`, the
+level. The key of a requirement is the pair of its id and its subject, matched exactly
 (`Requirement.Reads`): with `subject = none` it reads the claims that name no subject, and
-with `subject = some s` the claims about `s`. The `domain` is the range of inputs over which
-the claim is asked for, or `none` when no range is asked: of the claims that the requirement
-reads, the range decides which support it (`Requirement.Supports`) and which refuted ones
-apply to it (`Requirement.Refutes`). -/
+with `subject = some s` the claims about `s`. Which assumptions the claim may carry is the
+other half of a requirement, and it is not a field here: `check` allows none
+(`Requirement.Satisfied`), and `checkAllowing` takes the list with the requirement
+(`AllowingRequirement`). The `domain` is the range of inputs over which the claim is asked for,
+or `none` when no range is asked: of the claims that the requirement reads, the range decides
+which support it (`Requirement.Supports`) and which refuted ones apply to it
+(`Requirement.Refutes`). -/
 structure Requirement where
   claim : String
   required : Status
@@ -1079,71 +1396,30 @@ theorem Requirement.refutes_iff (r : Requirement) (c : Claim) :
     r.refutes c = true ↔ r.Refutes c := by
   simp [refutes, Refutes, reads_iff]
 
-/-- `r` is satisfied by `cs`: some claim of `cs` supports `r` (it has the id `r.claim` and the
-subject `r.subject`, and its range covers the range that `r` asks for), every supporting claim
-of `cs` is at least as strong as `r.required`, and so is every refutation of `cs` that applies
-to `r`, which, a refutation being `refuted`, says that there is none unless `r.required` is
-`refuted`. An id and a subject name one proposition, so two supporting claims are two records
-about the same proposition over the asked range, and the weakest of them decides: the check
-does not rest on the convention that ids are unique, which it does not verify. In particular a
-refuted claim that `r` reads and whose range is not provably elsewhere fails every requirement
-on it except one for `refuted` (`Requirement.not_satisfied_of_refuted`), wherever it stands in
-`cs` (`Requirement.satisfied_perm`). A claim with the id and another subject is not read.
+/-- A claim over the same range as a claim whose range covers the asked one covers it too. -/
+theorem Requirement.covers_of_sameRange {r : Requirement} {c d : Claim}
+    (h : d.sameRange c = true) (hc : r.covers c = true) : r.covers d = true := by
+  unfold covers at *
+  unfold Claim.sameRange at h
+  cases hr : r.domain <;> cases hcd : c.domain <;> cases hdd : d.domain <;>
+    simp only [hr, hcd, hdd] at h hc ⊢ <;> try contradiction
+  simp only [Domain.same, Bool.and_eq_true] at h
+  exact Domain.sub_trans hc h.2
 
-Evidence is not reused beyond its range: a claim over a range that the test `Domain.sub` does
-not place around the asked range does not support (`Requirement.not_satisfied_of_no_claim_over`),
-and there is no union of ranges, so two claims that cover the asked range only together do not
-support. A consequence of "every supporting claim" that is deliberate: a weaker claim over a
-wider range fails the requirement like a weaker claim over the same range, so a proof over
-`[0, 10]` with a test over `[0, 20]` does not meet a requirement for `proven` over `[2, 5]`.
-A reading per range, which compares only records whose ranges are inside one another, is the
-known alternative, and is not what this definition does. -/
-def Requirement.Satisfied (cs : List Claim) (r : Requirement) : Prop :=
-  (∃ c ∈ cs, r.Supports c) ∧ (∀ c ∈ cs, r.Supports c → r.required ≤ c.status) ∧
-    ∀ c ∈ cs, r.Refutes c → r.required ≤ c.status
+/-- A claim whose range is the asked one, written the same, covers it. -/
+theorem Requirement.covers_of_domain_eq {r : Requirement} {c : Claim}
+    (h : r.domain = c.domain) : r.covers c = true := by
+  unfold covers
+  rw [h]
+  cases c.domain with
+  | none => rfl
+  | some D => exact Domain.sub_refl D
 
-/-- The computable form of `Requirement.Satisfied`. -/
-def Requirement.holds (cs : List Claim) (r : Requirement) : Bool :=
-  cs.any r.supports &&
-    cs.all fun c => !(r.supports c || r.refutes c) || r.required.ble c.status
-
-theorem Requirement.holds_iff (cs : List Claim) (r : Requirement) :
-    r.holds cs = true ↔ r.Satisfied cs := by
-  simp only [holds, Satisfied, Bool.and_eq_true, List.any_eq_true, List.all_eq_true,
-    Bool.or_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff]
-  constructor
-  · rintro ⟨⟨c, hc, hs⟩, h2⟩
-    refine ⟨⟨c, hc, (r.supports_iff c).1 hs⟩, fun c hc hs => ?_, fun c hc hr => ?_⟩
-    · exact (h2 c hc).resolve_left fun hne => by
-        have := hne.1
-        rw [(r.supports_iff c).2 hs] at this
-        cases this
-    · exact (h2 c hc).resolve_left fun hne => by
-        have := hne.2
-        rw [(r.refutes_iff c).2 hr] at this
-        cases this
-  · rintro ⟨⟨c, hc, hs⟩, h2, h3⟩
-    refine ⟨⟨c, hc, (r.supports_iff c).2 hs⟩, fun c hc => ?_⟩
-    by_cases hs : r.supports c = true
-    · exact .inr (h2 c hc ((r.supports_iff c).1 hs))
-    · by_cases hr : r.refutes c = true
-      · exact .inr (h3 c hc ((r.refutes_iff c).1 hr))
-      · exact .inl ⟨by simpa using hs, by simpa using hr⟩
-
-instance (cs : List Claim) (r : Requirement) : Decidable (r.Satisfied cs) :=
-  decidable_of_iff _ (r.holds_iff cs)
-
-/-- Security: an applicable refutation is not ignored. A refuted claim that a requirement
-reads (one with its id and its subject) and whose range is not provably elsewhere fails it,
-whatever the other claims say and wherever the refuted claim stands (a requirement for
-`refuted` is met by every status, so it is excepted). -/
-theorem Requirement.not_satisfied_of_refuted {cs : List Claim} {r : Requirement} {c : Claim}
-    (hc : c ∈ cs) (hid : r.Reads c) (hr : c.status = .refuted)
-    (hel : r.elsewhere c = false) (hreq : r.required ≠ .refuted) : ¬ r.Satisfied cs := by
-  intro h
-  have hle := h.2.2 c hc ⟨hid, hr, hel⟩
-  rw [hr] at hle
-  exact hreq (Status.le_antisymm hle (Status.refuted_le _))
+/-- When no claim of `cs` states a range and `r` asks for none, every claim that `r` reads
+supports it. -/
+theorem Requirement.supports_of_no_domain {r : Requirement} {c : Claim} (hc : c.domain = none)
+    (hr : r.domain = none) (h : r.Reads c) : r.Supports c :=
+  ⟨h, by simp [covers, hr, hc]⟩
 
 /-- A claim that states no range is elsewhere than no requirement. -/
 theorem Requirement.elsewhere_of_claim_no_domain {r : Requirement} {c : Claim}
@@ -1154,6 +1430,490 @@ theorem Requirement.elsewhere_of_claim_no_domain {r : Requirement} {c : Claim}
 theorem Requirement.elsewhere_of_no_domain {r : Requirement} {c : Claim}
     (h : r.domain = none) : r.elsewhere c = false := by
   simp [elsewhere, h]
+
+/-- The range of the claim `c` serves `r` in `cs`, for a condition `good` on a claim: `c`
+supports `r` (it has the id and the subject of `r`, and its range covers the asked one), `c`
+meets the condition, and so does every claim of `cs` that `r` reads over the same range as `c`
+(`Claim.sameRange`). The records over one range are records about the same proposition over
+the same inputs, so the weakest of them decides whether that range serves. A record over
+another range, wider, narrower or overlapping, is not compared. -/
+def Requirement.Serves (good : Claim → Prop) (cs : List Claim) (r : Requirement) (c : Claim) :
+    Prop :=
+  r.Supports c ∧ good c ∧ ∀ d ∈ cs, r.Reads d → d.sameRange c = true → good d
+
+/-- The computable form of `Requirement.Serves`. -/
+def Requirement.serves (good : Claim → Bool) (cs : List Claim) (r : Requirement) (c : Claim) :
+    Bool :=
+  r.supports c && (good c && cs.all fun d => !(r.reads d && d.sameRange c) || good d)
+
+theorem Requirement.serves_iff {good : Claim → Bool} {Good : Claim → Prop}
+    (hg : ∀ c, good c = true ↔ Good c) (cs : List Claim) (r : Requirement) (c : Claim) :
+    r.serves good cs c = true ↔ r.Serves Good cs c := by
+  simp only [serves, Serves, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
+    Bool.not_eq_true', supports_iff, hg]
+  refine and_congr_right fun _ => and_congr_right fun _ =>
+    forall_congr' fun d => forall_congr' fun _ => ?_
+  constructor
+  · intro h hr hs
+    exact h.resolve_left (by simp [(r.reads_iff d).2 hr, hs])
+  · intro h
+    by_cases hr : r.reads d = true
+    · by_cases hs : d.sameRange c = true
+      · exact .inr (h ((r.reads_iff d).1 hr) hs)
+      · exact .inl (by simp [hs])
+    · exact .inl (by simp [hr])
+
+/-- `r` is satisfied by `cs`, for a condition `good` on a claim. Two things are asked, and they
+are independent:
+
+1. the range of some claim of `cs` serves `r` (`Requirement.Serves`): among the ranges that
+   cover the asked one, some range has a record that meets the condition, and every record
+   over that same range meets it;
+2. no refutation of `cs` applies to `r` (`Requirement.Refutes`: a refuted claim that `r` reads
+   and whose range is not provably elsewhere), unless the level required is `refuted`, which
+   every status reaches.
+
+The three readings of a requirement are this definition with their own condition:
+`Requirement.SatisfiedLevel` (the claim reaches the level), `Requirement.Satisfied` (it reaches
+the level and carries no assumption) and `Requirement.SatisfiedAllowing` (it reaches the level
+and carries no assumption outside a list). A theorem stated for `SatisfiedWith` therefore holds
+for each of them.
+
+What follows from the two clauses:
+
+* a record that does not meet the condition defeats the range that it is over, and no other: a
+  weaker record over a wider, a narrower or an overlapping range does not turn "satisfied" into
+  "not satisfied" (`Requirement.SatisfiedWith.cons_of_other_range`), and two records over one
+  range, one of which does not meet the condition, do not serve
+  (`Requirement.not_serves_of_not_good`);
+* a refutation that applies defeats the requirement whatever supports it, also when its range
+  only overlaps the asked one (`Requirement.not_satisfiedWith_of_refutes`);
+* evidence is not reused beyond its range: a claim over a range that the test `Domain.sub` does
+  not place around the asked range does not support
+  (`Requirement.not_satisfiedWith_of_no_claim_over`), and there is no union of ranges, so two
+  claims that cover the asked range only together do not support;
+* for claims and requirements that state no range, every claim that the requirement reads is
+  over the one range "none", and the definition is the reading by id and subject: some claim is
+  read, and every claim read meets the condition (`Requirement.satisfiedWith_iff_of_no_domain`).
+
+"The same range" is `Claim.sameRange`, which is decided by `Domain.same`, a sufficient test: two
+equal ranges that it does not recognise are compared as two ranges, and a weaker record over
+one does not defeat the other (`Requirement.satisfied_of_range_not_recognised`). -/
+def Requirement.SatisfiedWith (good : Claim → Prop) (cs : List Claim) (r : Requirement) :
+    Prop :=
+  (∃ c ∈ cs, r.Serves good cs c) ∧ ∀ c ∈ cs, r.Refutes c → r.required = .refuted
+
+/-- The computable form of `Requirement.SatisfiedWith`. -/
+def Requirement.holdsWith (good : Claim → Bool) (cs : List Claim) (r : Requirement) : Bool :=
+  cs.any (r.serves good cs) && cs.all fun c => !r.refutes c || r.required == .refuted
+
+theorem Requirement.holdsWith_iff {good : Claim → Bool} {Good : Claim → Prop}
+    (hg : ∀ c, good c = true ↔ Good c) (cs : List Claim) (r : Requirement) :
+    r.holdsWith good cs = true ↔ r.SatisfiedWith Good cs := by
+  simp only [holdsWith, SatisfiedWith, Bool.and_eq_true, List.any_eq_true, List.all_eq_true,
+    Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq, serves_iff hg]
+  refine and_congr_right fun _ => forall_congr' fun c => forall_congr' fun _ => ?_
+  constructor
+  · intro h hr
+    exact h.resolve_left (by simp [(r.refutes_iff c).2 hr])
+  · intro h
+    by_cases hr : r.refutes c = true
+    · exact .inr (h ((r.refutes_iff c).1 hr))
+    · exact .inl (by simpa using hr)
+
+/-- A condition that the claims read by `r` meet whenever they meet another gives a requirement
+that is satisfied whenever it is for the other. -/
+theorem Requirement.SatisfiedWith.imp {good good' : Claim → Prop} {cs : List Claim}
+    {r : Requirement} (himp : ∀ c ∈ cs, r.Reads c → good c → good' c)
+    (h : r.SatisfiedWith good cs) : r.SatisfiedWith good' cs := by
+  obtain ⟨⟨c, hc, hs, hg, hall⟩, href⟩ := h
+  exact ⟨⟨c, hc, hs, himp c hc hs.1 hg, fun d hd hr hsr => himp d hd hr (hall d hd hr hsr)⟩,
+    href⟩
+
+/-- A requirement is satisfied by a list of claims exactly when it is satisfied by any
+reordering of it. -/
+theorem Requirement.satisfiedWith_perm {good : Claim → Prop} {cs cs' : List Claim}
+    {r : Requirement} (hp : cs.Perm cs') : r.SatisfiedWith good cs ↔ r.SatisfiedWith good cs' := by
+  simp only [SatisfiedWith, Serves, hp.mem_iff]
+
+/-- Security, an applicable refutation is not ignored: a refuted claim that `r` reads and whose
+range is not provably elsewhere than the asked one fails `r`, whatever supports it, whatever the
+condition and wherever the claim stands. Its range need not cover the asked one or be inside it:
+an overlap that `Domain.disjoint` does not exclude is enough. The level `refuted` is reached by
+every status, so it is excepted. -/
+theorem Requirement.not_satisfiedWith_of_refutes {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {c : Claim} (hc : c ∈ cs) (hrf : r.Refutes c)
+    (hreq : r.required ≠ .refuted) : ¬ r.SatisfiedWith good cs :=
+  fun h => hreq (h.2 c hc hrf)
+
+/-- Contradictory records over one range are not ignored: when a claim that `r` reads over the
+same range as `c` does not meet the condition, the range of `c` does not serve `r`, whatever
+`c` says. -/
+theorem Requirement.not_serves_of_not_good {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {c d : Claim} (hd : d ∈ cs) (hid : r.Reads d)
+    (hsame : d.sameRange c = true) (hng : ¬ good d) : ¬ r.Serves good cs c :=
+  fun h => hng (h.2.2 d hd hid hsame)
+
+/-- Contradictory records over one range are not ignored: a claim `c` that `r` reads and that
+does not meet the condition fails `r` when every supporting claim of `cs` is over the range of
+`c`. The last hypothesis is needed: a supporting claim over another range that serves `r` is not
+defeated by `c` (`Requirement.SatisfiedWith.cons_of_other_range`). It holds for every `c` when
+no claim of `cs` states a range (`Claim.sameRange_of_no_domain`). -/
+theorem Requirement.not_satisfiedWith_of_not_good {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {c : Claim} (hc : c ∈ cs) (hid : r.Reads c) (hng : ¬ good c)
+    (hone : ∀ d ∈ cs, r.Supports d → c.sameRange d = true) : ¬ r.SatisfiedWith good cs := by
+  rintro ⟨⟨w, hw, hs⟩, _⟩
+  exact not_serves_of_not_good hc hid (hone w hw hs.1) hng hs
+
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and `r` asks for none, `r` is satisfied exactly when it reads some claim of `cs` and every
+claim of `cs` that it reads meets the condition. This is the reading by id and subject, which is
+what the three readings were before claims and requirements could state a range
+(`Requirement.satisfiedLevel_iff_satisfiedByKey`, `Requirement.satisfied_iff_satisfiedByKey`,
+`Requirement.satisfiedAllowing_iff_satisfiedByKey`). The condition is one that asks at least the
+level, as the condition of each of the three readings does. -/
+theorem Requirement.satisfiedWith_iff_of_no_domain {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} (hlevel : ∀ c, good c → r.required ≤ c.status)
+    (hcs : ∀ c ∈ cs, c.domain = none) (hr : r.domain = none) :
+    r.SatisfiedWith good cs ↔ (∃ c ∈ cs, r.Reads c) ∧ ∀ c ∈ cs, r.Reads c → good c := by
+  constructor
+  · rintro ⟨⟨c, hc, hs, _, hall⟩, _⟩
+    exact ⟨⟨c, hc, hs.1⟩, fun d hd hrd =>
+      hall d hd hrd (Claim.sameRange_of_no_domain (hcs d hd) (hcs c hc))⟩
+  · rintro ⟨⟨c, hc, hrc⟩, hall⟩
+    refine ⟨⟨c, hc, supports_of_no_domain (hcs c hc) hr hrc, hall c hc hrc,
+      fun d hd hrd _ => hall d hd hrd⟩, fun d hd hrf => ?_⟩
+    have hle := hlevel d (hall d hd hrf.1)
+    rw [hrf.2.1] at hle
+    exact Status.le_antisymm hle (Status.refuted_le _)
+
+/-- A claim that neither supports `r` nor is a refutation that applies to `r` changes nothing
+for `r`. -/
+theorem Requirement.satisfiedWith_cons_of_not_supports_of_not_refutes {good : Claim → Prop}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hs : ¬ r.Supports c)
+    (hr : ¬ r.Refutes c) : r.SatisfiedWith good (c :: cs) ↔ r.SatisfiedWith good cs := by
+  have hnot : ∀ w, r.Supports w → ¬ (r.Reads c ∧ c.sameRange w = true) := fun w hw h =>
+    hs ⟨h.1, covers_of_sameRange h.2 hw.2⟩
+  simp only [SatisfiedWith, Serves, List.mem_cons]
+  constructor
+  · rintro ⟨⟨w, rfl | hw, hsw, hg, hall⟩, href⟩
+    · exact absurd hsw hs
+    · exact ⟨⟨w, hw, hsw, hg, fun d hd => hall d (.inr hd)⟩, fun d hd => href d (.inr hd)⟩
+  · rintro ⟨⟨w, hw, hsw, hg, hall⟩, href⟩
+    exact ⟨⟨w, .inr hw, hsw, hg, fun d hd hrd hsd =>
+        hd.elim (fun e => absurd ⟨e ▸ hrd, e ▸ hsd⟩ (hnot w hsw)) fun hd => hall d hd hrd hsd⟩,
+      fun d hd hrd => hd.elim (fun e => absurd (e ▸ hrd) hr) fun hd => href d hd hrd⟩
+
+/-- A claim that `r` does not read changes nothing for `r`, whatever its status. -/
+theorem Requirement.satisfiedWith_cons_of_not_reads {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {c : Claim} (h : ¬ r.Reads c) :
+    r.SatisfiedWith good (c :: cs) ↔ r.SatisfiedWith good cs :=
+  satisfiedWith_cons_of_not_supports_of_not_refutes (fun hs => h hs.1) fun hr => h hr.1
+
+/-- A record over another range does not defeat a range that serves: when the range of `w`
+serves `r` in `cs`, it serves `r` in `cs` with a claim `c` added that is not over the range of
+`w`, whatever `c` says. -/
+theorem Requirement.Serves.cons_of_other_range {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {w c : Claim} (h : r.Serves good cs w) (hdiff : c.sameRange w = false) :
+    r.Serves good (c :: cs) w :=
+  ⟨h.1, h.2.1, fun d hd hrd hsd => (List.mem_cons.1 hd).elim
+    (fun e => by rw [e, hdiff] at hsd; cases hsd) fun hd => h.2.2 d hd hrd hsd⟩
+
+/-- Adding a record over another range keeps a satisfied requirement satisfied: a claim that is
+not a refutation that applies, and that is over the range of no supporting claim of `cs`, may
+be added, whatever its status and whatever it carries. It may support `r` itself, over a wider
+range. Both hypotheses are needed: a refutation that applies fails the requirement
+(`Requirement.not_satisfiedWith_of_refutes`), and a record over the range that serves, which
+does not meet the condition, defeats that range (`Requirement.not_serves_of_not_good`). Under
+the reading in which every supporting claim must meet the condition, which is not the one of
+this module, the weaker claim over a wider range would fail the requirement (a `#guard` at the
+end of this file). -/
+theorem Requirement.SatisfiedWith.cons_of_other_range {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {c : Claim} (h : r.SatisfiedWith good cs) (hnr : ¬ r.Refutes c)
+    (hdiff : ∀ d ∈ cs, r.Supports d → c.sameRange d = false) :
+    r.SatisfiedWith good (c :: cs) := by
+  obtain ⟨⟨w, hw, hs⟩, href⟩ := h
+  exact ⟨⟨w, List.mem_cons_of_mem _ hw, hs.cons_of_other_range (hdiff w hw hs.1)⟩,
+    fun d hd hrf => (List.mem_cons.1 hd).elim (fun e => absurd (e ▸ hrf) hnr)
+      fun hd => href d hd hrf⟩
+
+theorem Claim.sameRange_congr {c c' d d' : Claim} (hc : c.domain = c'.domain)
+    (hd : d.domain = d'.domain) : c.sameRange d = c'.sameRange d' := by
+  unfold sameRange
+  rw [hc, hd]
+
+theorem Requirement.covers_congr (r : Requirement) {c d : Claim} (h : c.domain = d.domain) :
+    r.covers c = r.covers d := by
+  unfold covers
+  rw [h]
+
+theorem Requirement.elsewhere_congr (r : Requirement) {c d : Claim} (h : c.domain = d.domain) :
+    r.elsewhere c = r.elsewhere d := by
+  unfold elsewhere
+  rw [h]
+
+/-- Replacing claims keeps "satisfied" when every claim that `r` reads of each list has a partner
+in the other with the same id, subject and range, the partner of a claim that meets the first
+condition meets the second, and the partner of a claim that is not refuted is not refuted. The
+monotonicity theorems (`Requirement.Satisfied.mono_plain`, `Requirement.SatisfiedAllowing.mono`)
+are instances. -/
+theorem Requirement.SatisfiedWith.of_paired {good good' : Claim → Prop} {cs cs' : List Claim}
+    {r : Requirement} {R : Claim → Claim → Prop}
+    (hl : ∀ x ∈ cs, r.Reads x → ∃ x' ∈ cs', R x x')
+    (hr : ∀ x' ∈ cs', r.Reads x' → ∃ x ∈ cs, R x x')
+    (hkey : ∀ x x', R x x' → x.id = x'.id ∧ x.subject = x'.subject ∧ x.domain = x'.domain)
+    (hgood : ∀ x x', R x x' → r.Reads x → good x → good' x')
+    (href : ∀ x x', R x x' → x'.status = .refuted → x.status = .refuted)
+    (h : r.SatisfiedWith good cs) : r.SatisfiedWith good' cs' := by
+  obtain ⟨⟨c, hc, ⟨hrc, hcov⟩, hg, hall⟩, hrf⟩ := h
+  obtain ⟨c', hc', hcc⟩ := hl c hc hrc
+  obtain ⟨hid, hsb, hdm⟩ := hkey c c' hcc
+  refine ⟨⟨c', hc', ⟨⟨hid.symm.trans hrc.1, hsb.symm.trans hrc.2⟩, ?_⟩, hgood c c' hcc hrc hg,
+    fun d' hd' hrd' hsd' => ?_⟩, fun d' hd' hrf' => ?_⟩
+  · rw [← r.covers_congr hdm]
+    exact hcov
+  · obtain ⟨d, hd, hdd⟩ := hr d' hd' hrd'
+    obtain ⟨hid2, hsb2, hdm2⟩ := hkey d d' hdd
+    have hrd : r.Reads d := ⟨hid2.trans hrd'.1, hsb2.trans hrd'.2⟩
+    exact hgood d d' hdd hrd (hall d hd hrd (by rw [Claim.sameRange_congr hdm2 hdm]; exact hsd'))
+  · obtain ⟨d, hd, hdd⟩ := hr d' hd' hrf'.1
+    obtain ⟨hid2, hsb2, hdm2⟩ := hkey d d' hdd
+    exact hrf d hd ⟨⟨hid2.trans hrf'.1.1, hsb2.trans hrf'.1.2⟩, href d d' hdd hrf'.2.1,
+      by rw [r.elsewhere_congr hdm2]; exact hrf'.2.2⟩
+
+/-- A sublist that has as many claims with the id and the subject of `r` as the whole list has
+every claim that `r` reads, so `r` is satisfied by the whole list when it is by the sublist.
+Every record with the id and the subject is counted, whatever range it states. -/
+theorem Requirement.SatisfiedWith.of_sublist {good : Claim → Prop} {cs cs' : List Claim}
+    {r : Requirement} (hsub : cs'.Sublist cs) (hcount : cs'.countP r.reads = cs.countP r.reads)
+    (h : r.SatisfiedWith good cs') : r.SatisfiedWith good cs := by
+  have hf : cs'.filter r.reads = cs.filter r.reads :=
+    (hsub.filter _).eq_of_length (by
+      rw [← List.countP_eq_length_filter, ← List.countP_eq_length_filter, hcount])
+  have hmem : ∀ d ∈ cs, r.Reads d → d ∈ cs' := fun d hd hdid => by
+    have hd' : d ∈ cs.filter r.reads := List.mem_filter.2 ⟨hd, (r.reads_iff d).2 hdid⟩
+    rw [← hf] at hd'
+    exact (List.mem_filter.1 hd').1
+  obtain ⟨⟨c, hc, hs, hg, hall⟩, href⟩ := h
+  exact ⟨⟨c, hsub.subset hc, hs, hg, fun d hd hrd => hall d (hmem d hd hrd) hrd⟩,
+    fun d hd hrf => href d (hmem d hd hrf.1) hrf⟩
+
+/-! ### Ranges -/
+
+/-- Security: evidence is not reused beyond its range. A requirement over the range `D` is not
+satisfied when the test `D.sub E` fails for every claim that it reads and that states a range
+`E`, whatever those claims and the claims that state no range say. -/
+theorem Requirement.not_satisfiedWith_of_no_claim_over {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {D : Domain} (hr : r.domain = some D)
+    (h : ∀ c ∈ cs, r.Reads c → ∀ E, c.domain = some E → D.sub E = false) :
+    ¬ r.SatisfiedWith good cs := by
+  rintro ⟨⟨c, hc, ⟨hid, hcov⟩, _⟩, _⟩
+  cases hd : c.domain with
+  | none => simp [covers, hr, hd] at hcov
+  | some E => simp [covers, hr, hd, h c hc hid E hd] at hcov
+
+/-- Security: a missing statement is not read as the strongest one. A requirement over a range
+is not satisfied when every claim that it reads states no range. -/
+theorem Requirement.not_satisfiedWith_of_claims_without_domain {good : Claim → Prop}
+    {cs : List Claim} {r : Requirement} {D : Domain} (hr : r.domain = some D)
+    (h : ∀ c ∈ cs, r.Reads c → c.domain = none) : ¬ r.SatisfiedWith good cs :=
+  not_satisfiedWith_of_no_claim_over hr fun c hc hid E hE => by
+    rw [h c hc hid] at hE
+    cases hE
+
+/-- Security: a requirement that asks for no range is not satisfied when every claim that it
+reads states one. A claim over some range never meets a requirement that does not say over
+which range it asks. -/
+theorem Requirement.not_satisfiedWith_of_only_claims_over {good : Claim → Prop}
+    {cs : List Claim} {r : Requirement} (hr : r.domain = none)
+    (h : ∀ c ∈ cs, r.Reads c → c.domain ≠ none) : ¬ r.SatisfiedWith good cs := by
+  rintro ⟨⟨c, hc, ⟨hid, hcov⟩, _⟩, _⟩
+  cases hd : c.domain with
+  | none => exact h c hc hid hd
+  | some E => simp [covers, hr, hd] at hcov
+
+/-- What a satisfied requirement over a range means: some claim of `cs` with its id and its
+subject meets the condition over a range that contains every point of the asked range. -/
+theorem Requirement.SatisfiedWith.exists_covering {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {D : Domain} (h : r.SatisfiedWith good cs) (hr : r.domain = some D) :
+    ∃ c ∈ cs, r.Reads c ∧ good c ∧ ∃ E, c.domain = some E ∧ ∀ x, D.Holds x → E.Holds x := by
+  obtain ⟨⟨c, hc, ⟨hid, hcov⟩, hg, _⟩, _⟩ := h
+  cases hd : c.domain with
+  | none => simp [covers, hr, hd] at hcov
+  | some E =>
+    have hsub : D.sub E = true := by simpa [covers, hr, hd] using hcov
+    exact ⟨c, hc, hid, hg, E, hd, Domain.sub_sound hsub⟩
+
+/-- Narrowing the asked range keeps "satisfied", with no other hypothesis: a requirement
+satisfied over `D` is satisfied over every range `D'` that `Domain.sub` places inside `D`. The
+range that serves over `D` covers `D'` (`Domain.sub_trans`) and is compared with the same
+records, and a refutation that applies to `D'` applies to `D` (`Domain.disjoint_of_sub`). A
+weaker record over a range between `D'` and `D` supports the narrower requirement and does not
+defeat it, being over another range. -/
+theorem Requirement.SatisfiedWith.narrow {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {D D' : Domain} (h : r.SatisfiedWith good cs) (hr : r.domain = some D)
+    (hsub : D'.sub D = true) :
+    ({ r with domain := some D' } : Requirement).SatisfiedWith good cs := by
+  obtain ⟨⟨c, hc, ⟨hid, hcov⟩, hg, hall⟩, href⟩ := h
+  refine ⟨⟨c, hc, ⟨hid, ?_⟩, hg, hall⟩, fun d hd hrf => href d hd ⟨hrf.1, hrf.2.1, ?_⟩⟩
+  · cases hd : c.domain with
+    | none => simp [covers, hr, hd] at hcov
+    | some E =>
+      have hDE : D.sub E = true := by simpa [covers, hr, hd] using hcov
+      simp [covers, hd, Domain.sub_trans hsub hDE]
+  · have hel := hrf.2.2
+    cases hdd : d.domain with
+    | none => simp [elsewhere, hr, hdd]
+    | some E =>
+      cases hdis : D.disjoint E with
+      | false => simp [elsewhere, hr, hdd, hdis]
+      | true => simp [elsewhere, hdd, Domain.disjoint_of_sub hsub hdis] at hel
+
+/-- The control of `Requirement.not_satisfiedWith_of_refutes`: a claim whose range is provably
+elsewhere than a non-empty asked range (`D.disjoint E = true`), refuted or not, changes nothing
+for the requirement. (For an empty asked range the test `Domain.sub` can place it inside a
+range that `Domain.disjoint` places elsewhere; such a claim is then a supporting claim.) -/
+theorem Requirement.satisfiedWith_cons_of_disjoint {good : Claim → Prop} {cs : List Claim}
+    {r : Requirement} {c : Claim} {D E : Domain} (hr : r.domain = some D)
+    (hc : c.domain = some E) (hd : D.disjoint E = true) (hne : ∃ x, D.Holds x) :
+    r.SatisfiedWith good (c :: cs) ↔ r.SatisfiedWith good cs :=
+  satisfiedWith_cons_of_not_supports_of_not_refutes
+    (fun hs => by
+      have hsub : D.sub E = true := by simpa [covers, hr, hc] using hs.2
+      obtain ⟨x, hx⟩ := hne
+      exact Domain.disjoint_sound hd ⟨x, hx, Domain.sub_sound hsub x hx⟩)
+    (fun hrf => by simpa [elsewhere, hr, hc, hd] using hrf.2.2)
+
+/-! ### The three readings -/
+
+/-- The level of `r` alone: `Requirement.SatisfiedWith` for the condition that a claim is at
+least as strong as `r.required`. The range of some supporting claim of `cs` serves `r`: that
+claim, and every claim that `r` reads over the same range, reaches the level; and no refutation
+applies. The assumptions that the claims carry are not read. No check uses it: it is the half
+of `Requirement.Satisfied` and of `Requirement.SatisfiedAllowing` that is about the status
+(`Requirement.Satisfied.satisfiedLevel`, `Requirement.SatisfiedAllowing.satisfiedLevel`). -/
+def Requirement.SatisfiedLevel (cs : List Claim) (r : Requirement) : Prop :=
+  r.SatisfiedWith (fun c => r.required ≤ c.status) cs
+
+/-- The computable form of `Requirement.SatisfiedLevel`. -/
+def Requirement.holdsLevel (cs : List Claim) (r : Requirement) : Bool :=
+  r.holdsWith (fun c => r.required.ble c.status) cs
+
+theorem Requirement.holdsLevel_iff (cs : List Claim) (r : Requirement) :
+    r.holdsLevel cs = true ↔ r.SatisfiedLevel cs :=
+  holdsWith_iff (fun _ => Iff.rfl) cs r
+
+instance (cs : List Claim) (r : Requirement) : Decidable (r.SatisfiedLevel cs) :=
+  decidable_of_iff _ (r.holdsLevel_iff cs)
+
+/-- `r` is satisfied by `cs`: `Requirement.SatisfiedWith` for the condition that a claim is at
+least as strong as `r.required` and carries no assumption (`Claim.carried`: it is not `assumed`,
+and it names none). So:
+
+1. the range of some claim of `cs` serves `r`: that claim has the id `r.claim` and the subject
+   `r.subject`, its range covers the range that `r` asks for, it reaches the level and carries
+   nothing, and so does every claim with that id and subject over the same range;
+2. no refuted claim with that id and subject applies to `r`, unless `r.required` is `refuted`:
+   a refuted claim applies unless its range is provably elsewhere than the asked one.
+
+No assumption is allowed: it is `Requirement.SatisfiedAllowing` with the empty list
+(`Requirement.satisfied_iff_satisfiedAllowing_nil`). The level and the assumptions are
+independent: a requirement for `assumed` does not allow an `assumed` claim
+(`Requirement.not_satisfied_of_assumed`); a requirement that accepts an assumption names it, with
+`checkAllowing`.
+
+An id, a subject and a range name one proposition over one set of inputs, so two claims with one
+id and one subject over one range are two records about the same thing, and the weakest of them
+decides: the check does not rest on the convention that ids are unique, which it does not
+verify. A record over another range does not decide: a test over `[0, 20]` beside a proof over
+`[0, 10]` does not fail a requirement for `proven` over `[2, 5]`, which the proof meets. A
+refuted claim is not set aside in that way: one that `r` reads and whose range is not provably
+elsewhere fails every requirement on it except one for `refuted`
+(`Requirement.not_satisfied_of_refuted`), wherever it stands in `cs`
+(`Requirement.satisfied_perm`). A claim with the id and another subject is not read.
+
+For claims and requirements that state no range this is the reading by id and subject: `r` reads
+some claim, and every claim that it reads reaches the level and carries nothing
+(`Requirement.satisfied_iff_satisfiedByKey`). -/
+def Requirement.Satisfied (cs : List Claim) (r : Requirement) : Prop :=
+  r.SatisfiedWith (fun c => r.required ≤ c.status ∧ c.carried = []) cs
+
+/-- The computable form of `Requirement.Satisfied`. -/
+def Requirement.holds (cs : List Claim) (r : Requirement) : Bool :=
+  r.holdsWith (fun c => r.required.ble c.status && c.carried.isEmpty) cs
+
+theorem Requirement.holds_iff (cs : List Claim) (r : Requirement) :
+    r.holds cs = true ↔ r.Satisfied cs :=
+  holdsWith_iff (fun c => by
+    simp only [Bool.and_eq_true, List.isEmpty_iff]
+    exact Iff.rfl) cs r
+
+instance (cs : List Claim) (r : Requirement) : Decidable (r.Satisfied cs) :=
+  decidable_of_iff _ (r.holds_iff cs)
+
+/-- The check is at most as permissive as the level alone: what it adds is that the claims that
+decide carry no assumption. -/
+theorem Requirement.Satisfied.satisfiedLevel {cs : List Claim} {r : Requirement}
+    (h : r.Satisfied cs) : r.SatisfiedLevel cs :=
+  SatisfiedWith.imp (fun _ _ _ hg => hg.1) h
+
+/-- Compatibility: when no claim of `cs` that `r` reads carries an assumption, the check and the
+level alone are the same. -/
+theorem Requirement.satisfied_iff_satisfiedLevel {cs : List Claim} {r : Requirement}
+    (hno : ∀ c ∈ cs, r.Reads c → c.carried = []) :
+    r.Satisfied cs ↔ r.SatisfiedLevel cs :=
+  ⟨Satisfied.satisfiedLevel, SatisfiedWith.imp fun c hc hid hg => ⟨hg, hno c hc hid⟩⟩
+
+/-- Compatibility for a required status of `proven` or `tested`: when no claim of `cs` that `r`
+reads names an assumption (`Claim.assumptions`), the check and the level alone are the same. A
+claim that `r` reads may be `assumed`, and so carry its own id: it meets the condition of
+neither, since `assumed` is below neither `proven` nor `tested`. -/
+theorem Requirement.satisfied_iff_satisfiedLevel_of_floor {cs : List Claim} {r : Requirement}
+    (hreq : r.required = .proven ∨ r.required = .tested)
+    (hno : ∀ c ∈ cs, r.Reads c → c.assumptions = []) :
+    r.Satisfied cs ↔ r.SatisfiedLevel cs := by
+  refine ⟨Satisfied.satisfiedLevel, SatisfiedWith.imp fun c hc hid hle => ⟨hle, ?_⟩⟩
+  refine Claim.carried_eq_nil_iff.2 ⟨fun hs => ?_, hno c hc hid⟩
+  have hle : r.required ≤ c.status := hle
+  rw [hs] at hle
+  rcases hreq with hr | hr <;> rw [hr] at hle <;> exact absurd hle (by decide)
+
+/-- Security, no assumption is allowed: a claim that a requirement reads and that carries an
+assumption fails it, whatever its status and whatever the level required, when every supporting
+claim of `cs` is over its range. The last hypothesis is needed since claims can state a range: a
+record over another range does not decide (`Requirement.SatisfiedWith.cons_of_other_range`; a
+`#guard` at the end of this file). It holds when no claim of `cs` states a range
+(`Claim.sameRange_of_no_domain`). -/
+theorem Requirement.not_satisfied_of_carried {cs : List Claim} {r : Requirement} {c : Claim}
+    (hc : c ∈ cs) (hid : r.Reads c) (hne : c.carried ≠ [])
+    (hone : ∀ d ∈ cs, r.Supports d → c.sameRange d = true) : ¬ r.Satisfied cs :=
+  not_satisfiedWith_of_not_good hc hid (fun h => hne h.2) hone
+
+/-- Security: an `assumed` claim that a requirement reads fails it, for every level required,
+`assumed`, `unknown` and `refuted` included, when every supporting claim of `cs` is over its
+range. Asking for the level `assumed` does not allow an assumption. -/
+theorem Requirement.not_satisfied_of_assumed {cs : List Claim} {r : Requirement} {c : Claim}
+    (hc : c ∈ cs) (hid : r.Reads c) (hs : c.status = .assumed)
+    (hone : ∀ d ∈ cs, r.Supports d → c.sameRange d = true) : ¬ r.Satisfied cs :=
+  not_satisfied_of_carried hc hid (fun h => (Claim.carried_eq_nil_iff.1 h).1 hs) hone
+
+/-- Security: a claim that a requirement reads and that names an assumption fails it, whatever
+its status and the level required, when every supporting claim of `cs` is over its range. -/
+theorem Requirement.not_satisfied_of_assumptions {cs : List Claim} {r : Requirement} {c : Claim}
+    (hc : c ∈ cs) (hid : r.Reads c) (ha : c.assumptions ≠ [])
+    (hone : ∀ d ∈ cs, r.Supports d → c.sameRange d = true) : ¬ r.Satisfied cs :=
+  not_satisfied_of_carried hc hid (fun h => ha (Claim.carried_eq_nil_iff.1 h).2) hone
+
+/-- Security: an applicable refutation is not ignored. A refuted claim that a requirement reads
+(one with its id and its subject) and whose range is not provably elsewhere fails it, whatever
+the other claims say and wherever the refuted claim stands (the level `refuted` is reached by
+every status, so it is excepted). The hypothesis on the range is needed: a refutation over a
+range that `Domain.disjoint` places elsewhere than the asked one does not apply (a `#guard` at
+the end of this file). -/
+theorem Requirement.not_satisfied_of_refuted {cs : List Claim} {r : Requirement} {c : Claim}
+    (hc : c ∈ cs) (hid : r.Reads c) (hr : c.status = .refuted)
+    (hel : r.elsewhere c = false) (hreq : r.required ≠ .refuted) : ¬ r.Satisfied cs :=
+  not_satisfiedWith_of_refutes hc ⟨hid, hr, hel⟩ hreq
 
 /-- Security: a refuted claim that states no range fails every requirement that reads it,
 whatever range the requirement asks for (except a requirement for `refuted`). -/
@@ -1172,32 +1932,84 @@ theorem Requirement.not_satisfied_of_refuted_of_no_domain {cs : List Claim} {r :
 /-- A requirement is satisfied by a list of claims exactly when it is satisfied by any
 reordering of it. -/
 theorem Requirement.satisfied_perm {cs cs' : List Claim} {r : Requirement} (hp : cs.Perm cs') :
-    r.Satisfied cs ↔ r.Satisfied cs' := by
-  simp only [Satisfied, hp.mem_iff]
+    r.Satisfied cs ↔ r.Satisfied cs' :=
+  satisfiedWith_perm hp
+
+/-- Narrowing the asked range keeps "satisfied", with no other hypothesis
+(`Requirement.SatisfiedWith.narrow`). -/
+theorem Requirement.Satisfied.narrow {cs : List Claim} {r : Requirement} {D D' : Domain}
+    (h : r.Satisfied cs) (hr : r.domain = some D) (hsub : D'.sub D = true) :
+    ({ r with domain := some D' } : Requirement).Satisfied cs :=
+  SatisfiedWith.narrow h hr hsub
+
+/-- The limit of `Claim.sameRange`: two equal ranges that `Domain.same` does not recognise are
+compared as two ranges. The claims are a proof over `5 ≤ v ≤ 10` and a test over `0 ≤ v ≤ 10`
+with `5 ≤ v ≤ 20`, which is the same set of inputs written with two constraints. The requirement
+for `proven` over `6 ≤ v ≤ 7` is satisfied, since the test is read as a record over another
+range; with the test written over `5 ≤ v ≤ 10` it is not. Whoever issues claims writes one range
+in one way. -/
+theorem Requirement.satisfied_of_range_not_recognised :
+    (∀ x, (Domain.mk [("v", ⟨0, 10⟩), ("v", ⟨5, 20⟩)]).Holds x ↔
+      (Domain.mk [("v", ⟨5, 10⟩)]).Holds x) ∧
+    (Requirement.mk "x" .proven none (some ⟨[("v", ⟨6, 7⟩)]⟩)).Satisfied
+      [⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨5, 10⟩)]⟩⟩,
+       ⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨0, 10⟩), ("v", ⟨5, 20⟩)]⟩⟩] ∧
+    ¬ (Requirement.mk "x" .proven none (some ⟨[("v", ⟨6, 7⟩)]⟩)).Satisfied
+      [⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨5, 10⟩)]⟩⟩,
+       ⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨5, 10⟩)]⟩⟩] := by
+  refine ⟨fun x => ?_, by decide, by decide⟩
+  simp only [Domain.Holds, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+    forall_eq, Interval.Mem]
+  omega
 
 /-- The first-claim reading of a requirement: the first claim of `cs` that supports `r` (with
-the id `r.claim` and the subject `r.subject`, over a range that covers the asked one) exists
-and is at least as strong as `r.required`; later such claims are not read. It takes the first
-supporting claim, not the first claim that `r` reads: with a test over `[50, 60]` followed by
-a proof over `[0, 10]`, a requirement for `proven` over `[2, 5]` is satisfied, and the first
-claim that it reads is the test, which does not cover the asked range. For claims and
-requirements without ranges the two are the same claim. No check uses it.
-It is defined to state how `Requirement.Satisfied` relates to it: `Satisfied` implies it
-(`Requirement.Satisfied.satisfiedFirst`), and the two agree when the ids of `cs` are
-pairwise distinct (`Requirement.satisfied_iff_satisfiedFirst`). -/
+the id `r.claim` and the subject `r.subject`, over a range that covers the asked one) exists,
+is at least as strong as `r.required` and carries no assumption; later such claims are not
+read. It takes the first supporting claim, not the first claim that `r` reads: for claims and
+requirements without ranges the two are the same claim. No check uses it. It is defined to state
+how `Requirement.Satisfied` relates to it: `Satisfied` implies it when the supporting claims of
+`cs` are over one range (`Requirement.Satisfied.satisfiedFirst`), and not in general, since a
+weaker record over another range may come first
+(`Requirement.satisfied_not_satisfiedFirst`); the two agree when the ids of `cs` are pairwise
+distinct (`Requirement.satisfied_iff_satisfiedFirst`). -/
 def Requirement.SatisfiedFirst (cs : List Claim) (r : Requirement) : Prop :=
-  ∃ c, cs.find? r.supports = some c ∧ r.required ≤ c.status
+  ∃ c, cs.find? r.supports = some c ∧ r.required ≤ c.status ∧ c.carried = []
 
-/-- Reading every claim with the id and the subject is at most as permissive as reading the
-first supporting one. -/
+/-- When the supporting claims of `cs` are over one range, reading every claim with the id and
+the subject is at most as permissive as reading the first supporting one. The hypothesis holds
+when no claim of `cs` states a range (`Claim.sameRange_of_no_domain`). It is needed
+(`Requirement.satisfied_not_satisfiedFirst`). -/
 theorem Requirement.Satisfied.satisfiedFirst {cs : List Claim} {r : Requirement}
+    (hone : ∀ c ∈ cs, ∀ d ∈ cs, r.Supports c → r.Supports d → d.sameRange c = true)
     (h : r.Satisfied cs) : r.SatisfiedFirst cs := by
-  obtain ⟨⟨c, hc, hid⟩, hall, _⟩ := h
+  obtain ⟨⟨c, hc, hs, _, hall⟩, _⟩ := h
   cases hf : cs.find? r.supports with
-  | none => exact absurd ((r.supports_iff c).2 hid) (List.find?_eq_none.1 hf c hc)
+  | none => exact absurd ((r.supports_iff c).2 hs) (List.find?_eq_none.1 hf c hc)
   | some d =>
-    exact ⟨d, hf,
-      hall d (List.mem_of_find?_eq_some hf) ((r.supports_iff d).1 (List.find?_some hf))⟩
+    have hd := List.mem_of_find?_eq_some hf
+    have hds := (r.supports_iff d).1 (List.find?_some hf)
+    exact ⟨d, hf, hall d hd hds.1 (hone c hc d hd hs hds)⟩
+
+/-- The limit of `Requirement.Satisfied.satisfiedFirst`: with a test over `[0, 20]` followed by
+a proof over `[0, 10]`, the requirement for `proven` over `[2, 5]` is satisfied, by the range of
+the proof, and the first supporting claim is the test. -/
+theorem Requirement.satisfied_not_satisfiedFirst :
+    (Requirement.mk "x" .proven none (some ⟨[("v", ⟨2, 5⟩)]⟩)).Satisfied
+      [⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨0, 20⟩)]⟩⟩,
+       ⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨0, 10⟩)]⟩⟩] ∧
+    ¬ (Requirement.mk "x" .proven none (some ⟨[("v", ⟨2, 5⟩)]⟩)).SatisfiedFirst
+      [⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨0, 20⟩)]⟩⟩,
+       ⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨0, 10⟩)]⟩⟩] := by
+  refine ⟨by decide, ?_⟩
+  rintro ⟨c, hc, hle, _⟩
+  have hf : (List.find? (Requirement.mk "x" .proven none (some ⟨[("v", ⟨2, 5⟩)]⟩)).supports
+      [⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨0, 20⟩)]⟩⟩,
+       ⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨0, 10⟩)]⟩⟩]).map (·.status) =
+      some .tested := by decide
+  rw [hc] at hf
+  have hst : c.status = .tested := Option.some.inj hf
+  rw [hst] at hle
+  exact absurd hle (by decide)
 
 private theorem eq_of_nodup_map {α β : Type} {f : α → β} :
     ∀ {l : List α}, (l.map f).Nodup →
@@ -1216,15 +2028,18 @@ claim with the id and the subject and reading the first supporting one are the s
 theorem Requirement.satisfied_iff_satisfiedFirst_of_keys {cs : List Claim} {r : Requirement}
     (hnd : (cs.map fun c => (c.id, c.subject)).Nodup) :
     r.Satisfied cs ↔ r.SatisfiedFirst cs := by
-  refine ⟨Satisfied.satisfiedFirst, ?_⟩
+  have huniq : ∀ c ∈ cs, ∀ d ∈ cs, r.Reads c → r.Reads d → d = c := fun c hc d hd hrc hrd =>
+    eq_of_nodup_map hnd hd hc (by rw [hrc.1, hrc.2, hrd.1, hrd.2])
+  refine ⟨Satisfied.satisfiedFirst fun c hc d hd hsc hsd => by
+    rw [huniq c hc d hd hsc.1 hsd.1]; exact c.sameRange_refl, ?_⟩
   rintro ⟨d, hd, hreq⟩
   have hds : r.Supports d := (r.supports_iff d).1 (List.find?_some hd)
   have hdm : d ∈ cs := List.mem_of_find?_eq_some hd
-  have huniq : ∀ c ∈ cs, r.Reads c → c = d := fun c hc hid =>
-    eq_of_nodup_map hnd hc hdm (by rw [hid.1, hid.2, hds.1.1, hds.1.2])
-  refine ⟨⟨d, hdm, hds⟩, fun c hc hs => ?_, fun c hc hr => ?_⟩
-  · rw [huniq c hc hs.1]; exact hreq
-  · rw [huniq c hc hr.1]; exact hreq
+  refine ⟨⟨d, hdm, hds, hreq, fun c hc hrc _ => ?_⟩, fun c hc hrf => ?_⟩
+  · rw [huniq d hdm c hc hds.1 hrc]; exact hreq
+  · have hle := hreq.1
+    rw [← huniq d hdm c hc hds.1 hrf.1, hrf.2.1] at hle
+    exact Status.le_antisymm hle (Status.refuted_le _)
 
 /-- Compatibility: when the ids of `cs` are pairwise distinct, reading every claim with the id
 and the subject and reading the first are the same. -/
@@ -1238,43 +2053,43 @@ theorem Requirement.satisfied_iff_satisfiedFirst {cs : List Claim} {r : Requirem
 
 /-- The reading of a requirement by id alone, whatever the subjects: some claim of `cs` has
 the id `r.claim`, and every claim of `cs` with that id is at least as strong as `r.required`.
-No check uses it. It is the reading that `Requirement.Satisfied` had before claims and
-requirements could name a subject, and it is defined to state that nothing changes for claims
-and requirements that name none (`Requirement.satisfied_iff_satisfiedById`). -/
+The assumptions that the claims carry are not read. No check uses it. It is the reading of the
+level before claims and requirements could name a subject, and it is defined to state that
+nothing changes for claims and requirements that name none
+(`Requirement.satisfiedLevel_iff_satisfiedById`, `Requirement.satisfied_iff_satisfiedById`). -/
 def Requirement.SatisfiedById (cs : List Claim) (r : Requirement) : Prop :=
   (∃ c ∈ cs, c.id = r.claim) ∧ ∀ c ∈ cs, c.id = r.claim → r.required ≤ c.status
 
-/-- The reading of a requirement by id and subject, whatever the ranges: `r` reads some claim
-of `cs`, and every claim of `cs` that it reads is at least as strong as `r.required`. No check
-uses it. It is the reading that `Requirement.Satisfied` had before claims and requirements
-could state a range, and it is defined to state that nothing changes for claims and
-requirements that state none (`Requirement.satisfied_iff_satisfiedByKey`). -/
-def Requirement.SatisfiedByKey (cs : List Claim) (r : Requirement) : Prop :=
-  (∃ c ∈ cs, r.Reads c) ∧ ∀ c ∈ cs, r.Reads c → r.required ≤ c.status
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and `r` asks for none, the level of `r` is reached exactly when `r` reads some claim of
+`cs` and every claim of `cs` that it reads is at least as strong as `r.required`, which is what
+`Requirement.SatisfiedLevel` was before claims and requirements could state a range. -/
+theorem Requirement.satisfiedLevel_iff_satisfiedByKey {cs : List Claim} {r : Requirement}
+    (hcs : ∀ c ∈ cs, c.domain = none) (hr : r.domain = none) :
+    r.SatisfiedLevel cs ↔
+      (∃ c ∈ cs, r.Reads c) ∧ ∀ c ∈ cs, r.Reads c → r.required ≤ c.status :=
+  satisfiedWith_iff_of_no_domain (fun _ h => h) hcs hr
 
-/-- Compatibility: when no claim of `cs` states a range and `r` asks for none, `r` is
-satisfied exactly when it is under the reading by id and subject, so every verdict on claims
-and requirements without ranges is kept. -/
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and `r` asks for none, `r` is satisfied exactly when it reads some claim of `cs` and
+every claim of `cs` that it reads is at least as strong as `r.required` and carries no
+assumption, which is what `Requirement.Satisfied` was before claims and requirements could
+state a range. Every verdict of `check` on claims and requirements without ranges is therefore
+kept (`check_met_iff`, `mem_failing`). -/
 theorem Requirement.satisfied_iff_satisfiedByKey {cs : List Claim} {r : Requirement}
     (hcs : ∀ c ∈ cs, c.domain = none) (hr : r.domain = none) :
-    r.Satisfied cs ↔ r.SatisfiedByKey cs := by
-  have hsup : ∀ c ∈ cs, r.Reads c → r.Supports c := fun c hc h =>
-    ⟨h, by simp [covers, hr, hcs c hc]⟩
-  constructor
-  · rintro ⟨⟨c, hc, hs⟩, hall, _⟩
-    exact ⟨⟨c, hc, hs.1⟩, fun d hd hrd => hall d hd (hsup d hd hrd)⟩
-  · rintro ⟨⟨c, hc, hrc⟩, hall⟩
-    exact ⟨⟨c, hc, hsup c hc hrc⟩, fun d hd hs => hall d hd hs.1,
-      fun d hd hrf => hall d hd hrf.1⟩
+    r.Satisfied cs ↔
+      (∃ c ∈ cs, r.Reads c) ∧ ∀ c ∈ cs, r.Reads c → r.required ≤ c.status ∧ c.carried = [] :=
+  satisfiedWith_iff_of_no_domain (fun _ h => h.1) hcs hr
 
-/-- Compatibility: when no claim of `cs` names a subject or states a range and `r` names no
-subject and asks for no range, `r` is satisfied exactly when it is under the reading by id
-alone. -/
-theorem Requirement.satisfied_iff_satisfiedById {cs : List Claim} {r : Requirement}
+/-- Compatibility: when no claim of `cs` names a subject or states a range, and `r` names no
+subject and asks for no range, the level of `r` is reached exactly when it is under the reading
+by id alone. -/
+theorem Requirement.satisfiedLevel_iff_satisfiedById {cs : List Claim} {r : Requirement}
     (hcs : ∀ c ∈ cs, c.subject = none) (hr : r.subject = none)
     (hcd : ∀ c ∈ cs, c.domain = none) (hrd : r.domain = none) :
-    r.Satisfied cs ↔ r.SatisfiedById cs := by
-  rw [satisfied_iff_satisfiedByKey hcd hrd]
+    r.SatisfiedLevel cs ↔ r.SatisfiedById cs := by
+  rw [satisfiedLevel_iff_satisfiedByKey hcd hrd]
   have hreads : ∀ c ∈ cs, c.id = r.claim → r.Reads c := fun c hc h =>
     ⟨h, (hcs c hc).trans hr.symm⟩
   constructor
@@ -1283,12 +2098,23 @@ theorem Requirement.satisfied_iff_satisfiedById {cs : List Claim} {r : Requireme
   · rintro ⟨⟨c, hc, hid⟩, hall⟩
     exact ⟨⟨c, hc, hreads c hc hid⟩, fun d hd hdid => hall d hd hdid.1⟩
 
+/-- Compatibility: when no claim of `cs` names a subject or states a range, `r` names no
+subject and asks for no range, and no claim that `r` reads carries an assumption, `r` is
+satisfied exactly when it is under the reading by id alone. The last hypothesis is needed: that
+reading does not read assumptions, and the check allows none. -/
+theorem Requirement.satisfied_iff_satisfiedById {cs : List Claim} {r : Requirement}
+    (hcs : ∀ c ∈ cs, c.subject = none) (hr : r.subject = none)
+    (hcd : ∀ c ∈ cs, c.domain = none) (hrd : r.domain = none)
+    (hno : ∀ c ∈ cs, r.Reads c → c.carried = []) :
+    r.Satisfied cs ↔ r.SatisfiedById cs :=
+  (satisfied_iff_satisfiedLevel hno).trans (satisfiedLevel_iff_satisfiedById hcs hr hcd hrd)
+
 /-- Security: a requirement about the subject `s` is not satisfied when no claim with its id
 is about `s`, whatever the claims with its id about other subjects, or about none, say. -/
 theorem Requirement.not_satisfied_of_no_claim_about {cs : List Claim} {r : Requirement}
     {s : String} (hr : r.subject = some s)
     (h : ∀ c ∈ cs, c.id = r.claim → c.subject ≠ some s) : ¬ r.Satisfied cs := by
-  rintro ⟨⟨c, hc, ⟨hid, hsub⟩, _⟩, _⟩
+  rintro ⟨⟨c, hc, ⟨⟨hid, hsub⟩, _⟩, _⟩, _⟩
   exact h c hc hid (hsub.trans hr)
 
 /-- Security: a requirement that names no subject is not satisfied when every claim with its
@@ -1297,28 +2123,13 @@ subject it is about. -/
 theorem Requirement.not_satisfied_of_only_claims_about {cs : List Claim} {r : Requirement}
     (hr : r.subject = none) (h : ∀ c ∈ cs, c.id = r.claim → c.subject ≠ none) :
     ¬ r.Satisfied cs := by
-  rintro ⟨⟨c, hc, ⟨hid, hsub⟩, _⟩, _⟩
+  rintro ⟨⟨c, hc, ⟨⟨hid, hsub⟩, _⟩, _⟩, _⟩
   exact h c hc hid (hsub.trans hr)
-
-/-- A claim that neither supports `r` nor is a refutation that applies to `r` changes nothing
-for `r`. -/
-theorem Requirement.satisfied_cons_of_not_supports_of_not_refutes {cs : List Claim}
-    {r : Requirement} {c : Claim} (hs : ¬ r.Supports c) (hr : ¬ r.Refutes c) :
-    r.Satisfied (c :: cs) ↔ r.Satisfied cs := by
-  simp only [Satisfied, List.mem_cons]
-  constructor
-  · rintro ⟨⟨d, rfl | hd, hsd⟩, hall, href⟩
-    · exact absurd hsd hs
-    · exact ⟨⟨d, hd, hsd⟩, fun x hx => hall x (.inr hx), fun x hx => href x (.inr hx)⟩
-  · rintro ⟨⟨d, hd, hsd⟩, hall, href⟩
-    exact ⟨⟨d, .inr hd, hsd⟩,
-      fun x hx hsx => hx.elim (fun e => absurd (e ▸ hsx) hs) fun hx => hall x hx hsx,
-      fun x hx hrx => hx.elim (fun e => absurd (e ▸ hrx) hr) fun hx => href x hx hrx⟩
 
 /-- A claim that `r` does not read changes nothing for `r`, whatever its status. -/
 theorem Requirement.satisfied_cons_of_not_reads {cs : List Claim} {r : Requirement} {c : Claim}
     (h : ¬ r.Reads c) : r.Satisfied (c :: cs) ↔ r.Satisfied cs :=
-  satisfied_cons_of_not_supports_of_not_refutes (fun hs => h hs.1) fun hr => h hr.1
+  satisfiedWith_cons_of_not_reads h
 
 /-- The limit of a refutation: a claim about another subject than the one of `r`, refuted or
 not, changes nothing for `r`. A refuted claim fails the requirements with its id and its own
@@ -1327,108 +2138,6 @@ subject. -/
 theorem Requirement.satisfied_cons_of_subject_ne {cs : List Claim} {r : Requirement} {c : Claim}
     (h : c.subject ≠ r.subject) : r.Satisfied (c :: cs) ↔ r.Satisfied cs :=
   satisfied_cons_of_not_reads fun hr => h hr.2
-
-/-! ### Ranges -/
-
-/-- Security: evidence is not reused beyond its range. A requirement over the range `D` is not
-satisfied when the test `D.sub E` fails for every claim that it reads and that states a range
-`E`, whatever those claims and the claims that state no range say. -/
-theorem Requirement.not_satisfied_of_no_claim_over {cs : List Claim} {r : Requirement}
-    {D : Domain} (hr : r.domain = some D)
-    (h : ∀ c ∈ cs, r.Reads c → ∀ E, c.domain = some E → D.sub E = false) :
-    ¬ r.Satisfied cs := by
-  rintro ⟨⟨c, hc, hid, hcov⟩, _⟩
-  cases hd : c.domain with
-  | none => simp [covers, hr, hd] at hcov
-  | some E => simp [covers, hr, hd, h c hc hid E hd] at hcov
-
-/-- Security: a missing statement is not read as the strongest one. A requirement over a range
-is not satisfied when every claim that it reads states no range. -/
-theorem Requirement.not_satisfied_of_claims_without_domain {cs : List Claim} {r : Requirement}
-    {D : Domain} (hr : r.domain = some D) (h : ∀ c ∈ cs, r.Reads c → c.domain = none) :
-    ¬ r.Satisfied cs :=
-  not_satisfied_of_no_claim_over hr fun c hc hid E hE => by
-    rw [h c hc hid] at hE
-    cases hE
-
-/-- Security: a requirement that asks for no range is not satisfied when every claim that it
-reads states one. A claim over some range never meets a requirement that does not say over
-which range it asks. -/
-theorem Requirement.not_satisfied_of_only_claims_over {cs : List Claim} {r : Requirement}
-    (hr : r.domain = none) (h : ∀ c ∈ cs, r.Reads c → c.domain ≠ none) :
-    ¬ r.Satisfied cs := by
-  rintro ⟨⟨c, hc, hid, hcov⟩, _⟩
-  cases hd : c.domain with
-  | none => exact h c hc hid hd
-  | some E => simp [covers, hr, hd] at hcov
-
-/-- What a satisfied requirement over a range means: some claim of `cs` with its id and its
-subject reaches the required status over a range that contains every point of the asked
-range. -/
-theorem Requirement.Satisfied.exists_covering {cs : List Claim} {r : Requirement} {D : Domain}
-    (h : r.Satisfied cs) (hr : r.domain = some D) :
-    ∃ c ∈ cs, r.Reads c ∧ r.required ≤ c.status ∧
-      ∃ E, c.domain = some E ∧ ∀ x, D.Holds x → E.Holds x := by
-  obtain ⟨⟨c, hc, hid, hcov⟩, hall, _⟩ := h
-  cases hd : c.domain with
-  | none => simp [covers, hr, hd] at hcov
-  | some E =>
-    have hsub : D.sub E = true := by simpa [covers, hr, hd] using hcov
-    exact ⟨c, hc, hid, hall c hc ⟨hid, hcov⟩, E, hd, Domain.sub_sound hsub⟩
-
-/-- Narrowing the asked range. A requirement satisfied over `D` is satisfied over a range `D'`
-inside `D` when every claim that supports it over `D'` reaches the required status. The
-hypothesis is needed (`Requirement.narrowing_can_fail`): narrowing never removes a supporting
-claim and never makes a refutation apply, but it can make a weaker claim over a smaller range
-a supporting claim, and every supporting claim must reach the required status. -/
-theorem Requirement.Satisfied.narrow {cs : List Claim} {r : Requirement} {D D' : Domain}
-    (h : r.Satisfied cs) (hr : r.domain = some D) (hsub : D'.sub D = true)
-    (hnew : ∀ c ∈ cs, ({ r with domain := some D' } : Requirement).Supports c →
-      r.required ≤ c.status) :
-    ({ r with domain := some D' } : Requirement).Satisfied cs := by
-  obtain ⟨⟨c, hc, hid, hcov⟩, _, href⟩ := h
-  refine ⟨⟨c, hc, hid, ?_⟩, hnew, fun d hd hrf => href d hd ⟨hrf.1, hrf.2.1, ?_⟩⟩
-  · cases hd : c.domain with
-    | none => simp [covers, hr, hd] at hcov
-    | some E =>
-      have hDE : D.sub E = true := by simpa [covers, hr, hd] using hcov
-      simp [covers, hd, Domain.sub_trans hsub hDE]
-  · have hel := hrf.2.2
-    cases hdd : d.domain with
-    | none => simp [elsewhere, hr, hdd]
-    | some E =>
-      cases hdis : D.disjoint E with
-      | false => simp [elsewhere, hr, hdd, hdis]
-      | true => simp [elsewhere, hdd, Domain.disjoint_of_sub hsub hdis] at hel
-
-/-- Narrowing the asked range can turn "satisfied" into "not satisfied": with a proof over
-`[0, 10]` and a test over `[2, 5]`, a requirement for `proven` over `[0, 10]` is satisfied (the
-test does not cover it, so only the proof supports), and the requirement over `[2, 5]` is not
-(both support, and the test does not reach `proven`). -/
-theorem Requirement.narrowing_can_fail :
-    (Requirement.mk "x" .proven none (some ⟨[("v", ⟨0, 10⟩)]⟩)).Satisfied
-        [⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨0, 10⟩)]⟩⟩,
-         ⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨2, 5⟩)]⟩⟩] ∧
-      ¬ (Requirement.mk "x" .proven none (some ⟨[("v", ⟨2, 5⟩)]⟩)).Satisfied
-        [⟨"x", .proven, "", "", [], [], none, some ⟨[("v", ⟨0, 10⟩)]⟩⟩,
-         ⟨"x", .tested, "", "", [], [], none, some ⟨[("v", ⟨2, 5⟩)]⟩⟩] := by
-  decide
-
-/-- The control of `Requirement.not_satisfied_of_refuted`: a claim whose range is provably
-elsewhere than a non-empty asked range (`D.disjoint E = true`), refuted or not, changes
-nothing for the requirement. (For an empty asked range the test `Domain.sub` can place it
-inside a range that `Domain.disjoint` places elsewhere; such a claim is then a supporting
-claim, and a refuted one fails the requirement.) -/
-theorem Requirement.satisfied_cons_of_disjoint {cs : List Claim} {r : Requirement} {c : Claim}
-    {D E : Domain} (hr : r.domain = some D) (hc : c.domain = some E)
-    (hd : D.disjoint E = true) (hne : ∃ x, D.Holds x) :
-    r.Satisfied (c :: cs) ↔ r.Satisfied cs :=
-  satisfied_cons_of_not_supports_of_not_refutes
-    (fun hs => by
-      have hsub : D.sub E = true := by simpa [covers, hr, hc] using hs.2
-      obtain ⟨x, hx⟩ := hne
-      exact Domain.disjoint_sound hd ⟨x, hx, Domain.sub_sound hsub x hx⟩)
-    (fun hrf => by simpa [elsewhere, hr, hc, hd] using hrf.2.2)
 
 /-- The result of a check: every requirement met, or the failing requirements. -/
 inductive Verdict where
@@ -1441,7 +2150,10 @@ def failing (cs : List Claim) (p : Profile) : List Requirement :=
   p.filter fun r => !r.holds cs
 
 /-- Check the claims `cs` against the profile `p`. The profile is an argument, with no
-default and no lowering: each requirement is compared with its own status. -/
+default and no lowering: each requirement is compared with its own status. No assumption is
+allowed: a claim that carries one fails the requirements that read it
+(`Requirement.Satisfied`). A profile that accepts named assumptions is checked with
+`checkAllowing`. -/
 def check (cs : List Claim) (p : Profile) : Verdict :=
   match failing cs p with
   | [] => .met
@@ -1492,62 +2204,256 @@ theorem check_unmet_of_not_satisfied {cs : List Claim} {p : Profile} {r : Requir
   have hne : failing cs p ≠ [] := List.ne_nil_of_mem hm
   exact ⟨failing cs p, check_unmet_iff.2 ⟨rfl, hne⟩, hm⟩
 
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and no requirement of `p` asks for one, `check` is met exactly when every requirement
+reads some claim and every claim that it reads reaches its level and carries no assumption, as
+before claims and requirements could state a range. -/
+theorem check_met_iff_of_no_domain {cs : List Claim} {p : Profile}
+    (hcs : ∀ c ∈ cs, c.domain = none) (hp : ∀ r ∈ p, r.domain = none) :
+    check cs p = .met ↔ ∀ r ∈ p, (∃ c ∈ cs, r.Reads c) ∧
+      ∀ c ∈ cs, r.Reads c → r.required ≤ c.status ∧ c.carried = [] :=
+  check_met_iff.trans (forall_congr' fun r => forall_congr' fun hr =>
+    Requirement.satisfied_iff_satisfiedByKey hcs (hp r hr))
+
 /-! ## Monotonicity -/
 
 /-- `Strengthened cs cs'`: `cs'` lists the same ids, subjects and ranges in the same order as
-`cs`, each with a status at least as strong. Evidence, scope, premises and assumptions may
-change. The range is fixed like the subject, since a change of range in either direction can
-turn "met" into "unmet": a wider range can make a claim that does not reach a requirement a
-supporting claim of it, and a narrower one, or none, can stop the only supporting claim from
-covering the asked range. -/
+`cs`, each with a status at least as strong and carrying (`Claim.carried`) no assumption that
+the claim of `cs` did not carry. Evidence, scope and premises may change, and assumptions may be
+dropped.
+
+A status at least as strong is not enough: a claim that gains an assumption is not stronger. A
+`tested` claim that names no assumption meets a requirement for `tested`, and the `proven`
+claim that names the assumption `h` does not; an `unknown` claim meets a requirement for
+`unknown`, and the `assumed` claim, which carries its own id, does not (the `#guard`s at the
+end of this file).
+
+The range is kept, written the same: a claim moved to another range no longer supports what it
+supported, whatever its status (a `#guard` at the end of this file). -/
 inductive Strengthened : List Claim → List Claim → Prop
   | nil : Strengthened [] []
   | cons {c c' : Claim} {cs cs' : List Claim} :
+      c.id = c'.id → c.subject = c'.subject → c.domain = c'.domain → c.status ≤ c'.status →
+      (∀ a ∈ c'.carried, a ∈ c.carried) → Strengthened cs cs' →
+      Strengthened (c :: cs) (c' :: cs')
+
+/-- Every claim of the stronger list has a claim of the weaker list with its id, its subject
+and its range, a status at most as strong, and every assumption that it carries. -/
+theorem Strengthened.exists_of_mem_right {cs cs' : List Claim} (hs : Strengthened cs cs')
+    {x' : Claim} (hx' : x' ∈ cs') :
+    ∃ x ∈ cs, x.id = x'.id ∧ x.subject = x'.subject ∧ x.domain = x'.domain ∧
+      x.status ≤ x'.status ∧ ∀ a ∈ x'.carried, a ∈ x.carried := by
+  induction hs with
+  | nil => exact nomatch hx'
+  | cons hid hsb hdm hle hsub _ ih =>
+    rcases List.mem_cons.1 hx' with rfl | hx'
+    · exact ⟨_, List.mem_cons_self .., hid, hsb, hdm, hle, hsub⟩
+    · obtain ⟨x, hx, h⟩ := ih hx'
+      exact ⟨x, List.mem_cons_of_mem _ hx, h⟩
+
+/-- Every claim of the weaker list has a claim of the stronger list with its id, its subject
+and its range, a status at least as strong, and no assumption that it does not carry. -/
+theorem Strengthened.exists_of_mem_left {cs cs' : List Claim} (hs : Strengthened cs cs')
+    {x : Claim} (hx : x ∈ cs) :
+    ∃ x' ∈ cs', x.id = x'.id ∧ x.subject = x'.subject ∧ x.domain = x'.domain ∧
+      x.status ≤ x'.status ∧ ∀ a ∈ x'.carried, a ∈ x.carried := by
+  induction hs with
+  | nil => exact nomatch hx
+  | cons hid hsb hdm hle hsub _ ih =>
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact ⟨_, List.mem_cons_self .., hid, hsb, hdm, hle, hsub⟩
+    · obtain ⟨x', hx', h⟩ := ih hx
+      exact ⟨x', List.mem_cons_of_mem _ hx', h⟩
+
+/-- `StrengthenedPlain cs cs'`: the relation that the monotonicity of the plain `check` uses
+(`check_mono_plain`). `cs'` lists the same ids, subjects and ranges in the same order as `cs`,
+each claim of `cs` that carries no assumption is replaced by one that carries none and has a
+status at least as strong, and no claim that is not refuted is replaced by a refuted one. A
+claim of `cs` that carries an assumption serves no requirement under `check`, so nothing more
+is asked of what replaces it: its status may be lower, but not `refuted`.
+
+The last condition is needed since claims can state a range. A claim that carries an assumption
+defeats only the range that it is over, so a requirement can be satisfied by a claim over
+another range; the same claim made `refuted` is a refutation that applies to that requirement (a
+`#guard` at the end of this file). For a claim that carries no assumption it follows from the
+condition on the status.
+
+Use it for a statement about `check` alone; use `Strengthened` for a statement that must also
+hold for `checkAllowing`.
+
+It is implied by `Strengthened` (`Strengthened.plain`) and it is enough for `check`
+(`check_mono_plain`). Among relations that pair claims of the same id, subject and range
+position by position, its condition on a claim that carries no assumption is necessary for one
+claim: if replacing `c` by `c'` of the same id, subject and range turns no satisfied
+requirement into an unsatisfied one, that condition holds
+(`StrengthenedPlain.of_satisfied_imp`).
+It is not the weakest relation on lists under which `check` is monotone: `check` is monotone on
+a pair of lists of two claims with one id that it does not relate, since a claim of the first
+list that carries an assumption makes it meet no requirement
+(`StrengthenedPlain.not_of_satisfied_imp`), on a pair of single claims with different ids
+(`StrengthenedPlain.not_of_satisfied_imp_of_id_ne`), and on a pair of single claims with one id
+and different subjects (`StrengthenedPlain.not_of_satisfied_imp_of_subject_ne`).
+It is not enough for `checkAllowing`: the `proven` claim that names `h` and the `unknown` claim
+that names `g` are related by it, and the first meets "`proven`, allowing `h`" while the second
+does not (an `example` at the end of this file). `checkAllowing_mono` needs `Strengthened`. -/
+inductive StrengthenedPlain : List Claim → List Claim → Prop
+  | nil : StrengthenedPlain [] []
+  | cons {c c' : Claim} {cs cs' : List Claim} :
       c.id = c'.id → c.subject = c'.subject → c.domain = c'.domain →
-      c.status ≤ c'.status → Strengthened cs cs' → Strengthened (c :: cs) (c' :: cs')
+      (c.carried = [] → c.status ≤ c'.status ∧ c'.carried = []) →
+      (c'.status = .refuted → c.status = .refuted) →
+      StrengthenedPlain cs cs' → StrengthenedPlain (c :: cs) (c' :: cs')
 
+/-- `Strengthened` implies the relation that the plain check needs. -/
+theorem Strengthened.plain {cs cs' : List Claim} (hs : Strengthened cs cs') :
+    StrengthenedPlain cs cs' := by
+  induction hs with
+  | nil => exact .nil
+  | @cons c c' _ _ hid hsb hdm hle hsub _ ih =>
+    refine .cons hid hsb hdm (fun hnil => ⟨hle, ?_⟩) (fun hr => ?_) ih
+    · cases hc : c'.carried with
+      | nil => rfl
+      | cons a l =>
+        have := hsub a (hc ▸ List.mem_cons_self ..)
+        rw [hnil] at this
+        cases this
+    · have hle' : c.status ≤ c'.status := hle
+      rw [hr] at hle'
+      exact Status.le_antisymm hle' (Status.refuted_le _)
+
+theorem StrengthenedPlain.exists_of_mem_right {cs cs' : List Claim}
+    (hs : StrengthenedPlain cs cs') {x' : Claim} (hx' : x' ∈ cs') :
+    ∃ x ∈ cs, x.id = x'.id ∧ x.subject = x'.subject ∧ x.domain = x'.domain ∧
+      (x.carried = [] → x.status ≤ x'.status ∧ x'.carried = []) ∧
+      (x'.status = .refuted → x.status = .refuted) := by
+  induction hs with
+  | nil => exact nomatch hx'
+  | cons hid hsb hdm h hr _ ih =>
+    rcases List.mem_cons.1 hx' with rfl | hx'
+    · exact ⟨_, List.mem_cons_self .., hid, hsb, hdm, h, hr⟩
+    · obtain ⟨x, hx, h⟩ := ih hx'
+      exact ⟨x, List.mem_cons_of_mem _ hx, h⟩
+
+theorem StrengthenedPlain.exists_of_mem_left {cs cs' : List Claim}
+    (hs : StrengthenedPlain cs cs') {x : Claim} (hx : x ∈ cs) :
+    ∃ x' ∈ cs', x.id = x'.id ∧ x.subject = x'.subject ∧ x.domain = x'.domain ∧
+      (x.carried = [] → x.status ≤ x'.status ∧ x'.carried = []) ∧
+      (x'.status = .refuted → x.status = .refuted) := by
+  induction hs with
+  | nil => exact nomatch hx
+  | cons hid hsb hdm h hr _ ih =>
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact ⟨_, List.mem_cons_self .., hid, hsb, hdm, h, hr⟩
+    · obtain ⟨x', hx', h⟩ := ih hx
+      exact ⟨x', List.mem_cons_of_mem _ hx', h⟩
+
+/-- A requirement satisfied under the plain check stays satisfied under `StrengthenedPlain`. -/
+theorem Requirement.Satisfied.mono_plain {cs cs' : List Claim} {r : Requirement}
+    (hs : StrengthenedPlain cs cs') (h : r.Satisfied cs) : r.Satisfied cs' :=
+  SatisfiedWith.of_paired (fun _ hx _ => hs.exists_of_mem_left hx)
+    (fun _ hx' _ => hs.exists_of_mem_right hx') (fun _ _ h => ⟨h.1, h.2.1, h.2.2.1⟩)
+    (fun _ _ h _ hg => ⟨Status.le_trans hg.1 (h.2.2.2.1 hg.2).1, (h.2.2.2.1 hg.2).2⟩)
+    (fun _ _ h => h.2.2.2.2) h
+
+/-- Monotonicity of the plain check under `StrengthenedPlain`, which asks less than
+`Strengthened`: it never turns "met" into "unmet". -/
+theorem check_mono_plain {cs cs' : List Claim} {p : Profile} (hs : StrengthenedPlain cs cs')
+    (h : check cs p = .met) : check cs' p = .met :=
+  check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono_plain hs
+
+/-- Necessity, for one claim: if replacing `c` by `c'`, with the same id, subject and range,
+turns no satisfied requirement into an unsatisfied one, and `c'` is not refuted unless `c` is,
+the two are related as `StrengthenedPlain` asks. The hypothesis on the subject is needed, like
+the one on the id (`StrengthenedPlain.not_of_satisfied_imp_of_subject_ne`). The hypothesis on
+`refuted` is not implied by the others for one claim: an `assumed` claim satisfies no
+requirement, so replacing it by a refuted one turns no satisfied requirement into an
+unsatisfied one. -/
+theorem StrengthenedPlain.of_satisfied_imp {c c' : Claim} (hid : c.id = c'.id)
+    (hsb : c.subject = c'.subject) (hdm : c.domain = c'.domain)
+    (href : c'.status = .refuted → c.status = .refuted)
+    (h : ∀ r : Requirement, r.Satisfied [c] → r.Satisfied [c']) :
+    StrengthenedPlain [c] [c'] :=
+  .cons hid hsb hdm (fun hnil => by
+    have hsat : (Requirement.mk c.id c.status c.subject c.domain).Satisfied [c] :=
+      ⟨⟨c, List.mem_singleton.2 rfl, ⟨⟨rfl, rfl⟩, Requirement.covers_of_domain_eq rfl⟩,
+        ⟨Status.le_refl _, hnil⟩,
+        fun d hd _ _ => by rw [List.mem_singleton.1 hd]; exact ⟨Status.le_refl _, hnil⟩⟩,
+        fun d hd hrf => by rw [List.mem_singleton.1 hd] at hrf; exact hrf.2.1⟩
+    obtain ⟨⟨d, hd, _, hg, _⟩, _⟩ := h _ hsat
+    rw [List.mem_singleton.1 hd] at hg
+    exact hg) href .nil
+
+/-- The limit of `StrengthenedPlain.of_satisfied_imp`, for lists: `StrengthenedPlain` is not
+necessary for the monotonicity of the plain check. The list of a `tested` claim `x` and a
+`proven` claim `x` that names `h` meets no requirement, so replacing the first claim by a
+`refuted` one turns no satisfied requirement into an unsatisfied one; the two lists are not
+related, since the first claim carries nothing and its status is lowered. -/
+theorem StrengthenedPlain.not_of_satisfied_imp :
+    (∀ r : Requirement,
+      r.Satisfied [⟨"x", .tested, "", "", [], [], none, none⟩,
+        ⟨"x", .proven, "", "", [], ["h"], none, none⟩] →
+      r.Satisfied [⟨"x", .refuted, "", "", [], [], none, none⟩,
+        ⟨"x", .proven, "", "", [], ["h"], none, none⟩]) ∧
+    ¬ StrengthenedPlain
+      [⟨"x", .tested, "", "", [], [], none, none⟩,
+        ⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+      [⟨"x", .refuted, "", "", [], [], none, none⟩,
+        ⟨"x", .proven, "", "", [], ["h"], none, none⟩] := by
+  refine ⟨fun r h => ?_, fun h => ?_⟩
+  · obtain ⟨⟨d, hd, hs, _, hall⟩, _⟩ := h
+    have hx : r.Reads ⟨"x", .proven, "", "", [], ["h"], none, none⟩ ∧
+        Claim.sameRange ⟨"x", .proven, "", "", [], ["h"], none, none⟩ d = true := by
+      rcases List.mem_cons.1 hd with rfl | hd
+      · exact ⟨hs.1, rfl⟩
+      · obtain rfl := List.mem_singleton.1 hd
+        exact ⟨hs.1, rfl⟩
+    exact absurd (hall ⟨"x", .proven, "", "", [], ["h"], none, none⟩
+      (List.mem_cons_of_mem _ (List.mem_singleton.2 rfl)) hx.1 hx.2).2 (by simp [Claim.carried])
+  · cases h with
+    | cons _ _ _ h _ _ => exact absurd (h (by simp [Claim.carried])).1 (by decide)
+
+/-- The limit of `StrengthenedPlain.of_satisfied_imp`, for one claim: its hypothesis that the
+ids are equal is not implied by monotonicity. An `assumed` claim `x` meets no requirement, so
+replacing it by a `proven` claim `y` turns no satisfied requirement into an unsatisfied one; the
+two are not related, since their ids differ. -/
+theorem StrengthenedPlain.not_of_satisfied_imp_of_id_ne :
+    (∀ r : Requirement, r.Satisfied [⟨"x", .assumed, "", "", [], [], none, none⟩] →
+      r.Satisfied [⟨"y", .proven, "", "", [], [], none, none⟩]) ∧
+    ¬ StrengthenedPlain [⟨"x", .assumed, "", "", [], [], none, none⟩]
+      [⟨"y", .proven, "", "", [], [], none, none⟩] := by
+  refine ⟨fun r h => ?_, fun h => ?_⟩
+  · obtain ⟨⟨d, hd, _, hg, _⟩, _⟩ := h
+    exact absurd hg.2 (by rw [List.mem_singleton.1 hd]; simp [Claim.carried])
+  · cases h with
+    | cons hid _ _ _ _ _ => exact absurd hid (by decide)
+
+/-- The limit of `StrengthenedPlain.of_satisfied_imp`, for one claim: its hypothesis that the
+subjects are equal is not implied by monotonicity and equal ids. An `assumed` claim `x` with no
+subject meets no requirement, so replacing it by a `proven` claim `x` about the subject `m`
+turns no satisfied requirement into an unsatisfied one; the two are not related, since their
+subjects differ. -/
+theorem StrengthenedPlain.not_of_satisfied_imp_of_subject_ne :
+    (∀ r : Requirement, r.Satisfied [⟨"x", .assumed, "", "", [], [], none, none⟩] →
+      r.Satisfied [⟨"x", .proven, "", "", [], [], some "m", none⟩]) ∧
+    ¬ StrengthenedPlain [⟨"x", .assumed, "", "", [], [], none, none⟩]
+      [⟨"x", .proven, "", "", [], [], some "m", none⟩] := by
+  refine ⟨fun r h => ?_, fun h => ?_⟩
+  · obtain ⟨⟨d, hd, _, hg, _⟩, _⟩ := h
+    exact absurd hg.2 (by rw [List.mem_singleton.1 hd]; simp [Claim.carried])
+  · cases h with
+    | cons _ hsb _ _ _ _ => exact nomatch hsb
+
+/-- A corollary of `Requirement.Satisfied.mono_plain`, by `Strengthened.plain`. -/
 theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
-    (hs : Strengthened cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
-  have key : (∀ x' ∈ cs', ∃ x ∈ cs, x.id = x'.id ∧ x.subject = x'.subject ∧
-        x.domain = x'.domain ∧ x.status ≤ x'.status) ∧
-      ∀ x ∈ cs, ∃ x' ∈ cs',
-        x'.id = x.id ∧ x'.subject = x.subject ∧ x'.domain = x.domain := by
-    clear h
-    induction hs with
-    | nil => exact ⟨fun _ hx => (nomatch hx), fun _ hx => (nomatch hx)⟩
-    | cons hid hsub hdom hle _ ih =>
-      refine ⟨fun x' hx' => ?_, fun x hx => ?_⟩
-      · rcases List.mem_cons.1 hx' with rfl | hx'
-        · exact ⟨_, List.mem_cons_self .., hid, hsub, hdom, hle⟩
-        · obtain ⟨x, hx, hxid, hxsub, hxdom, hxle⟩ := ih.1 x' hx'
-          exact ⟨x, List.mem_cons_of_mem _ hx, hxid, hxsub, hxdom, hxle⟩
-      · rcases List.mem_cons.1 hx with rfl | hx
-        · exact ⟨_, List.mem_cons_self .., hid.symm, hsub.symm, hdom.symm⟩
-        · obtain ⟨x', hx', hxid⟩ := ih.2 x hx
-          exact ⟨x', List.mem_cons_of_mem _ hx', hxid⟩
-  have hcov : ∀ {x x' : Claim}, x.domain = x'.domain → r.covers x = r.covers x' :=
-    fun h => by simp only [Requirement.covers, h]
-  have hels : ∀ {x x' : Claim}, x.domain = x'.domain → r.elsewhere x = r.elsewhere x' :=
-    fun h => by simp only [Requirement.elsewhere, h]
-  obtain ⟨⟨d, hd, hdr, hdc⟩, hall, href⟩ := h
-  obtain ⟨d', hd', hdid', hdsub', hddom'⟩ := key.2 d hd
-  refine ⟨⟨d', hd', ⟨hdid'.trans hdr.1, hdsub'.trans hdr.2⟩, (hcov hddom').trans hdc⟩,
-    fun x' hx' hs' => ?_, fun x' hx' hr' => ?_⟩
-  · obtain ⟨x, hx, hxid, hxsub, hxdom, hxle⟩ := key.1 x' hx'
-    exact Status.le_trans (hall x hx
-      ⟨⟨hxid.trans hs'.1.1, hxsub.trans hs'.1.2⟩, (hcov hxdom).trans hs'.2⟩) hxle
-  · obtain ⟨x, hx, hxid, hxsub, hxdom, hxle⟩ := key.1 x' hx'
-    have hxr : x.status = .refuted := by
-      have hle := hxle
-      rw [hr'.2.1] at hle
-      exact Status.le_antisymm hle (Status.refuted_le _)
-    exact Status.le_trans (href x hx
-      ⟨⟨hxid.trans hr'.1.1, hxsub.trans hr'.1.2⟩, hxr, (hels hxdom).trans hr'.2.2⟩) hxle
+    (hs : Strengthened cs cs') (h : r.Satisfied cs) : r.Satisfied cs' :=
+  h.mono_plain hs.plain
 
-/-- Monotonicity: strengthening the evidence never turns "met" into "unmet". -/
+/-- Monotonicity: strengthening the evidence never turns "met" into "unmet". A corollary of
+`check_mono_plain`, which asks less; `Strengthened` is the relation that `checkAllowing_mono`
+needs. -/
 theorem check_mono {cs cs' : List Claim} {p : Profile} (hs : Strengthened cs cs')
     (h : check cs p = .met) : check cs' p = .met :=
-  check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono hs
+  check_mono_plain hs.plain h
 
 /-- The verdict does not depend on the order of the claims. -/
 theorem check_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : Profile) :
@@ -1569,6 +2475,14 @@ and then checks as `check` does. Against
 an inventory that the full set of claims matches, removing claims never turns "unmet" into
 "met" (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`).
 
+The inventory counts by id and subject, not by range: every record with the id and the subject
+is counted, whatever range it states and whatever range the requirement asks for. A removed
+refutation over any range, and a removed weaker record over the range that serves, both change
+the count. A record of another id or subject is not counted, and changes nothing for the
+requirement (`Requirement.satisfied_cons_of_not_reads`). A record whose range is rewritten
+keeps the count: a refutation moved to a range that is provably elsewhere is not detected (a
+`#guard` at the end of this file).
+
 What the model does not contain: that the inventory is the one the issuer issued. An inventory
 lowered together with the claims passes; its integrity is an assumption of every result here.
 -/
@@ -1584,9 +2498,7 @@ that subject that the issuer of a set of claims says it issued
 abbrev ClaimInventory := String → Option String → Nat
 
 /-- `r` is satisfied by `cs`, and `cs` has exactly as many claims with the id `r.claim` and the
-subject `r.subject` as the inventory `inv` says. The count is of every claim that `r` reads,
-whatever its range: the supporting claims and the refutations that apply are among them, so a
-removed record of either kind changes the count. -/
+subject `r.subject` as the inventory `inv` says. -/
 def Requirement.SatisfiedComplete (inv : ClaimInventory) (cs : List Claim) (r : Requirement) :
     Prop :=
   cs.countP r.reads = inv r.claim r.subject ∧ r.Satisfied cs
@@ -1619,23 +2531,27 @@ theorem checkComplete_met_iff {inv : ClaimInventory} {cs : List Claim} {p : Prof
   unfold checkComplete
   split <;> simp_all
 
+/-- The verdict against an inventory does not depend on the order of the claims. -/
+theorem checkComplete_perm {inv : ClaimInventory} {cs cs' : List Claim} (hp : cs.Perm cs')
+    (p : Profile) : checkComplete inv cs p = checkComplete inv cs' p := by
+  have hf : (p.filter fun r => !r.holdsComplete inv cs) =
+      p.filter fun r => !r.holdsComplete inv cs' :=
+    List.filter_congr fun r _ => by
+      have : r.holds cs = r.holds cs' := Bool.eq_iff_iff.2 (by
+        rw [Requirement.holds_iff, Requirement.holds_iff]
+        exact Requirement.satisfied_perm hp)
+      simp only [Requirement.holdsComplete, hp.countP_eq, this]
+  unfold checkComplete
+  rw [hf]
+
 /-- Security: against an inventory that the claims `cs` match on the id and the subject of `r`,
 a sublist of `cs` satisfies `r` only if `cs` does. Removing claims never turns "unmet" into
 "met". -/
 theorem Requirement.SatisfiedComplete.of_sublist {inv : ClaimInventory} {cs cs' : List Claim}
     {r : Requirement} (hsub : cs'.Sublist cs)
     (hinv : cs.countP r.reads = inv r.claim r.subject)
-    (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs := by
-  have hf : cs'.filter r.reads = cs.filter r.reads :=
-    (hsub.filter _).eq_of_length (by
-      rw [← List.countP_eq_length_filter, ← List.countP_eq_length_filter, h.1, hinv])
-  have hmem : ∀ d ∈ cs, r.Reads d → d ∈ cs' := fun d hd hdid => by
-    have hd' : d ∈ cs.filter r.reads := List.mem_filter.2 ⟨hd, (r.reads_iff d).2 hdid⟩
-    rw [← hf] at hd'
-    exact (List.mem_filter.1 hd').1
-  obtain ⟨⟨c, hc, hs⟩, hall, href⟩ := h.2
-  exact ⟨hinv, ⟨c, hsub.subset hc, hs⟩, fun d hd hds => hall d (hmem d hd hds.1) hds,
-    fun d hd hdr => href d (hmem d hd hdr.1) hdr⟩
+    (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs :=
+  ⟨hinv, SatisfiedWith.of_sublist hsub (h.1.trans hinv.symm) h.2⟩
 
 /-- Security: against an inventory that the claims `cs` match on every id and subject of the
 profile, a sublist of `cs` is "met" only if `cs` is. -/
@@ -1649,14 +2565,15 @@ theorem checkComplete_of_sublist {inv : ClaimInventory} {cs cs' : List Claim} {p
 two claims with one id (and no subject) turns "not satisfied" into "satisfied". -/
 theorem Requirement.satisfied_of_refutation_deleted (x e s : String) :
     ¬ (Requirement.mk x .proven none none).Satisfied
-        [⟨x, .refuted, e, s, [], [], none, none⟩,
-         ⟨x, .proven, e, s, [], [], none, none⟩] ∧
+        [⟨x, .refuted, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩] ∧
       (Requirement.mk x .proven none none).Satisfied
         [⟨x, .proven, e, s, [], [], none, none⟩] :=
   ⟨Requirement.not_satisfied_of_refuted (List.mem_cons_self ..) ⟨rfl, rfl⟩ rfl rfl nofun,
-    ⟨_, List.mem_cons_self .., ⟨rfl, rfl⟩, rfl⟩,
-    fun c hc _ => by rw [List.mem_singleton.1 hc]; exact Status.le_refl _,
-    fun c hc _ => by rw [List.mem_singleton.1 hc]; exact Status.le_refl _⟩
+    ⟨_, List.mem_cons_self .., ⟨⟨rfl, rfl⟩, rfl⟩, ⟨Status.le_refl _, rfl⟩, fun c hc _ _ => by
+      rw [List.mem_singleton.1 hc]; exact ⟨Status.le_refl _, rfl⟩⟩,
+    fun c hc hrf => by
+      rw [List.mem_singleton.1 hc] at hrf
+      exact absurd (show Status.proven = Status.refuted from hrf.2.1) (by decide)⟩
 
 /-! ## Supports: independent evidence for one conclusion
 
@@ -1760,6 +2677,10 @@ theorem Claim.support_status_le_unknown_of_domain {c : Claim} (h : c.domain ≠ 
   have hn : c.domain.isNone = false := by cases hs : c.domain <;> simp_all
   simp only [Claim.support, hn, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
   exact Status.meet_le_right _ _
+
+/-- The support of a claim rests on everything the claim carries, whatever its subject: the
+subject lowers the status of the support and drops no assumption. -/
+theorem Claim.support_assumptions (c : Claim) : c.support.assumptions = c.carried := rfl
 
 /-- A conclusion: an id (unique within a set of conclusions) and its independent
 supports. A conclusion with no support is not established. -/
@@ -2169,6 +3090,762 @@ theorem SupportRequirement.SatisfiedComplete.of_sublist {inv : Inventory}
   have heq : c'.supports = c.supports := hsub.eq_of_length (hlen.trans hinv.symm)
   exact ⟨⟨c, hc, hinv⟩, c, hc, heq ▸ hno, heq ▸ hm⟩
 
+/-! ## Requirements with allowed assumptions
+
+`Requirement.Satisfied` allows no assumption. A claim that names assumptions
+(`Claim.assumptions`), or that is itself an assumption (`assumed`), is accepted only by a
+requirement that names what it carries (`Claim.carried`): `Requirement.SatisfiedAllowing` is
+`Requirement.SatisfiedWith` for the condition that a claim reaches the level of the requirement
+and that each assumption it carries is in a list `allowed` that the requirement states. The
+condition is asked of the supporting claim and of every claim that the requirement reads
+(`Requirement.Reads`: its id and its subject) over the same range; a claim over another range is
+not asked, so an assumption that is not allowed defeats the range that it is over, and no other.
+It reads the status of the claim itself. For claims that name no subject and state no range it
+is `SupportRequirement.Meets` applied to every claim that the requirement reads, read as a
+support (`Claim.support`, `Requirement.satisfiedAllowing_iff_meets_support`); the support of a
+claim about a subject or over a range is lowered, so that path would refuse every such claim
+above `unknown`. With `allowed = []` it is `Requirement.Satisfied`, and `checkAllowing` is
+`check`.
+
+What is proven, by theorem:
+
+* with nothing allowed it is the plain check, for one requirement
+  (`Requirement.satisfied_iff_satisfiedAllowing_nil`) and for a profile, where the requirements
+  reported are those that `check` reports (`checkAllowing_nil`,
+  `check_met_iff_checkAllowing_nil`); what the plain check accepts is accepted under every
+  allowed list (`Requirement.Satisfied.satisfiedAllowing`);
+* allowing assumptions never lowers the level: it is never more permissive than the level alone
+  (`Requirement.SatisfiedAllowing.satisfiedLevel`). It can be more permissive than the plain
+  check, which is its purpose, and it is the same when no claim that the requirement reads
+  carries an assumption (`Requirement.satisfiedAllowing_iff_satisfied`), or when the required
+  status is `proven` or `tested` and no claim that it reads names an assumption
+  (`Requirement.satisfiedAllowing_iff_satisfied_of_floor`);
+* security, no unconditional acceptance: a claim that the requirement reads and that carries an
+  assumption outside `allowed` fails the requirement, whatever its status, when every supporting
+  claim is over its range (`Requirement.not_satisfiedAllowing_of_not_allowed`), as is the case
+  when no claim states a range;
+* allowing more assumptions never turns "satisfied" into "not satisfied"
+  (`Requirement.SatisfiedAllowing.mono_allowed`);
+* a refuted claim that the requirement reads, and whose range is not provably elsewhere, still
+  fails it (`Requirement.not_satisfiedAllowing_of_refuted`), wherever it stands
+  (`Requirement.satisfiedAllowing_perm`, `checkAllowing_perm`);
+* allowing the name of an `assumed` claim does not lower the status that is required: for
+  `proven` or `tested`, an `assumed` claim that the requirement reads fails it for every
+  `allowed`, when every supporting claim is over its range
+  (`Requirement.not_satisfiedAllowing_of_assumed`);
+* for claims and requirements that state no range it is the reading by id and subject
+  (`Requirement.satisfiedAllowing_iff_satisfiedByKey`);
+* the subject is matched exactly, as by the plain check: a claim about another subject, or
+  about none, is not read (`Requirement.not_satisfiedAllowing_of_no_claim_about`);
+* the check is sound and complete: `checkAllowing_eq_nil_iff`, `mem_checkAllowing`;
+* strengthening evidence (`Strengthened`) never turns "met" into "unmet", for every allowed
+  list: `Requirement.SatisfiedAllowing.mono`, `checkAllowing_mono`;
+* the reasons of refusal (`Requirement.refusals`) are empty exactly when the requirement is met
+  (`Requirement.refusals_eq_nil_iff`), and they are the same, up to their order, for any
+  reordering of the claims (`Requirement.refusals_perm`).
+
+What this section does not contain: a conclusion that rests on a tested claim and on an assumed
+claim together has, by `combineStatus`, the status `unknown`, and no `allowed` list makes it
+reach `tested`; a reading of such a chain is not defined here. Whether an allowed assumption
+holds is outside the model.
+-/
+
+/-- `r` is satisfied by `cs` under the allowed assumptions `allowed`: `Requirement.SatisfiedWith`
+for the condition that a claim is at least as strong as `r.required` and carries
+(`Claim.carried`) no assumption outside `allowed`. So the range of some claim of `cs` serves
+`r` (that claim has the id `r.claim` and the subject `r.subject`, its range covers the asked
+one, it meets the condition, and so does every claim with that id and subject over the same
+range), and no refutation applies. It is `Requirement.Satisfied` with "carries no assumption
+outside `allowed`" in place of "carries no assumption", and it reads the status of the claim
+itself, whatever its subject and its range. It does not go through `Claim.support`, which lowers
+the status of a claim about a subject or over a range; for claims that name no subject and
+state no range the two agree (`Requirement.satisfiedAllowing_iff_meets_support`). -/
+def Requirement.SatisfiedAllowing (allowed : List String) (cs : List Claim) (r : Requirement) :
+    Prop :=
+  r.SatisfiedWith (fun c => r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed) cs
+
+/-- `Requirement.SatisfiedAllowing` in terms of statuses, carried assumptions and ranges. -/
+theorem Requirement.satisfiedAllowing_iff {allowed : List String} {cs : List Claim}
+    {r : Requirement} :
+    r.SatisfiedAllowing allowed cs ↔
+      (∃ c ∈ cs, r.Supports c ∧ (r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed) ∧
+        ∀ d ∈ cs, r.Reads d → d.sameRange c = true →
+          r.required ≤ d.status ∧ ∀ a ∈ d.carried, a ∈ allowed) ∧
+      ∀ c ∈ cs, r.Refutes c → r.required = .refuted :=
+  Iff.rfl
+
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and `r` asks for none, `r` is satisfied under `allowed` exactly when it reads some claim
+of `cs` and every claim of `cs` that it reads is at least as strong as `r.required` and carries
+no assumption outside `allowed`, which is what `Requirement.SatisfiedAllowing` was before
+claims and requirements could state a range. -/
+theorem Requirement.satisfiedAllowing_iff_satisfiedByKey {allowed : List String}
+    {cs : List Claim} {r : Requirement} (hcs : ∀ c ∈ cs, c.domain = none)
+    (hr : r.domain = none) :
+    r.SatisfiedAllowing allowed cs ↔ (∃ c ∈ cs, r.Reads c) ∧
+      ∀ c ∈ cs, r.Reads c →
+        r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed :=
+  satisfiedWith_iff_of_no_domain (fun _ h => h.1) hcs hr
+
+/-- The relation to the requirements on supports: when every claim that `r` reads names no
+subject, no claim states a range and `r` asks for none, `Requirement.SatisfiedAllowing` asks
+`SupportRequirement.Meets` of every claim that `r` reads, read as a support (`Claim.support`).
+The hypotheses are needed: the support of a claim about a subject or over a range is at most
+`unknown` (`Claim.support_status_le_unknown`, `Claim.support_status_le_unknown_of_domain`), so
+through `Claim.support` such a claim would meet no requirement above `unknown` (a `#guard` at
+the end of this file). -/
+theorem Requirement.satisfiedAllowing_iff_meets_support {allowed : List String}
+    {cs : List Claim} {r : Requirement} (hns : ∀ c ∈ cs, r.Reads c → c.subject = none)
+    (hcd : ∀ c ∈ cs, c.domain = none) (hrd : r.domain = none) :
+    r.SatisfiedAllowing allowed cs ↔ (∃ c ∈ cs, r.Reads c) ∧
+      ∀ c ∈ cs, r.Reads c →
+        SupportRequirement.Meets ⟨r.claim, r.required, allowed⟩ c.support :=
+  (satisfiedAllowing_iff_satisfiedByKey hcd hrd).trans
+    (and_congr_right fun _ => forall_congr' fun c => forall_congr' fun hc =>
+      forall_congr' fun hr => by
+        rw [Claim.support_of_no_subject (hns c hc hr) (hcd c hc)]
+        exact Iff.rfl)
+
+/-- The computable form of `Requirement.SatisfiedAllowing`. -/
+def Requirement.holdsAllowing (allowed : List String) (cs : List Claim) (r : Requirement) : Bool :=
+  r.holdsWith (fun c => r.required.ble c.status && c.carried.all (· ∈ allowed)) cs
+
+theorem Requirement.holdsAllowing_iff (allowed : List String) (cs : List Claim) (r : Requirement) :
+    r.holdsAllowing allowed cs = true ↔ r.SatisfiedAllowing allowed cs :=
+  holdsWith_iff (fun c => by
+    rw [Bool.and_eq_true]
+    exact and_congr Iff.rfl (by simp)) cs r
+
+instance (allowed : List String) (cs : List Claim) (r : Requirement) :
+    Decidable (r.SatisfiedAllowing allowed cs) :=
+  decidable_of_iff _ (r.holdsAllowing_iff allowed cs)
+
+/-- Allowing assumptions never lowers the level: a requirement satisfied under any `allowed`
+list reaches its level (`Requirement.SatisfiedLevel`). It need not be satisfied in the sense of
+`Requirement.Satisfied`, which allows nothing: a `proven` claim that names `h` meets the
+requirement that allows `h`, and not the plain one (a `#guard` at the end of this file). -/
+theorem Requirement.SatisfiedAllowing.satisfiedLevel {allowed : List String} {cs : List Claim}
+    {r : Requirement} (h : r.SatisfiedAllowing allowed cs) : r.SatisfiedLevel cs :=
+  SatisfiedWith.imp (fun _ _ _ hg => hg.1) h
+
+/-- The plain check is the check with nothing allowed. -/
+theorem Requirement.satisfied_iff_satisfiedAllowing_nil {cs : List Claim} {r : Requirement} :
+    r.Satisfied cs ↔ r.SatisfiedAllowing [] cs :=
+  ⟨SatisfiedWith.imp fun _ _ _ hg => ⟨hg.1, fun a ha => by rw [hg.2] at ha; cases ha⟩,
+    SatisfiedWith.imp fun _ _ _ hg =>
+      ⟨hg.1, List.eq_nil_iff_forall_not_mem.2 fun a ha => by cases hg.2 a ha⟩⟩
+
+/-- The computable forms agree: `Requirement.holds` is `Requirement.holdsAllowing` with nothing
+allowed. -/
+theorem Requirement.holds_eq_holdsAllowing_nil (cs : List Claim) (r : Requirement) :
+    r.holds cs = r.holdsAllowing [] cs :=
+  Bool.eq_iff_iff.2 (by
+    rw [holds_iff, holdsAllowing_iff]; exact satisfied_iff_satisfiedAllowing_nil)
+
+/-- Monotone in the allowed list: a requirement satisfied under `allowed` is satisfied under
+every list that contains `allowed`. -/
+theorem Requirement.SatisfiedAllowing.mono_allowed {allowed allowed' : List String}
+    {cs : List Claim} {r : Requirement} (hsub : allowed ⊆ allowed')
+    (h : r.SatisfiedAllowing allowed cs) : r.SatisfiedAllowing allowed' cs :=
+  SatisfiedWith.imp (fun _ _ _ hg => ⟨hg.1, fun a ha => hsub (hg.2 a ha)⟩) h
+
+/-- Narrowing the asked range keeps "satisfied" under an allowed list, with no other hypothesis
+(`Requirement.SatisfiedWith.narrow`). -/
+theorem Requirement.SatisfiedAllowing.narrow {allowed : List String} {cs : List Claim}
+    {r : Requirement} {D D' : Domain} (h : r.SatisfiedAllowing allowed cs)
+    (hr : r.domain = some D) (hsub : D'.sub D = true) :
+    ({ r with domain := some D' } : Requirement).SatisfiedAllowing allowed cs :=
+  SatisfiedWith.narrow h hr hsub
+
+/-- What the plain check accepts is accepted under every allowed list. -/
+theorem Requirement.Satisfied.satisfiedAllowing {allowed : List String} {cs : List Claim}
+    {r : Requirement} (h : r.Satisfied cs) : r.SatisfiedAllowing allowed cs :=
+  (satisfied_iff_satisfiedAllowing_nil.1 h).mono_allowed (List.nil_subset _)
+
+/-- Compatibility: when no claim of `cs` that `r` reads carries an assumption, the allowed list
+changes nothing: the requirement is satisfied under it exactly when the plain check satisfies it
+(and, by `Requirement.satisfied_iff_satisfiedLevel`, when its level is reached). -/
+theorem Requirement.satisfiedAllowing_iff_satisfied {allowed : List String} {cs : List Claim}
+    {r : Requirement} (hno : ∀ c ∈ cs, r.Reads c → c.carried = []) :
+    r.SatisfiedAllowing allowed cs ↔ r.Satisfied cs :=
+  ⟨fun h => (satisfied_iff_satisfiedLevel hno).2 h.satisfiedLevel, Satisfied.satisfiedAllowing⟩
+
+/-- A claim that is not `assumed` carries exactly its named assumptions. -/
+theorem Claim.carried_of_ne_assumed {c : Claim} (h : c.status ≠ .assumed) :
+    c.carried = c.assumptions := by
+  simp [Claim.carried, h]
+
+/-- Compatibility for a required status of `proven` or `tested`: when no claim of `cs` that `r`
+reads names an assumption (`Claim.assumptions`), the allowed list changes nothing: the
+requirement is satisfied under it exactly when the plain check satisfies it (and, by
+`Requirement.satisfied_iff_satisfiedLevel_of_floor`, when its level is reached). A claim that
+`r` reads may be `assumed`, and so carry its own id: it fails every reading, since `assumed` is
+below neither `proven` nor `tested`. -/
+theorem Requirement.satisfiedAllowing_iff_satisfied_of_floor {allowed : List String}
+    {cs : List Claim} {r : Requirement} (hreq : r.required = .proven ∨ r.required = .tested)
+    (hno : ∀ c ∈ cs, r.Reads c → c.assumptions = []) :
+    r.SatisfiedAllowing allowed cs ↔ r.Satisfied cs :=
+  ⟨fun h => (satisfied_iff_satisfiedLevel_of_floor hreq hno).2 h.satisfiedLevel,
+    Satisfied.satisfiedAllowing⟩
+
+/-- Security, no unconditional acceptance: a claim that a requirement reads and that carries an
+assumption outside `allowed` fails the requirement, whatever its status, when every supporting
+claim of `cs` is over its range. The last hypothesis is needed since claims can state a range:
+an assumption that is not allowed defeats the range that it is over, and a supporting claim
+over another range is not defeated (a `#guard` at the end of this file). It holds when no claim
+of `cs` states a range (`Claim.sameRange_of_no_domain`). -/
+theorem Requirement.not_satisfiedAllowing_of_not_allowed {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} {a : String} (hc : c ∈ cs)
+    (hid : r.Reads c) (ha : a ∈ c.carried) (hna : a ∉ allowed)
+    (hone : ∀ d ∈ cs, r.Supports d → c.sameRange d = true) :
+    ¬ r.SatisfiedAllowing allowed cs :=
+  not_satisfiedWith_of_not_good hc hid (fun h => hna (h.2 a ha)) hone
+
+/-- Security: a refuted claim that a requirement reads and whose range is not provably
+elsewhere fails it under every `allowed` list (a requirement for `refuted` is excepted, as in
+`Requirement.not_satisfied_of_refuted`). -/
+theorem Requirement.not_satisfiedAllowing_of_refuted {allowed : List String} {cs : List Claim}
+    {r : Requirement} {c : Claim} (hc : c ∈ cs) (hid : r.Reads c)
+    (hr : c.status = .refuted) (hel : r.elsewhere c = false) (hreq : r.required ≠ .refuted) :
+    ¬ r.SatisfiedAllowing allowed cs :=
+  not_satisfiedWith_of_refutes hc ⟨hid, hr, hel⟩ hreq
+
+/-- Security: the subject is matched exactly under every `allowed` list. A requirement is not
+satisfied when no claim with its id has its subject, whatever the claims with its id about
+other subjects, or about none, say and whatever is allowed. -/
+theorem Requirement.not_satisfiedAllowing_of_no_claim_about {allowed : List String}
+    {cs : List Claim} {r : Requirement}
+    (h : ∀ c ∈ cs, c.id = r.claim → c.subject ≠ r.subject) :
+    ¬ r.SatisfiedAllowing allowed cs := by
+  rintro ⟨⟨c, hc, ⟨⟨hid, hsub⟩, _⟩, _⟩, _⟩
+  exact h c hc hid hsub
+
+/-- Monotonicity under an allowed list: strengthening the evidence (`Strengthened`) never turns
+"satisfied" into "not satisfied", whatever is allowed. This is why a stronger claim carries no
+assumption that the weaker did not: for one claim replaced by one of the same id and range, the
+list that allows exactly what the weaker claim carries makes that condition necessary
+(`Strengthened.of_satisfiedAllowing_imp`). -/
+theorem Requirement.SatisfiedAllowing.mono {allowed : List String} {cs cs' : List Claim}
+    {r : Requirement} (hs : Strengthened cs cs') (h : r.SatisfiedAllowing allowed cs) :
+    r.SatisfiedAllowing allowed cs' :=
+  SatisfiedWith.of_paired (fun _ hx _ => hs.exists_of_mem_left hx)
+    (fun _ hx' _ => hs.exists_of_mem_right hx') (fun _ _ h => ⟨h.1, h.2.1, h.2.2.1⟩)
+    (fun _ _ h _ hg => ⟨Status.le_trans hg.1 h.2.2.2.1, fun a ha => hg.2 a (h.2.2.2.2 a ha)⟩)
+    (fun x x' h hr => by
+      have hle : x.status ≤ x'.status := h.2.2.2.1
+      rw [hr] at hle
+      exact Status.le_antisymm hle (Status.refuted_le _)) h
+
+/-- Necessity, for one claim: if replacing `c` by `c'`, with the same id and the same range,
+turns no requirement satisfied under an allowed list into an unsatisfied one, whatever the
+list, the two are related as `Strengthened` asks. The list that allows exactly what `c` carries
+shows that `c'` carries nothing else, and the requirement about the subject of `c` shows that
+`c'` has that subject. The hypothesis on the range is not implied: the requirement over the
+range of `c` shows only that the range of `c'` covers it. Like
+`StrengthenedPlain.of_satisfied_imp`, this is about one claim replaced by one of the same id,
+not about lists. -/
+theorem Strengthened.of_satisfiedAllowing_imp {c c' : Claim} (hid : c.id = c'.id)
+    (hdm : c.domain = c'.domain)
+    (h : ∀ (allowed : List String) (r : Requirement),
+      r.SatisfiedAllowing allowed [c] → r.SatisfiedAllowing allowed [c']) :
+    Strengthened [c] [c'] := by
+  have hsat : (Requirement.mk c.id c.status c.subject c.domain).SatisfiedAllowing c.carried [c] :=
+    ⟨⟨c, List.mem_singleton.2 rfl, ⟨⟨rfl, rfl⟩, Requirement.covers_of_domain_eq rfl⟩,
+      ⟨Status.le_refl _, fun _ ha => ha⟩,
+      fun d hd _ _ => by rw [List.mem_singleton.1 hd]; exact ⟨Status.le_refl _, fun _ ha => ha⟩⟩,
+      fun d hd hrf => by rw [List.mem_singleton.1 hd] at hrf; exact hrf.2.1⟩
+  obtain ⟨⟨d, hd, hs, hg, _⟩, _⟩ := h _ _ hsat
+  rw [List.mem_singleton.1 hd] at hs hg
+  exact .cons hid hs.1.2.symm hdm hg.1 hg.2 .nil
+
+/-- A requirement is satisfied under `allowed` by a list of claims exactly when it is satisfied
+under `allowed` by any reordering of it. -/
+theorem Requirement.satisfiedAllowing_perm {allowed : List String} {cs cs' : List Claim}
+    {r : Requirement} (hp : cs.Perm cs') :
+    r.SatisfiedAllowing allowed cs ↔ r.SatisfiedAllowing allowed cs' :=
+  satisfiedWith_perm hp
+
+/-- The status that is required is not lowered by allowing a name: when `r.required` is `proven`
+or `tested`, an `assumed` claim that `r` reads fails the requirement for every `allowed` list,
+the one that names the claim included, when every supporting claim of `cs` is over its range
+(as in `Requirement.not_satisfiedAllowing_of_not_allowed`). -/
+theorem Requirement.not_satisfiedAllowing_of_assumed {allowed : List String} {cs : List Claim}
+    {r : Requirement} {c : Claim} (hreq : r.required = .proven ∨ r.required = .tested)
+    (hc : c ∈ cs) (hid : r.Reads c) (hs : c.status = .assumed)
+    (hone : ∀ d ∈ cs, r.Supports d → c.sameRange d = true) :
+    ¬ r.SatisfiedAllowing allowed cs :=
+  not_satisfiedWith_of_not_good hc hid (fun h => by
+    have hle : r.required ≤ c.status := h.1
+    rw [hs] at hle
+    rcases hreq with hr | hr <;> rw [hr] at hle <;> exact absurd hle (by decide)) hone
+
+/-- A requirement with the assumptions that it allows: the claim `claim` about `subject` must
+reach the status `required` and carry no assumption outside `allowed`. Without an `allowed`
+list, none is allowed. The subject is the one of `Requirement`, matched exactly. -/
+structure AllowingRequirement extends Requirement where
+  allowed : List String := []
+  deriving DecidableEq, Repr
+
+/-- A profile of requirements, each with the assumptions that it allows. -/
+abbrev AllowingProfile := List AllowingRequirement
+
+/-- Check the claims `cs` against the profile `p`: the requirements of `p` that `cs` does not
+satisfy under their own allowed assumptions (`Requirement.SatisfiedAllowing`), in the order of
+`p`. The profile is met exactly when this is empty. -/
+def checkAllowing (cs : List Claim) (p : AllowingProfile) : List AllowingRequirement :=
+  p.filter fun r => !r.toRequirement.holdsAllowing r.allowed cs
+
+theorem mem_checkAllowing {cs : List Claim} {p : AllowingProfile} {r : AllowingRequirement} :
+    r ∈ checkAllowing cs p ↔ r ∈ p ∧ ¬ r.toRequirement.SatisfiedAllowing r.allowed cs := by
+  simp [checkAllowing, ← Requirement.holdsAllowing_iff]
+
+/-- Soundness and completeness: nothing is reported exactly when every requirement of the
+profile is satisfied under its own allowed assumptions. -/
+theorem checkAllowing_eq_nil_iff {cs : List Claim} {p : AllowingProfile} :
+    checkAllowing cs p = [] ↔ ∀ r ∈ p, r.toRequirement.SatisfiedAllowing r.allowed cs := by
+  simp [checkAllowing, List.filter_eq_nil_iff, Requirement.holdsAllowing_iff]
+
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and no requirement of `p` asks for one, `checkAllowing` reports nothing exactly when every
+requirement reads some claim and every claim that it reads reaches its level and carries no
+assumption outside its allowed list, as before claims and requirements could state a range. -/
+theorem checkAllowing_eq_nil_iff_of_no_domain {cs : List Claim} {p : AllowingProfile}
+    (hcs : ∀ c ∈ cs, c.domain = none) (hp : ∀ r ∈ p, r.domain = none) :
+    checkAllowing cs p = [] ↔ ∀ r ∈ p, (∃ c ∈ cs, r.toRequirement.Reads c) ∧
+      ∀ c ∈ cs, r.toRequirement.Reads c →
+        r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ r.allowed :=
+  checkAllowing_eq_nil_iff.trans (forall_congr' fun r => forall_congr' fun hr =>
+    Requirement.satisfiedAllowing_iff_satisfiedByKey hcs (hp r hr))
+
+/-- The requirements reported do not depend on the order of the claims. -/
+theorem checkAllowing_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : AllowingProfile) :
+    checkAllowing cs p = checkAllowing cs' p :=
+  List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+    rw [Requirement.holdsAllowing_iff, Requirement.holdsAllowing_iff]
+    exact Requirement.satisfiedAllowing_perm hp))
+
+/-- Monotonicity: strengthening the evidence never turns "met" into "unmet", whatever each
+requirement allows. -/
+theorem checkAllowing_mono {cs cs' : List Claim} {p : AllowingProfile}
+    (hs : Strengthened cs cs') (h : checkAllowing cs p = []) : checkAllowing cs' p = [] :=
+  checkAllowing_eq_nil_iff.2 fun r hr => (checkAllowing_eq_nil_iff.1 h r hr).mono hs
+
+/-- `r` is satisfied by `cs` under `allowed`, and `cs` has exactly as many claims with the id
+`r.claim` and the subject `r.subject` as the inventory `inv` says. -/
+def Requirement.SatisfiedAllowingComplete (inv : ClaimInventory) (allowed : List String)
+    (cs : List Claim) (r : Requirement) : Prop :=
+  cs.countP r.reads = inv r.claim r.subject ∧ r.SatisfiedAllowing allowed cs
+
+/-- Check the claims `cs` against the profile `p` and the inventory `inv`: as `checkAllowing`,
+with a requirement also reported when the number of claims with its id and its subject is not
+the inventory's. -/
+def checkAllowingComplete (inv : ClaimInventory) (cs : List Claim) (p : AllowingProfile) :
+    List AllowingRequirement :=
+  p.filter fun r => !(cs.countP r.toRequirement.reads == inv r.claim r.subject &&
+    r.toRequirement.holdsAllowing r.allowed cs)
+
+/-- Soundness and completeness against an inventory. -/
+theorem checkAllowingComplete_eq_nil_iff {inv : ClaimInventory} {cs : List Claim}
+    {p : AllowingProfile} : checkAllowingComplete inv cs p = [] ↔
+      ∀ r ∈ p, r.toRequirement.SatisfiedAllowingComplete inv r.allowed cs := by
+  simp [checkAllowingComplete, List.filter_eq_nil_iff, Requirement.holdsAllowing_iff,
+    Requirement.SatisfiedAllowingComplete]
+
+/-- Security: against an inventory that the claims `cs` match on the id and the subject of `r`,
+a sublist of `cs` satisfies `r` under `allowed` only if `cs` does. Removing claims never turns
+"unmet" into "met", whatever is allowed. -/
+theorem Requirement.SatisfiedAllowingComplete.of_sublist {inv : ClaimInventory}
+    {allowed : List String} {cs cs' : List Claim} {r : Requirement} (hsub : cs'.Sublist cs)
+    (hinv : cs.countP r.reads = inv r.claim r.subject)
+    (h : r.SatisfiedAllowingComplete inv allowed cs') :
+    r.SatisfiedAllowingComplete inv allowed cs :=
+  ⟨hinv, SatisfiedWith.of_sublist hsub (h.1.trans hinv.symm) h.2⟩
+
+/-- Security: against an inventory that the claims `cs` match on every id and subject of the
+profile, a sublist of `cs` reports nothing only if `cs` reports nothing. -/
+theorem checkAllowingComplete_of_sublist {inv : ClaimInventory} {cs cs' : List Claim}
+    {p : AllowingProfile} (hsub : cs'.Sublist cs)
+    (hinv : ∀ r ∈ p, cs.countP r.toRequirement.reads = inv r.claim r.subject)
+    (h : checkAllowingComplete inv cs' p = []) : checkAllowingComplete inv cs p = [] :=
+  checkAllowingComplete_eq_nil_iff.2 fun r hr =>
+    (checkAllowingComplete_eq_nil_iff.1 h r hr).of_sublist hsub (hinv r hr)
+
+/-- The plain check is the check with nothing allowed: for a profile read with no allowed
+assumption, `checkAllowing` reports the requirements that `check` reports (`failing`), in the
+same order. -/
+theorem checkAllowing_nil (cs : List Claim) (p : Profile) :
+    checkAllowing cs (p.map fun r => { toRequirement := r }) =
+      (failing cs p).map fun r => { toRequirement := r } := by
+  rw [checkAllowing, failing, List.filter_map]
+  exact congrArg _ (List.filter_congr fun r _ =>
+    congrArg (!·) (Requirement.holds_eq_holdsAllowing_nil cs r).symm)
+
+/-- `check` is met exactly when `checkAllowing`, with nothing allowed, reports nothing. -/
+theorem check_met_iff_checkAllowing_nil {cs : List Claim} {p : Profile} :
+    check cs p = .met ↔ checkAllowing cs (p.map fun r => { toRequirement := r }) = [] := by
+  rw [checkAllowing_nil, List.map_eq_nil_iff, check_eq]
+  by_cases hf : failing cs p = [] <;> simp [hf]
+
+/-! ## Reasons of refusal -/
+
+/-- Why a requirement is not met: it reads no claim (none has its id and its subject); it reads
+claims, and the range of none covers the asked one; a claim is below the level (with the status
+of that claim); or a claim carries assumptions that are not allowed (with those assumptions).
+The third and the fourth are independent: one claim can give both. -/
+inductive Refusal where
+  | noClaim
+  | noCover
+  | level (actual : Status)
+  | assumptions (notAllowed : List String)
+  deriving DecidableEq, Repr
+
+/-- Whether the range of some claim of `cs` serves `r` under the allowed assumptions `allowed`
+(`Requirement.Serves`), computed. -/
+def Requirement.served (allowed : List String) (cs : List Claim) (r : Requirement) : Bool :=
+  cs.any (r.serves (fun c => r.required.ble c.status && c.carried.all (allowed.contains ·)) cs)
+
+theorem Requirement.served_iff {allowed : List String} {cs : List Claim} {r : Requirement} :
+    r.served allowed cs = true ↔ ∃ c ∈ cs,
+      r.Serves (fun c => r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed) cs c := by
+  simp only [served, List.any_eq_true]
+  exact exists_congr fun c => and_congr_right fun _ => serves_iff (fun d => by
+    rw [Bool.and_eq_true]
+    exact and_congr Iff.rfl (by simp)) cs r c
+
+theorem Requirement.served_perm {allowed : List String} {cs cs' : List Claim} {r : Requirement}
+    (hp : cs.Perm cs') : r.served allowed cs = r.served allowed cs' :=
+  Bool.eq_iff_iff.2 (by
+    rw [served_iff, served_iff]
+    simp only [Serves, hp.mem_iff])
+
+/-- The reasons that the claim `c` gives against `r`, where `served` says whether some range
+serves `r`. When none does, a supporting claim gives `level` when its status is below
+`r.required` and `assumptions` when it carries assumptions outside `allowed`. A refutation that
+applies gives `level` whether or not a range serves. A claim that neither supports `r` nor is a
+refutation that applies gives nothing, and when a range serves, a weaker supporting claim over
+another range gives nothing either: it is not why the requirement fails. -/
+def Requirement.claimRefusals (allowed : List String) (served : Bool) (r : Requirement)
+    (c : Claim) : List Refusal :=
+  (if ((r.supports c && !served) || r.refutes c) && !r.required.ble c.status then
+      [.level c.status] else []) ++
+    (if r.supports c && !served && !c.carried.all (allowed.contains ·) then
+      [.assumptions (c.carried.filter (!allowed.contains ·))] else [])
+
+/-- The reasons why `cs` does not satisfy `r` under the allowed assumptions `allowed`: `noClaim`
+when `r` reads no claim; `noCover` when it reads claims and the range of none covers the asked
+one; and then, in the order of `cs`, the reasons of each claim (`Requirement.claimRefusals`).
+For the plain `check`, `allowed` is `[]`. There is none exactly when the requirement is
+satisfied (`Requirement.refusals_eq_nil_iff`). For claims and requirements that state no range
+the list is the one of the reading by id and subject (`Requirement.refusals_eq_of_no_domain`). -/
+def Requirement.refusals (allowed : List String) (cs : List Claim) (r : Requirement) :
+    List Refusal :=
+  (if cs.any r.supports then [] else if cs.any r.reads then [.noCover] else [.noClaim]) ++
+    cs.flatMap (r.claimRefusals allowed (r.served allowed cs))
+
+private theorem ifPos {α : Type} {c : Prop} [Decidable c] {a b : α} (h : c) :
+    (if c then a else b) = a := by
+  simp [h]
+
+private theorem ifNeg {α : Type} {c : Prop} [Decidable c] {a b : α} (h : ¬ c) :
+    (if c then a else b) = b := by
+  simp [h]
+
+private theorem ite_singleton_eq_nil {α : Type} {b : Bool} {x : α} :
+    (if b = true then [x] else []) = [] ↔ b = false := by
+  cases b <;> simp
+
+theorem Requirement.claimRefusals_eq_nil_iff {allowed : List String} {served : Bool}
+    {r : Requirement} {c : Claim} :
+    r.claimRefusals allowed served c = [] ↔
+      ((r.Supports c ∧ served = false) ∨ r.Refutes c → r.required ≤ c.status) ∧
+        (r.Supports c → served = false → ∀ a ∈ c.carried, a ∈ allowed) := by
+  have hall : (∀ a ∈ c.carried, a ∈ allowed) ↔ c.carried.all (allowed.contains ·) = true := by
+    simp
+  unfold claimRefusals
+  rw [List.append_eq_nil_iff, ite_singleton_eq_nil, ite_singleton_eq_nil, hall,
+    ← r.supports_iff c, ← r.refutes_iff c]
+  show _ ↔ (_ → r.required.ble c.status = true) ∧ _
+  cases r.supports c <;> cases r.refutes c <;> cases served <;>
+    cases r.required.ble c.status <;> cases c.carried.all (allowed.contains ·) <;> decide
+
+/-- A requirement has no reason of refusal exactly when it is satisfied. -/
+theorem Requirement.refusals_eq_nil_iff {allowed : List String} {cs : List Claim}
+    {r : Requirement} : r.refusals allowed cs = [] ↔ r.SatisfiedAllowing allowed cs := by
+  simp only [refusals, List.append_eq_nil_iff, List.flatMap_eq_nil_iff, claimRefusals_eq_nil_iff]
+  constructor
+  · rintro ⟨hhead, hall⟩
+    have hsup : ∃ w ∈ cs, r.Supports w := by
+      by_cases hb : cs.any r.supports = true
+      · obtain ⟨w, hw, h⟩ := List.any_eq_true.1 hb
+        exact ⟨w, hw, (r.supports_iff w).1 h⟩
+      · rw [ifNeg hb] at hhead
+        split at hhead <;> cases hhead
+    have hserved : r.served allowed cs = true := by
+      cases hsv : r.served allowed cs with
+      | true => rfl
+      | false =>
+        obtain ⟨w, hw, hws⟩ := hsup
+        have hgood : ∀ d ∈ cs, r.Supports d →
+            r.required ≤ d.status ∧ ∀ a ∈ d.carried, a ∈ allowed := fun d hd hds =>
+          ⟨(hall d hd).1 (.inl ⟨hds, hsv⟩), (hall d hd).2 hds hsv⟩
+        have hs : r.served allowed cs = true :=
+          served_iff.2 ⟨w, hw, hws, hgood w hw hws, fun d hd hrd hsd =>
+            hgood d hd ⟨hrd, covers_of_sameRange hsd hws.2⟩⟩
+        rw [hsv] at hs
+        cases hs
+    refine ⟨served_iff.1 hserved, fun c hc hrf => ?_⟩
+    have hle := (hall c hc).1 (.inr hrf)
+    rw [hrf.2.1] at hle
+    exact Status.le_antisymm hle (Status.refuted_le _)
+  · rintro ⟨hs, href⟩
+    have hserved : r.served allowed cs = true := served_iff.2 hs
+    obtain ⟨w, hw, hws, _⟩ := hs
+    refine ⟨?_, fun c hc => ⟨fun h => ?_, fun _ hsv => ?_⟩⟩
+    · rw [ifPos (List.any_eq_true.2 ⟨w, hw, (r.supports_iff w).2 hws⟩)]
+    · rcases h with h | h
+      · rw [hserved] at h
+        cases h.2
+      · rw [href c hc h]
+        exact Status.refuted_le _
+    · rw [hserved] at hsv
+      cases hsv
+
+private theorem flatMap_congr_mem {α β : Type} {l : List α} {f g : α → List β}
+    (h : ∀ a ∈ l, f a = g a) : l.flatMap f = l.flatMap g := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.flatMap_cons, List.flatMap_cons, h a (List.mem_cons_self ..),
+      ih fun b hb => h b (List.mem_cons_of_mem _ hb)]
+
+/-- Compatibility, with no hypothesis but the absence of ranges: when no claim of `cs` states a
+range and `r` asks for none, the reasons of refusal are those of the reading by id and subject,
+in the same order: `noClaim` when `r` reads no claim, and then, for each claim that it reads,
+`level` when its status is below `r.required` and `assumptions` when it carries assumptions
+outside `allowed`. This is the list that `Requirement.refusals` was before claims and
+requirements could state a range; `noCover` does not occur in it. -/
+theorem Requirement.refusals_eq_of_no_domain {allowed : List String} {cs : List Claim}
+    {r : Requirement} (hcs : ∀ c ∈ cs, c.domain = none) (hr : r.domain = none) :
+    r.refusals allowed cs =
+      (if cs.any r.reads then [] else [.noClaim]) ++
+        cs.flatMap fun c =>
+          if r.reads c then
+            (if r.required.ble c.status then [] else [.level c.status]) ++
+              (if c.carried.all (allowed.contains ·) then []
+                else [.assumptions (c.carried.filter (!allowed.contains ·))])
+          else [] := by
+  have hsr : ∀ c ∈ cs, r.supports c = r.reads c := fun c hc => by
+    simp [supports, covers, hr, hcs c hc]
+  have hany : cs.any r.supports = cs.any r.reads := by
+    rw [Bool.eq_iff_iff, List.any_eq_true, List.any_eq_true]
+    exact exists_congr fun c => and_congr_right fun hc => by rw [hsr c hc]
+  unfold refusals
+  rw [hany]
+  congr 1
+  · by_cases hb : cs.any r.reads = true <;> simp [hb]
+  · refine flatMap_congr_mem fun c hc => ?_
+    unfold claimRefusals
+    rw [hsr c hc]
+    cases hsv : r.served allowed cs with
+    | false =>
+      have href : r.refutes c = true → r.reads c = true := fun h => by
+        simp only [refutes, Bool.and_eq_true] at h
+        exact h.1
+      cases hrd : r.reads c <;> cases hb : r.required.ble c.status <;>
+        cases ha : c.carried.all (allowed.contains ·) <;> simp_all
+    | true =>
+      obtain ⟨w, hw, _, _, hwall⟩ := served_iff.1 hsv
+      by_cases hrd : r.reads c = true
+      · have hg : r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed :=
+          hwall c hc ((r.reads_iff c).1 hrd) (Claim.sameRange_of_no_domain (hcs c hc) (hcs w hw))
+        have hb : r.required.ble c.status = true := hg.1
+        simpa [hrd, hb] using hg.2
+      · have href : r.refutes c = false := by simp [refutes, hrd]
+        simp [hrd, href]
+
+/-- The plain check has no reason of refusal exactly when the requirement is satisfied. -/
+theorem Requirement.refusals_nil_eq_nil_iff {cs : List Claim} {r : Requirement} :
+    r.refusals [] cs = [] ↔ r.Satisfied cs :=
+  refusals_eq_nil_iff.trans satisfied_iff_satisfiedAllowing_nil.symm
+
+/-- The reasons of refusal of a reordering of the claims are a reordering of the reasons. -/
+theorem Requirement.refusals_perm {allowed : List String} {cs cs' : List Claim}
+    {r : Requirement} (hp : cs.Perm cs') :
+    (r.refusals allowed cs).Perm (r.refusals allowed cs') := by
+  unfold refusals
+  rw [hp.any_eq, hp.any_eq, served_perm hp]
+  exact (hp.flatMap_right _).append_left _
+
+theorem Requirement.level_mem_claimRefusals {allowed : List String} {served : Bool}
+    {r : Requirement} {c : Claim} {s : Status} :
+    Refusal.level s ∈ r.claimRefusals allowed served c ↔
+      ((r.Supports c ∧ served = false) ∨ r.Refutes c) ∧ c.status = s ∧ ¬ r.required ≤ s := by
+  unfold claimRefusals
+  rw [List.mem_append]
+  constructor
+  · rintro (h | h)
+    · split at h
+      · rename_i hc
+        have hs : s = c.status := by simpa using h
+        simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hc
+        subst hs
+        exact ⟨hc.1.imp (fun h => ⟨(r.supports_iff c).1 h.1, h.2⟩) (r.refutes_iff c).1, rfl,
+          fun h => Bool.false_ne_true (hc.2.symm.trans h)⟩
+      · cases h
+    · split at h
+      · simp at h
+      · cases h
+  · rintro ⟨h, rfl, hl⟩
+    refine .inl ?_
+    have hc : (((r.supports c && !served) || r.refutes c) && !r.required.ble c.status) = true := by
+      simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
+      exact ⟨h.imp (fun h => ⟨(r.supports_iff c).2 h.1, h.2⟩) (r.refutes_iff c).2, by
+        cases hb : r.required.ble c.status with
+        | false => rfl
+        | true => exact absurd hb hl⟩
+    rw [ifPos hc]
+    exact List.mem_singleton.2 rfl
+
+theorem Requirement.assumptions_mem_claimRefusals {allowed : List String} {served : Bool}
+    {r : Requirement} {c : Claim} {as : List String} :
+    Refusal.assumptions as ∈ r.claimRefusals allowed served c ↔
+      r.Supports c ∧ served = false ∧
+        as = c.carried.filter (!allowed.contains ·) ∧ as ≠ [] := by
+  have hne : c.carried.all (allowed.contains ·) = true ↔
+      c.carried.filter (!allowed.contains ·) = [] := by
+    simp [List.filter_eq_nil_iff]
+  unfold claimRefusals
+  rw [List.mem_append]
+  constructor
+  · rintro (h | h)
+    · split at h
+      · simp at h
+      · cases h
+    · split at h
+      · rename_i hc
+        have hs : as = c.carried.filter (!allowed.contains ·) := by simpa using h
+        simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
+        exact ⟨(r.supports_iff c).1 hc.1.1, hc.1.2, hs, fun hnil => by
+          rw [hs, ← hne, hc.2] at hnil
+          cases hnil⟩
+      · cases h
+  · rintro ⟨hsup, hsv, rfl, ha⟩
+    refine .inr ?_
+    have hc : (r.supports c && !served && !c.carried.all (allowed.contains ·)) = true := by
+      simp only [Bool.and_eq_true, Bool.not_eq_true']
+      exact ⟨⟨(r.supports_iff c).2 hsup, hsv⟩, by
+        cases hb : c.carried.all (allowed.contains ·) with
+        | false => rfl
+        | true => exact absurd (hne.1 hb) ha⟩
+    rw [ifPos hc]
+    exact List.mem_singleton.2 rfl
+
+private theorem Requirement.noClaim_not_mem_claimRefusals {allowed : List String}
+    {served : Bool} {r : Requirement} {c : Claim} :
+    Refusal.noClaim ∉ r.claimRefusals allowed served c := by
+  unfold claimRefusals
+  split <;> split <;> simp
+
+private theorem Requirement.noCover_not_mem_claimRefusals {allowed : List String}
+    {served : Bool} {r : Requirement} {c : Claim} :
+    Refusal.noCover ∉ r.claimRefusals allowed served c := by
+  unfold claimRefusals
+  split <;> split <;> simp
+
+/-- `noClaim` is a reason exactly when the requirement reads no claim: none has its id and its
+subject. -/
+theorem Requirement.noClaim_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} :
+    Refusal.noClaim ∈ r.refusals allowed cs ↔ ∀ c ∈ cs, ¬ r.Reads c := by
+  simp only [refusals, List.mem_append, List.mem_flatMap]
+  constructor
+  · rintro (h | ⟨c, _, hc⟩)
+    · by_cases hs : cs.any r.supports = true
+      · rw [ifPos hs] at h
+        cases h
+      · rw [ifNeg hs] at h
+        by_cases hany : cs.any r.reads = true
+        · rw [ifPos hany] at h
+          simp at h
+        · exact fun c hc hrc => hany (List.any_eq_true.2 ⟨c, hc, (r.reads_iff c).2 hrc⟩)
+    · exact absurd hc noClaim_not_mem_claimRefusals
+  · intro h
+    have hany : ¬ cs.any r.reads = true := fun hb => by
+      obtain ⟨c, hc, hrc⟩ := List.any_eq_true.1 hb
+      exact h c hc ((r.reads_iff c).1 hrc)
+    have hs : ¬ cs.any r.supports = true := fun hb => by
+      obtain ⟨c, hc, hrc⟩ := List.any_eq_true.1 hb
+      exact h c hc ((r.supports_iff c).1 hrc).1
+    exact .inl (by rw [ifNeg hs, ifNeg hany]; exact List.mem_singleton.2 rfl)
+
+/-- `noCover` is a reason exactly when the requirement reads some claim and the range of no
+claim that it reads covers the asked one: no claim supports it. -/
+theorem Requirement.noCover_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} :
+    Refusal.noCover ∈ r.refusals allowed cs ↔
+      (∃ c ∈ cs, r.Reads c) ∧ ∀ c ∈ cs, ¬ r.Supports c := by
+  simp only [refusals, List.mem_append, List.mem_flatMap]
+  constructor
+  · rintro (h | ⟨c, _, hc⟩)
+    · by_cases hs : cs.any r.supports = true
+      · rw [ifPos hs] at h
+        cases h
+      · rw [ifNeg hs] at h
+        by_cases hany : cs.any r.reads = true
+        · obtain ⟨c, hc, hrc⟩ := List.any_eq_true.1 hany
+          exact ⟨⟨c, hc, (r.reads_iff c).1 hrc⟩, fun d hd hsd =>
+            hs (List.any_eq_true.2 ⟨d, hd, (r.supports_iff d).2 hsd⟩)⟩
+        · rw [ifNeg hany] at h
+          simp at h
+    · exact absurd hc noCover_not_mem_claimRefusals
+  · rintro ⟨⟨c, hc, hrc⟩, h⟩
+    have hany : cs.any r.reads = true := List.any_eq_true.2 ⟨c, hc, (r.reads_iff c).2 hrc⟩
+    have hs : ¬ cs.any r.supports = true := fun hb => by
+      obtain ⟨d, hd, hsd⟩ := List.any_eq_true.1 hb
+      exact h d hd ((r.supports_iff d).1 hsd)
+    exact .inl (by rw [ifNeg hs, ifPos hany]; exact List.mem_singleton.2 rfl)
+
+private theorem Requirement.refusals_head_mem {cs : List Claim} {r : Requirement} {x : Refusal}
+    (h : x ∈ (if cs.any r.supports = true then []
+      else if cs.any r.reads = true then [Refusal.noCover] else [Refusal.noClaim])) :
+    x = .noCover ∨ x = .noClaim := by
+  split at h
+  · cases h
+  · split at h
+    · exact .inl (List.mem_singleton.1 h)
+    · exact .inr (List.mem_singleton.1 h)
+
+/-- `level s` is a reason exactly when a claim of status `s`, below the level required, either
+supports the requirement while no range serves it, or is a refutation that applies. A weaker
+claim is not reported when some range serves: it is over another range, and is not why the
+requirement fails. For claims and requirements that state no range these are the claims that
+the requirement reads (`Requirement.refusals_eq_of_no_domain`). The level is reported whether
+or not the assumptions of that claim are allowed. -/
+theorem Requirement.level_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} {s : Status} : Refusal.level s ∈ r.refusals allowed cs ↔
+      ∃ c ∈ cs, ((r.Supports c ∧ r.served allowed cs = false) ∨ r.Refutes c) ∧
+        c.status = s ∧ ¬ r.required ≤ s := by
+  simp only [refusals, List.mem_append, List.mem_flatMap, level_mem_claimRefusals]
+  constructor
+  · rintro (h | h)
+    · rcases refusals_head_mem h with h | h <;> cases h
+    · exact h
+  · exact .inr
+
+/-- `assumptions as` is a reason exactly when a claim that supports the requirement, while no
+range serves it, carries assumptions outside `allowed`, and `as` lists them, in the order in
+which the claim carries them. -/
+theorem Requirement.assumptions_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} {as : List String} : Refusal.assumptions as ∈ r.refusals allowed cs ↔
+      ∃ c ∈ cs, r.Supports c ∧ r.served allowed cs = false ∧
+        as = c.carried.filter (!allowed.contains ·) ∧ as ≠ [] := by
+  simp only [refusals, List.mem_append, List.mem_flatMap, assumptions_mem_claimRefusals]
+  constructor
+  · rintro (h | h)
+    · rcases refusals_head_mem h with h | h <;> cases h
+    · exact h
+  · exact .inr
+
 end Evident.Verification.Assurance
 
 section
@@ -2189,11 +3866,20 @@ private def testRange (lo hi : Int) : Domain := ⟨[("v", ⟨lo, hi⟩)]⟩
 /-- The claim `x` over the range `lo ≤ v ≤ hi`. -/
 private def testClaimOver (lo hi : Int) (s : Status) : Claim :=
   { testClaim "x" s with domain := some (testRange lo hi) }
+/-- The claim `x` over the range `lo ≤ v ≤ hi` that names the assumption `a`. -/
+private def testClaimOverNaming (lo hi : Int) (s : Status) (a : String) : Claim :=
+  { testClaimOver lo hi s with assumptions := [a] }
 /-- The requirement that `x` is proven over the range `lo ≤ v ≤ hi`. -/
 private def testRequirementOver (lo hi : Int) : Requirement :=
   ⟨"x", .proven, none, some (testRange lo hi)⟩
 /-- Whether the claims `cs` meet the requirement `r`. -/
 private def testMet (cs : List Claim) (r : Requirement) : Bool := check cs [r] = .met
+/-- The reading that this module does not use: every claim that supports `r` reaches the level
+and carries nothing, and no refutation applies. -/
+private def testMetEvery (cs : List Claim) (r : Requirement) : Bool :=
+  cs.any r.supports &&
+    (cs.all fun c => !r.supports c || (r.required.ble c.status && c.carried.isEmpty)) &&
+    cs.all fun c => !r.refutes c || r.required == .refuted
 private def testSupportRequirement : SupportRequirement := ⟨"x", .proven, []⟩
 /-- The inventory that says `n` records were issued for `x` and none for any other id. -/
 private def testInventory (n : Nat) : Inventory := fun id => if id == "x" then n else 0
@@ -2210,9 +3896,22 @@ private def testClaimInventory (n : Nat) : ClaimInventory := fun id subject =>
 #guard !(testRange 0 4).disjoint ⟨[("w", ⟨5, 9⟩)]⟩
 -- The tests are sufficient only: an empty range is inside every range and disjoint from every
 -- range, and the tests can answer `false`. For an empty range they can also both answer
--- `true`, which no range with a point allows (`Requirement.satisfied_cons_of_disjoint`).
+-- `true`, which no range with a point allows (`Requirement.satisfiedWith_cons_of_disjoint`).
 #guard !(testRange 5 3).sub (testRange 0 1) && !(testRange 5 3).disjoint (testRange 0 10)
 #guard (testRange 5 3).sub (testRange 4 6) && (testRange 5 3).disjoint (testRange 4 6)
+-- "The same range" (`Domain.same`). Recognised: the same constraints in another order, a
+-- constraint repeated, and a variable constrained to itself again.
+#guard (testRange 0 10).same (testRange 0 10) && !(testRange 0 10).same (testRange 0 20)
+#guard (Domain.mk [("v", ⟨0, 10⟩), ("w", ⟨0, 1⟩)]).same ⟨[("w", ⟨0, 1⟩), ("v", ⟨0, 10⟩)]⟩
+#guard (Domain.mk [("v", ⟨0, 10⟩), ("v", ⟨0, 10⟩)]).same (testRange 0 10)
+#guard (Domain.mk [("v", ⟨0, 10⟩), ("v", ⟨0, 20⟩)]).same (testRange 0 10)
+-- Not recognised, although the sets of inputs are equal: an intersection written with two
+-- constraints of which neither is the result, and two empty ranges written differently.
+#guard !(Domain.mk [("v", ⟨0, 10⟩), ("v", ⟨5, 20⟩)]).same (testRange 5 10)
+#guard !(testRange 5 3).same (testRange 9 8)
+-- A claim that states no range and a claim over the unconstrained range are not over the same
+-- range.
+#guard !(testClaim "x" .proven).sameRange { testClaim "x" .proven with domain := some ⟨[]⟩ }
 -- (a) A proof over [0, 10] meets the requirement over [2, 5]; (b) not the one over [0, 20];
 -- (c) not the one that asks for no range.
 #guard testMet [testClaimOver 0 10 .proven] (testRequirementOver 2 5)
@@ -2224,15 +3923,26 @@ private def testClaimInventory (n : Nat) : ClaimInventory := fun id subject =>
 -- [0, 10], and each meets the requirement over its own range.
 #guard !testMet [testClaimOver 0 5 .proven, testClaimOver 5 10 .proven]
   (testRequirementOver 0 10)
+#guard (testRequirementOver 0 10).refusals []
+  [testClaimOver 0 5 .proven, testClaimOver 5 10 .proven] = [.noCover]
 #guard testMet [testClaimOver 0 5 .proven, testClaimOver 5 10 .proven] (testRequirementOver 1 4)
--- (f) A refutation over [3, 4] applies to the requirement over [2, 5] and not to the one over
--- [6, 8], where it is provably elsewhere; in either order.
+-- (f) A refutation that only overlaps the asked range is not ignored: the refutation over
+-- [4, 30] neither covers [2, 5] nor is inside it, and it fails the requirement over [2, 5], in
+-- either order. So does the one over [3, 4], inside the asked range. Over [6, 8] the
+-- refutation over [3, 4] is provably elsewhere and does not apply.
+#guard !testMet [testClaimOver 0 10 .proven, testClaimOver 4 30 .refuted]
+  (testRequirementOver 2 5)
+#guard !testMet [testClaimOver 4 30 .refuted, testClaimOver 0 10 .proven]
+  (testRequirementOver 2 5)
 #guard !testMet [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted]
   (testRequirementOver 2 5)
 #guard !testMet [testClaimOver 3 4 .refuted, testClaimOver 0 10 .proven]
   (testRequirementOver 2 5)
 #guard testMet [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted] (testRequirementOver 6 8)
 #guard testMet [testClaimOver 3 4 .refuted, testClaimOver 0 10 .proven] (testRequirementOver 6 8)
+-- The reason reported is the refuted claim, although a range serves.
+#guard (testRequirementOver 2 5).refusals []
+  [testClaimOver 0 10 .proven, testClaimOver 4 30 .refuted] = [.level .refuted]
 -- A refutation over a range that touches the asked one at a point applies.
 #guard !testMet [testClaimOver 0 10 .proven, testClaimOver 0 6 .refuted]
   (testRequirementOver 6 8)
@@ -2251,19 +3961,69 @@ private def testClaimInventory (n : Nat) : ClaimInventory := fun id subject =>
 #guard !testMet
   [{ testClaim "x" .proven with domain := some ⟨[("v", ⟨0, 10⟩), ("w", ⟨0, 1⟩)]⟩ }]
   (testRequirementOver 2 5)
--- (i) Every supporting claim must reach the level: a proof over [0, 10] with a test over
--- [0, 20] does not meet the requirement for `proven` over [2, 5], in either order, since both
--- cover it. The test alone over a range that does not cover the asked one changes nothing.
-#guard !testMet [testClaimOver 0 10 .proven, testClaimOver 0 20 .tested] (testRequirementOver 2 5)
-#guard !testMet [testClaimOver 0 20 .tested, testClaimOver 0 10 .proven] (testRequirementOver 2 5)
+-- (i) A weaker record over another range does not defeat the range that serves: a proof over
+-- [0, 10] with a test over [0, 20] meets the requirement for `proven` over [2, 5], in either
+-- order, although both cover it. Under the reading "every supporting claim reaches the level"
+-- it would not: this is a list on which the two readings differ.
+#guard testMet [testClaimOver 0 10 .proven, testClaimOver 0 20 .tested] (testRequirementOver 2 5)
+#guard testMet [testClaimOver 0 20 .tested, testClaimOver 0 10 .proven] (testRequirementOver 2 5)
+#guard !testMetEvery [testClaimOver 0 10 .proven, testClaimOver 0 20 .tested]
+  (testRequirementOver 2 5)
 #guard testMet [testClaimOver 0 10 .proven, testClaimOver 3 4 .tested] (testRequirementOver 2 5)
--- Narrowing the asked range can fail (`Requirement.narrowing_can_fail`): over [2, 5] the test
--- over [3, 4] does not cover, and over [3, 4] it does.
-#guard !testMet [testClaimOver 0 10 .proven, testClaimOver 3 4 .tested] (testRequirementOver 3 4)
+-- Contradictory records over one range are not ignored: a proof and a test over [0, 10] do not
+-- meet the requirement for `proven` over [2, 5], in either order, and the reason is the test.
+#guard !testMet [testClaimOver 0 10 .proven, testClaimOver 0 10 .tested] (testRequirementOver 2 5)
+#guard !testMet [testClaimOver 0 10 .tested, testClaimOver 0 10 .proven] (testRequirementOver 2 5)
+#guard (testRequirementOver 2 5).refusals []
+  [testClaimOver 0 10 .proven, testClaimOver 0 10 .tested] = [.level .tested]
+-- With a second range that serves, the contradiction over the first does not fail the
+-- requirement: the proof over [0, 30] stands alone over its range.
+#guard testMet [testClaimOver 0 10 .proven, testClaimOver 0 10 .tested, testClaimOver 0 30 .proven]
+  (testRequirementOver 2 5)
+-- Narrowing the asked range keeps "met" (`Requirement.Satisfied.narrow`): the test over [3, 4]
+-- supports the requirement over [3, 4] and does not defeat it, being over another range than
+-- the proof. Under the reading "every supporting claim" narrowing would fail here.
+#guard testMet [testClaimOver 0 10 .proven, testClaimOver 3 4 .tested] (testRequirementOver 3 4)
+#guard !testMetEvery [testClaimOver 0 10 .proven, testClaimOver 3 4 .tested]
+  (testRequirementOver 3 4)
+-- The limit of "the same range": the test over `0 ≤ v ≤ 10` with `5 ≤ v ≤ 20` is over the
+-- inputs of the proof over [5, 10], and is not recognised as over the same range, so the
+-- requirement over [6, 7] is met; written over [5, 10], the test defeats the proof.
+#guard testMet [testClaimOver 5 10 .proven,
+    { testClaim "x" .tested with domain := some ⟨[("v", ⟨0, 10⟩), ("v", ⟨5, 20⟩)]⟩ }]
+  (testRequirementOver 6 7)
+#guard !testMet [testClaimOver 5 10 .proven, testClaimOver 5 10 .tested] (testRequirementOver 6 7)
+-- Allowed assumptions and ranges. A name that is not allowed defeats the range that it is
+-- over: the proof over [0, 10] that names `g` fails "`proven` over [2, 5], allowing `h`", alone
+-- and beside a proof over [0, 10] that names `h`. Over another range, [0, 20], it does not
+-- defeat the proof over [0, 10] that names `h`.
+#guard checkAllowing [testClaimOverNaming 0 10 .proven "h"]
+  [{ testRequirementOver 2 5 with allowed := ["h"] }] = []
+#guard checkAllowing [testClaimOverNaming 0 10 .proven "h", testClaimOverNaming 0 10 .proven "g"]
+  [{ testRequirementOver 2 5 with allowed := ["h"] }] ≠ []
+#guard checkAllowing [testClaimOverNaming 0 10 .proven "h", testClaimOverNaming 0 20 .proven "g"]
+  [{ testRequirementOver 2 5 with allowed := ["h"] }] = []
+-- The same for the plain check, which allows nothing: a proof over [0, 20] that names `h` does
+-- not defeat the proof over [0, 10], and over [0, 10] it does.
+#guard testMet [testClaimOver 0 10 .proven, testClaimOverNaming 0 20 .proven "h"]
+  (testRequirementOver 2 5)
+#guard !testMet [testClaimOver 0 10 .proven, testClaimOverNaming 0 10 .proven "h"]
+  (testRequirementOver 2 5)
 -- A claim strengthened in status with its range changed is not `Strengthened`: the proof over
 -- [0, 10] meets the requirement over [2, 5], and a proof with no range, or over [3, 4], does not.
 #guard !testMet [testClaim "x" .proven] (testRequirementOver 2 5) &&
   !testMet [testClaimOver 3 4 .proven] (testRequirementOver 2 5)
+-- `StrengthenedPlain` asks that no claim becomes refuted: the test over [0, 20] that names `h`
+-- carries an assumption, and the proof over [0, 10] meets the requirement beside it; made
+-- `refuted`, it is a refutation that applies.
+#guard testMet [testClaimOver 0 10 .proven, testClaimOverNaming 0 20 .tested "h"]
+  (testRequirementOver 2 5)
+#guard !testMet [testClaimOver 0 10 .proven, testClaimOverNaming 0 20 .refuted "h"]
+  (testRequirementOver 2 5)
+-- Adding a claim can turn "met" into "unmet" in two ways, a refutation that applies and a
+-- weaker record over the range that serves (both above); a record over another range cannot.
+-- Removing a claim can turn "unmet" into "met": the refutation, or the weaker record.
+#guard testMet [testClaimOver 0 10 .proven] (testRequirementOver 2 5)
 -- The range is independent of the subject: a claim about another subject over the asked
 -- range does not support, and its refutation does not apply.
 #guard !testMet [{ testClaimOver 0 10 .proven with subject := some "model" }]
@@ -2272,10 +4032,13 @@ private def testClaimInventory (n : Nat) : ClaimInventory := fun id subject =>
   [testClaimOver 0 10 .proven, { testClaimOver 3 4 .refuted with subject := some "model" }]
   (testRequirementOver 2 5)
 -- The inventory counts every record with the id and the subject, whatever its range: with the
--- two records issued, removing the refutation over [3, 4] is detected.
+-- two records issued, removing the refutation over [3, 4] is detected, and so is removing the
+-- weaker record over the range that serves.
 #guard checkComplete (testClaimInventory 2) [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted]
   [testRequirementOver 2 5] = .unmet [testRequirementOver 2 5]
 #guard checkComplete (testClaimInventory 2) [testClaimOver 0 10 .proven]
+  [testRequirementOver 2 5] = .unmet [testRequirementOver 2 5]
+#guard checkComplete (testClaimInventory 2) [testClaimOver 0 10 .proven, testClaimOver 0 10 .tested]
   [testRequirementOver 2 5] = .unmet [testRequirementOver 2 5]
 #guard checkComplete (testClaimInventory 2) [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted]
   [testRequirementOver 6 8] = .met
@@ -2471,5 +4234,140 @@ private def testEvidence : List Claim := [testClaimAbout "x" "model" .proven]
   [⟨"x", [testSupport .proven, testSupport .tested]⟩] [testSupportRequirement] = []
 #guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩]
   [testSupportRequirement] = []
+-- Allowed assumptions: a proven claim that names the assumption `h` fails a requirement that
+-- allows none and one that allows another, and meets one that allows `h`.
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+  [{ claim := "x", required := .proven }] = [{ claim := "x", required := .proven }]
+-- `check` allows no assumption either: that same claim is refused, and the reason is the
+-- assumption that is not allowed, not the level.
+#guard check [⟨"x", .proven, "", "", [], ["h"], none, none⟩] [testRequirement] =
+  .unmet [testRequirement]
+#guard testRequirement.refusals [] [⟨"x", .proven, "", "", [], ["h"], none, none⟩] =
+  [.assumptions ["h"]]
+#guard testRequirement.holdsLevel [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+-- Allowing `h` accepts it: `SatisfiedAllowing` does not imply `Satisfied`.
+#guard testRequirement.holdsAllowing ["h"] [⟨"x", .proven, "", "", [], ["h"], none, none⟩] &&
+  !testRequirement.holds [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+  [{ claim := "x", required := .proven, allowed := ["g"] }] =
+  [{ claim := "x", required := .proven, allowed := ["g"] }]
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+  [{ claim := "x", required := .proven, allowed := ["g", "h"] }] = []
+-- A claim without assumptions is read as by `check`; an `assumed` claim carries its own id, and
+-- allowing that id does not make it reach `tested`; a refuted claim with the id still fails.
+#guard checkAllowing [testClaim "x" .proven] [{ claim := "x", required := .proven }] = []
+#guard checkAllowing [testClaim "x" .assumed]
+  [{ claim := "x", required := .tested, allowed := ["x"] }] =
+  [{ claim := "x", required := .tested, allowed := ["x"] }]
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"], none, none⟩, testClaim "x" .refuted]
+  [{ claim := "x", required := .proven, allowed := ["h"] }] =
+  [{ claim := "x", required := .proven, allowed := ["h"] }]
+
+-- The level `assumed` does not allow an assumption: under `check` an `assumed` claim meets no
+-- requirement, and the reason is its own id, which it carries. The requirement that names the
+-- id accepts it.
+#guard [Status.proven, .tested, .assumed, .unknown, .refuted].all fun lvl =>
+  check [testClaim "x" .assumed] [⟨"x", lvl, none, none⟩] = .unmet [⟨"x", lvl, none, none⟩]
+#guard (Requirement.mk "x" .assumed none none).refusals [] [testClaim "x" .assumed] =
+  [.assumptions ["x"]]
+#guard checkAllowing [testClaim "x" .assumed]
+  [{ claim := "x", required := .assumed, allowed := ["x"] }] = []
+-- The reasons of refusal: no claim, the level, an assumption, and both for one claim; for two
+-- claims with one id, the reasons of each.
+#guard testRequirement.refusals [] [testClaim "y" .proven] = [.noClaim]
+#guard testRequirement.refusals [] [testClaim "x" .tested] = [.level .tested]
+#guard testRequirement.refusals ["h"] [⟨"x", .tested, "", "", [], ["g", "h"], none, none⟩] =
+  [.level .tested, .assumptions ["g"]]
+#guard testRequirement.refusals []
+    [testClaim "x" .assumed, ⟨"x", .proven, "", "", [], ["h"], none, none⟩] =
+  [.level .assumed, .assumptions ["x"], .assumptions ["h"]]
+#guard testRequirement.refusals ["h"] [⟨"x", .proven, "", "", [], ["h"], none, none⟩] = []
+-- A status at least as strong is not a stronger claim when an assumption is gained: `tested`
+-- to `proven` naming `h`, and `unknown` to `assumed`, each turn "met" into "unmet". The second
+-- claim of each pair carries an assumption that the first did not, so the pair is not in
+-- `Strengthened`.
+#guard check [testClaim "x" .tested] [⟨"x", .tested, none, none⟩] = .met &&
+  check [⟨"x", .proven, "", "", [], ["h"], none, none⟩] [⟨"x", .tested, none, none⟩] =
+    .unmet [⟨"x", .tested, none, none⟩]
+#guard check [testClaim "x" .unknown] [⟨"x", .unknown, none, none⟩] = .met &&
+  check [testClaim "x" .assumed] [⟨"x", .unknown, none, none⟩] =
+    .unmet [⟨"x", .unknown, none, none⟩]
+
+/-- One row of the table of the module docstring: for the claim `x` with the status `s` and the
+named assumptions `as`, and each level `proven`, `tested`, `assumed`, `unknown`, `refuted`, four
+marks for the allowed lists `[]`, `[h]`, `[x]`, `[h, x]`: `+` met, `-` not met. -/
+private def tableRow (s : Status) (as : List String) : List String :=
+  [Status.proven, .tested, .assumed, .unknown, .refuted].map fun lvl =>
+    String.ofList <| [[], ["h"], ["x"], ["h", "x"]].map fun allowed =>
+      if (Requirement.mk "x" lvl none none).holdsAllowing allowed
+          [⟨"x", s, "", "", [], as, none, none⟩]
+      then '+' else '-'
+
+#guard tableRow .proven [] = ["++++", "++++", "++++", "++++", "++++"]
+#guard tableRow .proven ["h"] = ["-+-+", "-+-+", "-+-+", "-+-+", "-+-+"]
+#guard tableRow .tested [] = ["----", "++++", "----", "++++", "++++"]
+#guard tableRow .tested ["h"] = ["----", "-+-+", "----", "-+-+", "-+-+"]
+#guard tableRow .assumed [] = ["----", "----", "--++", "--++", "--++"]
+#guard tableRow .assumed ["h"] = ["----", "----", "---+", "---+", "---+"]
+#guard tableRow .unknown [] = ["----", "----", "----", "++++", "++++"]
+#guard tableRow .unknown ["h"] = ["----", "----", "----", "-+-+", "-+-+"]
+#guard tableRow .refuted [] = ["----", "----", "----", "----", "++++"]
+#guard tableRow .refuted ["h"] = ["----", "----", "----", "----", "-+-+"]
+-- `StrengthenedPlain` is not enough for `checkAllowing`: the `proven` claim that names `h` and
+-- the `unknown` claim that names `g` are related by it, since the first carries an assumption;
+-- under "`proven`, allowing `h`" the first is met and the second is not.
+example : StrengthenedPlain [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+    [⟨"x", .unknown, "", "", [], ["g"], none, none⟩] :=
+  .cons rfl rfl rfl (fun h => absurd h (by simp [Claim.carried])) (by decide) .nil
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"], none, none⟩]
+    [{ claim := "x", required := .proven, allowed := ["h"] }] = [] &&
+  checkAllowing [⟨"x", .unknown, "", "", [], ["g"], none, none⟩]
+    [{ claim := "x", required := .proven, allowed := ["h"] }] ≠ []
+-- The first mark of each cell is the plain `check`.
+#guard [Status.proven, .tested, .assumed, .unknown, .refuted].all fun s =>
+  [[], ["h"]].all fun as => [Status.proven, .tested, .assumed, .unknown, .refuted].all fun lvl =>
+    (check [⟨"x", s, "", "", [], as, none, none⟩] [⟨"x", lvl, none, none⟩] == .met) ==
+      (Requirement.mk "x" lvl none none).holdsAllowing [] [⟨"x", s, "", "", [], as, none, none⟩]
+-- The table is the same for a claim and a requirement about one subject: the status of the
+-- claim itself is read, not the lowered status of its support.
+#guard [Status.proven, .tested, .assumed, .unknown, .refuted].all fun s =>
+  [[], ["h"]].all fun as => [Status.proven, .tested, .assumed, .unknown, .refuted].all fun lvl =>
+    [[], ["h"], ["x"], ["h", "x"]].all fun allowed =>
+      (Requirement.mk "x" lvl (some "m") none).holdsAllowing allowed
+          [⟨"x", s, "", "", [], as, some "m", none⟩] ==
+        (Requirement.mk "x" lvl none none).holdsAllowing allowed
+          [⟨"x", s, "", "", [], as, none, none⟩]
+-- Through `Claim.support` a proven claim about a subject would meet no requirement above
+-- `unknown`: its support is `unknown`. `checkAllowing` reads the claim itself.
+#guard (testClaimAbout "x" "m" .proven).support.status = .unknown
+#guard checkAllowing [testClaimAbout "x" "m" .proven]
+  [{ claim := "x", required := .proven, subject := some "m" }] = []
+-- Allowed assumptions and subjects together: a proven claim about `m` that names `h` meets
+-- "`proven` about `m`, allowing `h`", and not that requirement about another subject, about
+-- none, or with nothing allowed; the plain check refuses it for the assumption.
+private def testClaimAboutNaming : Claim := ⟨"x", .proven, "", "", [], ["h"], some "m", none⟩
+#guard checkAllowing [testClaimAboutNaming]
+  [{ claim := "x", required := .proven, subject := some "m", allowed := ["h"] }] = []
+#guard [some "n", none].all fun sb =>
+  checkAllowing [testClaimAboutNaming]
+    [{ claim := "x", required := .proven, subject := sb, allowed := ["h"] }] ≠ []
+#guard checkAllowing [testClaimAboutNaming]
+  [{ claim := "x", required := .proven, subject := some "m" }] ≠ []
+#guard (testRequirementAbout "m").refusals [] [testClaimAboutNaming] = [.assumptions ["h"]]
+#guard (testRequirementAbout "n").refusals ["h"] [testClaimAboutNaming] = [.noClaim]
+-- A claim about another subject changes nothing under an allowed list either, refuted or
+-- carrying an assumption that is not allowed.
+#guard checkAllowing [testClaimAboutNaming, testClaimAbout "x" "n" .refuted,
+    ⟨"x", .proven, "", "", [], ["g"], none, none⟩]
+  [{ claim := "x", required := .proven, subject := some "m", allowed := ["h"] }] = []
+-- The inventory of the check with allowed assumptions is read at the subject too.
+#guard checkAllowingComplete (testClaimInventory 1)
+  [testClaim "x" .proven, testClaimAbout "x" "rust" .refuted]
+  [{ claim := "x", required := .proven }] = []
+#guard checkAllowingComplete (testClaimInventory 1) [testClaimAbout "x" "rust" .proven]
+  [{ claim := "x", required := .proven, subject := some "rust" }] ≠ []
+-- `deriveFromAbout` matches the subject of a premise exactly: a claim with the id and no
+-- subject is not the premise about `m`.
+#guard (deriveFromAbout [testClaim "x" .proven] "d" none none "" "" [("x", some "m")]).isNone
 
 end
