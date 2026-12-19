@@ -1,3 +1,8 @@
+'Evident.Verification.Assurance.Claim.support_of_no_subject' depends on axioms: [propext]
+'Evident.Verification.Assurance.Claim.support_status_le' depends on axioms: [propext]
+'Evident.Verification.Assurance.Claim.support_status_le_unknown' depends on axioms: [propext]
+'Evident.Verification.Assurance.Conclusion.ofClaim_of_no_subject' depends on axioms: [propext]
+'Evident.Verification.Assurance.Conclusion.ofClaim_status_le_unknown' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.addSupports' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.length_eq' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.refl' does not depend on any axioms
@@ -77,8 +82,17 @@
 'Evident.Verification.Assurance.combine_le' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.combine_mem_deriveSupports' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.combine_status_le' depends on axioms: [propext]
+'Evident.Verification.Assurance.deriveAbout_assumptions' depends on axioms: [propext]
+'Evident.Verification.Assurance.deriveFromAbout_carries' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.deriveFromAbout_refutation_deleted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.deriveFromAbout_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.deriveFromAbout_status_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.deriveFromAbout_status_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.deriveFromAbout_status_perm_premises' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.deriveFromAbout_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.deriveFrom_eq_deriveFromById' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.deriveFrom_filter_no_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -87,6 +101,7 @@
 'Evident.Verification.Assurance.deriveSupports_no_silent_weakening' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.deriveSupports_ofClaim' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.deriveSupports_refuted' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Assurance.derive_assumptions' depends on axioms: [propext]
 'Evident.Verification.Assurance.derive_eq_deriveAbout' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.derive_status_le' depends on axioms: [propext]
 'Evident.Verification.Assurance.derive_status_le_unknown' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -101,6 +116,7 @@
 'Evident.Verification.Assurance.mem_combineAssumptions' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.mem_deriveSupports' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.mem_failing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.mem_flatMap_recordsWith' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.no_silent_weakening' depends on axioms: [propext]
 'Evident.Verification.Assurance.not_satisfied_of_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.recordsWith_perm' depends on axioms: [propext, Classical.choice, Quot.sound]

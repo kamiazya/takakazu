@@ -132,6 +132,7 @@ theorem refuses_assumed_for_proven : Level.proven.satisfiedBy channelRust.status
 
 #guard (unmetRequirements all "channel_error_bound_rust=proven").toOption.map (·.length) == some 1
 #guard unmetRequirements all "exp_polynomial_error_bound=proven" matches .ok []
+#guard claimsWellFormed base []
 
 /-- One assumed operation on one target, as recorded in the manifest. -/
 structure AssumedRecord where

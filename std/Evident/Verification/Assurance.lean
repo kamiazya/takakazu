@@ -10,7 +10,7 @@ defines:
 
 * `Status`, the statuses, and the precedence `a ≤ b` ("`b` is at least as strong as
   `a`"), a partial order that is not total (`Status.not_total`);
-* `Claim`, a claim with the ids of its premises and its named assumptions;
+* `Claim`, a claim with the keys of its premises and its named assumptions;
 * `combineStatus`, `combineAssumptions` and `derive`, the conclusion of a step from
   premise claims;
 * `Requirement`, `Profile` and `check`, the check of a set of claims against a profile; a
@@ -87,10 +87,13 @@ of an inventory (that it was not changed together with the records) is outside i
 conclusion is still read as the first with its id: that the ids of conclusions are unique is
 a convention that the check of supports does not verify, so with two conclusions under one id
 the verdict depends on their order, and removing the first can turn "unmet" into "met" even
-against an inventory. `deriveFrom` and `Conclusion.deriveFrom` also look a premise up as the
-first claim or conclusion with its id, and a premise that is not passed to `derive` at all is
-not missed by it. An inventory counts records: a refuted record replaced by a copy of another
-record keeps the count.
+against an inventory. `Conclusion.deriveFrom` also looks a premise up as the first conclusion
+with its id. `deriveFrom` and `deriveFromAbout` read every claim with the key of a premise,
+but only the claims they are given: there is no inventory for a derivation, so removing the
+refuted record of two records under one key turns a refuted conclusion into a proven one
+(`deriveFromAbout_refutation_deleted`), and a premise that is not named, or not passed to
+`derive` at all, is not missed. An inventory counts records: a refuted record replaced by a
+copy of another record keeps the count.
 
 A subject is a label with equality: the model does not interpret it, and two subjects that
 are spelled differently are different. There is no claim "about every subject": a refuted
@@ -105,7 +108,11 @@ by its id and subject; that such a transfer is justified (for example, that the 
 realizes the model) is outside the model and must itself be a premise. A conclusion records
 its premises as text, `id` or `id@subject` (`Claim.key`), which is ambiguous for an id that
 contains `@`. Conclusions with supports, supports and requirements on supports are keyed by
-id only: they carry no subject, and their inventory (`Inventory`) is by id.
+id only: they carry no subject, and their inventory (`Inventory`) is by id. A claim about a
+subject therefore becomes a support that is at most `unknown` (`Claim.support`,
+`Claim.support_status_le_unknown`), so that a requirement on supports, which names no
+subject, is not met by evidence about one; a claim with no subject becomes a support with its
+own status (`Claim.support_of_no_subject`).
 
 The namespace is `Evident.Verification.Assurance`, the name of this module, so that its names
 (`Claim`, `check`) do not collide with a model's own when `Evident` is opened. The entry module
@@ -216,7 +223,8 @@ end Status
 
 /-- A claim: an id (unique within a set of claims), a status, its evidence (a theorem
 name, or the program, platform and inputs of a test), its scope (what exactly is claimed,
-and where it stops), the ids of the claims it was derived from, and the names of the
+and where it stops), the keys of the claims it was derived from (`Claim.key`: the id of a
+premise with no subject, `id@subject` of a premise about a subject), and the names of the
 assumptions it rests on. A claim read from a manifest has no premises and no
 assumptions; an `assumed` claim is itself an assumption, named by its id
 (`Claim.carried`). The `subject` says what the claim is about (for example a model, or the
@@ -412,6 +420,16 @@ theorem combineStatus_perm {ps ps' : List Claim} (h : ps.Perm ps') :
 theorem derive_subject (id evidence scope : String) (ps : List Claim) :
     (derive id evidence scope ps).subject = none := rfl
 
+/-- A conclusion of `derive` carries the assumptions of all its premises
+(`combineAssumptions_superset`, `combineAssumptions_assumed`), whatever their subjects. -/
+theorem derive_assumptions (id evidence scope : String) (ps : List Claim) :
+    (derive id evidence scope ps).assumptions = combineAssumptions ps := rfl
+
+/-- A conclusion of `deriveAbout` carries the assumptions of all its premises. -/
+theorem deriveAbout_assumptions (subject : Option String) (id evidence scope : String)
+    (ps : List Claim) :
+    (deriveAbout subject id evidence scope ps).assumptions = combineAssumptions ps := rfl
+
 /-- Compatibility: for premises that name no subject, `derive` is `deriveAbout none`: its
 status is `combineStatus`, as before claims could name a subject. -/
 theorem derive_eq_deriveAbout {ps : List Claim} (h : ∀ p ∈ ps, p.subject = none)
@@ -475,6 +493,23 @@ theorem deriveFromAbout_status_perm {cs cs' : List Claim} (hp : cs.Perm cs') (id
   · simp only [Option.map_some, deriveAbout, combineStatus_perm hflat]
   · rfl
 
+theorem mem_flatMap_recordsWith {cs : List Claim} {premises : List (String × Option String)}
+    {c : Claim} (hc : c ∈ cs) (hk : (c.id, c.subject) ∈ premises) :
+    c ∈ premises.flatMap (recordsWith cs) :=
+  List.mem_flatMap.2 ⟨_, hk, List.mem_filter.2 ⟨hc, by simp⟩⟩
+
+/-- The conclusion of `deriveFromAbout` is never stronger than any claim with the key of a
+premise: every record with the key is read, not the first. -/
+theorem deriveFromAbout_status_le {cs : List Claim} {id evidence scope : String}
+    {subject : Option String} {premises : List (String × Option String)} {d c : Claim}
+    (h : deriveFromAbout cs id subject evidence scope premises = some d) (hc : c ∈ cs)
+    (hk : (c.id, c.subject) ∈ premises) : d.status ≤ c.status := by
+  simp only [deriveFromAbout] at h
+  split at h
+  · cases h
+    exact combineStatus_le (mem_flatMap_recordsWith hc hk)
+  · cases h
+
 /-- Security: a refuted claim with the key of a premise makes the conclusion of
 `deriveFromAbout` refuted, whatever the other claims with that key say and wherever it
 stands. -/
@@ -482,12 +517,46 @@ theorem deriveFromAbout_refuted {cs : List Claim} {id evidence scope : String}
     {subject : Option String} {premises : List (String × Option String)} {d c : Claim}
     (h : deriveFromAbout cs id subject evidence scope premises = some d) (hc : c ∈ cs)
     (hk : (c.id, c.subject) ∈ premises) (hr : c.status = .refuted) : d.status = .refuted := by
+  have hle := deriveFromAbout_status_le h hc hk
+  rw [hr] at hle
+  exact Status.le_antisymm hle (Status.refuted_le _)
+
+/-- Security: the conclusion of `deriveFromAbout` carries everything that each claim with the
+key of a premise passes on: its named assumptions, and its id when it is `assumed`. -/
+theorem deriveFromAbout_carries {cs : List Claim} {id evidence scope : String}
+    {subject : Option String} {premises : List (String × Option String)} {d c : Claim}
+    (h : deriveFromAbout cs id subject evidence scope premises = some d) (hc : c ∈ cs)
+    (hk : (c.id, c.subject) ∈ premises) {a : String} (ha : a ∈ c.carried) :
+    a ∈ d.assumptions := by
   simp only [deriveFromAbout] at h
   split at h
   · cases h
-    exact combineStatus_refuted
-      (List.mem_flatMap.2 ⟨_, hk, List.mem_filter.2 ⟨hc, by simp⟩⟩) hr
+    exact mem_combineAssumptions.2 ⟨c, mem_flatMap_recordsWith hc hk, ha⟩
   · cases h
+
+/-- The status of the conclusion of `deriveFromAbout` does not depend on the order in which
+the premises are named. -/
+theorem deriveFromAbout_status_perm_premises (cs : List Claim) (id : String)
+    (subject : Option String) (evidence scope : String)
+    {premises premises' : List (String × Option String)} (hp : premises.Perm premises') :
+    (deriveFromAbout cs id subject evidence scope premises).map (·.status) =
+      (deriveFromAbout cs id subject evidence scope premises').map (·.status) := by
+  have hall : (premises.all fun k => !(recordsWith cs k).isEmpty) =
+      premises'.all fun k => !(recordsWith cs k).isEmpty :=
+    Bool.eq_iff_iff.2 (by simp only [List.all_eq_true, hp.mem_iff])
+  simp only [deriveFromAbout, hall]
+  split
+  · simp only [Option.map_some, deriveAbout, combineStatus_perm (hp.flatMap_right _)]
+  · rfl
+
+/-- The limit of a derivation, which has no inventory: removing the refuted claim of two claims
+under one key turns a refuted conclusion into a proven one. -/
+theorem deriveFromAbout_refutation_deleted (x e s : String) :
+    (deriveFromAbout [⟨x, .refuted, e, s, [], [], none⟩, ⟨x, .proven, e, s, [], [], none⟩]
+        x none e s [(x, none)]).map (·.status) = some .refuted ∧
+      (deriveFromAbout [⟨x, .proven, e, s, [], [], none⟩]
+        x none e s [(x, none)]).map (·.status) = some .proven := by
+  simp [deriveFromAbout, recordsWith, deriveAbout, combineStatus, meetAll, Status.meet]
 
 /-- Security: `deriveFrom` does not read a claim that names a subject: it gives the same
 conclusion from the claims of `cs` that name none. -/
@@ -1017,12 +1086,38 @@ def Support.Le (s t : Support) : Prop :=
   s.status ≤ t.status ∧ ∀ a ∈ t.assumptions, a ∈ s.assumptions
 
 /-- A claim as a support: its status, evidence and scope, and the assumptions it passes
-on (`Claim.carried`, which names an `assumed` claim itself). -/
+on (`Claim.carried`, which names an `assumed` claim itself). A support and a conclusion carry
+no subject, and evidence about a subject is not reused implicitly: the support of a claim
+about a subject is at most `unknown` (`Claim.support_status_le_unknown`), and `refuted` when
+the claim is refuted, so that it is never stronger than the claim
+(`Claim.support_status_le`). This is the one place where a claim becomes a support. -/
 def Claim.support (c : Claim) : Support where
-  status := c.status
+  status := if c.subject.isNone then c.status else c.status.meet .unknown
   evidence := c.evidence
   scope := c.scope
   assumptions := c.carried
+
+/-- Compatibility: the support of a claim that names no subject has the status of the claim,
+as before claims could name a subject. -/
+theorem Claim.support_of_no_subject {c : Claim} (h : c.subject = none) :
+    c.support = { status := c.status, evidence := c.evidence, scope := c.scope,
+                  assumptions := c.carried } := by
+  simp [Claim.support, h]
+
+/-- The support of a claim is never stronger than the claim. -/
+theorem Claim.support_status_le (c : Claim) : c.support.status ≤ c.status := by
+  simp only [Claim.support]
+  split
+  · exact Status.le_refl _
+  · exact Status.meet_le_left _ _
+
+/-- Security: evidence about a subject is not reused implicitly. The support of a claim about
+a subject is at most `unknown`. -/
+theorem Claim.support_status_le_unknown {c : Claim} (h : c.subject ≠ none) :
+    c.support.status ≤ .unknown := by
+  have hn : c.subject.isNone = false := by cases hs : c.subject <;> simp_all
+  simp only [Claim.support, hn, Bool.false_eq_true, ↓reduceIte]
+  exact Status.meet_le_right _ _
 
 /-- A conclusion: an id (unique within a set of conclusions) and its independent
 supports. A conclusion with no support is not established. -/
@@ -1031,9 +1126,24 @@ structure Conclusion where
   supports : List Support
   deriving Repr
 
-/-- A claim as a conclusion with one support. -/
+/-- A claim as a conclusion with one support (`Claim.support`): for a claim about a subject,
+a support that is at most `unknown`. -/
 def Conclusion.ofClaim (c : Claim) : Conclusion :=
   ⟨c.id, [c.support]⟩
+
+/-- Compatibility: a claim that names no subject is a conclusion with one support of the
+claim's status, as before claims could name a subject. -/
+theorem Conclusion.ofClaim_of_no_subject {c : Claim} (h : c.subject = none) :
+    Conclusion.ofClaim c =
+      ⟨c.id, [⟨c.status, c.evidence, c.scope, c.carried⟩]⟩ := by
+  rw [Conclusion.ofClaim, Claim.support_of_no_subject h]
+
+/-- Security: every support of the conclusion of a claim about a subject is at most
+`unknown`. -/
+theorem Conclusion.ofClaim_status_le_unknown {c : Claim} (h : c.subject ≠ none) :
+    ∀ s ∈ (Conclusion.ofClaim c).supports, s.status ≤ .unknown := fun s hs => by
+  rw [List.mem_singleton.1 hs]
+  exact Claim.support_status_le_unknown h
 
 /-- Record independent supports `ss` for `c`, after its own. -/
 def Conclusion.addSupports (c : Conclusion) (ss : List Support) : Conclusion :=
@@ -1139,9 +1249,12 @@ theorem choices_singletons (cs : List Claim) :
   | nil => rfl
   | cons c cs ih => simp [choices, ih]
 
-/-- For premises with one support each (claims), derivation is `combineStatus` and
-`combineAssumptions`: the support model extends the claim model. -/
-theorem deriveSupports_ofClaim {e sc : String} {ps : List Claim} (hne : ps ≠ []) :
+/-- For premises with one support each (claims) that name no subject, derivation is
+`combineStatus` and `combineAssumptions`: the support model extends the claim model. (The
+support of a claim about a subject is lowered, `Claim.support`, so the hypothesis is
+needed.) -/
+theorem deriveSupports_ofClaim {e sc : String} {ps : List Claim} (hne : ps ≠ [])
+    (hs : ∀ p ∈ ps, p.subject = none) :
     deriveSupports e sc (ps.map Conclusion.ofClaim) =
       [{ status := combineStatus ps, evidence := e, scope := sc,
          assumptions := combineAssumptions ps }] := by
@@ -1151,7 +1264,13 @@ theorem deriveSupports_ofClaim {e sc : String} {ps : List Claim} (hne : ps ≠ [
     simp [Function.comp_def, Conclusion.ofClaim]
   have hst : (ps.map Claim.support).foldr (fun s t => s.status.meet t) Status.proven =
       meetAll ps := by
-    simp [meetAll, List.foldr_map, Claim.support]
+    clear hne hne' hps hmap
+    induction ps with
+    | nil => rfl
+    | cons p ps ih =>
+      have hp := Claim.support_of_no_subject (hs p (List.mem_cons_self ..))
+      simp only [List.map_cons, List.foldr_cons, meetAll, hp] at ih ⊢
+      rw [ih fun q hq => hs q (List.mem_cons_of_mem _ hq)]
   simp only [deriveSupports, hne', hmap, choices_singletons, combineStatus, hps,
     Bool.false_eq_true, if_false, List.map_cons, List.map_nil, Support.combine, hst,
     combineAssumptions, List.flatMap_map]
@@ -1473,6 +1592,19 @@ private def testTransfer : List Claim :=
   [("x", some "model"), ("lowering", none)]).map fun c =>
     (check [c] [testRequirementAbout "rust"], check [c] [testRequirement])) =
   some (.met, .unmet [testRequirement])
+-- A conclusion with supports names no subject, so a proven claim about a subject does not
+-- meet a requirement on supports: as a conclusion itself, through a derivation, or looked up
+-- by id. A claim with no subject does.
+private def testEvidence : List Claim := [testClaimAbout "x" "model" .proven]
+#guard checkSupports (testEvidence.map Conclusion.ofClaim) [testSupportRequirement] =
+  [testSupportRequirement]
+#guard checkSupports [Conclusion.derive "x" "" "" (testEvidence.map Conclusion.ofClaim)]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard ((Conclusion.deriveFrom (testEvidence.map Conclusion.ofClaim) "d" "" "" ["x"]).map
+  fun c => checkSupports [c] [⟨"d", .proven, []⟩]) = some [⟨"d", .proven, []⟩]
+#guard checkSupports ([testClaim "x" .proven].map Conclusion.ofClaim) [testSupportRequirement] =
+  []
+#guard (testClaimAbout "x" "model" .refuted).support.status = .refuted
 -- A premise named under another subject, or under none, is missing.
 #guard (deriveFromAbout testTransfer "x" (some "rust") "" ""
   [("x", some "rust"), ("lowering", none)]).isNone

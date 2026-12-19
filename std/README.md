@@ -13,8 +13,11 @@ reads the claims it is given and cannot see that one was removed; checked agains
 (the issuer's count of the records for each id), a removal is detected, and against an
 inventory that the full records match, removing a claim or a support never turns an unmet
 requirement into a met one. The integrity of the inventory itself is assumed, and it counts
-records without comparing them. Conclusions and the premises of a derivation are still looked
-up as the first with an id, so repeated conclusion ids are not covered. A conclusion can
+records without comparing them. Conclusions with supports, and the premises of a derivation
+from them, are still looked up as the first with an id, so repeated conclusion ids are not
+covered. A derivation from claims reads every claim with the key of a premise, but it has no
+inventory: removing a refuted premise is not detected
+(`deriveFromAbout_refutation_deleted`). A conclusion can
 have several independent supports (for example a proof
 under named assumptions and a test on a stated range); a requirement is met when one of them
 meets it and none of them is refuted. Adding a support that is not refuted never turns a met
@@ -44,7 +47,9 @@ order of the claims does not matter (`deriveFromAbout_refuted`,
 must itself be a premise. The limits: a subject is a free string, compared as written and not
 interpreted; there is no claim about every subject, so a refuted claim fails the requirements
 with its id and its own subject and no other (`Requirement.satisfied_cons_of_subject_ne`);
-and a conclusion with supports and a requirement on supports carry no subject.
+and a conclusion with supports and a requirement on supports carry no subject, so a claim
+about a subject becomes a support that is at most unknown
+(`Claim.support_status_le_unknown`).
 
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
