@@ -132,11 +132,22 @@ level `proven`. -/
 theorem refuses_assumed_for_proven : Level.proven.satisfiedBy channelRust.status = false := by
   decide
 
-/-- The assumptions of each claim, as the requirement checker reads them: those that the derived
-claim carries, for its id, and none for any other id. `ofStd` drops them from the manifest
-claim, and this table gives them back to the check. -/
-def assumptionsOf : String → List String := fun id =>
-  if id == channelRust.id then channelRust.assumptions else []
+/-- The assumptions of each claim, as the requirement checker reads them
+(`Evidentc.AssumptionTable`):
+
+* the derived claim rests on the assumptions it carries. `ofStd` drops them from the manifest
+  claim, and this table gives them back to the check;
+* a claim of `base` is stated to rest on no named assumption (`some []`). This is what the
+  experiment already states about them: `baseStd` reads each with no assumptions, and the
+  derivation of `channelRust` combines them as such. A claim of `base` whose own status is
+  `assumed` is itself an assumption, which the check carries under its id whatever this table
+  says;
+* any other id is not known (`none`): the table states nothing about a claim that the
+  experiment does not list. -/
+def assumptionsOf : AssumptionTable := fun id =>
+  if id == channelRust.id then some channelRust.assumptions
+  else if base.any (·.id == id) then some []
+  else none
 
 #guard (unmetRequirements all "channel_error_bound_rust=proven").toOption.map (·.length) == some 1
 #guard unmetRequirements all "exp_polynomial_error_bound=proven" matches .ok []
@@ -144,7 +155,12 @@ def assumptionsOf : String → List String := fun id =>
 -- claim, whose status is `assumed`, reaches neither `tested` nor `proven` when the requirement
 -- allows its three assumptions.
 #guard assumptionsOf "channel_error_bound_rust" ==
-  ["rust_exp_within_bound", "rust_f32_is_ieee_binary32", "target_semantics_faithful"]
+  some ["rust_exp_within_bound", "rust_f32_is_ieee_binary32", "target_semantics_faithful"]
+#guard base.all fun c => assumptionsOf c.id == some []
+#guard assumptionsOf "not_a_claim" == none
+-- A claim that the table does not know is refused, whatever its status.
+#guard (unmetRequirementsWith assumptionsOf (all ++ [⟨"not_a_claim", .proven, "", ""⟩])
+  "not_a_claim=tested").toOption.map (·.length) == some 1
 #guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=proven").toOption.map
   (·.length) == some 1
 #guard unmetRequirementsWith assumptionsOf all "exp_polynomial_error_bound=proven" matches .ok []

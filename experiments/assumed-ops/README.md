@@ -158,7 +158,9 @@ scripts write the committed records in `records/`, against which `check.sh` veri
    relative; `check_vectors.py` rejects a `y` one ULP off.
 4. **Refusal**: `lake exe generate check channel_error_bound_rust=proven` exits 1 with
    `required proven, actual assumed` and the three assumptions it carries, which the check
-   reads from `Claims.assumptionsOf` and the requirement does not allow (its premises also
+   reads from `Claims.assumptionsOf` and the requirement does not allow. That table states the
+   three assumptions for the derived claim and no named assumption for each claim made directly,
+   and knows nothing about any other id, which the check then refuses (its premises also
    include the proven `channel_bound_under_rust_contract` and `rust_lowering_relative`); `exp_polynomial_error_bound=proven`
    exits 0.
 5. **Lean**: the exclusion theorems of H3.

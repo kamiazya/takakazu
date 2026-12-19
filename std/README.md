@@ -13,7 +13,9 @@ requirement can also state the assumptions that it allows (`checkAllowing`): a c
 carries an assumption outside that list fails it whatever its status, and with no list none is
 allowed; this reading is never more permissive than the reading by status
 (`Requirement.SatisfiedAllowing.satisfied`), and allowing the name of an assumed claim does not
-make it reach proven or tested. The check
+make it reach proven or tested. A claim cannot say that its assumptions are not known: an empty
+list reads as "none", so a caller that may not know them refuses such a claim before this
+check. The check
 reads the claims it is given and cannot see that one was removed; checked against an inventory
 (the issuer's count of the records for each id), a removal is detected, and against an
 inventory that the full records match, removing a claim or a support never turns an unmet

@@ -86,9 +86,13 @@ record keeps the count. `check`, `checkComplete` and `Requirement.Satisfied` com
 and do not read the assumptions that a claim carries: a claim with the status `proven` and a
 non-empty `assumptions` meets a requirement for `proven` under them. Only `checkAllowing` and
 the check of supports read assumptions. `checkAllowing` reads the assumptions of the claims it
-is given: a claim whose assumptions were left out, or a caller's table of assumptions that
-lacks a row, reads as a claim without assumptions, so removing an assumption can turn "unmet"
-into "met", and no inventory counts assumptions. An assumption is a name, a string compared
+is given, and a `Claim` has no way to say that its assumptions are not known: `assumptions = []`
+reads as "rests on no named assumption", so a claim built with an assumption left out is read
+as resting on none, and no inventory counts assumptions. A caller that may not know the
+assumptions of a claim keeps that state outside `Claim` and refuses such a claim before this
+check, as evidentc's requirement checker does: there, forgetting what is known about a claim
+never turns "unmet" into "met". What remains there too is a caller that states "no assumption"
+falsely. An assumption is a name, a string compared
 exactly with the names a requirement allows; names have no canonical form. No check decides
 whether an allowed assumption holds, and none reads a conclusion that rests on a tested claim
 and on an assumed claim together as anything but `unknown`.
