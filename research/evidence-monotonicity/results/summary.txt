@@ -1,0 +1,8 @@
+d42486c54442d4f1aabdf2d889a8ea24c0e32c90299c9d246696bfce055e5b7a  B.py
+B: 3231 pairs, 49 violation signatures, 350 violations, by cause {'#686': 130, '-': 124, 'other': 54, '#710': 42}; controls {'identity_violations': 0, 'strengthen_violations': 174}; approvals violations 1
+7320aa9f7366e04b49d0b94fa82c27773130052f771c1528f2b8b07a7a143e01  A.py
+A: 3231 pairs, 31 violation signatures, 177 violations, by cause {'other': 54, '-': 81, '#710': 42}; controls {'identity_violations': 0, 'strengthen_violations': 174}; approvals violations 1
+5fc7cdec4918432192c0d9b1c3570df0b39c0ba1012a45e28753e7d21f554751  C.py
+C: 3231 pairs, 17 violation signatures, 100 violations, by cause {'other': 54, '-': 46}; controls {'identity_violations': 0, 'strengthen_violations': 166}; approvals violations 1
+87154d0994db4871c00c2d619c678e77480b22ecdf3dbaee456d3891db2261b0  D.py
+D: 3231 pairs, 9 violation signatures, 49 violations, by cause {'other': 26, '-': 23}; controls {'identity_violations': 0, 'strengthen_violations': 135}; approvals violations 0

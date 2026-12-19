@@ -1,0 +1,96 @@
+--- a/scripts/placement-collect.py (C: #708 + #710 one-line fix)
++++ b/scripts/placement-collect.py (D: proposal)
+@@ -222,7 +222,9 @@
+     """The status of a manifest claim for the report: unknown when it is not a status, or when
+     it is proven and its evidence mentions an axiom (AXIOM_MENTION)."""
+     status = claim.get("status") if claim.get("status") in STATUSES else "unknown"
+-    if status == "proven" and AXIOM_MENTION.search(str(claim.get("evidence", ""))):
++    evidence = claim.get("evidence")
++    if status == "proven" and (not isinstance(evidence, str) or not evidence.strip()
++                               or AXIOM_MENTION.search(evidence)):
+         return "unknown"
+     return status
+ 
+@@ -696,7 +698,12 @@
+         for f in sorted(f for f in self.tracked if Path(f).name == "tested-claims.txt"):
+             exp = Path(f).parent
+             node = f"{exp.name}/package" if exp.parent == Path("experiments") else str(exp)
+-            for line in (self.root / f).read_text().splitlines():
++            try:
++                text = (self.root / f).read_text()
++            except OSError as e:
++                self.problem(f"{f}: {e}")
++                continue
++            for line in text.splitlines():
+                 if line.startswith("record "):
+                     parts = line.split()
+                     if len(parts) == 3:
+@@ -1117,6 +1124,9 @@
+         self.envelope = read_json(self.where / "envelope.json")
+         self.ran = False
+         self.commit = repo.revision
++        if self.envelope is not None and not isinstance(self.envelope, dict):
++            repo.problem(f"{self.where.name}/envelope.json is not a JSON object")
++            self.envelope = {}
+         if self.envelope is None:
+             if self.has_check:
+                 repo.problem(f"{exp}: no envelope.json in {self.where.name}; the CI outcome of "
+@@ -1191,9 +1201,8 @@
+             self.repo.problem(f"{exp}: axioms.txt has {len(reports)} reports for "
+                               f"{len(printed)} #print axioms lines")
+             return None, "axiom reports do not match Axioms.lean"
+-        report = dict(zip(printed, (r[1] for r in reports)))
+-        names = {r[0] for r in reports}
+-        if names != set(printed):
++        report = {r[0]: r[1] for r in reports}
++        if len(report) != len(reports) or set(report) != set(printed):
+             self.repo.problem(f"{exp}: axioms.txt reports other theorems than Axioms.lean")
+             return None, "axiom reports do not match Axioms.lean"
+         wanted = self.unit.get("theorems", printed)
+@@ -1223,7 +1232,8 @@
+                 data = read_json(self.where / p)
+             else:
+                 data = read_json(self.repo.root / exp / p)
+-            if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
++            if not isinstance(data, dict) or not isinstance(data.get("claims"), list) \
++                    or not all(isinstance(c, dict) for c in data["claims"]):
+                 missing.append(p)
+                 continue
+             for c in data["claims"]:
+@@ -1239,7 +1249,8 @@
+                 self.repo.problem(f"{exp}: manifest {p} is missing or has no claims")
+         if missing:
+             claims = []  # A partial set of claims would overstate the assurance.
+-        shared = [c for _, c in claims if c.get("target") == "shared"]
++        # A claim whose target is missing or unknown weakens every result it could belong to.
++        shared = [c for _, c in claims if c.get("target") not in ("rust", "wesl")]
+         status, notes = None, []
+         if axioms is not None:
+             status, notes = axioms, [axioms_note]
+@@ -1254,7 +1265,10 @@
+         if "common.semantic-assurance" in required and axioms is not None and not missing:
+             self.from_status("common.semantic-assurance", status,
+                              "CI: " + "; ".join(notes) + f" at {self.commit[:12]}")
++        # Claims without a known target lower the result, but never create one.
+         model = [c for _, c in claims if c.get("target") in ("rust", "wesl")]
++        if model:
++            model += [c for _, c in claims if c.get("target") not in ("shared", "rust", "wesl")]
+         if "model.conformance" in required and model:
+             s = "proven"
+             for c in model:
+@@ -1326,9 +1340,12 @@
+             if item.get("author_association") not in TRUSTED_ASSOCIATIONS:
+                 repo.problem(f"{reference}: the author is not an owner, member or collaborator")
+                 continue
+-            if "commit_id" in item and item["commit_id"] != fields["revision"]:
+-                repo.problem(f"{reference}: the review is on {item['commit_id'][:12]}, the "
+-                             f"approval names {fields['revision'][:12]}")
++            # Only an issue comment (it has issue_url) is on no commit; anything else is read
++            # as a review and must be on the commit it approves, so a missing commit_id fails.
++            if "issue_url" not in item and item.get("commit_id") != fields["revision"]:
++                repo.problem(f"{reference}: the review is on "
++                             f"{str(item.get('commit_id'))[:12]}, the approval names "
++                             f"{fields['revision'][:12]}")
+                 continue
+             approvals.append({
+                 "result": fields["result"], "revision": {"commit": fields["revision"]},

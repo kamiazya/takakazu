@@ -1,0 +1,5 @@
+'Monotone.judge_none_of_weaker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Monotone.eligible_of_weaker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Monotone.stale_removal_strengthens' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Monotone.opposition_removal_strengthens' depends on axioms: [propext, Classical.choice, Quot.sound]
+negative control rejected, as expected

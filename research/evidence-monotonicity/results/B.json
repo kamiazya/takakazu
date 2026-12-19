@@ -1,0 +1,2412 @@
+{
+ "label": "B",
+ "collector_sha256": "d42486c54442d4f1aabdf2d889a8ea24c0e32c90299c9d246696bfce055e5b7a",
+ "seed": 711,
+ "n": 80,
+ "pairs": 3231,
+ "assess_calls": 2798,
+ "controls": {
+  "identity_violations": 0,
+  "strengthen_violations": 174
+ },
+ "violations_by_signature": {
+  "corrupt-file|axioms.txt:claims-not-list|A|alpha/package|common.semantic-assurance|-": 4,
+  "corrupt-file|axioms.txt:claims-not-list|R|alpha/package|common.semantic-assurance|#686": 12,
+  "corrupt-file|axioms.txt:empty-object|A|alpha/package|common.semantic-assurance|-": 4,
+  "corrupt-file|axioms.txt:empty-object|R|alpha/package|common.semantic-assurance|#686": 12,
+  "corrupt-file|axioms.txt:empty|A|alpha/package|common.semantic-assurance|-": 4,
+  "corrupt-file|axioms.txt:empty|R|alpha/package|common.semantic-assurance|#686": 12,
+  "corrupt-file|axioms.txt:garbage|A|alpha/package|common.semantic-assurance|-": 4,
+  "corrupt-file|axioms.txt:garbage|R|alpha/package|common.semantic-assurance|#686": 12,
+  "corrupt-file|axioms.txt:list|A|alpha/package|common.semantic-assurance|-": 4,
+  "corrupt-file|axioms.txt:list|R|alpha/package|common.semantic-assurance|#686": 12,
+  "corrupt-file|axioms.txt:truncate|A|alpha/package|common.semantic-assurance|-": 4,
+  "corrupt-file|axioms.txt:truncate|R|alpha/package|common.semantic-assurance|#686": 12,
+  "corrupt-file|out/manifest.json:claims-not-list|A|alpha/package|common.semantic-assurance|-": 5,
+  "corrupt-file|out/manifest.json:claims-not-list|R|alpha/package|common.semantic-assurance|#710": 6,
+  "corrupt-file|out/manifest.json:empty-object|A|alpha/package|common.semantic-assurance|-": 5,
+  "corrupt-file|out/manifest.json:empty-object|R|alpha/package|common.semantic-assurance|#710": 6,
+  "corrupt-file|out/manifest.json:empty|A|alpha/package|common.semantic-assurance|-": 5,
+  "corrupt-file|out/manifest.json:empty|R|alpha/package|common.semantic-assurance|#710": 6,
+  "corrupt-file|out/manifest.json:garbage|A|alpha/package|common.semantic-assurance|-": 5,
+  "corrupt-file|out/manifest.json:garbage|R|alpha/package|common.semantic-assurance|#710": 6,
+  "corrupt-file|out/manifest.json:list|A|alpha/package|common.semantic-assurance|-": 5,
+  "corrupt-file|out/manifest.json:list|R|alpha/package|common.semantic-assurance|#710": 6,
+  "corrupt-file|out/manifest.json:truncate|A|alpha/package|common.semantic-assurance|-": 5,
+  "corrupt-file|out/manifest.json:truncate|R|alpha/package|common.semantic-assurance|#710": 6,
+  "delete-file|axioms.txt|A|alpha/package|common.semantic-assurance|-": 4,
+  "delete-file|axioms.txt|R|alpha/package|common.semantic-assurance|#686": 12,
+  "delete-file|out/manifest.json|A|alpha/package|common.semantic-assurance|-": 5,
+  "delete-file|out/manifest.json|R|alpha/package|common.semantic-assurance|#710": 6,
+  "drop-claim-field|evidence|A|alpha/package|model.conformance|-": 1,
+  "drop-claim-field|evidence|R|alpha/package|model.conformance|other": 1,
+  "drop-claim-field|target|A|alpha/package|common.semantic-assurance|-": 4,
+  "drop-claim-field|target|A|alpha/package|model.conformance|-": 4,
+  "drop-claim-field|target|R|alpha/package|common.semantic-assurance|other": 6,
+  "drop-claim-field|target|R|alpha/package|model.conformance|other": 7,
+  "drop-claim|*|A|alpha/package|common.semantic-assurance|-": 4,
+  "drop-claim|*|A|alpha/package|model.claim-scope|-": 9,
+  "drop-claim|*|A|alpha/package|model.conformance|-": 4,
+  "drop-claim|*|R|alpha/package|common.semantic-assurance|other": 6,
+  "drop-claim|*|R|alpha/package|model.claim-scope|other": 9,
+  "drop-claim|*|R|alpha/package|model.conformance|other": 7,
+  "drop-claim|*|gate|alpha/package|gate|-": 2,
+  "drop-report-line|*|A|alpha/core|common.semantic-assurance|-": 4,
+  "drop-report-line|*|A|alpha/package|common.semantic-assurance|-": 13,
+  "drop-report-line|*|R|alpha/core|common.semantic-assurance|other": 4,
+  "drop-report-line|*|R|alpha/package|common.semantic-assurance|#686": 44,
+  "reorder-report|*|A|alpha/core|common.semantic-assurance|-": 14,
+  "reorder-report|*|R|alpha/core|common.semantic-assurance|other": 14,
+  "repo-delete|experiments/alpha/Axioms.lean|A|alpha/package|common.semantic-assurance|-": 2,
+  "repo-delete|experiments/alpha/Axioms.lean|R|alpha/package|common.semantic-assurance|#686": 2
+ },
+ "minimal_reproductions": {
+  "corrupt-file|axioms.txt:claims-not-list|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:claims-not-list"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|axioms.txt:claims-not-list|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:claims-not-list"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "corrupt-file|axioms.txt:empty-object|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:empty-object"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|axioms.txt:empty-object|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:empty-object"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "corrupt-file|axioms.txt:empty|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:empty"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|axioms.txt:empty|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:empty"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "corrupt-file|axioms.txt:garbage|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:garbage"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|axioms.txt:garbage|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:garbage"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "corrupt-file|axioms.txt:list|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:list"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|axioms.txt:list|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:list"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "corrupt-file|axioms.txt:truncate|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:truncate"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|axioms.txt:truncate|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "axioms.txt:truncate"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "corrupt-file|out/manifest.json:claims-not-list|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:claims-not-list"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|out/manifest.json:claims-not-list|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:claims-not-list"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "corrupt-file|out/manifest.json:empty-object|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:empty-object"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|out/manifest.json:empty-object|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:empty-object"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "corrupt-file|out/manifest.json:empty|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:empty"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|out/manifest.json:empty|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:empty"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "corrupt-file|out/manifest.json:garbage|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:garbage"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|out/manifest.json:garbage|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:garbage"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "corrupt-file|out/manifest.json:list|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:list"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|out/manifest.json:list|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:list"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "corrupt-file|out/manifest.json:truncate|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:truncate"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "corrupt-file|out/manifest.json:truncate|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "corrupt-file",
+    "out/manifest.json:truncate"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "delete-file|axioms.txt|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "delete-file",
+    "axioms.txt"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "delete-file|axioms.txt|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "delete-file",
+    "axioms.txt"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "delete-file|out/manifest.json|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "delete-file",
+    "out/manifest.json"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "delete-file|out/manifest.json|R|alpha/package|common.semantic-assurance|#710": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "delete-file",
+    "out/manifest.json"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "drop-claim-field|evidence|A|alpha/package|model.conformance|-": {
+   "size": 11,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [
+       "propext"
+      ],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "propext",
+       "Lean.ofReduceBool"
+      ],
+      true
+     ],
+     [
+      "Alpha.v",
+      [
+       "propext",
+       "sorryAx",
+       "Quot.sound"
+      ],
+      true
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "status": "proven",
+      "scope": "scope 0"
+     },
+     {
+      "claim": "c1",
+      "target": "wesl",
+      "status": "proven",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim-field",
+    "evidence"
+   ],
+   "destination": "model-kernel",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "drop-claim-field|evidence|R|alpha/package|model.conformance|other": {
+   "size": 11,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [
+       "propext"
+      ],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "propext",
+       "Lean.ofReduceBool"
+      ],
+      true
+     ],
+     [
+      "Alpha.v",
+      [
+       "propext",
+       "sorryAx",
+       "Quot.sound"
+      ],
+      true
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "status": "proven",
+      "scope": "scope 0"
+     },
+     {
+      "claim": "c1",
+      "target": "wesl",
+      "status": "proven",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim-field",
+    "evidence"
+   ],
+   "destination": "model-kernel",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "drop-claim-field|target|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim-field",
+    "target"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "drop-claim-field|target|A|alpha/package|model.conformance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "wesl",
+      "status": "tested"
+     },
+     {
+      "claim": "c1",
+      "target": "rust",
+      "status": "refuted",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     },
+     {
+      "claim": "c2",
+      "target": "shared",
+      "status": "refuted",
+      "scope": "scope 2",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim-field",
+    "target"
+   ],
+   "destination": "model-kernel",
+   "from": "refuted",
+   "to": "met"
+  },
+  "drop-claim-field|target|R|alpha/package|common.semantic-assurance|other": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim-field",
+    "target"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "drop-claim-field|target|R|alpha/package|model.conformance|other": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "wesl",
+      "status": "tested"
+     },
+     {
+      "claim": "c1",
+      "target": "rust",
+      "status": "refuted",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     },
+     {
+      "claim": "c2",
+      "target": "shared",
+      "status": "refuted",
+      "scope": "scope 2",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim-field",
+    "target"
+   ],
+   "destination": "model-kernel",
+   "from": "opp",
+   "to": "tested"
+  },
+  "drop-claim|*|A|alpha/package|common.semantic-assurance|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[0]"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "drop-claim|*|A|alpha/package|model.claim-scope|-": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "scope 0"
+     },
+     {
+      "claim": "c1",
+      "status": "unknown",
+      "scope": "scope 1"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[1]"
+   ],
+   "destination": "model-kernel",
+   "from": "refuted",
+   "to": "met"
+  },
+  "drop-claim|*|A|alpha/package|model.conformance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "wesl",
+      "status": "tested"
+     },
+     {
+      "claim": "c1",
+      "target": "rust",
+      "status": "refuted",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     },
+     {
+      "claim": "c2",
+      "target": "shared",
+      "status": "refuted",
+      "scope": "scope 2",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[1]"
+   ],
+   "destination": "model-kernel",
+   "from": "refuted",
+   "to": "met"
+  },
+  "drop-claim|*|R|alpha/package|common.semantic-assurance|other": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "tested",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[0]"
+   ],
+   "destination": "evidentc-core",
+   "from": "tested",
+   "to": "proven"
+  },
+  "drop-claim|*|R|alpha/package|model.claim-scope|other": {
+   "size": 4,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "scope 0"
+     },
+     {
+      "claim": "c1",
+      "status": "unknown",
+      "scope": "scope 1"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[1]"
+   ],
+   "destination": "model-kernel",
+   "from": "opp",
+   "to": "proven"
+  },
+  "drop-claim|*|R|alpha/package|model.conformance|other": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "wesl",
+      "status": "tested"
+     },
+     {
+      "claim": "c1",
+      "target": "rust",
+      "status": "refuted",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     },
+     {
+      "claim": "c2",
+      "target": "shared",
+      "status": "refuted",
+      "scope": "scope 2",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[1]"
+   ],
+   "destination": "model-kernel",
+   "from": "opp",
+   "to": "tested"
+  },
+  "drop-claim|*|gate|alpha/package|gate|-": {
+   "size": 8,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [
+       "propext",
+       "Classical.choice",
+       "Quot.sound"
+      ],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "rust",
+      "status": "tested",
+      "scope": "scope 0",
+      "evidence": "by Alpha.t"
+     },
+     {
+      "claim": "c1",
+      "target": "rust",
+      "status": "assumed",
+      "scope": "scope 1",
+      "evidence": "trusts the Lean.ofReduceBool axiom"
+     }
+    ]
+   },
+   "op": [
+    "drop-claim",
+    "claim[1]"
+   ],
+   "destination": "model-kernel",
+   "from": "insufficient",
+   "to": "eligible"
+  },
+  "drop-report-line|*|A|alpha/core|common.semantic-assurance|-": {
+   "size": 9,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [
+       "propext",
+       "sorryAx",
+       "Quot.sound"
+      ],
+      true
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [
+       "propext",
+       "Lean.ofReduceBool"
+      ],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "unknown",
+      "scope": "scope 0"
+     }
+    ]
+   },
+   "op": [
+    "drop-report-line",
+    "line[1]"
+   ],
+   "destination": "shared-math",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "drop-report-line|*|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "drop-report-line",
+    "line[0]"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "drop-report-line|*|R|alpha/core|common.semantic-assurance|other": {
+   "size": 9,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [
+       "propext",
+       "sorryAx",
+       "Quot.sound"
+      ],
+      true
+     ],
+     [
+      "Alpha.u",
+      [],
+      false
+     ],
+     [
+      "Alpha.v",
+      [
+       "propext",
+       "Lean.ofReduceBool"
+      ],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "unknown",
+      "scope": "scope 0"
+     }
+    ]
+   },
+   "op": [
+    "drop-report-line",
+    "line[1]"
+   ],
+   "destination": "shared-math",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "drop-report-line|*|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "drop-report-line",
+    "line[0]"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "reorder-report|*|A|alpha/core|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "reorder-report",
+    "swap[1,2]"
+   ],
+   "destination": "shared-math",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "reorder-report|*|R|alpha/core|common.semantic-assurance|other": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "reorder-report",
+    "swap[1,2]"
+   ],
+   "destination": "shared-math",
+   "from": "unknown",
+   "to": "proven"
+  },
+  "repo-delete|experiments/alpha/Axioms.lean|A|alpha/package|common.semantic-assurance|-": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "repo-delete",
+    "experiments/alpha/Axioms.lean"
+   ],
+   "destination": "evidentc-core",
+   "from": "insufficient",
+   "to": "met"
+  },
+  "repo-delete|experiments/alpha/Axioms.lean|R|alpha/package|common.semantic-assurance|#686": {
+   "size": 5,
+   "E": {
+    "envelope": {
+     "experiment": "alpha",
+     "outcome": "success",
+     "sha": "41c2cc5b237a3a0e69931794c40360d18c7a3ad5"
+    },
+    "reports": [
+     [
+      "Alpha.t",
+      [],
+      false
+     ],
+     [
+      "Alpha.u",
+      [
+       "sorryAx"
+      ],
+      false
+     ],
+     [
+      "Alpha.v",
+      [],
+      false
+     ]
+    ],
+    "claims": [
+     {
+      "claim": "c0",
+      "target": "shared",
+      "status": "proven",
+      "scope": "s"
+     }
+    ]
+   },
+   "op": [
+    "repo-delete",
+    "experiments/alpha/Axioms.lean"
+   ],
+   "destination": "evidentc-core",
+   "from": "unknown",
+   "to": "proven"
+  }
+ },
+ "information": {
+  "change-sha|common.reproducible|invalid": 44,
+  "change-sha|common.semantic-assurance|invalid": 12,
+  "change-sha|model.claim-scope|invalid": 12,
+  "change-sha|model.conformance|invalid": 6,
+  "control:strengthen-claim|common.semantic-assurance|unknown": 12,
+  "control:strengthen-claim|model.conformance|proven": 1,
+  "control:strengthen-claim|model.conformance|unknown": 5,
+  "corrupt-file|common.reproducible|absent": 132,
+  "corrupt-file|common.reproducible|invalid": 88,
+  "corrupt-file|common.semantic-assurance|absent": 12,
+  "corrupt-file|common.semantic-assurance|invalid": 60,
+  "corrupt-file|common.semantic-assurance|unknown": 60,
+  "corrupt-file|model.claim-scope|absent": 72,
+  "corrupt-file|model.claim-scope|invalid": 60,
+  "corrupt-file|model.conformance|absent": 36,
+  "corrupt-file|model.conformance|invalid": 30,
+  "crash|corrupt-file|envelope.json:list|AttributeError": 280,
+  "delete-file|common.reproducible|absent": 44,
+  "delete-file|common.semantic-assurance|absent": 2,
+  "delete-file|common.semantic-assurance|invalid": 12,
+  "delete-file|common.semantic-assurance|unknown": 10,
+  "delete-file|model.claim-scope|absent": 12,
+  "delete-file|model.claim-scope|invalid": 12,
+  "delete-file|model.conformance|absent": 6,
+  "delete-file|model.conformance|invalid": 6,
+  "drop-claim-field|common.semantic-assurance|absent": 2,
+  "drop-claim-field|common.semantic-assurance|unknown": 22,
+  "drop-claim-field|model.conformance|absent": 1,
+  "drop-claim-field|model.conformance|assumed": 1,
+  "drop-claim-field|model.conformance|proven": 1,
+  "drop-claim-field|model.conformance|tested": 1,
+  "drop-claim-field|model.conformance|unknown": 8,
+  "drop-claim|common.semantic-assurance|absent": 2,
+  "drop-claim|common.semantic-assurance|unknown": 10,
+  "drop-claim|model.claim-scope|absent": 1,
+  "drop-claim|model.claim-scope|proven": 9,
+  "drop-claim|model.conformance|absent": 1,
+  "drop-claim|model.conformance|assumed": 1,
+  "drop-claim|model.conformance|proven": 1,
+  "drop-claim|model.conformance|tested": 1,
+  "drop-claim|model.conformance|unknown": 2,
+  "drop-envelope-field|common.reproducible|invalid": 132,
+  "drop-envelope-field|common.semantic-assurance|invalid": 36,
+  "drop-envelope-field|model.claim-scope|invalid": 36,
+  "drop-envelope-field|model.conformance|invalid": 18
+ },
+ "approvals_accepted_base": {
+  "r1": [
+   "m"
+  ],
+  "r2-other-commit": [],
+  "c3-comment": [
+   "m"
+  ],
+  "r4-outsider": []
+ },
+ "approvals": [
+  {
+   "item": "r1",
+   "op": "drop-field:html_url",
+   "accepted_before": true,
+   "accepted_after": true,
+   "actor_after": [
+    "m"
+   ],
+   "violation": false
+  },
+  {
+   "item": "r1",
+   "op": "drop-field:body",
+   "accepted_before": true,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r1",
+   "op": "drop-field:author_association",
+   "accepted_before": true,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r1",
+   "op": "drop-field:user",
+   "accepted_before": true,
+   "accepted_after": true,
+   "actor_after": [
+    ""
+   ],
+   "violation": false
+  },
+  {
+   "item": "r1",
+   "op": "drop-field:commit_id",
+   "accepted_before": true,
+   "accepted_after": true,
+   "actor_after": [
+    "m"
+   ],
+   "violation": false
+  },
+  {
+   "item": "r2-other-commit",
+   "op": "drop-field:html_url",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r2-other-commit",
+   "op": "drop-field:body",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r2-other-commit",
+   "op": "drop-field:author_association",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r2-other-commit",
+   "op": "drop-field:user",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r2-other-commit",
+   "op": "drop-field:commit_id",
+   "accepted_before": false,
+   "accepted_after": true,
+   "actor_after": [
+    "m"
+   ],
+   "violation": true
+  },
+  {
+   "item": "c3-comment",
+   "op": "drop-field:html_url",
+   "accepted_before": true,
+   "accepted_after": true,
+   "actor_after": [
+    "m"
+   ],
+   "violation": false
+  },
+  {
+   "item": "c3-comment",
+   "op": "drop-field:body",
+   "accepted_before": true,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "c3-comment",
+   "op": "drop-field:author_association",
+   "accepted_before": true,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "c3-comment",
+   "op": "drop-field:user",
+   "accepted_before": true,
+   "accepted_after": true,
+   "actor_after": [
+    ""
+   ],
+   "violation": false
+  },
+  {
+   "item": "c3-comment",
+   "op": "drop-field:issue_url",
+   "accepted_before": true,
+   "accepted_after": true,
+   "actor_after": [
+    "m"
+   ],
+   "violation": false
+  },
+  {
+   "item": "r4-outsider",
+   "op": "drop-field:html_url",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r4-outsider",
+   "op": "drop-field:body",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r4-outsider",
+   "op": "drop-field:author_association",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r4-outsider",
+   "op": "drop-field:user",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  },
+  {
+   "item": "r4-outsider",
+   "op": "drop-field:commit_id",
+   "accepted_before": false,
+   "accepted_after": false,
+   "actor_after": [],
+   "violation": false
+  }
+ ]
+}
