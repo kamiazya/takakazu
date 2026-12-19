@@ -29,9 +29,9 @@ Theorems:
   ordinary points of the ordered line that `boundedUlps` measures on. `(+∞, +∞)` is accepted at
   every `n`, and the largest finite value with `+∞` at every `n ≥ 1`, so `boundedUlps` does not
   imply a finite result: a requirement that needs one states finiteness (`F32.isFinite`)
-  separately. `Relation.boundedUlps_finite_of_margin`: acceptance implies a finite observed
-  result only where the expected one is more than `n` steps inside both infinities
-  (`F32.isFinite_iff_key`).
+  separately. `Relation.boundedUlps_finite_of_margin`: where the expected result is more than
+  `n` steps inside both infinities (`F32.isFinite_iff_key`), acceptance implies a finite
+  observed result. The converse is not stated.
 * `legalize_ok`: acceptance implies `Program.legalFor`, that is `Program.irValid` and the
   target's legality (`Program.legalFor_rust`, `Program.legalFor_wgsl`).
 * `legalize_error_ne_nil`: a rejection carries at least one diagnostic.
@@ -116,13 +116,14 @@ end F32
 /-- The pairs of binary32 results (expected, observed) that the relation accepts.
 
 `boundedUlps n` measures the distance on the ordered line of `F32.key`, of which `-∞`
-(`0xff800000`) and `+∞` (`0x7f800000`) are the two end points, one step beyond the largest
-finite magnitude. They are ordinary points of that line: `(+∞, +∞)` and `(-∞, -∞)` are accepted
+(`0xff800000`) and `+∞` (`0x7f800000`) are the two end points of the patterns that are not
+NaNs, one step beyond the largest finite magnitude. They are ordinary points of that line:
+`(+∞, +∞)` and `(-∞, -∞)` are accepted
 at every `n` (`Relation.boundedUlps_accepts_inf`), and so is the largest finite value with `+∞`
 at every `n ≥ 1` (`Relation.boundedUlps_maxFinite_inf`). A finite expected result therefore
 does not make the observed one finite, and a requirement that needs a finite result states
-finiteness (`F32.isFinite`) separately. Only where the expected result is more than `n` steps
-inside both infinities does acceptance imply a finite observed result
+finiteness (`F32.isFinite`) separately. Where the expected result is more than `n` steps inside
+both infinities, acceptance implies a finite observed result
 (`Relation.boundedUlps_finite_of_margin`). -/
 def Relation.accepts : Relation → UInt32 → UInt32 → Bool
   | .exact, a, b => a == b
