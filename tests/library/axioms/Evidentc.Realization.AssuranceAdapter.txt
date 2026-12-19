@@ -1,0 +1,16 @@
+'Evidentc.Realization.AssuranceAdapter.Asked.not_le_refuted' depends on axioms: [propext]
+'Evidentc.Realization.AssuranceAdapter.Asked.not_le_unknown' depends on axioms: [propext]
+'Evidentc.Realization.AssuranceAdapter.Asked.status_ne_refuted' does not depend on any axioms
+'Evidentc.Realization.AssuranceAdapter.Satisfied.no_refutation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.Satisfied.supporting' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.Satisfied.witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.complete_of_unmet_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.incomplete_mem_unmet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.mem_unmet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.satisfied_of_unmet_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.unmet_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuranceAdapter.unmet_of_missing' depends on axioms: [propext, Classical.choice, Quot.sound]
