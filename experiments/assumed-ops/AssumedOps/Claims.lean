@@ -15,8 +15,9 @@ are. The manifest renders a derived claim with the extra key `assumptions`, the 
 
 `refuses_assumed_for_proven`: the requirement check refuses `channel_error_bound_rust=proven`,
 the model's choice of a proven bound where the realization calls an assumed `exp`. The check
-reads the derived claim with the assumptions it carries (`assumptionsOf`), so a requirement on
-it that does not allow them is refused for that too.
+reads what is known of the assumptions of each claim from `assumptionsOf`, which says "none"
+for five proven claims only and "not known" for every other claim, the derived one included; a
+claim whose assumptions are not known meets no requirement.
 
 The texts of the tested claims are verified by `scripts/tested-claims.py` against what
 `check.sh` observes and against the committed records in `records/` (`tested-claims.txt`).
@@ -132,32 +133,61 @@ level `proven`. -/
 theorem refuses_assumed_for_proven : Level.proven.satisfiedBy channelRust.status = false := by
   decide
 
+/-- The claims of `base` that are confirmed to rest on no named assumption. The criterion: the
+claim is `proven`, its evidence is a Lean theorem that the CI of this repository builds and
+whose axioms it checks (in this experiment's own build, or in another experiment of this
+repository against whose list of theorems `check.sh` verifies the name, as for
+`exp_polynomial_error_bound`), and neither its evidence nor its scope states a dependence. -/
+def confirmedNoAssumption : List String := [
+  "conservative_extension", "rust_lowering_relative", "wgsl_lowering_relative",
+  "program_checked", "exp_polynomial_error_bound"]
+
 /-- The assumptions of each claim, as the requirement checker reads them
 (`Evidentc.AssumptionTable`):
 
-* the derived claim rests on the assumptions it carries. `ofStd` drops them from the manifest
-  claim, and this table gives them back to the check;
-* a claim of `base` is stated to rest on no named assumption (`some []`). This is what the
-  experiment already states about them: `baseStd` reads each with no assumptions, and the
-  derivation of `channelRust` combines them as such. A claim of `base` whose own status is
-  `assumed` is itself an assumption, which the check carries under its id whatever this table
-  says;
-* any other id is not known (`none`): the table states nothing about a claim that the
-  experiment does not list. -/
+* a claim of `confirmedNoAssumption` is stated to rest on no named assumption (`some []`);
+* the derived claim rests on the assumptions it carries when the entry of each of its premises
+  is known, and its entry is not known otherwise. It is computed from the premises, and it is
+  not known (`none`): `channel_bound_under_rust_contract` and the three assumed premises are
+  not known;
+* every other id is not known (`none`): the other claims of `base`, and any id that the
+  experiment does not list.
+
+"Named assumptions" are the names that a derivation carries. They do not cover a dependence
+that only the evidence or the scope of a claim states, a proof at a pinned commit that the CI of
+this repository does not check (`contract_instances`, `channel_bound_under_rust_contract`,
+`channel_bound_under_wgsl_contract`), or a test. For such claims, and for the claims that are
+`assumed`, `refuted` or `unknown`, this table does not say "none": their assumptions are not
+known, and the check refuses them for every requirement that reads them. -/
 def assumptionsOf : AssumptionTable := fun id =>
-  if id == channelRust.id then some channelRust.assumptions
-  else if base.any (·.id == id) then some []
-  else none
+  let ofBase : AssumptionTable := fun id =>
+    if confirmedNoAssumption.contains id then some [] else none
+  if id == channelRust.id then
+    if channelRust.premises.all fun p => (ofBase p).isSome then some channelRust.assumptions
+    else none
+  else ofBase id
 
 #guard (unmetRequirements all "channel_error_bound_rust=proven").toOption.map (·.length) == some 1
 #guard unmetRequirements all "exp_polynomial_error_bound=proven" matches .ok []
--- With the table, as `generate check` reads the claims: the same two verdicts, and the derived
--- claim, whose status is `assumed`, reaches neither `tested` nor `proven` when the requirement
--- allows its three assumptions.
-#guard assumptionsOf "channel_error_bound_rust" ==
-  some ["rust_exp_within_bound", "rust_f32_is_ieee_binary32", "target_semantics_faithful"]
-#guard base.all fun c => assumptionsOf c.id == some []
+-- The table: the five confirmed claims are claims of `base` and are proven; every other claim
+-- of `base`, the derived claim and an id that is not listed are not known.
+#guard confirmedNoAssumption.all fun id =>
+  base.any (fun c => c.id == id && c.status == .proven) && assumptionsOf id == some []
+#guard base.all fun c => confirmedNoAssumption.contains c.id || assumptionsOf c.id == none
+#guard assumptionsOf "channel_error_bound_rust" == none
+#guard channelRust.premises.filter (fun p => assumptionsOf p == none) ==
+  ["channel_bound_under_rust_contract", "rust_exp_within_bound", "rust_f32_is_ieee_binary32",
+    "target_semantics_faithful"]
 #guard assumptionsOf "not_a_claim" == none
+-- With the table, as `generate check` reads the claims: the same two verdicts. The derived
+-- claim is below the level and its assumptions are not known, also when the requirement allows
+-- the three assumptions that the manifest lists for it; a tested claim is not known.
+#guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=proven").toOption.map
+  (·.map (·.startsWith ("channel_error_bound_rust: required proven, actual assumed; " ++
+    "the assumptions of the claim are not known ("))) == some [true]
+#guard (unmetRequirementsWith assumptionsOf all "rust_exp_exhaustive=tested").toOption.map
+  (·.map (·.startsWith ("rust_exp_exhaustive: required tested, " ++
+    "assumptions of the claim are not known ("))) == some [true]
 -- A claim that the table does not know is refused, whatever its status.
 #guard (unmetRequirementsWith assumptionsOf (all ++ [⟨"not_a_claim", .proven, "", ""⟩])
   "not_a_claim=tested").toOption.map (·.length) == some 1
