@@ -1,0 +1,266 @@
+{
+ "base": "07df11b1eeb0f286a42e8f8514d554f150dc78d0",
+ "python": "3.13.18",
+ "naga": "30.0.2",
+ "controls": [
+  {
+   "id": "C0-baseline",
+   "oracle_class": "B/A-ext",
+   "step": "emulated",
+   "defect_class": "-",
+   "plant": "committed vectors.txt vs committed Rust; and vs Marsaglia's published step",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "1088 rows, 0 B-mismatches, 0 A-ext mismatches"
+  },
+  {
+   "id": "C1-B-shared-S",
+   "oracle_class": "B",
+   "step": "emulated",
+   "defect_class": "S, SH",
+   "plant": "model op list 13->12; vectors and Rust regenerated from it",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "0 mismatches of 1088: the vector test passes"
+  },
+  {
+   "id": "C1b-Aext-catches-S",
+   "oracle_class": "A-ext (hypothetical, not in any suite)",
+   "step": "emulated",
+   "defect_class": "S",
+   "plant": "the same wrong model's vectors vs Marsaglia's xorshift32",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "1075 of 1088 rows differ"
+  },
+  {
+   "id": "C1c-C-shared-S",
+   "oracle_class": "C",
+   "step": "emulated",
+   "defect_class": "S, SH",
+   "plant": "the same wrong model; WGSL vs Rust, both generated from it",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "0 mismatches: CPU and GPU agree on the wrong value"
+  },
+  {
+   "id": "C2-B-catches-G",
+   "oracle_class": "B",
+   "step": "emulated",
+   "defect_class": "G/P",
+   "plant": "generated Rust 13->12, model unchanged",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "1075 of 1088 rows differ"
+  },
+  {
+   "id": "C2b-C-catches-one-sided-G",
+   "oracle_class": "C",
+   "step": "emulated",
+   "defect_class": "G",
+   "plant": "Rust 13->12, WGSL unchanged",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "1075 of 1088 rows differ"
+  },
+  {
+   "id": "C3-Aprop-period",
+   "oracle_class": "A-ext (property)",
+   "step": "emulated",
+   "defect_class": "S",
+   "plant": "9 single-constant/direction mutants of the model op list, period checked via GF(2) matrix order",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "9 of 9 mutants are not full period (period_full would reject them); full-period survivors: []"
+  },
+  {
+   "id": "C3b-period-density",
+   "oracle_class": "A-ext (property)",
+   "step": "emulated",
+   "detail": "81 of 465*31 = 14415 triples (shl a, shr b, shl c) with a < c are full period"
+  },
+  {
+   "id": "C4-Aext-baseline",
+   "oracle_class": "A-ext",
+   "step": "suite",
+   "defect_class": "-",
+   "plant": "vectors of the correct model",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "Lean reference vectors equal to the Python implementation: 64"
+  },
+  {
+   "id": "C4-Aext-catches-S",
+   "oracle_class": "A-ext",
+   "step": "suite",
+   "defect_class": "S",
+   "plant": "model multiplier ...b9 -> ...b8 (vectors from the wrong model)",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "line 1: [0, 1234567]: Lean reference [2654435769, 2136822428, 873363337, 1024451951], Python [2654435769, 2136822428, 15"
+  },
+  {
+   "id": "C5-Aint-baseline",
+   "oracle_class": "A-int",
+   "step": "suite",
+   "defect_class": "-",
+   "plant": "vectors of the described function",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "Lean reference vectors equal to the Python implementation: 204"
+  },
+  {
+   "id": "C5-Aint-catches-transcription",
+   "oracle_class": "A-int",
+   "step": "suite",
+   "defect_class": "S (transcription)",
+   "plant": "model inverts the initial state (s == 0 starts set)",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "line 1: 0x0000000000000001 0: Lean reference 0 0 0, Python 18446744073709551615 1"
+  },
+  {
+   "id": "C5c-Aint-known-values-catch-design",
+   "oracle_class": "A-int (known values)",
+   "step": "suite (scratch copy of the checker)",
+   "defect_class": "SH (design)",
+   "plant": "the same inversion in the checker's function, its hand-written known values kept",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "known value 0x12 0 (8 bits): got (241, 1)"
+  },
+  {
+   "id": "C5b-Aint-shared-design",
+   "oracle_class": "A-int",
+   "step": "suite (scratch copy of the checker)",
+   "defect_class": "SH (design)",
+   "plant": "the same inversion in the description, hence in a checker written from it (known values dropped)",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "Lean reference vectors equal to the Python implementation: 204"
+  },
+  {
+   "id": "C6-D-baseline",
+   "oracle_class": "D",
+   "step": "suite",
+   "defect_class": "-",
+   "plant": "naga validation (30.0.2)",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "exit 0"
+  },
+  {
+   "id": "C6-D-misses-value",
+   "oracle_class": "D",
+   "step": "suite",
+   "defect_class": "S/G",
+   "plant": "naga validation (30.0.2)",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "exit 0"
+  },
+  {
+   "id": "C6-D-misses-direction",
+   "oracle_class": "D",
+   "step": "suite",
+   "defect_class": "G",
+   "plant": "naga validation (30.0.2)",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "exit 0"
+  },
+  {
+   "id": "C6-D-catches-type",
+   "oracle_class": "D",
+   "step": "suite",
+   "defect_class": "P (type)",
+   "plant": "naga validation (30.0.2)",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "exit 1"
+  },
+  {
+   "id": "C6-D-catches-syntax",
+   "oracle_class": "D",
+   "step": "suite",
+   "defect_class": "P (syntax)",
+   "plant": "naga validation (30.0.2)",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "exit 1"
+  },
+  {
+   "id": "C7-E-catches-change",
+   "oracle_class": "E",
+   "step": "suite",
+   "defect_class": "R",
+   "plant": "model 13->12 regenerated, expected/ not updated",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "diff exit 1"
+  },
+  {
+   "id": "C7b-E-accepts-committed-defect",
+   "oracle_class": "E",
+   "step": "suite (by construction)",
+   "defect_class": "S",
+   "plant": "the same output regenerated and committed to expected/ (a directory diffed with its own copy)",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "diff exit 0"
+  },
+  {
+   "id": "C8-M-baseline",
+   "oracle_class": "M",
+   "step": "suite",
+   "defect_class": "-",
+   "plant": "manifest states the recorded counts",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "verify exit 0"
+  },
+  {
+   "id": "C8-M-catches-stale-count",
+   "oracle_class": "M",
+   "step": "suite",
+   "defect_class": "evidence",
+   "plant": "manifest count 1088 -> 1087",
+   "expected_caught": true,
+   "caught": true,
+   "as_expected": true,
+   "detail": "verify exit 1"
+  },
+  {
+   "id": "C8b-M-inherits-oracle",
+   "oracle_class": "M",
+   "step": "suite (by construction)",
+   "defect_class": "S (via C1)",
+   "plant": "the record a run against a wrong-model oracle would write (0 mismatches, as in C1); same inputs as the baseline",
+   "expected_caught": false,
+   "caught": false,
+   "as_expected": true,
+   "detail": "verify exit 0"
+  }
+ ]
+}
