@@ -9,7 +9,7 @@ representations, and a use of the model says how they are read: `readIn : ρ →
 input of the model from a representation, and `readOut : σ → Nat` reads a value of the model
 from a result. This module defines:
 
-* `Guarantee`, how a result relates to the model's value: `exact`, or `within t`;
+* `Accuracy`, how a result relates to the model's value: `exact`, or `within t`;
 * `Realizes m readIn readOut domain g impl`, the realization relation. Its statement names the
   model `m` as a term, so a proof about another model is not a proof of it;
 * `Interface α`, the interface of a use: the two representations and their readings;
@@ -17,19 +17,26 @@ from a result. This module defines:
   at a compute site of the consumer's type `κ`. The type is indexed by the model and by the
   interface. A realization holds an implementation `I.ρ → I.σ` and no reading of its own. It
   is identified by the term, never by its display name;
-* `Need κ α`, what a use requires: its interface, the inputs it supplies, the guarantee, the
+* `Need κ α`, what a use requires: its interface, the inputs it supplies, the accuracy, the
   admissible sites, the status required of the evidence for whichever realization is chosen,
   and an assurance profile for what does not depend on that choice, held by reference
   (`Evident.Verification.Assurance.Profile`). Neither is evaluated here. A need names no
   realization and no claim of one;
 * `Fit need r`, that the realization `r`, for the need's interface, serves the need: its
-  domain covers the inputs, its guarantee implies the required one, and its site is
+  domain covers the inputs, its accuracy implies the required one, and its site is
   admissible;
-* `Plan m need`, a plan: the chosen realization, named explicitly, and the proof that it fits;
-* `Plan.meets` and `Plan.serves`, that a plan gives the need's guarantee on the need's inputs.
+* `Fit.meets` and `Fit.serves`, that a realization that fits gives the need's accuracy on the
+  need's inputs.
 
-**The use decides the readings.** The readings are part of the need, and a plan's realization
-is, by its type, one for the need's interface. So what `Plan.meets` says is relative to
+`Accuracy` is the numeric relation between a result and the model's value, and nothing else:
+the level of the evidence is `Need.evidence` and `Need.profile`, in the vocabulary of
+`Evident.Verification.Assurance`, and the two are stated separately. The type of the compute
+sites, `κ`, is a parameter: this module names no target. Choosing a realization, checking the
+choice against claims and an environment, and generating code from it, are the consumer's:
+the compiler's plan is `Evidentc.Realization.Plan`.
+
+**The use decides the readings.** The readings are part of the need, and a realization that
+fits it is, by its type, one for the need's interface. So what `Fit.meets` says is relative to
 readings that whoever states the need wrote, and that a reader of the need sees: the author
 of a realization cannot change them, and choosing another realization does not change how an
 input or a result is read. The definitions do not judge the readings themselves. An interface
@@ -41,7 +48,7 @@ implementation on a narrow representation would cover a wider domain vacuously: 
 conjunct quantifies over representations only.
 
 A need that supplies no input (`space` false everywhere) asks nothing: every realization whose
-guarantee and site are admissible fits it, and `Plan.meets` holds for it vacuously. This is a
+accuracy and site are admissible fits it, and `Fit.meets` holds for it vacuously. This is a
 property of the definitions, not a check that passed.
 
 The models are `Nat`-valued. Whether the claims at hand give the chosen realization's claim
@@ -54,38 +61,38 @@ namespace Evident.Computation
 open Evident.Verification
 
 /-- How a result relates to the model's value. -/
-inductive Guarantee where
+inductive Accuracy where
   /-- The result is the model's value. -/
   | exact
   /-- The result and the model's value differ by at most `t`. -/
   | within (t : Nat)
   deriving DecidableEq, Repr
 
-namespace Guarantee
+namespace Accuracy
 
 /-- `g.Holds m v`: the result `v` relates to the model's value `m` as `g` says. -/
-def Holds : Guarantee → Nat → Nat → Prop
+def Holds : Accuracy → Nat → Nat → Prop
   | .exact, m, v => v = m
   | .within t, m, v => v ≤ m + t ∧ m ≤ v + t
 
-/-- `p.implies q`: the guarantee `p`, provided, gives the guarantee `q`, required. -/
-def implies : Guarantee → Guarantee → Bool
+/-- `p.implies q`: the accuracy `p`, provided, gives the accuracy `q`, required. -/
+def implies : Accuracy → Accuracy → Bool
   | .exact, _ => true
   | .within s, .exact => s == 0
   | .within s, .within t => s ≤ t
 
-/-- A provided guarantee that implies the required one gives it, on every pair of values. -/
-theorem implies_sound {p q : Guarantee} {m v : Nat} (h : p.implies q = true)
+/-- A provided accuracy that implies the required one gives it, on every pair of values. -/
+theorem implies_sound {p q : Accuracy} {m v : Nat} (h : p.implies q = true)
     (hp : p.Holds m v) : q.Holds m v := by
   cases p <;> cases q <;> simp [implies, Holds] at h hp ⊢ <;> omega
 
-end Guarantee
+end Accuracy
 
-/-- **The realization relation.** `impl` realizes the model `m` on `domain` with the guarantee
+/-- **The realization relation.** `impl` realizes the model `m` on `domain` with the accuracy
 `g`: every input of the domain has a representation, and on every representation of an input
 of the domain, the result read by `readOut` relates to the model's value as `g` says. -/
 def Realizes {α ρ σ : Type} (m : α → Nat) (readIn : ρ → α) (readOut : σ → Nat)
-    (domain : α → Prop) (g : Guarantee) (impl : ρ → σ) : Prop :=
+    (domain : α → Prop) (g : Accuracy) (impl : ρ → σ) : Prop :=
   (∀ a, domain a → ∃ x, readIn x = a) ∧
   (∀ x, domain (readIn x) → g.Holds (m (readIn x)) (readOut (impl x)))
 
@@ -109,11 +116,11 @@ structure Realization (κ : Type) {α : Type} (m : α → Nat) (I : Interface α
   site : κ
   /-- The id of the assurance claim that records the evidence for `realizes`. -/
   claim : String
-  /-- The inputs on which the guarantee is stated. -/
+  /-- The inputs on which the accuracy is stated. -/
   domain : α → Prop
-  guarantee : Guarantee
+  accuracy : Accuracy
   impl : I.ρ → I.σ
-  realizes : Realizes m I.readIn I.readOut domain guarantee impl
+  realizes : Realizes m I.readIn I.readOut domain accuracy impl
 
 /-- What a use requires of a realization of a model on `α`. -/
 structure Need (κ α : Type) where
@@ -121,8 +128,8 @@ structure Need (κ α : Type) where
   interface : Interface α
   /-- The inputs that the use supplies. -/
   space : α → Prop
-  /-- The guarantee that the use requires on them. -/
-  guarantee : Guarantee
+  /-- The accuracy that the use requires on them. -/
+  accuracy : Accuracy
   /-- The sites at which the use can run the implementation. -/
   sites : κ → Bool
   /-- The status required of the claim that records the evidence for the chosen realization
@@ -137,35 +144,28 @@ structure Fit {κ α : Type} {m : α → Nat} (need : Need κ α)
     (r : Realization κ m need.interface) : Prop where
   /-- The domain covers every input the use supplies. -/
   covers : ∀ a, need.space a → r.domain a
-  /-- The provided guarantee implies the required one. -/
-  guarantee : r.guarantee.implies need.guarantee = true
+  /-- The provided accuracy implies the required one. -/
+  accuracy : r.accuracy.implies need.accuracy = true
   /-- The site is one the use admits. -/
   site : need.sites r.site = true
 
-/-- **A plan.** For the model `m` and the need `need`, the realization that was chosen, named
-explicitly as a term, and the proof that it serves the need. The realization is one for the
-need's interface. -/
-structure Plan {κ α : Type} (m : α → Nat) (need : Need κ α) where
-  chosen : Realization κ m need.interface
-  fit : Fit need chosen
+variable {κ α : Type} {m : α → Nat} {need : Need κ α} {r : Realization κ m need.interface}
 
-variable {κ α : Type} {m : α → Nat} {need : Need κ α}
-
-/-- A plan gives the need's guarantee: on every representation of an input the use supplies,
-the result of the chosen implementation, read as the need reads it, relates to the model's
-value as the need requires. -/
-theorem Plan.meets (p : Plan m need) (x : need.interface.ρ)
+/-- A realization that fits gives the need's accuracy: on every representation of an input the
+use supplies, the result of the implementation, read as the need reads it, relates to the
+model's value as the need requires. -/
+theorem Fit.meets (f : Fit need r) (x : need.interface.ρ)
     (h : need.space (need.interface.readIn x)) :
-    need.guarantee.Holds (m (need.interface.readIn x))
-      (need.interface.readOut (p.chosen.impl x)) :=
-  Guarantee.implies_sound p.fit.guarantee (p.chosen.realizes.2 x (p.fit.covers _ h))
+    need.accuracy.Holds (m (need.interface.readIn x))
+      (need.interface.readOut (r.impl x)) :=
+  Accuracy.implies_sound f.accuracy (r.realizes.2 x (f.covers _ h))
 
-/-- A plan serves every input the use supplies: the input has a representation, and the result
-on it relates to the model's value as the need requires. -/
-theorem Plan.serves (p : Plan m need) (a : α) (h : need.space a) :
+/-- A realization that fits serves every input the use supplies: the input has a
+representation, and the result on it relates to the model's value as the need requires. -/
+theorem Fit.serves (f : Fit need r) (a : α) (h : need.space a) :
     ∃ x, need.interface.readIn x = a ∧
-      need.guarantee.Holds (m a) (need.interface.readOut (p.chosen.impl x)) := by
-  obtain ⟨x, rfl⟩ := p.chosen.realizes.1 a (p.fit.covers a h)
-  exact ⟨x, rfl, p.meets x h⟩
+      need.accuracy.Holds (m a) (need.interface.readOut (r.impl x)) := by
+  obtain ⟨x, rfl⟩ := r.realizes.1 a (f.covers a h)
+  exact ⟨x, rfl, f.meets x h⟩
 
 end Evident.Computation

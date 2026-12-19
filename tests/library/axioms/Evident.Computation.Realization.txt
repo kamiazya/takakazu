@@ -1,8 +1,7 @@
+'Evident.Computation.Accuracy.implies_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Computation.Fit.accuracy' does not depend on any axioms
 'Evident.Computation.Fit.covers' does not depend on any axioms
-'Evident.Computation.Fit.guarantee' does not depend on any axioms
+'Evident.Computation.Fit.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Computation.Fit.serves' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Computation.Fit.site' does not depend on any axioms
-'Evident.Computation.Guarantee.implies_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evident.Computation.Plan.fit' does not depend on any axioms
-'Evident.Computation.Plan.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evident.Computation.Plan.serves' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Computation.Realization.realizes' does not depend on any axioms

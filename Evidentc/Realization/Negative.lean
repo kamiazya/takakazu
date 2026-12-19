@@ -15,7 +15,7 @@ about the definitions, it is also a theorem (`¬ Fit …`, or the value of the c
 2. **An input range that is not covered.** `direct` is exact only where `7 * x` does not wrap.
    It does not fit the full range (`direct_not_fit_full`, at `613566757`), and the plan that
    passes the need's inputs as the domain's does not elaborate.
-3. **A missing guarantee.** (a) `fixed` is within `2`, and does not fit a need for the exact
+3. **An accuracy or evidence that is missing.** (a) `fixed` is within `2`, and does not fit a need for the exact
    value (`fixed_not_fit_exact`). (b) `Plan.check` reads the claim of the chosen realization
    and refuses with `unmetAssurance`, of kind `evidence`, when that claim is absent
    (`planSmall_unclaimed_refused`), when it is below the status the need requires
@@ -49,7 +49,7 @@ about the definitions, it is also a theorem (`¬ Fit …`, or the value of the c
    with the claim of the chosen realization absent, it returns the refusal and no function
    (`planSmall_unchecked_no_code`).
 
-A need that supplies no input is served by every realization with an admissible guarantee and
+A need that supplies no input is served by every realization with an admissible accuracy and
 site, and the theorems say nothing about its function: that is what such a need asks, and no
 control here rejects it.
 
@@ -76,7 +76,7 @@ def halfImpl (x : BitVec 32) : BitVec 32 := x / 2
 theorem half_realizes :
     Realizes half BitVec.toNat BitVec.toNat (fun a => a < 2 ^ 32) .exact halfImpl := by
   refine ⟨representable, fun x _ => ?_⟩
-  simp only [Guarantee.Holds, half, halfImpl, BitVec.toNat_udiv, BitVec.reduceToNat]
+  simp only [Accuracy.Holds, half, halfImpl, BitVec.toNat_udiv, BitVec.reduceToNat]
 
 /-- The theorem is accepted where the model is `half`. -/
 def halfRealization : Realization Site half wordInterface where
@@ -84,7 +84,7 @@ def halfRealization : Realization Site half wordInterface where
   site := .rust
   claim := "half.realizes"
   domain := fun a => a < 2 ^ 32
-  guarantee := .exact
+  accuracy := .exact
   impl := halfImpl
   realizes := half_realizes
 
@@ -92,9 +92,9 @@ def halfRealization : Realization Site half wordInterface where
 error: Type mismatch
   half_realizes
 has type
-  Realizes half BitVec.toNat BitVec.toNat (fun a => a < 2 ^ 32) Guarantee.exact halfImpl
+  Realizes half BitVec.toNat BitVec.toNat (fun a => a < 2 ^ 32) Accuracy.exact halfImpl
 but is expected to have type
-  Realizes scale wordInterface.readIn wordInterface.readOut (fun a => a < 2 ^ 32) Guarantee.exact halfImpl
+  Realizes scale wordInterface.readIn wordInterface.readOut (fun a => a < 2 ^ 32) Accuracy.exact halfImpl
 -/
 #guard_msgs in
 example : Realization Site scale wordInterface where
@@ -102,7 +102,7 @@ example : Realization Site scale wordInterface where
   site := .rust
   claim := "half.realizes"
   domain := fun a => a < 2 ^ 32
-  guarantee := .exact
+  accuracy := .exact
   impl := halfImpl
   realizes := half_realizes
 
@@ -125,32 +125,32 @@ but is expected to have type
 #guard_msgs in
 example : Plan scale needFull where
   chosen := direct
-  fit := { covers := fun a (h : needFull.space a) => h, guarantee := rfl, site := rfl }
+  fit := { covers := fun a (h : needFull.space a) => h, accuracy := rfl, site := rfl }
 
-/-! ## 3. A missing guarantee -/
+/-! ## 3. An accuracy or evidence that is missing -/
 
 /-- Inputs below `65536`, exactly, in WGSL. -/
 def needExactWgsl : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 65536
-  guarantee := .exact
+  accuracy := .exact
   sites := fun s => s == .wgsl
   evidence := .proven
   profile := []
 
 /-- (a) Within `2` does not give the exact value. -/
 theorem fixed_not_fit_exact : ¬ Fit needExactWgsl fixed := fun h =>
-  absurd h.guarantee (by decide)
+  absurd h.accuracy (by decide)
 
 /--
 error: Tactic `decide` proved that the proposition
-  fixed.guarantee.implies needExactWgsl.guarantee = true
+  fixed.accuracy.implies needExactWgsl.accuracy = true
 is false
 -/
 #guard_msgs in
 example : Plan scale needExactWgsl where
   chosen := fixed
-  fit := { covers := fun _ h => h, guarantee := by decide, site := rfl }
+  fit := { covers := fun _ h => h, accuracy := by decide, site := rfl }
 
 def tested (id : String) : Assurance.Claim := { proven id with status := .tested }
 
@@ -180,14 +180,14 @@ theorem unmetAssurance_kind (r : Assurance.Requirement) :
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := none }]
 -/
 #guard_msgs in
 #eval Plan.check [tested "scale.direct.realizes"] [.rust] planSmall
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := none }]
 -/
 #guard_msgs in
 #eval Plan.check [proven "scale.split.realizes"] [.rust] planSmall
@@ -207,7 +207,7 @@ is false
 example : Plan scale needExactWgsl where
   chosen := direct
   fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
-           guarantee := rfl, site := by decide }
+           accuracy := rfl, site := by decide }
 
 /-- The environment's side: Rust is not available. -/
 theorem planSmall_site_refused :
@@ -291,7 +291,7 @@ example : Plan scale needFull where
 def planImpostor : Plan scale needSmall where
   chosen := impostor
   fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
-           guarantee := rfl, site := rfl }
+           accuracy := rfl, site := rfl }
 
 /--
 error: Application type mismatch: The argument
@@ -356,7 +356,7 @@ def answerInReading : Realization Site scale answerInterface where
   site := .rust
   claim := "scale.identity.realizes"
   domain := fun a => a < 2 ^ 32
-  guarantee := .exact
+  accuracy := .exact
   impl := fun x => x
   realizes := ⟨representable, fun _ _ => rfl⟩
 
@@ -382,7 +382,7 @@ but is expected to have type
 #guard_msgs in
 example : Plan scale needFull where
   chosen := answerInReading
-  fit := { covers := fun _ h => h, guarantee := rfl, site := rfl }
+  fit := { covers := fun _ h => h, accuracy := rfl, site := rfl }
 
 /-! ## 8. Code from a plan that does not pass the check -/
 
@@ -393,7 +393,7 @@ theorem planSmall_unchecked_no_code :
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := none }]
 -/
 #guard_msgs in
 #eval (Plan.toRust? [] [.rust] planSmall directLowering "scale").map (·.print)

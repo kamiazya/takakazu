@@ -6,10 +6,15 @@ import Evidentc.Transform.Refusal
 /-!
 # Checking a plan and generating code from it
 
-A plan (`Evident.Computation.Plan`) names the realization chosen for a model and a need, and
-holds the proof that it fits. This module is the compiler's side of a plan:
+A need, a realization and the fit of one to the other are stated with Evident alone
+(`Evident.Computation.Realization`), for any type of compute sites. This module is the
+compiler's side: the plan, its check and the code generated from it.
 
 * `Site`, the compute sites of the compiler: its targets (`Backend.Target`);
+* `Plan m need`, a plan: for a model and a need at the compiler's sites, the realization that
+  was chosen, named explicitly as a term, and the proof that it fits;
+* `Plan.meets` and `Plan.serves`, that a plan gives the need's accuracy on the need's inputs
+  (`Fit.meets` and `Fit.serves` of the chosen realization);
 * `Refusal`, why a plan is not carried out, with its kind (`Transform.Refusal.Kind`);
 * `Plan.check claims available p`: the chosen site is among the available ones, the claim of
   the chosen realization (`Realization.claim`) has the status the need requires of the
@@ -48,10 +53,6 @@ little about the generated function. Such a reading is the use's own statement, 
 the need or passed by the caller of the generator: a realization or a lowering cannot
 introduce it.
 
-`Plan.check`, `Plan.toRust?` and `Plan.toWgsl?` are declared in this module's namespace
-(`Evidentc.Realization.Plan.check`), not in that of the structure, so they are written with
-the plan as an explicit argument.
-
 Whether the fit holds is not checked here: a plan cannot be written without its proof. A
 plan for a need that supplies no input fits vacuously, and the theorems then say nothing
 about its function. What the generated function does on arguments that are not those of an
@@ -85,7 +86,30 @@ def Refusal.kind : Refusal → Transform.Refusal.Kind
   | .notLowerable _ => .precondition
   | .siteMismatch _ _ => .capability
 
+/-- **A plan.** For the model `m` and the need `need` at the compiler's sites, the realization
+that was chosen, named explicitly as a term, and the proof that it serves the need. The
+realization is one for the need's interface. -/
+structure Plan {α : Type} (m : α → Nat) (need : Need Site α) where
+  chosen : Realization Site m need.interface
+  fit : Fit need chosen
+
 variable {α : Type} {m : α → Nat} {need : Need Site α}
+
+/-- A plan gives the need's accuracy: on every representation of an input the use supplies,
+the result of the chosen implementation, read as the need reads it, relates to the model's
+value as the need requires. -/
+theorem Plan.meets (p : Plan m need) (x : need.interface.ρ)
+    (h : need.space (need.interface.readIn x)) :
+    need.accuracy.Holds (m (need.interface.readIn x))
+      (need.interface.readOut (p.chosen.impl x)) :=
+  p.fit.meets x h
+
+/-- A plan serves every input the use supplies: the input has a representation, and the result
+on it relates to the model's value as the need requires. -/
+theorem Plan.serves (p : Plan m need) (a : α) (h : need.space a) :
+    ∃ x, need.interface.readIn x = a ∧
+      need.accuracy.Holds (m a) (need.interface.readOut (p.chosen.impl x)) :=
+  p.fit.serves a h
 
 /-- What a plan requires of the claims: the chosen realization's own claim at the status the
 need requires of the evidence, then the need's profile. -/
@@ -193,7 +217,7 @@ variable {conv : Convention need.interface}
 requires. -/
 theorem Lowering.meets (p : Plan m need) (l : Lowering conv p.chosen) (x : need.interface.ρ)
     (hx : need.space (need.interface.readIn x)) :
-    need.guarantee.Holds (m (need.interface.readIn x))
+    need.accuracy.Holds (m (need.interface.readIn x))
       (need.interface.readOut (conv.read (l.model.denote (conv.args x)))) := by
   rw [l.agrees x]
   exact p.meets x hx
@@ -227,7 +251,7 @@ theorem Plan.toRust?_meets {claims : List Assurance.Claim} {available : List Sit
     (h : Plan.toRust? claims available p l name = .ok f) (x : need.interface.ρ)
     (hx : need.space (need.interface.readIn x)) :
     ∃ w, f.eval (conv.args x) = some w ∧
-      need.guarantee.Holds (m (need.interface.readIn x))
+      need.accuracy.Holds (m (need.interface.readIn x))
         (need.interface.readOut (conv.read w)) := by
   unfold Plan.toRust? at h
   split at h
@@ -250,7 +274,7 @@ theorem Plan.toWgsl?_meets {claims : List Assurance.Claim} {available : List Sit
     (h : Plan.toWgsl? claims available p l name = .ok f) (x : need.interface.ρ)
     (hx : need.space (need.interface.readIn x)) :
     ∃ w, f.eval (conv.args x) = some w ∧
-      need.guarantee.Holds (m (need.interface.readIn x))
+      need.accuracy.Holds (m (need.interface.readIn x))
         (need.interface.readOut (conv.read w)) := by
   unfold Plan.toWgsl? at h
   split at h

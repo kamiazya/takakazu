@@ -51,7 +51,7 @@ theorem representable (a : Nat) (h : a < 2 ^ 32) : ∃ x : BitVec 32, x.toNat = 
 theorem direct_realizes :
     Realizes scale BitVec.toNat BitVec.toNat (fun a => 7 * a < 2 ^ 32) .exact directImpl := by
   refine ⟨fun a h => representable a (by omega), fun x h => ?_⟩
-  simp only [Guarantee.Holds, scale, directImpl, BitVec.toNat_udiv, BitVec.toNat_mul,
+  simp only [Accuracy.Holds, scale, directImpl, BitVec.toNat_udiv, BitVec.toNat_mul,
     BitVec.reduceToNat]
   omega
 
@@ -61,7 +61,7 @@ theorem split_realizes :
   have := x.isLt
   have hq : x.toNat / 10 * 7 % 2 ^ 32 = x.toNat / 10 * 7 := Nat.mod_eq_of_lt (by omega)
   have hr : x.toNat % 10 * 7 % 2 ^ 32 = x.toNat % 10 * 7 := Nat.mod_eq_of_lt (by omega)
-  simp only [Guarantee.Holds, scale, splitImpl, BitVec.toNat_add, BitVec.toNat_udiv,
+  simp only [Accuracy.Holds, scale, splitImpl, BitVec.toNat_add, BitVec.toNat_udiv,
     BitVec.toNat_umod, BitVec.toNat_mul, BitVec.reduceToNat, hq, hr]
   rw [Nat.mod_eq_of_lt (by omega)]
   omega
@@ -70,7 +70,7 @@ theorem fixed_realizes :
     Realizes scale BitVec.toNat BitVec.toNat (fun a => a < 65536) (.within 2) fixedImpl := by
   refine ⟨fun a h => representable a (by omega), fun x h => ?_⟩
   have hw : x.toNat * 45875 % 2 ^ 32 = x.toNat * 45875 := Nat.mod_eq_of_lt (by omega)
-  simp only [Guarantee.Holds, scale, fixedImpl, BitVec.toNat_ushiftRight, BitVec.toNat_mul,
+  simp only [Accuracy.Holds, scale, fixedImpl, BitVec.toNat_ushiftRight, BitVec.toNat_mul,
     BitVec.reduceToNat, Nat.shiftRight_eq_div_pow, hw]
   omega
 
@@ -81,7 +81,7 @@ def direct : Realization Site scale wordInterface where
   site := .rust
   claim := "scale.direct.realizes"
   domain := fun a => 7 * a < 2 ^ 32
-  guarantee := .exact
+  accuracy := .exact
   impl := directImpl
   realizes := direct_realizes
 
@@ -90,7 +90,7 @@ def split : Realization Site scale wordInterface where
   site := .rust
   claim := "scale.split.realizes"
   domain := fun a => a < 2 ^ 32
-  guarantee := .exact
+  accuracy := .exact
   impl := splitImpl
   realizes := split_realizes
 
@@ -99,7 +99,7 @@ def fixed : Realization Site scale wordInterface where
   site := .wgsl
   claim := "scale.fixed.realizes"
   domain := fun a => a < 65536
-  guarantee := .within 2
+  accuracy := .within 2
   impl := fixedImpl
   realizes := fixed_realizes
 
@@ -109,7 +109,7 @@ def fixed : Realization Site scale wordInterface where
 def needFull : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 2 ^ 32
-  guarantee := .exact
+  accuracy := .exact
   sites := fun s => s == .rust
   evidence := .proven
   profile := []
@@ -119,7 +119,7 @@ proven. -/
 def needSmall : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 65536
-  guarantee := .exact
+  accuracy := .exact
   sites := fun s => s == .rust
   evidence := .proven
   profile := []
@@ -129,7 +129,7 @@ proven. -/
 def needApprox : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 65536
-  guarantee := .within 2
+  accuracy := .within 2
   sites := fun s => s == .wgsl
   evidence := .proven
   profile := []
@@ -137,24 +137,24 @@ def needApprox : Need Site Nat where
 /-- The full range is served by `split`. -/
 def planFull : Plan scale needFull where
   chosen := split
-  fit := { covers := fun _ h => h, guarantee := rfl, site := rfl }
+  fit := { covers := fun _ h => h, accuracy := rfl, site := rfl }
 
 /-- The small range is served by `direct`. -/
 def planSmall : Plan scale needSmall where
   chosen := direct
   fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
-           guarantee := rfl, site := rfl }
+           accuracy := rfl, site := rfl }
 
 /-- The approximate use is served by `fixed`. -/
 def planApprox : Plan scale needApprox where
   chosen := fixed
-  fit := { covers := fun _ h => h, guarantee := rfl, site := rfl }
+  fit := { covers := fun _ h => h, accuracy := rfl, site := rfl }
 
 /-- The small range is also served by `split`: the plan, not the need, says which one. -/
 def planSmallSplit : Plan scale needSmall where
   chosen := split
   fit := { covers := fun a (h : a < 65536) => show a < 2 ^ 32 by omega,
-           guarantee := rfl, site := rfl }
+           accuracy := rfl, site := rfl }
 
 /-! ## Checking the plans -/
 
