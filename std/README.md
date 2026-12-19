@@ -200,6 +200,117 @@ after the subject (`none` for no range), so a call written before ranges does no
 statements that changed are listed in the module documentation of
 `Evident.Verification.Assurance`, section "Ranges".
 
+Derivation under named assumptions. `derive` counts an assumed premise twice: it lowers the
+status of the conclusion (proven with assumed is assumed, tested with assumed is unknown) and it
+carries the id of the premise as a named assumption. Tested evidence that relies on a named
+assumption is then unknown, and no requirement "tested, allowing that assumption" can be met.
+`deriveUnder` counts an assumed premise once, as a name: the status of its conclusion is the
+meet of the statuses of the premises that are not assumed (`combineStatusUnder`), and the
+assumptions are those of `derive`. Premises that are all assumed give proven under their names,
+and no premise gives unknown. So a tested premise and the assumed premise `h` give
+"tested, under `h`", which meets `{ claim := "x", required := .tested, allowed := ["h"] }`
+under `checkAllowing`, and meets neither the plain `check` at tested, nor proven allowing `h`,
+nor tested allowing another name. `derive`, `deriveAbout`, `deriveFrom` and `deriveFromAbout`
+are unchanged. `derive` is the flattened view: its status is never above that of `deriveUnder`
+(`combineStatus_le_combineStatusUnder`), and it is what `Claim.flatStatus` reads from the
+conclusion of `deriveUnder` when every premise that names an assumption is assumed and no
+premise has the id of the conclusion (`flatStatus_deriveUnder`); for other premises the flat
+status is at most the status of `derive`
+(`flatStatus_deriveUnder_le`), and no function of the conclusion gives that status exactly
+(`not_exists_flat_of_deriveUnder`).
+
+Two properties are proven. The assumptions are kept while the level is handled: the conclusion
+carries exactly what its premises carry (`mem_deriveUnder_carried`), and with at least one
+premise, none of which has the id of the conclusion, it reaches a level exactly when every
+premise is assumed or reaches it, and no premise names a subject or states a range unless the
+level is unknown or refuted (`le_deriveUnder_status_iff`); a refuted premise gives refuted and
+an unknown premise at most unknown (`deriveUnder_status_le`, `combineStatusUnder_le`). An
+assumption that is not allowed is never an unconditional guarantee: the plain
+`check` refuses the conclusion when a premise carries an assumption
+(`Requirement.not_satisfied_deriveUnder`), `checkAllowing` refuses it when a premise carries
+one outside the allowed list (`Requirement.not_satisfiedAllowing_deriveUnder`), and allowing a
+name never raises the level (`Requirement.SatisfiedAllowing.le_premise_of_deriveUnder`); the
+conditions together are exact (`Requirement.satisfiedAllowing_deriveUnder_iff`). These
+theorems are about the requirements on the id of the conclusion that name no subject and ask
+for no range, and they hold whatever the other claims say: such a requirement is supported only
+by claims that state no range, so no record over another range can serve in place of the
+conclusion (`Requirement.sameRange_deriveUnder`). For the other requirements two statements are
+proven. The conclusion supports no requirement that names a subject or asks for a range, so
+alone it satisfies none (`Requirement.not_supports_deriveUnder`,
+`Requirement.not_satisfiedWith_singleton_deriveUnder`). And for every requirement, whatever
+else is in the list, a conclusion with a premise that carries an assumption never serves it
+under the plain condition, and one with a premise that carries an assumption outside the
+allowed list never serves it under that list (`Requirement.not_serves_deriveUnder_of_carried`,
+`Requirement.not_serves_deriveUnder_of_not_allowed`). These exclude that the conclusion is the
+claim by which a requirement is met; another claim of the list may still serve the
+requirement, and that is a guarantee of that claim, not of the conclusion.
+
+A premise with the id of the conclusion is refused. It makes
+the conclusion of `deriveUnder` at most unknown, still carrying the names
+(`deriveUnder_status_le_unknown_of_self`), and `deriveFromUnder` gives no conclusion when the
+id of the conclusion is among the ids named (`deriveFromUnder_eq_none_of_self`). So the
+conclusion `x` from the assumed premise `x` is unknown, and the requirement "`x`, proven,
+allowing `x`" is not met by it.
+
+Subjects and ranges. This derivation is for claims that name no subject and state no range. The
+conclusion of `deriveUnder` has neither, and a premise that names a subject or states a range
+makes it at most unknown (`deriveUnder_status_le_unknown`,
+`deriveUnder_status_le_unknown_of_domain`), as for `derive`. `deriveFromUnder` takes the
+premises from a list of claims by their ids. It gives no conclusion when a named id has no
+claim without a subject, and, the case of the conclusion's own id among the ids apart, exactly
+when `deriveFrom` gives none (`deriveFromUnder_eq_none_iff`,
+`deriveFromUnder_eq_none_iff_deriveFrom`): a claim about a subject is not a premise by its id
+alone. It reads every claim with a named id, whatever its
+subject and its range: a refuted record under the id of a premise gives refuted wherever it
+stands (`deriveFromUnder_refuted`), a record about a subject or over a range gives at most
+unknown (`deriveFromUnder_status_le_unknown`), and the result does not depend on the order of
+the claims (`deriveFromUnder_perm`) or on the order or repetition of the ids
+(`deriveFromUnder_congr_ids`). In this it is stricter than `deriveFrom`, which does not read a
+claim about a subject. A derivation under named assumptions whose conclusion is about a
+subject or over a range is not defined.
+
+Six limits. The status of a conclusion of `deriveUnder`, read alone, is not a guarantee: the
+conclusion from one assumed premise `h` is proven under `h`. The definitions that accept a
+claim by its status without reading what it carries (`Requirement.SatisfiedLevel`,
+`Requirement.holdsLevel`, `Requirement.SatisfiedById`) accept it at the level proven, while
+`check` refuses it and
+`checkAllowing` accepts it only when `h` is allowed. For a claim built by `derive` from claims
+read from a manifest the status alone was a safe reading, since an assumption lowered it; for
+`deriveUnder` it is not, and `derive` applied to a conclusion of `deriveUnder` keeps proven or
+tested with the names: it does not flatten. `check`, `checkAllowing` and their inventory forms
+are the readings that are guarantees. Generated output has no field for the names: a manifest
+of evidentc records a claim with a status and no assumptions. No generator may therefore emit a
+claim built with `deriveUnder` that carries a name, since its status alone would read as a
+guarantee without conditions; the single status that may be written is `Claim.flatStatus`,
+which is never above the status that `derive` gives (`flatStatus_deriveUnder_le`) and at most
+assumed for a claim that carries a name (`Claim.flatStatus_le_assumed`). The flattened record
+is another record than the conclusion: "tested, under `h`" flattens to unknown, and a plain
+requirement for unknown is met by the flattened record while the plain `check` refuses the
+conclusion itself. Nothing enforces this. A premise with another id that names the id of the
+conclusion among its assumptions is not seen, in one step or more: from a proven premise that
+names `x`, the conclusion `x` is proven under `x`; and from
+the assumption `y`, the conclusion `x` is proven under `y`, and from that `x` the conclusion
+`y` is proven under `y`, which the requirement "`y`, proven, allowing `y`" accepts. Either
+step of such a cycle can be `derive`: `derive` of `y` from that `x` is proven under `y` too.
+With `derive` at both steps the two conclusions are assumed, since `derive` lowers the status
+by an assumed premise. No check
+of a list of claims for cycles exists; the caller has to derive in an order in which no
+conclusion rests on itself, for example by giving every conclusion an id that no earlier claim
+has or carries. The plain `check` refuses every conclusion that carries its own id, because it
+carries a name; only a requirement that itself allows that name accepts it. A check does not
+look up the status of an assumption that it allows: allowing
+a name is the decision of the requirement, and with a refuted record of `h` in the same list
+the conclusion built by `deriveUnder` from the assumed premise `h` still meets "proven,
+allowing `h`". A caller that wants "allowed and not refuted" derives with `deriveFromUnder`
+from the full list, which reads every record with the id `h`, whatever it is about, and then
+gives refuted (`deriveFromUnder_refuted`). A requirement added on `h` is narrower: it reads
+only the records with the id `h` and the subject of that requirement, and it has to ask for a
+level above refuted, since a requirement for refuted is met by a refuted claim. An assumption
+is a string, and nothing checks that a name a requirement
+allows denotes the assumption that the reader has in mind. Removing a refuted premise raises
+the status of the conclusion, as for `derive`: a derivation reads the premises it is given.
+The limits that an example can show have a `#guard` at the end of the module.
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
