@@ -264,3 +264,83 @@ per range could differ. S1 to S8 contain no such pair of claims.
 
 **Runs.** As in the previous experiment: S1-A against the oracle on every `x < 2^20` and the
 boundary values; every other scenario with code on every `x < 65536`.
+
+### Amendment 2: the second phase (P1 to P4, C2 to C4), fixed before it is evaluated
+
+Reason: Amendment 1 left the details of the second phase open. This fixes them. It was written
+after the first phase was evaluated, after reading `Evidentc/Backend/Capability.lean` and
+`Evidentc/Backend/Adapter.lean`, and after checking one fact by evaluation: for the three
+lowerings, the Rust adapter of the compiler prints the text that the first phase printed, and
+the operations of the programs are those listed below. No scenario of this phase was run.
+
+**What changes in the path.**
+
+- Convention (D3, P1, P4). The compiler owns an enumeration of the supported pairs of a
+  calling convention and a reading (`Calling`). A request names one of them and has no field
+  for an interface, a reading or a convention; the need's interface and the convention of
+  every lowering are computed from the name. Two pairs exist: `word` (one `u32` in, one out,
+  each read as its number), which the scenarios use, and `pair` (two `u32` in, one out), which
+  only the types exercise.
+- Environment and capabilities (P2). A request names a code generator of the compiler
+  (`Backend.Adapter`: a backend with its capability table, its lowering and the proof of the
+  lowering) and the target assumptions the environment grants. A candidate states no
+  capability. The operations it needs are those of its lowered program (`Backend.Program.ops`),
+  and whether the environment has them is decided by the compiler's `legalize`, whose
+  diagnostics are carried into the record unchanged. An environment without an operation is
+  `Backend.without`. The capability enumeration of the previous experiment is not used. The
+  site of a candidate must be the target of the generator.
+  What the IR distinguishes, and so what is derived: each operation of `Backend.Op` separately
+  (division and remainder apart; a shift by a constant apart from a shift by an expression;
+  `select` and `loop`, the two forms of branching). What it does not distinguish: the word
+  width (every value is 32 bits), so no width is derived, and no target feature beyond the
+  capability table of the backend.
+- Costs (P3). Static costs are computed from the lowered program and have their own type:
+  `operations` (the operations of the program other than its names and bindings), `divisions`
+  (division and remainder) and `branches` (`select` and `loop`). A candidate states none of
+  them. A run cost (time, memory) is another type; it has a reference to a measurement record
+  with an id, an environment, a method and a unit, all required. An objective is the accuracy,
+  a static cost, or a run cost in a stated environment, by a stated method, in a stated unit.
+  A run cost is a value for an objective only when its record names that environment, that
+  method and that unit, and none of the three is empty; otherwise the candidate has no value
+  for it and the comparison is "undetermined". Costs measured in different environments are
+  therefore never compared.
+- The record prints the generator and its toolchain, the assumptions granted, the operations
+  of each candidate, the static costs as "computed from the lowered program", and each run
+  cost with its record.
+
+**Expected for the scenarios of Amendment 1.** With the Rust generator of the compiler and its
+assumptions granted, every outcome (the candidate chosen or the refusal, the code, the reasons
+from the evidence) of S1 to S8, C1, C5, C6 and F is as in the first phase; the texts of the
+records change in the lines named above. Static costs expected: `direct` operations 2,
+divisions 1; `split` operations 6, divisions 3; `fixed` operations 2, divisions 0; branches 0
+for all. S1-E becomes: the Rust generator without `div`; `split` excluded with the compiler's
+diagnostic "unsupported: rust, div"; refusal, no code.
+
+**C2.** A request that states a convention or an interface is not written: the structure has
+no such field. Pinned as an elaboration error. A lowering for another convention than the one
+the request names is a type error, as before.
+
+**C3.** (a) A candidate that states capabilities is not written: no such field; pinned as an
+elaboration error. (b) S1-E above: `split`, whose program divides, is excluded in the
+environment without `div`. (c) S1-B on the generator without `shr`: `fixed` excluded with
+"unsupported: rust, shr"; `direct` chosen (divisions 1 against 3).
+
+**C4.** (a) A run cost without a measurement record is not written: pinned as an elaboration
+error. (b) A static cost where a run cost is expected is a type error, pinned.
+(c) Evaluated, on R with the first objective "latency in nanoseconds, by the method
+`fixture-method`, in the environment `fixture-env-1`", then maxError, then divisions. The
+numbers below are fixtures written for this control. They are not measurements of anything,
+and the record ids say so.
+  - c1: all three candidates have a latency with a record in `fixture-env-1`
+    (`direct` 9, `fixed` 5, `split` 14): `fixed` chosen, decided by latency.
+  - c2: as c1, with the record of `split` in `fixture-env-2`: undetermined, no code.
+  - c3: as c1, with an empty unit in the record of `fixed`: undetermined, no code.
+  - c4: no candidate has a run cost: undetermined, no code.
+  - c5: as c1 with objectives maxError, divisions and no latency objective: `direct`, as R; the
+    run costs are printed and decide nothing.
+
+**Theorems aimed at.** For an outcome with code: the generator's `legalize` accepted the chosen
+candidate's program, and every operation of that program is one the backend does not declare
+unsupported (P2); the static costs in the record of a candidate are the function of its
+lowered program (P3); the code is the generator's print of the lowering of that program (P4).
+P1 and the first halves of C3 and C4 are excluded by types.
