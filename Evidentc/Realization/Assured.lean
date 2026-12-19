@@ -741,8 +741,9 @@ theorem run_code (h : run req cs = .planned plan code rec) :
       Lowering.meets ⟨c.realization, hfit⟩ c.lowering x hx⟩⟩
 
 /-- **The name of the printed function is one that the printers may emit (P4).** For every
-outcome with code, the function name of the request passes `Target.validName`: the text
-printed is that of one function with that name. -/
+outcome with code, the function name of the request passes `Target.validName`. Nothing is
+proved here about the printed text itself: that a valid name leaves its meaning unchanged
+rests on the printer. -/
 theorem run_function_valid (h : run req cs = .planned plan code rec) :
     Target.validName req.function = true := by
   obtain ⟨_, _, _, _, _, _, _, _, hg, _⟩ := run_planned_candidate h

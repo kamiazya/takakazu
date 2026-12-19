@@ -244,9 +244,12 @@ item says what was found, what the repair is, and what remains.
    "the code is the print of the lowering of the chosen program" were true and did not exclude
    this: the name is an argument of the lowering.
    Repaired: code is generated only when the name passes `Target.validName`, the rule that the
-   IR already applies to every name it prints; no second rule was written. Any other name is a
-   reason to exclude every fitting candidate (`Reason.functionName`), so the outcome is a
-   refusal. `run_function_valid`: an outcome with code has such a name.
+   IR already applies to every name it prints; no second rule was written. Any other name gives no
+   code for any candidate, so the outcome is a refusal. The name is checked after the
+   generator has accepted the program: a candidate that the generator refuses for another
+   cause (an unsupported operation, a program that does not check) shows that cause and not
+   `Reason.functionName`, and for a candidate refused for its name the evidence is neither
+   evaluated nor shown. `run_function_valid`: an outcome with code has such a name.
    `run_invalid_function`: any other name gives no code. A valid name prints as before.
    Remains: `validName` is the IR's rule for both targets and is stricter than Rust alone
    needs: lower snake case ASCII, and no keyword, reserved word or predeclared name of WGSL
@@ -322,7 +325,19 @@ and absent inventory.
 10. The further requirements of a request are converted to requirements of the model and
     passed with nothing allowed. Their level is one of the three that can be asked. What a
     claim with such an id says is the issuer's statement, as for any claim. One scenario
-    evaluates them (L4); every other scenario leaves them empty.
+    evaluates them (L4), and it is a refusal: no scenario has a further requirement and code,
+    so `run_further_no_refutation` is not shown on an instance. A further requirement that
+    states no subject and no range reads, in the model, only the claims that state none: it
+    is not "any subject". A refuted claim about the printed code under that id is therefore
+    not read by it, and a proven claim that states no subject satisfies it whatever code is
+    chosen. The record prints the id and the level of a further requirement and omits its
+    subject and range. The run of L4 in `check.sh` is the writable form (level `proven`);
+    the registered input (level `refuted`) is the pinned type error.
+11. The text of the record. The subject of the request, the names of candidates, claim ids,
+    the assumptions granted and allowed and the fields of a run cost are free strings printed
+    as written, with line breaks. A string can therefore imitate lines of a record. This does
+    not reach the printed code, whose names are checked; the verdict of `check.sh` is taken
+    from the code files, not from the text of a record.
 
 ## Gaps
 
