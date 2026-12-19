@@ -7,6 +7,7 @@ outcome of every scenario of the first phase, and Amendment 2 those of the secon
 was committed on its own before the phase it describes was evaluated. Amendment 3 fixes what
 is expected of the four inputs that an independent review found the path to accept; it was
 committed on its own, then the inputs were pinned as accepted, then the path was repaired.
+Amendment 4 does the same for two more inputs, found by a review of those repairs.
 This file reports what was built and what was observed.
 
 ## What is here
@@ -59,7 +60,7 @@ Recorded run: Lean 4.36.0, rustc 1.97.1 (8bab26f4f 2026-07-14), Python 3, on Lin
 
 | | stated | computed, or owned by the compiler |
 |---|---|---|
-| request | the inputs of the use (a predicate), the guarantee, the level of evidence (proven, tested or assumed), one interval for each argument word with a proof that the arguments passed for every input of the use are inside them, the allowed assumption names, the claims and an optional inventory, the objectives, the tie rule | the interface and the calling convention, from the name of a supported pair (`Calling`); the admissible site, from the generator |
+| request | the name of the function (a string, printed as written; code is generated only when it passes `Target.validName`), the inputs of the use (a predicate), the guarantee, the level of evidence (proven, tested or assumed), further requirements at those same three levels, one interval for each argument word with a proof that the arguments passed for every input of the use are inside them, the allowed assumption names, the claims and an optional inventory, the objectives, the tie rule | the interface and the calling convention, from the name of a supported pair (`Calling`); the admissible site, from the generator |
 | environment | the name of a code generator of the compiler (`Generator`, which has Rust only), at most one operation that the environment lacks, and the target assumptions granted | the adapter (capability table, lowering, printer, proof of the lowering) and the generator's own target assumptions, from the name; whether a program is legal for it (`Backend.legalize`) |
 | candidate | the realization with its proof, its lowering with the proof that it computes the realization, its fit with a proof either way, run costs with their measurement records | the subject of its claim (the site and the printed code); the range asked of its claim (the bounds of the request on the parameter names of its own lowered program); the operations it needs (`Backend.Program.ops`); its static costs (`staticCosts`); its accuracy (from the guarantee) |
 
@@ -79,8 +80,11 @@ evaluation. No expected outcome was changed. The inputs of Amendment 3 were firs
 the path as it was: H1, L1, L2, E1 and C4c6 each gave code, as the review said, and were
 pinned so. After the repair each gave what Amendment 3 expects, at the first evaluation, and
 the outcome of every earlier scenario is the same; in their records only the lines that state
-the bounds, the range asked of each claim and the generator changed. The rows below describe
-the path after the repair.
+the bounds, the range asked of each claim and the generator changed. The inputs of Amendment 4
+went the same way: H2 and L4 each gave code on the path after the first repairs and were
+pinned so; after the second repair H2 gives no code and the request of L4 is a type error,
+and the pinned text of every earlier scenario is the same, character for character. The rows
+below describe the path after both repairs.
 
 | | result | what excludes the wrong state |
 |---|---|---|
@@ -88,14 +92,14 @@ the path after the repair.
 | G2 range | supported, given that the issuer reads a variable of the range as the parameter of that name in the printed code (review, 3) | type: a request has no field for an encoding or a range with names (E1, pinned errors). Theorem `run_evidence`: for one candidate and its program, one claim about the printed code reaches the level and states a range that contains, under the parameter names of that program, the arguments the calling convention passes for every input of the use, and on those same arguments the printed function meets the need. Evaluated: S3a, S3b (two ranges that cover only together), E1 (a one-point claim does not cover; the one-point bound is proved not to hold) |
 | G3 assumptions not allowed | supported | theorem `run_supporting`. Evaluated: S4a, with S4b as the positive case |
 | G4 allowing does not raise the level | supported | theorem `run_supporting`: the level holds of every supporting claim whatever is allowed. Evaluated: S5 |
-| G5 refutation | supported, in the model's sense of "applies" (review, 2) | type: a request asks `proven`, `tested` or `assumed` and cannot ask `refuted` or `unknown` (L1, L2, pinned errors). Theorems `run_no_refutation`, now without a condition on the level, and `run_level`: the claim that meets the level is neither unknown nor refuted. Evaluated: S6a, L3a, L3b; S6b records that the model sets aside a refutation over a range it proves disjoint |
+| G5 refutation | supported, in the model's sense of "applies" (review, 2, 8) | type: the level of a request and the level of each of its further requirements is `proven`, `tested` or `assumed`; neither can be `refuted` or `unknown` (L1, L2, L4, pinned errors). Theorems `run_no_refutation`, now without a condition on the level, `run_further_no_refutation`, the same for the further requirements, and `run_level`: the claim that meets the level is neither unknown nor refuted. Evaluated: S6a, L3a, L3b, L4; S6b records that the model sets aside a refutation over a range it proves disjoint |
 | G6 inventory | supported | theorems `run_inventory`, `run_missing_inventory`, `missing_inventory_mem_reasons`, and `incomplete_mem_unmet` of the adapter. Evaluated: S7a, S7b, S7c |
 | G7 chosen is printed | supported | theorems `run_planned_candidate`, `run_code`, `run_admissible`, `run_perm` |
 | G8 no candidate | supported | theorems `run_no_admissible`, `run_entries`, `assurance_reason` (the reasons are the value of the model's `Requirement.refusals`). Evaluated: S8, S1-E |
 | P1 readings | supported for the generators enumerated, which is Rust only (review, 1) | type: a request has no field for an interface, a reading or a convention (C2, pinned errors), and none for an adapter, a printer or a capability table: it names a generator of `Generator` (H1, pinned errors) |
 | P2 capabilities derived | supported, for what the IR distinguishes | type: a candidate has no field for capabilities (C3a). Theorems `run_operations`, `unsupported_mem_reasons`, `entry_generated`. Evaluated: S1-E, C3c |
 | P3 costs separated | supported; the identity of a measurement is its name, environment, method and unit as written, and nothing more (review, 4) | types: `StaticCost` and `RunCost` are different, a run cost has a record, a candidate has no field for a static cost (C4a, C4b). Theorems `entry_generated`, `run_values_same_key` (the values compared for one run objective come from run costs whose record equals the objective as a structure), `run_ambiguous`. Evaluated: C4c1 to C4c7 |
-| P4 no change after selection | supported for the generators enumerated (review, 1) | the code is the print, by the adapter of the named generator, of its lowering of the chosen candidate's own program `p` (`run_code`, `run_evidence`); the request cannot replace the printer (H1); `emit` takes the request and the candidate only |
+| P4 no change after selection | supported for the generators enumerated and a function name that the printers may emit; the printer itself is trusted (review, 1, 7) | the code is the print, by the adapter of the named generator, of its lowering of the chosen candidate's own program `p` (`run_code`, `run_evidence`); the request cannot replace the printer (H1). The request still writes the name of the function, which the printer puts into the text as written: code is generated only for a name that passes `Target.validName` (`run_function_valid`, `run_invalid_function`; H2). `emit` takes the request and the candidate only |
 
 P2 is limited to the IR: it distinguishes each operation of `Backend.Op` (division apart from
 remainder, a shift by a constant apart from a shift by an expression, `select` and `loop`). It
@@ -149,6 +153,8 @@ F change the evidence of R; C4 changes the objectives and the run costs.
 | E1 | `encode` and `range` are not fields of a request; the bound `[0, 0]` for every word is proved false; with the honest bounds, refusal (before: `split`, "within x in [0, 0] (proved)") | `split`: no claim over a range that covers the range asked |
 | C4c6 | refusal: undetermined (before: `fixed`, decided by the latency of another condition) | |
 | C4c7 | refusal: two objectives have one name in the comparison | |
+| H2 | refusal (before the second repair: the identity function printed first, the body of `split` under a second name, called exact) | `split`: the name of the function of the request is not a name that the printers may emit |
+| L4 | with `refuted` asked of `bit_exact`: cannot be written (before: `direct`, with a refuted claim meeting it). With `proven` asked and the same refuted claim: refusal | all three: the claim bit_exact is required proven: a claim that applies is refuted |
 
 The run costs of C4 are fixtures written for the control. They are not measurements of
 anything. The ids of their records say so, and the record of each run prints them.
@@ -166,8 +172,10 @@ An independent review, done after the results above were written, confirmed that
 of the assurance model are those of the snapshot, that each amendment was committed alone
 before its evaluation, and that the oracle run reproduces. It found the following, none of
 which the first version of this document stated. Items 1 to 4 were then fixed as expectations
-in Amendment 3, pinned as accepted on the path as it was, and repaired. Each item says what
-was found, what the repair is, and what remains.
+in Amendment 3, pinned as accepted on the path as it was, and repaired. A review of those
+repairs found items 7 and 8, which show that the repairs of items 1 and 2 said more than they
+did; they were fixed as expectations in Amendment 4, pinned as accepted, and repaired. Each
+item says what was found, what the repair is, and what remains.
 
 1. Found: the generator of a request was any `Backend.Adapter`. A request could copy the Rust
    adapter with another `print`, for example one that prints the identity function, and
@@ -180,7 +188,14 @@ was found, what the repair is, and what remains.
    assumptions and the two theorems `Generator.consistent` and `Generator.assumptions_cover`
    cover it.
    Remains: the enumeration has Rust only. The target assumptions are still granted by the
-   request and not checked; the record now also prints the generator's own.
+   request and not checked; the record now also prints the generator's own. The two theorems
+   are gates on a new entry and no more than that: `Generator.consistent` checks the
+   declarations of its capability table, `Generator.assumptions_cover` that its stated
+   assumptions hold those its capabilities name, and the field `sound` that the value of its
+   lowered tree is the program's. None of them is about `print`: the printer of an added
+   generator would be trusted, as the Rust printer is (`rust_printer_faithful`). And this
+   repair did not stop a request from reaching the printed text: its function name still did
+   (item 7).
 2. Found: `run_no_refutation` assumed that the level asked is not `refuted`, and a request at
    `refuted` or `unknown` was satisfied by a claim at that level, with code (L1, L2).
    Repaired: the level of a request is `Asked` (proven, tested, assumed); the adapter injects
@@ -188,7 +203,9 @@ was found, what the repair is, and what remains.
    pinned errors. `run_no_refutation` has no side condition, and `run_level` says the claim
    that meets the level is neither unknown nor refuted.
    Remains: "applies" is the model's sense (S6b). Asking `assumed` is still possible; it
-   admits an assumed claim only when the request allows that claim by name (L3).
+   admits an assumed claim only when the request allows that claim by name (L3). This repair
+   covered the level of the chosen claim only: the further requirements of a request still
+   took any status (item 8).
 3. Found: `encode` need not be faithful. With `encode := fun _ _ => 0` and a range of one
    point, evidence about one input satisfied a need over every input, and the record said
    "within x in [0, 0] (proved)" (E1).
@@ -218,6 +235,41 @@ was found, what the repair is, and what remains.
    recovered from the record; `Request.subject` is a free string, not tied to the model; a
    candidate with two values for one metric drops out of the comparison and is still listed as
    admissible.
+
+7. Found (review of the repairs): the name of the function is a free string of the request,
+   and the printer puts it into the text as written. With the name
+   `scale(x: u32) -> u32 {⏎ x⏎}⏎pub fn unused` (⏎ a line break) and a proven claim about the
+   whole text, the path printed the identity function under the name `scale`, then the body of
+   `split` under the name `unused`, and the record called `split` exact (H2). The statements
+   "the code is the print of the lowering of the chosen program" were true and did not exclude
+   this: the name is an argument of the lowering.
+   Repaired: code is generated only when the name passes `Target.validName`, the rule that the
+   IR already applies to every name it prints; no second rule was written. Any other name is a
+   reason to exclude every fitting candidate (`Reason.functionName`), so the outcome is a
+   refusal. `run_function_valid`: an outcome with code has such a name.
+   `run_invalid_function`: any other name gives no code. A valid name prints as before.
+   Remains: `validName` is the IR's rule for both targets and is stricter than Rust alone
+   needs: lower snake case ASCII, and no keyword, reserved word or predeclared name of WGSL
+   either. A legitimate Rust name outside it is refused. The repair is a refusal at run time,
+   not a type: the request can still be written, and its record shows the name as given. That
+   a valid name cannot change the meaning of the text rests on the printer, which is trusted.
+8. Found (review of the repairs): the further requirements of a request (`profile`) were
+   requirements of the model, whose level is any status. A request with a further requirement
+   `bit_exact` at `refuted` and a refuted claim `bit_exact` was satisfied, and the code of
+   `direct` was printed (L4).
+   Repaired: a further requirement is a `Further` of the adapter, whose level is `Asked`; the
+   adapter converts it to the model's requirement, and the model is unchanged. The request of
+   L4 is a type error, kept as a pinned error. `run_further_no_refutation`: for an outcome
+   with code, no refutation applies to any further requirement.
+   Remains: a further requirement is still passed with nothing allowed. It is evaluated on one
+   scenario only (L4 with `proven` asked).
+
+`run_tie_refused` (a tie without a tie rule is a refusal whose record holds the selection) has
+the hypothesis that the objectives of the request are not ambiguous. The hypothesis is needed
+and is not a way out: when the objectives are ambiguous, `run` refuses before any selection
+is made, so there is no tie to record and the conclusion would be false as stated. That case
+also gives no code (`run_ambiguous`), so "a tie without a tie rule never gives code" holds
+with or without the hypothesis (`run_chosen_of_no_tie_rule`, which has none).
 
 G3 and G4 are statements about supporting claims (same id, same subject, a covering range);
 a claim outside that set is not constrained by them.
@@ -260,13 +312,17 @@ and absent inventory.
 6. The target assumptions of the generator (`rust_semantics_faithful`,
    `rust_printer_faithful`): stated by the generator, granted by the request and printed in the
    record, not checked. The runs against the oracle test them on the inputs run. The adapter
-   of the generator, including its printer, is the compiler's and is trusted as such.
+   of the generator, including its printer, is the compiler's and is trusted as such: nothing
+   here proves that the text printed for a tree means what the tree evaluates to, for any
+   function name or program.
 7. A measurement record: referred to, not read. Nothing shows that it exists or says what the
    cost says. Its environment, method and unit are strings compared as written.
 8. The fit of a candidate is supplied with a proof; the path does not find it.
 9. The outcome of each scenario is evaluated, not checked by the kernel.
-10. The profile of a request beyond the requirement on the chosen claim is passed to the model
-    with nothing allowed and as written; the scenarios leave it empty, so it is not evaluated.
+10. The further requirements of a request are converted to requirements of the model and
+    passed with nothing allowed. Their level is one of the three that can be asked. What a
+    claim with such an id says is the issuer's statement, as for any claim. One scenario
+    evaluates them (L4); every other scenario leaves them empty.
 
 ## Gaps
 
@@ -285,5 +341,7 @@ and absent inventory.
   environments, and an exhaustive run against a sample are not addressed.
 - The level `assumed` can be asked. Whether a use should be allowed to ask it is not decided
   here.
+- The name of the function is checked when the path runs, not by its type, and by the rule of
+  the IR for both targets, not by a rule of Rust.
 - A tie decided by the tie rule is still shown as a tie followed by the chosen name, without a
   line that names the rule as the reason.

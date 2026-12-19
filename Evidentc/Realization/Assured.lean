@@ -35,7 +35,10 @@ those; a request has no field for an adapter, a printer or a capability table. E
 has its own target assumptions (`Generator.assumptions`). A candidate states no capability.
 The operations it needs are those of its lowered program (`Backend.Program.ops`); whether the
 environment has them is decided by the generator's `legalize`, and its diagnostics are the
-reasons. The IR
+reasons. The name of the function is a string of the request and is printed as written; code
+is generated only under a name that passes `Target.validName`, the rule that the IR applies to
+every name it prints, and any other name is a reason to exclude (`Reason.functionName`). The
+IR
 distinguishes each operation of `Backend.Op` (division apart from remainder, a shift by a
 constant apart from a shift by an expression, `select` and `loop`). It does not distinguish a
 word width: every value is 32 bits.
@@ -63,13 +66,15 @@ For an outcome with code (`run req cs = .planned plan code rec`):
 * `run_code`: the generated function is the generator's lowering of that program and meets the
   need's guarantee against the model;
 * `run_admissible`: the candidate fits, and its site is the generator's target;
+* `run_function_valid`: the name of the function is one that the printers may emit;
 * `run_operations`: `legalize` accepted the program, and the backend declares none of its
   operations unsupported;
 * `run_evidence`: a claim at hand is about the printed code, reaches the level, and states a
   range that contains, under the parameter names of the printed code, the arguments passed for
   every input of the use; on those same arguments the printed function meets the need;
 * `run_level`, `run_supporting`, `run_no_refutation`, `run_inventory`: what the evidence says,
-  as the assurance model reads it. `run_no_refutation` has no condition on the level.
+  as the assurance model reads it. `run_no_refutation` has no condition on the level, and
+  `run_further_no_refutation` is the same statement for the further requirements.
 
 For every outcome: `run_perm`, `run_missing_inventory`, `run_no_admissible`, `run_entries`,
 `entry_generated` (the operations and the static costs of an entry are those of the
@@ -99,7 +104,7 @@ open Evident.Computation.Quality (Metric)
 open Evidentc.Realization.Pipeline
   (TieRule maxError Guarantee.bound FitReason FitDecision pick sortNames sortNames_perm
    eq_of_map_nodup)
-open Evidentc.Realization.AssuranceAdapter (Evidence Unmet unmet Asked)
+open Evidentc.Realization.AssuranceAdapter (Evidence Unmet unmet Asked Further)
 
 /-! ## The convention -/
 
@@ -266,7 +271,8 @@ and how the admissible candidates are ordered. -/
 structure Request (α : Type) where
   /-- The model, for the record. -/
   subject : String
-  /-- The name of the generated function. -/
+  /-- The name of the generated function. It is printed as written, so code is generated only
+  when it is a name that the printers may emit (`Target.validName`). -/
   function : String
   /-- The supported pair of a calling convention and a reading that the use selects. -/
   calling : Calling α
@@ -277,7 +283,7 @@ structure Request (α : Type) where
   /-- The level required of the evidence for the chosen realization. -/
   level : Asked
   /-- The further assurance that the use requires, whichever realization is chosen. -/
-  profile : Assurance.Profile := []
+  profile : List Further := []
   /-- The code generator of the environment, by name. -/
   generator : Generator
   /-- An operation that the environment lacks, if any. -/
@@ -322,7 +328,7 @@ only site is the target of the generator. -/
   guarantee := req.guarantee
   sites := fun s => s == req.adapter.backend.target
   evidence := req.level.status
-  profile := req.profile
+  profile := req.profile.map (·.toRequirement)
 
 /-- A candidate for a request: the realization, its lowering for the convention the request
 selects, the run costs that were measured for it, and whether it fits the need. -/
@@ -382,6 +388,8 @@ inductive Reason where
   | notLowerable (msg : String)
   /-- A diagnostic of the generator's `legalize` for its program. -/
   | generator (d : Backend.Diagnostic)
+  /-- The name of the function of the request is not one that the printers may emit. -/
+  | functionName (name : String)
   /-- The adapter of the assurance model reports this as unmet. -/
   | assurance (u : Unmet)
   deriving DecidableEq, Repr
@@ -446,9 +454,10 @@ def Outcome.code? : Outcome m req → Option String
 /-! ## The steps -/
 
 /-- The program of a candidate and what the generator makes of it: the checked translation of
-the frontend model of its lowering, then the generator's `emit`, which asks `legalize`. No
-claim is read here, and nothing but the candidate's lowering and the request decides the
-result. -/
+the frontend model of its lowering, then the generator's `emit`, which asks `legalize`, and
+only under a function name that the printers may emit (`Target.validName`, the rule that the
+IR applies to every name it prints). No claim is read here, and nothing but the candidate's
+lowering and the request decides the result. -/
 def generated (req : Request α) (c : Candidate m req) :
     Except (List Reason) (Ir.Program × req.adapter.Ast) :=
   match c.lowering.model.toChecked with
@@ -456,7 +465,9 @@ def generated (req : Request α) (c : Candidate m req) :
   | .ok p =>
     match req.adapter.emit req.granted [] req.function p with
     | .error ds => .error (ds.map .generator)
-    | .ok f => .ok (p, f)
+    | .ok f =>
+      if Target.validName req.function then .ok (p, f)
+      else .error [.functionName req.function]
 
 /-- The reasons to exclude a candidate. One that does not fit has that reason only. One that
 fits has the refusal of the frontend or the diagnostics of the generator; and when code is
@@ -589,18 +600,22 @@ variable {cs cs' : List (Candidate m req)} {plan : Plan m req.need} {code : Stri
   {rec : Record}
 
 /-- What `generated` returns: the checked program of the candidate's own lowering, and what
-the generator's `emit` makes of it. -/
+the generator's `emit` makes of it, under a function name that the printers may emit. -/
 theorem generated_ok {c : Candidate m req} {p : Ir.Program} {f : req.adapter.Ast}
     (h : generated req c = .ok (p, f)) :
     c.lowering.model.toChecked = .ok p ∧
-      req.adapter.emit req.granted [] req.function p = .ok f := by
+      req.adapter.emit req.granted [] req.function p = .ok f ∧
+      Target.validName req.function = true := by
   unfold generated at h
   split at h
   · cases h
   · next p' hp =>
     split at h
     · cases h
-    · next f' hf => cases h; exact ⟨hp, hf⟩
+    · next f' hf =>
+      split at h
+      · next hv => cases h; exact ⟨hp, hf, hv⟩
+      · cases h
 
 /-- A refusal of `generated` has a reason. -/
 theorem generated_error_ne_nil {c : Candidate m req} {rs : List Reason}
@@ -613,7 +628,9 @@ theorem generated_error_ne_nil {c : Candidate m req} {rs : List Reason}
       cases h
       exact fun hnil => Backend.legalize_error_ne_nil (Backend.Adapter.emit_error.1 hds)
         (List.map_eq_nil_iff.1 hnil)
-    · cases h
+    · split at h
+      · cases h
+      · cases h; simp
 
 /-- What `emit` returns is the candidate's own realization with a proof of fit, and the
 generator's print of what it generates from the candidate's own lowering. -/
@@ -713,7 +730,7 @@ theorem run_code (h : run req cs = .planned plan code rec) :
           req.guarantee.Holds (m (req.calling.interface.readIn x))
             (req.calling.interface.readOut (req.calling.convention.read w)) := by
   obtain ⟨c, hc, hfit, p, f, _, _, hplan, hg, hcode, _⟩ := run_planned_candidate h
-  obtain ⟨hp, hf⟩ := generated_ok hg
+  obtain ⟨hp, hf, _⟩ := generated_ok hg
   obtain ⟨hlower, _⟩ := Backend.Adapter.emit_eq_lower hf
   subst hlower
   exact ⟨c, hc, hfit, p, hplan, hp, hcode, fun x hx =>
@@ -722,6 +739,21 @@ theorem run_code (h : run req cs = .planned plan code rec) :
         (Frontend.Model.toProgram_eval (Frontend.Model.toChecked_toProgram hp) _
           (c.lowering.arity x)),
       Lowering.meets ⟨c.realization, hfit⟩ c.lowering x hx⟩⟩
+
+/-- **The name of the printed function is one that the printers may emit (P4).** For every
+outcome with code, the function name of the request passes `Target.validName`: the text
+printed is that of one function with that name. -/
+theorem run_function_valid (h : run req cs = .planned plan code rec) :
+    Target.validName req.function = true := by
+  obtain ⟨_, _, _, _, _, _, _, _, hg, _⟩ := run_planned_candidate h
+  exact (generated_ok hg).2.2
+
+/-- **A request with another function name gets no code (P4).** -/
+theorem run_invalid_function (hv : Target.validName req.function = false) :
+    (run req cs).code? = none := by
+  cases h : run req cs with
+  | refused _ => rfl
+  | planned plan code rec => rw [run_function_valid h] at hv; cases hv
 
 /-- **Hard requirements dominate (G7).** For every outcome with code, the plan's realization
 is that of a candidate of the list, it fits the need, and its site is the target of the
@@ -743,7 +775,7 @@ theorem run_operations (h : run req cs = .planned plan code rec) :
       (∃ q, Backend.legalize req.adapter.backend req.granted [] p = .ok q) ∧
       ∀ op ∈ Backend.Program.ops p, (req.adapter.backend.support op).level ≠ .unsupported := by
   obtain ⟨c, hc, hfit, p, f, _, _, hplan, hg, _, _⟩ := run_planned_candidate h
-  obtain ⟨hp, hf⟩ := generated_ok hg
+  obtain ⟨hp, hf, _⟩ := generated_ok hg
   subst hplan
   unfold Backend.Adapter.emit at hf
   split at hf
@@ -852,7 +884,7 @@ theorem run_evidence (h : run req cs = .planned plan code rec) :
               req.guarantee.Holds (m (req.calling.interface.readIn x))
                 (req.calling.interface.readOut (req.calling.convention.read w)) := by
   obtain ⟨c, hc, hfit, p, f, _, _, hplan, hg, hcode, hun⟩ := run_planned_candidate h
-  obtain ⟨hp, hf⟩ := generated_ok hg
+  obtain ⟨hp, hf, _⟩ := generated_ok hg
   obtain ⟨hlower, _⟩ := Backend.Adapter.emit_eq_lower hf
   have hsat := AssuranceAdapter.satisfied_of_unmet_nil hun (r := c.requirement code)
     (List.mem_cons_self ..)
@@ -903,6 +935,18 @@ theorem run_no_refutation (h : run req cs = .planned plan code rec) :
   obtain ⟨c, hc, hplan, hsat⟩ := run_satisfied h
   exact ⟨c, hc, hplan, fun _ hmem =>
     AssuranceAdapter.Satisfied.no_refutation hsat (Asked.status_ne_refuted req.level) hmem⟩
+
+/-- **No refutation applies to a further requirement (G5).** For every outcome with code, no
+claim at hand is a refutation that applies, in the model's sense, to a further requirement of
+the request: a further requirement cannot ask for `refuted` either. -/
+theorem run_further_no_refutation (h : run req cs = .planned plan code rec) :
+    ∀ f ∈ req.profile, ∀ claim ∈ req.evidence.claims, ¬ f.toRequirement.Refutes claim := by
+  obtain ⟨c, _, _, _, _, _, _, _, _, _, hun⟩ := run_planned_candidate h
+  intro f hf claim hmem
+  have hsat := AssuranceAdapter.satisfied_of_unmet_nil hun
+    (r := { toRequirement := f.toRequirement })
+    (List.mem_cons_of_mem _ (List.mem_map_of_mem hf))
+  exact AssuranceAdapter.Satisfied.no_refutation hsat (Asked.status_ne_refuted f.required) hmem
 
 /-- **A required inventory was used (G6).** For every outcome with code, when the request
 requires an inventory, one was supplied, and the number of claims at hand that the requirement
@@ -957,7 +1001,9 @@ theorem assurance_reason {c : Candidate m req} {r : Assurance.AllowingRequiremen
       · cases hg; simp at h
       · split at hg
         · cases hg; simp at h
-        · cases hg
+        · split at hg
+          · cases hg
+          · cases hg; simp at h
     · obtain ⟨u, hu, heq⟩ := List.mem_map.1 h
       cases heq
       exact (AssuranceAdapter.mem_unmet hu).2
@@ -1161,6 +1207,8 @@ def reason : Reason → String
   | .unfit why => fitReason why
   | .notLowerable msg => s!"the frontend refuses its model: {msg}"
   | .generator d => diagnostic d
+  | .functionName _ =>
+    "the name of the function of the request is not a name that the printers may emit"
   | .assurance u => unmet u
 
 def stop : Stop → String
@@ -1233,7 +1281,7 @@ def render (req : Request α) (r : Record) : String :=
         | none, true => "required and not supplied"
         | none, false => "not required, not supplied") ++
        s!"; further requirements: " ++
-       s!"{list (req.profile.map fun q => s!"{q.claim} {status q.required}")}",
+       s!"{list (req.profile.map fun q => s!"{q.claim} {status q.required.status}")}",
      s!"generator: {siteName backend.target}, of the compiler, {backend.toolchain}; its " ++
        s!"target assumptions: {list req.generator.assumptions}; operations it does not " ++
        s!"support: " ++

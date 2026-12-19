@@ -24,7 +24,8 @@ whether the claims are complete are decided by `Assurance.checkAllowing` and
   not read.
 * `Asked` is the level that a request may ask: `proven`, `tested` or `assumed`. The model's
   `Status` also has `unknown` and `refuted`, which are results. `Asked.status` is the
-  injection, and a requirement built here never asks for those two.
+  injection, and a requirement built here never asks for those two: neither the requirement on
+  the claim of a generated artifact nor a further requirement of a request (`Further`).
 
 The theorems restate, for `unmet`, what the model proves of its checks: `unmet_eq_nil_iff`
 gives the meaning of "nothing unmet", and the others read off a satisfied requirement what it
@@ -111,10 +112,27 @@ def requirement (claim : String) (level : Asked) (subject : String) (range : Dom
   domain := some range
   allowed := allowed
 
+/-- A further requirement of a request: a claim id and the level asked of it, with a subject
+and a range when it has them. The level is one that can be asked (`Asked`), so a further
+requirement cannot ask for `unknown` or `refuted` either. -/
+structure Further where
+  claim : String
+  required : Asked
+  subject : Option String := none
+  domain : Option Domain := none
+  deriving DecidableEq, Repr
+
+/-- A further requirement as a requirement of the model. -/
+def Further.toRequirement (f : Further) : Requirement where
+  claim := f.claim
+  required := f.required.status
+  subject := f.subject
+  domain := f.domain
+
 /-- A profile: the requirement `own`, then the requirements `further`, each with nothing
 allowed. -/
-def profile (own : AllowingRequirement) (further : Assurance.Profile) : AllowingProfile :=
-  own :: further.map fun r => { toRequirement := r }
+def profile (own : AllowingRequirement) (further : List Further) : AllowingProfile :=
+  own :: further.map fun f => { toRequirement := f.toRequirement }
 
 variable {e : Evidence} {p : AllowingProfile}
 

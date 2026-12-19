@@ -93,6 +93,8 @@ structure Setting where
   missing : Option Backend.Op := none
   claims : List Assurance.Claim := baseline
   allowed : List String := []
+  /-- The further requirements of the request. -/
+  further : List AssuranceAdapter.Further := []
   inventory : Option Assurance.ClaimInventory := none
   inventoryRequired : Bool := false
   /-- The run costs of each candidate, by its name. -/
@@ -107,6 +109,7 @@ def Setting.request (s : Setting) : Request Nat where
   space := s.space
   guarantee := s.guarantee
   level := s.level
+  profile := s.further
   generator := .rust
   lacking := s.missing
   granted := Backend.rustAssumptions
@@ -376,6 +379,46 @@ def C4c6 : Setting :=
 name. -/
 def C4c7 : Setting := { C4c6 with objectives := [latencyInAB, latencyInB, .accuracy] }
 
+/-! ### The inputs of Amendment 4
+
+Two inputs that the review of the repairs of Amendment 3 found the path to accept. Each was
+pinned as accepted before the repair. -/
+
+/-- A function name that holds the text of the identity function and the head of a second
+function. -/
+def injectedName : String := "scale(x: u32) -> u32 {\n    x\n}\npub fn unused"
+
+/-- The text that was printed for `split` under `injectedName` before the repair, written
+out: the identity function under the name `scale`, then the body of `split` under the name
+`unused`. -/
+def injectedCode : String :=
+  "pub fn scale(x: u32) -> u32 {\n    x\n}\npub fn unused(x: u32) -> u32 {\n    " ++
+    "(x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}"
+
+/-- H2. As S1-A, with `injectedName` as the name of the function, and one claim of `split`
+about the whole text that was printed under it. -/
+def H2 : Request Nat :=
+  { S1A.request with
+    function := injectedName
+    evidence := { claims := [claimAbout "scale.split.realizes" injectedCode 0 4294967295] } }
+
+def H2candidates : List (Candidate scale H2) :=
+  [{ realization := split, lowering := splitLowering,
+     fit := .fits ⟨(split_full _).covers, (split_full _).guarantee, rfl⟩ }]
+
+/-- A refuted claim with the id `bit_exact`, about no subject and over no range. -/
+def bitExactRefuted : Assurance.Claim :=
+  { id := "bit_exact", status := .refuted, evidence := "", scope := "", premises := [],
+    assumptions := [] }
+
+/-- L4. As R, with a further requirement that asks `proven` of the claim `bit_exact`, and a
+refuted claim with that id. The request of the review asked `refuted`; that one is under
+"What cannot be written". -/
+def L4 : Setting :=
+  { R with
+    further := [{ claim := "bit_exact", required := .proven }]
+    claims := baseline ++ [bitExactRefuted] }
+
 /-- The code of a run, or a line that says there is none. -/
 def codeOf {req : Request Nat} (o : Outcome scale req) : String := o.code?.getD "no code"
 
@@ -421,7 +464,9 @@ def outputs : List (String × String × String) :=
    labelled "L3b" (run L3b.request (directAlone L3b)),
    labelled "E1" (run E1.request (fullExact E1)),
    labelled "C4c6" (run C4c6.request (smallWithin C4c6)),
-   labelled "C4c7" (run C4c7.request (smallWithin C4c7))]
+   labelled "C4c7" (run C4c7.request (smallWithin C4c7)),
+   labelled "H2" (run H2 H2candidates),
+   labelled "L4" (run L4.request (smallWithin L4))]
 
 /-- The code and the record of the scenario with the label. -/
 def output (label : String) : String :=
@@ -1709,64 +1754,12 @@ limits: "best" is over the candidates listed only; a claim is read by its id and
 #guard ambiguous C4c6.request == false
 #guard ambiguous C4c7.request == true
 
-/-! ## The inputs of Amendment 4
+/-! ## The inputs of Amendment 4, after the repair -/
 
-Two inputs that the review of the repairs of Amendment 3 found the path to accept. They are
-pinned here as accepted, before the repair. -/
-
-/-- The run on a request, with its code, as text. -/
-def shown {req : Request Nat} (o : Outcome scale req) : String := codeOf o ++ "\n\n" ++ o.text
-
-/-- A function name that holds the text of the identity function and the head of a second
-function. -/
-def injectedName : String := "scale(x: u32) -> u32 {\n    x\n}\npub fn unused"
-
-/-- The text printed for `split` under `injectedName`, written out: the identity function
-under the name `scale`, then the body of `split` under the name `unused`. -/
-def injectedCode : String :=
-  "pub fn scale(x: u32) -> u32 {\n    x\n}\npub fn unused(x: u32) -> u32 {\n    " ++
-    "(x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}"
-
-/-- H2. As S1-A, with `injectedName` as the name of the function, and one claim of `split`
-about the whole printed text. -/
-def H2 : Request Nat :=
-  { S1A.request with
-    function := injectedName
-    evidence := { claims := [claimAbout "scale.split.realizes" injectedCode 0 4294967295] } }
-
-def H2candidates : List (Candidate scale H2) :=
-  [{ realization := split, lowering := splitLowering,
-     fit := .fits ⟨(split_full _).covers, (split_full _).guarantee, rfl⟩ }]
-
-/-- L4. As R, with a further requirement that asks `refuted` of the claim `bit_exact`, and a
-refuted claim with that id. -/
-def L4 : Request Nat :=
-  { R.request with
-    profile := [{ claim := "bit_exact", required := .refuted }]
-    evidence :=
-      { claims := baseline ++
-          [{ id := "bit_exact", status := .refuted, evidence := "", scope := "", premises := [],
-             assumptions := [] }] } }
-
-def L4candidates : List (Candidate scale L4) :=
-  [{ realization := direct, lowering := directLowering,
-     fit := .fits ⟨(direct_small (.within 2)).covers, (direct_small (.within 2)).guarantee,
-       rfl⟩ },
-   { realization := split, lowering := splitLowering,
-     fit := .fits ⟨(split_small (.within 2)).covers, (split_small (.within 2)).guarantee,
-       rfl⟩ },
-   { realization := fixedRust, lowering := fixedRustLowering,
-     fit := .fits ⟨fixed_small_within.covers, fixed_small_within.guarantee, rfl⟩ }]
-
--- H2: accepted before the repair of Amendment 4. The first function printed is the identity
--- under the name `scale`, and the record calls the chosen realization exact.
+-- H2: accepted before the repair of Amendment 4, with the identity as the first function
+-- printed. The name is not one that the printers may emit: no code is generated under it.
 /--
-info: pub fn scale(x: u32) -> u32 {
-    x
-}
-pub fn unused(x: u32) -> u32 {
-    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)
-}
+info: no code
 
 request: scale x = 7 * x / 10 as the function scale(x: u32) -> u32 {
     x
@@ -1777,32 +1770,29 @@ evidence required: proven over those bounds on the parameters of the printed cod
 generator: rust, of the compiler, rustc 1.97.1, edition 2021, -Dwarnings; its target assumptions: rust_semantics_faithful, rust_printer_faithful; operations it does not support: none; target assumptions granted, not checked: rust_semantics_faithful, rust_printer_faithful
 objectives: maxError, divisions; tie rule: none
 candidates, in the order of their names:
-- split: exact; site rust; code: pub fn scale(x: u32) -> u32 { x } pub fn unused(x: u32) -> u32 { (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32) }
-    claim scale.split.realizes about this code, asked over x in [0, 4294967295]: proven over x in [0, 4294967295]
+- split: exact; site rust; code: none
+    claim scale.split.realizes: no subject, since no code is generated for it
     operations of its program: names, bindings, add, mul, div, div, mul, rem
     accuracy, from the guarantee of the realization: maxError = 0
     static costs, computed from the lowered program: operations = 6, divisions = 3, branches = 0
     run costs, as their records state: none
-    admissible
-selection: split, the only admissible candidate
-chosen: split
-guarantee of the code: exact on the inputs of the need, called and read as word; nothing is stated for other inputs
-evidence: claim scale.split.realizes about this code, asked over x in [0, 4294967295]: proven over x in [0, 4294967295]
+    excluded: the name of the function of the request is not a name that the printers may emit
+selection: no candidate is admissible
+refused: the selection chose no candidate
+chosen: none; no code
 limits: "best" is over the candidates listed only; a claim is read by its id and the printed code, and what it says of the guarantee is the issuer's statement; a static cost is a count, not a time; a measurement record is referred to, not read
 -/
 #guard_msgs in
-#eval IO.println (shown (run H2 H2candidates))
+#eval IO.println (output "H2")
 
--- L4: accepted before the repair of Amendment 4. A further requirement asks `refuted`, a
--- refuted claim meets it, and code is printed.
+-- L4, as it can still be written: the further requirement asks `proven` of `bit_exact`, the
+-- claim at hand is refuted, and every candidate is refused.
 /--
-info: pub fn scale(x: u32) -> u32 {
-    x.wrapping_mul(7u32) / 10u32
-}
+info: no code
 
 request: scale x = 7 * x / 10 as the function scale, called and read as word
 need: within 2 on its inputs, whose arguments as called are within [0, 65535] (proved)
-evidence required: proven over those bounds on the parameters of the printed code, about the printed code; assumptions allowed: none; inventory: not required, not supplied; further requirements: bit_exact refuted
+evidence required: proven over those bounds on the parameters of the printed code, about the printed code; assumptions allowed: none; inventory: not required, not supplied; further requirements: bit_exact proven
 generator: rust, of the compiler, rustc 1.97.1, edition 2021, -Dwarnings; its target assumptions: rust_semantics_faithful, rust_printer_faithful; operations it does not support: none; target assumptions granted, not checked: rust_semantics_faithful, rust_printer_faithful
 objectives: maxError, divisions; tie rule: none
 candidates, in the order of their names:
@@ -1812,35 +1802,32 @@ candidates, in the order of their names:
     accuracy, from the guarantee of the realization: maxError = 0
     static costs, computed from the lowered program: operations = 2, divisions = 1, branches = 0
     run costs, as their records state: none
-    admissible
+    excluded: the claim bit_exact is required proven: a claim that applies is refuted
 - fixed: within 2; site rust; code: pub fn scale(x: u32) -> u32 { x.wrapping_mul(45875u32) >> 16u32 }
     claim scale.fixed.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 65535]
     operations of its program: names, bindings, shr, mul
     accuracy, from the guarantee of the realization: maxError = 2
     static costs, computed from the lowered program: operations = 2, divisions = 0, branches = 0
     run costs, as their records state: none
-    admissible
+    excluded: the claim bit_exact is required proven: a claim that applies is refuted
 - split: exact; site rust; code: pub fn scale(x: u32) -> u32 { (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32) }
     claim scale.split.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 4294967295]
     operations of its program: names, bindings, add, mul, div, div, mul, rem
     accuracy, from the guarantee of the realization: maxError = 0
     static costs, computed from the lowered program: operations = 6, divisions = 3, branches = 0
     run costs, as their records state: none
-    admissible
-comparison: maxError: best 0, kept direct, split
-comparison: divisions: best 1, kept direct
-selection: direct, decided by divisions
-chosen: direct
-guarantee of the code: within 2 on the inputs of the need, called and read as word; nothing is stated for other inputs
-evidence: claim scale.direct.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 613566756]
+    excluded: the claim bit_exact is required proven: a claim that applies is refuted
+selection: no candidate is admissible
+refused: the selection chose no candidate
+chosen: none; no code
 limits: "best" is over the candidates listed only; a claim is read by its id and the printed code, and what it says of the guarantee is the issuer's statement; a static cost is a count, not a time; a measurement record is referred to, not read
 -/
 #guard_msgs in
-#eval IO.println (shown (run L4 L4candidates))
+#eval IO.println (output "L4")
 
--- The code of each, as a value. H2 and L4: accepted before the repair of Amendment 4.
-#guard (run H2 H2candidates).code? == some injectedCode
-#guard (run L4 L4candidates).code? == some directCode
+#guard (run H2 H2candidates).code? == none
+#guard (run L4.request (smallWithin L4)).code? == none
+#guard Target.validName "scale" && !Target.validName injectedName
 
 /-! ## What cannot be written -/
 
@@ -2010,5 +1997,45 @@ error: `range` is not a field of structure `Request`
 -/
 #guard_msgs in
 example : Request Nat := { S1A.request with range := xRange 0 0 }
+
+/-! ### The input of Amendment 4 that can no longer be written -/
+
+-- L4. A further requirement of a request cannot ask for `refuted` or `unknown`: before the
+-- repair, this request with a refuted claim `bit_exact` was satisfied, and the code of
+-- `direct` was printed.
+/--
+error: Unknown constant `Evidentc.Realization.AssuranceAdapter.Asked.refuted`
+
+Note: Inferred this name from the expected resulting type of `.refuted`:
+  Asked
+-/
+#guard_msgs in
+example : Request Nat :=
+  { R.request with profile := [{ claim := "bit_exact", required := .refuted }] }
+
+/--
+error: Type mismatch
+  Assurance.Status.unknown
+has type
+  Assurance.Status
+but is expected to have type
+  Asked
+-/
+#guard_msgs in
+example : Request Nat :=
+  { R.request with profile := [{ claim := "bit_exact", required := Assurance.Status.unknown }] }
+
+-- L4. A profile of the model, whose requirements take any status, is not a profile of a
+-- request.
+/--
+error: Type mismatch
+  p
+has type
+  Assurance.Profile
+but is expected to have type
+  List AssuranceAdapter.Further
+-/
+#guard_msgs in
+example (p : Assurance.Profile) : Request Nat := { R.request with profile := p }
 
 end Evidentc.Realization.AssuredScenarios
