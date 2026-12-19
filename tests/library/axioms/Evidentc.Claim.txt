@@ -9,6 +9,7 @@
 'Evidentc.runCheckWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.satisfiedAllowing_toStdWith' depends on axioms: [propext, Quot.sound]
 'Evidentc.satisfied_iff_satisfiedFirst_of_wellFormed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.satisfied_toStd_iff_satisfiedLevel' depends on axioms: [propext, Quot.sound]
 'Evidentc.satisfied_withBuildProfiles' depends on axioms: [propext, Quot.sound]
 'Evidentc.unmetRequirementsWith_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirementsWith_level_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -16,4 +17,5 @@
 'Evidentc.unmetRequirementsWith_no_assumptions' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirementsWith_of_forgets' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirements_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.unmetRequirements_eq_nil_iff_satisfiedLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Claim.0.Evidentc.mapM_ok_map' depends on axioms: [propext, Quot.sound]

@@ -63,9 +63,12 @@ allowed (`unmetRequirementsWith_eq_nil_iff`). So:
 written, and a manifest claim states no assumption: they are the check with the table that
 answers "no assumption" for every id. This is the statement of the manifest, not a default for
 a missing row. Their verdict is the one of `Evident.Verification.Assurance.check`
-(`unmetRequirements_eq_nil_iff`). A generator that passes a table writes its own answer for the
-ids it does not list, and "not known" is the safe one. A manifest key for the assumptions of a
-claim is not defined here: `Claim.json` writes none.
+(`unmetRequirements_eq_nil_iff`), the check of evident that allows no assumption. For the levels
+that can be asked here and manifest claims it is also the verdict of the level alone
+(`unmetRequirements_eq_nil_iff_satisfiedLevel`): a manifest claim carries an assumption only when
+it is `assumed`, and such a claim is below both levels. A generator that passes a table writes
+its own answer for the ids it does not list, and "not known" is the safe one. A manifest key for
+the assumptions of a claim is not defined here: `Claim.json` writes none.
 
 What the check with a table does not contain:
 
@@ -495,9 +498,11 @@ theorem unmetRequirementsWith_level_reached {assume : AssumptionTable} {claims :
 so this is `unmetRequirementsWith` with the table that answers `some []` for every id. That
 table is the statement of the manifest, not a default for a missing row: a caller that has a
 table of its own passes it to `unmetRequirementsWith` and writes its own answer for the ids it
-does not list, of which `none` is the safe one. A manifest claim then carries an assumption only
-when it is `assumed` (its own id), and such a claim is below `proven` and `tested`, so the
-verdict is that of `Evident.Verification.Assurance.check` (`unmetRequirements_eq_nil_iff`). -/
+does not list, of which `none` is the safe one. No assumption is allowed and none is stated, so
+the verdict is that of `Evident.Verification.Assurance.check`, which allows none
+(`unmetRequirements_eq_nil_iff`). A manifest claim then carries an assumption only when it is
+`assumed` (its own id), and such a claim is below `proven` and `tested`, so the verdict is also
+that of the level alone (`unmetRequirements_eq_nil_iff_satisfiedLevel`). -/
 def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) :=
   unmetRequirementsWith (fun _ => some []) claims spec
 
@@ -507,16 +512,37 @@ theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
     {p : Evident.Verification.Assurance.Profile} (hp : parseProfile spec = .ok p) :
     unmetRequirements claims spec = .ok [] ↔
       ∀ r ∈ p, r.Satisfied (claims.map Claim.toStd) := by
-  obtain ⟨hp', hfloor⟩ := parseAllowingProfile_of_parseProfile hp
-  rw [unmetRequirements, unmetRequirementsWith_eq_nil_iff hp', Claim.toStdWith_nil]
+  rw [unmetRequirements,
+    unmetRequirementsWith_eq_nil_iff (parseAllowingProfile_of_parseProfile hp).1,
+    Claim.toStdWith_nil]
   simp only [List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂,
     Option.isSome_some, implies_true, true_and]
-  refine forall_congr' fun r => imp_congr_right fun hr => ?_
-  apply Evident.Verification.Assurance.Requirement.satisfiedAllowing_iff_satisfied_of_floor
-    (hfloor r hr)
-  intro c hc _
-  obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc
-  rfl
+  exact forall_congr' fun _ => imp_congr_right fun _ =>
+    Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedAllowing_nil.symm
+
+/-- For manifest claims and a level that a requirement here can ask (`proven` or `tested`), the
+check of evident, which allows no assumption, and the level alone are the same: a manifest claim
+names no assumption, and an `assumed` one is below both levels. -/
+theorem satisfied_toStd_iff_satisfiedLevel {claims : List Claim}
+    {r : Evident.Verification.Assurance.Requirement}
+    (hreq : r.required = .proven ∨ r.required = .tested) :
+    r.Satisfied (claims.map Claim.toStd) ↔ r.SatisfiedLevel (claims.map Claim.toStd) :=
+  Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedLevel_of_floor hreq
+    fun c hc _ => by
+      obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc
+      rfl
+
+/-- `unmetRequirements` reports nothing exactly when every requirement of the parsed profile
+reaches its level in the assurance model. With `unmetRequirements_eq_nil_iff`: for the profiles
+that `parseProfile` reads, that the check of evident allows no assumption changes no verdict of
+`unmetRequirements`. -/
+theorem unmetRequirements_eq_nil_iff_satisfiedLevel {claims : List Claim} {spec : String}
+    {p : Evident.Verification.Assurance.Profile} (hp : parseProfile spec = .ok p) :
+    unmetRequirements claims spec = .ok [] ↔
+      ∀ r ∈ p, r.SatisfiedLevel (claims.map Claim.toStd) := by
+  rw [unmetRequirements_eq_nil_iff hp]
+  exact forall_congr' fun r => imp_congr_right fun hr =>
+    satisfied_toStd_iff_satisfiedLevel ((parseAllowingProfile_of_parseProfile hp).2 r hr)
 
 /-- Security, no acceptance of an assumption that a requirement does not name: when every
 requirement of `spec` is written without `/` (`parseProfile` reads it) and the check with the

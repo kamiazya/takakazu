@@ -9,11 +9,46 @@ It also defines the assurance model (`Evident.Verification.Assurance`): the stat
 assumptions of a conclusion follow from its premises, and the check of a set of claims against
 a requirement profile. A requirement reads every claim with its id: when two claims share an
 id, the weakest decides, so a refuted claim fails the requirement wherever it stands. A
-requirement can also state the assumptions that it allows (`checkAllowing`): a claim that
-carries an assumption outside that list fails it whatever its status, and with no list none is
-allowed; this reading is never more permissive than the reading by status
-(`Requirement.SatisfiedAllowing.satisfied`), and allowing the name of an assumed claim does not
-make it reach proven or tested. A claim cannot say that its assumptions are not known: an empty
+requirement asks two independent things: that the claim reach a level, and that it carry no
+assumption that the requirement does not allow. The plain `check` allows none: a claim that
+names an assumption, or whose status is assumed (it carries its own id), meets no requirement
+under it, one for the level assumed included (`Requirement.not_satisfied_of_assumptions`,
+`Requirement.not_satisfied_of_assumed`). A requirement that accepts assumptions names them
+(`checkAllowing`): a claim that carries an assumption outside that list fails it whatever its
+status. `check` is `checkAllowing` with nothing allowed
+(`Requirement.satisfied_iff_satisfiedAllowing_nil`, `check_met_iff_checkAllowing_nil`); allowing
+assumptions never lowers the level (`Requirement.SatisfiedAllowing.satisfiedLevel`), so allowing
+the name of an assumed claim does not make it reach proven or tested. The reasons of a refusal
+(`Requirement.refusals`) tell a level that is not reached from an assumption that is not
+allowed. For a claim `x`, with the allowed lists `[]` (the plain `check`), `[h]`, `[x]` and
+`[h, x]` in this order (`+` met, `-` not met; the table is computed by the `#guard`s of the
+module):
+
+| claim `x`            | level proven | level tested | level assumed |
+| -------------------- | ------------ | ------------ | ------------- |
+| proven, no name      | `++++`       | `++++`       | `++++`        |
+| proven, names `h`    | `-+-+`       | `-+-+`       | `-+-+`        |
+| tested, no name      | `----`       | `++++`       | `----`        |
+| tested, names `h`    | `----`       | `-+-+`       | `----`        |
+| assumed, no name     | `----`       | `----`       | `--++`        |
+| assumed, names `h`   | `----`       | `----`       | `---+`        |
+| unknown or refuted   | `----`       | `----`       | `----`        |
+
+So "level assumed, allowed `[x]`" is how a named assumption is accepted, "level proven, allowed
+`[h]`" is a proof that rests on `h`, and "level assumed, nothing allowed" accepts only a proven
+claim that needs no assumption.
+
+Migration from a `check` that compared statuses only. Two uses change verdict, from met to
+unmet: a requirement for the level assumed that an assumed claim met, and a requirement met by
+a claim that names assumptions. Write each with `checkAllowing` and name what is accepted:
+`{ claim := "x", required := .assumed, allowed := ["x"] }` for the assumed claim `x`, and
+`{ claim := "x", required := .proven, allowed := ["h"] }` for a proof that rests on `h`.
+Nothing else changes: for claims that are not assumed and name no assumption, `check` is the
+comparison of statuses (`Requirement.satisfied_iff_satisfiedLevel`), which stays available as
+`Requirement.SatisfiedLevel`. `Strengthened`, the relation of `check_mono`, now also asks that
+the stronger claim carry no assumption that the weaker did not.
+
+A claim cannot say that its assumptions are not known: an empty
 list reads as "none", so a caller that may not know them refuses such a claim before this
 check. The check
 reads the claims it is given and cannot see that one was removed; checked against an inventory
