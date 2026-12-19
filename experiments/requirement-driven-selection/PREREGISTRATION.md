@@ -156,4 +156,68 @@ exact commands and the toolchain versions.
 
 ## Amendments
 
-(none yet)
+### Amendment 1: the details of the scenarios, fixed before any scenario was evaluated
+
+Written before the function of the path and the scenarios were built or run. It replaces
+"(none yet)". It fixes details that the text above leaves open; it changes no expectation
+stated above.
+
+**Candidates.** The three realizations of the plan draft, all sited in Rust. The plan draft
+sites `fixed` in WGSL; this experiment prints Rust only, so it uses `fixed` with the same
+implementation and the same proof at the Rust site. No other realization is added.
+
+| candidate | claim id | divisions (count read from the expression) | capabilities required |
+| --- | --- | --- | --- |
+| `direct` | `scale.direct.realizes` | 1 | multiply, divide |
+| `split` | `scale.split.realizes` | 3 | multiply, divide |
+| `fixed` | `scale.fixed.realizes` | 0 | multiply, shift |
+
+The capabilities of an environment are a subset of {multiply, divide, shift}. Unless a
+scenario says otherwise: the environment has all three and the Rust target, every claim above
+is recorded as proven, the required evidence is "proven", and there is no tie rule. The
+accuracy metric `maxError` is computed from the guarantee of the realization (0 for exact,
+`t` for within `t`).
+
+**Scenarios.**
+
+- A. Need: all inputs below 2^32, exact. Objectives: `maxError`, then `divisions`.
+  Expected: `split`; `direct` excluded (domain), `fixed` excluded (guarantee).
+- B. Need: inputs below 65536, within 2. Objectives: `divisions`, then `maxError`.
+  Expected: `fixed`, decided by `divisions`.
+- C0 (reference for C1). Need: inputs below 65536, within 2. Objectives: `maxError`, then
+  `divisions`. Expected: `direct`, decided by `divisions` after `maxError` keeps `direct` and
+  `split`.
+- C1. As C0, in an environment without divide. Expected: `direct` and `split` excluded, each
+  with the missing capability divide as the reason; `fixed` chosen, as the only admissible
+  candidate.
+- C2. As B, in an environment without shift. Expected: `fixed` excluded with the missing
+  capability shift as the reason; `direct` chosen, decided by `divisions`.
+- D. Need: inputs below 65536, exact. Objectives: `divisions`, then `maxError`. The claim of
+  `direct` is recorded as tested. Expected: `direct` excluded with the unmet requirement on its
+  claim as the reason, `fixed` excluded (guarantee), `split` chosen, as the only admissible
+  candidate.
+- E. As A, in an environment without divide. Expected: refusal and no code; `direct` excluded
+  (domain), `fixed` excluded (guarantee), `split` excluded (missing capability divide).
+
+**Controls.**
+
+- N1. Need: inputs below 65536, exact. Objectives: `divisions`, then `maxError`. Expected:
+  `direct` (`fixed` excluded by the guarantee although it has the fewest divisions).
+- N3 and H5. Need: inputs below 65536, exact. Objective: `maxError` only. Expected with no tie
+  rule: refusal that names `direct` and `split` as tied, no code. Expected with the tie rule
+  "least name": `direct`.
+- N4. The candidates of A with a fourth candidate that is `direct` under the claim id of
+  `split`. Expected: refusal for a shared claim id. The remaining gap of H6: the same fourth
+  candidate without `split` in the list is expected to be ACCEPTED on the claim of `split`
+  (a full-range exact need cannot show this, since the candidate does not fit it; the need of
+  N1 is used).
+- N5 is scenario D.
+- N7. As B, with a first objective `latency` for which every candidate has a fact of
+  provenance "unknown". Expected: refusal with the decision "undetermined" on `latency`.
+- N8. A candidate built from `split` with the lowering of `direct`. Expected: a type error.
+- N2. Every permutation of the candidate list of A, B, C0, C1, C2, D, E and of the N3 list.
+
+**Run (step 10).** Exact scenarios (A, C2, D and the choices of C0, N1): the printed function
+against an oracle that computes `7 * x // 10` itself, on every input of the scenario's domain
+below 2^20 and on boundary inputs of the domain; for A the boundary inputs include 613566756,
+613566757, 2^32 - 1. Approximate scenarios (B, C1): every input below 65536, within 2.
