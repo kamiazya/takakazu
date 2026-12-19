@@ -360,3 +360,15 @@ Reason: the independent review found four inputs that the path accepts and shoul
 **C4 (c6), measurement identity.** A run cost is a value for an objective only when its environment, method and unit equal the objective's as a structure; the formatted name is for display. A request whose objectives share a display name is refused. Expected: environment `a, in b` with method `m` against environment `b` with method `m, in a` is undetermined, no code. Variance, comparability classes and exhaustive against sampled measurement are not addressed.
 
 **Expected for the earlier scenarios.** Every outcome is unchanged; the lines of the record that state the range and the generator change.
+
+### Amendment 4: two inputs found by the review of the repairs
+
+Committed alone, before the inputs are pinned and before the repairs are written.
+
+Reason: the independent review of the repairs of Amendment 3 found that the request still reaches the printed text and still reaches the levels that are results only, each by a field Amendment 3 did not consider.
+
+**H2, function name.** The name of the function is a free string of the request and is put into the printed text as written. A name that contains the text of another function makes the first function printed the identity, with the real body under a second name. Expected before the repair: code is printed whose first function is the identity, and the record says the chosen realization is exact. Expected after: a name that is not a valid identifier of the target is refused with a reason, or cannot be written; no code. A valid name prints as before. Every earlier outcome is unchanged.
+
+**L4, further requirements.** The further requirements of a request (`profile`) still take the model's status, so one of them can ask `refuted` or `unknown`. Expected before the repair: a request with a further requirement at `refuted` is satisfied by a refuted claim, and code is printed. Expected after: a further requirement asks only `proven`, `tested` or `assumed`; the same request is a type error. The assurance model is unchanged.
+
+**Disclosure.** The theorem about a refused tie has the hypothesis that the objectives of the request are not ambiguous; the README states it.
