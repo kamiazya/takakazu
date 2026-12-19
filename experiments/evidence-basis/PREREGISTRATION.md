@@ -137,3 +137,13 @@ not that of the emitted text.
 If any of P1, P3, P5 or P6 is falsified, design C as adapted here is unsound against
 `selectWith` and the result is recorded as refuted. A falsified P4 strong form is predicted,
 not a failure of the connection; P2 and P7 falsified would show a gap in the adapter.
+
+## Amendments
+
+1. (After the result, from an independent review.) The rule "if any of P1, P3, P5 or P6 is
+   falsified, the result is recorded as refuted" applies: P3 is falsified by the empty profile,
+   so the README records the result as refuted, and gives the reading for non-empty profiles
+   separately as a post-hoc restriction. No prediction or control above is changed.
+2. (Same review.) The proposition of `inputsBelow65536` is false (every 32-bit word below
+   `65536`), so E3's proof is vacuous; recorded as a limit, not fixed, so that the recorded run
+   stays the one evaluated.

@@ -44,7 +44,9 @@ open Evidentc Evidentc.Realization Evident.Computation Evident.Verification
 
 /-- The registered assumptions: an enumeration. Each one has one name and one proposition. -/
 inductive Assumed where
-  /-- Every input passed to the function is below `65536`: a statement about the use. -/
+  /-- Meant as "every input passed to the function is below `65536`", but `Holds` below states
+  that every 32-bit word is below `65536`, which is false: a proof under it is vacuous. Kept as
+  recorded; see the README's limits. -/
   | inputsBelow65536
   /-- `wrapping_mul` on `u32` is multiplication modulo `2 ^ 32`. -/
   | wrappingMulIsMod

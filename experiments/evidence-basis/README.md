@@ -13,13 +13,17 @@ enumeration and measurement records whose kind and count are checked when they a
 it connect, through a research adapter only, to the candidate selection `selectWith`, and how
 does the selection of one fixed method change when only its evidence changes?
 
-Result: **supported, with two predictions refuted as registered.** The adapter connects to
-`selectWith` without changing it, and the eight properties hold for every candidate the
-adapter builds (theorems for every code where stated, pinned evaluations for the fixture). P2
-and P3 are refuted as worded by the empty profile, under which `selectWith` chooses the
-candidate with a proof under an assumption, and also the one with no evidence. The strong form
-of P4 is false, as predicted. Three limits of the current selection and assurance model were
-found (below); none is a change made here.
+Result: **refuted as registered.** The preregistration records the whole connection as
+refuted if P1, P3, P5 or P6 is falsified, and P3 is falsified by the empty profile: under it
+`selectWith` chooses the candidate with a proof under an assumption, and also the one with no
+evidence (documented behaviour of `selectWith`, below). P2 is refuted as worded for the same
+reason. **Restricted to non-empty profiles**, the adapter connects to `selectWith` without
+changing it and the eight properties hold for the candidates it builds (theorems where stated,
+pinned evaluations for the fixture); this restriction is a reading after the result, not a
+registered criterion. The strong form of P4 is false, as predicted. Five limits of the current
+selection and assurance model were found (below); none is a change made here. The registered
+assumption `inputsBelow65536` is a false proposition (see Limits), so the proof under it
+(E3) is vacuous.
 
 ## Fixed commits
 
@@ -99,7 +103,10 @@ pinned by `#guard table2` (`split` is chosen exactly where `M` is excluded).
 ## What the current selection lacks for C (proposals, not changes)
 
 - an entry that judges candidates with allowed assumptions (`checkAllowing`): `selectWith`
-  uses the plain check, so a proof under an allowed assumption is never selectable;
+  uses the plain check, so under a non-empty profile a proof under an allowed assumption is
+  not selectable (under the empty profile any candidate is). Such an entry must also refuse
+  false or unchecked assumption propositions: here `inputsBelow65536` holds of no 32-bit word
+  domain, so anything can be proved under it, and allowing it would admit wrong code;
 - a way to build candidates from evidence values so that the level, the assumptions and the
   subject are derived, not written;
 - allowed assumptions identified by a registered key with its proposition, not by text;
@@ -107,6 +114,10 @@ pinned by `#guard table2` (`split` is chosen exactly where `M` is excluded).
 
 ## Limits
 
+- `inputsBelow65536` is registered with a false proposition (every 32-bit word below `65536`),
+  so the proof under it (E3) proves nothing about `M`; a registry that pairs a name with a
+  proposition does not by itself check that the proposition is the intended, satisfiable one.
+- `Sampled` counts repeated points (no `Nodup`), and `Exhaustive`'s `hi` has no 32-bit bound.
 - `Spec` is about the syntax tree's `eval`. That the printed text means that value for
   `rustc` is the printer's and is not proved; the runs observe it on the inputs of E1 and E2
   only.
@@ -124,5 +135,5 @@ bash experiments/evidence-basis/check.sh
 ```
 
 Recorded run: Lean 4.36.0, rustc 1.97.0 (2d8144b78 2026-07-07), Python 3, Linux x86-64, with
-`LEAN_NUM_THREADS=1`. Exit code 0. 34 theorems, axioms `propext`, `Classical.choice` and
+`LEAN_NUM_THREADS=1`. Exit code 0. 34 axiom reports (29 stated theorems and 5 proof fields of structures), axioms `propext`, `Classical.choice` and
 `Quot.sound` only; 30 `#guard` and 12 `#guard_msgs`.
