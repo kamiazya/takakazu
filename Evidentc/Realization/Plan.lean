@@ -87,9 +87,11 @@ every list of sites and every name (`Plan.check_refused`). In the same way a pla
 when a further requirement does not hold of the claims (`Plan.check_refused_further`) and
 when its site is not available (`Plan.check_refused_site`). The kernel evaluates the test, and
 the rejections that follow from it are theorems on the fixtures (`Negative`): no claim, a
-level below the one asked, a claim that rests on an assumption, another id, no subject, the
-other site, no range, a range that the asked one is not inside, two ranges that cover it
-only together, and a claim that is `refuted`, `unknown` or `assumed`. Three kinds of outcome
+level below the one asked, a claim that rests on an assumption, another id, no subject, no
+range, the other site, a narrower range, another variable, a range split in two, a claim
+that is `refuted`, `unknown` or `assumed`, a further requirement that is not met (about
+another subject, over a narrower range, or over a range split in two), and a site that is
+not available. Three kinds of outcome
 depend on the text that the printer gives and are evaluated by `#guard`, since the kernel
 does not evaluate the printer (`Template.fill` is `partial`): that a correctly stated claim
 passes, that a claim about the text of another function is refused, and that a claim about

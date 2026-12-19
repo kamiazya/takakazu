@@ -29,8 +29,8 @@ from a result. This module defines:
 the level of the evidence that a use asks for is not stated in this module. The type of the
 compute sites, `κ`, is a parameter: this module names no target. Choosing a realization,
 stating what is asked of the evidence, checking the choice against claims and an
-environment, and generating code from it, are the consumer's: the compiler's plan and the
-request it is checked against are in `Evidentc.Realization.Plan`.
+environment, and generating code from it, are the consumer's: the code that uses this
+relation states them.
 
 **The use decides the readings.** The readings are part of the need, and a realization that
 fits it is, by its type, one for the need's interface. So what `Fit.meets` says is relative to
@@ -51,9 +51,8 @@ property of the definitions, not a check that passed.
 Whether the claims at hand give the chosen realization's claim the level that is asked is
 decided by the consumer, with the assurance model. This module does not import that model
 and does not say what a claim is about: a realization holds the id of its claim as text, and
-the consumer computes the subject and the input range that a claim with that id must state
-(for the compiler, the generated code and the arguments of the use:
-`Evidentc.Realization.Plan`).
+the code that uses this relation computes the subject and the input range that a claim with
+that id must state (for a compiler, from the generated code and the arguments of the use).
 
 **Limits that remain.**
 
@@ -126,8 +125,8 @@ structure Realization (κ : Type) {α : Type} (m : α → Nat) (I : Interface α
   /-- The id of the assurance claim that records the evidence for `realizes`. The id is text
   that the author of the realization writes, and by itself it binds nothing: another
   realization can state the same id. What a claim with this id must be about, and over which
-  inputs, is not a field: the consumer computes both from the realization it chose and
-  requires them of the claim (`Evidentc.Realization.Plan.claimRequirement`). -/
+  inputs, is not a field: the code that uses this relation computes both from the
+  realization it chose and requires them of the claim. -/
   claim : String
   /-- The inputs on which the accuracy is stated. -/
   domain : α → Prop
