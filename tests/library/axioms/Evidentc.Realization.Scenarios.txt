@@ -1,0 +1,8 @@
+'Evidentc.Realization.Scenarios.direct_not_full' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Scenarios.direct_small' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Scenarios.fixed_not_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Scenarios.fixed_small_within' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Scenarios.impostor_not_full' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Scenarios.impostor_small' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Scenarios.split_full' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Scenarios.split_small' depends on axioms: [propext, Quot.sound]
