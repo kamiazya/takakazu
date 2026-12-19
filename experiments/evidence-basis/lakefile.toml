@@ -1,0 +1,13 @@
+# evidence-basis: evidence kept apart from the realization method (design C), connected to the
+# candidate selection `selectWith` through a research adapter. Depends on Lean core, evident-std
+# and evidentc only.
+name = "evidence-basis"
+defaultTargets = ["EvidenceBasis"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "EvidenceBasis"
