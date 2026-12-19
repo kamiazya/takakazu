@@ -14,7 +14,9 @@ channel's bound on Rust (`channel_error_bound_rust`) is `assumed` because three 
 are. The manifest renders a derived claim with the extra key `assumptions`, the ids it carries.
 
 `refuses_assumed_for_proven`: the requirement check refuses `channel_error_bound_rust=proven`,
-the model's choice of a proven bound where the realization calls an assumed `exp`.
+the model's choice of a proven bound where the realization calls an assumed `exp`. The check
+reads the derived claim with the assumptions it carries (`assumptionsOf`), so a requirement on
+it that does not allow them is refused for that too.
 
 The texts of the tested claims are verified by `scripts/tested-claims.py` against what
 `check.sh` observes and against the committed records in `records/` (`tested-claims.txt`).
@@ -130,8 +132,27 @@ level `proven`. -/
 theorem refuses_assumed_for_proven : Level.proven.satisfiedBy channelRust.status = false := by
   decide
 
+/-- The assumptions of each claim, as the requirement checker reads them: those that the derived
+claim carries, for its id, and none for any other id. `ofStd` drops them from the manifest
+claim, and this table gives them back to the check. -/
+def assumptionsOf : String → List String := fun id =>
+  if id == channelRust.id then channelRust.assumptions else []
+
 #guard (unmetRequirements all "channel_error_bound_rust=proven").toOption.map (·.length) == some 1
 #guard unmetRequirements all "exp_polynomial_error_bound=proven" matches .ok []
+-- With the table, as `generate check` reads the claims: the same two verdicts, and the derived
+-- claim, whose status is `assumed`, reaches neither `tested` nor `proven` when the requirement
+-- allows its three assumptions.
+#guard assumptionsOf "channel_error_bound_rust" ==
+  ["rust_exp_within_bound", "rust_f32_is_ieee_binary32", "target_semantics_faithful"]
+#guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=proven").toOption.map
+  (·.length) == some 1
+#guard unmetRequirementsWith assumptionsOf all "exp_polynomial_error_bound=proven" matches .ok []
+#guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=tested").toOption.map
+  (·.length) == some 1
+#guard (unmetRequirementsWith assumptionsOf all
+  ("channel_error_bound_rust=proven/rust_exp_within_bound+rust_f32_is_ieee_binary32+" ++
+    "target_semantics_faithful")).toOption.map (·.length) == some 1
 
 /-- One assumed operation on one target, as recorded in the manifest. -/
 structure AssumedRecord where

@@ -21,7 +21,10 @@ defines:
   under named assumptions, a test on a stated range), `deriveSupports`, and
   `SupportRequirement` and `checkSupports`, the check of conclusions against a profile
   (the section "Supports" below, with its own list of theorems), and `checkSupportsComplete`,
-  that check against an inventory of supports.
+  that check against an inventory of supports;
+* `Requirement.SatisfiedAllowing`, `AllowingRequirement` and `checkAllowing`, the check of
+  claims against requirements that each state which assumptions a claim may carry (the section
+  "Requirements with allowed assumptions" below, with its own list of theorems).
 
 What is proven, by theorem:
 
@@ -44,7 +47,11 @@ What is proven, by theorem:
   `checkSupportsComplete_eq_nil_iff`), and against an inventory that the full records match,
   removing claims or supports never turns "unmet" into "met"
   (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`,
-  `SupportRequirement.SatisfiedComplete.of_sublist`).
+  `SupportRequirement.SatisfiedComplete.of_sublist`);
+* a requirement read with its allowed assumptions is at most as permissive as the same
+  requirement read by status (`Requirement.SatisfiedAllowing.satisfied`), and a claim that
+  carries an assumption outside the list fails it whatever its status
+  (`Requirement.not_satisfiedAllowing_of_not_allowed`).
 
 What is not proven, and is false without an inventory: that removing claims never turns
 "unmet" into "met" (`Requirement.satisfied_of_refutation_deleted`).
@@ -75,7 +82,16 @@ the verdict depends on their order, and removing the first can turn "unmet" into
 against an inventory. `deriveFrom` and `Conclusion.deriveFrom` also look a premise up as the
 first claim or conclusion with its id, and a premise that is not passed to `derive` at all is
 not missed by it. An inventory counts records: a refuted record replaced by a copy of another
-record keeps the count.
+record keeps the count. `check`, `checkComplete` and `Requirement.Satisfied` compare statuses
+and do not read the assumptions that a claim carries: a claim with the status `proven` and a
+non-empty `assumptions` meets a requirement for `proven` under them. Only `checkAllowing` and
+the check of supports read assumptions. `checkAllowing` reads the assumptions of the claims it
+is given: a claim whose assumptions were left out, or a caller's table of assumptions that
+lacks a row, reads as a claim without assumptions, so removing an assumption can turn "unmet"
+into "met", and no inventory counts assumptions. An assumption is a name, a string compared
+exactly with the names a requirement allows; names have no canonical form. No check decides
+whether an allowed assumption holds, and none reads a conclusion that rests on a tested claim
+and on an assumed claim together as anything but `unknown`.
 
 The namespace is `Evident.Verification.Assurance`, the name of this module, so that its names
 (`Claim`, `check`) do not collide with a model's own when `Evident` is opened. The entry module
@@ -1039,6 +1055,202 @@ theorem SupportRequirement.SatisfiedComplete.of_sublist {inv : Inventory}
   have heq : c'.supports = c.supports := hsub.eq_of_length (hlen.trans hinv.symm)
   exact ⟨⟨c, hc, hinv⟩, c, hc, heq ▸ hno, heq ▸ hm⟩
 
+/-! ## Requirements with allowed assumptions
+
+`Requirement.Satisfied` compares statuses only: it does not read what a claim rests on. A claim
+that names assumptions (`Claim.assumptions`), or that is itself an assumption (`assumed`), is
+read here with the assumptions it carries (`Claim.carried`): `Requirement.SatisfiedAllowing`
+asks, of every claim with the id, the status of `Requirement.Satisfied` and that each carried
+assumption is in a list `allowed` that the requirement states. It is
+`SupportRequirement.Meets` applied to every claim with the id, read as a support
+(`Claim.support`). With `allowed = []` it accepts no claim that carries an assumption.
+
+What is proven, by theorem:
+
+* it is never more permissive than the status reading
+  (`Requirement.SatisfiedAllowing.satisfied`), and the same when no claim with the id carries
+  an assumption (`Requirement.satisfiedAllowing_iff_satisfied`), or when the required status is
+  `proven` or `tested` and no claim with the id names an assumption
+  (`Requirement.satisfiedAllowing_iff_satisfied_of_floor`);
+* security, no unconditional acceptance: a claim with the id that carries an assumption outside
+  `allowed` fails the requirement, whatever its status
+  (`Requirement.not_satisfiedAllowing_of_not_allowed`);
+* allowing more assumptions never turns "satisfied" into "not satisfied"
+  (`Requirement.SatisfiedAllowing.mono_allowed`);
+* a refuted claim with the id still fails the requirement
+  (`Requirement.not_satisfiedAllowing_of_refuted`), wherever it stands
+  (`Requirement.satisfiedAllowing_perm`, `checkAllowing_perm`);
+* allowing the name of an `assumed` claim does not lower the status that is required: for
+  `proven` or `tested`, an `assumed` claim with the id fails for every `allowed`
+  (`Requirement.not_satisfiedAllowing_of_assumed`);
+* the check is sound and complete: `checkAllowing_eq_nil_iff`, `mem_checkAllowing`.
+
+What this section does not contain: a conclusion that rests on a tested claim and on an assumed
+claim together has, by `combineStatus`, the status `unknown`, and no `allowed` list makes it
+reach `tested`; a reading of such a chain is not defined here. Strengthening the statuses of
+claims (`Strengthened`) can change the assumptions they carry, so `check_mono` has no
+counterpart here. Whether an allowed assumption holds is outside the model.
+-/
+
+/-- `r` is satisfied by `cs` under the allowed assumptions `allowed`: some claim of `cs` has the
+id `r.claim`, and every claim of `cs` with that id is at least as strong as `r.required` and
+carries (`Claim.carried`) no assumption outside `allowed`. It is `SupportRequirement.Meets` for
+every claim with the id, read as a support; `Requirement.satisfiedAllowing_iff` unfolds it. -/
+def Requirement.SatisfiedAllowing (allowed : List String) (cs : List Claim) (r : Requirement) :
+    Prop :=
+  (∃ c ∈ cs, c.id = r.claim) ∧
+    ∀ c ∈ cs, c.id = r.claim →
+      SupportRequirement.Meets ⟨r.claim, r.required, allowed⟩ c.support
+
+/-- `Requirement.SatisfiedAllowing` in terms of statuses and carried assumptions. -/
+theorem Requirement.satisfiedAllowing_iff {allowed : List String} {cs : List Claim}
+    {r : Requirement} :
+    r.SatisfiedAllowing allowed cs ↔ (∃ c ∈ cs, c.id = r.claim) ∧
+      ∀ c ∈ cs, c.id = r.claim →
+        r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed :=
+  Iff.rfl
+
+/-- The computable form of `Requirement.SatisfiedAllowing`. -/
+def Requirement.holdsAllowing (allowed : List String) (cs : List Claim) (r : Requirement) : Bool :=
+  cs.any (·.id == r.claim) && cs.all fun c =>
+    !(c.id == r.claim) || (SupportRequirement.mk r.claim r.required allowed).meets c.support
+
+theorem Requirement.holdsAllowing_iff (allowed : List String) (cs : List Claim) (r : Requirement) :
+    r.holdsAllowing allowed cs = true ↔ r.SatisfiedAllowing allowed cs := by
+  simp only [holdsAllowing, SatisfiedAllowing, Bool.and_eq_true, List.any_eq_true,
+    List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq, beq_eq_false_iff_ne,
+    SupportRequirement.meets_iff]
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨h1, fun c hc hid => (h2 c hc).resolve_left fun hne => hne hid⟩
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun c hc => ?_⟩
+    by_cases hid : c.id = r.claim
+    · exact .inr (h2 c hc hid)
+    · exact .inl hid
+
+instance (allowed : List String) (cs : List Claim) (r : Requirement) :
+    Decidable (r.SatisfiedAllowing allowed cs) :=
+  decidable_of_iff _ (r.holdsAllowing_iff allowed cs)
+
+/-- Reading the allowed assumptions is never more permissive than reading statuses only: a
+requirement satisfied under any `allowed` list is satisfied in the sense of
+`Requirement.Satisfied`. -/
+theorem Requirement.SatisfiedAllowing.satisfied {allowed : List String} {cs : List Claim}
+    {r : Requirement} (h : r.SatisfiedAllowing allowed cs) : r.Satisfied cs :=
+  ⟨h.1, fun c hc hid => (h.2 c hc hid).1⟩
+
+/-- Compatibility: when no claim of `cs` with the id `r.claim` carries an assumption, reading
+the allowed assumptions and reading statuses only are the same, for every `allowed` list (in
+particular the empty one). -/
+theorem Requirement.satisfiedAllowing_iff_satisfied {allowed : List String} {cs : List Claim}
+    {r : Requirement} (hno : ∀ c ∈ cs, c.id = r.claim → c.carried = []) :
+    r.SatisfiedAllowing allowed cs ↔ r.Satisfied cs :=
+  ⟨SatisfiedAllowing.satisfied, fun h => ⟨h.1, fun c hc hid => ⟨h.2 c hc hid, fun a ha => by
+    have ha' : a ∈ c.carried := ha
+    rw [hno c hc hid] at ha'
+    cases ha'⟩⟩⟩
+
+/-- A claim that is not `assumed` carries exactly its named assumptions. -/
+theorem Claim.carried_of_ne_assumed {c : Claim} (h : c.status ≠ .assumed) :
+    c.carried = c.assumptions := by
+  simp [Claim.carried, h]
+
+/-- Compatibility for a required status of `proven` or `tested`: when no claim of `cs` with the
+id `r.claim` names an assumption (`Claim.assumptions`), reading the allowed assumptions and
+reading statuses only are the same, for every `allowed` list. A claim with the id may be
+`assumed`, and so carry its own id: it fails both readings, since `assumed` is below neither
+`proven` nor `tested`. -/
+theorem Requirement.satisfiedAllowing_iff_satisfied_of_floor {allowed : List String}
+    {cs : List Claim} {r : Requirement} (hreq : r.required = .proven ∨ r.required = .tested)
+    (hno : ∀ c ∈ cs, c.id = r.claim → c.assumptions = []) :
+    r.SatisfiedAllowing allowed cs ↔ r.Satisfied cs := by
+  refine ⟨SatisfiedAllowing.satisfied, fun h => ⟨h.1, fun c hc hid => ?_⟩⟩
+  refine ⟨h.2 c hc hid, ?_⟩
+  intro a ha
+  have hle := h.2 c hc hid
+  have hne : c.status ≠ .assumed := fun hs => by
+    rw [hs] at hle
+    rcases hreq with hr | hr <;> rw [hr] at hle <;> exact absurd hle (by decide)
+  have ha' : a ∈ c.carried := ha
+  rw [Claim.carried_of_ne_assumed hne, hno c hc hid] at ha'
+  cases ha'
+
+/-- Security, no unconditional acceptance: a claim with the id of a requirement that carries an
+assumption outside `allowed` fails the requirement, whatever its status and whatever the other
+claims with that id say. -/
+theorem Requirement.not_satisfiedAllowing_of_not_allowed {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} {a : String} (hc : c ∈ cs)
+    (hid : c.id = r.claim) (ha : a ∈ c.carried) (hna : a ∉ allowed) :
+    ¬ r.SatisfiedAllowing allowed cs :=
+  fun h => hna ((h.2 c hc hid).2 a ha)
+
+/-- Monotone in the allowed list: a requirement satisfied under `allowed` is satisfied under
+every list that contains `allowed`. -/
+theorem Requirement.SatisfiedAllowing.mono_allowed {allowed allowed' : List String}
+    {cs : List Claim} {r : Requirement} (hsub : allowed ⊆ allowed')
+    (h : r.SatisfiedAllowing allowed cs) : r.SatisfiedAllowing allowed' cs :=
+  ⟨h.1, fun c hc hid => ⟨(h.2 c hc hid).1, fun a ha => hsub ((h.2 c hc hid).2 a ha)⟩⟩
+
+/-- Security: a refuted claim with the id of a requirement fails it under every `allowed` list
+(a requirement for `refuted` is excepted, as in `Requirement.not_satisfied_of_refuted`). -/
+theorem Requirement.not_satisfiedAllowing_of_refuted {allowed : List String} {cs : List Claim}
+    {r : Requirement} {c : Claim} (hc : c ∈ cs) (hid : c.id = r.claim)
+    (hr : c.status = .refuted) (hreq : r.required ≠ .refuted) :
+    ¬ r.SatisfiedAllowing allowed cs :=
+  fun h => Requirement.not_satisfied_of_refuted hc hid hr hreq h.satisfied
+
+/-- A requirement is satisfied under `allowed` by a list of claims exactly when it is satisfied
+under `allowed` by any reordering of it. -/
+theorem Requirement.satisfiedAllowing_perm {allowed : List String} {cs cs' : List Claim}
+    {r : Requirement} (hp : cs.Perm cs') :
+    r.SatisfiedAllowing allowed cs ↔ r.SatisfiedAllowing allowed cs' := by
+  simp only [SatisfiedAllowing, hp.mem_iff]
+
+/-- The status that is required is not lowered by allowing a name: when `r.required` is `proven`
+or `tested`, an `assumed` claim with the id fails the requirement for every `allowed` list, the
+one that names the claim included. -/
+theorem Requirement.not_satisfiedAllowing_of_assumed {allowed : List String} {cs : List Claim}
+    {r : Requirement} {c : Claim} (hreq : r.required = .proven ∨ r.required = .tested)
+    (hc : c ∈ cs) (hid : c.id = r.claim) (hs : c.status = .assumed) :
+    ¬ r.SatisfiedAllowing allowed cs := fun h => by
+  have hle : r.required ≤ c.status := (h.2 c hc hid).1
+  rw [hs] at hle
+  rcases hreq with hr | hr <;> rw [hr] at hle <;> exact absurd hle (by decide)
+
+/-- A requirement with the assumptions that it allows: the claim `claim` must reach the status
+`required` and carry no assumption outside `allowed`. Without an `allowed` list, none is
+allowed. -/
+structure AllowingRequirement extends Requirement where
+  allowed : List String := []
+  deriving DecidableEq, Repr
+
+/-- A profile of requirements, each with the assumptions that it allows. -/
+abbrev AllowingProfile := List AllowingRequirement
+
+/-- Check the claims `cs` against the profile `p`: the requirements of `p` that `cs` does not
+satisfy under their own allowed assumptions (`Requirement.SatisfiedAllowing`), in the order of
+`p`. The profile is met exactly when this is empty. -/
+def checkAllowing (cs : List Claim) (p : AllowingProfile) : List AllowingRequirement :=
+  p.filter fun r => !r.toRequirement.holdsAllowing r.allowed cs
+
+theorem mem_checkAllowing {cs : List Claim} {p : AllowingProfile} {r : AllowingRequirement} :
+    r ∈ checkAllowing cs p ↔ r ∈ p ∧ ¬ r.toRequirement.SatisfiedAllowing r.allowed cs := by
+  simp [checkAllowing, ← Requirement.holdsAllowing_iff]
+
+/-- Soundness and completeness: nothing is reported exactly when every requirement of the
+profile is satisfied under its own allowed assumptions. -/
+theorem checkAllowing_eq_nil_iff {cs : List Claim} {p : AllowingProfile} :
+    checkAllowing cs p = [] ↔ ∀ r ∈ p, r.toRequirement.SatisfiedAllowing r.allowed cs := by
+  simp [checkAllowing, List.filter_eq_nil_iff, Requirement.holdsAllowing_iff]
+
+/-- The requirements reported do not depend on the order of the claims. -/
+theorem checkAllowing_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : AllowingProfile) :
+    checkAllowing cs p = checkAllowing cs' p :=
+  List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+    rw [Requirement.holdsAllowing_iff, Requirement.holdsAllowing_iff]
+    exact Requirement.satisfiedAllowing_perm hp))
+
 end Evident.Verification.Assurance
 
 section
@@ -1087,5 +1299,26 @@ private def testInventory (n : Nat) : Inventory := fun id => if id == "x" then n
   [⟨"x", [testSupport .proven, testSupport .tested]⟩] [testSupportRequirement] = []
 #guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩]
   [testSupportRequirement] = []
+-- Allowed assumptions: a proven claim that names the assumption `h` fails a requirement that
+-- allows none and one that allows another, and meets one that allows `h`.
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"]⟩]
+  [{ claim := "x", required := .proven }] = [{ claim := "x", required := .proven }]
+-- A recorded limit: `check` reads statuses only, so it is met by that same claim, whose
+-- assumption no requirement of the profile names.
+#guard check [⟨"x", .proven, "", "", [], ["h"]⟩] [testRequirement] = .met
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"]⟩]
+  [{ claim := "x", required := .proven, allowed := ["g"] }] =
+  [{ claim := "x", required := .proven, allowed := ["g"] }]
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"]⟩]
+  [{ claim := "x", required := .proven, allowed := ["g", "h"] }] = []
+-- A claim without assumptions is read as by `check`; an `assumed` claim carries its own id, and
+-- allowing that id does not make it reach `tested`; a refuted claim with the id still fails.
+#guard checkAllowing [testClaim "x" .proven] [{ claim := "x", required := .proven }] = []
+#guard checkAllowing [testClaim "x" .assumed]
+  [{ claim := "x", required := .tested, allowed := ["x"] }] =
+  [{ claim := "x", required := .tested, allowed := ["x"] }]
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"]⟩, testClaim "x" .refuted]
+  [{ claim := "x", required := .proven, allowed := ["h"] }] =
+  [{ claim := "x", required := .proven, allowed := ["h"] }]
 
 end

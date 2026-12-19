@@ -157,7 +157,8 @@ scripts write the committed records in `records/`, against which `check.sh` veri
 3. **Reference**: `check_reference.py` rejects a copy with one `f64` value changed by `2^-40`
    relative; `check_vectors.py` rejects a `y` one ULP off.
 4. **Refusal**: `lake exe generate check channel_error_bound_rust=proven` exits 1 with
-   `required proven, actual assumed` and the three assumptions it carries (its premises also
+   `required proven, actual assumed` and the three assumptions it carries, which the check
+   reads from `Claims.assumptionsOf` and the requirement does not allow (its premises also
    include the proven `channel_bound_under_rust_contract` and `rust_lowering_relative`); `exp_polynomial_error_bound=proven`
    exits 0.
 5. **Lean**: the exclusion theorems of H3.
