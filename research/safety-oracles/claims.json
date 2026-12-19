@@ -1,0 +1,404 @@
+{
+ "base_revision": "07e05fec5486ddc586467865028bba37da31c8e7",
+ "claims": [
+  {
+   "id": "P2-guarded-div-rust",
+   "property": "P2 no unguarded division by zero",
+   "cwe_mapping": [
+    "CWE-369"
+   ],
+   "claim": "guarded_div_rem divides and takes the remainder by d, or 1 when d is 0; no / or % by zero in the emitted Rust",
+   "stated_in": [
+    "Evidentc/Ir.lean (Expr.nonZero, Expr.checked)",
+    "tests/generation/expected/manifest.json: fixture_rust_ast_denotes_model, fixture_rust_semantics_faithful, fixture_cpu_matches_oracle, fixture_rust_tests_detect_mutants"
+   ],
+   "status": {
+    "proven": "Rust AST semantics (Constructs.GuardedDiv.rust_eval, Expr.nonZero_eval)",
+    "assumed": "AST semantics = rustc; printer faithful for fixtures",
+    "tested": "cargo test (debug) on 326 vectors; 23 mutants"
+   },
+   "existing_independent_falsifier": {
+    "kind": "2 target run-time check (Rust panics on / 0 and % 0 in debug and release)",
+    "run_by": "tests/generation/check.sh step 8 (cargo test)",
+    "value_oracle": "model oracle only (Lean value model Constructs.GuardedDiv.divRem); no external reference in the suite"
+   },
+   "boundary": {
+    "exercised": [
+     "d=0 (15 rows)",
+     "d=1",
+     "d=2^32-2",
+     "d=2^32-1",
+     "t=0",
+     "t=1",
+     "t=2^32-2",
+     "t!=0 with d=0 (13 rows)",
+     "t=d>0",
+     "0<t<d",
+     "carry, borrow and product overflow"
+    ],
+    "not_exercised": [
+     "t=2^32-1 (0 rows)",
+     "t=2^32-1 with d=0"
+    ]
+   },
+   "controls": "controls.py section G: unmodified passes 326/326 in all modes; guard_dropped and guard_value_0 detected by a panic on the 15 d=0 rows (rust-debug, rust-release); guard_value_2 detected on 13 rows; independent Python oracle agrees with all 326 committed rows; one flipped bit caught",
+   "verdict": "independent falsifier exists for the divisor boundary; boundary gap: the dividend t=2^32-1 is not exercised"
+  },
+  {
+   "id": "P2-guarded-div-wgsl",
+   "property": "P2 no unguarded division by zero",
+   "cwe_mapping": [
+    "CWE-369"
+   ],
+   "claim": "the emitted WGSL divides by select(d, 1u, d == 0u)",
+   "stated_in": [
+    "manifest: fixture_wgsl_ast_denotes_model, fixture_wgsl_semantics_faithful, fixture_wgsl_constructs, fixture_wesl_output_validates, fixture_gpu_matches_lean (unknown)"
+   ],
+   "status": {
+    "proven": "WGSL AST semantics (Constructs.GuardedDiv.wgsl_eval)",
+    "assumed": "AST semantics = WGSL spec",
+    "tested": "naga validates; grep finds the guard text; naga rejects the guard replaced by 0u",
+    "unknown": "GPU run"
+   },
+   "existing_independent_falsifier": {
+    "kind": "3 acceptance (naga, constant divisor only) and a hand-written text grep for the guard",
+    "run_by": "tests/generation/check.sh step 4",
+    "run_time": "none possible by value: WGSL defines run-time e1 / 0 = e1 and e1 % 0 = 0, which equal t / 1 and t % 1"
+   },
+   "boundary": {
+    "exercised": [
+     "d=0 in vectors (only reaches WGSL through the opt-in GPU test, not run in CI)"
+    ],
+    "not_exercised": [
+     "any WGSL execution in CI"
+    ]
+   },
+   "controls": "controls.py section G and N: guard_dropped and guard_value_0 are BLIND under WGSL semantics on all 326 rows (value-equivalent); naga 30.0.2 accepts the dropped guard (observed) and rejects the constant 0u (observed)",
+   "verdict": "falsifiable only syntactically (grep) or at const level; the guard has no run-time observable effect in WGSL, so a missing guard is not a wrong value there"
+  },
+  {
+   "id": "P2-ir-nonzero-general",
+   "property": "P2",
+   "cwe_mapping": [
+    "CWE-369"
+   ],
+   "claim": "every / and % of a checked IR program has a divisor proven non-zero (Expr.nonZero)",
+   "stated_in": [
+    "Evidentc/Ir.lean Expr.checked, Expr.nonZero_eval"
+   ],
+   "status": {
+    "proven": "in the IR and target AST models",
+    "tested": "tests/ir-fuzz: rustc and naga accept every checked fuzzed program (compile/validate only); scripts/check-generated.sh rem0 self-test (constant 0 rejected)"
+   },
+   "existing_independent_falsifier": {
+    "kind": "3 acceptance for fuzzed programs (never executed); 2 for experiments whose Rust is run on vectors (division by zero panics also with -O)",
+    "run_by": "tests/ir-fuzz/check.sh; experiments/*/check.sh"
+   },
+   "boundary": {
+    "exercised": [
+     "divisor 0 in bounded-u32 (bounds 0, 1, 2, ..., 2^32-1 with threshold candidates)"
+    ],
+    "not_exercised": [
+     "fuzzed programs at run time"
+    ]
+   },
+   "controls": "controls.py section B: bounded_u32_try guard_dropped detected by a Rust panic on 9 bound-0 edge inputs, BLIND in WGSL semantics; value < bound holds on all 144 edge inputs with bound >= 2",
+   "verdict": "proven in the model; run-time falsifier only where an experiment executes the Rust"
+  },
+  {
+   "id": "P3-overflow-policies",
+   "property": "P3 defined integer overflow behaviour",
+   "cwe_mapping": [
+    "CWE-190"
+   ],
+   "claim": "the 13 overflow-policy functions compute wrapping, saturating, checked and widening u32/i32 sums and casts",
+   "stated_in": [
+    "experiments/overflow-policy/README.md (What is proven, tested and assumed)"
+   ],
+   "status": {
+    "proven": "policies and lowerings",
+    "assumed": "AST semantics, printers",
+    "tested": "55250 vectors vs Python check_vectors.py; 2^24 pairs vs Rust std; lavapipe GPU record"
+   },
+   "existing_independent_falsifier": {
+    "kind": "1 external reference (Python from the definitions; Rust std checked_add/saturating_add/try_from); GPU record on lavapipe",
+    "run_by": "experiments/overflow-policy/check.sh; tests/gpu-conformance/run-overflow-policy.sh (by hand)"
+   },
+   "boundary": {
+    "exercised": [
+     "all pairs of 14 edges: 0,1,2,0x7F,0x80,0xFF,0x100,0x1FF,i32 max-1,max,min,min+1,u32 max-1,max",
+     "coverage assertions in check_vectors.py"
+    ],
+    "not_exercised": [
+     "3, 0xFE, 0x7FFFFFFD, 0x80000002, 0xFFFFFFFD (added in the spec set; detected no additional defect)"
+    ]
+   },
+   "controls": "controls.py section O: 7 planted defects in a transliteration of the documented emitted expressions are each detected by this oracle on the existing edges and by the experiment's own check_vectors.py (exit 1, observed); unmodified copy passes check_vectors.py on 55250 vectors (exit 0). wrapping_add printed as a plain + is BLIND under rustc -O and WGSL semantics (value-equivalent) and detected only by a debug build",
+   "verdict": "strong independent falsifier with boundary coverage; blind to a + vs wrapping_add printing defect because vectors_cpu.rs is built with -O"
+  },
+  {
+   "id": "P3-wrapping-printing",
+   "property": "P3 / P4",
+   "cwe_mapping": [
+    "CWE-190",
+    "CWE-248"
+   ],
+   "claim": "Ir.Expr.add is printed as wrapping_add in Rust (no overflow panic in debug)",
+   "stated_in": [
+    "experiments/overflow-policy/README.md (The existing IR is the wrapping policy)",
+    "manifest rust_printer_faithful / fixture_printers_faithful (assumed)"
+   ],
+   "status": {
+    "proven": "AST level",
+    "assumed": "printer"
+   },
+   "existing_independent_falsifier": {
+    "kind": "2 (debug overflow panic)",
+    "run_by": "tests/generation cargo test (debug profile, overflow checks on) on guarded_div vectors with 186 carry rows; experiments build their vector runners with -O and are blind"
+   },
+   "boundary": {
+    "exercised": [
+     "carry rows in guarded_div vectors"
+    ]
+   },
+   "controls": "controls.py sections G and O: plain-plus defect detected in rust-debug (186/326 guarded_div rows; 11235/55250 overflow-policy inputs), BLIND in rust-release and WGSL. The debug cargo test was not run here (needs a cargo build): unknown, command `bash tests/generation/check.sh`",
+   "verdict": "covered for the shared printer only by the generation suite's debug run; predicted, not observed here"
+  },
+  {
+   "id": "P4-runtime-shift-amount",
+   "property": "P4 no panics on in-range inputs",
+   "cwe_mapping": [
+    "CWE-248"
+   ],
+   "claim": "a shift by an expression has an amount proven below 32 (Expr.below32), so no debug panic",
+   "stated_in": [
+    "Evidentc/Ir.lean Expr.below32, Expr.below32_eval",
+    "experiments/scalar-params/README.md (heat_advance masks s & 31)"
+   ],
+   "status": {
+    "proven": "model",
+    "tested": "heat vectors include s = 40 and 2^32-1, run with rustc -O; ir-fuzz compiles programs with run-time shifts"
+   },
+   "existing_independent_falsifier": {
+    "kind": "none executed: the only independent falsifier is a Rust debug-build panic, and no suite runs emitted code with a run-time shift in a debug build",
+    "run_by": "-"
+   },
+   "boundary": {
+    "exercised": [
+     "s=0, 40, 2^32-1 (but only under -O)"
+    ],
+    "not_exercised": [
+     "s=31, 32 exactly; any debug-build run"
+    ]
+   },
+   "controls": "controls.py section S: mask_dropped is detected in rust-debug (12/42 existing inputs) and BLIND in rust-release and WGSL (0/42, 0/72): both mask the amount to 5 bits, so the defect is value-equivalent there; the oracle is the IR shift contract on the program's own amount s & 31 (not independent); the blindness is also confirmed oracle-free (defect vs unmodified copy)",
+   "verdict": "model-only plus acceptance; hypothesis supported for this claim"
+  },
+  {
+   "id": "P4-constant-shift",
+   "property": "P4",
+   "cwe_mapping": [
+    "CWE-248"
+   ],
+   "claim": "constant shift amounts are below 32",
+   "stated_in": [
+    "Expr.checked; scripts/check-generated.sh rust-shift32/wgsl-shift32; tests/generation/check.sh step 4"
+   ],
+   "status": {
+    "proven": "model",
+    "tested": "rustc arithmetic_overflow and naga reject << 32 (controls in CI)"
+   },
+   "existing_independent_falsifier": {
+    "kind": "3 acceptance, with negative controls",
+    "run_by": "scripts/check-generated.sh self-test; experiments' check.sh"
+   },
+   "boundary": {
+    "exercised": [
+     "32 (rejected)",
+     "31 (accepted, self-test)"
+    ]
+   },
+   "controls": "controls.py section N: naga 30.0.2 rejects xorshift32.wesl with << 32u (observed, 'Shift amount exceeds the bit width')",
+   "verdict": "independent falsifier with boundary"
+  },
+  {
+   "id": "P1-constant-index",
+   "property": "P1 no out-of-bounds access",
+   "cwe_mapping": [
+    "CWE-125",
+    "CWE-787",
+    "CWE-129"
+   ],
+   "claim": "array_state reads state[0..3] of [u32; 4] / array<u32, 4>",
+   "stated_in": [
+    "manifest fixture_*_ast_denotes_model; mutants.py (index mutants kept in range)"
+   ],
+   "status": {
+    "proven": "model",
+    "tested": "rustc compile; naga validate"
+   },
+   "existing_independent_falsifier": {
+    "kind": "3 acceptance (rustc unconditional_panic; naga constant-index check)",
+    "run_by": "tests/generation/check.sh; no OOB control in the suite (mutants.py deliberately excludes out-of-range index mutants)"
+   },
+   "boundary": {
+    "exercised": [
+     "index 3 = len-1"
+    ],
+    "not_exercised": [
+     "index 4 = len as a control (no suite control)"
+    ]
+   },
+   "controls": "controls.py section N: naga rejects (*state)[4u] ('Accessing index 4 is out of [0] bounds', observed); naga accepts a run-time index (*state)[(*state)[0u]] (observed). The rustc side was not run here: unknown, would need rustc on a copy",
+   "verdict": "independent acceptance falsifier for constants; no run-time falsifier in WGSL"
+  },
+  {
+   "id": "P1-runtime-index",
+   "property": "P1",
+   "cwe_mapping": [
+    "CWE-125",
+    "CWE-787",
+    "CWE-129"
+   ],
+   "claim": "every index of a checked IndexedProgram is in range (IndexedProgram.runWith_eq_run, IStmt.exec_inRange)",
+   "stated_in": [
+    "Evidentc/Ir/Indexed.lean"
+   ],
+   "status": {
+    "proven": "model (Oob.trap for Rust, every Oob for WGSL)",
+    "tested": "experiments run Rust vectors (-O; bounds checks stay on); ir-fuzz compile only"
+   },
+   "existing_independent_falsifier": {
+    "kind": "2 for Rust where an experiment executes the program (an index trace without parameters does not depend on data, so one run covers it); none for WGSL (no trap, naga accepts run-time indices; GPU runs only by hand on lavapipe for some experiments)",
+    "run_by": "experiments/*/check.sh"
+   },
+   "boundary": {
+    "exercised": [
+     "fixed lengths 16 and 64 in experiments"
+    ],
+    "not_exercised": [
+     "length-1 arrays at run time (fuzz lengths 1-4 are compiled, never executed)",
+     "fuzzed indexed programs at run time"
+    ]
+   },
+   "controls": "not runnable without a build; unknown: `bash tests/ir-fuzz/check.sh` then executing the fuzzed Rust in a debug harness, which does not exist",
+   "verdict": "proven in the model; run-time falsifier only for executed Rust; WGSL out-of-bounds is model-only"
+  },
+  {
+   "id": "P1-P5-gather-clamp",
+   "property": "P1 and P5 (index parameter)",
+   "cwe_mapping": [
+    "CWE-129",
+    "CWE-1284"
+   ],
+   "claim": "gather reads src[min(k, 7) + i], i < 8, len 16, for every u32 k",
+   "stated_in": [
+    "experiments/scalar-params/README.md (u32_parameter_compiled)"
+   ],
+   "status": {
+    "proven": "gatherRust_runWith, gatherWgsl_runWith",
+    "tested": "35 vectors, 7 values of k, Python check_gather.py, compiled Rust"
+   },
+   "existing_independent_falsifier": {
+    "kind": "1 (Python from the README) and 2 (Rust bounds check)",
+    "run_by": "experiments/scalar-params/check.sh"
+   },
+   "boundary": {
+    "exercised": [
+     "k=0",
+     "k=7",
+     "k=8",
+     "k=1000",
+     "k=2^24+1",
+     "k=2^32-1"
+    ],
+    "not_exercised": [
+     "k=1",
+     "k=6",
+     "k=9 (pre-registered clamp edge + 1)"
+    ]
+   },
+   "controls": "controls.py section I: 4 clamp defects each detected on the existing k values (clamp_dropped and clamp_else_9 by a Rust panic on k >= 8/9 and by value; clamp_test_le on k=8 only); the missing k values were not needed by these defects",
+   "verdict": "independent falsifier exists; the clamp edge k=7/8 is exercised, the pre-registered clamp edge + 1 (k=9) is not"
+  },
+  {
+   "id": "P4-nonzero-unsafe",
+   "property": "P4 / P5 (unsafe NonZeroU32::new_unchecked)",
+   "cwe_mapping": [
+    "CWE-617",
+    "CWE-20"
+   ],
+   "claim": "xorshift32_step maps every nonzero u32 to a nonzero u32, so new_unchecked is sound",
+   "stated_in": [
+    "tests/generation/expected/src/random/xorshift32.rs (SAFETY comment)",
+    "manifest nonzero_preserved, contract_output_nonzero, generated_code_keeps_nonzero"
+   ],
+   "status": {
+    "proven": "Reference.step_ne_zero, stepContract_sound (bv_decide trusts Lean.ofReduceBool)",
+    "tested": "exhaustive over 2^32-1 inputs only with --exhaustive; debug_assert in debug builds"
+   },
+   "existing_independent_falsifier": {
+    "kind": "test-oracle value assertion over all nonzero inputs, run in --release (cargo test --release -- --ignored) and only with --exhaustive; not a trap: in release new_unchecked(0) is undefined behaviour and debug_assert is off",
+    "run_by": "tests/generation/check.sh --exhaustive"
+   },
+   "boundary": {
+    "exercised": [
+     "all inputs, with --exhaustive"
+    ]
+   },
+   "controls": "controls.py section X: GF(2) rank of Marsaglia's step = 32, so no nonzero input maps to 0 (independent of Lean); ^= made &= in the first or the last line gives a witness (input 1); ^= made |= in the middle line gives no witness in the candidate set (not a proof); committed vectors equal Marsaglia's step on 1088/1088 rows",
+   "verdict": "independent falsifier exists (exhaustive run, and here an algebraic one)"
+  },
+  {
+   "id": "P5-contract-requires",
+   "property": "P5 parameters within declared ranges",
+   "cwe_mapping": [
+    "CWE-20"
+   ],
+   "claim": "xorshift32_next and gpu_seed_buffer accept only nonzero states",
+   "stated_in": [
+    "manifest contract_input_enforced (assumed), contract_input_wgsl_direct (assumed)"
+   ],
+   "status": {
+    "assumed": "Rust type system (compile_fail doctest); WGSL: nothing checks"
+   },
+   "existing_independent_falsifier": {
+    "kind": "3 acceptance (compile_fail E0308 doctest) for Rust; none for WGSL",
+    "run_by": "tests/generation cargo test"
+   },
+   "boundary": {
+    "exercised": [
+     "input 0 is in vectors.txt and is fed to the WGSL step directly by the opt-in GPU test (step(0) = 0, observed in the committed vectors)"
+    ]
+   },
+   "controls": "controls.py section X records input 0 -> 0 in the committed vectors; the compile_fail doctest was not run here (unknown, `cargo test` in tests/generation/expected)",
+   "verdict": "assumed, and stated as assumed by the repository"
+  },
+  {
+   "id": "P5-bounded-value-range",
+   "property": "P5",
+   "cwe_mapping": [
+    "CWE-1284"
+   ],
+   "claim": "bounded_u32_try returns value < bound for bound >= 2, [0, 1] for bound 0 and 1",
+   "stated_in": [
+    "experiments/bounded-u32/README.md (accept_iff, value_toNat)"
+   ],
+   "status": {
+    "proven": "model",
+    "tested": "Python from OpenBSD arc4random_uniform; Rust vectors (-O)"
+   },
+   "existing_independent_falsifier": {
+    "kind": "1 external reference (C code) and 2 (Rust % by zero panics in release)",
+    "run_by": "experiments/bounded-u32/check.sh"
+   },
+   "boundary": {
+    "exercised": [
+     "bounds 0,1,2,3,...,0x80000001,0xFFFFFFFE,0xFFFFFFFF; candidates at threshold-1, threshold, threshold+1, b-1, b, 0, 1, max"
+    ]
+   },
+   "controls": "controls.py section B (see P2-ir-nonzero-general)",
+   "verdict": "independent falsifier with boundary coverage"
+  }
+ ]
+}
