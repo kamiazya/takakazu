@@ -1,0 +1,57 @@
+--- a/LeanNativeFrontend/CPrime.lean
++++ b/LeanNativeFrontend/CPrime.lean
+@@ -4,7 +4,7 @@
+ # C′: the hybrid frontend with the instance rule of `PHASE3.md` 4.2
+ 
+ `cprime_frontend M from spec [reassociating]` is `hybrid_frontend` (`Hybrid.lean`, not edited)
+-with two changes:
++with three changes:
+ 
+ - **Which instance arguments count as written (L4).** C's rule reads the surface syntax: an
+   instance argument must be a positional argument of `@f …`. C′ reads the record of elaboration
+@@ -14,15 +14,17 @@
+   (`B/Walk.lean`), extended from instance-implicit binders to every binder of class type. It is
+   meta code, never a kernel fact. Whether the written instance is the standard one is decided
+   later by the walker (L1, `Shape.match?`), as in C.
+-- **The record is read only where it is known to be kept.** Some forms instantiate metavariables
+-  before they return (`haveI`, `letI`), so an unwritten instance is no longer a metavariable. The
+-  specification must therefore be `f` or `@f`, possibly applied to positional or named arguments,
+-  and other forms are refused as not identifiable (`checkForm`). A class-typed parameter with a
+-  default value (`optParam`, `autoParam`) is refused, because a default value is not a
+-  metavariable either. This gate restricts the form only. Whether an argument was written is still
+-  read from the record (D3).
+-- **Declarations are added with `Elab.async` off**, inside `tryCatchRuntimeEx`, so that any
+-  error of `addDecl` (including a kernel error) is thrown here and the environment is restored.
++- **The record is read only on forms with no known bypass** (review found two; completeness is
++  not established). Some forms instantiate metavariables before they return (`haveI`, `letI`),
++  so an unwritten instance is no longer a metavariable. The specification, after macro
++  expansion, must therefore be `f` or `@f`, possibly applied to positional or named arguments,
++  with no macro on the identifier `f`; other forms are refused as not identifiable (`checkForm`;
++  read before expansion, a macro on `f` could hide a `haveI`). A class-typed parameter with a
++  default value (`optParam`, `autoParam`) is refused: a default is not a metavariable either.
++  The gate restricts the form only; whether an argument was written is read from the record (D3).
++- **Declarations are added with `Elab.async` off**, inside `tryCatchRuntimeEx`, so that an error
++  of `addDecl` is thrown here and the environment is restored (tested with a name clash; for a
++  kernel type error this is expected from `Lean/AddDecl.lean`, not tested).
+ 
+ The walker, the registry, the law step and the statement template are C's, reused unchanged.
+ Refusals raised by them keep C's prefix `hybrid_frontend`; refusals of this command are
+@@ -38,12 +40,15 @@
+ def refuse {α : Type} (k : Refusal.Kind) (msg : MessageData) : MetaM α :=
+   throwError m!"cprime_frontend [{kindName k}]: {msg}"
+ 
+-/-- The form gate: `f` or `@f`, possibly applied to positional or named arguments. -/
+-def checkForm (f : Name) (s : Syntax) : MetaM Unit := do
++/-- The form gate: after macro expansion, `f` or `@f`, possibly applied to positional or named
++arguments, where no macro applies to the identifier `f` (`expandMacros` leaves identifiers). -/
++def checkForm (f : Name) (s : Syntax) : TermElabM Unit := do
++  let s ← liftMacroM (expandMacros s)
+   let (fn, args) := if s.isOfKind ``Parser.Term.app then (s[0], s[1].getArgs) else (s, #[])
+   let head := if fn.isOfKind ``Parser.Term.explicit then fn[1] else fn
+   let resolved ← if head.isIdent then (try resolveGlobalConst head catch _ => pure []) else pure []
+-  unless resolved == [f] && args.all (!·.isOfKind ``Parser.Term.ellipsis) do
++  let headMacro := (← liftMacroM (expandMacro? head)).isSome
++  unless resolved == [f] && !headMacro && args.all (!·.isOfKind ``Parser.Term.ellipsis) do
+     refuse .precondition m!"the form of the specification of {f} cannot be identified: only {f} or \
+       @{f}, possibly applied to positional or named arguments, is read"
+ 

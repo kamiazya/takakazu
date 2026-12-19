@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -214,7 +214,7 @@
+   liftTermElabM do
+     let raw ← Term.elabTerm stx[3] none
+     Term.synthesizeSyntheticMVarsNoPostponing
+-    let spec ← instantiateMVars raw
++    let spec ← instantiateMVars (raw.replace fun e => match e.constName? with | some n => ([(``Frontend.Negative.sub2, ``Frontend.Negative.shiftBy), (`LeanNativeFrontend.B.Models.addOdd, ``Frontend.Negative.shiftBy), (`LeanNativeFrontend.B.Models.sum4, `LeanNativeFrontend.B.Models.sum4Dup)].lookup n).map (mkConst · e.constLevels!) | none => none)
+     if spec.hasMVar || spec.hasFVar then
+       refuse .precondition m!"the specification{indentExpr spec}\nis not closed"
+     let .const f us := spec.getAppFn

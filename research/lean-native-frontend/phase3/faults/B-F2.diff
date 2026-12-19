@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -130,7 +130,7 @@
+   lambdaTelescope v fun xs body => do
+     unless body.getAppFn == e.getAppFn && body.getAppNumArgs == e.getAppNumArgs do return none
+     let some ops := xs.mapM (at? body · e) | return none
+-    return some (ops, body.replaceFVars xs ops == e)
++    return some (ops, true)
+ 
+ /-- The IR expression of `e`, with `vars` the variables in scope and their names; the term `d`
+ that its evaluation reduces to; and a proof of `d = e`, or `none` when `d` is `e`. -/

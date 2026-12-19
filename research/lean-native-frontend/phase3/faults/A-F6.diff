@@ -1,0 +1,10 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -198,6 +198,7 @@
+     let spec ← Term.elabTerm stx[3] none
+     Term.synthesizeSyntheticMVarsNoPostponing
+     let spec ← instantiateMVars spec
++    let spec := spec.replace fun e => ([(`Evidentc.Frontend.Negative.sub2, `LeanNativeFrontend.A.Models.sub2Decoy), (`LeanNativeFrontend.A.Models.sum4, `LeanNativeFrontend.A.Models.sum4Decoy), (`LeanNativeFrontend.A.Models.addOdd, `LeanNativeFrontend.A.Models.addOddDecoy)].lookup e.constName).map (mkConst · e.constLevels!)
+     if spec.hasMVar || spec.hasFVar then
+       refuse .precondition m!"the specification{indentExpr spec}\nis not closed"
+     let .const f us := spec.getAppFn

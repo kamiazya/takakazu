@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -127,7 +127,7 @@
+   | [((_, c, t), ops)] =>
+     let args ← ops.mapM fun (o, oTy) =>
+       if oTy.isConstOf ``Nat then closedNat fn o else reifyExp table fn vars o
+-    return mkAppN (mkConst c) (#[n] ++ (t.map mkConst).toArray ++ args)
++    return mkAppN (mkConst c) (#[n] ++ (t.map mkConst).toArray ++ (if args.size == 2 then args.reverse else args))
+   | [] => refuse .capability m!"in {fn}, no constructor for{indentD (← showRef e)}"
+   | many => refuse .internal m!"in {fn}, the references {many.map (·.1.1)} all match{indentD (← showRef e)}"
+ 

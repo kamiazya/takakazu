@@ -1,0 +1,389 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -11,9 +11,13 @@
+ 
+ ```
+ theorem M.eval_eq : ∀ (x₁ … xₖ : BitVec 32), M.eval [x₁, …, xₖ] = some (spec x₁ … xₖ)
++theorem M.eval_eq : ∀ (x₁ … xₖ : UInt32), M.eval [x₁.toBitVec, …] = some (spec x₁ … xₖ).toBitVec
+ ```
+ 
+-The proof is `rfl`, checked by the kernel, so the walker is not trusted for the value. With
++(the second template for the carrier `UInt32`). The proof is `rfl`, checked by the kernel, so
++the walker is not trusted for the value, except at a conditional `if a < b then t else f`: the
++IR's `select .lt` evaluates to `selectLt`, and the proof carries `selectLt_eq` up the term by
++congruence. With
+ `reassociating`, the result `(x ∘ y) ∘ z` is first rewritten to `x ∘ (y ∘ z)`, and the proof is
+ the law `Std.Associative.assoc` for the witness found for that exact operation `∘`.
+ 
+@@ -44,18 +48,33 @@
+ def rem (x y : BitVec 32) : BitVec 32 := x % y
+ def shlBy (x y : BitVec 32) : BitVec 32 := x <<< y
+ def shrBy (x y : BitVec 32) : BitVec 32 := x >>> y
++def ltSelect (x y t f : BitVec 32) : BitVec 32 := if x < y then t else f
++def addU (x y : UInt32) : UInt32 := x + y
+ end Ref
+ 
+-/-- A row of the table: the reference definition and the IR constructor of the operation. -/
++/-- What the IR's `select .lt x y t f` evaluates to. -/
++def selectLt (x y t f : BitVec 32) : BitVec 32 := if Ir.CmpOp.lt.apply x y then t else f
++
++theorem selectLt_eq (x y t f : BitVec 32) : selectLt x y t f = if x < y then t else f := by
++  simp [selectLt, Ir.CmpOp.apply, BitVec.ult_iff_lt]
++
++/-- A row of the table: the reference definition and the IR constructor of the operation, with
++its leading arguments; for an operation whose IR evaluation is not `rfl`-equal to the reference,
++the definition it evaluates to and the theorem relating the two (`bridge`). -/
+ structure Op where
+   ref : Name
+   ir : Name
++  irArgs : Array Expr := #[]
++  bridge : Option (Name × Name) := none
+ 
+ def table : List Op :=
+-  [⟨``Ref.xor, ``Ir.Expr.xor⟩, ⟨``Ref.and, ``Ir.Expr.and⟩, ⟨``Ref.or, ``Ir.Expr.or⟩,
+-   ⟨``Ref.not, ``Ir.Expr.not⟩, ⟨``Ref.add, ``Ir.Expr.add⟩, ⟨``Ref.sub, ``Ir.Expr.sub⟩,
+-   ⟨``Ref.mul, ``Ir.Expr.mul⟩, ⟨``Ref.div, ``Ir.Expr.div⟩, ⟨``Ref.rem, ``Ir.Expr.rem⟩,
+-   ⟨``Ref.shlBy, ``Ir.Expr.shlBy⟩, ⟨``Ref.shrBy, ``Ir.Expr.shrBy⟩]
++  [⟨``Ref.xor, ``Ir.Expr.xor, #[], none⟩, ⟨``Ref.and, ``Ir.Expr.and, #[], none⟩,
++   ⟨``Ref.or, ``Ir.Expr.or, #[], none⟩, ⟨``Ref.not, ``Ir.Expr.not, #[], none⟩,
++   ⟨``Ref.add, ``Ir.Expr.add, #[], none⟩, ⟨``Ref.sub, ``Ir.Expr.sub, #[], none⟩,
++   ⟨``Ref.mul, ``Ir.Expr.mul, #[], none⟩, ⟨``Ref.div, ``Ir.Expr.div, #[], none⟩,
++   ⟨``Ref.rem, ``Ir.Expr.rem, #[], none⟩, ⟨``Ref.shlBy, ``Ir.Expr.shlBy, #[], none⟩,
++   ⟨``Ref.shrBy, ``Ir.Expr.shrBy, #[], none⟩,
++   ⟨``Ref.ltSelect, ``Ir.Expr.select, #[mkConst ``Ir.CmpOp.lt], some (``selectLt, ``selectLt_eq)⟩]
+ 
+ /-! ## Refusals -/
+ 
+@@ -71,7 +90,30 @@
+ 
+ def bv32 : Expr := mkApp (mkConst ``BitVec) (mkNatLit 32)
+ 
+-def isBv32 (t : Expr) : MetaM Bool := withNewMCtxDepth (isDefEq t bv32)
++/-- A carrier: its type, its operations, how a value is read as the IR's `BitVec 32`, and
++whether literals are read. -/
++structure Carrier where
++  ty : Expr
++  rows : List Op
++  toBv : Expr → Expr
++  lits : Bool
++
++def bv32C : Carrier := ⟨bv32, table, id, true⟩
++def u32C : Carrier := ⟨mkConst ``UInt32, [⟨``Ref.addU, ``Ir.Expr.add, #[], none⟩], mkApp (mkConst ``UInt32.toBitVec), false⟩
++
++def Carrier.isOf (c : Carrier) (t : Expr) : MetaM Bool := withNewMCtxDepth (isDefEq t c.ty)
++
++/-- `h₁.trans h₂`, where `none` is `rfl`. -/
++def trans? : Option Expr → Option Expr → MetaM (Option Expr)
++  | some h₁, some h₂ => some <$> mkEqTrans h₁ h₂
++  | h₁, h₂ => pure (h₁ <|> h₂)
++
++/-- `f d₁ … dₖ = f o₁ … oₖ` from proofs of `dᵢ = oᵢ` (`none` is `rfl`), or `none`. -/
++def congrN (f : Expr) (hs : Array (Option Expr)) (os : Array Expr) : MetaM (Option Expr) := do
++  if hs.all (·.isNone) then return none
++  let mut h ← mkEqRefl f
++  for (p, o) in hs.zip os do h ← mkCongr h (← p.getDM (mkEqRefl o))
++  return h
+ 
+ /-! ## The walker -/
+ 
+@@ -90,23 +132,32 @@
+     let some ops := xs.mapM (at? body · e) | return none
+     return some (ops, body.replaceFVars xs ops == e)
+ 
+-/-- The IR expression of `e`, with `vars` the variables in scope and their names. -/
+-partial def walk (fn : Name) (rows : List Op) (vars : Array (Expr × String)) (e : Expr) :
+-    MetaM Expr := do
++/-- The IR expression of `e`, with `vars` the variables in scope and their names; the term `d`
++that its evaluation reduces to; and a proof of `d = e`, or `none` when `d` is `e`. -/
++partial def walk (fn : Name) (c : Carrier) (vars : Array (Expr × String)) (e : Expr) :
++    MetaM (Expr × Expr × Option Expr) := do
+   let e := e.consumeMData
+   let ty ← inferType e
+-  unless ← isBv32 ty do
+-    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32"
++  unless ← c.isOf ty do
++    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot {c.ty}"
+   if e.isFVar then
+     let some i := vars.findIdx? (·.1 == e)
+       | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+-    return mkApp (mkConst ``Ir.Expr.var) (mkStrLit vars[i]!.2)
+-  if !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
++    return (mkApp (mkConst ``Ir.Expr.var) (mkStrLit vars[i]!.2), e, none)
++  if c.lits && !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
+       e.isAppOfArity ``NatCast.natCast 3 || e.isAppOfArity ``Nat.cast 3) then
+-    return mkApp (mkConst ``Ir.Expr.lit) e
+-  let found ← rows.filterMapM fun op => return (← op.match? e).map (op, ·)
++    return (mkApp (mkConst ``Ir.Expr.lit) e, e, none)
++  let found ← c.rows.filterMapM fun op => return (← op.match? e).map (op, ·)
+   match found.filter (·.2.2) with
+-  | [(op, ops, _)] => return mkAppN (mkConst op.ir) (← ops.mapM (walk fn rows vars))
++  | [(op, ops, _)] =>
++    let subs ← ops.mapM (walk fn c vars)
++    let ir := mkAppN (mkConst op.ir) (op.irArgs ++ subs.map (·.1))
++    let some v := (← getConstInfo op.ref).value? | refuse .internal m!"{op.ref} has no value"
++    let (f, last) := match op.bridge with
++      | some (d, br) => (mkConst d, some (mkAppN (mkConst br) ops))
++      | none => (v, none)
++    let ds := subs.map (·.2.1)
++    return (ir, f.beta ds, ← trans? (← congrN f (subs.map (·.2.2)) ops) last)
+   | [] =>
+     if let (op, _) :: _ := found then
+       refuse .capability m!"in {fn}, the operation{indentD (← showRef e)}\nis not the standard \
+@@ -114,20 +165,25 @@
+     refuse .capability m!"in {fn}, unsupported term{indentD (← showRef e)}"
+   | many => refuse .internal m!"in {fn}, the rows {many.map fun (o, _) => (o.ref, o.ir)} all match{indentD (← showRef e)}"
+ 
+-/-- The statements and the result of a body, with `vars` the variables in scope. -/
+-partial def walkBody (fn : Name) (rows : List Op) (vars : Array (Expr × String)) (e : Expr) :
+-    MetaM (Array Expr × Expr) := do
++/-- The statements and the result of a body, the term its evaluation reduces to, and a proof
++that this term is the body (`none` for `rfl`). -/
++partial def walkBody (fn : Name) (c : Carrier) (vars : Array (Expr × String)) (e : Expr) :
++    MetaM (Array Expr × Expr × Expr × Option Expr) := do
+   match e.consumeMData with
+   | .letE x ty v b _ =>
+-    unless ← isBv32 ty do
+-      refuse .precondition m!"in {fn}, the let {x} has type{indentExpr ty}\nnot BitVec 32"
++    unless ← c.isOf ty do
++      refuse .precondition m!"in {fn}, the let {x} has type{indentExpr ty}\nnot {c.ty}"
+     let s := x.eraseMacroScopes.toString
+     if vars.any (·.2 == s) then refuse .precondition (Frontend.boundTwiceMessage s)
+-    let iv ← walk fn rows vars v
++    let (iv, dv, pv) ← walk fn c vars v
+     withLocalDeclD x ty fun fv => do
+-      let (ss, r) ← walkBody fn rows (vars.push (fv, s)) (b.instantiate1 fv)
+-      return (#[mkApp2 (mkConst ``Ir.Stmt.decl) (mkStrLit s) iv] ++ ss, r)
+-  | e => return (#[], ← walk fn rows vars e)
++      let rest := b.instantiate1 fv
++      let (ss, r, dr, pr) ← walkBody fn c (vars.push (fv, s)) rest
++      let pf ← if pv.isNone && pr.isNone then pure none else some <$> (mkAppM ``let_congr
++        #[← pv.getDM (mkEqRefl v), ← mkLambdaFVars #[fv] (← pr.getDM (mkEqRefl rest))])
++      return (#[mkApp2 (mkConst ``Ir.Stmt.decl) (mkStrLit s) iv] ++ ss, r,
++        .letE x ty dv (dr.abstract #[fv]) false, pf)
++  | e => return (#[], ← walk fn c vars e)
+ 
+ /-! ## The law step -/
+ 
+@@ -176,26 +232,27 @@
+       let (src, law?) ← if stx[4].isNone then pure (body, none) else do
+         let (b', p) ← reassociate f body
+         pure (b', some p)
+-      unless ← isBv32 (← inferType body) do
+-        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32"
++      let some c ← [bv32C, u32C].findM? (·.isOf (← inferType body))
++        | refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32 or UInt32"
+       let mut vars := #[]
+       for x in xs do
+         let xName := (← x.fvarId!.getUserName).eraseMacroScopes.toString
+-        unless ← isBv32 (← inferType x) do
+-          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot BitVec 32"
++        unless ← c.isOf (← inferType x) do
++          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot {c.ty}"
+         if vars.any (·.2 == xName) then refuse .precondition Frontend.duplicateParamMessage
+         vars := vars.push (x, xName)
+-      let (ss, r) ← walkBody f table vars src
++      let (ss, r, _, pf) ← walkBody f c vars src
+       let prog := mkApp3 (mkConst ``Ir.Program.mk)
+         (← mkListLit (mkConst ``String) (vars.map (mkStrLit ·.2)).toList)
+         (← mkListLit (mkConst ``Ir.Stmt) ss.toList) r
+-      -- The statement: the fixed template `∀ xs, M.eval [xs] = some (spec xs)`.
+-      let some_ (v : Expr) := mkApp2 (mkConst ``Option.some [0]) bv32 v
+-      let lhs := mkApp2 (mkConst ``Ir.Program.eval) (mkConst name) (← mkListLit bv32 xs.toList)
++      -- The statement: the template `∀ xs, M.eval [toBv xs] = some (toBv (spec xs))`, one per
++      -- carrier (`toBv` is the identity on `BitVec 32`, `UInt32.toBitVec` on `UInt32`).
++      let some_ (v : Expr) := mkApp2 (mkConst ``Option.some [0]) bv32 (c.toBv v)
++      let lhs := mkApp2 (mkConst ``Ir.Program.eval) (mkConst name) (← mkListLit bv32 (xs.map c.toBv).toList)
+       let type ← mkForallFVars xs (← mkEq lhs (some_ (mkAppN spec xs)))
+-      let cert ← match law? with
++      let cert ← match ← trans? pf law? with
+         | none => mkEqRefl (some_ body)
+-        | some p => mkCongrArg (mkConst ``Option.some [0] |>.app bv32) p
++        | some p => mkCongrArg (.lam `z c.ty (some_ (.bvar 0)) .default) p
+       let value ← mkLambdaFVars xs cert
+       let env ← getEnv
+       -- Checked synchronously: with `Elab.async` (on in `lean` and `lake build`), a kernel error
+--- a/LeanNativeFrontend/B/Models.lean
++++ b/LeanNativeFrontend/B/Models.lean
+@@ -66,7 +66,6 @@
+ resolves `sum4` to. -/
+ def sum4Dup {α : Type u} [Add α] (a _b c d : α) : α := ((a + a) + c) + d
+ 
+-
+ b_frontend sum4B from @sum4 (BitVec 32) BitVec.instAdd
+ /--
+ info: b_frontend: LeanNativeFrontend.B.Models.sum4: reassociated with the witness @BitVec.instAssociativeHAdd
+@@ -137,7 +136,7 @@
+ def b16 (x : BitVec 16) : BitVec 16 := x + x
+ 
+ /--
+-error: b_frontend [precondition]: the value of LeanNativeFrontend.B.Models.b16 is not written with its parameters, or its result is not BitVec 32
++error: b_frontend [precondition]: the value of LeanNativeFrontend.B.Models.b16 is not written with its parameters, or its result is not BitVec 32 or UInt32
+ -/
+ #guard_msgs in b_frontend b16B from b16
+ 
+@@ -193,25 +192,29 @@
+ #guard_msgs in
+ run_meta do
+   let x ← Meta.mkFreshExprMVar bv32
+-  discard <| walk `n6 (table ++ [⟨``Ref.add, ``Ir.Expr.or⟩]) #[] (← Meta.mkAppM ``HAdd.hAdd #[x, x])
++  discard <| walk `n6 { bv32C with rows := table ++ [⟨``Ref.add, ``Ir.Expr.or, #[], none⟩] } #[] (← Meta.mkAppM ``HAdd.hAdd #[x, x])
+ 
+ /-! ## N7: unsupported, opaque and unknown terms -/
+ 
++-- `Negative.cond` (`if x < 5`) is in the fragment since K6; a conditional outside it is `≤`.
++def condLe (x : BitVec 32) : BitVec 32 := if x ≤ 5 then x else 0
++
+ /--
+-error: b_frontend [capability]: in Evidentc.Frontend.Negative.cond, unsupported term
++error: b_frontend [capability]: in LeanNativeFrontend.B.Models.condLe, the operation
+   @ite (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))
+-    (@LT.lt (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))
+-      (@instLTBitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) x
++    (@LE.le (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))
++      (@instLEBitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) x
+       (@OfNat.ofNat (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) (nat_lit 5)
+         (@BitVec.instOfNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) (nat_lit 5))))
+-    (@instDecidableLtBitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) x
++    (@instDecidableLeBitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) x
+       (@OfNat.ofNat (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) (nat_lit 5)
+         (@BitVec.instOfNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) (nat_lit 5))))
+     x
+     (@OfNat.ofNat (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) (nat_lit 0)
+       (@BitVec.instOfNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))) (nat_lit 0)))
++is not the standard operation LeanNativeFrontend.B.Ref.ltSelect (its type or instance arguments differ)
+ -/
+-#guard_msgs in b_frontend condB from Negative.cond
++#guard_msgs in b_frontend condLeB from condLe
+ /--
+ error: b_frontend [capability]: in Evidentc.Frontend.Negative.callsRotl, unsupported term
+   rotl x (@OfNat.ofNat Nat (nat_lit 7) (instOfNatNat (nat_lit 7)))
+@@ -232,7 +235,7 @@
+ -/
+ #guard_msgs in b_frontend innerLetB from innerLet
+ /--
+-error: b_frontend [precondition]: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result is not BitVec 32
++error: b_frontend [precondition]: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result is not BitVec 32 or UInt32
+ -/
+ #guard_msgs in b_frontend pointFreeB from pointFree
+ 
+@@ -352,10 +355,69 @@
+ -/
+ #guard_msgs in b_frontend addLocalP6 from addLocal
+ 
++/-! ## K6: a conditional on `BitVec 32` (the IR's `select`), and `UInt32` with `+` -/
++
++def ltSel (a b t f : BitVec 32) : BitVec 32 := if a < b then t else f
++/-- A conditional under an operation and a `let`, so that the bridge is carried up by congruence. -/
++def clampInc (a b : BitVec 32) : BitVec 32 :=
++  let s := a + b
++  (if s < a then 0xFFFFFFFE else s) + 1
++
++b_frontend ltSelB from ltSel
++b_frontend condB from Negative.cond
++b_frontend clampIncB from clampInc
++
++/-- info: LeanNativeFrontend.B.Models.ltSelB.eval_eq (a b t f : BitVec 32) : ltSelB.eval [a, b, t, f] = some (ltSel a b t f) -/
++#guard_msgs in #check ltSelB.eval_eq
++/-- info: LeanNativeFrontend.B.Models.clampIncB.eval_eq (a b : BitVec 32) : clampIncB.eval [a, b] = some (clampInc a b) -/
++#guard_msgs in #check clampIncB.eval_eq
++/--
++info: LeanNativeFrontend.B.Models.condB.eval_eq (x : BitVec 32) : condB.eval [x] = some (Negative.cond x)
++-/
++#guard_msgs in #check condB.eval_eq
++
++theorem ltSelB_program : ltSelB =
++    { params := ["a", "b", "t", "f"], body := [],
++      result := .select .lt (.var "a") (.var "b") (.var "t") (.var "f") } := rfl
++theorem condB_program : condB =
++    { params := ["x"], body := [], result := .select .lt (.var "x") (.lit 5) (.var "x") (.lit 0) } := rfl
++theorem clampIncB_program : clampIncB =
++    { params := ["a", "b"], body := [.decl "s" (.add (.var "a") (.var "b"))],
++      result := .add (.select .lt (.var "s") (.var "a") (.lit 0xFFFFFFFE) (.var "s")) (.lit 1) } := rfl
++theorem clampIncB_values : clampIncB.eval [0xFFFFFFF0, 0x20] = some 0xFFFFFFFF ∧
++    clampIncB.eval [1, 2] = some 4 := by decide
++
++def addU32 (a b : UInt32) : UInt32 := a + b
++def subU32 (a b : UInt32) : UInt32 := a - b
++
++b_frontend addU32B from addU32
++/--
++info: LeanNativeFrontend.B.Models.addU32B.eval_eq (a b : UInt32) :
++  addU32B.eval [a.toBitVec, b.toBitVec] = some (addU32 a b).toBitVec
++-/
++#guard_msgs in #check addU32B.eval_eq
++theorem addU32B_program : addU32B = { params := ["a", "b"], body := [], result := .add (.var "a") (.var "b") } :=
++  rfl
++
++/--
++info: b_frontend: LeanNativeFrontend.B.Models.sum4: reassociated with the witness instAssociativeUInt32HAdd
++-/
++#guard_msgs in b_frontend sum4U from @sum4 UInt32 instAddUInt32 reassociating
++/--
++info: LeanNativeFrontend.B.Models.sum4U.eval_eq (a b c d : UInt32) :
++  sum4U.eval [a.toBitVec, b.toBitVec, c.toBitVec, d.toBitVec] = some (sum4 a b c d).toBitVec
++-/
++#guard_msgs in #check sum4U.eval_eq
++/--
++error: b_frontend [capability]: in LeanNativeFrontend.B.Models.subU32, unsupported term
++  @HSub.hSub UInt32 UInt32 UInt32 (@instHSub UInt32 instSubUInt32) a b
++-/
++#guard_msgs in b_frontend subU32B from subU32
++
+ /-! ## No refused control left a declaration (K8) -/
+ 
+-run_meta absentAll <| [`shadowB, `typedB, `natLetB, `b16B, `addOddB, `sub4Re, `fsum4Re, `condB,
++run_meta absentAll <| [`shadowB, `typedB, `natLetB, `b16B, `addOddB, `sub4Re, `fsum4Re, `condLeB,
+   `callsRotlB, `innerLetB, `pointFreeB, `secretB, `callsSecretB, `shl3B, `addVarP3, `sum4Hole,
+-  `addVarP4, `addVarP5, `addVarP5', `addLocalP6].map (`LeanNativeFrontend.B.Models ++ ·)
++  `addVarP4, `addVarP5, `addVarP5', `addLocalP6, `subU32B].map (`LeanNativeFrontend.B.Models ++ ·)
+ 
+ end LeanNativeFrontend.B.Models
+--- a/LeanNativeFrontend/B/Axioms.lean
++++ b/LeanNativeFrontend/B/Axioms.lean
+@@ -64,12 +64,37 @@
+ info: LeanNativeFrontend.B.Models.p2_same: []
+ ---
+ info: LeanNativeFrontend.B.Models.p1_program: []
++---
++info: LeanNativeFrontend.B.Models.ltSelB.eval_eq: [propext, Classical.choice, Quot.sound]
++---
++info: LeanNativeFrontend.B.Models.condB.eval_eq: [propext, Classical.choice, Quot.sound]
++---
++info: LeanNativeFrontend.B.Models.clampIncB.eval_eq: [propext, Classical.choice, Quot.sound]
++---
++info: LeanNativeFrontend.B.Models.addU32B.eval_eq: [propext, Classical.choice, Quot.sound]
++---
++info: LeanNativeFrontend.B.Models.sum4U.eval_eq: [propext, Classical.choice, Quot.sound]
++---
++info: LeanNativeFrontend.B.Models.ltSelB_program: []
++---
++info: LeanNativeFrontend.B.Models.condB_program: []
++---
++info: LeanNativeFrontend.B.Models.clampIncB_program: []
++---
++info: LeanNativeFrontend.B.Models.clampIncB_values: [propext, Classical.choice, Quot.sound]
++---
++info: LeanNativeFrontend.B.Models.addU32B_program: []
++---
++info: LeanNativeFrontend.B.selectLt_eq: [propext, Classical.choice, Quot.sound]
+ -/
+ #guard_msgs in
+ #b_standard_axioms sub2B.eval_eq maskedB.eval_eq shiftByB.eval_eq sum4B.eval_eq sum4Re.eval_eq
+   addVarP1.eval_eq addVarP2.eval_eq
+   m1_sub2 m1_masked m1_shiftBy maskedB_checked masked_rust masked_wgsl sum4Re_program
+   sum4Re_checked sum4_rust sum4_wgsl shiftByB_unchecked shiftByB_refused p2_same p1_program
++  ltSelB.eval_eq condB.eval_eq clampIncB.eval_eq addU32B.eval_eq sum4U.eval_eq
++  ltSelB_program condB_program clampIncB_program clampIncB_values addU32B_program
++  LeanNativeFrontend.B.selectLt_eq
+ 
+ /-! ## N5: a law from an axiom -/
+ 
+@@ -91,7 +116,7 @@
+ /--
+ info: b_frontend: LeanNativeFrontend.B.Models.fsum4: reassociated with the witness fakeFloatAssoc
+ ---
+-error: b_frontend [precondition]: the value of LeanNativeFrontend.B.Models.fsum4 is not written with its parameters, or its result is not BitVec 32
++error: b_frontend [precondition]: the value of LeanNativeFrontend.B.Models.fsum4 is not written with its parameters, or its result is not BitVec 32 or UInt32
+ -/
+ #guard_msgs in b_frontend fsum4Fake from fsum4 reassociating
+ run_meta absentAll [`LeanNativeFrontend.B.Models.fsum4Fake]

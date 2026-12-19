@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -198,7 +198,7 @@
+     | refuse .precondition m!"in {fn}, reassociating: the result is not (x ∘ y) ∘ z{indentExpr e}"
+   unless op' == op do
+     refuse .precondition m!"in {fn}, reassociating: two different operations{indentExpr e}"
+-  let some w ← synthInstance? (← mkAppM ``Std.Associative #[op])
++  let some w ← synthInstance? (← mkAppM ``Std.Associative #[(← mkAppM ``HMul.hMul #[x, y]).appFn!.appFn!])
+     | refuse .evidence m!"in {fn}, no Std.Associative witness for the operation{indentD (← showRef op)}"
+   logInfo m!"b_frontend: {fn}: reassociated with the witness {← showRef w}"
+   let assoc ← mkAppOptM ``Std.Associative.assoc #[none, op, w, x, y, z]
