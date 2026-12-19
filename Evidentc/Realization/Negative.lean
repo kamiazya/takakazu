@@ -3,7 +3,8 @@ import Evidentc.Realization.Examples
 /-!
 # Negative controls
 
-Six ways to pair a model, a need and a realization that must not be accepted, on the fixtures
+Ways to pair a model, a need, a realization and a lowering that must not be accepted, on the
+fixtures
 of `Evidentc.Realization.Examples`. Each is pinned by `#guard_msgs`. A pinned message shows
 what the elaborator answers and is not a kernel-checked fact, so where the refusal is a fact
 about the definitions, it is also a theorem (`¬ Fit …`, or the value of the check).
@@ -35,6 +36,23 @@ about the definitions, it is also a theorem (`¬ Fit …`, or the value of the c
    plan that chose it (`planImpostor`, for the small range) does not take the lowering of
    `split`.
 
+7. **A reading chosen by the implementer.** The readings are the use's: the interface is part
+   of the need, and the convention is supplied by whoever asks for code. (a) A lowering has no
+   reading of its own, so it cannot leave the computation out of the generated function and
+   do it when the result is read: for the plain convention, the identity function is not a
+   lowering of `split` (`identity_not_lowering_of_split`), and the attempt does not elaborate.
+   (b) `answerInReading` is the identity implementation, which "realizes" `scale` exactly for
+   an interface whose `readOut` computes `scale`. It is a realization for that interface
+   only, and is rejected as the choice of a plan for a need with the plain interface. A need
+   that stated such an interface would say so itself.
+8. **Code from a plan that does not pass the check.** `Plan.toRust?` runs `Plan.check` first:
+   with the claim of the chosen realization absent, it returns the refusal and no function
+   (`planSmall_unchecked_no_code`).
+
+A need that supplies no input is served by every realization with an admissible guarantee and
+site, and the theorems say nothing about its function: that is what such a need asks, and no
+control here rejects it.
+
 `Plan.check` reads the claim under the id that the chosen realization states. `impostor`
 states the id of `split`, so the claim of `split` passes the check for a plan that chose
 `impostor` (`planImpostor_check`): the check does not establish that a claim id belongs to a
@@ -61,14 +79,10 @@ theorem half_realizes :
   simp only [Guarantee.Holds, half, halfImpl, BitVec.toNat_udiv, BitVec.reduceToNat]
 
 /-- The theorem is accepted where the model is `half`. -/
-def halfRealization : Realization Site half where
+def halfRealization : Realization Site half wordInterface where
   name := "half"
   site := .rust
   claim := "half.realizes"
-  ρ := BitVec 32
-  σ := BitVec 32
-  readIn := BitVec.toNat
-  readOut := BitVec.toNat
   domain := fun a => a < 2 ^ 32
   guarantee := .exact
   impl := halfImpl
@@ -80,17 +94,13 @@ error: Type mismatch
 has type
   Realizes half BitVec.toNat BitVec.toNat (fun a => a < 2 ^ 32) Guarantee.exact halfImpl
 but is expected to have type
-  Realizes scale BitVec.toNat BitVec.toNat (fun a => a < 2 ^ 32) Guarantee.exact halfImpl
+  Realizes scale wordInterface.readIn wordInterface.readOut (fun a => a < 2 ^ 32) Guarantee.exact halfImpl
 -/
 #guard_msgs in
-example : Realization Site scale where
+example : Realization Site scale wordInterface where
   name := "half"
   site := .rust
   claim := "half.realizes"
-  ρ := BitVec 32
-  σ := BitVec 32
-  readIn := BitVec.toNat
-  readOut := BitVec.toNat
   domain := fun a => a < 2 ^ 32
   guarantee := .exact
   impl := halfImpl
@@ -121,6 +131,7 @@ example : Plan scale needFull where
 
 /-- Inputs below `65536`, exactly, in WGSL. -/
 def needExactWgsl : Need Site Nat where
+  interface := wordInterface
   space := fun a => a < 65536
   guarantee := .exact
   sites := fun s => s == .wgsl
@@ -218,8 +229,9 @@ info: Except.error [Evidentc.Realization.Refusal.siteUnavailable (Evidentc.Backe
 
 /-- Rust code is not generated from a plan sited in WGSL. -/
 theorem planApprox_rust_refused :
-    Plan.toRust? planApprox fixedLowering "scale" = .error [.siteMismatch .wgsl .rust] :=
-  Plan.toRust?_wgsl planApprox fixedLowering "scale" rfl
+    Plan.toRust? claims [.wgsl] planApprox fixedLowering "scale" =
+      .error [.siteMismatch .wgsl .rust] :=
+  Plan.toRust?_wgsl planApprox fixedLowering "scale" rfl rfl
 
 theorem siteMismatch_kind (a b : Site) : (Refusal.siteMismatch a b).kind = .capability := rfl
 
@@ -227,31 +239,31 @@ theorem siteMismatch_kind (a b : Site) : (Refusal.siteMismatch a b).kind = .capa
 info: Except.error [Evidentc.Realization.Refusal.siteMismatch (Evidentc.Backend.Target.wgsl) (Evidentc.Backend.Target.rust)]
 -/
 #guard_msgs in
-#eval (Plan.toRust? planApprox fixedLowering "scale").map (·.print)
+#eval (Plan.toRust? claims [.wgsl] planApprox fixedLowering "scale").map (·.print)
 
 /-! ## 5. Another realization than the one named -/
 
 -- The lowering of the chosen realization is accepted, for each plan that chose `split`.
-example := Plan.toRust? planFull splitLowering "scale"
-example := Plan.toRust? planSmallSplit splitLowering "scale"
+example := Plan.toRust? claims [.rust] planFull splitLowering "scale"
+example := Plan.toRust? claims [.rust] planSmallSplit splitLowering "scale"
 
 /--
 error: Application type mismatch: The argument
   directLowering
 has type
-  Lowering direct
+  Lowering wordConvention direct
 but is expected to have type
-  Lowering planFull.chosen
+  Lowering wordConvention planFull.chosen
 in the application
-  Plan.toRust? planFull directLowering
+  Plan.toRust? claims [Backend.Target.rust] planFull directLowering
 -/
 #guard_msgs in
-example := Plan.toRust? planFull directLowering "scale"
+example := Plan.toRust? (conv := wordConvention) claims [.rust] planFull directLowering "scale"
 
 /-! ## 6. The same name with another meaning -/
 
 /-- `direct`, under the name and the claim id of `split`. -/
-def impostor : Realization Site scale :=
+def impostor : Realization Site scale wordInterface :=
   { direct with name := "split", claim := "scale.split.realizes" }
 
 theorem impostor_named_split : impostor.name = split.name ∧ impostor.claim = split.claim :=
@@ -285,18 +297,105 @@ def planImpostor : Plan scale needSmall where
 error: Application type mismatch: The argument
   splitLowering
 has type
-  Lowering split
+  Lowering wordConvention split
 but is expected to have type
-  Lowering planImpostor.chosen
+  Lowering wordConvention planImpostor.chosen
 in the application
-  Plan.toRust? planImpostor splitLowering
+  Plan.toRust? claims [Backend.Target.rust] planImpostor splitLowering
 -/
 #guard_msgs in
-example := Plan.toRust? planImpostor splitLowering "scale"
+example :=
+  Plan.toRust? (conv := wordConvention) claims [.rust] planImpostor splitLowering "scale"
 
 /-- A limit of the check, stated and not hidden: the claim of `split` passes for a plan that
 chose `impostor`, because `impostor` states that claim id. -/
 theorem planImpostor_check :
     Plan.check [proven "scale.split.realizes"] [.rust] planImpostor = .ok () := rfl
+
+/-! ## 7. A reading chosen by the implementer -/
+
+def idImpl (x : BitVec 32) : BitVec 32 := x
+
+model_frontend idModel from idImpl
+
+/-- (a) For the plain convention, no lowering of `split` has the identity as its frontend
+model: at `10` the identity returns `10`, and `split` returns `7`. -/
+theorem identity_not_lowering_of_split :
+    ¬ ∃ l : Lowering wordConvention split, l.model = idModel := fun ⟨l, h⟩ => by
+  have := l.agrees (10 : BitVec 32)
+  rw [h] at this
+  have h10 : idModel.denote [(10 : BitVec 32)] = splitImpl 10 := this
+  have hne : idModel.denote [(10 : BitVec 32)] ≠ splitImpl 10 := by decide
+  exact hne h10
+
+/--
+error: Type mismatch
+  idModel.denote_eq
+has type
+  ∀ (x : BitVec 32), idModel.denote [x] = idImpl x
+but is expected to have type
+  ∀ (x : wordInterface.ρ), wordConvention.read (idModel.denote (wordConvention.args x)) = split.impl x
+-/
+#guard_msgs in
+example : Lowering wordConvention split where
+  model := idModel
+  arity := fun _ => rfl
+  agrees := idModel.denote_eq
+
+/-- An interface whose reading of the result computes the model. -/
+def answerInterface : Interface Nat where
+  ρ := BitVec 32
+  σ := BitVec 32
+  readIn := BitVec.toNat
+  readOut := fun w => scale w.toNat
+
+/-- (b) The identity implementation, exact for `answerInterface`: the reading does the work.
+It is accepted as a realization for that interface. -/
+def answerInReading : Realization Site scale answerInterface where
+  name := "identity"
+  site := .rust
+  claim := "scale.identity.realizes"
+  domain := fun a => a < 2 ^ 32
+  guarantee := .exact
+  impl := fun x => x
+  realizes := ⟨representable, fun _ _ => rfl⟩
+
+/--
+error: Type mismatch
+  answerInReading
+has type
+  Realization Site scale answerInterface
+but is expected to have type
+  Realization Site scale needFull.interface
+-/
+#guard_msgs in
+example : Realization Site scale needFull.interface := answerInReading
+
+/--
+error: Type mismatch
+  answerInReading
+has type
+  Realization Site scale answerInterface
+but is expected to have type
+  Realization Site scale needFull.interface
+-/
+#guard_msgs in
+example : Plan scale needFull where
+  chosen := answerInReading
+  fit := { covers := fun _ h => h, guarantee := rfl, site := rfl }
+
+/-! ## 8. Code from a plan that does not pass the check -/
+
+/-- The claim of `direct` is absent: no function, and the refusal of the check. -/
+theorem planSmall_unchecked_no_code :
+    Plan.toRust? [] [.rust] planSmall directLowering "scale" =
+      .error [.unmetAssurance { claim := "scale.direct.realizes", required := .proven }] := rfl
+
+/--
+info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
+   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+-/
+#guard_msgs in
+#eval (Plan.toRust? [] [.rust] planSmall directLowering "scale").map (·.print)
 
 end Evidentc.Realization.Negative

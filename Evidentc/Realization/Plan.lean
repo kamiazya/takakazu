@@ -17,25 +17,45 @@ holds the proof that it fits. This module is the compiler's side of a plan:
   chosen realization's own: a claim of another realization does not stand for it. The
   requirements are `Plan.requirements`, and the verdict on them is that of
   `Evident.Verification.Assurance.check`, which is called and not redefined;
-* `Lowering r`, a path from the realization `r` to the code generators through the `u32`
-  frontend (`Frontend.Model`). It is a separate structure and not a field of a realization:
-  a realization need not have one. Its type is indexed by the realization, and it holds the
-  proof (`agrees`) that the frontend model computes the realization's implementation, so a
-  lowering of one realization is not accepted for another;
+* `Convention I`, the calling convention of generated code for the interface `I` of a use:
+  the arguments for a representation of an input, and the result's representation from the
+  word a generated function returns. Like the interface, it is the use's: whoever asks for
+  code supplies it, and a lowering does not choose it;
+* `wordInterface` and `wordConvention`, the plain case: one word in and one word out, each
+  read as its number, passed and returned as it is;
+* `Lowering conv r`, a path from the realization `r` to the code generators through the `u32`
+  frontend (`Frontend.Model`), for the convention `conv`. It is a separate structure and not
+  a field of a realization: a realization need not have one. It holds the frontend model and
+  the proof (`agrees`) that this model, called by the convention, computes the realization's
+  implementation. Its type is indexed by the convention and by the realization, so a lowering
+  of one realization is not accepted for another, and a lowering has no reading of its own in
+  which to compute;
 * `Plan.toRust?` and `Plan.toWgsl?`: the function generated for the chosen realization. Each
-  refuses a plan whose site is the other target, and passes on a refusal of the checked
-  translation or of the checked lowering;
+  runs `Plan.check` first and returns its refusals, so no code is generated from a plan that
+  does not pass. Each then refuses a plan whose site is the other target, and passes on a
+  refusal of the checked translation or of the checked lowering;
 * `Plan.toRust?_meets` and `Plan.toWgsl?_meets`: on the arguments of every representation of
   an input the use supplies, the generated function returns a word, and the value read from
-  it relates to the model's value as the need requires.
+  it relates to the model's value as the need requires. `Plan.toRust?_checked` and
+  `Plan.toWgsl?_checked`: a plan from which code was generated passed the check.
+
+**What the theorems claim.** They are relative to the interface of the need and to the
+convention the caller supplied: the arguments are `conv.args x`, and the value is
+`need.interface.readOut (conv.read w)`. For the plain interface and convention that is the
+returned word as a number, for the argument word as a number. An interface whose `readOut`
+computes the model, or a convention whose `read` computes, would make the same theorem say
+little about the generated function. Such a reading is the use's own statement, written in
+the need or passed by the caller of the generator: a realization or a lowering cannot
+introduce it.
 
 `Plan.check`, `Plan.toRust?` and `Plan.toWgsl?` are declared in this module's namespace
 (`Evidentc.Realization.Plan.check`), not in that of the structure, so they are written with
 the plan as an explicit argument.
 
-Whether the fit holds is not checked here: a plan cannot be written without its proof. What
-the generated function does on arguments that are not those of an input the use supplies is
-not stated.
+Whether the fit holds is not checked here: a plan cannot be written without its proof. A
+plan for a need that supplies no input fits vacuously, and the theorems then say nothing
+about its function. What the generated function does on arguments that are not those of an
+input the use supplies is not stated.
 -/
 
 namespace Evidentc.Realization
@@ -103,103 +123,172 @@ theorem Plan.check_ok_iff {claims : List Assurance.Claim} {available : List Site
       | cons _ _ => simp [hs]
   · simp [hs]
 
-/-- A path from a realization to the code generators through the `u32` frontend. -/
-structure Lowering {α : Type} {m : α → Nat} (r : Realization Site m) where
+/-- The calling convention of generated code for the interface `I` of a use. -/
+structure Convention {α : Type} (I : Interface α) where
+  /-- The arguments of the generated function for a representation of an input. -/
+  args : I.ρ → List (BitVec 32)
+  /-- The result's representation, from the word the generated function returns. -/
+  read : BitVec 32 → I.σ
+
+/-- The plain interface: a word in and a word out, each read as its number. -/
+def wordInterface : Interface Nat where
+  ρ := BitVec 32
+  σ := BitVec 32
+  readIn := BitVec.toNat
+  readOut := BitVec.toNat
+
+/-- The plain convention: the word is the one argument, and the returned word the result. -/
+def wordConvention : Convention wordInterface where
+  args := fun x => [x]
+  read := fun w => w
+
+/-- A path from the realization `r` to the code generators through the `u32` frontend, for
+the convention `conv`. -/
+structure Lowering {α : Type} {m : α → Nat} {I : Interface α} (conv : Convention I)
+    (r : Realization Site m I) where
   /-- The frontend model, as `model_frontend` reads it from the implementation. -/
   model : Frontend.Model
-  /-- The arguments of the generated function for a representation of an input. -/
-  args : r.ρ → List (BitVec 32)
-  /-- The result's representation, from the word the generated function returns. -/
-  read : BitVec 32 → r.σ
-  arity : ∀ x, (args x).length = model.params.length
-  /-- The frontend model computes the realization's implementation. -/
-  agrees : ∀ x, read (model.denote (args x)) = r.impl x
+  arity : ∀ x, (conv.args x).length = model.params.length
+  /-- The frontend model, called by the convention, computes the realization's
+  implementation. -/
+  agrees : ∀ x, conv.read (model.denote (conv.args x)) = r.impl x
 
-/-- The Rust function of the plan's chosen realization. -/
-def Plan.toRust? (p : Plan m need) (l : Lowering p.chosen) (name : String) :
+/-- The Rust function of the plan's chosen realization, for a plan that passes the check. -/
+def Plan.toRust? (claims : List Assurance.Claim) (available : List Site) (p : Plan m need)
+    {conv : Convention need.interface} (l : Lowering conv p.chosen) (name : String) :
     Except (List Refusal) Rust.U32FnDef :=
-  match p.chosen.site with
-  | .rust =>
-    match l.model.toChecked with
-    | .ok program =>
-      match program.toRust? name with
-      | .ok f => .ok f
+  match Plan.check claims available p with
+  | .error refusals => .error refusals
+  | .ok () =>
+    match p.chosen.site with
+    | .rust =>
+      match l.model.toChecked with
+      | .ok program =>
+        match program.toRust? name with
+        | .ok f => .ok f
+        | .error msg => .error [.notLowerable msg]
       | .error msg => .error [.notLowerable msg]
-    | .error msg => .error [.notLowerable msg]
-  | .wgsl => .error [.siteMismatch .wgsl .rust]
+    | .wgsl => .error [.siteMismatch .wgsl .rust]
 
-/-- The WGSL function of the plan's chosen realization. -/
-def Plan.toWgsl? (p : Plan m need) (l : Lowering p.chosen) (name : String) :
+/-- The WGSL function of the plan's chosen realization, for a plan that passes the check. -/
+def Plan.toWgsl? (claims : List Assurance.Claim) (available : List Site) (p : Plan m need)
+    {conv : Convention need.interface} (l : Lowering conv p.chosen) (name : String) :
     Except (List Refusal) Wgsl.U32FnDef :=
-  match p.chosen.site with
-  | .wgsl =>
-    match l.model.toChecked with
-    | .ok program =>
-      match program.toWgsl? name with
-      | .ok f => .ok f
+  match Plan.check claims available p with
+  | .error refusals => .error refusals
+  | .ok () =>
+    match p.chosen.site with
+    | .wgsl =>
+      match l.model.toChecked with
+      | .ok program =>
+        match program.toWgsl? name with
+        | .ok f => .ok f
+        | .error msg => .error [.notLowerable msg]
       | .error msg => .error [.notLowerable msg]
-    | .error msg => .error [.notLowerable msg]
-  | .rust => .error [.siteMismatch .rust .wgsl]
+    | .rust => .error [.siteMismatch .rust .wgsl]
+
+variable {conv : Convention need.interface}
 
 /-- The value read from the frontend model's result relates to the model's value as the need
 requires. -/
-theorem Lowering.meets (p : Plan m need) (l : Lowering p.chosen) (x : p.chosen.ρ)
-    (hx : need.space (p.chosen.readIn x)) :
-    need.guarantee.Holds (m (p.chosen.readIn x))
-      (p.chosen.readOut (l.read (l.model.denote (l.args x)))) := by
+theorem Lowering.meets (p : Plan m need) (l : Lowering conv p.chosen) (x : need.interface.ρ)
+    (hx : need.space (need.interface.readIn x)) :
+    need.guarantee.Holds (m (need.interface.readIn x))
+      (need.interface.readOut (conv.read (l.model.denote (conv.args x)))) := by
   rw [l.agrees x]
   exact p.meets x hx
 
-/-- **The generated Rust function meets the need.** On the arguments of every representation
-of an input the use supplies, it returns a word, and the value read from that word relates to
-the model's value as the need requires. -/
-theorem Plan.toRust?_meets (p : Plan m need) (l : Lowering p.chosen) (name : String)
-    {f : Rust.U32FnDef} (h : Plan.toRust? p l name = .ok f) (x : p.chosen.ρ)
-    (hx : need.space (p.chosen.readIn x)) :
-    ∃ w, f.eval (l.args x) = some w ∧
-      need.guarantee.Holds (m (p.chosen.readIn x)) (p.chosen.readOut (l.read w)) := by
+/-- No code without the check: a plan from which a Rust function was generated passed it. -/
+theorem Plan.toRust?_checked {claims : List Assurance.Claim} {available : List Site}
+    {p : Plan m need} {l : Lowering conv p.chosen} {name : String} {f : Rust.U32FnDef}
+    (h : Plan.toRust? claims available p l name = .ok f) :
+    Plan.check claims available p = .ok () := by
   unfold Plan.toRust? at h
   split at h
-  · split at h
-    · next program hc =>
-      split at h
-      · next g hg =>
-        cases h
-        exact ⟨_, Frontend.Model.toRust_eval name hc hg (l.args x) (l.arity x), l.meets p x hx⟩
-      · cases h
-    · cases h
   · cases h
+  · assumption
 
-/-- **The generated WGSL function meets the need.** As `Plan.toRust?_meets`. -/
-theorem Plan.toWgsl?_meets (p : Plan m need) (l : Lowering p.chosen) (name : String)
-    {f : Wgsl.U32FnDef} (h : Plan.toWgsl? p l name = .ok f) (x : p.chosen.ρ)
-    (hx : need.space (p.chosen.readIn x)) :
-    ∃ w, f.eval (l.args x) = some w ∧
-      need.guarantee.Holds (m (p.chosen.readIn x)) (p.chosen.readOut (l.read w)) := by
+/-- No code without the check: a plan from which a WGSL function was generated passed it. -/
+theorem Plan.toWgsl?_checked {claims : List Assurance.Claim} {available : List Site}
+    {p : Plan m need} {l : Lowering conv p.chosen} {name : String} {f : Wgsl.U32FnDef}
+    (h : Plan.toWgsl? claims available p l name = .ok f) :
+    Plan.check claims available p = .ok () := by
   unfold Plan.toWgsl? at h
   split at h
+  · cases h
+  · assumption
+
+/-- **The generated Rust function meets the need.** On the arguments, by the caller's
+convention, of every representation of an input the use supplies, it returns a word, and the
+value read from that word, by the convention and then by the need's interface, relates to
+the model's value as the need requires. -/
+theorem Plan.toRust?_meets {claims : List Assurance.Claim} {available : List Site}
+    (p : Plan m need) (l : Lowering conv p.chosen) (name : String) {f : Rust.U32FnDef}
+    (h : Plan.toRust? claims available p l name = .ok f) (x : need.interface.ρ)
+    (hx : need.space (need.interface.readIn x)) :
+    ∃ w, f.eval (conv.args x) = some w ∧
+      need.guarantee.Holds (m (need.interface.readIn x))
+        (need.interface.readOut (conv.read w)) := by
+  unfold Plan.toRust? at h
+  split at h
+  · cases h
   · split at h
-    · next program hc =>
-      split at h
-      · next g hg =>
-        cases h
-        exact ⟨_, Frontend.Model.toWgsl_eval name hc hg (l.args x) (l.arity x), l.meets p x hx⟩
+    · split at h
+      · next program hc =>
+        split at h
+        · next g hg =>
+          cases h
+          exact ⟨_, Frontend.Model.toRust_eval name hc hg (conv.args x) (l.arity x),
+            l.meets p x hx⟩
+        · cases h
       · cases h
     · cases h
-  · cases h
 
-/-- Code for a target that is not the plan's site is refused, whatever the lowering. -/
-theorem Plan.toRust?_wgsl (p : Plan m need) (l : Lowering p.chosen) (name : String)
-    (h : p.chosen.site = .wgsl) : Plan.toRust? p l name = .error [.siteMismatch .wgsl .rust] := by
+/-- **The generated WGSL function meets the need.** As `Plan.toRust?_meets`. -/
+theorem Plan.toWgsl?_meets {claims : List Assurance.Claim} {available : List Site}
+    (p : Plan m need) (l : Lowering conv p.chosen) (name : String) {f : Wgsl.U32FnDef}
+    (h : Plan.toWgsl? claims available p l name = .ok f) (x : need.interface.ρ)
+    (hx : need.space (need.interface.readIn x)) :
+    ∃ w, f.eval (conv.args x) = some w ∧
+      need.guarantee.Holds (m (need.interface.readIn x))
+        (need.interface.readOut (conv.read w)) := by
+  unfold Plan.toWgsl? at h
+  split at h
+  · cases h
+  · split at h
+    · split at h
+      · next program hc =>
+        split at h
+        · next g hg =>
+          cases h
+          exact ⟨_, Frontend.Model.toWgsl_eval name hc hg (conv.args x) (l.arity x),
+            l.meets p x hx⟩
+        · cases h
+      · cases h
+    · cases h
+
+/-- Code for a target that is not the plan's site is refused, whatever the lowering, for a
+plan that passes the check. -/
+theorem Plan.toRust?_wgsl {claims : List Assurance.Claim} {available : List Site}
+    (p : Plan m need) (l : Lowering conv p.chosen) (name : String)
+    (hc : Plan.check claims available p = .ok ()) (h : p.chosen.site = .wgsl) :
+    Plan.toRust? claims available p l name = .error [.siteMismatch .wgsl .rust] := by
   unfold Plan.toRust?
+  rw [hc]
+  dsimp only
   split
   · next hs => rw [h] at hs; cases hs
   · rfl
 
-/-- Code for a target that is not the plan's site is refused, whatever the lowering. -/
-theorem Plan.toWgsl?_rust (p : Plan m need) (l : Lowering p.chosen) (name : String)
-    (h : p.chosen.site = .rust) : Plan.toWgsl? p l name = .error [.siteMismatch .rust .wgsl] := by
+/-- Code for a target that is not the plan's site is refused, whatever the lowering, for a
+plan that passes the check. -/
+theorem Plan.toWgsl?_rust {claims : List Assurance.Claim} {available : List Site}
+    (p : Plan m need) (l : Lowering conv p.chosen) (name : String)
+    (hc : Plan.check claims available p = .ok ()) (h : p.chosen.site = .rust) :
+    Plan.toWgsl? claims available p l name = .error [.siteMismatch .rust .wgsl] := by
   unfold Plan.toWgsl?
+  rw [hc]
+  dsimp only
   split
   · next hs => rw [h] at hs; cases hs
   · rfl
