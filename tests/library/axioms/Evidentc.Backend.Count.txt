@@ -1,0 +1,5 @@
+'Evidentc.Backend.Program.staticCost_branches_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Program.staticCost_divisions_add_branches_le' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.Program.staticCost_divisions_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.legalize_ok_divisions_eq_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.legalize_ok_supported' depends on axioms: [propext, Classical.choice, Quot.sound]
