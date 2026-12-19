@@ -4,6 +4,7 @@ import Evident.Assurance
 import Evident.Verification.Contract
 import Evident.Verification.Assurance
 import Evident.Numerics.Binary32
+import Evident.Computation.Quality
 
 /-!
 # Evident
@@ -17,9 +18,11 @@ Modules are organized in two levels:
   of short names: `Evident.Contract` and `Evident.Assurance`.
 * **Implementation modules** (`Evident.<Area>.<...>`), which hold the canonical definitions
   and their proofs, named after the module: `Evident.Verification.Contract` (the contract
-  language), `Evident.Verification.Assurance` (claims, statuses and requirement checks) and
+  language), `Evident.Verification.Assurance` (claims, statuses and requirement checks),
   `Evident.Numerics.Binary32` (an interface to binary32 operations and a finite model of IEEE 754
-  binary32 with round-to-nearest-even on bit patterns).
+  binary32 with round-to-nearest-even on bit patterns) and
+  `Evident.Computation.Quality` (quality requirements over candidates, as data: hard
+  constraints, objectives and the tie rule; the selection and its record are the compiler's).
 
 An implementation module never imports an entry module. See the skill
 `.agents/skills/organizing-evident-modules` for the rules.
