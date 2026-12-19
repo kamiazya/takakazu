@@ -68,3 +68,17 @@ import Binary32Real
 #print axioms Binary32Real.Example.perMille_rewritten_error
 #print axioms Binary32Real.Example.perMille_rewritten_exceeds_u
 #print axioms Binary32Real.Example.scaled_rewritten_allowed
+#print axioms Binary32Real.ofDecimal_zero
+#print axioms Binary32Real.signedUnits_ofDecimal_zero
+#print axioms Binary32Real.isFinite_ofDecimal_zero
+#print axioms Binary32Real.toReal_ofDecimal_zero
+#print axioms Binary32Real.signedUnits_nonneg
+#print axioms Binary32Real.lt_ofDecimal_zero
+#print axioms Binary32Real.isNaN_of_isZero
+#print axioms Binary32Real.sqrt_of_isZero
+#print axioms Binary32Real.units_lt_of_expField_zero
+#print axioms Binary32Real.pow_dvd_units
+#print axioms Binary32Real.toReal_lattice
+#print axioms Binary32Real.toReal_mem_lattice
+#print axioms Binary32Real.one_le_expField
+#print axioms Binary32Real.isNormal_of_le
