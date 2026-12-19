@@ -543,8 +543,10 @@ the claim: a `Domain`, a box of closed integer intervals. The two tests on domai
 `Domain.sub` and `Domain.disjoint`, are sufficient tests, proven sound against the meaning of a
 domain (`Domain.Holds`): a `false` answer of either for domains that are inside one another, or
 disjoint, makes a claim not support a requirement, or a refutation apply to it. `Domain.same`
-is `Domain.sub` in both directions; a `false` answer of it for two equal ranges is the one that
-can make a check accept (see `Domain.same`). There is no union and no difference of domains.
+is `Domain.sub` in both directions; a `false` answer of it for two equal ranges would make a
+check accept, and it gives one only for a range that is not well formed, which a check refuses
+(`Domain.same_complete`, `Requirement.WellRanged`). There is no union and no difference of
+domains.
 -/
 
 /-- A closed interval of integers, `lo ≤ v ≤ hi`. It is empty when `hi < lo`. -/
@@ -1786,7 +1788,7 @@ the level and carries no assumption) and `Requirement.SatisfiedAllowing` (it rea
 and carries no assumption outside a list). A theorem stated for `SatisfiedWith` therefore holds
 for each of them.
 
-What follows from the two clauses:
+What follows from the three clauses:
 
 * a record that does not meet the condition defeats the range that it is over, and no other: a
   weaker record over a wider, a narrower or an overlapping range does not turn "satisfied" into
