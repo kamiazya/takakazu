@@ -14,10 +14,14 @@ defines:
 * `combineStatus`, `combineAssumptions` and `derive`, the conclusion of a step from
   premise claims;
 * `Requirement`, `Profile` and `check`, the check of a set of claims against a profile;
+* `Inventory` and `checkComplete`, the same check against the issuer's count of the records
+  for each id, which detects a removed record (the section "Completeness against an
+  inventory" below);
 * `Support` and `Conclusion`, a conclusion with several independent supports (a proof
   under named assumptions, a test on a stated range), `deriveSupports`, and
   `SupportRequirement` and `checkSupports`, the check of conclusions against a profile
-  (the section "Supports" below, with its own list of theorems).
+  (the section "Supports" below, with its own list of theorems), and `checkSupportsComplete`,
+  that check against an inventory of supports.
 
 What is proven, by theorem:
 
@@ -29,7 +33,21 @@ What is proven, by theorem:
   premise: `combineAssumptions_superset`, `combineAssumptions_assumed`;
 * a refuted premise makes the conclusion refuted: `combineStatus_refuted`;
 * the check is sound and complete: `check_met_iff`, `check_unmet_iff`;
-* strengthening evidence never turns "met" into "unmet": `check_mono`.
+* strengthening evidence never turns "met" into "unmet": `check_mono`;
+* a requirement reads every claim with its id, so the verdict does not depend on the order of
+  the claims (`Requirement.satisfied_perm`, `check_perm`) and a refuted claim with the id
+  fails the requirement (`Requirement.not_satisfied_of_refuted`); this is at most as
+  permissive as reading the first claim with the id
+  (`Requirement.Satisfied.satisfiedFirst`), and the same when ids are pairwise distinct
+  (`Requirement.satisfied_iff_satisfiedFirst`);
+* the check against an inventory is sound and complete (`checkComplete_met_iff`,
+  `checkSupportsComplete_eq_nil_iff`), and against an inventory that the full records match,
+  removing claims or supports never turns "unmet" into "met"
+  (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`,
+  `SupportRequirement.SatisfiedComplete.of_sublist`).
+
+What is not proven, and is false without an inventory: that removing claims never turns
+"unmet" into "met" (`Requirement.satisfied_of_refutation_deleted`).
 
 Security propositions (threats and the propositions that rule them out inside the model):
 
@@ -41,10 +59,18 @@ Security propositions (threats and the propositions that rule them out inside th
 * *An assumption disappearing on the way to a conclusion.* `combineAssumptions_superset`
   and `combineAssumptions_assumed`.
 * *A refuted premise hidden behind a conclusion.* `combineStatus_refuted`.
+* *A refuted claim hidden behind another claim with the same id.*
+  `Requirement.not_satisfied_of_refuted`, `Requirement.satisfied_perm`.
+* *A refuted claim or support removed from the records.* Detected only against an inventory
+  that the issuer issued with the records: `Requirement.SatisfiedComplete.of_sublist`,
+  `SupportRequirement.SatisfiedComplete.of_sublist`.
 
 What the model does not contain: whether a claim's evidence is what its status says
 (that a theorem exists, that a test ran) is outside it, and so is the meaning of a
-claim's scope. A tested claim's range is text in its scope and is not combined.
+claim's scope. A tested claim's range is text in its scope and is not combined. The integrity
+of an inventory (that it was not changed together with the records) is outside it too. A
+conclusion is still read as the first with its id: that the ids of conclusions are unique is
+a convention that the check of supports does not verify.
 
 The namespace is `Evident.Verification.Assurance`, the name of this module, so that its names
 (`Claim`, `check`) do not collide with a model's own when `Evident` is opened. The entry module
@@ -280,23 +306,93 @@ structure Requirement where
 /-- A requirement profile, for example "bit-exact determinism proven". -/
 abbrev Profile := List Requirement
 
-/-- `r` is satisfied by `cs`: the claim of `cs` with id `r.claim` (the first, as ids are
-unique within a set of claims) exists and is at least as strong as `r.required`. -/
+/-- `r` is satisfied by `cs`: some claim of `cs` has the id `r.claim`, and every claim of `cs`
+with that id is at least as strong as `r.required`. An id names one proposition, so two claims
+with one id are two records about the same proposition, and the weakest of them decides: the
+check does not rest on the convention that ids are unique, which it does not verify. In
+particular a refuted claim with the id fails every requirement on it except one for `refuted`
+(`Requirement.not_satisfied_of_refuted`), wherever it stands in `cs`
+(`Requirement.satisfied_perm`). -/
 def Requirement.Satisfied (cs : List Claim) (r : Requirement) : Prop :=
-  ∃ c, cs.find? (·.id == r.claim) = some c ∧ r.required ≤ c.status
+  (∃ c ∈ cs, c.id = r.claim) ∧ ∀ c ∈ cs, c.id = r.claim → r.required ≤ c.status
 
 /-- The computable form of `Requirement.Satisfied`. -/
 def Requirement.holds (cs : List Claim) (r : Requirement) : Bool :=
-  match cs.find? (·.id == r.claim) with
-  | none => false
-  | some c => r.required.ble c.status
+  cs.any (·.id == r.claim) && cs.all fun c => !(c.id == r.claim) || r.required.ble c.status
 
 theorem Requirement.holds_iff (cs : List Claim) (r : Requirement) :
     r.holds cs = true ↔ r.Satisfied cs := by
-  unfold holds Satisfied
-  cases cs.find? (·.id == r.claim) with
-  | none => simp
-  | some c => simp; rfl
+  simp only [holds, Satisfied, Bool.and_eq_true, List.any_eq_true, List.all_eq_true,
+    Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq, beq_eq_false_iff_ne]
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨h1, fun c hc hid => (h2 c hc).resolve_left fun hne => hne hid⟩
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun c hc => ?_⟩
+    by_cases hid : c.id = r.claim
+    · exact .inr (h2 c hc hid)
+    · exact .inl hid
+
+instance (cs : List Claim) (r : Requirement) : Decidable (r.Satisfied cs) :=
+  decidable_of_iff _ (r.holds_iff cs)
+
+/-- Security: a refuted claim with the id of a requirement fails it, whatever the other claims
+with that id say and wherever the refuted claim stands (a requirement for `refuted` is met by
+every status, so it is excepted). -/
+theorem Requirement.not_satisfied_of_refuted {cs : List Claim} {r : Requirement} {c : Claim}
+    (hc : c ∈ cs) (hid : c.id = r.claim) (hr : c.status = .refuted)
+    (hreq : r.required ≠ .refuted) : ¬ r.Satisfied cs := fun h => by
+  have hle := h.2 c hc hid
+  rw [hr] at hle
+  exact hreq (Status.le_antisymm hle (Status.refuted_le _))
+
+/-- A requirement is satisfied by a list of claims exactly when it is satisfied by any
+reordering of it. -/
+theorem Requirement.satisfied_perm {cs cs' : List Claim} {r : Requirement} (hp : cs.Perm cs') :
+    r.Satisfied cs ↔ r.Satisfied cs' := by
+  simp only [Satisfied, hp.mem_iff]
+
+/-- The first-claim reading of a requirement: the first claim of `cs` with id `r.claim` exists
+and is at least as strong as `r.required`; later claims with that id are not read. No check
+uses it. It is defined to state how `Requirement.Satisfied` relates to it: `Satisfied` implies
+it (`Requirement.Satisfied.satisfiedFirst`), and the two agree when the ids of `cs` are
+pairwise distinct (`Requirement.satisfied_iff_satisfiedFirst`). -/
+def Requirement.SatisfiedFirst (cs : List Claim) (r : Requirement) : Prop :=
+  ∃ c, cs.find? (·.id == r.claim) = some c ∧ r.required ≤ c.status
+
+/-- Reading every claim with the id is at most as permissive as reading the first. -/
+theorem Requirement.Satisfied.satisfiedFirst {cs : List Claim} {r : Requirement}
+    (h : r.Satisfied cs) : r.SatisfiedFirst cs := by
+  obtain ⟨⟨c, hc, hid⟩, hall⟩ := h
+  cases hf : cs.find? (·.id == r.claim) with
+  | none => exact absurd hid (by simpa using List.find?_eq_none.1 hf c hc)
+  | some d =>
+    exact ⟨d, hf, hall d (List.mem_of_find?_eq_some hf) (by simpa using List.find?_some hf)⟩
+
+/-- Compatibility: when the ids of `cs` are pairwise distinct, reading every claim with the id
+and reading the first are the same. -/
+theorem Requirement.satisfied_iff_satisfiedFirst {cs : List Claim} {r : Requirement}
+    (hnd : (cs.map (·.id)).Nodup) : r.Satisfied cs ↔ r.SatisfiedFirst cs := by
+  refine ⟨Satisfied.satisfiedFirst, ?_⟩
+  rintro ⟨d, hd, hreq⟩
+  have hdid : d.id = r.claim := by simpa using List.find?_some hd
+  refine ⟨⟨d, List.mem_of_find?_eq_some hd, hdid⟩, fun c hc hid => ?_⟩
+  suffices h : ∀ {cs : List Claim}, (cs.map (·.id)).Nodup →
+      cs.find? (·.id == r.claim) = some d → c ∈ cs → c = d by
+    rw [h hnd hd hc]; exact hreq
+  intro cs hnd hd hc
+  induction cs with
+  | nil => cases hc
+  | cons a as ih =>
+    rw [List.map_cons, List.nodup_cons] at hnd
+    by_cases ha : a.id = r.claim
+    · have had : a = d := by simpa [List.find?_cons, ha] using hd
+      rcases List.mem_cons.1 hc with rfl | hc
+      · exact had
+      · exact absurd (List.mem_map_of_mem (f := (·.id)) hc) (by rw [hid, ← ha]; exact hnd.1)
+    · rcases List.mem_cons.1 hc with rfl | hc
+      · exact absurd hid ha
+      · exact ih hnd.2 (by simpa [List.find?_cons, ha] using hd) hc
 
 /-- The result of a check: every requirement met, or the failing requirements. -/
 inductive Verdict where
@@ -372,25 +468,122 @@ inductive Strengthened : List Claim → List Claim → Prop
 
 theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
     (hs : Strengthened cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
-  induction hs with
-  | nil => exact h
-  | @cons c c' _ _ hid hle _ ih =>
-    obtain ⟨d, hd, hreq⟩ := h
-    by_cases hc : (c.id == r.claim) = true
-    · have hc' : (c'.id == r.claim) = true := hid ▸ hc
-      simp only [List.find?_cons, hc] at hd
-      cases hd
-      exact ⟨c', by simp [List.find?_cons, hc'], Status.le_trans hreq hle⟩
-    · have hc0 : (c.id == r.claim) = false := by simpa using hc
-      have hc' : (c'.id == r.claim) = false := hid ▸ hc0
-      simp only [List.find?_cons, hc0] at hd
-      obtain ⟨d', hd', hreq'⟩ := ih ⟨d, hd, hreq⟩
-      exact ⟨d', by simp [List.find?_cons, hc', hd'], hreq'⟩
+  have key : (∀ x' ∈ cs', ∃ x ∈ cs, x.id = x'.id ∧ x.status ≤ x'.status) ∧
+      ∀ x ∈ cs, ∃ x' ∈ cs', x'.id = x.id := by
+    clear h
+    induction hs with
+    | nil => exact ⟨fun _ hx => (nomatch hx), fun _ hx => (nomatch hx)⟩
+    | cons hid hle _ ih =>
+      refine ⟨fun x' hx' => ?_, fun x hx => ?_⟩
+      · rcases List.mem_cons.1 hx' with rfl | hx'
+        · exact ⟨_, List.mem_cons_self .., hid, hle⟩
+        · obtain ⟨x, hx, hxid, hxle⟩ := ih.1 x' hx'
+          exact ⟨x, List.mem_cons_of_mem _ hx, hxid, hxle⟩
+      · rcases List.mem_cons.1 hx with rfl | hx
+        · exact ⟨_, List.mem_cons_self .., hid.symm⟩
+        · obtain ⟨x', hx', hxid⟩ := ih.2 x hx
+          exact ⟨x', List.mem_cons_of_mem _ hx', hxid⟩
+  obtain ⟨⟨d, hd, hdid⟩, hall⟩ := h
+  obtain ⟨d', hd', hdid'⟩ := key.2 d hd
+  refine ⟨⟨d', hd', hdid'.trans hdid⟩, fun x' hx' hxid' => ?_⟩
+  obtain ⟨x, hx, hxid, hxle⟩ := key.1 x' hx'
+  exact Status.le_trans (hall x hx (hxid.trans hxid')) hxle
 
 /-- Monotonicity: strengthening the evidence never turns "met" into "unmet". -/
 theorem check_mono {cs cs' : List Claim} {p : Profile} (hs : Strengthened cs cs')
     (h : check cs p = .met) : check cs' p = .met :=
   check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono hs
+
+/-- The verdict does not depend on the order of the claims. -/
+theorem check_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : Profile) :
+    check cs p = check cs' p := by
+  have hf : failing cs p = failing cs' p :=
+    List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+      rw [Requirement.holds_iff, Requirement.holds_iff]; exact Requirement.satisfied_perm hp))
+  rw [check_eq, check_eq, hf]
+
+/-! ## Completeness against an inventory
+
+`check` reads the claims it is given. It cannot tell a set of claims from the same set with
+one record removed: under `Requirement.Satisfied` alone, removing a refuted claim can turn
+"unmet" into "met" (`Requirement.satisfied_of_refutation_deleted`). What is missing cannot be
+recovered from what remains, so the issuer of the claims also issues an `Inventory`: for each
+id, the number of records it issued. `checkComplete` requires, for each requirement, that the
+number of claims with its id equals the inventory's, and then checks as `check` does. Against
+an inventory that the full set of claims matches, removing claims never turns "unmet" into
+"met" (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`).
+
+What the model does not contain: that the inventory is the one the issuer issued. An inventory
+lowered together with the claims passes; its integrity is an assumption of every result here.
+-/
+
+/-- An inventory: for each id, the number of records that the issuer of a set of claims says
+it issued. For a claim id it counts the claims with that id (`Requirement.SatisfiedComplete`);
+for a conclusion id it counts the supports of that conclusion
+(`SupportRequirement.SatisfiedComplete`). -/
+abbrev Inventory := String → Nat
+
+/-- `r` is satisfied by `cs`, and `cs` has exactly as many claims with id `r.claim` as the
+inventory `inv` says. -/
+def Requirement.SatisfiedComplete (inv : Inventory) (cs : List Claim) (r : Requirement) : Prop :=
+  cs.countP (·.id == r.claim) = inv r.claim ∧ r.Satisfied cs
+
+/-- The computable form of `Requirement.SatisfiedComplete`. -/
+def Requirement.holdsComplete (inv : Inventory) (cs : List Claim) (r : Requirement) : Bool :=
+  cs.countP (·.id == r.claim) == inv r.claim && r.holds cs
+
+theorem Requirement.holdsComplete_iff (inv : Inventory) (cs : List Claim) (r : Requirement) :
+    r.holdsComplete inv cs = true ↔ r.SatisfiedComplete inv cs := by
+  simp only [holdsComplete, SatisfiedComplete, Bool.and_eq_true, beq_iff_eq, holds_iff]
+
+/-- Check the claims `cs` against the profile `p` and the inventory `inv`: as `check`, with a
+requirement also failing when the number of claims with its id is not the inventory's. -/
+def checkComplete (inv : Inventory) (cs : List Claim) (p : Profile) : Verdict :=
+  match p.filter fun r => !r.holdsComplete inv cs with
+  | [] => .met
+  | f@(_ :: _) => .unmet f
+
+/-- Soundness and completeness of "met" against an inventory. -/
+theorem checkComplete_met_iff {inv : Inventory} {cs : List Claim} {p : Profile} :
+    checkComplete inv cs p = .met ↔ ∀ r ∈ p, r.SatisfiedComplete inv cs := by
+  have hnil : (p.filter fun r => !r.holdsComplete inv cs) = [] ↔
+      ∀ r ∈ p, r.SatisfiedComplete inv cs := by
+    simp [List.filter_eq_nil_iff, Requirement.holdsComplete_iff]
+  rw [← hnil]
+  unfold checkComplete
+  split <;> simp_all
+
+/-- Security: against an inventory that the claims `cs` match on the id of `r`, a sublist of
+`cs` satisfies `r` only if `cs` does. Removing claims never turns "unmet" into "met". -/
+theorem Requirement.SatisfiedComplete.of_sublist {inv : Inventory} {cs cs' : List Claim}
+    {r : Requirement} (hsub : cs'.Sublist cs) (hinv : cs.countP (·.id == r.claim) = inv r.claim)
+    (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs := by
+  have hf : cs'.filter (·.id == r.claim) = cs.filter (·.id == r.claim) :=
+    (hsub.filter _).eq_of_length (by
+      rw [← List.countP_eq_length_filter, ← List.countP_eq_length_filter, h.1, hinv])
+  obtain ⟨⟨c, hc, hid⟩, hall⟩ := h.2
+  refine ⟨hinv, ⟨c, hsub.subset hc, hid⟩, fun d hd hdid => hall d ?_ hdid⟩
+  have hd' : d ∈ cs.filter (·.id == r.claim) := List.mem_filter.2 ⟨hd, by simpa using hdid⟩
+  rw [← hf] at hd'
+  exact (List.mem_filter.1 hd').1
+
+/-- Security: against an inventory that the claims `cs` match on every id of the profile, a
+sublist of `cs` is "met" only if `cs` is. -/
+theorem checkComplete_of_sublist {inv : Inventory} {cs cs' : List Claim} {p : Profile}
+    (hsub : cs'.Sublist cs) (hinv : ∀ r ∈ p, cs.countP (·.id == r.claim) = inv r.claim)
+    (h : checkComplete inv cs' p = .met) : checkComplete inv cs p = .met :=
+  checkComplete_met_iff.2 fun r hr =>
+    (checkComplete_met_iff.1 h r hr).of_sublist hsub (hinv r hr)
+
+/-- The limit of `Requirement.Satisfied` without an inventory: removing the refuted claim of
+two claims with one id turns "not satisfied" into "satisfied". -/
+theorem Requirement.satisfied_of_refutation_deleted (x e s : String) :
+    ¬ (Requirement.mk x .proven).Satisfied
+        [⟨x, .refuted, e, s, [], []⟩, ⟨x, .proven, e, s, [], []⟩] ∧
+      (Requirement.mk x .proven).Satisfied [⟨x, .proven, e, s, [], []⟩] :=
+  ⟨Requirement.not_satisfied_of_refuted (List.mem_cons_self ..) rfl rfl nofun,
+    ⟨_, List.mem_cons_self .., rfl⟩, fun c hc _ => by
+      rw [List.mem_singleton.1 hc]; exact Status.le_refl _⟩
 
 /-! ## Supports: independent evidence for one conclusion
 
@@ -781,4 +974,113 @@ theorem deriveSupports_mono {e sc : String} {ps ps' : List Conclusion} (hx : Ext
     exact hne this
   exact mem_deriveSupports.2 ⟨hne', c, choices_mono hx hc, rfl⟩
 
+/-! ## Completeness of supports against an inventory
+
+The check of supports fails closed on a refuted support, so removing that support from a
+conclusion can turn "unmet" into "met". As for claims, this is detected only against an
+`Inventory`, which here gives the number of supports of each conclusion
+(`SupportRequirement.SatisfiedComplete.of_sublist`). The integrity of the inventory is assumed,
+as for claims.
+-/
+
+/-- `r` is satisfied by `cs`, and the conclusion of `cs` with id `r.conclusion` (the first) has
+exactly as many supports as the inventory `inv` says. -/
+def SupportRequirement.SatisfiedComplete (inv : Inventory) (cs : List Conclusion)
+    (r : SupportRequirement) : Prop :=
+  (∃ c, cs.find? (·.id == r.conclusion) = some c ∧ c.supports.length = inv r.conclusion) ∧
+    r.Satisfied cs
+
+/-- The computable form of `SupportRequirement.SatisfiedComplete`. -/
+def SupportRequirement.holdsComplete (inv : Inventory) (cs : List Conclusion)
+    (r : SupportRequirement) : Bool :=
+  (match cs.find? (·.id == r.conclusion) with
+    | none => false
+    | some c => c.supports.length == inv r.conclusion) && r.holds cs
+
+theorem SupportRequirement.holdsComplete_iff (inv : Inventory) (cs : List Conclusion)
+    (r : SupportRequirement) : r.holdsComplete inv cs = true ↔ r.SatisfiedComplete inv cs := by
+  unfold holdsComplete SatisfiedComplete
+  rw [Bool.and_eq_true, SupportRequirement.holds_iff]
+  cases cs.find? (·.id == r.conclusion) <;> simp
+
+/-- Check the conclusions `cs` against the profile `p` and the inventory `inv`: as
+`checkSupports`, with a requirement also reported when the number of supports of its
+conclusion is not the inventory's. -/
+def checkSupportsComplete (inv : Inventory) (cs : List Conclusion) (p : SupportProfile) :
+    List SupportRequirement :=
+  p.filter fun r => !r.holdsComplete inv cs
+
+/-- Soundness and completeness against an inventory: nothing is reported exactly when every
+requirement of the profile is satisfied and its conclusion has the inventory's number of
+supports. -/
+theorem checkSupportsComplete_eq_nil_iff {inv : Inventory} {cs : List Conclusion}
+    {p : SupportProfile} :
+    checkSupportsComplete inv cs p = [] ↔ ∀ r ∈ p, r.SatisfiedComplete inv cs := by
+  simp [checkSupportsComplete, List.filter_eq_nil_iff, SupportRequirement.holdsComplete_iff]
+
+/-- Security: against an inventory that the supports of the conclusion `c` match, the
+conclusion `c'` with a sublist of those supports satisfies `r` only if `c` does. Removing
+supports never turns "unmet" into "met". -/
+theorem SupportRequirement.SatisfiedComplete.of_sublist {inv : Inventory}
+    {cs cs' : List Conclusion} {r : SupportRequirement} {c c' : Conclusion}
+    (hc : cs.find? (·.id == r.conclusion) = some c)
+    (hc' : cs'.find? (·.id == r.conclusion) = some c')
+    (hsub : c'.supports.Sublist c.supports) (hinv : c.supports.length = inv r.conclusion)
+    (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs := by
+  obtain ⟨⟨d, hd, hlen⟩, e, he, hno, hm⟩ := h
+  rw [hc'] at hd he
+  cases hd
+  cases he
+  have heq : c'.supports = c.supports := hsub.eq_of_length (hlen.trans hinv.symm)
+  exact ⟨⟨c, hc, hinv⟩, c, hc, heq ▸ hno, heq ▸ hm⟩
+
 end Evident.Verification.Assurance
+
+section
+open Evident.Verification.Assurance
+
+private def testClaim (id : String) (s : Status) : Claim := ⟨id, s, "", "", [], []⟩
+private def testSupport (s : Status) : Support := ⟨s, "", "", []⟩
+private def testRequirement : Requirement := ⟨"x", .proven⟩
+private def testSupportRequirement : SupportRequirement := ⟨"x", .proven, []⟩
+/-- The inventory that says `n` records were issued for `x` and none for any other id. -/
+private def testInventory (n : Nat) : Inventory := fun id => if id == "x" then n else 0
+
+-- Two claims with one id, one of them refuted: unmet, in either order.
+#guard check [testClaim "x" .proven, testClaim "x" .refuted] [testRequirement] =
+  .unmet [testRequirement]
+#guard check [testClaim "x" .refuted, testClaim "x" .proven] [testRequirement] =
+  .unmet [testRequirement]
+-- Two claims with one id that both reach the requirement, distinct ids, and a missing claim.
+#guard check [testClaim "x" .proven, testClaim "x" .proven] [testRequirement] = .met
+#guard check [testClaim "x" .proven, testClaim "y" .tested] [testRequirement, ⟨"y", .tested⟩] =
+  .met
+#guard check [testClaim "y" .proven] [testRequirement] = .unmet [testRequirement]
+-- The limit without an inventory: with the refuted claim removed, the check is met.
+#guard check [testClaim "x" .proven] [testRequirement] = .met
+-- With the inventory of the two claims issued, the removal is detected: unmet before it and
+-- after it. A full set without a refutation is met.
+#guard checkComplete (testInventory 2) [testClaim "x" .refuted, testClaim "x" .proven]
+  [testRequirement] = .unmet [testRequirement]
+#guard checkComplete (testInventory 2) [testClaim "x" .proven] [testRequirement] =
+  .unmet [testRequirement]
+#guard checkComplete (testInventory 2) [testClaim "x" .proven, testClaim "x" .proven]
+  [testRequirement] = .met
+-- What the integrity of the inventory carries: lowered together with the claims, it passes.
+#guard checkComplete (testInventory 1) [testClaim "x" .proven] [testRequirement] = .met
+-- Supports: a refuted support fails the requirement, and removing it turns the check to met.
+#guard checkSupports [⟨"x", [testSupport .proven, testSupport .refuted]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupports [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = []
+-- With the inventory of the two supports issued, the removal is detected.
+#guard checkSupportsComplete (testInventory 2)
+  [⟨"x", [testSupport .proven, testSupport .refuted]⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2) [⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2)
+  [⟨"x", [testSupport .proven, testSupport .tested]⟩] [testSupportRequirement] = []
+#guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = []
+
+end
