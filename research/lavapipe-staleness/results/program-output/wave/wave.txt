@@ -1,0 +1,8 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+wave_step vectors: 208 pairs, 0 mismatched values, largest difference 0 ULP, input fnv1a64 4770c3493ca53c2d, cpu output fnv1a64 cb8971073d0b11fa, gpu output fnv1a64 cb8971073d0b11fa
+wave_step vectors f32 results: 13312 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step unit: 262144 pairs, 0 mismatched values, largest difference 0 ULP, input fnv1a64 530e1581581fff02, cpu output fnv1a64 a0aebb3e33d5787b, gpu output fnv1a64 a0aebb3e33d5787b
+wave_step unit f32 results: 16777216 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step scaled: 262144 pairs, 0 mismatched values, largest difference 0 ULP, input fnv1a64 dedb3e30c2b52cf5, cpu output fnv1a64 2bae81287ac4822e, gpu output fnv1a64 2bae81287ac4822e
+wave_step scaled f32 results: 16777216 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+all GPU values equal to the CPU, bit for bit

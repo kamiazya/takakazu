@@ -1,0 +1,16 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+  x 42ae0000: gpu 7e36d7fa, cpu 7e36d808
+  x 42adffff: gpu 7e36d79e, cpu 7e36d7ad
+  x 3eb17218: gpu 3fb504e1, cpu 3fb504f3
+  x beb17218: gpu 3f3504e1, cpu 3f3504f3
+  x 3eb294ed: gpu 3fb56bd2, cpu 3fb56be4
+vectors: 8031 inputs, 6088 in the domain, 11 outside 17u, 7021 bit-identical, max |gpu - cpu| / |cpu| on the domain = 25.455845 u
+vectors f32 results: 8031 results compared, 640 both NaN (0 of them with different bits), 1010 mismatched
+  x c12bba20: gpu 37b6fdfe, cpu 37b6fe0c
+  x c1daf445: gpu 2bb6d891, cpu 2bb6d8a0
+  x 3eb89798: gpu 3fb79042, cpu 3fb79050
+  x 41988fc4: gpu 4d369782, cpu 4d369790
+  x 3eb47b6f: gpu 3fb61889, cpu 3fb61899
+random: 1048576 inputs, 1048576 in the domain, 1427 outside 17u, 1024653 bit-identical, max |gpu - cpu| / |cpu| on the domain = 25.454855 u
+random f32 results: 1048576 results compared, 0 both NaN (0 of them with different bits), 23923 mismatched
+FAILED: some GPU results on the domain are outside the tolerance

@@ -1,0 +1,23 @@
+== overflow-policy
+(Lean generator build output omitted; full log not committed)
+ICD: /usr/share/vulkan/icd.d/lvp_icd.json
+package: libvulkan1 1.3.275.0-1build1
+package: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+    Finished `release` profile [optimized] target(s) in 0.87s
+== overflow policies: GPU against CPU
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+overflow_policy vectors: 4292 inputs, 0 mismatched words, 0 native mismatched words, input fnv1a64 41de47015fd1f8b3, cpu output fnv1a64 a0fef7c824a6ebc6, gpu output fnv1a64 a0fef7c824a6ebc6
+overflow_policy random: 4194304 inputs, 0 mismatched words, 0 native mismatched words, input fnv1a64 ff9c6adc9d0f7f3a, cpu output fnv1a64 0cb92b2fa50422df, gpu output fnv1a64 0cb92b2fa50422df
+all GPU words equal to the CPU, and all CPU words to the standard library
+== negative control: the overflow check of u32_saturating_add dropped
+overflow_policy vectors: 4292 inputs, 1605 mismatched words, 0 native mismatched words, input fnv1a64 41de47015fd1f8b3, cpu output fnv1a64 a0fef7c824a6ebc6, gpu output fnv1a64 da1fed5f8c25378c
+overflow_policy random: 4096 inputs, 1571 mismatched words, 0 native mismatched words, input fnv1a64 a7cd27ad5f683582, cpu output fnv1a64 91bf5ea244ee687b, gpu output fnv1a64 37937f7f2a259b5f
+negative control overflow_policy_unchecked: found
+== negative control: the signed overflow flag read at bit 30
+overflow_policy vectors: 4292 inputs, 1827 mismatched words, 0 native mismatched words, input fnv1a64 41de47015fd1f8b3, cpu output fnv1a64 a0fef7c824a6ebc6, gpu output fnv1a64 0e1c2517365a5d3f
+overflow_policy random: 4096 inputs, 1767 mismatched words, 0 native mismatched words, input fnv1a64 a7cd27ad5f683582, cpu output fnv1a64 91bf5ea244ee687b, gpu output fnv1a64 b20b2da000f10852
+negative control overflow_policy_bit30: found
+== record
+the run observed what records/overflow-policy.json records (recorded 2026-12-03)
+run-overflow-policy.sh exit code: 0

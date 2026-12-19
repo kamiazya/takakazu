@@ -1,0 +1,708 @@
+{
+ "controls_all_ok": true,
+ "records": {
+  "conversions": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-03",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 138,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of conversions.vectors.u32_to_f32.mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of observed.f32_bits_roundtrip.00000001.out flipped (00000001 -> 00000000)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of conversions.random.f32_bits_roundtrip.allowed flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key conversions.random.f32_bits_roundtrip.allowed deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "exp": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-05",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 26,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of agree.vectors.mismatched flipped (770 -> 771)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of agree.random.compared flipped (16777216 -> 16777217)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key agree.random.compared deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "fixed-point": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-03",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 6,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of fixed_point.vectors.mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of fixed_point.random.inputs flipped (4194304 -> 4194305)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key fixed_point.random.inputs deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "overflow-policy": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-03",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 9,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of overflow_policy.vectors.native_mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of overflow_policy.random.inputs flipped (4194304 -> 4194305)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key overflow_policy.random.inputs deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "prefix-xor": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-02",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 9,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of prefix_xor.vectors.native_mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of prefix_xor.random.inputs flipped (4194304 -> 4194305)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key prefix_xor.random.inputs deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "scalar-params": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-05",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 101,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of scalar-params.undamped.mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of scalar-params.a_inf.compared flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key mutant.as_element.a_inf.mismatched deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "splitmix64": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-02",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 9,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of splitmix64.vectors.native_mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of splitmix64.random.states flipped (4194304 -> 4194305)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key splitmix64.random.mismatched deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "two-sum": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-05",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 87,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of agree.vectors two_sum_err.mismatched flipped (14936 -> 14937)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of agree.random dekker_two_prod_err.compared flipped (4194304 -> 4194305)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key agree.random dekker_two_prod_err.compared deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  },
+  "wave": {
+   "comparison": {
+    "identity_differ": [
+     {
+      "committed": "2026-12-05",
+      "fresh": "2026-12-16",
+      "key": "date"
+     }
+    ],
+    "identity_equal": [
+     "adapter",
+     "crate.wesl",
+     "crate.wgpu",
+     "driver-info",
+     "host",
+     "package.libvulkan1",
+     "package.mesa-vulkan-drivers",
+     "rustc"
+    ],
+    "identity_only_committed": [],
+    "identity_only_fresh": [],
+    "result_clean": true,
+    "result_differ": [],
+    "result_equal": 24,
+    "result_only_committed": [],
+    "result_only_fresh": []
+   },
+   "controls": [
+    {
+     "control": "identical copy",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of wave.wave_step vectors.mismatched flipped (0 -> 1)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "bit 0 of wave.agree.total.compared flipped (33567744 -> 33567745)",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "driver-info changed to Mesa 26.2.4",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "result key wave.agree.total.compared deleted",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "committed record stale against Mesa 26.2.4 / LLVM 22.1.2",
+     "expected_flagged": true,
+     "flagged": true,
+     "ok": true
+    },
+    {
+     "control": "copy with the target identity not stale",
+     "expected_flagged": false,
+     "flagged": false,
+     "ok": true
+    }
+   ],
+   "stale": [
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' is not Mesa 26.2.4",
+    "driver-info 'Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)' does not name LLVM 22.1.2",
+    "adapter 'llvmpipe (LLVM 20.1.2, 256 bits)' does not name LLVM 22.1.2"
+   ]
+  }
+ },
+ "target": {
+  "driver": "Mesa 26.2.4",
+  "llvm": "LLVM 22.1.2"
+ }
+}

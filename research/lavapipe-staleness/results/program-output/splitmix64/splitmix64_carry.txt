@@ -1,0 +1,14 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+splitmix64 vectors: 1017 states, 1473 mismatched words, 0 native mismatched words, input fnv1a64 d954280fcb3c5c06, cpu output fnv1a64 2a9b4cbe835c2138, gpu output fnv1a64 e34d2e10af7fd968
+  state 2, word 0: input [4294967295, 4294967295], gpu 0x9e3779b8, cpu 0x9e3779b9
+  state 2, word 2: input [4294967295, 4294967295], gpu 0x19ba2418, cpu 0xe4d97177
+  state 2, word 3: input [4294967295, 4294967295], gpu 0xafbbfae1, cpu 0x1b652c20
+  state 3, word 0: input [0, 4294967295], gpu 0x9e3779b9, cpu 0x9e3779ba
+  state 3, word 2: input [0, 4294967295], gpu 0xe4d97177, cpu 0x73b13ba2
+splitmix64 random: 4096 states, 6168 mismatched words, 0 native mismatched words, input fnv1a64 54e4b57a0e78b588, cpu output fnv1a64 0ac6dbe623e719b5, gpu output fnv1a64 a058c2dffeca3e19
+  state 3, word 0: input [1704748491, 2568882241], gpu 0x03d3df84, cpu 0x03d3df85
+  state 3, word 2: input [1704748491, 2568882241], gpu 0x7263d8e4, cpu 0x3534d2f3
+  state 3, word 3: input [1704748491, 2568882241], gpu 0x359a79d4, cpu 0x5aa15d2d
+  state 8, word 0: input [699570713, 4073646463], gpu 0xc7ea13d2, cpu 0xc7ea13d3
+  state 8, word 2: input [699570713, 4073646463], gpu 0x398052be, cpu 0x782cfd0a
+FAILED: some GPU words differ from the CPU, or CPU words from the native implementation

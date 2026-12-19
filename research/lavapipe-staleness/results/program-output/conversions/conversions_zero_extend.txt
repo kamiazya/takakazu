@@ -1,0 +1,114 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+observed f32_to_i32.00000001: 00000000
+observed f32_to_u32.00000001: 00000000
+observed u32_to_f32.00000001: 3f800000
+observed i32_to_f32.00000001: 3f800000
+observed f32_bits_roundtrip.00000001: 00000001
+observed i16_to_i32.00000001: 00000001
+observed f32_to_i32.01000001: 00000000
+observed f32_to_u32.01000001: 00000000
+observed u32_to_f32.01000001: 4b800000
+observed i32_to_f32.01000001: 4b800000
+observed f32_bits_roundtrip.01000001: 01000001
+observed i16_to_i32.01000001: 00000001
+observed f32_to_i32.01000003: 00000000
+observed f32_to_u32.01000003: 00000000
+observed u32_to_f32.01000003: 4b800002
+observed i32_to_f32.01000003: 4b800002
+observed f32_bits_roundtrip.01000003: 01000003
+observed i16_to_i32.01000003: 00000003
+observed f32_to_i32.7fffffff: 80000000
+observed f32_to_u32.7fffffff: 00000000
+observed u32_to_f32.7fffffff: 4f000000
+observed i32_to_f32.7fffffff: 4f000000
+observed f32_bits_roundtrip.7fffffff: 7fffffff
+observed i16_to_i32.7fffffff: 0000ffff
+observed f32_to_i32.80000000: 00000000
+observed f32_to_u32.80000000: 00000000
+observed u32_to_f32.80000000: 4f000000
+observed i32_to_f32.80000000: cf000000
+observed f32_bits_roundtrip.80000000: 80000000
+observed i16_to_i32.80000000: 00000000
+observed f32_to_i32.ffff8000: 80000000
+observed f32_to_u32.ffff8000: 00000000
+observed u32_to_f32.ffff8000: 4f7fff80
+observed i32_to_f32.ffff8000: c7000000
+observed f32_bits_roundtrip.ffff8000: ffff8000
+observed i16_to_i32.ffff8000: 00008000
+observed f32_to_i32.ffffffff: 80000000
+observed f32_to_u32.ffffffff: 00000000
+observed u32_to_f32.ffffffff: 4f800000
+observed i32_to_f32.ffffffff: bf800000
+observed f32_bits_roundtrip.ffffffff: ffffffff
+observed i16_to_i32.ffffffff: 0000ffff
+observed f32_to_i32.4f000000: 7fffff80
+observed f32_to_u32.4f000000: 80000000
+observed u32_to_f32.4f000000: 4e9e0000
+observed i32_to_f32.4f000000: 4e9e0000
+observed f32_bits_roundtrip.4f000000: 4f000000
+observed i16_to_i32.4f000000: 00000000
+observed f32_to_i32.cf000001: 80000000
+observed f32_to_u32.cf000001: 00000000
+observed u32_to_f32.cf000001: 4f4f0000
+observed i32_to_f32.cf000001: ce440000
+observed f32_bits_roundtrip.cf000001: cf000001
+observed i16_to_i32.cf000001: 00000001
+observed f32_to_i32.4f800000: 7fffff80
+observed f32_to_u32.4f800000: ffffff00
+observed u32_to_f32.4f800000: 4e9f0000
+observed i32_to_f32.4f800000: 4e9f0000
+observed f32_bits_roundtrip.4f800000: 4f800000
+observed i16_to_i32.4f800000: 00000000
+observed f32_to_i32.7f800000: 7fffff80
+observed f32_to_u32.7f800000: ffffff00
+observed u32_to_f32.7f800000: 4eff0000
+observed i32_to_f32.7f800000: 4eff0000
+observed f32_bits_roundtrip.7f800000: 7f800000
+observed i16_to_i32.7f800000: 00000000
+observed f32_to_i32.ff800000: 80000000
+observed f32_to_u32.ff800000: 00000000
+observed u32_to_f32.ff800000: 4f7f8000
+observed i32_to_f32.ff800000: cb000000
+observed f32_bits_roundtrip.ff800000: ff800000
+observed i16_to_i32.ff800000: 00000000
+observed f32_to_i32.7f800001: 80000000
+observed f32_to_u32.7f800001: 00000000
+observed u32_to_f32.7f800001: 4eff0000
+observed i32_to_f32.7f800001: 4eff0000
+observed f32_bits_roundtrip.7f800001: 7f800001
+observed i16_to_i32.7f800001: 00000001
+observed f32_to_i32.7fc00000: 80000000
+observed f32_to_u32.7fc00000: 00000000
+observed u32_to_f32.7fc00000: 4eff8000
+observed i32_to_f32.7fc00000: 4eff8000
+observed f32_bits_roundtrip.7fc00000: 7fc00000
+observed i16_to_i32.7fc00000: 00000000
+conversions vectors.f32_to_i32: 3145 inputs, 0 mismatched, 20 allowed differences
+conversions vectors.f32_to_u32: 3145 inputs, 0 mismatched, 20 allowed differences
+conversions vectors.u32_to_f32: 3145 inputs, 0 mismatched, 0 allowed differences
+conversions vectors.i32_to_f32: 3145 inputs, 0 mismatched, 0 allowed differences
+conversions vectors.f32_bits_roundtrip: 3145 inputs, 0 mismatched, 0 allowed differences
+conversions vectors.i16_to_i32: 3145 inputs, 1565 mismatched, 0 allowed differences
+conversions vectors.f32_to_i32.nonfinite: 20 inputs, 1 equal to Rust as, 0 zero
+conversions vectors.f32_to_u32.nonfinite: 20 inputs, 19 equal to Rust as, 19 zero
+conversions vectors: input fnv1a64 1ba4419a8770ec70, gpu output fnv1a64 75b07a8d12dabf99
+  i16_to_i32 00008000: gpu 00008000, expected Some(4294934528)
+  i16_to_i32 0000ffff: gpu 0000ffff, expected Some(4294967295)
+  i16_to_i32 00ffffff: gpu 0000ffff, expected Some(4294967295)
+  i16_to_i32 7fffff7f: gpu 0000ff7f, expected Some(4294967167)
+  i16_to_i32 7fffffc0: gpu 0000ffc0, expected Some(4294967232)
+conversions random.f32_to_i32: 4096 inputs, 0 mismatched, 11 allowed differences
+conversions random.f32_to_u32: 4096 inputs, 0 mismatched, 11 allowed differences
+conversions random.u32_to_f32: 4096 inputs, 0 mismatched, 0 allowed differences
+conversions random.i32_to_f32: 4096 inputs, 0 mismatched, 0 allowed differences
+conversions random.f32_bits_roundtrip: 4096 inputs, 0 mismatched, 0 allowed differences
+conversions random.i16_to_i32: 4096 inputs, 2066 mismatched, 0 allowed differences
+conversions random.f32_to_i32.nonfinite: 11 inputs, 0 equal to Rust as, 0 zero
+conversions random.f32_to_u32.nonfinite: 11 inputs, 11 equal to Rust as, 11 zero
+conversions random: input fnv1a64 1da4bf948dfa3488, gpu output fnv1a64 8b8e9e7e1c74d360
+  i16_to_i32 2a73dedb: gpu 0000dedb, expected Some(4294958811)
+  i16_to_i32 412efaf1: gpu 0000faf1, expected Some(4294966001)
+  i16_to_i32 5e26f94c: gpu 0000f94c, expected Some(4294965580)
+  i16_to_i32 f0c39cf4: gpu 00009cf4, expected Some(4294941940)
+  i16_to_i32 c24cd384: gpu 0000d384, expected Some(4294955908)
+FAILED: some GPU words differ from the prototype where WGSL determines them

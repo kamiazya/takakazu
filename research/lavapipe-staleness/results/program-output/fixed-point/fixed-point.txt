@@ -1,0 +1,4 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+fixed_point vectors: 27776 inputs, 0 mismatched words, input fnv1a64 564c4db9930aac94, cpu output fnv1a64 44ffb46bb580a08d, gpu output fnv1a64 44ffb46bb580a08d
+fixed_point random: 4194304 inputs, 0 mismatched words, input fnv1a64 683eab0d97fd8e85, cpu output fnv1a64 069b53e0adce113a, gpu output fnv1a64 069b53e0adce113a
+all GPU words equal to the CPU

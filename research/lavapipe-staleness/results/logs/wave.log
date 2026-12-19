@@ -1,0 +1,35 @@
+== wave
+(Lean generator build output omitted; full log not committed)
+ICD: /usr/share/vulkan/icd.d/lvp_icd.json
+package: libvulkan1 1.3.275.0-1build1
+package: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+    Finished `release` profile [optimized] target(s) in 0.89s
+== wave: GPU against CPU
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+wave_step vectors: 208 pairs, 0 mismatched values, largest difference 0 ULP, input fnv1a64 4770c3493ca53c2d, cpu output fnv1a64 cb8971073d0b11fa, gpu output fnv1a64 cb8971073d0b11fa
+wave_step vectors f32 results: 13312 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step unit: 262144 pairs, 0 mismatched values, largest difference 0 ULP, input fnv1a64 530e1581581fff02, cpu output fnv1a64 a0aebb3e33d5787b, gpu output fnv1a64 a0aebb3e33d5787b
+wave_step unit f32 results: 16777216 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step scaled: 262144 pairs, 0 mismatched values, largest difference 0 ULP, input fnv1a64 dedb3e30c2b52cf5, cpu output fnv1a64 2bae81287ac4822e, gpu output fnv1a64 2bae81287ac4822e
+wave_step scaled f32 results: 16777216 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+all GPU values equal to the CPU, bit for bit
+== negative control: a changed coefficient
+wave_step vectors: 208 pairs, 7352 mismatched values, largest difference 2024587200 ULP, input fnv1a64 4770c3493ca53c2d, cpu output fnv1a64 cb8971073d0b11fa, gpu output fnv1a64 cf398ecf67fc47e4
+wave_step vectors f32 results: 13312 results compared, 0 both NaN (0 of them with different bits), 7352 mismatched
+wave_step unit: 4096 pairs, 147456 mismatched values, largest difference 2031048576 ULP, input fnv1a64 97109593b3ba9870, cpu output fnv1a64 a22f25ba689896c3, gpu output fnv1a64 e908bb9d4e2e1ad9
+wave_step unit f32 results: 262144 results compared, 0 both NaN (0 of them with different bits), 147456 mismatched
+wave_step scaled: 4096 pairs, 139117 mismatched values, largest difference 2500931200 ULP, input fnv1a64 146d2f1260de082a, cpu output fnv1a64 4fc1e3ce3a6346f2, gpu output fnv1a64 35575a30de1edf6a
+wave_step scaled f32 results: 262144 results compared, 0 both NaN (0 of them with different bits), 139117 mismatched
+negative control: the changed coefficient was found
+== negative control: a changed neighbour index
+wave_step vectors: 208 pairs, 7276 mismatched values, largest difference 2089817659 ULP, input fnv1a64 4770c3493ca53c2d, cpu output fnv1a64 cb8971073d0b11fa, gpu output fnv1a64 61061442cf378981
+wave_step vectors f32 results: 13312 results compared, 0 both NaN (0 of them with different bits), 7276 mismatched
+wave_step unit: 4096 pairs, 147455 mismatched values, largest difference 2090238946 ULP, input fnv1a64 97109593b3ba9870, cpu output fnv1a64 a22f25ba689896c3, gpu output fnv1a64 5a071e26930b8900
+wave_step unit f32 results: 262144 results compared, 0 both NaN (0 of them with different bits), 147455 mismatched
+wave_step scaled: 4096 pairs, 115145 mismatched values, largest difference 2590504453 ULP, input fnv1a64 146d2f1260de082a, cpu output fnv1a64 4fc1e3ce3a6346f2, gpu output fnv1a64 e3967b9539159921
+wave_step scaled f32 results: 262144 results compared, 0 both NaN (0 of them with different bits), 115145 mismatched
+negative control: the changed index was found
+== record
+the run observed what records/wave.json records (recorded 2026-12-05)
+run-wave.sh exit code: 0

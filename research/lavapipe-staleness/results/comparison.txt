@@ -1,0 +1,10 @@
+conversions: results equal (138 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 8/8 as expected
+exp: results equal (26 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+fixed-point: results equal (6 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+overflow-policy: results equal (9 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+prefix-xor: results equal (9 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+scalar-params: results equal (101 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+splitmix64: results equal (9 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+two-sum: results equal (87 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+wave: results equal (24 equal, 0 differ, 0+0 one-sided); identity differs on ['date']; stale vs target: True; controls 7/7 as expected
+controls all as expected: True

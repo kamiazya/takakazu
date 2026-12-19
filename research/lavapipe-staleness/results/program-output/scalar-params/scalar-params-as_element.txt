@@ -1,0 +1,35 @@
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", device type Cpu, driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan, vendor 0x10005, device 0x0
+  pair 2, cell 9: gpu 0xbb379c5c, cpu 0x3dd89600
+  pair 2, cell 10: gpu 0x3edc0daa, cpu 0x3edc1064
+  pair 2, cell 11: gpu 0xb84bbfd0, cpu 0x3dda9a2f
+  pair 2, cell 12: gpu 0x3a4b89a7, cpu 0xbc1d3bd4
+  pair 2, cell 13: gpu 0x3a6641c7, cpu 0x3cfafd63
+wave_step default: 8224 pairs, 8223 compared, 294199 mismatched values, 0 of 1 other pairs identical, input fnv1a64 06b99c3cb77c94d8, cpu output fnv1a64 e7965efddd9f694b, gpu output fnv1a64 33c56fd5038a09a9
+wave_step default compared values: 526272 results compared, 0 both NaN (0 of them with different bits), 294199 mismatched
+wave_step default other values: 64 results compared, 22 both NaN (0 of them with different bits), 7 mismatched
+  pair 2, cell 9: gpu 0x396230e7, cpu 0xbbafe420
+  pair 2, cell 10: gpu 0xbea4645b, cpu 0xbea45ffb
+  pair 2, cell 11: gpu 0xb6172a02, cpu 0xb7ac84fd
+  pair 2, cell 12: gpu 0xb995d0c1, cpu 0xbd4bdff8
+  pair 2, cell 13: gpu 0xbee1ef1e, cpu 0xbf5c6844
+wave_step undamped: 8224 pairs, 8223 compared, 293940 mismatched values, 0 of 1 other pairs identical, input fnv1a64 01e7a830dc2b8328, cpu output fnv1a64 ea4a7399163ff380, gpu output fnv1a64 d53952c72f58610b
+wave_step undamped compared values: 526272 results compared, 0 both NaN (0 of them with different bits), 293940 mismatched
+wave_step undamped other values: 64 results compared, 22 both NaN (0 of them with different bits), 10 mismatched
+  pair 0, cell 9: gpu 0x80000000, cpu 0x00000000
+  pair 0, cell 10: gpu 0x80000000, cpu 0x00000000
+  pair 0, cell 11: gpu 0x80000000, cpu 0x00000000
+  pair 0, cell 12: gpu 0x80000000, cpu 0x00000000
+  pair 0, cell 13: gpu 0x80000000, cpu 0x00000000
+wave_step negative_b: 8224 pairs, 8223 compared, 294701 mismatched values, 0 of 1 other pairs identical, input fnv1a64 40e4d70bfde6472c, cpu output fnv1a64 0cc52b924b49a5c4, gpu output fnv1a64 bbe9412d2672e1c6
+wave_step negative_b compared values: 526272 results compared, 0 both NaN (0 of them with different bits), 294701 mismatched
+wave_step negative_b other values: 64 results compared, 22 both NaN (0 of them with different bits), 4 mismatched
+wave_step a_inf: 8224 pairs, 0 compared, 0 mismatched values, 0 of 8224 other pairs identical, input fnv1a64 4a4bac2cfbffe435, cpu output fnv1a64 37200157ec4f28a8, gpu output fnv1a64 8786fb52d5306144
+wave_step a_inf compared values: 0 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step a_inf other values: 526336 results compared, 22 both NaN (0 of them with different bits), 296042 mismatched
+wave_step b_nan: 8224 pairs, 0 compared, 0 mismatched values, 8224 of 8224 other pairs identical, input fnv1a64 952724b2ebfe55cc, cpu output fnv1a64 85b88671a72c43ee, gpu output fnv1a64 85b88671a72c43ee
+wave_step b_nan compared values: 0 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step b_nan other values: 526336 results compared, 296067 both NaN (0 of them with different bits), 0 mismatched
+wave_step d_neg_inf: 8224 pairs, 0 compared, 0 mismatched values, 8223 of 8224 other pairs identical, input fnv1a64 898bfb34eabdf9a0, cpu output fnv1a64 0f1133f8795ef11d, gpu output fnv1a64 f7ea9f8b0cad8f9d
+wave_step d_neg_inf compared values: 0 results compared, 0 both NaN (0 of them with different bits), 0 mismatched
+wave_step d_neg_inf other values: 526336 results compared, 64 both NaN (0 of them with different bits), 4 mismatched
+FAILED: some compared GPU values differ from the CPU
