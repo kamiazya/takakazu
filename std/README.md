@@ -8,7 +8,14 @@ It also defines the assurance model (`Evident.Verification.Assurance`): the stat
 (proven, tested, assumed, unknown, refuted) and their partial order, how the status and
 assumptions of a conclusion follow from its premises, and the check of a set of claims against
 a requirement profile. A requirement reads every claim with its id: when two claims share an
-id, the weakest decides, so a refuted claim fails the requirement wherever it stands. The check
+id, the weakest decides, so a refuted claim fails the requirement wherever it stands. A
+requirement can also state the assumptions that it allows (`checkAllowing`): a claim that
+carries an assumption outside that list fails it whatever its status, and with no list none is
+allowed; this reading is never more permissive than the reading by status
+(`Requirement.SatisfiedAllowing.satisfied`), and allowing the name of an assumed claim does not
+make it reach proven or tested. A claim cannot say that its assumptions are not known: an empty
+list reads as "none", so a caller that may not know them refuses such a claim before this
+check. The check
 reads the claims it is given and cannot see that one was removed; checked against an inventory
 (the issuer's count of the records for each id), a removal is detected, and against an
 inventory that the full records match, removing a claim or a support never turns an unmet
