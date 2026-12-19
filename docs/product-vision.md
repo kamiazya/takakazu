@@ -61,9 +61,15 @@ With accuracy first, an exact realization is preferred. With speed first, a fast
 
 Qualities that cannot be compared, ties and missing information are never resolved silently. The conditions under which a selection is determined are stated, and outside them the result says what is missing.
 
-A quality requirement is not assurance information. A requirement says what is asked for; assurance says what is known about a claim and on what evidence. A requirement refers to the guarantees it needs and does not redefine how they are evaluated.
+- A tie is refused by default, and the refusal names the tied candidates and the reason. A requirement may state a rule that resolves ties; without one, none is applied.
+- The result does not depend on the order in which candidates are listed. Candidates are put in the order of their names before the selection, and two candidates with one name are refused.
+- A metric whose way of measuring, unit, environment or comparability is unknown is never preferred. A count computed from an implementation is not a measured cost, and a measured cost refers to the record of its measurement.
+
+A quality requirement is not assurance information. A requirement says what is asked for; assurance says what is known about a claim and on what evidence. A requirement refers to the guarantees it needs and does not redefine how they are evaluated. Where the evidence can be checked for completeness, the complete check is used; where a list of the expected evidence is needed and is missing, the request is refused, and the weaker check is not used in its place.
 
 A requirement can constrain the capabilities and the place of execution that may be used. The plan records the place that was chosen.
+
+How a generated function is called and how its inputs and result are read are managed by the compiler as a set of supported pairs. A requirement selects among them and does not define one, and code generation does not change the pair after the selection.
 
 That a computation can fail at run time is expressible as a requirement. Where a requirement can be checked when the realization is selected, refusing at selection is preferred to failing at run time.
 
