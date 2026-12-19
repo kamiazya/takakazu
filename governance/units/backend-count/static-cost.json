@@ -1,0 +1,19 @@
+{
+ "unit": "backend-count/static-cost",
+ "owner": "Evidentc.Backend",
+ "modules": [
+  "Evidentc.Backend.Count"
+ ],
+ "theorems": [
+  "Evidentc.Backend.Program.staticCost_divisions_eq_zero_iff",
+  "Evidentc.Backend.Program.staticCost_selections_eq_zero_iff",
+  "Evidentc.Backend.Program.staticCost_loops_eq_zero_iff",
+  "Evidentc.Backend.Program.staticCost_divisions_add_selections_add_loops_le",
+  "Evidentc.Backend.legalize_ok_supported",
+  "Evidentc.Backend.legalize_ok_divisions_eq_zero"
+ ],
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "Static counts of a program of the shared u32 IR, computed from the operations it uses (Evidentc.Backend.Program.ops) and never stated by hand: the operations other than names and bindings, the divisions and remainders, the selections and the loops, as the four Nat fields of Evidentc.Backend.StaticCost (Program.staticCost), with each of the last three counts zero exactly when its operations are not among Program.ops, their sum at most the operations, and, through legalize, that a backend declares no operation of a program it accepts unsupported and that a backend declaring div and rem unsupported accepts only programs whose division count is zero; definitions and theorems on what Evidentc.Backend already has (Program.ops, legalize), with no new operation of the IR and no change to another module; a count of what is written, a loop body counted once whatever the loop's count: not a measurement, not a time and not a bound on what a run executes; no count of branches (the IR's select evaluates all its operands and has no branch, and whether a target emits a branch is not counted); no relation to the static cost of the lowered Rust or WGSL function (Evidentc.Target.Cost) is proved; built by the library's globs and not imported by the root module Evidentc; Lean v4.36.0. Incubation evidence, with its gap: no experiment on the main branch uses a workaround for these counts. The workaround is only in two draft pull requests that are not merged, #794 at 7de6e60 and #805 at d2e097d: there the candidates of Evidentc/Realization/Scenarios.lean state their capabilities and their division counts by hand (requires, costs), which experiments/requirement-driven-selection of those pull requests writes out, and in the second Evidentc/Realization/Assured.lean also defines its own counts from Program.ops (operations, divisions, and selections and loops as one count)"
+}
