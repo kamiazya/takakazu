@@ -1,19 +1,27 @@
-'Evidentc.Claim.toStdWith_congr' depends on axioms: [propext]
+'Evidentc.AssumptionTable.Forgets.weakens' does not depend on any axioms
+'Evidentc.Claim.toStdWith_eq_none_iff' depends on axioms: [propext]
 'Evidentc.Claim.toStdWith_nil' does not depend on any axioms
 'Evidentc.Level.satisfiedBy_iff' depends on axioms: [propext]
 'Evidentc.Level.satisfiedBy_proven' depends on axioms: [propext]
 'Evidentc.Level.satisfiedBy_tested' depends on axioms: [propext]
 'Evidentc.Level.toStatus_text' does not depend on any axioms
+'Evidentc.mem_filterMap_toStdWith' depends on axioms: [propext, Quot.sound]
 'Evidentc.parseAllowingProfile_of_parseProfile' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.requirementMet_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.requirementMet_iff_claims' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.requirementMet_of_weakens' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.runCheckWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.satisfiedAllowing_toStdWith' depends on axioms: [propext, Quot.sound]
 'Evidentc.satisfied_iff_satisfiedFirst_of_wellFormed' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.satisfied_withBuildProfiles' depends on axioms: [propext, Quot.sound]
 'Evidentc.unmetRequirementsWith_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.unmetRequirementsWith_eq_nil_iff_met' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirementsWith_level_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirementsWith_ne_nil_of_unknown' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirementsWith_no_assumptions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.unmetRequirementsWith_no_assumptions_of_allowed_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evidentc.unmetRequirementsWith_of_forgets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.unmetRequirementsWith_of_weakens' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.unmetRequirements_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Claim.0.Evidentc.mapM_ok_map' depends on axioms: [propext, Quot.sound]

@@ -37,9 +37,9 @@ that model.
 
 A requirement asks that a claim reach a level (`Level`): proven, or at least tested, and that
 the claim carry no assumption that the requirement does not allow. `runCheck` reads
-requirements as `claim=level,claim=level`, checks them with
-`Evident.Verification.Assurance.checkAllowing`, and reports every one that the claims do not
-meet.
+requirements as `claim=level,claim=level`, checks each as
+`Evident.Verification.Assurance.Requirement.SatisfiedAllowing` reads it, and reports every one
+that the claims do not meet.
 
 A requirement may allow named assumptions: `claim=level/a+b` allows the assumptions `a` and
 `b`, and `claim=level` allows none. The level and the allowed assumptions are two independent
@@ -53,28 +53,41 @@ allowed (`unmetRequirementsWith_eq_nil_iff`). So:
 
 * a claim whose assumptions are not known meets no requirement, whatever the requirement
   allows (`unmetRequirementsWith_ne_nil_of_unknown`);
-* forgetting entries of a table (known to not known) never turns "unmet" into "met"
-  (`unmetRequirementsWith_of_forgets`);
+* a table that knows less or names more never turns "unmet" into "met": an entry may be
+  forgotten (known to not known) or grow (more assumptions named)
+  (`unmetRequirementsWith_of_weakens`, `unmetRequirementsWith_of_forgets`);
 * a claim with an assumption that the requirement does not allow fails it, whatever its
-  status, and a requirement written without `/` is met only by claims that the table states to
-  rest on no assumption (`unmetRequirementsWith_no_assumptions`).
+  status, and a requirement that allows none is met only by claims that the table states to
+  rest on no assumption (`unmetRequirementsWith_no_assumptions_of_allowed_nil`,
+  `unmetRequirementsWith_no_assumptions`);
+* a manifest claim whose assumptions are not known has no reading as a claim of the assurance
+  model (`Claim.toStdWith_eq_none_iff`): no function here turns "not known" into "none".
 
-`runCheck` and `unmetRequirements` take no table. They read a manifest claim as it is
-written, and a manifest claim states no assumption: they are the check with the table that
-answers "no assumption" for every id. This is the statement of the manifest, not a default for
-a missing row. Their verdict is the one of `Evident.Verification.Assurance.check`
-(`unmetRequirements_eq_nil_iff`). A generator that passes a table writes its own answer for the
-ids it does not list, and "not known" is the safe one. A manifest key for the assumptions of a
-claim is not defined here: `Claim.json` writes none.
+`runCheck` and `unmetRequirements` take no table. They are the check with the table that
+answers "no assumption" for every id, and their verdict is the one of
+`Evident.Verification.Assurance.check` (`unmetRequirements_eq_nil_iff`). A generator that
+passes a table writes its own answer for the ids it does not list, and "not known" is the safe
+one. A manifest key for the assumptions of a claim is not defined here: `Claim.json` writes
+none.
 
-What the check with a table does not contain:
+What the check does not contain:
 
+* without a table, whether a claim rests on an assumption. The manifest format has no field
+  for assumptions, so the check without a table reads every manifest claim as naming none.
+  This is a reading by design, and nothing establishes it: a generator whose claims rest on
+  assumptions must use the form with a table (`runCheckWith`);
 * whether the table is true. A table may state "no assumption" for a claim that rests on one,
   and the check then reads the claim as resting on none. A table is not pinned and has no
   inventory, as claims have one (`Evident.Verification.Assurance.checkComplete`): an entry
-  replaced by another known entry is not detected. Only forgetting an entry is harmless;
+  replaced by another entry that knows more or names less is not detected;
 * an assumption name is a string, compared exactly. Names have no canonical form: `a=proven/ x`
-  allows the name ` x`, with its space, and not `x`;
+  allows the name ` x`, with its space, and not `x`. A name that a requirement allows is never
+  empty and contains none of `,`, `+` and `/`, which the grammar reads as separators; a name of
+  a table is not restricted, and one that contains `, ` makes a message ambiguous, since a
+  message separates the names it lists with `, `;
+* which claim a message names when several claims with one id fail a requirement in the same
+  way: the first of them, so the claim named can depend on the order of the claims. The verdict
+  does not;
 * whether an allowed assumption holds.
 -/
 
@@ -121,23 +134,45 @@ forgotten. Each entry of `assume'` is `none` or the entry of `assume`. -/
 def AssumptionTable.Forgets (assume' assume : AssumptionTable) : Prop :=
   ∀ id, assume' id = none ∨ assume' id = assume id
 
+/-- `AssumptionTable.Weakens assume' assume`: the table `assume'` says no more in favour of any
+claim than `assume`. Each entry of `assume'` is `none`, or names every assumption that the
+entry of `assume` names, and possibly more. -/
+def AssumptionTable.Weakens (assume' assume : AssumptionTable) : Prop :=
+  ∀ id, assume' id = none ∨
+    ∃ as as', assume id = some as ∧ assume' id = some as' ∧ as ⊆ as'
+
+/-- Forgetting entries is one way of weakening a table. -/
+theorem AssumptionTable.Forgets.weakens {assume' assume : AssumptionTable}
+    (h : AssumptionTable.Forgets assume' assume) : AssumptionTable.Weakens assume' assume :=
+  fun id => by
+    rcases h id with h | h
+    · exact .inl h
+    · cases hA : assume id with
+      | none => exact .inl (h.trans hA)
+      | some as => exact .inr ⟨as, as, rfl, h.trans hA, List.Subset.refl _⟩
+
 /-- A manifest claim as a claim of the assurance model, with no premises and the assumptions
-that the table `assume` gives for its id; none when the entry is `none`. The requirement check
-never reads the result for a claim whose entry is `none` as a claim without assumptions: it
-refuses such a claim first (`requirementMet`). -/
-def Claim.toStdWith (assume : AssumptionTable) (c : Claim) :
-    Evident.Verification.Assurance.Claim :=
+`as`, which the caller states. -/
+def Claim.toStdAssuming (as : List String) (c : Claim) : Evident.Verification.Assurance.Claim :=
   { id := c.id, status := c.status, evidence := c.evidence, scope := c.scope,
-    premises := [], assumptions := (assume c.id).getD [] }
+    premises := [], assumptions := as }
 
-/-- With the table that states no assumption for every claim, `Claim.toStdWith` is
+/-- A manifest claim as a claim of the assurance model, with no premises and the assumptions
+that the table `assume` gives for its id. There is none when the entry is `none`: a claim whose
+assumptions are not known has no reading as a claim of the assurance model, in which an empty
+list of assumptions says that the claim rests on none. -/
+def Claim.toStdWith (assume : AssumptionTable) (c : Claim) :
+    Option Evident.Verification.Assurance.Claim :=
+  (assume c.id).map c.toStdAssuming
+
+/-- With the table that states no assumption for every claim, `Claim.toStdWith` gives
 `Claim.toStd`. -/
-theorem Claim.toStdWith_nil : Claim.toStdWith (fun _ => some []) = Claim.toStd := rfl
+theorem Claim.toStdWith_nil (c : Claim) : c.toStdWith (fun _ => some []) = some c.toStd := rfl
 
-/-- `Claim.toStdWith` reads the table at the id of the claim only. -/
-theorem Claim.toStdWith_congr {assume' assume : AssumptionTable} {c : Claim}
-    (h : assume' c.id = assume c.id) : c.toStdWith assume' = c.toStdWith assume := by
-  simp [Claim.toStdWith, h]
+/-- An unknown entry, and only an unknown entry, yields no claim of the assurance model. -/
+theorem Claim.toStdWith_eq_none_iff {assume : AssumptionTable} {c : Claim} :
+    c.toStdWith assume = none ↔ assume c.id = none := by
+  simp [Claim.toStdWith]
 
 /-- One claim as an inline JSON object with the keys `claim`, `status`, `evidence` and
 `scope`, in this order. -/
@@ -270,9 +305,10 @@ def parseProfile (spec : String) : Except String Evident.Verification.Assurance.
 
 /-- One requirement written as `claim=level` (no assumption allowed) or `claim=level/a+b` (the
 assumptions `a` and `b` allowed: after the level a `/`, then the names separated by `+`). An
-error for a malformed item, an unknown level or an empty assumption name. The level is read
-first as in `parseProfile`, so an item that `parseProfile` reads is read the same
-(`parseAllowingProfile_of_parseProfile`). -/
+error for a malformed item, an unknown level or an empty assumption name. A name that is read
+contains none of `,`, `+` and `/`: a profile is split at each `,`, the names at each `+`, and a
+second `/` after the level is an error. The level is read first as in `parseProfile`, so an
+item that `parseProfile` reads is read the same (`parseAllowingProfile_of_parseProfile`). -/
 def parseAllowingRequirement (item : String) :
     Except String Evident.Verification.Assurance.AllowingRequirement :=
   match item.splitOn "=" with
@@ -342,13 +378,17 @@ theorem parseAllowingProfile_of_parseProfile {spec : String}
   · cases h
 
 /-- The message for a requirement that `claims`, with the assumptions of the table `assume`, do
-not meet. Every claim with the id is read, and the claim that the message names does not depend
-on where the claims with a status below the requirement stand among the others:
+not meet. Every claim with the id is read, and the kind of failure that the message reports
+does not depend on the order of the claims: a status below the requirement before assumptions
+that are not known, before assumptions that are not allowed. Among several claims that fail in
+the kind reported, the message names the first, so the claim named can depend on the order.
 
 * when a claim with the id is below the required status, the message names the first such
-  claim and its status, and then that its assumptions are not known, or those of the
-  assumptions that the table gives it which the requirement does not allow, if any (an
-  `assumed` claim's own id is not repeated: its status says it);
+  claim and its status, and then that its assumptions are not known (written `actual
+  <status>; the assumptions of the claim are not known`: the status as in the message for a
+  status alone, then a `;`, so that a status `unknown` is not read as the assumptions), or
+  those of the assumptions that the table gives it which the requirement does not allow, if
+  any (an `assumed` claim's own id is not repeated: its status says it);
 * otherwise, when the assumptions of a claim with the id are not known, it names the first
   such claim and says so;
 * otherwise it names the first claim with the id that carries an assumption which the
@@ -362,20 +402,21 @@ def unmetMessageWith (assume : AssumptionTable) (claims : List Claim)
     if as.isEmpty then "" else s!" under assumptions not allowed: {", ".intercalate as}"
   let required : String := s!"{r.claim}: required {Status.text r.required}"
   let notKnown : String := "assumptions of the claim are not known"
+  let carriedNotAllowed (c : Claim) : List String :=
+    match c.toStdWith assume with
+    | some s => notAllowed s.carried
+    | none => []
   match claims.find? (fun c => c.id == r.claim && !r.required.ble c.status) with
   | some c =>
     match assume c.id with
-    | none => s!"{required}, actual {c.status.text}, {notKnown} ({c.scope})"
+    | none => s!"{required}, actual {c.status.text}; the {notKnown} ({c.scope})"
     | some as => s!"{required}, actual {c.status.text}{under (notAllowed as)} ({c.scope})"
   | none =>
     match claims.find? (fun c => c.id == r.claim && (assume c.id).isNone) with
     | some c => s!"{required}, {notKnown} ({c.scope})"
     | none =>
-      match claims.find? (fun c =>
-        c.id == r.claim && !(notAllowed (c.toStdWith assume).carried).isEmpty) with
-      | some c =>
-        let as := notAllowed (c.toStdWith assume).carried
-        s!"{required}, actual {c.status.text}{under as} ({c.scope})"
+      match claims.find? (fun c => c.id == r.claim && !(carriedNotAllowed c).isEmpty) with
+      | some c => s!"{required}, actual {c.status.text}{under (carriedNotAllowed c)} ({c.scope})"
       | none => s!"{r.claim}: no such claim"
 
 /-- The message for a requirement that `claims` do not reach: `unmetMessageWith` with the table
@@ -385,26 +426,88 @@ def unmetMessage (claims : List Claim) (r : Evident.Verification.Assurance.Requi
     String :=
   unmetMessageWith (fun _ => some []) claims { toRequirement := r }
 
-/-- Whether `claims`, with the assumptions of the table `assume`, meet the requirement `r`: the
-table has an entry other than `none` for every claim with the id `r.claim`, and the claims, read
-with those assumptions, satisfy `r` under its allowed assumptions
-(`Evident.Verification.Assurance.Requirement.holdsAllowing`). A claim whose assumptions are not
-known is refused here, before its assumptions are read. -/
+/-- Whether `claims`, with the assumptions of the table `assume`, meet the requirement `r`:
+every claim with the id `r.claim` has a reading as a claim of the assurance model
+(`Claim.toStdWith`: its assumptions are known), and the claims that have one satisfy `r` under
+its allowed assumptions (`Evident.Verification.Assurance.Requirement.holdsAllowing`). A claim
+whose assumptions are not known is refused by the first condition, and is not among the claims
+that the second reads. The first condition is redundant while a table is read by claim id: all
+the claims with one id then share an entry, so with an unknown entry the second condition finds
+no claim with the id. It is kept as a second guard. -/
 def requirementMet (assume : AssumptionTable) (claims : List Claim)
     (r : Evident.Verification.Assurance.AllowingRequirement) : Bool :=
-  (claims.all fun c => !(c.id == r.claim) || (assume c.id).isSome) &&
-    r.toRequirement.holdsAllowing r.allowed (claims.map (Claim.toStdWith assume))
+  (claims.all fun c => !(c.id == r.claim) || (c.toStdWith assume).isSome) &&
+    r.toRequirement.holdsAllowing r.allowed (claims.filterMap (Claim.toStdWith assume))
+
+/-- The claims of the assurance model that manifest claims have under a table: one for each
+claim whose entry is known, with the assumptions of the entry. -/
+theorem mem_filterMap_toStdWith {assume : AssumptionTable} {claims : List Claim}
+    {s : Evident.Verification.Assurance.Claim} :
+    s ∈ claims.filterMap (Claim.toStdWith assume) ↔
+      ∃ c ∈ claims, ∃ as, assume c.id = some as ∧ c.toStdAssuming as = s := by
+  simp [List.mem_filterMap, Claim.toStdWith]
 
 theorem requirementMet_iff {assume : AssumptionTable} {claims : List Claim}
     {r : Evident.Verification.Assurance.AllowingRequirement} :
     requirementMet assume claims r = true ↔
       (∀ c ∈ claims, c.id = r.claim → (assume c.id).isSome = true) ∧
-        r.toRequirement.SatisfiedAllowing r.allowed (claims.map (Claim.toStdWith assume)) := by
+        r.toRequirement.SatisfiedAllowing r.allowed
+          (claims.filterMap (Claim.toStdWith assume)) := by
   simp only [requirementMet, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-    Bool.not_eq_true', beq_eq_false_iff_ne,
+    Bool.not_eq_true', beq_eq_false_iff_ne, Claim.toStdWith, Option.isSome_map,
     Evident.Verification.Assurance.Requirement.holdsAllowing_iff]
   refine and_congr_left fun _ => forall_congr' fun c => imp_congr_right fun _ => ?_
   by_cases h : c.id = r.claim <;> simp [h]
+
+/-- `requirementMet` in terms of the manifest claims: a claim with the id exists, and every
+claim with the id has a known entry, reaches the required status, and carries, with the
+assumptions of its entry, no assumption that the requirement does not allow. -/
+theorem requirementMet_iff_claims {assume : AssumptionTable} {claims : List Claim}
+    {r : Evident.Verification.Assurance.AllowingRequirement} :
+    requirementMet assume claims r = true ↔
+      (∃ c ∈ claims, c.id = r.claim) ∧ ∀ c ∈ claims, c.id = r.claim →
+        ∃ as, assume c.id = some as ∧ r.required ≤ c.status ∧
+          ∀ a ∈ (c.toStdAssuming as).carried, a ∈ r.allowed := by
+  rw [requirementMet_iff, Evident.Verification.Assurance.Requirement.satisfiedAllowing_iff]
+  constructor
+  · rintro ⟨hk, ⟨s, hs, hsid⟩, hall⟩
+    obtain ⟨c0, hc0, as0, _, rfl⟩ := mem_filterMap_toStdWith.1 hs
+    refine ⟨⟨c0, hc0, hsid⟩, fun c hc hid => ?_⟩
+    cases hA : assume c.id with
+    | none => simpa [hA] using hk c hc hid
+    | some as =>
+      exact ⟨as, rfl, hall _ (mem_filterMap_toStdWith.2 ⟨c, hc, as, hA, rfl⟩) hid⟩
+  · rintro ⟨⟨c0, hc0, hid0⟩, h⟩
+    refine ⟨fun c hc hid => ?_, ?_, ?_⟩
+    · obtain ⟨as, hA, _⟩ := h c hc hid
+      simp [hA]
+    · obtain ⟨as, hA, _⟩ := h c0 hc0 hid0
+      exact ⟨_, mem_filterMap_toStdWith.2 ⟨c0, hc0, as, hA, rfl⟩, hid0⟩
+    · intro s hs hsid
+      obtain ⟨c, hc, as, hA, rfl⟩ := mem_filterMap_toStdWith.1 hs
+      obtain ⟨as', hA', hle, hall⟩ := h c hc hsid
+      rw [hA] at hA'
+      cases hA'
+      exact ⟨hle, hall⟩
+
+/-- A requirement that is met with a table is met with every table that the first weakens
+(`AssumptionTable.Weakens`). -/
+theorem requirementMet_of_weakens {assume' assume : AssumptionTable} {claims : List Claim}
+    {r : Evident.Verification.Assurance.AllowingRequirement}
+    (hw : AssumptionTable.Weakens assume' assume)
+    (h : requirementMet assume' claims r = true) : requirementMet assume claims r = true := by
+  rw [requirementMet_iff_claims] at h ⊢
+  refine ⟨h.1, fun c hc hid => ?_⟩
+  obtain ⟨as', hA', hle, hall⟩ := h.2 c hc hid
+  rcases hw c.id with hn | ⟨as, as'', hA, hA'', hsub⟩
+  · rw [hn] at hA'
+    cases hA'
+  · rw [hA''] at hA'
+    cases hA'
+    refine ⟨as, hA, hle, fun a ha => hall a ?_⟩
+    simp only [Claim.toStdAssuming, Evident.Verification.Assurance.Claim.carried,
+      List.mem_append] at ha ⊢
+    exact ha.imp id fun h => hsub h
 
 /-- The requirements in `spec` (`claim=level` or `claim=level/a+b`, separated by `,`) that
 `claims`, with the assumptions of the table `assume`, do not meet (`requirementMet`), one
@@ -416,35 +519,43 @@ def unmetRequirementsWith (assume : AssumptionTable) (claims : List Claim)
   let failing := p.filter fun r => !requirementMet assume claims r
   pure (failing.map (unmetMessageWith assume claims))
 
+/-- `unmetRequirementsWith` reports nothing exactly when the claims meet every requirement of
+the parsed profile (`requirementMet`). -/
+theorem unmetRequirementsWith_eq_nil_iff_met {assume : AssumptionTable} {claims : List Claim}
+    {spec : String} {p : Evident.Verification.Assurance.AllowingProfile}
+    (hp : parseAllowingProfile spec = .ok p) :
+    unmetRequirementsWith assume claims spec = .ok [] ↔
+      ∀ r ∈ p, requirementMet assume claims r = true := by
+  simp [unmetRequirementsWith, hp, bind, Except.bind, pure, Except.pure,
+    List.filter_eq_nil_iff]
+
 /-- `unmetRequirementsWith` reports nothing exactly when, for every requirement of the parsed
-profile, the table has an entry other than `none` for every claim with its id, and the claims,
-read with the assumptions of the table, satisfy it in the assurance model under its own allowed
-assumptions. -/
+profile, the table has an entry other than `none` for every claim with its id, and the claims
+of the assurance model that the manifest claims have under the table (`Claim.toStdWith`)
+satisfy it under its own allowed assumptions. -/
 theorem unmetRequirementsWith_eq_nil_iff {assume : AssumptionTable} {claims : List Claim}
     {spec : String} {p : Evident.Verification.Assurance.AllowingProfile}
     (hp : parseAllowingProfile spec = .ok p) :
     unmetRequirementsWith assume claims spec = .ok [] ↔
       ∀ r ∈ p, (∀ c ∈ claims, c.id = r.claim → (assume c.id).isSome = true) ∧
         r.toRequirement.SatisfiedAllowing r.allowed
-          (claims.map (Claim.toStdWith assume)) := by
-  simp [unmetRequirementsWith, hp, bind, Except.bind, pure, Except.pure,
-    List.filter_eq_nil_iff, requirementMet_iff]
+          (claims.filterMap (Claim.toStdWith assume)) := by
+  rw [unmetRequirementsWith_eq_nil_iff_met hp]
+  exact forall_congr' fun r => imp_congr_right fun _ => requirementMet_iff
 
-/-- `SatisfiedAllowing` for manifest claims read with a table, in terms of the manifest
-claims. -/
-theorem satisfiedAllowing_toStdWith {assume : AssumptionTable} {claims : List Claim}
-    {allowed : List String} {r : Evident.Verification.Assurance.Requirement} :
-    r.SatisfiedAllowing allowed (claims.map (Claim.toStdWith assume)) ↔
-      (∃ c ∈ claims, c.id = r.claim) ∧ ∀ c ∈ claims, c.id = r.claim →
-        r.required ≤ c.status ∧ ∀ a ∈ (c.toStdWith assume).carried, a ∈ allowed := by
-  simp only [Evident.Verification.Assurance.Requirement.satisfiedAllowing_iff, List.mem_map]
-  constructor
-  · rintro ⟨⟨_, ⟨c, hc, rfl⟩, hid⟩, h⟩
-    exact ⟨⟨c, hc, hid⟩, fun d hd hdid => h _ ⟨d, hd, rfl⟩ hdid⟩
-  · rintro ⟨⟨c, hc, hid⟩, h⟩
-    refine ⟨⟨_, ⟨c, hc, rfl⟩, hid⟩, ?_⟩
-    rintro _ ⟨d, hd, rfl⟩ hdid
-    exact h d hd hdid
+/-- Security, no strengthening by loss or by naming more: weakening the table never turns
+"unmet" into "met". If the check reports nothing with a table `assume'` that weakens `assume`
+(`AssumptionTable.Weakens`: entries forgotten, or with more assumptions named), it reports
+nothing with `assume`. -/
+theorem unmetRequirementsWith_of_weakens {assume' assume : AssumptionTable}
+    {claims : List Claim} {spec : String} (hw : AssumptionTable.Weakens assume' assume)
+    (h : unmetRequirementsWith assume' claims spec = .ok []) :
+    unmetRequirementsWith assume claims spec = .ok [] := by
+  cases hp : parseAllowingProfile spec with
+  | error e => simp [unmetRequirementsWith, hp, bind, Except.bind] at h
+  | ok p =>
+    rw [unmetRequirementsWith_eq_nil_iff_met hp] at h ⊢
+    exact fun r hr => requirementMet_of_weakens hw (h r hr)
 
 /-- Security, no strengthening by loss: forgetting entries of the table never turns "unmet"
 into "met". If the check reports nothing with a table `assume'` that is `assume` with entries
@@ -452,20 +563,8 @@ forgotten (`AssumptionTable.Forgets`), it reports nothing with `assume`. -/
 theorem unmetRequirementsWith_of_forgets {assume' assume : AssumptionTable}
     {claims : List Claim} {spec : String} (hf : AssumptionTable.Forgets assume' assume)
     (h : unmetRequirementsWith assume' claims spec = .ok []) :
-    unmetRequirementsWith assume claims spec = .ok [] := by
-  cases hp : parseAllowingProfile spec with
-  | error e => simp [unmetRequirementsWith, hp, bind, Except.bind] at h
-  | ok p =>
-    rw [unmetRequirementsWith_eq_nil_iff hp] at h ⊢
-    intro r hr
-    obtain ⟨hk, hs⟩ := h r hr
-    have heq : ∀ c ∈ claims, c.id = r.claim → assume' c.id = assume c.id := fun c hc hid =>
-      (hf c.id).resolve_left fun hn => by simpa [hn] using hk c hc hid
-    refine ⟨fun c hc hid => heq c hc hid ▸ hk c hc hid, ?_⟩
-    rw [satisfiedAllowing_toStdWith] at hs ⊢
-    refine ⟨hs.1, fun c hc hid => ?_⟩
-    rw [← Claim.toStdWith_congr (heq c hc hid)]
-    exact hs.2 c hc hid
+    unmetRequirementsWith assume claims spec = .ok [] :=
+  unmetRequirementsWith_of_weakens hf.weakens h
 
 /-- Security, unknown is refused: when the table has no entry (`none`) for a claim with the id
 of a requirement, the check reports that requirement, whatever it allows and whatever the
@@ -476,8 +575,10 @@ theorem unmetRequirementsWith_ne_nil_of_unknown {assume : AssumptionTable}
     (hp : parseAllowingProfile spec = .ok p) (hr : r ∈ p) (hc : c ∈ claims)
     (hid : c.id = r.claim) (hn : assume c.id = none) :
     unmetRequirementsWith assume claims spec ≠ .ok [] := fun h => by
-  have := ((unmetRequirementsWith_eq_nil_iff hp).1 h r hr).1 c hc hid
-  simp [hn] at this
+  obtain ⟨as, hA, _⟩ :=
+    (requirementMet_iff_claims.1 ((unmetRequirementsWith_eq_nil_iff_met hp).1 h r hr)).2 c hc hid
+  rw [hn] at hA
+  cases hA
 
 /-- Allowing assumptions does not lower the level: when the check reports nothing, every claim
 with the id of a requirement reaches the required status, whatever the requirement allows. -/
@@ -485,19 +586,39 @@ theorem unmetRequirementsWith_level_reached {assume : AssumptionTable} {claims :
     {spec : String} {p : Evident.Verification.Assurance.AllowingProfile}
     (hp : parseAllowingProfile spec = .ok p)
     (h : unmetRequirementsWith assume claims spec = .ok []) :
-    ∀ r ∈ p, ∀ c ∈ claims, c.id = r.claim → r.required ≤ c.status :=
-  fun r hr c hc hid =>
-    ((satisfiedAllowing_toStdWith.1 ((unmetRequirementsWith_eq_nil_iff hp).1 h r hr).2).2
-      c hc hid).1
+    ∀ r ∈ p, ∀ c ∈ claims, c.id = r.claim → r.required ≤ c.status := by
+  intro r hr c hc hid
+  obtain ⟨_, _, hle, _⟩ :=
+    (requirementMet_iff_claims.1 ((unmetRequirementsWith_eq_nil_iff_met hp).1 h r hr)).2 c hc hid
+  exact hle
+
+/-- Security, no acceptance of an assumption that a requirement does not name, for each
+requirement: when the check reports nothing, a requirement of the profile that allows no
+assumption is met only by claims that the table states to rest on none (`some []`), whatever
+the other requirements of the profile allow. -/
+theorem unmetRequirementsWith_no_assumptions_of_allowed_nil {assume : AssumptionTable}
+    {claims : List Claim} {spec : String} {p : Evident.Verification.Assurance.AllowingProfile}
+    (hp : parseAllowingProfile spec = .ok p)
+    (h : unmetRequirementsWith assume claims spec = .ok []) :
+    ∀ r ∈ p, r.allowed = [] → ∀ c ∈ claims, c.id = r.claim → assume c.id = some [] := by
+  intro r hr hnil c hc hid
+  obtain ⟨as, hA, _, hall⟩ :=
+    (requirementMet_iff_claims.1 ((unmetRequirementsWith_eq_nil_iff_met hp).1 h r hr)).2 c hc hid
+  rw [hA]
+  refine congrArg some (List.eq_nil_iff_forall_not_mem.2 fun a ha => ?_)
+  have hmem := hall a (List.mem_append_right _ ha)
+  rw [hnil] at hmem
+  cases hmem
 
 /-- The requirements in `spec` that `claims` do not meet, one message each, in the order of
-`spec`: the manifest claims read as they are written. A manifest claim states no assumption,
-so this is `unmetRequirementsWith` with the table that answers `some []` for every id. That
-table is the statement of the manifest, not a default for a missing row: a caller that has a
-table of its own passes it to `unmetRequirementsWith` and writes its own answer for the ids it
-does not list, of which `none` is the safe one. A manifest claim then carries an assumption only
-when it is `assumed` (its own id), and such a claim is below `proven` and `tested`, so the
-verdict is that of `Evident.Verification.Assurance.check` (`unmetRequirements_eq_nil_iff`). -/
+`spec`, for manifest claims without a table of assumptions: `unmetRequirementsWith` with the
+table that answers `some []` for every id. The manifest format has no field for assumptions, so
+this check reads every manifest claim as naming none. That is a reading by design, and nothing
+establishes it: a generator whose claims rest on assumptions passes a table to
+`unmetRequirementsWith`, and writes its own answer for the ids it does not list, of which `none`
+is the safe one. A manifest claim read so carries an assumption only when it is `assumed` (its
+own id), and such a claim is below `proven` and `tested`, so the verdict is that of
+`Evident.Verification.Assurance.check` (`unmetRequirements_eq_nil_iff`). -/
 def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) :=
   unmetRequirementsWith (fun _ => some []) claims spec
 
@@ -508,7 +629,11 @@ theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
     unmetRequirements claims spec = .ok [] ↔
       ∀ r ∈ p, r.Satisfied (claims.map Claim.toStd) := by
   obtain ⟨hp', hfloor⟩ := parseAllowingProfile_of_parseProfile hp
-  rw [unmetRequirements, unmetRequirementsWith_eq_nil_iff hp', Claim.toStdWith_nil]
+  have hmap : claims.filterMap (Claim.toStdWith fun _ => some []) = claims.map Claim.toStd := by
+    induction claims with
+    | nil => rfl
+    | cons c cs ih => simp [Claim.toStdWith_nil, ih]
+  rw [unmetRequirements, unmetRequirementsWith_eq_nil_iff hp', hmap]
   simp only [List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂,
     Option.isSome_some, implies_true, true_and]
   refine forall_congr' fun r => imp_congr_right fun hr => ?_
@@ -526,17 +651,10 @@ to which it gives an assumption, and none whose assumptions it does not know. -/
 theorem unmetRequirementsWith_no_assumptions {assume : AssumptionTable}
     {claims : List Claim} {spec : String} {p : Evident.Verification.Assurance.Profile}
     (hp : parseProfile spec = .ok p) (h : unmetRequirementsWith assume claims spec = .ok []) :
-    ∀ r ∈ p, ∀ c ∈ claims, c.id = r.claim → assume c.id = some [] := by
-  intro r hr c hc hid
-  have hs := (unmetRequirementsWith_eq_nil_iff (parseAllowingProfile_of_parseProfile hp).1).1 h
-    { toRequirement := r } (List.mem_map_of_mem hr)
-  cases hA : assume c.id with
-  | none => simpa [hA] using hs.1 c hc hid
-  | some as =>
-    refine congrArg some (List.eq_nil_iff_forall_not_mem.2 fun a ha => ?_)
-    have hmem := (hs.2.2 (c.toStdWith assume) (List.mem_map_of_mem hc) hid).2 a
-      (List.mem_append_right _ (by simpa [Claim.toStdWith, hA] using ha))
-    cases hmem
+    ∀ r ∈ p, ∀ c ∈ claims, c.id = r.claim → assume c.id = some [] := fun r hr c hc hid =>
+  unmetRequirementsWith_no_assumptions_of_allowed_nil
+    (parseAllowingProfile_of_parseProfile hp).1 h { toRequirement := r }
+    (List.mem_map_of_mem hr) rfl c hc hid
 
 /-- What the `check` command prints for the messages `unmet` of the unmet requirements, and its
 exit code: `requirements met` and 0 for none, and otherwise 1 with a heading and one indented
@@ -660,18 +778,22 @@ open Evidentc in
 -- A claim below the level whose assumptions are not known: the level, then "not known".
 open Evidentc in
 #guard unmetRequirementsWith (fun _ => none) [⟨"a", .tested, "", "sa"⟩] "a=proven/x" matches
-  .ok ["a: required proven, actual tested, assumptions of the claim are not known (sa)"]
+  .ok ["a: required proven, actual tested; the assumptions of the claim are not known (sa)"]
+-- The same with the status `unknown`: the status and the assumptions are told apart.
+open Evidentc in
+#guard unmetRequirementsWith (fun _ => none) [⟨"a", .unknown, "", "sa"⟩] "a=proven" matches
+  .ok ["a: required proven, actual unknown; the assumptions of the claim are not known (sa)"]
 -- The table is read by id, so two records with one id have one entry. With that entry not
 -- known, the message names the record below the level in either order, and the first record
 -- when both reach it.
 open Evidentc in
 #guard unmetRequirementsWith (fun _ => none)
     [⟨"a", .proven, "", "s1"⟩, ⟨"a", .tested, "", "s2"⟩] "a=proven" matches
-  .ok ["a: required proven, actual tested, assumptions of the claim are not known (s2)"]
+  .ok ["a: required proven, actual tested; the assumptions of the claim are not known (s2)"]
 open Evidentc in
 #guard unmetRequirementsWith (fun _ => none)
     [⟨"a", .tested, "", "s2"⟩, ⟨"a", .proven, "", "s1"⟩] "a=proven" matches
-  .ok ["a: required proven, actual tested, assumptions of the claim are not known (s2)"]
+  .ok ["a: required proven, actual tested; the assumptions of the claim are not known (s2)"]
 open Evidentc in
 #guard unmetRequirementsWith (fun _ => none)
     [⟨"a", .proven, "", "s1"⟩, ⟨"a", .proven, "", "s2"⟩] "a=tested/x" matches
@@ -681,6 +803,40 @@ open Evidentc in
 #guard unmetRequirementsWith assumeExample
     [⟨"a", .proven, "", "sa"⟩, ⟨"b", .proven, "", "sb"⟩] "a=proven/x,b=tested" matches
   .ok ["b: required tested, assumptions of the claim are not known (sb)"]
+-- A claim whose assumptions are not known has no reading as a claim of the assurance model, so
+-- the library's check cannot be given it as a claim without assumptions.
+open Evidentc in
+#guard (provenExample.map (Claim.toStdWith fun _ => none)).all Option.isNone
+open Evidentc in
+#guard (provenExample.filterMap (Claim.toStdWith fun _ => none)).isEmpty
+open Evidentc in
+#guard Evident.Verification.Assurance.checkAllowing
+  (provenExample.filterMap (Claim.toStdWith fun _ => none))
+  [{ claim := "a", required := .proven }] = [{ claim := "a", required := .proven }]
+open Evidentc in
+#guard (provenExample.map (Claim.toStdWith assumeExample)).map (·.map (·.assumptions)) =
+  [some ["x"]]
+-- Two claims with one id that both fail on the level: the message names the first, so the claim
+-- named depends on the order, and the verdict (one requirement unmet) does not.
+open Evidentc in
+#guard unmetRequirementsWith assumeExample
+    [⟨"a", .tested, "", "s1"⟩, ⟨"a", .unknown, "", "s2"⟩] "a=proven/x" matches
+  .ok ["a: required proven, actual tested (s1)"]
+open Evidentc in
+#guard unmetRequirementsWith assumeExample
+    [⟨"a", .unknown, "", "s2"⟩, ⟨"a", .tested, "", "s1"⟩] "a=proven/x" matches
+  .ok ["a: required proven, actual unknown (s2)"]
+-- A table that names more is weaker: with `x` and `y` named, a requirement that allows `x` is
+-- unmet, and it is met with `x` alone.
+open Evidentc in
+#guard unmetRequirementsWith (fun _ => some ["x", "y"]) provenExample "a=proven/x" matches
+  .ok ["a: required proven, actual proven under assumptions not allowed: y (sa)"]
+-- In a profile with a requirement that allows `x` and one that allows nothing, each is read
+-- with its own list.
+open Evidentc in
+#guard unmetRequirementsWith (fun _ => some ["x"])
+    [⟨"a", .proven, "", "sa"⟩, ⟨"b", .proven, "", "sb"⟩] "a=proven/x,b=proven" matches
+  .ok ["b: required proven, actual proven under assumptions not allowed: x (sb)"]
 -- An `assumed` claim carries its own id; allowing that id does not make it reach `tested`.
 open Evidentc in
 #guard unmetRequirementsWith assumeExample [⟨"a", .assumed, "", "sa"⟩] "a=tested/a+x" matches
@@ -740,6 +896,12 @@ open Evidentc in
   .error "empty assumption name in a=proven/x+"
 open Evidentc in
 #guard unmetRequirementsWith assumeExample [] "a=assumed/x" matches .error "unknown level assumed"
+open Evidentc in
+#guard unmetRequirementsWith assumeExample [] "a=proven/x++y" matches
+  .error "empty assumption name in a=proven/x++y"
+-- A `,` ends the requirement, so no allowed name contains one: the rest is read as an item.
+open Evidentc in
+#guard unmetRequirementsWith assumeExample [] "a=proven/x,y" matches .error "bad requirement y"
 open Evidentc in
 #guard unmetRequirementsWith assumeExample [] "a=proven/x/y" matches
   .error "unknown level proven/x/y"
