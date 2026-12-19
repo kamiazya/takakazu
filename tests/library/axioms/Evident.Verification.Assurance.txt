@@ -3,7 +3,7 @@
 'Evident.Verification.Assurance.Extended.addSupports' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.length_eq' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.refl' does not depend on any axioms
-'Evident.Verification.Assurance.Requirement.Satisfied.mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.Requirement.Satisfied.mono' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.Satisfied.mono_plain' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.Satisfied.satisfiedAllowing' depends on axioms: [propext,
  Classical.choice,
@@ -85,9 +85,12 @@
 'Evident.Verification.Assurance.Status.tested_assumed_incomparable' depends on axioms: [propext]
 'Evident.Verification.Assurance.Strengthened.exists_of_mem_left' depends on axioms: [propext]
 'Evident.Verification.Assurance.Strengthened.exists_of_mem_right' depends on axioms: [propext]
-'Evident.Verification.Assurance.Strengthened.plain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.Strengthened.of_satisfiedAllowing_imp' depends on axioms: [propext]
+'Evident.Verification.Assurance.Strengthened.plain' depends on axioms: [propext]
 'Evident.Verification.Assurance.StrengthenedPlain.exists_of_mem_left' depends on axioms: [propext]
 'Evident.Verification.Assurance.StrengthenedPlain.exists_of_mem_right' depends on axioms: [propext]
+'Evident.Verification.Assurance.StrengthenedPlain.not_of_satisfied_imp' depends on axioms: [propext]
+'Evident.Verification.Assurance.StrengthenedPlain.not_of_satisfied_imp_of_id_ne' depends on axioms: [propext]
 'Evident.Verification.Assurance.StrengthenedPlain.of_satisfied_imp' depends on axioms: [propext]
 'Evident.Verification.Assurance.SupportRequirement.Meets.mono' depends on axioms: [propext]
 'Evident.Verification.Assurance.SupportRequirement.Satisfied.mono' depends on axioms: [propext,

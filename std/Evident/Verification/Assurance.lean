@@ -85,7 +85,11 @@ met (an `assumed` claim now meets no level under `check`), and a requirement, at
 by a claim that names assumptions. Each is written with `checkAllowing`, naming what is
 accepted. The theorem `Requirement.SatisfiedAllowing.satisfied` is removed, since it is false
 for the strict `Requirement.Satisfied`; its replacement is
-`Requirement.SatisfiedAllowing.satisfiedLevel`.
+`Requirement.SatisfiedAllowing.satisfiedLevel`. The constructor `Strengthened.cons` gained a
+hypothesis: the stronger claim carries no assumption that the weaker did not. `Strengthened` is
+therefore a smaller relation than before, and a monotonicity theorem stated with it, `check_mono`
+or a user's own, now assumes that as well: it no longer covers a pair in which a claim gains an
+assumption.
 
 What is proven, by theorem:
 
@@ -109,9 +113,16 @@ What is proven, by theorem:
   where a stronger claim has a status at least as strong and carries no assumption that the
   weaker did not (`Strengthened`). The plain check needs less: only of a claim that carries
   nothing, that what replaces it carries nothing and is at least as strong
-  (`StrengthenedPlain`, `check_mono_plain`; implied by `Strengthened`: `Strengthened.plain`),
-  and for one claim that is necessary (`StrengthenedPlain.of_satisfied_imp`). It is not enough
-  for `checkAllowing` (an `example` at the end of this file);
+  (`StrengthenedPlain`, `check_mono_plain`; implied by `Strengthened`: `Strengthened.plain`).
+  It is not enough for `checkAllowing` (an `example` at the end of this file). Each relation
+  pairs claims of the same id position by position, and for one claim replaced by one of the
+  same id its conditions are necessary (`Strengthened.of_satisfiedAllowing_imp`,
+  `StrengthenedPlain.of_satisfied_imp`). That is all that is proven of
+  their minimality. `StrengthenedPlain` is not the weakest relation on lists under which the
+  plain check is monotone: the check is monotone on pairs of lists that it does not relate
+  (`StrengthenedPlain.not_of_satisfied_imp`,
+  `StrengthenedPlain.not_of_satisfied_imp_of_id_ne`); whether `Strengthened` is the weakest
+  for `checkAllowing` is not stated here;
 * a requirement reads every claim with its id, so the verdict does not depend on the order of
   the claims (`Requirement.satisfied_perm`, `check_perm`) and a refuted claim with the id
   fails the requirement (`Requirement.not_satisfied_of_refuted`); this is at most as
@@ -711,14 +722,24 @@ theorem Strengthened.exists_of_mem_left {cs cs' : List Claim} (hs : Strengthened
     · obtain ⟨x', hx', h⟩ := ih hx
       exact ⟨x', List.mem_cons_of_mem _ hx', h⟩
 
-/-- `StrengthenedPlain cs cs'`: the weakest relation, position by position, under which the
-plain `check` is monotone. `cs'` lists the same ids in the same order as `cs`, and each claim of
+/-- `StrengthenedPlain cs cs'`: the relation that the monotonicity of the plain `check` uses
+(`check_mono_plain`). `cs'` lists the same ids in the same order as `cs`, and each claim of
 `cs` that carries no assumption is replaced by one that carries none and has a status at least
 as strong. A claim of `cs` that carries an assumption meets no requirement under `check`, so
 nothing is asked of what replaces it: its status may even be lower.
 
-It is implied by `Strengthened` (`Strengthened.plain`), it is enough for `check`
-(`check_mono_plain`), and for one claim it is necessary (`StrengthenedPlain.of_satisfied_imp`).
+Use it for a statement about `check` alone; use `Strengthened` for a statement that must also
+hold for `checkAllowing`.
+
+It is implied by `Strengthened` (`Strengthened.plain`) and it is enough for `check`
+(`check_mono_plain`). Among relations that pair claims of the same id position by position, its
+condition is necessary for one claim: if replacing `c` by `c'` of the same id turns no satisfied
+requirement into an unsatisfied one, the condition holds (`StrengthenedPlain.of_satisfied_imp`).
+It is not the weakest relation on lists under which `check` is monotone: `check` is monotone on
+a pair of lists of two claims with one id that it does not relate, since a claim of the first
+list that carries an assumption makes it meet no requirement
+(`StrengthenedPlain.not_of_satisfied_imp`), and on a pair of single claims with different ids
+(`StrengthenedPlain.not_of_satisfied_imp_of_id_ne`).
 It is not enough for `checkAllowing`: the `proven` claim that names `h` and the `refuted` claim
 that names `g` are related by it, and the first meets "`proven`, allowing `h`" while the second
 does not (an `example` at the end of this file). `checkAllowing_mono` needs `Strengthened`. -/
@@ -733,11 +754,14 @@ theorem Strengthened.plain {cs cs' : List Claim} (hs : Strengthened cs cs') :
     StrengthenedPlain cs cs' := by
   induction hs with
   | nil => exact .nil
-  | cons hid hle hsub _ ih =>
-    refine .cons hid (fun hnil => ⟨hle, List.eq_nil_iff_forall_not_mem.2 fun a ha => ?_⟩) ih
-    have := hsub a ha
-    rw [hnil] at this
-    cases this
+  | @cons _ c' _ _ hid hle hsub _ ih =>
+    refine .cons hid (fun hnil => ⟨hle, ?_⟩) ih
+    cases hc : c'.carried with
+    | nil => rfl
+    | cons a l =>
+      have := hsub a (hc ▸ List.mem_cons_self ..)
+      rw [hnil] at this
+      cases this
 
 theorem StrengthenedPlain.exists_of_mem_right {cs cs' : List Claim}
     (hs : StrengthenedPlain cs cs') {x' : Claim} (hx' : x' ∈ cs') :
@@ -771,8 +795,8 @@ theorem Requirement.Satisfied.mono_plain {cs cs' : List Claim} {r : Requirement}
   obtain ⟨hreq, hnil⟩ := hall x hx (hxid.trans hxid')
   exact ⟨Status.le_trans hreq (hx' hnil).1, (hx' hnil).2⟩
 
-/-- Monotonicity of the plain check under the weakest relation: `StrengthenedPlain` never turns
-"met" into "unmet". -/
+/-- Monotonicity of the plain check under `StrengthenedPlain`, which asks less than
+`Strengthened`: it never turns "met" into "unmet". -/
 theorem check_mono_plain {cs cs' : List Claim} {p : Profile} (hs : StrengthenedPlain cs cs')
     (h : check cs p = .met) : check cs' p = .met :=
   check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono_plain hs
@@ -786,6 +810,43 @@ theorem StrengthenedPlain.of_satisfied_imp {c c' : Claim} (hid : c.id = c'.id)
     (h ⟨c.id, c.status⟩ ⟨⟨c, List.mem_singleton.2 rfl, rfl⟩, fun d hd _ => by
       rw [List.mem_singleton.1 hd]; exact ⟨Status.le_refl _, hnil⟩⟩).2 c'
       (List.mem_singleton.2 rfl) hid.symm) .nil
+
+/-- The limit of `StrengthenedPlain.of_satisfied_imp`, for lists: `StrengthenedPlain` is not
+necessary for the monotonicity of the plain check. The list of a `tested` claim `x` and a
+`proven` claim `x` that names `h` meets no requirement, so replacing the first claim by a
+`refuted` one turns no satisfied requirement into an unsatisfied one; the two lists are not
+related, since the first claim carries nothing and its status is lowered. -/
+theorem StrengthenedPlain.not_of_satisfied_imp :
+    (∀ r : Requirement,
+      r.Satisfied [⟨"x", .tested, "", "", [], []⟩, ⟨"x", .proven, "", "", [], ["h"]⟩] →
+      r.Satisfied [⟨"x", .refuted, "", "", [], []⟩, ⟨"x", .proven, "", "", [], ["h"]⟩]) ∧
+    ¬ StrengthenedPlain [⟨"x", .tested, "", "", [], []⟩, ⟨"x", .proven, "", "", [], ["h"]⟩]
+      [⟨"x", .refuted, "", "", [], []⟩, ⟨"x", .proven, "", "", [], ["h"]⟩] := by
+  refine ⟨fun r h => ?_, fun h => ?_⟩
+  · obtain ⟨⟨d, hd, hdid⟩, hall⟩ := h
+    have hx : r.claim = "x" := by
+      rcases List.mem_cons.1 hd with rfl | hd
+      · exact hdid.symm
+      · rw [List.mem_singleton.1 hd] at hdid; exact hdid.symm
+    exact absurd (hall ⟨"x", .proven, "", "", [], ["h"]⟩
+      (List.mem_cons_of_mem _ (List.mem_singleton.2 rfl)) hx.symm).2 (by simp [Claim.carried])
+  · cases h with
+    | cons _ h _ => exact absurd (h (by simp [Claim.carried])).1 (by decide)
+
+/-- The limit of `StrengthenedPlain.of_satisfied_imp`, for one claim: its hypothesis that the
+ids are equal is not implied by monotonicity. An `assumed` claim `x` meets no requirement, so
+replacing it by a `proven` claim `y` turns no satisfied requirement into an unsatisfied one; the
+two are not related, since their ids differ. -/
+theorem StrengthenedPlain.not_of_satisfied_imp_of_id_ne :
+    (∀ r : Requirement, r.Satisfied [⟨"x", .assumed, "", "", [], []⟩] →
+      r.Satisfied [⟨"y", .proven, "", "", [], []⟩]) ∧
+    ¬ StrengthenedPlain [⟨"x", .assumed, "", "", [], []⟩]
+      [⟨"y", .proven, "", "", [], []⟩] := by
+  refine ⟨fun r h => ?_, fun h => ?_⟩
+  · obtain ⟨⟨d, hd, hdid⟩, hall⟩ := h
+    exact absurd (hall d hd hdid).2 (by rw [List.mem_singleton.1 hd]; simp [Claim.carried])
+  · cases h with
+    | cons hid _ _ => exact absurd hid (by decide)
 
 /-- A corollary of `Requirement.Satisfied.mono_plain`, by `Strengthened.plain`. -/
 theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
@@ -1521,8 +1582,9 @@ theorem Requirement.not_satisfiedAllowing_of_refuted {allowed : List String} {cs
 
 /-- Monotonicity under an allowed list: strengthening the evidence (`Strengthened`) never turns
 "satisfied" into "not satisfied", whatever is allowed. This is why a stronger claim carries no
-assumption that the weaker did not: for the list that allows exactly what the weaker claim
-carries, nothing less would do. -/
+assumption that the weaker did not: for one claim replaced by one of the same id, the list that
+allows exactly what the weaker claim carries makes that condition necessary
+(`Strengthened.of_satisfiedAllowing_imp`). -/
 theorem Requirement.SatisfiedAllowing.mono {allowed : List String} {cs cs' : List Claim}
     {r : Requirement} (hs : Strengthened cs cs') (h : r.SatisfiedAllowing allowed cs) :
     r.SatisfiedAllowing allowed cs' := by
@@ -1531,6 +1593,22 @@ theorem Requirement.SatisfiedAllowing.mono {allowed : List String} {cs cs' : Lis
   refine ⟨⟨d', hd', hdid'.trans hdid⟩, fun x' hx' hxid' => ?_⟩
   obtain ⟨x, hx, hxid, hle⟩ := hs.exists_of_mem_right hx'
   exact (hall x hx (hxid.trans hxid')).mono (show x.support.Le x'.support from hle)
+
+/-- Necessity, for one claim: if replacing `c` by `c'`, with the same id, turns no requirement
+satisfied under an allowed list into an unsatisfied one, whatever the list, the two are related
+as `Strengthened` asks. The list that allows exactly what `c` carries shows that `c'` carries
+nothing else. Like `StrengthenedPlain.of_satisfied_imp`, this is about one claim replaced by
+one of the same id, not about lists. -/
+theorem Strengthened.of_satisfiedAllowing_imp {c c' : Claim} (hid : c.id = c'.id)
+    (h : ∀ (allowed : List String) (r : Requirement),
+      r.SatisfiedAllowing allowed [c] → r.SatisfiedAllowing allowed [c']) :
+    Strengthened [c] [c'] :=
+  have h' := (Requirement.satisfiedAllowing_iff.1
+    (h c.carried ⟨c.id, c.status⟩ (Requirement.satisfiedAllowing_iff.2
+      ⟨⟨c, List.mem_singleton.2 rfl, rfl⟩, fun d hd _ => by
+        rw [List.mem_singleton.1 hd]; exact ⟨Status.le_refl _, fun _ ha => ha⟩⟩))).2 c'
+    (List.mem_singleton.2 rfl) hid.symm
+  .cons hid h'.1 h'.2 .nil
 
 /-- A requirement is satisfied under `allowed` by a list of claims exactly when it is satisfied
 under `allowed` by any reordering of it. -/
