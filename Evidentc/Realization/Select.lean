@@ -1,73 +1,95 @@
 import Evident.Computation.Quality
+import Evident.Verification.Assurance
 
 /-!
-# Selecting a candidate by a quality requirement
+# Selecting a candidate by a quality requirement, with the record of the selection
 
 `select q cs` evaluates the quality requirement `q` (`Evident.Computation.Quality.Requirement`)
-on the candidates `cs` and returns the record of the selection (`Quality.Record`). The order
-is fixed:
+on the candidates `cs` and returns the record of the selection (`Selection.Record`). The
+requirement is the target-independent statement of what is asked, and lives in Evident. What
+is known of a candidate, the run of the selection and its record are the compiler's, and live
+here, in the namespace `Evidentc.Realization.Selection`:
+
+* `Selection.Facts`, what is known of one candidate: its name, its values, and the verdict of
+  the assurance model on it, with `Selection.Facts.value?` and `Selection.Facts.Meets`;
+* `Selection.Exclusion`, `Selection.Step`, `Selection.Decision` and `Selection.Record`, the
+  result of a selection: the candidates that were considered, each excluded candidate with
+  its reasons, the comparison of the others objective by objective, and the decision.
+
+**One path for evidence.** This module reads no claim and no assurance profile, and decides
+nothing about evidence. Whether the evidence at hand meets what is required of a candidate is
+decided by the assurance model (`Evident.Verification.Assurance.check` and its variants), and
+a candidate carries the verdict (`Facts.assurance`, an `Assurance.Verdict`). The selection
+excludes every candidate whose verdict is not `met`, and records the failing requirements
+that the verdict states (`Exclusion.unmetAssurance`). A verdict `unmet` that states no
+failing requirement excludes as well (`assuranceExclusions_eq_nil_iff`): only `met` passes.
+That the verdict a candidate carries is the one the assurance model gave for it is the
+caller's statement; nothing here re-derives it.
+
+The order is fixed:
+
+* the names of the candidates must be distinct: candidates are told apart by their names, so
+  when a name is that of two candidates the decision is `duplicateNames`, whatever their
+  values, and nothing is evaluated or compared;
+* the candidates are put in the order of their names. Every list of the record is in that
+  order, so the record does not depend on the order in which the candidates were given
+  (`select_perm`);
 
 0. a candidate whose values list a metric twice is excluded as ambiguous. `Facts.value?`
-   reads the first entry, so without this the order of the entries would decide. Claims
-   need no such step: `Assurance.check` reads every claim with a requirement's id, the
-   weakest of them decides, and its verdict does not depend on their order
-   (`Assurance.check_perm`, here `guaranteeExclusions_perm`). Two claims with one id are
-   therefore the evaluator's matter, and this module adds no rule of its own for them;
+   reads the first entry, so without this the order of the entries would decide;
 1. a remaining candidate outside a hard constraint is excluded. A candidate without a value
-   for a bounded metric is excluded as `missing`: an absent value never passes;
-2. a remaining candidate whose claims do not meet the required guarantees is excluded. The
-   verdict is that of `Evident.Verification.Assurance.check`, which is called and not
-   redefined;
+   for a bounded metric is excluded as `missing`: an absent value never passes, and is never
+   read as `0`;
+2. a remaining candidate whose assurance verdict is not `met` is excluded, with the verdict's
+   failing requirements;
 3. the candidates that are left, the survivors, are compared by the objectives in priority
    order: the first objective keeps the survivors with the best value, the next one compares
-   only those, and so on until one is left. Each objective consulted leaves a `Quality.Step`
-   in the record, with the best value and the names kept, so the record says where each
-   survivor that was not chosen was dropped;
-4. when no candidate survives, the decision is `refused`.
+   only those, and so on until one is left. Each objective consulted leaves a
+   `Selection.Step` in the record, with the best value and the names kept, so the record says
+   where each survivor that was not chosen was dropped;
+4. survivors that are equal on every objective are a tie. The requirement's tie rule decides:
+   `refuse`, the default, gives the decision `tie` and no candidate; `leastName` gives
+   `tieBroken`, with the least name and the names that were tied;
+5. when no candidate survives, the decision is `refused`.
 
-The record holds every candidate that was considered. For an excluded candidate it holds the
-reasons of the first step that excludes it, and not those of later steps: a candidate
-excluded at step 1 is not checked at step 2.
+For an excluded candidate the record holds the reasons of the first step that excludes it,
+and not those of later steps.
 
-The decision is `chosen` only when the comparison leaves exactly one survivor. Survivors that
-are equal on every objective give `tie`. When an objective has to be consulted and a survivor
-still compared has no value for it, the decision is `undetermined`: the absent value is not
-read as the best or the worst. An objective that is not consulted, because one survivor was
-already left, needs no value. Candidates are told apart by their names, so when a name is
-that of two candidates the decision is `duplicateNames`, whatever their values, and nothing is
-compared.
+The decision is `chosen` only when the comparison leaves exactly one survivor, and
+`tieBroken` only when the requirement states the rule. When an objective has to be consulted
+and a survivor still compared has no value for it, the decision is `undetermined`: the absent
+value is not read as the best or the worst. An objective that is not consulted, because one
+survivor was already left, needs no value.
 
 A metric that occurs twice in the requirement does not change its meaning. A hard constraint
 is applied for each of its occurrences, and a candidate must be within all of them. An
 objective consulted a second time keeps every candidate still compared, as they are equal on
-it: it adds a step to the record and separates nothing.
-
-The position of a candidate in `cs`, the position of an entry among a candidate's values or
-claims, and the spelling of a name are not compared anywhere. The lists in the record are in
-the order of `cs`, and the reasons in the order of the requirement or of the entries.
+it: it adds a step to the record and separates nothing. A metric is its name together with
+its direction, so a candidate may list two metrics with one name and opposite directions.
 
 ## What is proved, and what is not
 
-Proved: a chosen name is the name of a candidate of `cs` without any exclusion
-(`select_chosen_mem`); that candidate is not ambiguous, meets every hard constraint, and its
-claims meet the required guarantees (`select_chosen_meets`); on the first objective, a chosen
-candidate has a value at least as good as that of every other survivor
-(`select_chosen_best_first`); the decision is `refused` exactly when the names are distinct
-and no candidate survives (`select_refused_iff`), and `duplicateNames` exactly when a name
-occurs twice (`select_duplicateNames_iff`); the record lists every candidate
-(`select_considered`) and exactly the candidates with a reason (`select_excluded`); the
-reasons of step 2 are the same for every order of a candidate's claims
-(`guaranteeExclusions_perm`).
+Proved: the record is the same for every permutation of the candidates (`select_perm`); a
+chosen name is the name of a candidate of `cs` without any exclusion (`select_chosen_mem`);
+that candidate is not ambiguous, meets every hard constraint, and its assurance verdict is
+`met` (`select_chosen_meets`); on the first objective, a chosen candidate has a value at
+least as good as that of every other survivor (`select_chosen_best_first`); a decision
+`tieBroken` occurs only under the rule `leastName`, its name is the least of the tied names,
+and each tied name is that of a candidate without any exclusion (`select_tieBroken`,
+`select_tie_not_broken`); the decision is `refused` exactly when the names are distinct and
+no candidate survives (`select_refused_iff`), and `duplicateNames` exactly when a name occurs
+twice (`select_duplicateNames_iff`); the record lists every candidate
+(`select_considered`) and, for distinct names, exactly the candidates with a reason
+(`select_excluded`); only a verdict `met` passes step 2 (`assuranceExclusions_eq_nil_iff`);
+and when a candidate's verdict is that of `Assurance.check`, the reasons of step 2 are the
+same for every order of the claims it was computed from (`assuranceExclusions_check_perm`).
 
 Not proved here:
 
-* that the decision is the same for every permutation of `cs` and of a candidate's values.
-  The `#guard`s below check some permutations of the examples only. For a candidate's claims
-  the invariance of step 2 is proved, and it is not carried through to `select` as a theorem;
-* that a candidate's claims are complete. Step 2 calls `Assurance.check`, which reads the claims
-  it is given; a candidate from which a refuting claim was left out is not detected here.
-  Checking against an inventory of expected claims is the evaluator's `checkComplete`, which
-  this selection does not call;
+* that the decision is the same for every permutation of a candidate's values. The `#guard`s
+  below check some permutations of the examples only;
+* that the verdict a candidate carries was computed from complete evidence, or computed at
+  all. Reading claims, and checking them against an inventory, is the assurance model's;
 * that "not ambiguous" is the absence of a repeated metric as a `Nodup` statement.
   `select_chosen_meets` states `ambiguities c = []`, and no lemma relates it to `Nodup`;
 * that every survivor other than the chosen one is strictly worse in the lexicographic order
@@ -75,16 +97,93 @@ Not proved here:
 
 ## The examples
 
-The examples at the end use three metrics. `maxError` is a proved bound of the error.
-`divisions` is a static count of division and remainder operations in the implementation's
-text: it is not a measurement of speed, and "fewest divisions first" below is not "fastest
-first". `inputBits`, where more is better, is the width of the inputs served.
+The examples at the end use three metrics. `maxError` is a proved bound of the error, the
+accuracy of a candidate as a metric. `divisions` is a static count of division and remainder
+operations in the implementation's text: it is not a measurement of speed, and "fewest
+divisions first" below is not "fastest first". `inputBits`, where more is better, is the
+width of the inputs served. The verdicts of the examples are computed by `Assurance.check`
+from claims and one profile, so each negative control on evidence is an input of the
+assurance model, and the selection sees its verdict only.
 -/
 
 namespace Evidentc.Realization
 
 open Evident.Computation Evident.Verification
-open Evident.Computation.Quality (Metric Bound Facts Exclusion Step Decision Record)
+open Evident.Computation.Quality (Metric Bound TieRule)
+
+namespace Selection
+
+/-- What is known of one candidate. -/
+structure Facts where
+  name : String
+  /-- The known values, one entry for a metric. -/
+  values : List (Metric × Nat)
+  /-- The verdict of the assurance model on the evidence for this candidate. -/
+  assurance : Assurance.Verdict
+  deriving Repr
+
+/-- The value of the metric, when it is known: that of its first entry. -/
+def Facts.value? (c : Facts) (m : Metric) : Option Nat :=
+  (c.values.find? (·.1 == m)).map (·.2)
+
+/-- The candidate has a value for the bound's metric, and the value is within the bound. -/
+def Facts.Meets (c : Facts) (b : Bound) : Prop :=
+  ∃ v, c.value? b.metric = some v ∧ b.admits v = true
+
+/-- Why a candidate was excluded. -/
+inductive Exclusion where
+  /-- Its values list the metric `m` twice, so its value would depend on their order. -/
+  | ambiguousValue (m : Metric)
+  /-- Its value `actual` is outside the bound. -/
+  | violates (b : Bound) (actual : Nat)
+  /-- It has no value for a bounded metric. -/
+  | missing (m : Metric)
+  /-- The assurance model's verdict on it is `unmet`, with the failing requirements that the
+  verdict states. -/
+  | unmetAssurance (failing : List Assurance.Requirement)
+  deriving DecidableEq, Repr
+
+/-- One step of the comparison: the objective that was consulted, the best value among the
+candidates still compared, and the names of those that have it. The candidates compared at
+this step and not in `kept` were dropped here. -/
+structure Step where
+  metric : Metric
+  best : Nat
+  kept : List String
+  deriving DecidableEq, Repr
+
+/-- The outcome of a selection. -/
+inductive Decision where
+  /-- One candidate, and the objective that separated it from the others (`none` when it was
+  the only admissible candidate). -/
+  | chosen (name : String) (decidedBy : Option Metric)
+  /-- The candidates `names` are equal on every objective, and the requirement's tie rule
+  `leastName` chose `name`. -/
+  | tieBroken (name : String) (names : List String)
+  /-- These candidates are equal on every objective, and no candidate is chosen. -/
+  | tie (names : List String)
+  /-- The objective `m` had to be consulted, and one of these candidates has no value for it. -/
+  | undetermined (names : List String) (m : Metric)
+  /-- These names are each the name of two candidates or more, so a name would not say which
+  candidate is meant. -/
+  | duplicateNames (names : List String)
+  /-- No candidate is admissible. -/
+  | refused
+  deriving DecidableEq, Repr
+
+/-- The record of a selection: the names of every candidate that was considered, each
+excluded candidate with its reasons, the steps of the comparison of the others in the order
+they were taken, and the decision. Every list is in the order of the names. -/
+structure Record where
+  considered : List String
+  excluded : List (String × List Exclusion)
+  comparison : List Step
+  decision : Decision
+  deriving DecidableEq, Repr
+
+end Selection
+
+open Selection (Facts Exclusion Step Decision Record)
 
 /-- The elements that occur twice or more, each once, in the order of their first
 occurrence. -/
@@ -102,11 +201,13 @@ def hardExclusions (q : Quality.Requirement) (c : Facts) : List Exclusion :=
     | none => some (.missing b.metric)
     | some v => if b.admits v then none else some (.violates b v)
 
-/-- Step 2: the reasons from the required guarantees, as `Assurance.check` reports them. -/
-def guaranteeExclusions (q : Quality.Requirement) (c : Facts) : List Exclusion :=
-  match Assurance.check c.claims q.guarantees with
+/-- Step 2: the reason from the assurance model's verdict. The verdict is read, not
+computed: every verdict `unmet` gives a reason, also one that states no failing
+requirement. -/
+def assuranceExclusions (c : Facts) : List Exclusion :=
+  match c.assurance with
   | .met => []
-  | .unmet failing => failing.map .unmetGuarantee
+  | .unmet failing => [.unmetAssurance failing]
 
 /-- The reasons to exclude a candidate: those of the first of the steps 0, 1 and 2 that has
 any. -/
@@ -114,7 +215,7 @@ def exclusions (q : Quality.Requirement) (c : Facts) : List Exclusion :=
   match ambiguities c with
   | [] =>
     match hardExclusions q c with
-    | [] => guaranteeExclusions q c
+    | [] => assuranceExclusions c
     | reasons => reasons
   | reasons => reasons
 
@@ -144,32 +245,55 @@ def compareByObjectives : List Metric → List Facts → List Step × Decision
       | _ => (step :: (compareByObjectives ms kept).1, (compareByObjectives ms kept).2)
     else ([], .undetermined (s.map (·.name)) m)
 
-/-- Steps 3 and 4 on the survivors. -/
+/-- Steps 3 and 5 on the survivors. -/
 def decideSurvivors (objectives : List Metric) : List Facts → List Step × Decision
   | [] => ([], .refused)
   | [c] => ([], .chosen c.name none)
   | s => compareByObjectives objectives s
 
-/-- The comparison and the decision: none of the candidates is compared when a name is that
-of two of them. -/
-def outcome (q : Quality.Requirement) (cs : List Facts) : List Step × Decision :=
-  if (cs.map (·.name)).Nodup then decideSurvivors q.objectives (survivors q cs)
-  else ([], .duplicateNames (repeated (cs.map (·.name))))
+/-- Step 4: the tie rule. Only a tie is changed, and only by a rule other than `refuse`. -/
+def applyTie : TieRule → Decision → Decision
+  | .leastName, .tie names =>
+    (names.min?.map fun n => Decision.tieBroken n names).getD (.tie names)
+  | _, d => d
 
-/-- The selection. -/
-def select (q : Quality.Requirement) (cs : List Facts) : Record where
-  subject := q.subject
+/-- The candidates in the order of their names. -/
+def sortByName (cs : List Facts) : List Facts :=
+  cs.mergeSort fun a b => decide (a.name ≤ b.name)
+
+/-- Names in order. -/
+def sortNames (names : List String) : List String :=
+  names.mergeSort fun a b => decide (a ≤ b)
+
+/-- The selection on candidates with distinct names, in the order of their names. -/
+def selectSorted (q : Quality.Requirement) (cs : List Facts) : Record where
   considered := cs.map (·.name)
   excluded := (cs.map fun c => (c.name, exclusions q c)).filter fun e => !e.2.isEmpty
-  comparison := (outcome q cs).1
-  decision := (outcome q cs).2
+  comparison := (decideSurvivors q.objectives (survivors q cs)).1
+  decision := applyTie q.tie (decideSurvivors q.objectives (survivors q cs)).2
+
+/-- The selection. -/
+def select (q : Quality.Requirement) (cs : List Facts) : Record :=
+  if (cs.map (·.name)).Nodup then selectSorted q (sortByName cs)
+  else
+    { considered := sortNames (cs.map (·.name)), excluded := [], comparison := [],
+      decision := .duplicateNames (repeated (sortNames (cs.map (·.name)))) }
 
 /-! ## Theorems -/
 
-/-- The reasons of step 2 do not depend on the order of the candidate's claims. -/
-theorem guaranteeExclusions_perm {q : Quality.Requirement} {c c' : Facts}
-    (h : c.claims.Perm c'.claims) : guaranteeExclusions q c = guaranteeExclusions q c' := by
-  unfold guaranteeExclusions
+/-- **Only `met` passes.** A candidate has no reason from step 2 exactly when the assurance
+model's verdict on it is `met`. -/
+theorem assuranceExclusions_eq_nil_iff {c : Facts} :
+    assuranceExclusions c = [] ↔ c.assurance = .met := by
+  unfold assuranceExclusions
+  split <;> simp [*]
+
+/-- When the verdict of a candidate is that of `Assurance.check`, the reasons of step 2 do
+not depend on the order of the claims it was computed from. -/
+theorem assuranceExclusions_check_perm {claims claims' : List Assurance.Claim}
+    (h : claims.Perm claims') (p : Assurance.Profile) (c : Facts) :
+    assuranceExclusions { c with assurance := Assurance.check claims p } =
+      assuranceExclusions { c with assurance := Assurance.check claims' p } := by
   rw [Assurance.check_perm h]
 
 /-- `c` is at least as good as `c'` on `m`, both with a value. -/
@@ -283,108 +407,312 @@ theorem decideSurvivors_ne_duplicateNames (ms : List Metric) (s : List Facts)
   · simp
   · exact compareByObjectives_ne_duplicateNames ms s ns
 
+theorem compareByObjectives_ne_tieBroken :
+    ∀ (ms : List Metric) (s : List Facts) (n : String) (ns : List String),
+      (compareByObjectives ms s).2 ≠ .tieBroken n ns
+  | [], _, _, _ => by simp [compareByObjectives]
+  | m :: ms, s, n, ns => by
+    simp only [compareByObjectives]
+    split
+    · split
+      · simp
+      · exact compareByObjectives_ne_tieBroken ms _ n ns
+    · simp
+
+/-- The names of a tie are names of candidates compared. -/
+theorem compareByObjectives_tie_mem :
+    ∀ (ms : List Metric) (s : List Facts) {names : List String},
+      (compareByObjectives ms s).2 = .tie names → ∀ n ∈ names, ∃ c ∈ s, c.name = n
+  | [], s, names, h => by
+    simp only [compareByObjectives, Decision.tie.injEq] at h
+    subst h
+    intro n hn
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hn
+    exact ⟨c, hc, rfl⟩
+  | m :: ms, s, names, h => by
+    simp only [compareByObjectives] at h
+    split at h
+    · split at h
+      · cases h
+      · intro n hn
+        obtain ⟨c, hc, hcn⟩ := compareByObjectives_tie_mem ms _ h n hn
+        exact ⟨c, (List.mem_filter.1 hc).1, hcn⟩
+    · cases h
+
+theorem decideSurvivors_ne_tieBroken (ms : List Metric) (s : List Facts) (n : String)
+    (ns : List String) : (decideSurvivors ms s).2 ≠ .tieBroken n ns := by
+  unfold decideSurvivors
+  split
+  · simp
+  · simp
+  · exact compareByObjectives_ne_tieBroken ms s n ns
+
+theorem decideSurvivors_tie_mem {ms : List Metric} {s : List Facts} {names : List String}
+    (h : (decideSurvivors ms s).2 = .tie names) : ∀ n ∈ names, ∃ c ∈ s, c.name = n := by
+  unfold decideSurvivors at h
+  split at h
+  · cases h
+  · cases h
+  · exact compareByObjectives_tie_mem ms s h
+
+/-! ### The tie rule -/
+
+theorem applyTie_chosen {t : TieRule} {d : Decision} {n : String} {m : Option Metric}
+    (h : applyTie t d = .chosen n m) : d = .chosen n m := by
+  unfold applyTie at h
+  split at h
+  · next names => cases hm : names.min? <;> simp [hm] at h
+  · exact h
+
+theorem applyTie_refused_iff {t : TieRule} {d : Decision} :
+    applyTie t d = .refused ↔ d = .refused := by
+  unfold applyTie
+  split
+  · next names => cases hm : names.min? <;> simp
+  · exact Iff.rfl
+
+theorem applyTie_duplicateNames {t : TieRule} {d : Decision} {ns : List String}
+    (h : applyTie t d = .duplicateNames ns) : d = .duplicateNames ns := by
+  unfold applyTie at h
+  split at h
+  · next names => cases hm : names.min? <;> simp [hm] at h
+  · exact h
+
+/-- A decision `tieBroken` comes from a tie, under the rule `leastName`, with the least of
+the tied names. -/
+theorem applyTie_tieBroken {t : TieRule} {d : Decision} {n : String} {names : List String}
+    (hd : ∀ n ns, d ≠ .tieBroken n ns) (h : applyTie t d = .tieBroken n names) :
+    t = .leastName ∧ d = .tie names ∧ names.min? = some n := by
+  unfold applyTie at h
+  split at h
+  · next ns =>
+    cases hm : ns.min? with
+    | none => simp [hm] at h
+    | some k =>
+      simp only [hm, Option.map_some, Option.getD_some, Decision.tieBroken.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨rfl, rfl, hm⟩
+  · exact absurd h (hd _ _)
+
+/-! ### The order of the names -/
+
+/-- The candidates in the order of their names are the candidates. -/
+theorem mem_sortByName {cs : List Facts} {c : Facts} : c ∈ sortByName cs ↔ c ∈ cs :=
+  (List.mergeSort_perm cs _).mem_iff
+
+theorem mem_survivors_sortByName {q : Quality.Requirement} {cs : List Facts} {c : Facts} :
+    c ∈ survivors q (sortByName cs) ↔ c ∈ survivors q cs := by
+  simp only [survivors, List.mem_filter, mem_sortByName]
+
+/-- Two elements of a list whose images are pairwise distinct are equal when their images
+are. -/
+theorem eq_of_map_nodup {β γ : Type} {f : β → γ} :
+    ∀ {l : List β} {a b : β}, (l.map f).Nodup → a ∈ l → b ∈ l → f a = f b → a = b
+  | [], _, _, _, ha, _, _ => by cases ha
+  | x :: xs, a, b, hn, ha, hb, hab => by
+    rw [List.map_cons, List.nodup_cons] at hn
+    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
+    · rfl
+    · exact absurd (by rw [hab]; exact List.mem_map_of_mem hb') hn.1
+    · exact absurd (by rw [← hab]; exact List.mem_map_of_mem ha') hn.1
+    · exact eq_of_map_nodup hn.2 ha' hb' hab
+
+/-- Candidates with distinct names have one order by name, whatever order they are given in. -/
+theorem sortByName_perm {cs cs' : List Facts} (hp : cs.Perm cs')
+    (hn : (cs.map (·.name)).Nodup) : sortByName cs = sortByName cs' := by
+  have hle : ∀ l : List Facts,
+      (sortByName l).Pairwise fun a b => decide (a.name ≤ b.name) = true := fun l =>
+    List.pairwise_mergeSort (le := fun a b => decide (a.name ≤ b.name))
+      (fun a b c hab hbc => decide_eq_true
+        (Std.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc)))
+      (fun a b => by
+        rcases Std.le_total (a := a.name) (b := b.name) with h | h <;> simp [h]) l
+  refine List.Perm.eq_of_pairwise (fun a b ha hb hab hba => ?_) (hle cs) (hle cs')
+    ((List.mergeSort_perm cs _).trans (hp.trans (List.mergeSort_perm cs' _).symm))
+  exact eq_of_map_nodup hn (mem_sortByName.1 ha) (hp.mem_iff.2 (mem_sortByName.1 hb))
+    (Std.le_antisymm (of_decide_eq_true hab) (of_decide_eq_true hba))
+
+/-- Names have one order, whatever order they are given in. -/
+theorem sortNames_perm {l l' : List String} (hp : l.Perm l') : sortNames l = sortNames l' := by
+  have hle : ∀ l : List String, (sortNames l).Pairwise fun a b => decide (a ≤ b) = true :=
+    fun l => List.pairwise_mergeSort (le := fun a b => decide (a ≤ b))
+      (fun a b c hab hbc => decide_eq_true
+        (Std.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc)))
+      (fun a b => by rcases Std.le_total (a := a) (b := b) with h | h <;> simp [h]) l
+  exact List.Perm.eq_of_pairwise
+    (fun a b _ _ hab hba => Std.le_antisymm (of_decide_eq_true hab) (of_decide_eq_true hba))
+    (hle l) (hle l')
+    ((List.mergeSort_perm l _).trans (hp.trans (List.mergeSort_perm l' _).symm))
+
+/-! ### The selection -/
+
+variable {q : Quality.Requirement} {cs cs' : List Facts}
+
+/-- **The order of the candidates does not matter.** The record, with its lists, its steps
+and its decision, is the same for every permutation of the candidates. -/
+theorem select_perm (hp : cs.Perm cs') : select q cs = select q cs' := by
+  have hnames := hp.map (fun c : Facts => c.name)
+  unfold select
+  by_cases hn : (cs.map (·.name)).Nodup
+  · have hn' := hnames.nodup_iff.1 hn
+    simp only [hn, hn', ↓reduceIte, sortByName_perm hp hn]
+  · have hn' : ¬ (cs'.map (·.name)).Nodup := fun h => hn (hnames.nodup_iff.2 h)
+    simp only [hn, hn', ↓reduceIte, sortNames_perm hnames]
+
+theorem select_decision_of_nodup (hn : (cs.map (·.name)).Nodup) :
+    (select q cs).decision =
+      applyTie q.tie (decideSurvivors q.objectives (survivors q (sortByName cs))).2 := by
+  unfold select
+  split
+  · rfl
+  · contradiction
+
+theorem select_decision_of_not_nodup (hn : ¬ (cs.map (·.name)).Nodup) :
+    (select q cs).decision = .duplicateNames (repeated (sortNames (cs.map (·.name)))) := by
+  unfold select
+  split
+  · contradiction
+  · rfl
+
 /-- **No fallback.** A chosen name is the name of a candidate that was given, and that
 candidate has no reason to be excluded. -/
-theorem select_chosen_mem {q : Quality.Requirement} {cs : List Facts} {n : String}
-    {d : Option Metric} (h : (select q cs).decision = .chosen n d) :
+theorem select_chosen_mem {n : String} {d : Option Metric}
+    (h : (select q cs).decision = .chosen n d) :
     ∃ c ∈ cs, c.name = n ∧ exclusions q c = [] := by
-  simp only [select, outcome] at h
-  split at h
-  · obtain ⟨c, hc, hn⟩ := decideSurvivors_chosen_mem h
-    obtain ⟨hmem, he⟩ := List.mem_filter.1 hc
-    exact ⟨c, hmem, hn, List.isEmpty_iff.1 he⟩
-  · cases h
+  by_cases hn : (cs.map (·.name)).Nodup
+  · rw [select_decision_of_nodup hn] at h
+    obtain ⟨c, hc, hcn⟩ := decideSurvivors_chosen_mem (applyTie_chosen h)
+    obtain ⟨hmem, he⟩ := List.mem_filter.1 (mem_survivors_sortByName.1 hc)
+    exact ⟨c, hmem, hcn, List.isEmpty_iff.1 he⟩
+  · rw [select_decision_of_not_nodup hn] at h
+    cases h
 
 /-- A candidate without a reason is not ambiguous, meets every hard constraint with a value
-that is present, and its claims meet the required guarantees. -/
-theorem meets_of_exclusions_nil {q : Quality.Requirement} {c : Facts}
-    (h : exclusions q c = []) :
-    ambiguities c = [] ∧ (∀ b ∈ q.hard, c.Meets b) ∧
-      Assurance.check c.claims q.guarantees = .met := by
+that is present, and the assurance model's verdict on it is `met`. -/
+theorem meets_of_exclusions_nil {c : Facts} (h : exclusions q c = []) :
+    ambiguities c = [] ∧ (∀ b ∈ q.hard, c.Meets b) ∧ c.assurance = .met := by
   unfold exclusions at h
   split at h
   · next ha =>
     refine ⟨ha, ?_⟩
     split at h
     · next hh =>
-      refine ⟨fun b hb => ?_, ?_⟩
-      · have := List.filterMap_eq_nil_iff.1 hh b hb
-        unfold Facts.Meets
-        cases hv : c.value? b.metric with
-        | none => simp [hv] at this
-        | some v => exact ⟨v, rfl, by simpa [hv] using this⟩
-      · unfold guaranteeExclusions at h
-        split at h
-        · assumption
-        · next f hf =>
-          have hne := (Assurance.check_unmet_iff.1 hf).2
-          cases f with
-          | nil => exact absurd rfl hne
-          | cons _ _ => simp at h
+      refine ⟨fun b hb => ?_, assuranceExclusions_eq_nil_iff.1 h⟩
+      have := List.filterMap_eq_nil_iff.1 hh b hb
+      unfold Facts.Meets
+      cases hv : c.value? b.metric with
+      | none => simp [hv] at this
+      | some v => exact ⟨v, rfl, by simpa [hv] using this⟩
     · next hne => exact absurd h hne
   · next hne => exact absurd h hne
 
 /-- **A chosen candidate is admissible.** It is not ambiguous, it meets every hard constraint,
-and its claims meet the required guarantees. -/
-theorem select_chosen_meets {q : Quality.Requirement} {cs : List Facts} {n : String}
-    {d : Option Metric} (h : (select q cs).decision = .chosen n d) :
+and the assurance model's verdict on it is `met`. -/
+theorem select_chosen_meets {n : String} {d : Option Metric}
+    (h : (select q cs).decision = .chosen n d) :
     ∃ c ∈ cs, c.name = n ∧ ambiguities c = [] ∧ (∀ b ∈ q.hard, c.Meets b) ∧
-      Assurance.check c.claims q.guarantees = .met := by
+      c.assurance = .met := by
   obtain ⟨c, hc, hn, he⟩ := select_chosen_mem h
   exact ⟨c, hc, hn, meets_of_exclusions_nil he⟩
 
 /-- **A chosen candidate is best on the first objective.** Every other survivor has a value
 for it, and that value is not better. Strictness and the later objectives are not stated. -/
-theorem select_chosen_best_first {q : Quality.Requirement} {cs : List Facts} {n : String}
-    {d : Option Metric} {m : Metric} {ms : List Metric} (hq : q.objectives = m :: ms)
+theorem select_chosen_best_first {n : String} {d : Option Metric} {m : Metric}
+    {ms : List Metric} (hq : q.objectives = m :: ms)
     (h : (select q cs).decision = .chosen n d) :
     ∃ c ∈ survivors q cs, c.name = n ∧
       ∀ c' ∈ survivors q cs, c' = c ∨ AtLeastAsGood m c c' := by
-  simp only [select, outcome] at h
-  split at h
-  · unfold decideSurvivors at h
+  by_cases hn : (cs.map (·.name)).Nodup
+  · rw [select_decision_of_nodup hn] at h
+    have h := applyTie_chosen h
+    unfold decideSurvivors at h
     split at h
     · cases h
     · next c hs =>
       cases h
-      rw [hs]
-      exact ⟨c, List.mem_singleton_self c, rfl, fun c' hc' => .inl (List.mem_singleton.1 hc')⟩
+      refine ⟨c, mem_survivors_sortByName.1 (hs ▸ List.mem_singleton_self c), rfl,
+        fun c' hc' => .inl ?_⟩
+      have hc' := mem_survivors_sortByName.2 hc'
+      rw [hs] at hc'
+      exact List.mem_singleton.1 hc'
     · rw [hq] at h
-      obtain ⟨c, hc, hn, hbest⟩ := compareByObjectives_chosen_best_first h
-      exact ⟨c, hc, hn, fun c' hc' => .inr (hbest c' hc')⟩
-  · cases h
+      obtain ⟨c, hc, hcn, hbest⟩ := compareByObjectives_chosen_best_first h
+      exact ⟨c, mem_survivors_sortByName.1 hc, hcn,
+        fun c' hc' => .inr (hbest c' (mem_survivors_sortByName.2 hc'))⟩
+  · rw [select_decision_of_not_nodup hn] at h
+    cases h
+
+/-- **A tie is broken only by a stated rule.** A decision `tieBroken` occurs only when the
+requirement states the rule `leastName`. Its name is one of the tied names and the least of
+them, and each tied name is the name of a candidate that was given, without any reason to be
+excluded. -/
+theorem select_tieBroken {n : String} {names : List String}
+    (h : (select q cs).decision = .tieBroken n names) :
+    q.tie = .leastName ∧ n ∈ names ∧ (∀ n' ∈ names, n ≤ n') ∧
+      ∀ n' ∈ names, ∃ c ∈ cs, c.name = n' ∧ exclusions q c = [] := by
+  by_cases hn : (cs.map (·.name)).Nodup
+  · rw [select_decision_of_nodup hn] at h
+    obtain ⟨ht, hd, hmin⟩ := applyTie_tieBroken (decideSurvivors_ne_tieBroken _ _) h
+    obtain ⟨hmem, hle⟩ := List.min?_eq_some_iff.1 hmin
+    refine ⟨ht, hmem, hle, fun n' hn' => ?_⟩
+    obtain ⟨c, hc, hcn⟩ := decideSurvivors_tie_mem hd n' hn'
+    obtain ⟨hm, he⟩ := List.mem_filter.1 (mem_survivors_sortByName.1 hc)
+    exact ⟨c, hm, hcn, List.isEmpty_iff.1 he⟩
+  · rw [select_decision_of_not_nodup hn] at h
+    cases h
+
+/-- **A tie is refused by default.** Under the rule `refuse`, which a requirement has unless
+it states another, no decision is `tieBroken`. -/
+theorem select_tie_not_broken (ht : q.tie = .refuse) (n : String) (names : List String) :
+    (select q cs).decision ≠ .tieBroken n names := fun h => by
+  have := (select_tieBroken h).1
+  rw [ht] at this
+  cases this
 
 /-- **When the selection refuses.** Exactly when the names are distinct and no candidate
 survives. -/
-theorem select_refused_iff {q : Quality.Requirement} {cs : List Facts} :
+theorem select_refused_iff :
     (select q cs).decision = .refused ↔ (cs.map (·.name)).Nodup ∧ survivors q cs = [] := by
-  simp only [select, outcome]
-  split
-  · next hn => simp [decideSurvivors_refused_iff, hn]
-  · next hn => simp [hn]
+  have hnil : survivors q (sortByName cs) = [] ↔ survivors q cs = [] := by
+    simp only [List.eq_nil_iff_forall_not_mem, mem_survivors_sortByName]
+  by_cases hn : (cs.map (·.name)).Nodup
+  · rw [select_decision_of_nodup hn, applyTie_refused_iff, decideSurvivors_refused_iff, hnil]
+    exact ⟨fun h => ⟨hn, h⟩, fun h => h.2⟩
+  · rw [select_decision_of_not_nodup hn]
+    simp [hn]
 
 /-- **When the names are not distinct.** The decision is `duplicateNames`, with the names that
-occur twice or more, exactly when a name is that of two candidates. -/
-theorem select_duplicateNames_iff {q : Quality.Requirement} {cs : List Facts}
-    {ns : List String} :
+occur twice or more, in their order, exactly when a name is that of two candidates. -/
+theorem select_duplicateNames_iff {ns : List String} :
     (select q cs).decision = .duplicateNames ns ↔
-      ¬ (cs.map (·.name)).Nodup ∧ ns = repeated (cs.map (·.name)) := by
-  simp only [select, outcome]
-  split
-  · next hn => simp [decideSurvivors_ne_duplicateNames, hn]
-  · next hn => simp [hn, eq_comm]
+      ¬ (cs.map (·.name)).Nodup ∧ ns = repeated (sortNames (cs.map (·.name))) := by
+  by_cases hn : (cs.map (·.name)).Nodup
+  · rw [select_decision_of_nodup hn]
+    exact ⟨fun h => absurd (applyTie_duplicateNames h) (decideSurvivors_ne_duplicateNames _ _ _),
+      fun h => absurd hn h.1⟩
+  · rw [select_decision_of_not_nodup hn]
+    simp [hn, eq_comm]
 
-/-- The record names every candidate, in the order given. -/
+/-- The record names every candidate, as many times as it was given. -/
 theorem select_considered (q : Quality.Requirement) (cs : List Facts) :
-    (select q cs).considered = cs.map (·.name) := rfl
+    (select q cs).considered.Perm (cs.map (·.name)) := by
+  unfold select
+  split
+  · exact (List.mergeSort_perm cs _).map _
+  · exact List.mergeSort_perm _ _
 
-/-- The record excludes exactly the candidates with a reason, each with the reasons of the
-first step that excludes it. -/
-theorem select_excluded {q : Quality.Requirement} {cs : List Facts}
-    {e : String × List Exclusion} :
+/-- For distinct names, the record excludes exactly the candidates with a reason, each with
+the reasons of the first step that excludes it. -/
+theorem select_excluded (hn : (cs.map (·.name)).Nodup) {e : String × List Exclusion} :
     e ∈ (select q cs).excluded ↔
       ∃ c ∈ cs, e = (c.name, exclusions q c) ∧ exclusions q c ≠ [] := by
-  simp only [select, List.mem_filter, List.mem_map]
+  have hx : (select q cs).excluded =
+      ((sortByName cs).map fun c => (c.name, exclusions q c)).filter fun e => !e.2.isEmpty := by
+    unfold select
+    split
+    · rfl
+    · contradiction
+  simp only [hx, List.mem_filter, List.mem_map, mem_sortByName]
   constructor
   · rintro ⟨⟨c, hc, rfl⟩, he⟩
     exact ⟨c, hc, rfl, by simpa using he⟩
@@ -395,7 +723,7 @@ theorem select_excluded {q : Quality.Requirement} {cs : List Facts}
 
 namespace Example
 
-/-- A proved bound of the error. -/
+/-- A proved bound of the error: the accuracy of a candidate, as a metric. -/
 def maxError : Metric := { name := "maxError", lowerIsBetter := true }
 
 /-- A static count of division and remainder operations, not a measurement of speed. -/
@@ -407,34 +735,38 @@ def inputBits : Metric := { name := "inputBits", lowerIsBetter := false }
 def proven (id : String) : Assurance.Claim :=
   { id, status := .proven, evidence := "", scope := "", premises := [], assumptions := [] }
 
+/-- What the examples require of the evidence. It is an input of the assurance model, not of
+the selection. -/
+def realizesProven : Assurance.Profile := [{ claim := "realizes", required := .proven }]
+
+/-- The assurance model's verdict on claims, for `realizesProven`. -/
+def judged (claims : List Assurance.Claim) : Assurance.Verdict :=
+  Assurance.check claims realizesProven
+
 def direct : Facts :=
   { name := "direct", values := [(maxError, 0), (divisions, 1), (inputBits, 29)],
-    claims := [proven "realizes"] }
+    assurance := judged [proven "realizes"] }
 
 def split : Facts :=
   { name := "split", values := [(maxError, 0), (divisions, 3), (inputBits, 32)],
-    claims := [proven "realizes"] }
+    assurance := judged [proven "realizes"] }
 
 def fixed : Facts :=
   { name := "fixed", values := [(maxError, 2), (divisions, 0), (inputBits, 16)],
-    claims := [proven "realizes"] }
+    assurance := judged [proven "realizes"] }
 
 /-- `fixed` without its count of divisions. -/
 def fixedUncounted : Facts := { fixed with values := [(maxError, 2), (inputBits, 16)] }
 
 /-- `split` with evidence from tests only. -/
 def splitTested : Facts :=
-  { split with claims := [{ proven "realizes" with status := .tested }] }
-
-def realizesProven : Assurance.Profile := [{ claim := "realizes", required := .proven }]
+  { split with assurance := judged [{ proven "realizes" with status := .tested }] }
 
 def accuracyFirst : Quality.Requirement :=
-  { subject := "scale", hard := [], objectives := [maxError, divisions],
-    guarantees := realizesProven }
+  { hard := [], objectives := [maxError, divisions] }
 
 def fewestDivisionsFirst : Quality.Requirement :=
-  { subject := "scale", hard := [{ metric := maxError, limit := 2 }],
-    objectives := [divisions, maxError], guarantees := realizesProven }
+  { hard := [{ metric := maxError, limit := 2 }], objectives := [divisions, maxError] }
 
 def accuracyOnly : Quality.Requirement := { accuracyFirst with objectives := [maxError] }
 
@@ -446,34 +778,46 @@ def widestFirst : Quality.Requirement := { accuracyFirst with objectives := [inp
 def atLeast30Bits : Quality.Requirement :=
   { accuracyFirst with hard := [{ metric := inputBits, limit := 30 }] }
 
--- Accuracy first. `fixed` is dropped by the error, and `split` by the divisions.
+-- Accuracy first. `fixed` is dropped by the error, and `split` by the divisions. The lists
+-- are in the order of the names.
 #guard select accuracyFirst [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"], excluded := [],
+  { considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] },
       { metric := divisions, best := 1, kept := ["direct"] }],
     decision := .chosen "direct" (some divisions) }
 
 -- Fewest divisions first, with an error of at most 2.
 #guard select fewestDivisionsFirst [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"], excluded := [],
+  { considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := divisions, best := 0, kept := ["fixed"] }],
     decision := .chosen "fixed" (some divisions) }
 
--- The order of the candidates does not decide.
-#guard (select accuracyFirst [fixed, split, direct]).decision ==
-  .chosen "direct" (some divisions)
-#guard (select fewestDivisionsFirst [split, fixed, direct]).decision ==
-  .chosen "fixed" (some divisions)
+-- The order of the candidates does not decide, and does not change the record
+-- (`select_perm` is the theorem).
+#guard select accuracyFirst [fixed, split, direct] == select accuracyFirst [direct, split, fixed]
+#guard select fewestDivisionsFirst [split, fixed, direct] ==
+  select fewestDivisionsFirst [direct, split, fixed]
 
--- The error alone does not separate `direct` and `split`.
+-- The error alone does not separate `direct` and `split`. No rule is stated: no candidate.
 #guard select accuracyOnly [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"], excluded := [],
+  { considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] }],
     decision := .tie ["direct", "split"] }
+#guard select accuracyOnly [split, fixed, direct] == select accuracyOnly [direct, split, fixed]
+
+-- The same tie under a stated rule: the least name, with the names that were tied.
+#guard select { accuracyOnly with tie := .leastName } [split, fixed, direct] ==
+  { considered := ["direct", "fixed", "split"], excluded := [],
+    comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] }],
+    decision := .tieBroken "direct" ["direct", "split"] }
+
+-- A stated rule changes nothing where the objectives separate the candidates.
+#guard select { accuracyFirst with tie := .leastName } [direct, split, fixed] ==
+  select accuracyFirst [direct, split, fixed]
 
 -- An objective that occurs twice separates nothing the second time: still a tie.
 #guard select { accuracyOnly with objectives := [maxError, maxError] } [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"], excluded := [],
+  { considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] },
       { metric := maxError, best := 0, kept := ["direct", "split"] }],
     decision := .tie ["direct", "split"] }
@@ -482,45 +826,65 @@ def atLeast30Bits : Quality.Requirement :=
 #guard (select { exactOnly with hard := exactOnly.hard ++ exactOnly.hard }
     [direct, split, fixed]).decision == (select exactOnly [direct, split, fixed]).decision
 
--- A survivor without a value for a consulted objective.
+-- A survivor without a value for a consulted objective. The rule for ties does not decide it.
 #guard (select fewestDivisionsFirst [direct, split, fixedUncounted]).decision ==
-  .undetermined ["direct", "split", "fixed"] divisions
+  .undetermined ["direct", "fixed", "split"] divisions
+#guard (select { fewestDivisionsFirst with tie := .leastName }
+    [direct, split, fixedUncounted]).decision ==
+  .undetermined ["direct", "fixed", "split"] divisions
 
 -- Where more is better, the largest value is the best, and a bound is a lower bound.
 #guard select widestFirst [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"], excluded := [],
+  { considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := inputBits, best := 32, kept := ["split"] }],
     decision := .chosen "split" (some inputBits) }
 #guard select atLeast30Bits [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"],
+  { considered := ["direct", "fixed", "split"],
     excluded := [("direct", [.violates { metric := inputBits, limit := 30 } 29]),
       ("fixed", [.violates { metric := inputBits, limit := 30 } 16])],
     comparison := [], decision := .chosen "split" none }
 
 -- A hard constraint excludes with the actual value, and the others are still compared.
 #guard select exactOnly [direct, split, fixed] ==
-  { subject := "scale", considered := ["direct", "split", "fixed"],
+  { considered := ["direct", "fixed", "split"],
     excluded := [("fixed", [.violates { metric := maxError, limit := 0 } 2])],
     comparison := [{ metric := divisions, best := 1, kept := ["direct"] }],
     decision := .chosen "direct" (some divisions) }
 
 -- A candidate without a value for a bounded metric is excluded, not passed.
 #guard select exactOnly [{ direct with values := [(divisions, 1)] }, split] ==
-  { subject := "scale", considered := ["direct", "split"],
+  { considered := ["direct", "split"],
     excluded := [("direct", [.missing maxError])],
     comparison := [], decision := .chosen "split" none }
 
--- Every candidate excluded: refused. `fixed` is excluded at step 1 and `split` at step 2.
+-- Every candidate excluded: refused. `fixed` is excluded at step 1 and `split` at step 2,
+-- by the verdict of the assurance model on a claim that is tested where proven is required.
 #guard select exactOnly [fixed, splitTested] ==
-  { subject := "scale", considered := ["fixed", "split"],
+  { considered := ["fixed", "split"],
     excluded := [("fixed", [.violates { metric := maxError, limit := 0 } 2]),
-      ("split", [.unmetGuarantee { claim := "realizes", required := .proven }])],
+      ("split", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
     comparison := [], decision := .refused }
 
--- Two candidates with one name: nothing is compared, whatever their values.
+-- No claim at all: the assurance model's verdict is unmet, and the candidate is excluded.
+#guard select accuracyFirst [{ direct with assurance := judged [] }, split] ==
+  { considered := ["direct", "split"],
+    excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
+    comparison := [], decision := .chosen "split" none }
+
+-- A verdict `unmet` that states no failing requirement excludes as well: only `met` passes.
+-- `Assurance.check` never returns it; a caller could write it.
+#guard select accuracyFirst [{ direct with assurance := .unmet [] }, split] ==
+  { considered := ["direct", "split"],
+    excluded := [("direct", [.unmetAssurance []])],
+    comparison := [], decision := .chosen "split" none }
+
+-- Two candidates with one name: nothing is evaluated or compared, whatever their values,
+-- in every order.
 #guard select accuracyFirst [direct, { split with name := "direct" }, fixed] ==
-  { subject := "scale", considered := ["direct", "direct", "fixed"], excluded := [],
+  { considered := ["direct", "direct", "fixed"], excluded := [],
     comparison := [], decision := .duplicateNames ["direct"] }
+#guard select accuracyFirst [fixed, { split with name := "direct" }, direct] ==
+  select accuracyFirst [direct, { split with name := "direct" }, fixed]
 
 /-- `direct` with two entries for the error, in the order given. -/
 def twoErrors (first second : Nat) : Facts :=
@@ -529,25 +893,26 @@ def twoErrors (first second : Nat) : Facts :=
 -- A metric listed twice excludes the candidate, in either order of its entries: the first
 -- entry would pass the bound in one order and violate it in the other.
 #guard select exactOnly [twoErrors 0 9, split] ==
-  { subject := "scale", considered := ["direct", "split"],
+  { considered := ["direct", "split"],
     excluded := [("direct", [.ambiguousValue maxError])],
     comparison := [], decision := .chosen "split" none }
 #guard select exactOnly [twoErrors 9 0, split] == select exactOnly [twoErrors 0 9, split]
 
-/-- `direct` with two claims of one id, in the order given. -/
+/-- `direct` with the verdict on two claims of one id, in the order given. -/
 def twoClaims (first second : Assurance.Status) : Facts :=
-  { direct with claims := [{ proven "realizes" with status := first },
+  { direct with assurance := judged [{ proven "realizes" with status := first },
       { proven "realizes" with status := second }] }
 
--- Two claims with one id: the evaluator reads both and the weaker decides, in either order.
+-- Two claims with one id: the assurance model reads both and the weaker decides, in either
+-- order. The selection sees the verdict only.
 #guard select accuracyFirst [twoClaims .proven .tested, split] ==
-  { subject := "scale", considered := ["direct", "split"],
-    excluded := [("direct", [.unmetGuarantee { claim := "realizes", required := .proven }])],
+  { considered := ["direct", "split"],
+    excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
     comparison := [], decision := .chosen "split" none }
 #guard select accuracyFirst [twoClaims .tested .proven, split] ==
   select accuracyFirst [twoClaims .proven .tested, split]
 
--- Two claims with one id that both meet the guarantee do not exclude the candidate.
+-- Two claims with one id that both meet the requirement do not exclude the candidate.
 #guard (select accuracyFirst [twoClaims .proven .proven, split]).decision ==
   .chosen "direct" (some divisions)
 

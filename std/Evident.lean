@@ -21,8 +21,8 @@ Modules are organized in two levels:
   language), `Evident.Verification.Assurance` (claims, statuses and requirement checks),
   `Evident.Numerics.Binary32` (an interface to binary32 operations and a finite model of IEEE 754
   binary32 with round-to-nearest-even on bit patterns) and
-  `Evident.Computation.Quality` (quality requirements over candidates and the record of a
-  selection, as data: the selection itself is the compiler's).
+  `Evident.Computation.Quality` (quality requirements over candidates, as data: hard
+  constraints, objectives and the tie rule; the selection and its record are the compiler's).
 
 An implementation module never imports an entry module. See the skill
 `.agents/skills/organizing-evident-modules` for the rules.
