@@ -180,14 +180,20 @@ theorem unmetAssurance_kind (r : Assurance.Requirement) :
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+   { claim := "scale.direct.realizes",
+     required := Evident.Verification.Assurance.Status.proven,
+     subject := none,
+     domain := none }]
 -/
 #guard_msgs in
 #eval Plan.check [tested "scale.direct.realizes"] [.rust] planSmall
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+   { claim := "scale.direct.realizes",
+     required := Evident.Verification.Assurance.Status.proven,
+     subject := none,
+     domain := none }]
 -/
 #guard_msgs in
 #eval Plan.check [proven "scale.split.realizes"] [.rust] planSmall
@@ -393,7 +399,10 @@ theorem planSmall_unchecked_no_code :
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven }]
+   { claim := "scale.direct.realizes",
+     required := Evident.Verification.Assurance.Status.proven,
+     subject := none,
+     domain := none }]
 -/
 #guard_msgs in
 #eval (Plan.toRust? [] [.rust] planSmall directLowering "scale").map (·.print)
