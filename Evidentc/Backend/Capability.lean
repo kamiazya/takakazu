@@ -25,6 +25,13 @@ Theorems:
   every pair of binary32 results it accepts, the required one accepts (`Relation.accepts`).
   `Relation.exact_nan_not_boundedUlps`: `exact` accepts two equal NaNs, which no `boundedUlps`
   accepts, so `exact` does not satisfy `boundedUlps`.
+* `Relation.boundedUlps_accepts_inf`, `Relation.boundedUlps_maxFinite_inf`: infinities are
+  ordinary points of the ordered line that `boundedUlps` measures on. `(+∞, +∞)` is accepted at
+  every `n`, and the largest finite value with `+∞` at every `n ≥ 1`, so `boundedUlps` does not
+  imply a finite result: a requirement that needs one states finiteness (`F32.isFinite`)
+  separately. `Relation.boundedUlps_finite_of_margin`: where the expected result is more than
+  `n` steps inside both infinities (`F32.isFinite_iff_key`), acceptance implies a finite
+  observed result. The converse is not stated.
 * `legalize_ok`: acceptance implies `Program.legalFor`, that is `Program.irValid` and the
   target's legality (`Program.legalFor_rust`, `Program.legalFor_wgsl`).
 * `legalize_error_ne_nil`: a rejection carries at least one diagnostic.
@@ -71,7 +78,9 @@ inductive Relation where
   /-- The same value, except that any NaN may stand for any NaN (floating point). -/
   | upToNaN
   /-- Neither result is a NaN, and they are at most `n` units in the last place apart
-  (floating point; `+0` and `-0` are `0` apart). -/
+  (floating point; `+0` and `-0` are `0` apart). An infinity is a point like any other, one
+  unit beyond the largest finite magnitude: the relation does not say that a result is finite
+  (`Relation.boundedUlps_accepts_inf`). -/
   | boundedUlps (n : Nat)
   deriving DecidableEq, Repr
 
@@ -96,9 +105,26 @@ def ulpDist (a b : UInt32) : Nat :=
 tolerance of at least this accepts every pair of non-NaN patterns. -/
 def maxUlps : Nat := 2 * 0x7f800000
 
+/-- The bit pattern is a finite binary32 value: neither a NaN nor an infinity (the exponent
+field is not all ones), as `Evident.Numerics.Binary32.isFinite` on the same bits
+(`isFinite_eq_binary32`). `boundedUlps` does not imply it:
+`Relation.boundedUlps_accepts_inf`. -/
+def isFinite (w : UInt32) : Bool := (w &&& 0x7fffffff) < 0x7f800000
+
 end F32
 
-/-- The pairs of binary32 results (expected, observed) that the relation accepts. -/
+/-- The pairs of binary32 results (expected, observed) that the relation accepts.
+
+`boundedUlps n` measures the distance on the ordered line of `F32.key`, of which `-∞`
+(`0xff800000`) and `+∞` (`0x7f800000`) are the two end points of the patterns that are not
+NaNs, one step beyond the largest finite magnitude. They are ordinary points of that line:
+`(+∞, +∞)` and `(-∞, -∞)` are accepted
+at every `n` (`Relation.boundedUlps_accepts_inf`), and so is the largest finite value with `+∞`
+at every `n ≥ 1` (`Relation.boundedUlps_maxFinite_inf`). A finite expected result therefore
+does not make the observed one finite, and a requirement that needs a finite result states
+finiteness (`F32.isFinite`) separately. Where the expected result is more than `n` steps inside
+both infinities, acceptance implies a finite observed result
+(`Relation.boundedUlps_finite_of_margin`). -/
 def Relation.accepts : Relation → UInt32 → UInt32 → Bool
   | .exact, a, b => a == b
   | .upToNaN, a, b => if F32.isNaN a || F32.isNaN b then F32.isNaN a && F32.isNaN b else a == b
@@ -617,7 +643,73 @@ theorem exists_ulpDist {d : Nat} (hd : d ≤ maxUlps) :
       simp
       split <;> split <;> omega
 
+theorem isFinite_eq (w : UInt32) : isFinite w = decide (w.toNat % 2 ^ 31 < 0x7f800000) := by
+  unfold isFinite
+  rw [← toNat_mask]
+  exact Bool.eq_iff_iff.mpr (by simp [UInt32.lt_iff_toNat_lt])
+
+/-- The finite patterns are exactly those strictly between the two infinities on the ordered
+line. No hypothesis on NaNs is needed: the key of a NaN lies outside the two infinities. -/
+theorem isFinite_iff_key (w : UInt32) :
+    isFinite w = true ↔ key 0xff800000 < key w ∧ key w < key 0x7f800000 := by
+  have hlo : key 0xff800000 = 2 ^ 31 - 0x7f800000 := by decide
+  have hhi : key 0x7f800000 = 2 ^ 31 + 0x7f800000 := by decide
+  have := UInt32.toNat_lt w
+  rw [isFinite_eq, hlo, hhi, key_eq, decide_eq_true_eq]
+  split <;> omega
+
+/-- `isFinite` is the finiteness of the binary32 model (`Evident.Numerics.Binary32.isFinite`)
+on the same bits. -/
+theorem isFinite_eq_binary32 (w : UInt32) :
+    isFinite w = Evident.Numerics.Binary32.isFinite w.toBitVec := by
+  have := UInt32.toNat_lt w
+  rw [isFinite_eq]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Evident.Numerics.Binary32.isFinite, Evident.Numerics.Binary32.expField,
+    decide_eq_true_eq, bne_iff_ne, ne_eq, UInt32.toNat_toBitVec]
+  omega
+
+/-- A finite pattern is not a NaN. -/
+theorem isNaN_of_isFinite {w : UInt32} (h : isFinite w = true) : isNaN w = false := by
+  rw [isFinite_eq, decide_eq_true_eq] at h
+  rw [isNaN_eq, decide_eq_false_iff_not]
+  omega
+
 end F32
+
+/-- **Infinities are accepted.** `(+∞, +∞)` and `(-∞, -∞)` are `0` units apart and neither is a
+NaN, so every `boundedUlps` accepts them: the relation does not imply a finite result. -/
+theorem Relation.boundedUlps_accepts_inf (n : Nat) :
+    (Relation.boundedUlps n).accepts 0x7f800000 0x7f800000 = true ∧
+      (Relation.boundedUlps n).accepts 0xff800000 0xff800000 = true := by
+  have hp : F32.isNaN 0x7f800000 = false := by decide
+  have hm : F32.isNaN 0xff800000 = false := by decide
+  have hdp : F32.ulpDist 0x7f800000 0x7f800000 = 0 := by decide
+  have hdm : F32.ulpDist 0xff800000 0xff800000 = 0 := by decide
+  simp [Relation.accepts, hp, hm, hdp, hdm]
+
+/-- **A finite expected result does not make the observed one finite.** The largest finite
+value (`0x7f7fffff`) and `+∞` are `1` unit apart, so every `boundedUlps n` with `n ≥ 1` accepts
+an overflow to `+∞` against a finite expected result. -/
+theorem Relation.boundedUlps_maxFinite_inf (n : Nat) (h : 1 ≤ n) :
+    (Relation.boundedUlps n).accepts 0x7f7fffff 0x7f800000 = true := by
+  have ha : F32.isNaN 0x7f7fffff = false := by decide
+  have hb : F32.isNaN 0x7f800000 = false := by decide
+  have hd : F32.ulpDist 0x7f7fffff 0x7f800000 = 1 := by decide
+  simp [Relation.accepts, ha, hb, hd, h]
+
+/-- **The margin that makes the observed result finite.** When the expected result `a` is more
+than `n` steps inside both infinities on the ordered line (which makes `a` finite,
+`F32.isFinite_iff_key`), every observed result that `boundedUlps n` accepts is finite. The
+margin cannot be `n` steps: `Relation.boundedUlps_maxFinite_inf` is that case at `n = 1`. -/
+theorem Relation.boundedUlps_finite_of_margin {n : Nat} {a b : UInt32}
+    (hlo : F32.key 0xff800000 + n < F32.key a) (hhi : F32.key a + n < F32.key 0x7f800000)
+    (h : (Relation.boundedUlps n).accepts a b = true) : F32.isFinite b = true := by
+  simp only [Relation.accepts, Bool.and_eq_true, decide_eq_true_eq] at h
+  have hd := h.2
+  unfold F32.ulpDist at hd
+  rw [F32.isFinite_iff_key]
+  split at hd <;> omega
 
 /-- **The NaN mismatch.** `exact` accepts the pair of the same NaN bits; no `boundedUlps`
 accepts it, so `exact` does not satisfy `boundedUlps`. -/
@@ -696,5 +788,49 @@ theorem Relation.satisfies_iff_accepts (r s : Relation) :
       refine Relation.not_included a b ?_ ?_ h
       · simp [Relation.accepts, ha, hb, hd]; omega
       · simp [Relation.accepts, ha, hb, hd]
+
+/-! ## Controls: `boundedUlps` and finiteness are independent
+
+Checks on single pairs of bit patterns (`+∞` is `0x7f800000`, `-∞` `0xff800000`, the largest
+finite value `0x7f7fffff`, a NaN `0x7fc00000`, `1.0` `0x3f800000`, `2.0` `0x40000000`). They
+show what the definitions compute on these pairs; the general statements are the theorems
+above. -/
+
+-- Infinities are points of the line: equal infinities are `0` apart, the largest finite value
+-- and `+∞` are `1` apart, and the two infinities are `F32.maxUlps` apart.
+#guard (Relation.boundedUlps 0).accepts 0x7f800000 0x7f800000
+#guard (Relation.boundedUlps 0).accepts 0xff800000 0xff800000
+#guard !(Relation.boundedUlps 0).accepts 0x7f7fffff 0x7f800000
+#guard (Relation.boundedUlps 1).accepts 0x7f7fffff 0x7f800000
+#guard !(Relation.boundedUlps (F32.maxUlps - 1)).accepts 0xff800000 0x7f800000
+#guard (Relation.boundedUlps F32.maxUlps).accepts 0xff800000 0x7f800000
+
+-- A NaN is rejected against anything, at the largest tolerance too.
+#guard [0x7fc00000, 0x7f800000, 0x3f800000, 0].all fun b : UInt32 =>
+  !(Relation.boundedUlps F32.maxUlps).accepts 0x7fc00000 b &&
+    !(Relation.boundedUlps F32.maxUlps).accepts b 0x7fc00000
+
+-- A finite pair far apart (`1.0` and `2.0`, `2^23` units) is rejected below its distance.
+#guard F32.ulpDist 0x3f800000 0x40000000 = 2 ^ 23
+#guard !(Relation.boundedUlps (2 ^ 23 - 1)).accepts 0x3f800000 0x40000000
+#guard (Relation.boundedUlps (2 ^ 23)).accepts 0x3f800000 0x40000000
+
+-- `F32.isFinite` on the boundary patterns.
+#guard F32.isFinite 0x7f7fffff && F32.isFinite 0xff7fffff && F32.isFinite 0 &&
+  F32.isFinite 0x80000000
+#guard !F32.isFinite 0x7f800000 && !F32.isFinite 0xff800000 && !F32.isFinite 0x7fc00000 &&
+  !F32.isFinite 0xffc00000
+
+-- Neither requirement implies the other. `boundedUlps` holds and finiteness fails: an overflow
+-- to `+∞` against the largest finite value, and `+∞` against itself.
+#guard (Relation.boundedUlps 1).accepts 0x7f7fffff 0x7f800000 && !F32.isFinite 0x7f800000
+#guard (Relation.boundedUlps 0).accepts 0x7f800000 0x7f800000 && !F32.isFinite 0x7f800000
+-- Finiteness holds and `boundedUlps` fails: `1.0` against `2.0`, both finite.
+#guard F32.isFinite 0x3f800000 && F32.isFinite 0x40000000 &&
+  !(Relation.boundedUlps 1).accepts 0x3f800000 0x40000000
+
+-- The margin of `Relation.boundedUlps_finite_of_margin` is strict: the largest finite value is
+-- exactly `1` step inside `+∞`, which is not enough at `n = 1`.
+#guard F32.key 0x7f7fffff + 1 = F32.key 0x7f800000
 
 end Evidentc.Backend
