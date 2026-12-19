@@ -1,0 +1,43 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "p2-artefact-record/0 (research prototype, not an Evidentc format)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["schema", "inputs", "logical", "guarantee", "realizations", "physical", "assignment", "crate_graph", "files", "layouts", "dependencies"],
+ "properties": {
+  "schema": {"const": "p2-artefact-record/0"},
+  "generator_note": {"type": ["string", "null"], "description": "free text; never read by the classifier"},
+  "inputs": {"type": "object", "properties": {
+   "export_sha256": {"type": ["string", "null"]},
+   "generator_inputs_sha256": {"type": ["object", "null"]}}},
+  "logical": {"type": "object", "required": ["roots", "requires", "per_root", "api_types"], "properties": {
+   "roots": {"type": "array", "items": {"type": "string"}, "description": "Lean names of the Export roots"},
+   "requires": {"type": "object", "additionalProperties": {"enum": ["proven", "tested"]}},
+   "per_root": {"type": "object", "additionalProperties": {"type": "object", "required": ["type_fp", "closure_value_fp", "model_error_layers"]}},
+   "api_types": {"type": "object", "additionalProperties": {"type": "object", "required": ["ctor_type_fp"]}}}},
+  "guarantee": {"type": "object", "additionalProperties": false, "required": ["manifest", "sha256"],
+   "properties": {"manifest": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}, "description": "reference to the scoped assurance manifest; claims are not copied"},
+  "realizations": {"type": "object", "required": ["sites", "segments", "fallback"], "properties": {
+   "sites": {"type": "object", "additionalProperties": {"type": "array", "items": {"enum": ["cpu", "gpu"]}}},
+   "segments": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}},
+   "fallback": {"type": "string"}}},
+  "physical": {"type": "object", "required": ["api", "required_resources", "accessible_not_supported"], "properties": {
+   "api": {"type": "array", "items": {"type": "object", "required": ["path", "kind"], "properties": {
+    "path": {"type": "string"}, "kind": {"enum": ["fn", "struct", "enum"]},
+    "sig": {"type": "string", "description": "normalized, without parameter names"},
+    "async": {"type": "boolean"}, "device_param": {"type": "array"},
+    "error_layers": {"type": "object", "required": ["total", "model", "realization"]},
+    "variants": {"type": "array"}, "fields": {"type": "array"}, "opaque": {"type": "boolean"},
+    "lean": {"type": ["string", "null"]}, "doc_hidden": {"type": "boolean", "description": "aid only"}}}},
+   "required_resources": {"type": "array"},
+   "accessible_not_supported": {"type": "array", "items": {"type": "object", "required": ["path", "kind"]}}}},
+  "assignment": {"type": "array", "items": {"type": "object", "required": ["decl", "crate", "module", "rust", "vis"]}},
+  "crate_graph": {"type": "object"},
+  "files": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "owner", "role"], "properties": {
+   "owner": {"enum": ["gen:model", "gen:runtime-text", "gen:build", "hand"]}}}},
+  "layouts": {"type": "array", "items": {"type": "object", "required": ["name", "boundary", "host", "device"], "properties": {
+   "boundary": {"enum": ["api", "internal"]}}}},
+  "dependencies": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "object",
+   "required": ["name", "req", "features", "default_features", "optional"]}}}
+ }
+}

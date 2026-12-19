@@ -1,0 +1,13 @@
+{
+ "note": "provisional, invented for P2 classification; not evidence",
+ "claims": [
+  {
+   "claim": "pre_zero",
+   "target": "shared",
+   "layer": "model",
+   "status": "proven",
+   "evidence": "Pipe.pre_zero (provisional)",
+   "scope": "pre 0 = 0"
+  }
+ ]
+}

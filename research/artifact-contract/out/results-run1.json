@@ -1,0 +1,791 @@
+{
+ "baseline_exact_set_matches": 7,
+ "determinism": {
+  "A-rot.MA": true,
+  "A.MA": true,
+  "A.MA-assumed": true,
+  "A.MA-plus": true,
+  "A.MA.req": true,
+  "B-async.MB": true,
+  "B-metal.MB": true,
+  "B-n1.MB": true,
+  "B-runseg.MB": true,
+  "B.MB": true,
+  "B.MB-drop.reqn": true,
+  "B.MB-narrow": true,
+  "B.MB.reqn": true,
+  "B.MBs": true,
+  "Bfb.MB": true,
+  "Bpost.MB": true,
+  "Bwrong.MB": true,
+  "D.MA": true,
+  "F.MB": true,
+  "F.MBs": true,
+  "M3A": true,
+  "M3B": true,
+  "M3B-layout": true,
+  "M3B-n3": true,
+  "M3B-n7": true,
+  "M3B-priv": true,
+  "M3B-proof": true,
+  "M3B-pubbody": true,
+  "M3B-sig": true,
+  "M3B-type": true,
+  "M3B-unused": true,
+  "M3C": true
+ },
+ "exact_set_matches": 26,
+ "n": 27,
+ "pairs": [
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: shop_billing/lib.rs; doc(hidden) marks of supported items"
+   ],
+   "expected": [
+    "L",
+    "P"
+   ],
+   "got": [
+    "L",
+    "P"
+   ],
+   "id": "P01",
+   "new": "M3B-sig",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "L": [
+     "Shop.Billing.discount: Lean type"
+    ],
+    "P": [
+     "supported item shop_billing::discount"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: shop_billing/lib.rs, shop_common/lib.rs, shop_report/lib.rs; doc(hidden) marks of supported items"
+   ],
+   "expected": [
+    "L",
+    "P"
+   ],
+   "got": [
+    "L",
+    "P"
+   ],
+   "id": "P02",
+   "new": "M3B-type",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "L": [
+     "Shop.Billing.discount: value (closure fingerprint)",
+     "Shop.Billing.total: value (closure fingerprint)",
+     "Shop.Report.combine: value (closure fingerprint)",
+     "Shop.Report.score: value (closure fingerprint)",
+     "Shop.Common.Price: API type"
+    ],
+    "P": [
+     "supported item shop_common::Price",
+     "api layout shop_common::Price"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: shop_report/lib.rs"
+   ],
+   "expected": [
+    "L"
+   ],
+   "got": [
+    "L"
+   ],
+   "id": "P03",
+   "new": "M3B-pubbody",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "L": [
+     "Shop.Report.score: value (closure fingerprint)"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: shop_billing/lib.rs"
+   ],
+   "expected": [
+    "L"
+   ],
+   "got": [
+    "L"
+   ],
+   "id": "P04",
+   "new": "M3B-priv",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "L": [
+     "Shop.Billing.total: value (closure fingerprint)"
+    ]
+   }
+  },
+  {
+   "baseline": [],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "L"
+   ],
+   "got": [
+    "L"
+   ],
+   "id": "P05",
+   "new": "A.MA.req",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {
+    "L": [
+     "required claims: {} -> {'cpu_matches_reference': 'tested'}"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: shop/lib.rs, shop_min/lib.rs; accessible-not-supported: shop::<pub mod billing {>, shop::<pub mod common {>, shop::<pub mod report {>, shop_min::<pub mod billing {>, shop_min::<pub mod common {>, shop_min::<pub mod report {>; layout assignment: Shop.Billing.discount, Shop.Billing.legacyFee, Shop.Billing.normalize, Shop.Billing.roundDown, Shop.Billing.total, Shop.Common.Price, Shop.Common.applyRate, Shop.Common.net, Shop.Common.rateSpec, Shop.Report.combine, Shop.Report.normalize, Shop.Report.score"
+   ],
+   "expected": [
+    "L",
+    "P"
+   ],
+   "got": [
+    "L",
+    "S"
+   ],
+   "id": "P06",
+   "new": "M3C",
+   "ok": false,
+   "old": "M3A",
+   "reasons": {
+    "L": [
+     "roots: -['Shop.Billing.legacyFee', 'Shop.Billing.normalize', 'Shop.Common.Price', 'Shop.Common.applyRate', 'Shop.Common.net', 'Shop.Common.rateSpec', 'Shop.Report.normalize'] +[]"
+    ],
+    "S": [
+     "Shop.Billing.legacyFee: ['cpu'] -> None",
+     "Shop.Common.rateSpec: ['cpu'] -> None"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/Cargo.toml, pipe/gpu.rs, pipe/kernel.wgsl, pipe/lib.rs; accessible-not-supported: pipe::<pub mod gpu;>, pipe::<pub use gpu::{Gpu, GpuError};>, pipe::gpu::Gpu.adapter_info, pipe::gpu::Gpu.dispatches, pipe::gpu::Gpu.readbacks, pipe::gpu::Gpu.uploads, pipe::gpu::Gpu::max_len, pipe::gpu::Gpu::run_segment, pipe::gpu::Ran; doc(hidden) marks of supported items; internal layouts; layout assignment: Pipe.kernel, Pipe.rot13"
+   ],
+   "expected": [
+    "G",
+    "P",
+    "S"
+   ],
+   "got": [
+    "G",
+    "P",
+    "S"
+   ],
+   "id": "P07",
+   "new": "B.MB",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {
+    "G": [
+     "claim dropped cpu_matches_reference",
+     "claim added normalize_matches_reference"
+    ],
+    "P": [
+     "supported item pipe::gpu::Gpu",
+     "supported item pipe::gpu::Gpu::new",
+     "supported item pipe::gpu::GpuError",
+     "supported item pipe::normalize",
+     "required resources",
+     "dependency pipe: pollster",
+     "dependency pipe: wgpu"
+    ],
+    "S": [
+     "Pipe.fold16: ['cpu'] -> ['cpu', 'gpu']",
+     "Pipe.kernel: ['cpu'] -> ['gpu']",
+     "Pipe.rot13: ['cpu'] -> ['gpu']",
+     "segments [] -> [['Pipe.normalize', ['Pipe.kernel']]]"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/Cargo.toml, pipe/lib.rs, pipe_core/Cargo.toml, pipe_core/lib.rs; doc(hidden) marks of supported items; layout assignment: Pipe.fold16, Pipe.kernel, Pipe.normalize, Pipe.post, Pipe.pre, Pipe.rot13, Pipe.validate"
+   ],
+   "expected": [
+    "P"
+   ],
+   "got": [
+    "P"
+   ],
+   "id": "P08",
+   "new": "D.MA",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {
+    "P": [
+     "supported item pipe::normalize",
+     "supported item pipe_core::normalize"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/lib.rs; accessible-not-supported: pipe::gpu::Ran; doc(hidden) marks of supported items; layout assignment: Pipe.kernel, Pipe.rot13"
+   ],
+   "expected": [
+    "P",
+    "S"
+   ],
+   "got": [
+    "P",
+    "S"
+   ],
+   "id": "P09",
+   "new": "Bfb.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "P": [
+     "supported item pipe::gpu::Ran",
+     "supported item pipe::normalize"
+    ],
+    "S": [
+     "Pipe.kernel: ['gpu'] -> ['cpu', 'gpu']",
+     "Pipe.rot13: ['gpu'] -> ['cpu', 'gpu']",
+     "fallback none -> cpu"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": true,
+   "diagnostics": [
+    "also internal: files: pipe/gpu.rs; doc(hidden) marks of supported items"
+   ],
+   "expected": [
+    "P"
+   ],
+   "got": [
+    "P"
+   ],
+   "id": "P10",
+   "new": "B-async.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "P": [
+     "supported item pipe::gpu::Gpu::new"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": true,
+   "diagnostics": [
+    "also internal: files: pipe/Cargo.toml, pipe/gpu.rs"
+   ],
+   "expected": [
+    "P"
+   ],
+   "got": [
+    "P"
+   ],
+   "id": "P11",
+   "new": "B-metal.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "P": [
+     "required resources",
+     "dependency pipe: wgpu"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/kernel.wgsl, pipe/lib.rs; layout assignment: Pipe.pre"
+   ],
+   "expected": [
+    "S"
+   ],
+   "got": [
+    "S"
+   ],
+   "id": "P12",
+   "new": "F.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "S": [
+     "Pipe.pre: ['cpu'] -> ['gpu']",
+     "segments [['Pipe.normalize', ['Pipe.kernel']]] -> [['Pipe.normalize', ['Pipe.pre', 'Pipe.kernel']]]"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/kernel.wgsl, pipe/lib.rs; layout assignment: Pipe.kernel, Pipe.post, Pipe.rot13"
+   ],
+   "expected": [
+    "S"
+   ],
+   "got": [
+    "S"
+   ],
+   "id": "P13",
+   "new": "Bpost.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "S": [
+     "Pipe.kernel: ['gpu'] -> ['cpu']",
+     "Pipe.post: ['cpu'] -> ['gpu']",
+     "Pipe.rot13: ['gpu'] -> ['cpu']",
+     "segments [['Pipe.normalize', ['Pipe.kernel']]] -> [['Pipe.normalize', ['Pipe.post']]]"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/kernel.wgsl, pipe/lib.rs; layout assignment: Pipe.pre"
+   ],
+   "expected": [
+    "G",
+    "S"
+   ],
+   "got": [
+    "G",
+    "S"
+   ],
+   "id": "P14",
+   "new": "F.MBs",
+   "ok": true,
+   "old": "B.MBs",
+   "reasons": {
+    "G": [
+     "claim added wgsl_pre_matches_model"
+    ],
+    "S": [
+     "Pipe.pre: ['cpu'] -> ['gpu']",
+     "segments [['Pipe.normalize', ['Pipe.kernel']]] -> [['Pipe.normalize', ['Pipe.pre', 'Pipe.kernel']]]"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "I"
+   ],
+   "got": [
+    "I"
+   ],
+   "id": "P15",
+   "new": "M3B-layout",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "I": [
+     "files: shop_billing/lib.rs, shop_common/lib.rs",
+     "accessible-not-supported: shop_common::net",
+     "layout assignment: Shop.Common.net"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": true,
+   "diagnostics": [],
+   "expected": [
+    "I"
+   ],
+   "got": [
+    "I"
+   ],
+   "id": "P16",
+   "new": "A-rot.MA",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {
+    "I": [
+     "files: pipe/lib.rs",
+     "layout assignment: Pipe.rot13"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "I"
+   ],
+   "got": [
+    "I"
+   ],
+   "id": "P17",
+   "new": "B-runseg.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "I": [
+     "files: pipe/gpu.rs, pipe/lib.rs",
+     "accessible-not-supported: pipe::gpu::Gpu::run_segment, pipe::gpu::Gpu::run_stages"
+    ]
+   }
+  },
+  {
+   "baseline": [],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "G"
+   ],
+   "got": [
+    "G"
+   ],
+   "id": "P18",
+   "new": "A.MA-assumed",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {
+    "G": [
+     "cpu_matches_reference.status: 'tested' -> 'assumed'"
+    ]
+   }
+  },
+  {
+   "baseline": [],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "G"
+   ],
+   "got": [
+    "G"
+   ],
+   "id": "P19",
+   "new": "B.MB-narrow",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "G": [
+     "normalize_matches_reference.scope: 'Pipe.normalize on 307 sampled cases and one 70000-element input, software Vulkan, integers only' -> 'Pipe.normalize on 307 sampled cases and one 70000-element input, software Vulkan, integers only, input lengths 0..64 only'"
+    ]
+   }
+  },
+  {
+   "baseline": [],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "G"
+   ],
+   "got": [
+    "G"
+   ],
+   "id": "P20",
+   "new": "A.MA-plus",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {
+    "G": [
+     "claim added validate_rejects_f"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [
+    "also internal: files: pipe/gpu.rs; doc(hidden) marks of supported items"
+   ],
+   "expected": [
+    "P"
+   ],
+   "got": [
+    "P"
+   ],
+   "id": "N1",
+   "new": "B-n1.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "P": [
+     "supported item pipe::gpu::GpuError"
+    ]
+   }
+  },
+  {
+   "baseline": [],
+   "baseline_ok": false,
+   "diagnostics": [
+    "unmet requirement normalize_matches_reference=tested (have none)"
+   ],
+   "expected": [
+    "G"
+   ],
+   "got": [
+    "G"
+   ],
+   "id": "N2",
+   "new": "B.MB-drop.reqn",
+   "ok": true,
+   "old": "B.MB.reqn",
+   "reasons": {
+    "G": [
+     "claim dropped normalize_matches_reference"
+    ]
+   }
+  },
+  {
+   "baseline": [
+    "P"
+   ],
+   "baseline_ok": false,
+   "diagnostics": [],
+   "expected": [
+    "I"
+   ],
+   "got": [
+    "I"
+   ],
+   "id": "N3",
+   "new": "M3B-n3",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "I": [
+     "files: shop_billing/lib.rs, shop_common/lib.rs, shop_report/lib.rs",
+     "accessible-not-supported: shop_common::apply_rate, shop_common::apply_rate_q10",
+     "layout assignment: Shop.Common.applyRate"
+    ]
+   }
+  },
+  {
+   "baseline": [],
+   "baseline_ok": true,
+   "diagnostics": [],
+   "expected": [],
+   "got": [],
+   "id": "N4",
+   "new": "A.MA.permuted",
+   "ok": true,
+   "old": "A.MA",
+   "reasons": {}
+  },
+  {
+   "baseline": [],
+   "baseline_ok": true,
+   "diagnostics": [],
+   "expected": [],
+   "got": [],
+   "id": "N5",
+   "new": "M3B-proof",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {}
+  },
+  {
+   "baseline": [],
+   "baseline_ok": true,
+   "diagnostics": [],
+   "expected": [],
+   "got": [],
+   "id": "N6",
+   "new": "M3B-unused",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {}
+  },
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": true,
+   "diagnostics": [
+    "aid lint: supported item hidden by doc(hidden): shop_billing::total"
+   ],
+   "expected": [
+    "I"
+   ],
+   "got": [
+    "I"
+   ],
+   "id": "N7",
+   "new": "M3B-n7",
+   "ok": true,
+   "old": "M3B",
+   "reasons": {
+    "I": [
+     "files: shop_billing/lib.rs",
+     "doc(hidden) marks of supported items"
+    ]
+   }
+  }
+ ],
+ "per_class": {
+  "G": {
+   "baseline": {
+    "fn": 6,
+    "fp": 0,
+    "precision": null,
+    "recall": 0.0,
+    "tp": 0
+   },
+   "fn": 0,
+   "fp": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 6
+  },
+  "I": {
+   "baseline": {
+    "fn": 3,
+    "fp": 7,
+    "precision": 0.2222222222222222,
+    "recall": 0.4,
+    "tp": 2
+   },
+   "fn": 0,
+   "fp": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 5
+  },
+  "L": {
+   "baseline": {
+    "fn": 6,
+    "fp": 0,
+    "precision": null,
+    "recall": 0.0,
+    "tp": 0
+   },
+   "fn": 0,
+   "fp": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 6
+  },
+  "P": {
+   "baseline": {
+    "fn": 2,
+    "fp": 3,
+    "precision": 0.7,
+    "recall": 0.7777777777777778,
+    "tp": 7
+   },
+   "fn": 1,
+   "fp": 0,
+   "precision": 1.0,
+   "recall": 0.8888888888888888,
+   "tp": 8
+  },
+  "S": {
+   "baseline": {
+    "fn": 5,
+    "fp": 0,
+    "precision": null,
+    "recall": 0.0,
+    "tp": 0
+   },
+   "fn": 0,
+   "fp": 1,
+   "precision": 0.8333333333333334,
+   "recall": 1.0,
+   "tp": 5
+  }
+ },
+ "probes": [
+  {
+   "baseline": [
+    "I"
+   ],
+   "baseline_ok": true,
+   "diagnostics": [],
+   "expected": [
+    "I"
+   ],
+   "got": [
+    "I"
+   ],
+   "id": "Q1",
+   "new": "Bwrong.MB",
+   "ok": true,
+   "old": "B.MB",
+   "reasons": {
+    "I": [
+     "files: pipe/kernel.wgsl"
+    ]
+   }
+  }
+ ]
+}

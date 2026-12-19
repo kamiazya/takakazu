@@ -1,0 +1,147 @@
+{
+ "assignment": [
+  {
+   "crate": "pipe",
+   "decl": "Pipe.fold16",
+   "module": "-",
+   "rust": "fold16",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.kernel",
+   "module": "-",
+   "rust": "kernel",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.normalize",
+   "module": "-",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.post",
+   "module": "-",
+   "rust": "post",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.pre",
+   "module": "-",
+   "rust": "pre",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.rot13",
+   "module": "-",
+   "rust": "rot13",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.validate",
+   "module": "-",
+   "rust": "validate",
+   "vis": "priv"
+  }
+ ],
+ "crate_graph": {},
+ "dependencies": {},
+ "files": [
+  {
+   "owner": "gen:build",
+   "path": "pipe/Cargo.toml",
+   "role": "build",
+   "sha256": "558b8bf3fa70729dfaf79a69e3efe37b0bc4311c0200e3b9ed3a1369e9beb449"
+  },
+  {
+   "owner": "gen:model",
+   "path": "pipe/lib.rs",
+   "role": "crate-root",
+   "sha256": "4cab6e98d3501dfb34f40ece1e9b0a31e3e6016f224c7c74199536d3ecc2de34"
+  }
+ ],
+ "generator_note": null,
+ "guarantee": {
+  "manifest": "../manifests/MA.json",
+  "sha256": "31a4d178363f96c6c83220617ee6874162e26dfb1275a2a865a4f8877e97cc39"
+ },
+ "inputs": {
+  "export_sha256": "4ad23ada48c7f532d021f6ba7da6c35b1885d95961c3f5cee7645a14552b2446",
+  "generator_inputs_sha256": {
+   "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+   "layout": "04b3afc6969c753932fe11b9e6529e49286edbee2f276e64a5d1ba5737be70e4",
+   "plan": "3d2f22cf89a79eee78e29d2dd2fb43b346756138a017f99b6a52d9def0719995"
+  }
+ },
+ "layouts": [],
+ "logical": {
+  "api_types": {},
+  "per_root": {
+   "Pipe.normalize": {
+    "closure_value_fp": "9e3fd957eaf7de4e70cfc8768c5dda303b0d4a0e0fa66964b95b84e862c1a522",
+    "model_error_layers": 1,
+    "type_fp": "012579bee934002a89db0ca40176bf9322a53a8a030a201f7c85e337bd4b77a7"
+   }
+  },
+  "requires": {
+   "cpu_matches_reference": "tested"
+  },
+  "roots": [
+   "Pipe.normalize"
+  ]
+ },
+ "physical": {
+  "accessible_not_supported": [],
+  "api": [
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 1,
+     "realization": 0,
+     "total": 1
+    },
+    "kind": "fn",
+    "lean": "Pipe.normalize",
+    "path": "pipe::normalize",
+    "sig": "fn normalize(&[u32], u32) -> Result<Vec<u32>, u32>"
+   }
+  ],
+  "required_resources": []
+ },
+ "realizations": {
+  "fallback": "none",
+  "segments": [],
+  "sites": {
+   "Pipe.fold16": [
+    "cpu"
+   ],
+   "Pipe.kernel": [
+    "cpu"
+   ],
+   "Pipe.normalize": [
+    "cpu"
+   ],
+   "Pipe.post": [
+    "cpu"
+   ],
+   "Pipe.pre": [
+    "cpu"
+   ],
+   "Pipe.rot13": [
+    "cpu"
+   ],
+   "Pipe.validate": [
+    "cpu"
+   ]
+  }
+ },
+ "schema": "p2-artefact-record/0"
+}

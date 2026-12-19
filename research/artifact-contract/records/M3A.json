@@ -1,0 +1,430 @@
+{
+ "assignment": [
+  {
+   "crate": "shop",
+   "decl": "Shop.Billing.discount",
+   "module": "billing",
+   "rust": "discount",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Billing.legacyFee",
+   "module": "billing",
+   "rust": "legacy_fee",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Billing.normalize",
+   "module": "billing",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Billing.roundDown",
+   "module": "billing",
+   "rust": "round_down",
+   "vis": "priv"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Billing.total",
+   "module": "billing",
+   "rust": "total",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Common.Price",
+   "module": "common",
+   "rust": "Price",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Common.applyRate",
+   "module": "common",
+   "rust": "apply_rate",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Common.net",
+   "module": "common",
+   "rust": "net",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Common.rateSpec",
+   "module": "common",
+   "rust": "rate_spec",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Report.combine",
+   "module": "report",
+   "rust": "combine",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Report.normalize",
+   "module": "report",
+   "rust": "normalize",
+   "vis": "pub"
+  },
+  {
+   "crate": "shop",
+   "decl": "Shop.Report.score",
+   "module": "report",
+   "rust": "score",
+   "vis": "pub"
+  }
+ ],
+ "crate_graph": {},
+ "dependencies": {},
+ "files": [
+  {
+   "owner": "gen:model",
+   "path": "shop/lib.rs",
+   "role": "crate-root",
+   "sha256": "d26a412e3678ecb5857d4c024a055b190d2306cf6cfa4204dfba65334e3e8361"
+  }
+ ],
+ "generator_note": null,
+ "guarantee": {
+  "manifest": "../manifests/MS.json",
+  "sha256": "e5ca53abbeff36fcea7b44956eb74c35a1cb1cd8500db87fb2eb43435b0d8834"
+ },
+ "inputs": {
+  "export_sha256": null,
+  "generator_inputs_sha256": null
+ },
+ "layouts": [
+  {
+   "boundary": "api",
+   "device": null,
+   "host": {
+    "endianness": "target",
+    "offsets": "predicted in repr(C) order; not guaranteed for repr(Rust)",
+    "predicted_align": 4,
+    "predicted_fields_repr_c": [
+     [
+      "cents",
+      "u32",
+      0
+     ],
+     [
+      "rate",
+      "u32",
+      4
+     ]
+    ],
+    "predicted_size_repr_c": 8,
+    "repr": "Rust",
+    "type": "shop::common::Price"
+   },
+   "name": "shop::common::Price"
+  }
+ ],
+ "logical": {
+  "api_types": {
+   "Shop.Common.Price": {
+    "ctor_type_fp": "ccb5e1bdd6169cee3fd738020d994b6b46811ee1427fc6abf5692d721f936541"
+   }
+  },
+  "per_root": {
+   "Shop.Billing.discount": {
+    "closure_value_fp": "1337bb5dce4f8fbc706455fbce67c5908132ffed46d13a37d62e9aa023f71f20",
+    "model_error_layers": 0,
+    "type_fp": "13744acb891d26814309c1db7602e526a5535b9667ff2be5379d705012ad6654"
+   },
+   "Shop.Billing.legacyFee": {
+    "closure_value_fp": "30e61d7b5faf1e43dcf9bab3c969da70094b8633ff422e74a548e4bd56492317",
+    "model_error_layers": 0,
+    "type_fp": "5cd36007adc16f2f5628b6f92681848d8d8311e285560ce36a1931293ce8039d"
+   },
+   "Shop.Billing.normalize": {
+    "closure_value_fp": "cf2792d2d7873aef6ae552b0538039a9983801f9a7a0006e6b54f93d5a40db65",
+    "model_error_layers": 0,
+    "type_fp": "93e2e09c8c4fcd13b2dbd8fdedc21ae6c3c7d8562344379952d43afe7779f256"
+   },
+   "Shop.Billing.total": {
+    "closure_value_fp": "73d67169f4f141f717e8eaef382289df12e639b60ab5da093c50197d4da7d6bf",
+    "model_error_layers": 0,
+    "type_fp": "5cd36007adc16f2f5628b6f92681848d8d8311e285560ce36a1931293ce8039d"
+   },
+   "Shop.Common.Price": {
+    "closure_value_fp": "0a86105273e6eee42d371dfb02f0dd0fe41a3dda335fb3394e16c1ca58c721a9",
+    "model_error_layers": 0,
+    "type_fp": "baaddf70fb5d432b8bd948ef91d6f910124a6d138edae4d5f000c4610ddc8eae"
+   },
+   "Shop.Common.applyRate": {
+    "closure_value_fp": "3966b35931206cd460f829483431d49966a949960f36d83ed53c78ce1634e85b",
+    "model_error_layers": 0,
+    "type_fp": "504d6e194a1ffe94259983a56390fb566141625f32a2dc57736125e823d24f6a"
+   },
+   "Shop.Common.net": {
+    "closure_value_fp": "7d56c32fe75f2b010e93cb448ab7cbe11dd303f9fe6581513884e092bef46920",
+    "model_error_layers": 0,
+    "type_fp": "5cd36007adc16f2f5628b6f92681848d8d8311e285560ce36a1931293ce8039d"
+   },
+   "Shop.Common.rateSpec": {
+    "closure_value_fp": "b957caf429ca1c701009d5039f3b094fd27c6c79e49f90e163632789e5fc408c",
+    "model_error_layers": 0,
+    "type_fp": "dc883c89a1b195430040ad8005c63bebbb09a6ed02ccef97d016466a1bf043ac"
+   },
+   "Shop.Report.combine": {
+    "closure_value_fp": "09ca467fc616387c7853b16e8d027445f66c8440ddf142f38fa08c5b6f5ea48b",
+    "model_error_layers": 0,
+    "type_fp": "39cf459984ac1b711e8ad288bd14ef2e9d84e47548bb410e16a10b4c9951d4d3"
+   },
+   "Shop.Report.normalize": {
+    "closure_value_fp": "2cf82de539ec25ead3b41e4ec3a0d2188efb946a5d17cdd78a906a24e02aec98",
+    "model_error_layers": 0,
+    "type_fp": "93e2e09c8c4fcd13b2dbd8fdedc21ae6c3c7d8562344379952d43afe7779f256"
+   },
+   "Shop.Report.score": {
+    "closure_value_fp": "6dd715c33faa28f60f5c4149df5fb570b5f5862e2d1b1acfbd0af32e10172733",
+    "model_error_layers": 0,
+    "type_fp": "5cd36007adc16f2f5628b6f92681848d8d8311e285560ce36a1931293ce8039d"
+   }
+  },
+  "requires": {},
+  "roots": [
+   "Shop.Billing.discount",
+   "Shop.Billing.legacyFee",
+   "Shop.Billing.normalize",
+   "Shop.Billing.total",
+   "Shop.Common.Price",
+   "Shop.Common.applyRate",
+   "Shop.Common.net",
+   "Shop.Common.rateSpec",
+   "Shop.Report.combine",
+   "Shop.Report.normalize",
+   "Shop.Report.score"
+  ]
+ },
+ "physical": {
+  "accessible_not_supported": [
+   {
+    "doc_hidden": false,
+    "kind": "mod",
+    "path": "shop::<pub mod billing>",
+    "sig": "pub mod billing"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "mod",
+    "path": "shop::<pub mod common>",
+    "sig": "pub mod common"
+   },
+   {
+    "doc_hidden": false,
+    "kind": "mod",
+    "path": "shop::<pub mod report>",
+    "sig": "pub mod report"
+   }
+  ],
+  "api": [
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Billing.discount",
+    "path": "shop::billing::discount",
+    "sig": "fn discount(shop::common::Price, u32) -> shop::common::Price"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Billing.legacyFee",
+    "path": "shop::billing::legacy_fee",
+    "sig": "fn legacy_fee(shop::common::Price) -> u32"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Billing.normalize",
+    "path": "shop::billing::normalize",
+    "sig": "fn normalize(shop::common::Price) -> shop::common::Price"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Billing.total",
+    "path": "shop::billing::total",
+    "sig": "fn total(shop::common::Price) -> u32"
+   },
+   {
+    "doc_hidden": false,
+    "fields": [
+     "pub cents: u32",
+     "pub rate: u32"
+    ],
+    "kind": "struct",
+    "lean": "Shop.Common.Price",
+    "path": "shop::common::Price"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Common.applyRate",
+    "path": "shop::common::apply_rate",
+    "sig": "fn apply_rate(u32, u32) -> u32"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Common.net",
+    "path": "shop::common::net",
+    "sig": "fn net(shop::common::Price) -> u32"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Common.rateSpec",
+    "path": "shop::common::rate_spec",
+    "sig": "fn rate_spec(u32) -> u32"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Report.combine",
+    "path": "shop::report::combine",
+    "sig": "fn combine(shop::common::Price, shop::common::Price) -> shop::common::Price"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Report.normalize",
+    "path": "shop::report::normalize",
+    "sig": "fn normalize(shop::common::Price) -> shop::common::Price"
+   },
+   {
+    "async": false,
+    "device_param": [],
+    "doc_hidden": false,
+    "error_layers": {
+     "model": 0,
+     "realization": 0,
+     "total": 0
+    },
+    "kind": "fn",
+    "lean": "Shop.Report.score",
+    "path": "shop::report::score",
+    "sig": "fn score(shop::common::Price) -> u32"
+   }
+  ],
+  "required_resources": []
+ },
+ "realizations": {
+  "fallback": "none",
+  "segments": [],
+  "sites": {
+   "Shop.Billing.discount": [
+    "cpu"
+   ],
+   "Shop.Billing.legacyFee": [
+    "cpu"
+   ],
+   "Shop.Billing.normalize": [
+    "cpu"
+   ],
+   "Shop.Billing.roundDown": [
+    "cpu"
+   ],
+   "Shop.Billing.total": [
+    "cpu"
+   ],
+   "Shop.Common.Price": [
+    "cpu"
+   ],
+   "Shop.Common.applyRate": [
+    "cpu"
+   ],
+   "Shop.Common.net": [
+    "cpu"
+   ],
+   "Shop.Common.rateSpec": [
+    "cpu"
+   ],
+   "Shop.Report.combine": [
+    "cpu"
+   ],
+   "Shop.Report.normalize": [
+    "cpu"
+   ],
+   "Shop.Report.score": [
+    "cpu"
+   ]
+  }
+ },
+ "schema": "p2-artefact-record/0"
+}

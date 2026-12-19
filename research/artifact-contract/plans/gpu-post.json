@@ -1,0 +1,1 @@
+{"name": "gpu-post", "realize": {"Pipe.post": "gpu"}, "fallback": "none"}
