@@ -271,9 +271,12 @@ unless the committed file equals what the generator gives (`scripts/claims-pin.p
 replaced evidence, a dropped record, a changed status or a rewritten table entry changes a
 committed file. After an intended change of the claims or the table, in this directory:
 `python3 -I ../../scripts/claims-pin.py verify claims.pin --update --table out/assumptions.txt out/manifest.json`,
-then review the diff of `claims.pin`. It does not detect a generator and a pin changed together
-(the diff shows the change; only review judges it), nor evidence whose text is unchanged while
-what it names changed.
+then review the diff of `claims.pin`. The manifest is a deterministic function of the committed
+source, so the pin changes only when that source does. It does not detect a generator and a pin
+changed together (the diff shows the change; only review judges it), nor evidence whose text is
+unchanged while what it names changed (the digest is of the text). It does not pin the
+manifest's `assumed_operations`, and that `generate assumptions` prints the table that the check
+reads is known by reading the source only.
 
 ## After the move to the library
 

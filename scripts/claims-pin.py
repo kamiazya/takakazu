@@ -9,19 +9,25 @@ rewritten. This script identifies every record: it writes one line per claim rec
 file, and fails unless the committed pin is exactly what the manifests and the table give. Any
 such change then changes a committed file, and is seen in review.
 
-Usage: claims-pin.py verify PIN [--update] [--table FILE] MANIFEST...
+Usage: claims-pin.py verify PIN [--update [--allow-refuted-removal]] [--table FILE] MANIFEST...
        claims-pin.py retired --base BASEPIN --head HEADPIN [--retired FILE]
        claims-pin.py self-test
 
 Manifests. A manifest is a JSON object with a key `claims`, an array of objects. Each claim
 has the strings `claim` (its id), `status` (proven, tested, assumed, unknown or refuted),
 `evidence` and `scope`, and optionally `subject` (a string), `domain` (any JSON value),
-`assumptions` and `premises` (arrays of names), and any other field (`build_profile`,
-`target`, `layer`, `further_supports`, ...). A key that occurs twice in one object, a
-manifest of another shape, an absolute path, a path that is not in its plain form (`..`,
-`./`, `//`) and a manifest given twice are rejected. The pin names a manifest by its path as
-given on the command line, so a unit calls this script with relative paths such as
-`out/manifest.json`, from the same directory every time.
+`assumptions` and `premises` (arrays of names), `further_supports` (an array of objects, each
+with the strings `status`, one of the five, `evidence` and `scope`, as `Evidentc/Report.lean`
+reads them), and any other field (`build_profile`, `target`, `layer`, ...). A key that occurs
+twice in one object, a manifest of another shape, an absolute path, a path that is not in its
+plain form (`..`, `./`, `//`) and a manifest given twice are rejected. The pin names a manifest
+by its path as given on the command line, so a unit calls this script with relative paths such
+as `out/manifest.json`, from the same directory every time.
+
+Refuted. A record is refuted when one of its supports is: its own `status`, or the status of
+one of its `further_supports`. This is `ManifestClaim.refuted` of `Evidentc/Report.lean`, by
+which the repository's report lists a claim as one with a refuted support. The refuted supports
+of a record are counted: one for its own status, one for each refuted further support.
 
 The table. `--table FILE` is the assumption table as the generator prints it, one line per
 claim id:
@@ -51,45 +57,86 @@ ending with a newline, with these fields in this order, separated by tabs:
   table=<entry>         absent, none, unknown, or names:<a>+<b> (sorted)
   extra=sha256:<hex>    of the canonical JSON of the object of all remaining fields, or `-`
 
-Canonical JSON has sorted keys, no spaces and non-ASCII characters as themselves, so the
-order of the keys of an object does not matter. Two records equal in every field give two
-equal lines: the pin is a multiset. An id or a subject with a tab or a line break, a name
-with one of those or a `+`, and an empty value or the value `-` for any of them are
-rejected, since the line could then be read in two ways.
+and, only for a record with a refuted further support, one more field:
+
+  refuted_supports=<n>  the number of its `further_supports` of status refuted, at least 1
+
+The further supports themselves are among the remaining fields, so `extra` covers their
+texts; this field makes a refuted one visible to a reader that has the pin only.
+
+Canonical JSON has sorted keys, no spaces, non-ASCII characters as themselves and every
+number exactly as the manifest writes it, so the order of the keys of an object does not
+matter, and any other spelling of a number does (`1.0` and `1.00`, `0` and `-0`, `1e5` and
+`1E5` differ): a number is never converted, so two numerals are equal only as texts. Two
+records equal in every field give two equal lines: the pin is a multiset. The lines are
+sorted as texts, by code point. An id or a subject with a tab or a line break, a name with
+one of those or a `+`, and an empty value or the value `-` for any of them are rejected,
+since the line could then be read in two ways. No other character is rejected, as in the
+printer of the table (`Evidentc.AssumptionTable.line`).
 
 `verify` fails, with one line per problem on standard error, when an input is rejected (above),
 when the manifests hold no claim, when PIN does not exist, when PIN is not in canonical form
 (the header, every line with exactly these fields in this order and well-formed values, the
 lines sorted, each ending with a newline), or when PIN differs from what the manifests and
-the table give. For a difference it prints first what changed, by the key (manifest, claim,
-subject, domain): `record added`, `record removed`, and, for a key with one record on each
-side, the fields that changed (`evidence replaced`, `status tested -> proven`,
-`table none -> unknown`); and always a separate line `!! refuted record removed` for a key
-that has fewer records of status refuted now than in the committed pin, whether the record
-was dropped or its status changed. Then a unified diff (- committed, + now) and the hint to
-rerun with --update. With `--update` it writes PIN instead of comparing (atomically: a
-temporary file in the same directory, then a rename), only after every check of the inputs
-has passed, and prints the same summary of the changes on standard output. On success it
-prints `claims-pin: <n> records, <m> refuted, table <absent|k entries>`.
+the table give. For a difference from a PIN in canonical form it prints first what changed, by
+the key (manifest, claim, subject, domain): `record added`, `record removed`, and, for a key
+with one record on each side, the fields that changed (`evidence replaced`,
+`status tested -> proven`, `table none -> unknown`); a separate line
+`!! refuted record removed` for a key that has fewer refuted records now than in the
+committed pin, whether the record was dropped or its supports changed; and a separate line
+`!! refuted support removed` for a key that has as many refuted records and fewer refuted
+supports. Then a unified diff (- committed, + now) and the hint to rerun with --update. For a
+PIN that is not in canonical form its records cannot be told, so there is no such summary and
+no `!!` line: only the reasons and the diff.
+
+With `--update` it writes PIN instead of comparing (atomically: a temporary file in the same
+directory, then a rename), only after every check of the inputs has passed, and prints the
+same summary of the changes, `!!` lines included, on standard output. It writes nothing and
+exits with code 1, printing that summary on standard error instead, when the summary has a
+`!!` line, unless `--allow-refuted-removal` is given; and it writes nothing and exits with
+code 2 when PIN exists and is not in canonical form: restore the committed pin first.
+When PIN does not exist it is created. A creation has no earlier state to compare with: it
+reports no change, and no removal of a refuted record, whatever a deleted pin held. On
+success `verify` prints `claims-pin: <n> records, <m> refuted, table <absent|k entries>`.
 
 `retired` compares two pin files and reads nothing else; it runs no code of the head
-revision. It fails unless every key with records of status refuted in BASEPIN has at least
-as many in HEADPIN, or is listed in the `--retired` file, one line per retirement:
+revision. It fails unless every key of BASEPIN has at least as many refuted records and as
+many refuted supports in HEADPIN, or is listed in the `--retired` file, one line per
+retirement:
 
   manifest=<path><TAB>claim=<id><TAB>subject=<..><TAB>domain=<..><TAB>reason=<text>
 
-with a reason that is not empty. An entry that matches no removed refuted record is stale
-and fails too, as does an entry given twice. Both pins must be in canonical form. A HEADPIN
-that does not exist counts as every record removed. This subcommand is provided for a later
-CI step that has the pin of the base revision; nothing calls it yet.
+with a reason that is not empty. An entry that matches no key with a removed refuted record
+or support is stale and fails too, as does an entry given twice. Both pins must be in
+canonical form. A HEADPIN that does not exist counts as every record removed. This subcommand
+is provided for a later CI step that has the pin of the base revision; nothing calls it yet.
 
 `self-test` runs the subcommands on small files held in this script, in a temporary
 directory, and fails unless each case is accepted or rejected for the stated reason.
 
-Exit code 0: the checks passed; 1: a check failed; 2: wrong usage.
+Exit code 0: the checks passed; 1: a check failed; 2: wrong usage, or `--update` of a pin
+that is not in canonical form.
 
 What this does not detect:
 
+  * a member of a manifest other than `claims` (for example `assumed_operations`, `cost`,
+    `model`): it is not read, so a change of it changes no pin. It is the next thing to pin.
+  * a pin deleted and created again with `--update`: the creation compares with nothing (above).
+    The deletion and the new file are in the diff of the change.
+  * a refuted further support in a pin written before the field `refuted_supports` existed:
+    such a line has no count, and `retired` reads it as none. `verify` fails on it, since the
+    line differs.
+  * in `retired`, a change of the evidence, the scope or another field of a record that stays
+    refuted: it compares counts only. `verify` reports such a change.
+  * whether a unit pinned with `table=absent` has a table after all: without `--table` nothing
+    is read, and nothing checks that the generator prints none.
+  * whether the table that a generator prints is the one that its check reads. In the unit
+    that pins a table, both commands name the same function; that is known by reading its
+    source, and no check compares them.
+  * the order of the names of a table entry, and of a claim's `assumptions`: both are sorted
+    before they are compared.
+  * a regression of this script that its self-test would find, in a unit whose check does not
+    run the self-test. One unit's check runs it (`experiments/assumed-ops/check.sh`).
   * a generator and its pin changed together in one change. The pin makes the change
     visible in the diff; it does not judge it. Only review does.
   * whether the evidence is true, or whether its text describes accurately what was done.
@@ -117,12 +164,14 @@ import tempfile
 HEADER = "# claims-pin v1"
 FIELDS = ("manifest", "claim", "subject", "domain", "status", "evidence", "scope", "carried",
           "premises", "table", "extra")
+SUPPORTS = "refuted_supports"  # a field of the line only when its value is not "0"
 KEY = 4  # the first four fields identify a record
 STATUS = FIELDS.index("status")
 DIGESTED = ("evidence", "scope", "extra", "domain")  # a change is reported as "replaced"
 STATUSES = ("proven", "tested", "assumed", "unknown", "refuted")
 KNOWN = ("claim", "status", "evidence", "scope", "subject", "domain", "assumptions", "premises")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+COUNT = re.compile(r"[1-9][0-9]{0,8}")
 UPDATE_HINT = "Review the change, then rerun with --update."
 
 
@@ -130,12 +179,29 @@ class Rejected(Exception):
     """An input that is not accepted; the message is the problem."""
 
 
+class Numeral:
+    """A JSON number, as the text that the manifest writes. Not a `str`: a number is no string."""
+
+    def __init__(self, text):
+        self.text = text
+
+
 def digest(text):
     return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def canonical_json(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    """Sorted keys, no spaces, non-ASCII characters as themselves, numbers as written. For a
+    value without a number, and for one whose numbers are integers other than `-0`, this is
+    json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False) of the value
+    that json.loads gives without hooks: JSON writes such an integer in one way only."""
+    if isinstance(value, Numeral):
+        return value.text
+    if isinstance(value, dict):
+        return "{" + ",".join(f"{canonical_json(k)}:{canonical_json(value[k])}" for k in sorted(value)) + "}"
+    if isinstance(value, list):
+        return "[" + ",".join(canonical_json(v) for v in value) + "]"
+    return json.dumps(value, ensure_ascii=False)  # a string, true, false or null
 
 
 def plain(value, what, where, name=False):
@@ -188,7 +254,8 @@ def claims_of(path):
     """The claim objects of the manifest at `path`."""
     text = read_text(path, "manifest")
     try:
-        data = json.loads(text, object_pairs_hook=no_duplicate_keys, parse_constant=no_constant)
+        data = json.loads(text, object_pairs_hook=no_duplicate_keys, parse_constant=no_constant,
+                          parse_int=Numeral, parse_float=Numeral)
     except ValueError as error:
         raise Rejected(f"manifest {path}: not accepted as JSON: {error}") from None
     if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
@@ -199,8 +266,23 @@ def claims_of(path):
     return data["claims"]
 
 
+def refuted_further(claim, where):
+    """The number of `further_supports` of status refuted, read as Evidentc/Report.lean reads
+    them (`parseManifestClaim`): an array of objects with a status, an evidence and a scope."""
+    supports = claim.get("further_supports", [])
+    if not isinstance(supports, list):
+        raise Rejected(f"{where}: 'further_supports' is not an array")
+    for support in supports:
+        if (not isinstance(support, dict)
+                or any(not isinstance(support.get(f), str) for f in ("status", "evidence", "scope"))
+                or support["status"] not in STATUSES):
+            raise Rejected(f"{where}: a further support is not an object with the strings 'status' "
+                           f"(one of {', '.join(STATUSES)}), 'evidence' and 'scope'")
+    return sum(support["status"] == "refuted" for support in supports)
+
+
 def record_of(path, number, claim, table):
-    """The pin record of one claim object, as a tuple in the order of FIELDS."""
+    """The pin record of one claim object, as a tuple in the order of FIELDS, then SUPPORTS."""
     where = f"manifest {path}: claim {number}"
     for field in ("claim", "status", "evidence", "scope"):
         if not isinstance(claim.get(field), str):
@@ -222,7 +304,7 @@ def record_of(path, number, claim, table):
         entry = table[ident]
     return (path, ident, subject, domain, claim["status"], digest(claim["evidence"]),
             digest(claim["scope"]), "+".join(carried) or "-", "+".join(premises) or "-", entry,
-            digest(canonical_json(rest)) if rest else "-")
+            digest(canonical_json(rest)) if rest else "-", str(refuted_further(claim, where)))
 
 
 def read_table(path):
@@ -283,15 +365,18 @@ def collect(manifests, table_path):
             raise Rejected(f"table {table_path}: the id {ident} names no claim of the manifests given")
     if not records:
         raise Rejected("the manifests hold no claim: there is nothing to pin")
-    return sorted(records), table
+    return records, table
 
 
 def line_of(record):
-    return "\t".join(f"{k}={v}" for k, v in zip(FIELDS, record))
+    pairs = list(zip(FIELDS + (SUPPORTS,), record))
+    return "\t".join(f"{k}={v}" for k, v in (pairs if record[-1] != "0" else pairs[:-1]))
 
 
 def render(records):
-    return HEADER + "\n" + "".join(line_of(r) + "\n" for r in sorted(records))
+    # Sorted as lines, which is the order that parse_pin requires: as tuples, the id `a` comes
+    # before `a\x01`, and as lines after it, since a tab follows the id.
+    return HEADER + "\n" + "".join(line + "\n" for line in sorted(map(line_of, records)))
 
 
 def sorted_names(value, unique):
@@ -313,6 +398,8 @@ def well_formed(field, value):
         return value == "-" or sorted_names(value, unique=False)
     if field == "premises":
         return value == "-" or ("" not in value.split("+") and "-" not in value.split("+"))
+    if field == SUPPORTS:
+        return bool(COUNT.fullmatch(value))
     return value in ("absent", "none", "unknown") or (
         value.startswith("names:") and sorted_names(value[len("names:"):], unique=True))
 
@@ -336,16 +423,17 @@ def parse_pin(text, label):
     records = []
     for number, line in enumerate(lines, 2):
         fields = line.split("\t")
-        if len(fields) != len(FIELDS) or any(not f.startswith(k + "=") for f, k in zip(fields, FIELDS)):
+        names = FIELDS + (SUPPORTS,) if len(fields) == len(FIELDS) + 1 else FIELDS
+        if len(fields) != len(names) or any(not f.startswith(k + "=") for f, k in zip(fields, names)):
             fail(f"line {number} does not have exactly the fields {', '.join(FIELDS)} in this "
-                 f"order: {line!r}")
+                 f"order, then at most {SUPPORTS}: {line!r}")
             continue
-        record = tuple(f[len(k) + 1:] for f, k in zip(fields, FIELDS))
-        bad = [k for k, v in zip(FIELDS, record) if not well_formed(k, v)]
+        record = tuple(f[len(k) + 1:] for f, k in zip(fields, names))
+        bad = [k for k, v in zip(names, record) if not well_formed(k, v)]
         if bad:
             fail(f"line {number} has a malformed {', '.join(bad)}: {line!r}")
             continue
-        records.append(record)
+        records.append(record if len(names) > len(FIELDS) else record + ("0",))
     if not problems and lines != sorted(lines):
         fail("the lines are not sorted")
     return records, problems
@@ -362,23 +450,42 @@ def by_key(records):
     return found
 
 
+def refuted_supports(record):
+    """The number of refuted supports of a record: its own status, and its further supports."""
+    return (record[STATUS] == "refuted") + int(record[-1])
+
+
+def refuted_count(records):
+    """The number of refuted records (`ManifestClaim.refuted` of Evidentc/Report.lean: some
+    support is refuted)."""
+    return sum(refuted_supports(r) > 0 for r in records)
+
+
 def refuted_removed(old, new):
-    """The keys with fewer records of status refuted in `new` than in `old`, sorted."""
-    def count(records):
-        return collections.Counter(r[:KEY] for r in records if r[STATUS] == "refuted")
-    before, after = count(old), count(new)
-    return sorted(key for key in before if after[key] < before[key])
+    """The keys with fewer refuted records in `new` than in `old`, and the keys with as many
+    refuted records and fewer refuted supports; each sorted."""
+    before, after = by_key(old), by_key(new)
+    records, supports = [], []
+    for key in sorted(before):
+        o, n = before[key], after.get(key, [])
+        if refuted_count(n) < refuted_count(o):
+            records.append(key)
+        elif sum(map(refuted_supports, n)) < sum(map(refuted_supports, o)):
+            supports.append(key)
+    return records, supports
 
 
 def changes(old, new):
     """What differs between two lists of records, one line per change, refuted first."""
-    lines = [f"!! refuted record removed: {key_text(key)}" for key in refuted_removed(old, new)]
+    records, supports = refuted_removed(old, new)
+    lines = ([f"!! refuted record removed: {key_text(key)}" for key in records]
+             + [f"!! refuted support removed: {key_text(key)}" for key in supports])
     before, after = by_key(old), by_key(new)
     for key in sorted(set(before) | set(after)):
         o, n = before.get(key, []), after.get(key, [])
         if len(o) == 1 and len(n) == 1:
             parts = [f"{f} replaced" if f in DIGESTED else f"{f} {a} -> {b}"
-                     for f, a, b in zip(FIELDS, o[0], n[0]) if a != b]
+                     for f, a, b in zip(FIELDS + (SUPPORTS,), o[0], n[0]) if a != b]
             if parts:
                 lines.append(f"record changed: {key_text(key)}: {', '.join(parts)}")
             continue
@@ -407,31 +514,48 @@ def write_atomically(path, text):
         raise
 
 
-def verify(pin, manifests, table_path, update):
-    """Returns the problems (to standard error) and the lines for standard output."""
+def verify(pin, manifests, table_path, update, allow_refuted_removal=False):
+    """Returns the exit code, the problems (to standard error) and the lines for standard
+    output."""
+    problems, lines, usage = verify_lines(pin, manifests, table_path, update, allow_refuted_removal)
+    return (2 if usage else 1 if problems else 0), problems, lines
+
+
+def verify_lines(pin, manifests, table_path, update, allow_refuted_removal):
+    """The problems, the lines for standard output, and whether the call is a wrong usage."""
     try:
         records, table = collect(manifests, table_path)
     except Rejected as problem:
-        return [str(problem)], []
+        return [str(problem)], [], False
     text = render(records)
-    done = (f"claims-pin: {len(records)} records, "
-            f"{sum(r[STATUS] == 'refuted' for r in records)} refuted, "
+    done = (f"claims-pin: {len(records)} records, {refuted_count(records)} refuted, "
             f"table {'absent' if table is None else f'{len(table)} entries'}")
     committed = None
     with contextlib.suppress(Rejected):
         committed = read_text(pin, "pin")
     if committed is None and os.path.lexists(pin):
-        return [f"pin {pin} cannot be read as a text file"], []
+        return [f"pin {pin} cannot be read as a text file"], [], False
     if update:
         if committed is None:
             out = [f"claims-pin: {pin} created"]
         else:
             old, problems = parse_pin(committed, pin)
-            out = ([f"claims-pin: {pin} was not in canonical form; replaced"] if problems
-                   else changes(old, records))
+            if problems:
+                return problems + [
+                    f"pin {pin} is not updated: --update reports what changes against the pin, and "
+                    "the records of this one cannot be told. Restore the committed pin first."], [], True
+            out = changes(old, records)
+            if any(refuted_removed(old, records)) and not allow_refuted_removal:
+                return out + [
+                    f"pin {pin} is not updated: the update would remove a refuted record or support "
+                    "(!! above). If that is intended, rerun with --update --allow-refuted-removal."], [], False
         if committed != text:
             write_atomically(pin, text)
-        return [], out + [done]
+        return [], out + [done], False
+    return verify_only(pin, committed, text, records, done) + (False,)
+
+
+def verify_only(pin, committed, text, records, done):
     if committed is None:
         return [f"pin {pin} does not exist. Run with --update to create it, and commit it."], []
     old, problems = parse_pin(committed, pin)
@@ -487,21 +611,23 @@ def retired(base, head, retired_path):
         return problems + [str(problem)], []
     if problems:
         return problems, []
-    removed = refuted_removed(old, new)
-    for key in removed:
-        if key not in entries:
-            problems.append(f"!! refuted record removed without a retirement entry: {key_text(key)}")
+    records, supports = refuted_removed(old, new)
+    removed = records + supports
+    for what, keys in (("record", records), ("support", supports)):
+        for key in keys:
+            if key not in entries:
+                problems.append(f"!! refuted {what} removed without a retirement entry: {key_text(key)}")
     for key in sorted(set(entries) - set(removed)):
-        problems.append(f"stale retirement entry in {retired_path}: no refuted record of {base} with "
-                        f"this key is removed in {head}: {key_text(key)}")
+        problems.append(f"stale retirement entry in {retired_path}: no refuted record or support of "
+                        f"{base} with this key is removed in {head}: {key_text(key)}")
     if problems:
         if not os.path.lexists(head):
             problems.insert(0, note)
-        problems.append("A refuted record stays in the pin, or is retired with a reason: one line "
-                        f"{key_text(('<..>',) * KEY)}\treason=<text> "
+        problems.append("A refuted record or support stays in the pin, or is retired with a reason: "
+                        f"one line {key_text(('<..>',) * KEY)}\treason=<text> "
                         "in the retirement file.")
         return problems, []
-    refuted = sum(r[STATUS] == "refuted" for r in old)
+    refuted = refuted_count(old)
     return [], [f"claims-pin retired: {refuted} refuted records in {base}, {len(removed)} "
                 f"retired with a reason, none removed without one"]
 
@@ -519,6 +645,14 @@ M = ["out/a.json", "out/b.json"]
 TABLE = "sum_exact\tnone\nmatches_ref\tnone\nfast_path\tnone\nrel_release\tnames\tieee+fma\n"
 NONE = "sum_exact\tnone\nmatches_ref\tnone\nfast_path\tnone\nrel_release\tnone\n"
 KEY3 = "manifest=out/a.json\tclaim=fast_path\tsubject=-\tdomain=-"
+FS_R = {"status": "refuted", "evidence": "counterexample 0x80", "scope": "binary32"}
+FS_T = {"status": "tested", "evidence": "1000 inputs", "scope": "binary32"}
+
+
+def number_manifest(domain, tol):
+    """A manifest of one claim whose domain and an extra field hold the given numerals."""
+    return ('{"claims": [{"claim": "n", "status": "proven", "evidence": "e", "scope": "s", '
+            f'"domain": {{"hi": [{domain}]}}, "tol": {tol}}}]}}\n')
 
 
 def manifest(*claims):
@@ -602,9 +736,27 @@ CASES = [
       run(PIN + ["--update"] + M, 0, "5 records, 2 refuted"), write(),
       run(CHECK, 1, "!! refuted record removed: " + KEY3, "record removed")]),
     ("--update reports the change and writes the pin",
-     [write(), UPDATE, write(a=(C1, C2)),
-      run(PIN + ["--update"] + M, 0, "!! refuted record removed: " + KEY3, "3 records, 0 refuted"),
+     [write(), UPDATE, write(a=(C1, with_(C2, evidence="2000 inputs"), C3)),
+      run(PIN + ["--update"] + M, 0, "claim=matches_ref", "evidence replaced", "4 records, 1 refuted",
+          absent=["!!"]),
       run(CHECK, 0)]),
+    ("--update that removes a refuted record writes nothing, unless allowed",
+     [write(), UPDATE, write(a=(C1, C2)),
+      run(PIN + ["--update"] + M, 1, "!! refuted record removed: " + KEY3, "is not updated",
+          "--allow-refuted-removal", absent=["3 records"]),
+      write(), run(CHECK, 0), write(a=(C1, C2)),
+      run(PIN + ["--update", "--allow-refuted-removal"] + M, 0, "!! refuted record removed: " + KEY3,
+          "3 records, 0 refuted"),
+      run(CHECK, 0)]),
+    ("--update of a pin that is not in canonical form writes nothing",
+     [write(), UPDATE, edit("pin.txt", swap_lines), write(a=(C1, C2)),
+      run(PIN + ["--update", "--allow-refuted-removal"] + M, 2, "the lines are not sorted",
+          "Restore the committed pin first", absent=["records,"]),
+      write(), run(CHECK, 1, "the lines are not sorted")]),
+    ("--update creates an absent pin, comparing with nothing",
+     [write(a=(C1, C2)), run(PIN + ["--update"] + M, 0, "pin.txt created", "3 records, 0 refuted",
+                             absent=["!!", "record added", "record removed"]), run(CHECK, 0)]),
+    ("usage: --allow-refuted-removal without --update", [write(), run(PIN + ["--allow-refuted-removal"] + M, 2)]),
     ("--update with a rejected input leaves the pin as it was",
      [write(), UPDATE, write(a=(C1, C2, with_(C3, status="disproven"))),
       run(PIN + ["--update"] + M, 1, "status 'disproven' is not one of"), write(), run(CHECK, 0)]),
@@ -728,6 +880,45 @@ CASES = [
      [write(), UPDATE,
       write(a=(C1, with_(C2, further_supports=[{"status": "refuted", "evidence": "e", "scope": "s"}]), C3)),
       run(CHECK, 1, "claim=matches_ref", "extra replaced")]),
+    ("a refuted further support gives the field refuted_supports",
+     [write(a=(C1, with_(C2, further_supports=[FS_R, FS_T]), C3)),
+      run(PIN + ["--update"] + M, 0, "4 records, 2 refuted"),
+      run(CHECK, 0), edit("pin.txt", lambda t: t.replace("\trefuted_supports=1\n", "\n")),
+      run(CHECK, 1, "claim=matches_ref", "refuted_supports 0 -> 1", DIFFERS)]),
+    ("a refuted further support removed from a record that stays refuted",
+     [write(a=(C1, C2, with_(C3, further_supports=[FS_R]))), run(PIN + ["--update"] + M, 0, "4 records, 1 refuted"),
+      write(), run(CHECK, 1, "!! refuted support removed: " + KEY3, "refuted_supports 1 -> 0",
+                    absent=["!! refuted record removed"]),
+      run(PIN + ["--update"] + M, 1, "!! refuted support removed: " + KEY3, "is not updated"),
+      run(PIN + ["--update", "--allow-refuted-removal"] + M, 0, "!! refuted support removed"), run(CHECK, 0)]),
+    ("a refuted further support turned tested, the record's own status refuted",
+     [write(a=(C1, C2, with_(C3, further_supports=[FS_R]))), run(PIN + ["--update"] + M, 0),
+      write(a=(C1, C2, with_(C3, further_supports=[FS_T]))), run(CHECK, 1, "!! refuted support removed: " + KEY3)]),
+    ("the only refuted support of a record is a further one, and it is removed",
+     [write(a=(C1, with_(C2, further_supports=[FS_R]), C3)), run(PIN + ["--update"] + M, 0, "2 refuted"),
+      write(), run(CHECK, 1, "!! refuted record removed: manifest=out/a.json\tclaim=matches_ref")]),
+    ("a further support that is not an object with a status, an evidence and a scope",
+     [write(a=(with_(C1, further_supports=[{"status": "refuted", "evidence": "e"}]),)),
+      run(PIN + ["--update"] + M, 1, "a further support is not an object"),
+      write(a=(with_(C1, further_supports=[with_(FS_R, status="disproven")]),)),
+      run(PIN + ["--update"] + M, 1, "a further support is not an object"),
+      write(a=(with_(C1, further_supports=FS_R),)), run(PIN + ["--update"] + M, 1, "is not an array")]),
+    ("retired: a refuted further support removed from a record that stays refuted",
+     [write(a=(C1, C2, with_(C3, further_supports=[FS_R]))), run(["verify", "base.pin", "--update"] + M, 0),
+      write(), run(["verify", "head.pin", "--update"] + M, 0),
+      run(RET, 1, "!! refuted support removed without a retirement entry: " + KEY3),
+      ("write", {"retired.txt": ENTRY}), run(RET + ["--retired", "retired.txt"], 0, "1 retired with a reason")]),
+    *[(f"a number written {a} then {b}",
+       [("write", {"out/a.json": number_manifest(a, a)}), run(PIN + ["--update", "out/a.json"], 0),
+        run(PIN + ["out/a.json"], 0), ("write", {"out/a.json": number_manifest(b, a)}),
+        run(PIN + ["out/a.json"], 1, "record added: manifest=out/a.json\tclaim=n\tsubject=-\tdomain=sha256:"),
+        ("write", {"out/a.json": number_manifest(a, b)}), run(PIN + ["out/a.json"], 1, "extra replaced")])
+      for a, b in (("9007199254740992.0", "9007199254740993.0"), ("1e400", "1e999"), ("-0", "0"),
+                   ("1.5e300", "1.5000000000000001e300"), ("1.0", "1.00"), ("1e5", "1E5"),
+                   ("10", "1e1"), ("0.1", "0.10000000000000002"))],
+    ("ids a and a\\u0001, which sort apart as tuples and as lines",
+     [write(a=(C1, with_(C1, claim="a"), with_(C1, claim="a\u0001"), with_(C1, claim="a\u0001b"))),
+      run(PIN + ["--update"] + M, 0, "5 records"), run(CHECK, 0)]),
     ("a carried assumption dropped", [write(), UPDATE, write(b=(with_(C4, assumptions=["ieee"]),)),
                                       run(CHECK, 1, "carried fma+ieee -> ieee")]),
     ("the carried assumptions in another order", [write(), UPDATE, write(b=(with_(C4, assumptions=["fma", "ieee"]),)),
@@ -813,7 +1004,9 @@ def self_test():
                         with open(step[1], encoding="utf-8", newline="") as handle:
                             before = handle.read()
                         after = step[2](before)
-                        assert after != before, what
+                        if after == before:  # the text that the edit expects is not there
+                            wrong = f"the edit of {step[1]} changes nothing: {before.strip()[:400]}"
+                            break
                         with open(step[1], "w", encoding="utf-8", newline="") as handle:
                             handle.write(after)
                     else:
@@ -845,6 +1038,7 @@ def main(argv):
     p = commands.add_parser("verify")
     p.add_argument("pin", metavar="PIN")
     p.add_argument("--update", action="store_true")
+    p.add_argument("--allow-refuted-removal", action="store_true")
     p.add_argument("--table", metavar="FILE")
     p.add_argument("manifests", metavar="MANIFEST", nargs="+")
     p = commands.add_parser("retired")
@@ -856,14 +1050,18 @@ def main(argv):
     if args.command == "self-test":  # reached only with further arguments, which argparse rejects
         return self_test()
     if args.command == "verify":
-        problems, lines = verify(args.pin, args.manifests, args.table, args.update)
+        if args.allow_refuted_removal and not args.update:
+            parser.error("--allow-refuted-removal is an option of --update")
+        code, problems, lines = verify(args.pin, args.manifests, args.table, args.update,
+                                       args.allow_refuted_removal)
     else:
         problems, lines = retired(args.base, args.head, args.retired)
+        code = 1 if problems else 0
     for line in lines:
         print(line)
     for line in problems:
         print(line, file=sys.stderr)
-    return 1 if problems else 0
+    return code
 
 
 if __name__ == "__main__":

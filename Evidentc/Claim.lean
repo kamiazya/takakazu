@@ -1789,8 +1789,11 @@ reads, so that a unit can pin the entries of its table in a committed file. With
 is a function that nothing prints: an entry rewritten from "not known" to "no assumption"
 changes no file that a check compares. The line of an id determines its entry
 (`AssumptionTable.line_injective`). Only the entries for the ids of `claims` are printed;
-nothing is said about the answer of the table for another id. A name twice in one entry is
-printed twice, and the script rejects that line. -/
+nothing is said about the answer of the table for another id. The script rejects more lines
+than this function refuses: an id or a name that is `-`, and a name that occurs twice in one
+entry, are printed as they are, and the script rejects such a line. The script compares the
+names of an entry as a set: it sorts them before it writes them to the pin, so the order in
+which an entry lists its names is not compared. -/
 def assumptionTableLines (assume : AssumptionTable) (claims : List Claim) : Except String String :=
   String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => AssumptionTable.line id (assume id)
 

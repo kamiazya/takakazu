@@ -119,6 +119,8 @@ fi
 
 step "claims pin: the claim records and the assumption table equal the committed claims.pin (scripts/claims-pin.py); three negative controls"
 pin="$PWD/../../scripts/claims-pin.py"
+# The script's own cases first (well under a second), so that a regression of it fails here.
+python3 -I "$pin" self-test > /dev/null
 lake exe generate assumptions > out/assumptions.txt
 python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json
 # Teeth, on copies. The pin names a manifest by its path, so a control runs in out/claims-pin,
