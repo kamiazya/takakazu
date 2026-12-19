@@ -8,26 +8,48 @@ import Evidentc.Backend.Adapter
 stated by hand: the counts are computed from the program, as its operations are.
 
 A `StaticCost` is a count of what is written in the program. It is not a measurement and not a
-time, and it has no field that could say otherwise: no provenance, no unit, no environment.
-The body of a loop is counted once, whatever the loop's count, so a count bounds neither the
+time. Its three fields are plain `Nat`s: that it is not a measurement is carried by the name of
+the type and by the absence of fields for a provenance, a unit or an environment, and is not
+enforced beyond that. The body of a loop is counted once, whatever the loop's count, so a count bounds neither the
 operations that a run executes nor its duration. `branches` counts selections and loops; the
 IR's `select` itself has no branch.
 
 * `Program.staticCost_divisions_eq_zero_iff`, `Program.staticCost_branches_eq_zero_iff`: a
   count is zero exactly when the operations it counts are not among `Program.ops`.
-* `Program.staticCost_divisions_add_branches_le`: divisions and branches are operations.
+* `Program.staticCost_divisions_add_branches_le`: the divisions and the branches together are
+  at most the operations.
 * `legalize_ok_supported`: a backend declares no operation of a program it accepts unsupported.
 * `legalize_ok_divisions_eq_zero`: a backend that declares `.div` and `.rem` unsupported
-  accepts only programs whose division count is zero.
+  accepts only programs whose division count is zero. An `example` among the controls
+  instantiates it with the Rust backend without `.div` and `.rem` and a program it accepts.
 
-This module is built by the glob of the library and is not imported by `Evidentc.lean`: it is
-reached only by its own name. It depends on Lean core and evident.
+## Relation to `Evidentc.Target.Cost`
+
+`Evidentc.Target.Cost` (namespace `Evidentc.Cost`) also gives static counts, of another object:
+a function of a target AST (Rust or WGSL), after a target is chosen and the program is lowered.
+It counts per kind of target operation (`u32.div`, `u32.rem`, `select`, loads, stores,
+conversions and others), once where written (`static`) and once per iteration of the enclosing
+loops (`per_call`), and lists the loops. This module counts in `Program.ops` of the IR, before
+a target is chosen, in three totals, and its theorems tie the counts to `legalize`. The two
+vocabularies differ: for instance a target `select` or `if` counts a comparison and a
+selection there, and an IR `select` counts one operation and one branch here. Neither is a
+measurement: both count what is written, and say nothing of a compiler, a machine or a run.
+
+No relation between the two counts is proved. In particular it is not proved that a zero
+division count here implies that the static cost of the lowered Rust or WGSL function has no
+`u32.div` or `u32.rem`.
+
+The library builds this module by its globs. `Evidentc.lean` does not import it, so
+`import Evidentc` does not bring it; it is reachable by its own module name,
+`Evidentc.Backend.Count`. It depends on Lean core and evident.
 -/
 
 namespace Evidentc.Backend
 
 /-- Static counts of a program: how often kinds of operation are written in it. A loop body is
-counted once. This is not a measured cost: there is no provenance to record one with. -/
+counted once. This is not a measured cost. The fields are three `Nat`s, so nothing in the type
+checks that: it is carried by the name of the type and by the absence of provenance fields, and
+is not enforced beyond that. -/
 structure StaticCost where
   /-- The operations, other than the names and the bindings. -/
   operations : Nat
@@ -66,7 +88,7 @@ theorem Program.staticCost_branches_eq_zero_iff (p : Ir.Program) :
   · rintro ⟨hs, hl⟩ o ho
     cases o <;> first | decide | exact absurd ho hs | exact absurd ho hl
 
-/-- Divisions and branches are operations, and no operation is both. -/
+/-- The divisions and the branches together are at most the operations. -/
 theorem Program.staticCost_divisions_add_branches_le (p : Ir.Program) :
     (Program.staticCost p).divisions + (Program.staticCost p).branches ≤
       (Program.staticCost p).operations := by
@@ -133,6 +155,19 @@ example : ∃ ds, legalize (rustBackend.without .div) rustAssumptions [] quotien
 /-- The same backend accepts `sum`, which has no division. -/
 example : ∃ q, legalize (rustBackend.without .div) rustAssumptions [] sum = .ok q :=
   (legalize_isOk_iff _ _ _ _).2 (by decide)
+
+/-- `legalize_ok_divisions_eq_zero` is not vacuous: the Rust backend without `.div` and `.rem`
+declares both unsupported and accepts `sum`, and the theorem then gives that the division count
+of `sum` is zero. -/
+example : ∃ q, legalize ((rustBackend.without .div).without .rem) rustAssumptions [] sum = .ok q ∧
+    (Program.staticCost sum).divisions = 0 := by
+  obtain ⟨q, h₀⟩ : ∃ q, legalize rustBackend rustAssumptions [] sum = .ok q :=
+    (legalize_isOk_iff _ _ _ _).2 (by decide)
+  have h₁ := legalize_without_ok rustBackend .div rustAssumptions [] sum rustBackend_consistent
+    (by decide) (by simp) q h₀
+  have h₂ := legalize_without_ok (rustBackend.without .div) .rem rustAssumptions [] sum
+    (declarationDiagnostics_without _ .div rustBackend_consistent) (by decide) (by simp) q h₁
+  exact ⟨q, h₂, legalize_ok_divisions_eq_zero h₂ (by decide) (by decide)⟩
 
 end Count
 
