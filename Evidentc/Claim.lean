@@ -91,13 +91,22 @@ is built in Lean, as a value of the assurance model, and checked with `unmetProf
 which reads the three tables (`requirementMetOver_iff`). How ranges are read is the rule of
 the assurance model (`Evident.Verification.Assurance.Requirement.SatisfiedWith`): a claim
 supports a requirement when its range covers the asked one, and a refuted claim fails it
-unless its range is provably elsewhere. A claim whose assumptions are not known still meets no
+unless its range is provably elsewhere. A range is compared only when it is well-formed
+(`Evident.Verification.Assurance.Domain.wellFormed`: no variable constrained twice, no empty
+interval): an entry of the table of ranges that is not makes every requirement on a claim with
+that entry unmet, as a requirement that asks for such a range is, with a message that says
+which range it is (`requirementMetOver_eq_false_of_illFormed`,
+`requirementMetOver_eq_false_of_illFormed_requirement`, `unmetMessageOver`). The claim of the
+assurance model states the range that the table writes (`Claim.toStdWithAboutOver_domain`). A
+claim whose assumptions are not known still meets no
 requirement, whatever its range. The table of ranges is not pinned, and it fails open in one
 direction, as the table of subjects does: a claim that lost its row is read as a claim with no
 stated range, which stops meeting a requirement over a range (safe) and starts to count for a
-requirement that asks for none. With a table of ranges, the theorems below about
-`unmetRequirementsWithAbout` are not stated for `unmetProfileOver`; what is proven for it is
-`requirementMetOver_iff` and `unmetProfileOver_eq_nil_iff`.
+requirement that asks for none. With a table of ranges, what is proven for `unmetProfileOver`
+is `requirementMetOver_iff`, `unmetProfileOver_eq_nil_iff`, and that weakening the table of
+assumptions never turns "unmet" into "met" (`requirementMetOver_of_weakens`,
+`unmetProfileOver_of_weakens`, `unmetProfileOver_of_forgets`); the other theorems below about
+`unmetRequirementsWithAbout` are not stated for it.
 
 A requirement may allow named assumptions: `claim=level/a+b` allows the assumptions `a` and
 `b`, and `claim=level` allows none. The level and the allowed assumptions are two independent
@@ -302,6 +311,17 @@ theorem Claim.toStdWithAboutOver_eq_none_iff {assume : AssumptionTable}
     c.toStdWithAboutOver assume subjectOf domainOf = none ↔ assume c.id = none := by
   simp [Claim.toStdWithAboutOver]
 
+/-- The claim of the assurance model that `Claim.toStdWithAboutOver` gives states the range of
+the table `domainOf` for its id, as the table writes it, and no other: `none` for an id that
+the table gives no range. -/
+theorem Claim.toStdWithAboutOver_domain {assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {c : Claim}
+    {s : Evident.Verification.Assurance.Claim}
+    (h : c.toStdWithAboutOver assume subjectOf domainOf = some s) : s.domain = domainOf c.id := by
+  simp only [Claim.toStdWithAboutOver, Option.map_eq_some_iff] at h
+  obtain ⟨as, _, rfl⟩ := h
+  rfl
+
 /-- A manifest claim as a claim of the assurance model, with no premises, the assumptions that
 the table `assume` gives for its id and the subject that the table `subjectOf` gives for its
 id, and no range: `Claim.toStdWithAboutOver` with the table that gives no id a range. There is
@@ -447,7 +467,10 @@ theorem satisfied_iff_satisfiedFirst_of_wellFormed {cs : List Claim} {ps : List 
     {r : Evident.Verification.Assurance.Requirement} (h : claimsWellFormed cs ps = true) :
     r.Satisfied ((withBuildProfiles cs ps).map Claim.toStd) ↔
       r.SatisfiedFirst ((withBuildProfiles cs ps).map Claim.toStd) := by
-  apply Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedFirst
+  refine (Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedFirst ?_).trans
+    ⟨And.left, fun hf => ⟨hf, hf.wellRanged_of_no_domain fun c hc => by
+      obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc
+      rfl⟩⟩
   simp only [claimsWellFormed, Bool.and_eq_true, decide_eq_true_eq] at h
   simpa [List.map_map, Function.comp_def, Claim.toStd] using h.1.1
 
@@ -885,16 +908,27 @@ theorem unmetMessageAbout_none (claims : List Claim)
 /-- The message for a requirement that `claims`, with the assumptions of the table `assume`,
 about the subjects of the table `subjectOf` and over the ranges of the table `domainOf`, do not
 meet. The tables give one subject and one range for each id, so the claims that the
-requirement reads share one range. When that range does not cover the range that the
-requirement asks for, the message names the first refuted claim whose range is not provably
-elsewhere, if the requirement does not ask for `refuted`, and otherwise says that no claim
-covers the asked range. When it covers, the message is `unmetMessageWithAbout`. It is meant for
-an unmet requirement. -/
+requirement reads share one range. When a range that the requirement compares is not
+well-formed (`Evident.Verification.Assurance.Requirement.WellRanged`: the reason
+`Evident.Verification.Assurance.Refusal.illFormedRange` of the assurance model), the message
+says which: the range that the requirement asks for, or the range that the table gives a claim
+with its id and its subject. Otherwise, when the range of the claims does not cover the range
+that the requirement asks for, the message names the first refuted claim whose range is not
+provably elsewhere, if the requirement does not ask for `refuted`, and otherwise says that no
+claim covers the asked range. When it covers, the message is `unmetMessageWithAbout`. It is
+meant for an unmet requirement. -/
 def unmetMessageOver (assume : AssumptionTable) (subjectOf : String → Option String)
     (domainOf : DomainTable) (claims : List Claim)
     (r : Evident.Verification.Assurance.AllowingRequirement) : String :=
   let std := claims.map fun c => c.toStdAssumingAboutOver [] (subjectOf c.id) (domainOf c.id)
-  if std.any r.reads && !std.any r.supports then
+  if !r.wellRanged std then
+    let whose : String :=
+      if Evident.Verification.Assurance.Domain.wellFormedOpt r.domain then
+        "the range of a claim with this id and subject"
+      else "the required range"
+    s!"{r.claim}: required {Status.text r.required}, {whose} is not well-formed " ++
+      "(a variable constrained twice, or an empty interval)"
+  else if std.any r.reads && !std.any r.supports then
     let required : String := s!"{r.claim}: required {Status.text r.required}"
     match std.find? (fun c => r.refutes c && !r.required.ble c.status) with
     | some c =>
@@ -918,7 +952,13 @@ theorem unmetMessageOver_none (assume : AssumptionTable) (subjectOf : String →
         r.reads (c.toStdAssumingAboutOver [] (subjectOf c.id) none) := fun c => by
     simp [Evident.Verification.Assurance.Requirement.supports,
       Evident.Verification.Assurance.Requirement.covers, Claim.toStdAssumingAboutOver, hr]
-  simp [unmetMessageOver, List.any_map, Function.comp_def, hsup]
+  have hwr : r.wellRanged
+      (claims.map fun c => c.toStdAssumingAboutOver [] (subjectOf c.id) none) = true :=
+    (Evident.Verification.Assurance.Requirement.wellRanged_iff _ _).2
+      (Evident.Verification.Assurance.Requirement.wellRanged_of_no_domain (fun c hc _ => by
+        obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc
+        rfl) hr)
+  simp [unmetMessageOver, List.any_map, Function.comp_def, hsup, hwr]
 
 /-- Whether `claims`, with the assumptions of the table `assume`, about the subjects of the
 table `subjectOf` and over the ranges of the table `domainOf`, meet the requirement `r`: every
@@ -989,6 +1029,120 @@ theorem unmetProfileOver_eq_nil_iff {assume : AssumptionTable}
     unmetProfileOver assume subjectOf domainOf claims p = [] ↔
       ∀ r ∈ p, requirementMetOver assume subjectOf domainOf claims r = true := by
   simp [unmetProfileOver, List.filter_eq_nil_iff]
+
+/-- The claims of the assurance model that manifest claims have under the three tables: one for
+each claim whose entry of assumptions is known, with the assumptions of that entry, the subject
+and the range of the other tables. -/
+theorem mem_filterMap_toStdWithAboutOver {assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {claims : List Claim}
+    {s : Evident.Verification.Assurance.Claim} :
+    s ∈ claims.filterMap (Claim.toStdWithAboutOver assume subjectOf domainOf) ↔
+      ∃ c ∈ claims, ∃ as, assume c.id = some as ∧
+        c.toStdAssumingAboutOver as (subjectOf c.id) (domainOf c.id) = s := by
+  simp [List.mem_filterMap, Claim.toStdWithAboutOver]
+
+/-- Security, a range that cannot be compared is refused: when the table of ranges gives a
+claim that the requirement reads (with its id and its subject) a range that is not well-formed
+(`Evident.Verification.Assurance.Domain.wellFormed`: a variable constrained twice, or an empty
+interval), the requirement is not met, whatever the statuses, the assumptions and the range
+that it asks for. -/
+theorem requirementMetOver_eq_false_of_illFormed {assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {claims : List Claim}
+    {r : Evident.Verification.Assurance.AllowingRequirement} {c : Claim} (hc : c ∈ claims)
+    (hid : c.id = r.claim) (hsb : subjectOf c.id = r.subject)
+    (hwf : Evident.Verification.Assurance.Domain.wellFormedOpt (domainOf c.id) = false) :
+    requirementMetOver assume subjectOf domainOf claims r = false := by
+  refine Bool.eq_false_iff.2 fun h => ?_
+  obtain ⟨hk, hs⟩ := requirementMetOver_iff.1 h
+  cases hA : assume c.id with
+  | none => simpa [hA] using hk c hc hid hsb
+  | some as =>
+    have hw := (Evident.Verification.Assurance.Requirement.SatisfiedWith.wellRanged hs).2 _
+      (mem_filterMap_toStdWithAboutOver.2 ⟨c, hc, as, hA, rfl⟩) ⟨hid, hsb⟩
+    exact Bool.false_ne_true (hwf.symm.trans hw)
+
+/-- Security: a requirement that asks for a range that is not well-formed is not met, whatever
+the claims and the tables. -/
+theorem requirementMetOver_eq_false_of_illFormed_requirement {assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {claims : List Claim}
+    {r : Evident.Verification.Assurance.AllowingRequirement}
+    (hwf : Evident.Verification.Assurance.Domain.wellFormedOpt r.domain = false) :
+    requirementMetOver assume subjectOf domainOf claims r = false :=
+  Bool.eq_false_iff.2 fun h =>
+    Evident.Verification.Assurance.Requirement.not_satisfiedWith_of_illFormed hwf
+      (requirementMetOver_iff.1 h).2
+
+/-- A requirement that is met with a table of assumptions is met with every table that the
+first weakens (`AssumptionTable.Weakens`), whatever the subjects and the ranges. The form
+without a table of ranges is `requirementMetAbout_of_weakens`. -/
+theorem requirementMetOver_of_weakens {assume' assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {claims : List Claim}
+    {r : Evident.Verification.Assurance.AllowingRequirement}
+    (hw : AssumptionTable.Weakens assume' assume)
+    (h : requirementMetOver assume' subjectOf domainOf claims r = true) :
+    requirementMetOver assume subjectOf domainOf claims r = true := by
+  rw [requirementMetOver_iff] at h ⊢
+  obtain ⟨hk, hs⟩ := h
+  have hboth : ∀ c ∈ claims, c.id = r.claim → subjectOf c.id = r.subject →
+      ∃ as as', assume c.id = some as ∧ assume' c.id = some as' ∧ as ⊆ as' :=
+    fun c hc hid hsb => by
+      rcases hw c.id with hn | h
+      · have hsome := hk c hc hid hsb
+        rw [hn] at hsome
+        cases hsome
+      · exact h
+  refine ⟨fun c hc hid hsb => ?_, ?_⟩
+  · obtain ⟨as, _, hA, _⟩ := hboth c hc hid hsb
+    simp [hA]
+  · refine Evident.Verification.Assurance.Requirement.SatisfiedWith.of_paired
+      (R := fun x x' => ∃ c : Claim, ∃ as as' : List String, as ⊆ as' ∧
+        x = c.toStdAssumingAboutOver as' (subjectOf c.id) (domainOf c.id) ∧
+        x' = c.toStdAssumingAboutOver as (subjectOf c.id) (domainOf c.id))
+      (fun x hx hrx => ?_) (fun x' hx' hrx' => ?_) (fun x x' hR => ?_)
+      (fun x x' hR _ hg => ?_) (fun x x' hR hst => ?_) hs
+    · obtain ⟨c, hc, as', hA', rfl⟩ := mem_filterMap_toStdWithAboutOver.1 hx
+      obtain ⟨as, as'', hA, hA'', hsub⟩ := hboth c hc hrx.1 hrx.2
+      obtain rfl : as' = as'' := Option.some.inj (hA'.symm.trans hA'')
+      exact ⟨_, mem_filterMap_toStdWithAboutOver.2 ⟨c, hc, as, hA, rfl⟩, c, as, _, hsub,
+        rfl, rfl⟩
+    · obtain ⟨c, hc, as, hA, rfl⟩ := mem_filterMap_toStdWithAboutOver.1 hx'
+      obtain ⟨as0, as', hA0, hA', hsub⟩ := hboth c hc hrx'.1 hrx'.2
+      obtain rfl : as = as0 := Option.some.inj (hA.symm.trans hA0)
+      exact ⟨_, mem_filterMap_toStdWithAboutOver.2 ⟨c, hc, as', hA', rfl⟩, c, _, as', hsub,
+        rfl, rfl⟩
+    · obtain ⟨c, as, as', _, rfl, rfl⟩ := hR
+      exact ⟨rfl, rfl, rfl⟩
+    · obtain ⟨c, as, as', hsub, rfl, rfl⟩ := hR
+      refine ⟨hg.1, fun a ha => hg.2 a ?_⟩
+      simp only [Claim.toStdAssumingAboutOver, Evident.Verification.Assurance.Claim.carried,
+        List.mem_append] at ha ⊢
+      exact ha.imp id fun h => hsub h
+    · obtain ⟨c, as, as', _, rfl, rfl⟩ := hR
+      exact hst
+
+/-- Security, no strengthening by loss or by naming more, with ranges: weakening the table of
+assumptions never turns "unmet" into "met", whatever the subjects and the ranges. If the check
+of a profile reports nothing with a table `assume'` that weakens `assume`
+(`AssumptionTable.Weakens`: entries forgotten, or with more assumptions named), it reports
+nothing with `assume`. The form for a spec is `unmetRequirementsWithAbout_of_weakens`. -/
+theorem unmetProfileOver_of_weakens {assume' assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {claims : List Claim}
+    {p : Evident.Verification.Assurance.AllowingProfile}
+    (hw : AssumptionTable.Weakens assume' assume)
+    (h : unmetProfileOver assume' subjectOf domainOf claims p = []) :
+    unmetProfileOver assume subjectOf domainOf claims p = [] := by
+  rw [unmetProfileOver_eq_nil_iff] at h ⊢
+  exact fun r hr => requirementMetOver_of_weakens hw (h r hr)
+
+/-- Security, no strengthening by loss, with ranges: forgetting entries of the table of
+assumptions never turns "unmet" into "met", whatever the subjects and the ranges. -/
+theorem unmetProfileOver_of_forgets {assume' assume : AssumptionTable}
+    {subjectOf : String → Option String} {domainOf : DomainTable} {claims : List Claim}
+    {p : Evident.Verification.Assurance.AllowingProfile}
+    (hf : AssumptionTable.Forgets assume' assume)
+    (h : unmetProfileOver assume' subjectOf domainOf claims p = []) :
+    unmetProfileOver assume subjectOf domainOf claims p = [] :=
+  unmetProfileOver_of_weakens hf.weakens h
 
 /-- Whether `claims`, with the assumptions of the table `assume` and about the subjects of the
 table `subjectOf`, meet the requirement `r`: `requirementMetOver` with the table that gives no
@@ -2066,3 +2220,31 @@ open Evidentc in
   "bound=proven/x,bound=proven,c=tested" matches
   .ok ["bound: required proven, actual proven under assumptions not allowed: x (sb)",
     "c: no such claim"]
+-- A range that is not well-formed is refused, with a message that says which range it is. The
+-- table gives `bound` a range that constrains `x` twice, or an empty one: each requirement on
+-- `bound` is unmet, also the one that the range would cover, and a requirement on `a`, whose
+-- entry is well-formed, is not affected. A requirement that asks for such a range is unmet too.
+open Evidentc in
+private def domainOfTwice : DomainTable
+  | "bound" => some ⟨[("x", ⟨0, 10⟩), ("x", ⟨0, 20⟩)]⟩
+  | _ => none
+open Evidentc in
+private def domainOfEmpty : DomainTable
+  | "bound" => some (rangeExample 10 0)
+  | _ => none
+open Evidentc in
+#guard [domainOfTwice, domainOfEmpty].all fun domainOf =>
+  unmetProfileOver assumeBound (fun _ => none) domainOf (rangeClaimsExample .proven)
+    [over "bound" 2 5 ["x"], { claim := "a", required := .proven }] =
+  ["bound: required proven, the range of a claim with this id and subject is not well-formed " ++
+    "(a variable constrained twice, or an empty interval)"]
+open Evidentc in
+#guard unmetProfileOver assumeBound (fun _ => none) domainOfExample (rangeClaimsExample .proven)
+  [over "bound" 5 2 ["x"], over "bound" 2 5 ["x"]] =
+  ["bound: required proven, the required range is not well-formed " ++
+    "(a variable constrained twice, or an empty interval)"]
+-- The claim of the assurance model states the range that the table writes.
+open Evidentc in
+#guard ((rangeClaimsExample .proven).filterMap
+  (Claim.toStdWithAboutOver assumeBound (fun _ => none) domainOfTwice)).map (·.domain) =
+  [some ⟨[("x", ⟨0, 10⟩), ("x", ⟨0, 20⟩)]⟩, none]
