@@ -13,11 +13,12 @@ Evident. What
 is known of a candidate, the run of the selection and its record are the compiler's, and live
 here, in the namespace `Evidentc.Realization.Selection`:
 
-* `Selection.Candidate`, a candidate as it is given: its name, its values and the claims at
-  hand for it;
+* `Selection.Candidate`, a candidate as it is given: its name, the subject that its claims
+  must be about, its values and the claims at hand for it;
 * `Selection.Facts`, what is known of one candidate: its name, its values, and the verdict of
   the assurance model on it, with `Selection.Facts.value?` and `Selection.Facts.Meets`.
-  `Candidate.facts p` computes it with `Assurance.check` for the profile `p`;
+  `Candidate.facts p` computes it with `Assurance.check` for the profile `p` as it is asked
+  of the candidate (`Candidate.profile`);
 * `Selection.Exclusion`, `Selection.Step`, `Selection.Decision` and `Selection.Record`, the
   result of a selection: the profile the verdicts were computed under, the candidates that
   were considered, each excluded candidate with its reasons, the comparison of the others
@@ -41,20 +42,47 @@ supplied by the caller, and the record states the profile (`Record.profile`). A 
 `selectWith` with it accepts a candidate without any claim: the record then states the empty
 profile.
 
-**What the evidence is about.** A requirement of the profile states the id of a claim, its
-level, what the claim is about (`Assurance.Requirement.subject`) and the input range it is
-asked over (`Assurance.Requirement.domain`). Which claims of a candidate count for it is
-decided by `Assurance.check` and by nothing here: a claim with the id about another subject,
-or about none when one is asked, is not read, and a claim whose range the model's test does
-not place around the asked range does not support. So a candidate that is chosen has, for
-every requirement of the profile, a claim of its own with the id and the subject of the
-requirement, over a range that covers the asked one, at the level and without an assumption
-(`selectWith_chosen_supported`), and a candidate with a reason to exclude it is never chosen,
-whatever the other candidates are (`selectWith_excluded_not_chosen`). The subject and the
-range are those of the profile, the same for every candidate: this module does not derive a
-subject from a candidate, and that the claims listed for a candidate were issued for that
-candidate is the caller's statement. Whether the claims given for a candidate are complete
-is not decided here.
+**What the evidence is about.** A candidate states the subject that its claims must be about
+(`Candidate.subject`). The path that builds candidates from realizations computes it, as the
+compute site and the printed text of the code generated for the candidate, so that two
+candidates with different code have different subjects. This module does not build
+candidates and does not check how the field was computed: it reads it.
+
+A requirement of the profile states the id of a claim, its level, what the claim is about
+(`Assurance.Requirement.subject`) and the input range it is asked over
+(`Assurance.Requirement.domain`). There are two cases, and `selectWith` treats them
+differently (`Selection.retarget`, `Candidate.profile`):
+
+* a requirement that states **no subject** is asked of each candidate about that candidate's
+  own subject (`Selection.retarget_of_none`). Only a claim about the candidate's own subject
+  counts for it. A claim about another subject, that of another candidate among them, or
+  about none, does not: a candidate that has no other claim with the id is excluded
+  (`Candidate.excluded_of_no_claim_about`) and is never chosen, whatever the other candidates
+  are (`selectWith_other_subject_not_chosen`);
+* a requirement that states **a subject** is the requirer's explicit statement about a named
+  thing. It is passed to the assurance model exactly as written, the same for every
+  candidate (`Selection.retarget_of_some`), and the candidate's own subject is not read for
+  it. Nothing ties such a requirement to one candidate: two candidates may hold the same
+  claim about the named thing.
+
+In both cases the id, the level and the range are the requirement's
+(`Selection.retarget_same`), and which claims count is decided by `Assurance.check`, called
+on the candidate's own claims, and by nothing here. A candidate that is chosen has, for every
+requirement of the profile, a claim of its own with the id, over a range that covers the
+asked one, at the level and without an assumption, and the theorem says which case holds for
+the requirement: the claim is about the chosen candidate's own subject, or about the subject
+that the requirement states (`selectWith_chosen_supported`). A candidate with a reason to
+exclude it is never chosen, whatever the other candidates are
+(`selectWith_excluded_not_chosen`).
+
+What this does not establish: an empty profile, and a profile whose requirements all state a
+subject, bind no claim to a candidate's own subject. That the subject of a candidate is the
+site and the text of its code is the statement of whoever builds the candidate, and that a
+claim was issued by someone who examined that text is outside the assurance model. Whether
+the claims given for a candidate are complete is not decided here. The record states the
+profile as it was given (`Record.profile`), and an exclusion lists the failing requirements
+as they were asked of the candidate, with the candidate's subject where the requirement
+stated none.
 
 **The comparison on given verdicts is internal.** The comparison that `selectWith` runs
 (`select`, with `selectSorted`, `survivors`, `decideSurvivors` and `compareByObjectives`)
@@ -79,11 +107,13 @@ other than the comparison above, as an optimisation over the checked candidates:
 hold the proof that `exclusions q (candidate.facts p) = []`, so this is enforced by the
 kernel and not by the privacy of a name. In any module, a value of `Selection.Admitted p q`
 exists only for a candidate that is not ambiguous, meets every hard constraint, and whose own
-claims meet `p` by `Assurance.check` (`Selection.Admitted.meets`). A function from
+claims meet `p`, as it is asked of the candidate, by `Assurance.check`
+(`Selection.Admitted.meets`). A function from
 `List (Selection.Admitted p q)` can therefore choose only among candidates that pass the
 check under `p` and `q`, however it chooses. `admitted p q cs` gives exactly the candidates
-of `cs` that pass (`mem_admitted`), and the candidate `selectWith` chooses is one of them
-(`selectWith_chosen_admitted`). No strategy is defined here.
+of `cs` that pass (`mem_admitted`), and the candidate `selectWith` chooses is one of them, as is every
+candidate of a broken tie (`selectWith_chosen_admitted`, `selectWith_tieBroken_admitted`). No
+strategy is defined here.
 
 The order is fixed:
 
@@ -131,17 +161,26 @@ its direction, so a candidate may list two metrics with one name and opposite di
 Proved, for `selectWith`: the record states the profile (`selectWith_profile`); a chosen
 name is the name of a candidate that was given, without any exclusion
 (`selectWith_chosen_mem`); that candidate is not ambiguous, meets every hard constraint, and
-its own claims meet the one profile by the verdict of `Assurance.check`
-(`selectWith_chosen_meets`, from `Candidate.meets_of_exclusions_nil`), with, for every
-requirement of the profile, a claim that supports it (`selectWith_chosen_supported`); a
-candidate whose claims do not meet the profile has a reason to exclude it
-(`Candidate.excluded_of_unmet`), and a candidate with a reason is neither chosen nor the name
-that a tie rule chose (`selectWith_excluded_not_chosen`); on the first objective, a chosen
-candidate has a value at least as good as that of every other candidate without an exclusion
-(`selectWith_chosen_best_first`); a decision `tieBroken` occurs only under the rule
-`leastName`, its name is the least of the tied names, and each tied name is that of a
-candidate whose claims meet the profile (`selectWith_tieBroken`,
-`selectWith_tie_not_broken`); the decision is `refused` exactly when the names are distinct
+its own claims meet the one profile, as it is asked of the candidate, by the verdict of
+`Assurance.check` (`selectWith_chosen_meets`, from `Candidate.meets_of_exclusions_nil`),
+with, for every requirement of the profile, a claim that supports it and is about the
+candidate's own subject or about the subject that the requirement states
+(`selectWith_chosen_supported`); a candidate whose claims do not meet the profile has a
+reason to exclude it (`Candidate.excluded_of_unmet`, `Candidate.excluded_of_no_claim_about`),
+and a candidate with a reason is neither chosen nor the name that a tie rule chose
+(`selectWith_excluded_not_chosen`, `selectWith_other_subject_not_chosen`); on the first
+objective, a chosen candidate has a value at least as good as that of every other candidate
+without an exclusion (`selectWith_chosen_best_first`), and no other candidate without an
+exclusion has its values on every objective (`selectWith_chosen_unique`); the only candidate
+without an exclusion is chosen (`selectWith_chosen_of_only`); a decision `tieBroken` occurs
+only under the rule `leastName`, its name is the least of the tied names, and each tied name
+is that of a candidate without a reason to exclude it (`selectWith_tieBroken`,
+`selectWith_tieBroken_admitted`, `selectWith_tie_not_broken`); under the default rule, when
+every candidate without an exclusion has a value for every objective and the objectives
+leave two of them or more (`bestCandidates`, by `keptBy`), the decision is `tie` with exactly
+their names (`selectWith_tie`), and they are equal on every objective
+(`bestCandidates_equal`, `mem_bestCandidates`); the decision is `refused` exactly when the
+names are distinct
 and every candidate has a reason (`selectWith_refused_iff`), and `duplicateNames` exactly
 when a name occurs twice (`selectWith_duplicateNames_iff`); the record lists every candidate
 (`selectWith_considered`) and, for distinct names, exactly the candidates with a reason
@@ -154,7 +193,8 @@ objective, the tie, the refusal, the duplicate names, the names considered and t
 are each the statement of a private theorem about `select` (`select_perm`,
 `select_chosen_mem`, `select_chosen_meets`, `select_chosen_best_first`, `select_tieBroken`,
 `select_tie_not_broken`, `select_refused_iff`, `select_duplicateNames_iff`,
-`select_considered`, `select_excluded`), read for the verdicts that `Assurance.check` gives. Also
+`select_considered`, `select_excluded`, and `select_chosen_unique`, `select_tie`,
+`select_chosen_of_only`), read for the verdicts that `Assurance.check` gives. Also
 proved, about the reasons: only a verdict `met` passes step 2
 (`assuranceExclusions_eq_nil_iff`), and when a candidate's verdict is that of
 `Assurance.check`, the reasons of step 2 are the same for every order of the claims it was
@@ -166,6 +206,13 @@ Not proved here:
   on every objective. `selectWith_tieBroken` states that the chosen name is the least of the
   names listed and that each is an admissible candidate, and no more. With no objective, every
   survivor is tied, and the rule `leastName` then chooses by the name alone (pinned below);
+* the converse of `selectWith_tie`: that a decision `tie` occurs only with the names of
+  `bestCandidates`, and that the tie is the decision when a survivor has no value for an
+  objective that is not consulted. `selectWith_tie` asks a value of every survivor for every
+  objective;
+* that the candidates of `bestCandidates` are better than the others in the lexicographic
+  order of the objectives. `keptBy` is defined as the comparison, and is not related here to
+  an order stated separately;
 * that a single survivor has a value for any objective. It is chosen without a comparison
   (pinned below);
 
@@ -174,9 +221,11 @@ Not proved here:
 * that the claims given are complete: `selectWith` calls `Assurance.check`, not the check
   against an inventory, so a candidate from which a refuting claim was left out is not
   detected;
-* that a claim listed for a candidate was issued for that candidate, or that a requirement
-  asks a level that establishes something: the profile is passed to the assurance model as
-  it is written, and a requirement for `refuted` or `unknown` is met as that model says;
+* that the subject of a candidate was computed from its code, that a claim about that subject
+  was issued by someone who examined the code, or that a requirement asks a level that
+  establishes something: apart from the subject of a requirement that states none, the
+  profile is passed to the assurance model as it is written, and a requirement for `refuted`
+  or `unknown` is met as that model says;
 * that "not ambiguous" is the absence of a repeated metric as a `Nodup` statement.
   `selectWith_chosen_meets` states `ambiguities (c.facts p) = []`, and no lemma relates it
   to `Nodup`;
@@ -209,11 +258,21 @@ requirement carried the profile, and `select` called `Assurance.check` itself:
 Relative to the second version, where `select` was a public entry beside `selectWith`:
 
 * `select`, `selectSorted`, `survivors`, `decideSurvivors` and `compareByObjectives`, and the
-  theorems about them, are private. Each statement above about `select` holds as before, as a
-  private theorem, and has a public form about `selectWith`, where the candidates are
-  `Selection.Candidate`s, the facts are `c.facts p`, and "survivor" is written
-  `exclusions q (c.facts p) = []`. `select_profile` (`select` states no profile) is private
-  with it;
+  theorems about them, are private. Each of the ten statements above about `select`
+  (`select_perm`, `select_chosen_mem`, `select_chosen_meets`, `select_chosen_best_first`,
+  `select_tieBroken`, `select_tie_not_broken`, `select_refused_iff`,
+  `select_duplicateNames_iff`, `select_considered`, `select_excluded`) holds as before, as a
+  private theorem, and has a public form about `selectWith` with the same conclusion, where
+  the candidates are `Selection.Candidate`s, the facts are `c.facts p`, and "survivor" is
+  written `exclusions q (c.facts p) = []`;
+* fifteen further theorems that were public have no public form, because their statements
+  name a private function and say nothing that is not in the public forms above: the lemmas
+  about `compareByObjectives` (`_chosen_mem`, `_ne_refused`, `_ne_duplicateNames`,
+  `_chosen_best_first`, `_ne_tieBroken`, `_tie_mem`) and `decideSurvivors` (`_chosen_mem`,
+  `_refused_iff`, `_ne_duplicateNames`, `_ne_tieBroken`, `_tie_mem`),
+  `mem_survivors_sortByName`, `select_decision_of_nodup`, `select_decision_of_not_nodup`, and
+  `select_profile` (`select` states no profile; `selectWith_profile` is the statement for the
+  entry);
 * new: `selectWith_chosen_supported`, `Candidate.excluded_of_unmet`,
   `selectWith_excluded_not_chosen`, and `Selection.Admitted` with `admitted`,
   `Selection.Admitted.meets`, `mem_admitted` and `selectWith_chosen_admitted`.
@@ -225,10 +284,34 @@ accuracy of a candidate as a metric. `divisions` is a static count of division a
 operations in the implementation's text: it is not a measurement of speed, and "fewest
 divisions first" below is not "fastest first". `inputBits`, where more is better, is the
 width of the inputs served. The examples go through `selectWith` with one profile,
-`realizesProven`, so each negative control on evidence is shown from the claims to the
-record. The examples of `select` alone are marked as such: they are written here because
+`realizesProven`, which states no subject and is asked of each candidate about its own, so
+each negative control on evidence is shown from the claims to the record. The examples of `select` alone are marked as such: they are written here because
 `select` cannot be called from another module. The controls on what a claim is about, on
 its range, and on what another module can reach are in `Evidentc.Realization.SelectControls`.
+
+Relative to the third version, where a candidate had no subject and every requirement was
+passed to the assurance model as written:
+
+* `Selection.Candidate` has the field `subject`, and `Candidate.facts` checks the claims
+  against `Candidate.profile p`, in which each requirement that states no subject is about
+  the candidate's. In `Candidate.meets_of_exclusions_nil`, `selectWith_chosen_meets`,
+  `Candidate.excluded_of_unmet` and `Selection.Admitted.meets`, the verdict
+  `Assurance.check c.claims p` is therefore `Assurance.check c.claims (c.profile p)`. The two
+  are the same for a profile whose requirements all state a subject. For a requirement
+  without a subject the new statement asks more of the claims, which must be about the
+  candidate's subject, and a claim that states no subject no longer serves it;
+* `selectWith_chosen_supported` states the support for the requirement as it is asked of the
+  candidate, and which subject the claim is about;
+* `selectWith_tieBroken` concludes `exclusions q (c.facts p) = []` for every tied name, as
+  `select_tieBroken` does, where it concluded the verdict of the check only;
+* `Candidate.facts_claims_perm` and `selectWith_claims_perm` also ask that the subject is
+  kept;
+* new: `Selection.retarget` with its three theorems, `Candidate.profile`, `keptBy` with
+  `keptBy_nil`, `mem_of_mem_keptBy` and `keptBy_equal`, `bestCandidates` with
+  `mem_bestCandidates` and `bestCandidates_equal`, `applyTie_refuse`, `applyTie_of_chosen`,
+  `selectWith_chosen_unique`, `selectWith_tie`, `selectWith_chosen_of_only`,
+  `Candidate.excluded_of_no_claim_about`, `selectWith_other_subject_not_chosen` and
+  `selectWith_tieBroken_admitted`.
 -/
 
 namespace Evidentc.Realization
@@ -296,10 +379,16 @@ inductive Decision where
   | refused
   deriving DecidableEq, Repr
 
-/-- A candidate as it is given to `selectWith`: its name, its values and the claims at hand
-for it. The verdict is not a field: `selectWith` computes it. -/
+/-- A candidate as it is given to `selectWith`: its name, the subject that its claims must be
+about, its values and the claims at hand for it. The verdict is not a field: `selectWith`
+computes it. -/
 structure Candidate where
   name : String
+  /-- What the claims of this candidate must be about, for the requirements of the profile
+  that state no subject. The path that builds candidates from realizations computes it: the
+  compute site, and the printed text of the code generated for the candidate. This module
+  does not build candidates, and reads the field as it is given. -/
+  subject : String
   /-- The known values, one entry for a metric. -/
   values : List (Metric × Nat)
   /-- The claims at hand for this candidate. They are passed to the assurance model, and
@@ -307,19 +396,34 @@ structure Candidate where
   claims : List Assurance.Claim
   deriving Repr
 
+/-- The requirement `r`, asked about `subject` when it states no subject. A requirement that
+states a subject is returned as it is written. -/
+def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirement :=
+  match r.subject with
+  | none => { r with subject := some subject }
+  | some _ => r
+
+/-- The profile `p` as it is asked of the candidate: each requirement that states no subject is
+about the candidate's own subject, and the others are as written. -/
+def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
+  p.map (retarget c.subject)
+
 /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
-of `Assurance.check` on its claims for `p`. -/
+of `Assurance.check` on its claims for `p` as it is asked of the candidate
+(`Candidate.profile`). -/
 def Candidate.facts (p : Assurance.Profile) (c : Candidate) : Facts :=
-  { name := c.name, values := c.values, assurance := Assurance.check c.claims p }
+  { name := c.name, values := c.values, assurance := Assurance.check c.claims (c.profile p) }
 
 /-- The record of a selection: the profile the verdicts were computed under, when the
 selection computed them, the names of every candidate that was considered, each
 excluded candidate with its reasons, the steps of the comparison of the others in the order
 they were taken, and the decision. Every list is in the order of the names. -/
 structure Record where
-  /-- The assurance profile under which every candidate's verdict was computed. `selectWith`
-  states it (`selectWith_profile`). It is `none` only in the value of the private comparison
-  `select`, which is given the verdicts, and in a record written by hand. -/
+  /-- The assurance profile under which every candidate's verdict was computed, as it was
+  given: `selectWith` states it (`selectWith_profile`), and asks each requirement without a
+  subject about the candidate's own (`Candidate.profile`). It is `none` only in the value of
+  the private comparison `select`, which is given the verdicts, and in a record written by
+  hand. -/
   profile : Option Assurance.Profile
   considered : List String
   excluded : List (String × List Exclusion)
@@ -397,6 +501,14 @@ private def decideSurvivors (objectives : List Metric) : List Facts → List Ste
   | [c] => ([], .chosen c.name none)
   | s => compareByObjectives objectives s
 
+/-- The candidates that the objectives leave: each objective in turn keeps the candidates with
+its best value. It is the comparison of step 3 without its record and without its early end,
+and the statements about a tie are made with it. -/
+def keptBy : List Metric → List Facts → List Facts
+  | [], s => s
+  | m :: ms, s =>
+    keptBy ms (s.filter fun c => c.value? m == some (best m (s.filterMap (·.value? m))))
+
 /-- Step 4: the tie rule. Only a tie is changed, and only by a rule other than `refuse`. -/
 def applyTie : TieRule → Decision → Decision
   | .leastName, .tie names =>
@@ -433,13 +545,21 @@ private def select (q : Quality.Requirement) (cs : List Facts) : Record :=
 
 /-- **The selection, with the evidence judged by the assurance model under one profile.** The
 profile `p` is given once, for all candidates. The verdict of each candidate is that of
-`Evident.Verification.Assurance.check` on the candidate's own claims for `p`
-(`Candidate.facts`), and no other verdict enters. The record states the profile. This
+`Evident.Verification.Assurance.check` on the candidate's own claims for `p`, where each
+requirement that states no subject is asked about the candidate's own subject
+(`Candidate.facts`, `Candidate.profile`), and no other verdict enters. The record states the profile. This
 function reads no claim and compares no status: it calls the assurance model and the private
 comparison `select`. -/
 def selectWith (p : Assurance.Profile) (q : Quality.Requirement) (cs : List Candidate) :
     Record :=
   { select q (cs.map (Candidate.facts p)) with profile := some p }
+
+/-- The candidates without a reason to exclude them that the objectives leave, in the order
+of their names: those among which `selectWith` has to decide. -/
+def bestCandidates (p : Assurance.Profile) (q : Quality.Requirement) (ks : List Candidate) :
+    List Facts :=
+  keptBy q.objectives
+    ((sortByName (ks.map (Candidate.facts p))).filter fun c => (exclusions q c).isEmpty)
 
 /-! ## Theorems -/
 
@@ -618,7 +738,116 @@ private theorem decideSurvivors_tie_mem {ms : List Metric} {s : List Facts} {nam
   · cases h
   · exact compareByObjectives_tie_mem ms s h
 
+/-! ### The candidates that the objectives leave -/
+
+theorem keptBy_nil : ∀ ms : List Metric, keptBy ms [] = []
+  | [] => rfl
+  | _ :: ms => by simpa [keptBy] using keptBy_nil ms
+
+/-- The candidates left are among those compared. -/
+theorem mem_of_mem_keptBy :
+    ∀ (ms : List Metric) {s : List Facts} {c : Facts}, c ∈ keptBy ms s → c ∈ s
+  | [], _, _, h => h
+  | _ :: ms, _, _, h => (List.mem_filter.1 (mem_of_mem_keptBy ms h)).1
+
+/-- **The candidates left are equal on every objective.** -/
+theorem keptBy_equal :
+    ∀ (ms : List Metric) {s : List Facts} {c c' : Facts}, c ∈ keptBy ms s → c' ∈ keptBy ms s →
+      ∀ m ∈ ms, c.value? m = c'.value? m
+  | [], _, _, _, _, _, _, hm => by cases hm
+  | m :: ms, _, c, c', hc, hc', m', hm' => by
+    rcases List.mem_cons.1 hm' with rfl | hm'
+    · have h := (List.mem_filter.1 (mem_of_mem_keptBy ms hc)).2
+      have h' := (List.mem_filter.1 (mem_of_mem_keptBy ms hc')).2
+      rw [beq_iff_eq] at h h'
+      rw [h, h']
+    · exact keptBy_equal ms hc hc' m' hm'
+
+private theorem best_singleton (m : Metric) (v : Nat) : best m [v] = v := by
+  unfold best
+  split <;> rfl
+
+/-- One candidate with a value for every objective is left by them. -/
+private theorem keptBy_singleton :
+    ∀ (ms : List Metric) (c : Facts), (∀ m ∈ ms, (c.value? m).isSome) → keptBy ms [c] = [c]
+  | [], _, _ => rfl
+  | m :: ms, c, h => by
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 (h m (List.mem_cons_self ..))
+    have hk : ([c].filter fun c' => c'.value? m == some (best m ([c].filterMap (·.value? m))))
+        = [c] := by
+      simp [hv, best_singleton]
+    rw [keptBy, hk]
+    exact keptBy_singleton ms c fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+
+/-- When every candidate compared has a value for every objective and the objectives do not
+leave exactly one, the comparison ends in the tie of those they leave. -/
+private theorem compareByObjectives_tie_of_kept :
+    ∀ (ms : List Metric) (s : List Facts), (∀ m ∈ ms, ∀ c ∈ s, (c.value? m).isSome) →
+      (∀ c, keptBy ms s ≠ [c]) →
+      (compareByObjectives ms s).2 = .tie ((keptBy ms s).map (·.name))
+  | [], _, _, _ => rfl
+  | m :: ms, s, hv, hk => by
+    have hall : (s.all fun c => (c.value? m).isSome) = true :=
+      List.all_eq_true.2 fun c hc => hv m (List.mem_cons_self ..) c hc
+    simp only [compareByObjectives, hall, ↓reduceIte]
+    split
+    · next c hc =>
+      refine absurd ?_ (hk c)
+      rw [keptBy, hc]
+      exact keptBy_singleton ms c fun m' hm' =>
+        hv m' (List.mem_cons_of_mem _ hm') c
+          (List.mem_filter.1 (hc ▸ List.mem_singleton_self c)).1
+    · exact compareByObjectives_tie_of_kept ms _
+        (fun m' hm' c hc => hv m' (List.mem_cons_of_mem _ hm') c (List.mem_filter.1 hc).1) hk
+
+/-- A candidate chosen by the comparison is the only one compared with its values on the
+objectives. -/
+private theorem compareByObjectives_chosen_unique :
+    ∀ (ms : List Metric) (s : List Facts) {n : String} {d : Option Metric},
+      (compareByObjectives ms s).2 = .chosen n d →
+      ∃ c ∈ s, c.name = n ∧ ∀ c' ∈ s, (∀ m ∈ ms, c'.value? m = c.value? m) → c' = c
+  | [], _, _, _, h => by simp [compareByObjectives] at h
+  | m :: ms, s, n, d, h => by
+    simp only [compareByObjectives] at h
+    split at h
+    · split at h
+      · next c hc =>
+        cases h
+        have hmem := hc ▸ List.mem_singleton_self c
+        refine ⟨c, (List.mem_filter.1 hmem).1, rfl, fun c' hc' he => ?_⟩
+        have hin : c' ∈ s.filter fun c =>
+            c.value? m == some (best m (s.filterMap (·.value? m))) :=
+          List.mem_filter.2 ⟨hc', by
+            rw [he m (List.mem_cons_self ..)]
+            exact (List.mem_filter.1 hmem).2⟩
+        rw [hc] at hin
+        exact List.mem_singleton.1 hin
+      · obtain ⟨c, hc, hn, hu⟩ := compareByObjectives_chosen_unique ms _ h
+        obtain ⟨hcs, hcv⟩ := List.mem_filter.1 hc
+        exact ⟨c, hcs, hn, fun c' hc' he =>
+          hu c' (List.mem_filter.2 ⟨hc', by rw [he m (List.mem_cons_self ..)]; exact hcv⟩)
+            fun m' hm' => he m' (List.mem_cons_of_mem _ hm')⟩
+    · cases h
+
+/-- A list without a repetition that has `x` and whose elements are all `x` is `[x]`. -/
+private theorem eq_singleton_of_nodup {β : Type} {x : β} :
+    ∀ {l : List β}, l.Nodup → x ∈ l → (∀ y ∈ l, y = x) → l = [x]
+  | [], _, hx, _ => by cases hx
+  | [a], _, _, h => by rw [h a (List.mem_singleton_self a)]
+  | a :: b :: t, hn, _, h => by
+    have hab : a = b :=
+      (h a (List.mem_cons_self ..)).trans
+        (h b (List.mem_cons_of_mem _ (List.mem_cons_self ..))).symm
+    exact absurd (hab ▸ List.mem_cons_self ..) (List.nodup_cons.1 hn).1
+
 /-! ### The tie rule -/
+
+theorem applyTie_refuse (d : Decision) : applyTie .refuse d = d := by
+  cases d <;> rfl
+
+theorem applyTie_of_chosen (t : TieRule) (n : String) (m : Option Metric) :
+    applyTie t (.chosen n m) = .chosen n m := by
+  cases t <;> rfl
 
 theorem applyTie_chosen {t : TieRule} {d : Decision} {n : String} {m : Option Metric}
     (h : applyTie t d = .chosen n m) : d = .chosen n m := by
@@ -832,6 +1061,71 @@ private theorem select_tie_not_broken (ht : q.tie = .refuse) (n : String) (names
   rw [ht] at this
   cases this
 
+/-- **A chosen candidate is not tied.** No other survivor has its values on every
+objective. -/
+private theorem select_chosen_unique {n : String} {d : Option Metric}
+    (h : (select q cs).decision = .chosen n d) :
+    ∃ c ∈ survivors q cs, c.name = n ∧
+      ∀ c' ∈ survivors q cs, (∀ m ∈ q.objectives, c'.value? m = c.value? m) → c' = c := by
+  by_cases hn : (cs.map (·.name)).Nodup
+  · rw [select_decision_of_nodup hn] at h
+    have h := applyTie_chosen h
+    unfold decideSurvivors at h
+    split at h
+    · cases h
+    · next c hs =>
+      cases h
+      refine ⟨c, mem_survivors_sortByName.1 (hs ▸ List.mem_singleton_self c), rfl,
+        fun c' hc' _ => ?_⟩
+      have hc' := mem_survivors_sortByName.2 hc'
+      rw [hs] at hc'
+      exact List.mem_singleton.1 hc'
+    · obtain ⟨c, hc, hcn, hu⟩ := compareByObjectives_chosen_unique _ _ h
+      exact ⟨c, mem_survivors_sortByName.1 hc, hcn,
+        fun c' hc' he => hu c' (mem_survivors_sortByName.2 hc') he⟩
+  · rw [select_decision_of_not_nodup hn] at h
+    cases h
+
+/-- **A tie is the decision, by default.** Under the rule `refuse`, when every survivor has a
+value for every objective and the objectives leave two survivors or more, the decision is
+the tie of those they leave. -/
+private theorem select_tie (hn : (cs.map (·.name)).Nodup) (ht : q.tie = .refuse)
+    (hv : ∀ c ∈ survivors q cs, ∀ m ∈ q.objectives, (c.value? m).isSome)
+    (hk : 2 ≤ (keptBy q.objectives (survivors q (sortByName cs))).length) :
+    (select q cs).decision =
+      .tie ((keptBy q.objectives (survivors q (sortByName cs))).map (·.name)) := by
+  have hv' : ∀ m ∈ q.objectives, ∀ c ∈ survivors q (sortByName cs), (c.value? m).isSome :=
+    fun m hm c hc => hv c (mem_survivors_sortByName.1 hc) m hm
+  rw [select_decision_of_nodup hn, ht, applyTie_refuse]
+  generalize survivors q (sortByName cs) = s at hk hv' ⊢
+  have hne : ∀ c, keptBy q.objectives s ≠ [c] := fun c hc => by
+    rw [hc] at hk
+    simp at hk
+  unfold decideSurvivors
+  split
+  · rw [keptBy_nil] at hk
+    exact absurd hk (by decide)
+  · next c =>
+    exact absurd (keptBy_singleton _ c fun m hm => hv' m hm c (List.mem_singleton_self c))
+      (hne c)
+  · exact compareByObjectives_tie_of_kept _ _ hv' hne
+
+/-- **The only survivor is chosen**, without a comparison. -/
+private theorem select_chosen_of_only (hn : (cs.map (·.name)).Nodup) {c : Facts}
+    (hc : c ∈ survivors q cs) (ho : ∀ c' ∈ survivors q cs, c' = c) :
+    (select q cs).decision = .chosen c.name none := by
+  have hs : survivors q (sortByName cs) = [c] := by
+    refine eq_singleton_of_nodup ?_ (mem_survivors_sortByName.2 hc)
+      fun y hy => ho y (mem_survivors_sortByName.1 hy)
+    have hnames : ((sortByName cs).map (·.name)).Nodup :=
+      ((List.mergeSort_perm cs _).map (·.name)).nodup_iff.2 hn
+    have hnd : (sortByName cs).Nodup :=
+      List.Pairwise.of_map (S := (· ≠ ·)) (·.name)
+        (fun _ _ (h : _ ≠ _) hab => h (congrArg Facts.name hab)) hnames
+    exact hnd.sublist List.filter_sublist
+  rw [select_decision_of_nodup hn, hs]
+  exact applyTie_of_chosen _ _ _
+
 /-- **When the selection refuses.** Exactly when the names are distinct and no candidate
 survives. -/
 private theorem select_refused_iff :
@@ -886,6 +1180,12 @@ private theorem select_excluded (hn : (cs.map (·.name)).Nodup) {e : String × L
 
 variable {p : Assurance.Profile} {ks ks' : List Candidate}
 
+/-- The names of the facts are the names of the candidates. -/
+private theorem facts_names (p : Assurance.Profile) (ks : List Candidate) :
+    (ks.map (Candidate.facts p)).map (·.name) = ks.map (·.name) := by
+  rw [List.map_map]
+  rfl
+
 /-- The record states the profile that the verdicts were computed under. -/
 theorem selectWith_profile (p : Assurance.Profile) (q : Quality.Requirement)
     (ks : List Candidate) : (selectWith p q ks).profile = some p := rfl
@@ -896,13 +1196,35 @@ private theorem select_profile (q : Quality.Requirement) (cs : List Facts) :
   unfold select
   split <;> rfl
 
+/-- A requirement that states no subject is asked about the candidate's. -/
+theorem Selection.retarget_of_none {r : Assurance.Requirement} (subject : String)
+    (h : r.subject = none) :
+    Selection.retarget subject r = { r with subject := some subject } := by
+  unfold Selection.retarget
+  rw [h]
+
+/-- A requirement that states a subject is asked as it is written. -/
+theorem Selection.retarget_of_some {r : Assurance.Requirement} (subject : String) {s : String}
+    (h : r.subject = some s) : Selection.retarget subject r = r := by
+  unfold Selection.retarget
+  rw [h]
+
+/-- Only the subject changes: the id of the claim, the level and the range are the
+requirement's. -/
+theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
+    (Selection.retarget subject r).claim = r.claim ∧
+      (Selection.retarget subject r).required = r.required ∧
+      (Selection.retarget subject r).domain = r.domain := by
+  unfold Selection.retarget
+  split <;> exact ⟨rfl, rfl, rfl⟩
+
 /-- A candidate without a reason under the profile `p` is not ambiguous, meets every hard
-constraint with a value that is present, and its claims meet `p`, by the verdict of
-`Assurance.check`. -/
+constraint with a value that is present, and its claims meet `p` as it is asked of the
+candidate, by the verdict of `Assurance.check`. -/
 theorem Candidate.meets_of_exclusions_nil {c : Candidate}
     (h : exclusions q (c.facts p) = []) :
     ambiguities (c.facts p) = [] ∧ (∀ b ∈ q.hard, (c.facts p).Meets b) ∧
-      Assurance.check c.claims p = .met :=
+      Assurance.check c.claims (c.profile p) = .met :=
   Evidentc.Realization.meets_of_exclusions_nil h
 
 /-- **No fallback.** A name chosen by `selectWith` is the name of a candidate that was given,
@@ -917,26 +1239,30 @@ theorem selectWith_chosen_mem {n : String} {d : Option Metric}
 
 /-- **A chosen candidate is admissible, and its claims meet the one profile.** A candidate
 chosen by `selectWith` is not ambiguous, meets every hard constraint, and its own claims meet
-the profile `p`, the same for every candidate, by the verdict of `Assurance.check`. -/
+the profile `p` as it is asked of the candidate, by the verdict of `Assurance.check`. -/
 theorem selectWith_chosen_meets {n : String} {d : Option Metric}
     (h : (selectWith p q ks).decision = .chosen n d) :
     ∃ c ∈ ks, c.name = n ∧ ambiguities (c.facts p) = [] ∧
-      (∀ b ∈ q.hard, (c.facts p).Meets b) ∧ Assurance.check c.claims p = .met := by
+      (∀ b ∈ q.hard, (c.facts p).Meets b) ∧
+      Assurance.check c.claims (c.profile p) = .met := by
   obtain ⟨c, hc, hn, he⟩ := selectWith_chosen_mem h
   exact ⟨c, hc, hn, Candidate.meets_of_exclusions_nil he⟩
 
-/-- A name chosen by the tie rule is the name of a candidate whose claims meet the profile,
-as is every tied name. The rule is the requirement's, and the name is the least. -/
+/-- **A tie is broken only by a stated rule.** A decision `tieBroken` occurs only when the
+requirement states the rule `leastName`. Its name is one of the tied names and the least of
+them, and each tied name is the name of a candidate that was given, without any reason to be
+excluded under the profile: not ambiguous, within every hard constraint, and with claims that
+meet the profile (`Candidate.meets_of_exclusions_nil`). -/
 theorem selectWith_tieBroken {n : String} {names : List String}
     (h : (selectWith p q ks).decision = .tieBroken n names) :
     q.tie = .leastName ∧ n ∈ names ∧ (∀ n' ∈ names, n ≤ n') ∧
-      ∀ n' ∈ names, ∃ c ∈ ks, c.name = n' ∧ Assurance.check c.claims p = .met := by
+      ∀ n' ∈ names, ∃ c ∈ ks, c.name = n' ∧ exclusions q (c.facts p) = [] := by
   have h' : (select q (ks.map (Candidate.facts p))).decision = .tieBroken n names := h
   obtain ⟨ht, hmem, hle, hall⟩ := select_tieBroken h'
   refine ⟨ht, hmem, hle, fun n' hn' => ?_⟩
   obtain ⟨f, hf, hfn, he⟩ := hall n' hn'
   obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hf
-  exact ⟨c, hc, hfn, (Candidate.meets_of_exclusions_nil he).2.2⟩
+  exact ⟨c, hc, hfn, he⟩
 
 /-- **The order of the candidates does not matter.** -/
 theorem selectWith_perm (hp : ks.Perm ks') : selectWith p q ks = selectWith p q ks' := by
@@ -946,30 +1272,26 @@ theorem selectWith_perm (hp : ks.Perm ks') : selectWith p q ks = selectWith p q 
 /-- What is known of a candidate does not depend on the order of its claims
 (`Assurance.check_perm`). -/
 theorem Candidate.facts_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
-    (hv : c.values = c'.values) (hc : c.claims.Perm c'.claims) : c.facts p = c'.facts p := by
-  unfold Candidate.facts
-  rw [hn, hv, Assurance.check_perm hc p]
+    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (hc : c.claims.Perm c'.claims) :
+    c.facts p = c'.facts p := by
+  unfold Candidate.facts Candidate.profile
+  rw [hn, hs, hv, Assurance.check_perm hc]
 
 /-- **The order of a candidate's claims does not matter.** Reordering the claims of each
-candidate, by any `f` that keeps the name and the values of a candidate and permutes its
-claims, gives the same record. -/
+candidate, by any `f` that keeps the name, the subject and the values of a candidate and
+permutes its claims, gives the same record. -/
 theorem selectWith_claims_perm (f : Candidate → Candidate)
-    (h : ∀ c ∈ ks, (f c).name = c.name ∧ (f c).values = c.values ∧ (f c).claims.Perm c.claims) :
+    (h : ∀ c ∈ ks, (f c).name = c.name ∧ (f c).subject = c.subject ∧
+      (f c).values = c.values ∧ (f c).claims.Perm c.claims) :
     selectWith p q (ks.map f) = selectWith p q ks := by
   have hmap : (ks.map f).map (Candidate.facts p) = ks.map (Candidate.facts p) := by
     rw [List.map_map]
     exact List.map_congr_left fun c hc =>
-      Candidate.facts_claims_perm (h c hc).1 (h c hc).2.1 (h c hc).2.2
+      Candidate.facts_claims_perm (h c hc).1 (h c hc).2.1 (h c hc).2.2.1 (h c hc).2.2.2
   unfold selectWith
   rw [hmap]
 
 /-! ### The private theorems, for the verdicts of the assurance model -/
-
-/-- The names of the facts are the names of the candidates. -/
-private theorem facts_names (p : Assurance.Profile) (ks : List Candidate) :
-    (ks.map (Candidate.facts p)).map (·.name) = ks.map (·.name) := by
-  rw [List.map_map]
-  rfl
 
 /-- **A tie is refused by default.** Under the rule `refuse`, which a requirement has unless
 it states another, no decision of `selectWith` is `tieBroken`. -/
@@ -992,6 +1314,81 @@ theorem selectWith_chosen_best_first {n : String} {d : Option Metric} {m : Metri
   obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hfm
   exact ⟨c, hc, hn, List.isEmpty_iff.1 hfe, fun c' hc' he' =>
     hbest _ (List.mem_filter.2 ⟨List.mem_map_of_mem hc', List.isEmpty_iff.2 he'⟩)⟩
+
+/-- The names are distinct whenever the decision is not `duplicateNames`. -/
+private theorem selectWith_nodup {dec : Decision} (hd : (selectWith p q ks).decision = dec)
+    (hne : ∀ ns, dec ≠ .duplicateNames ns) : (ks.map (·.name)).Nodup := by
+  have h := select_duplicateNames_iff (q := q) (cs := ks.map (Candidate.facts p))
+    (ns := repeated (sortNames (ks.map (·.name))))
+  rw [facts_names] at h
+  refine Classical.byContradiction fun hn => hne (repeated (sortNames (ks.map (·.name)))) ?_
+  rw [← hd]
+  exact h.2 ⟨hn, rfl⟩
+
+/-- The facts of the survivors are those of the candidates without a reason. -/
+private theorem mem_survivors_facts {f : Facts} :
+    f ∈ survivors q (ks.map (Candidate.facts p)) ↔
+      ∃ c ∈ ks, c.facts p = f ∧ exclusions q (c.facts p) = [] := by
+  simp only [survivors, List.mem_filter, List.mem_map, List.isEmpty_iff]
+  constructor
+  · rintro ⟨⟨c, hc, rfl⟩, he⟩
+    exact ⟨c, hc, rfl, he⟩
+  · rintro ⟨c, hc, rfl, he⟩
+    exact ⟨⟨c, hc, rfl⟩, he⟩
+
+/-- **A chosen candidate is not tied.** No other candidate without a reason to exclude it has
+the values of the chosen one on every objective: such a candidate is the chosen one. -/
+theorem selectWith_chosen_unique {n : String} {d : Option Metric}
+    (h : (selectWith p q ks).decision = .chosen n d) :
+    ∃ c ∈ ks, c.name = n ∧ exclusions q (c.facts p) = [] ∧
+      ∀ c' ∈ ks, exclusions q (c'.facts p) = [] →
+        (∀ m ∈ q.objectives, (c'.facts p).value? m = (c.facts p).value? m) → c' = c := by
+  have h' : (select q (ks.map (Candidate.facts p))).decision = .chosen n d := h
+  obtain ⟨f, hf, hn, hu⟩ := select_chosen_unique h'
+  obtain ⟨c, hc, rfl, he⟩ := mem_survivors_facts.1 hf
+  refine ⟨c, hc, hn, he, fun c' hc' he' heq => ?_⟩
+  have hfacts := hu _ (mem_survivors_facts.2 ⟨c', hc', rfl, he'⟩) heq
+  exact eq_of_map_nodup (selectWith_nodup h fun _ => Decision.noConfusion) hc' hc
+    (congrArg Facts.name hfacts)
+
+/-- The candidates among which `selectWith` has to decide are candidates that were given,
+without a reason to exclude them. -/
+theorem mem_bestCandidates {f : Facts} (h : f ∈ bestCandidates p q ks) :
+    ∃ c ∈ ks, c.facts p = f ∧ exclusions q (c.facts p) = [] := by
+  obtain ⟨hm, he⟩ := List.mem_filter.1 (mem_of_mem_keptBy _ h)
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 (mem_sortByName.1 hm)
+  exact ⟨c, hc, rfl, List.isEmpty_iff.1 he⟩
+
+/-- The candidates among which `selectWith` has to decide are equal on every objective. -/
+theorem bestCandidates_equal {f f' : Facts} (h : f ∈ bestCandidates p q ks)
+    (h' : f' ∈ bestCandidates p q ks) : ∀ m ∈ q.objectives, f.value? m = f'.value? m :=
+  keptBy_equal _ h h'
+
+/-- **A tie is the decision, by default.** Under the rule `refuse`, which a requirement has
+unless it states another, for distinct names: when every candidate without a reason to
+exclude it has a value for every objective, and the objectives leave two of them or more,
+the decision is `tie` with the names of exactly those they leave, and no candidate is
+chosen. -/
+theorem selectWith_tie (hn : (ks.map (·.name)).Nodup) (ht : q.tie = .refuse)
+    (hv : ∀ c ∈ ks, exclusions q (c.facts p) = [] →
+      ∀ m ∈ q.objectives, ((c.facts p).value? m).isSome)
+    (hk : 2 ≤ (bestCandidates p q ks).length) :
+    (selectWith p q ks).decision = .tie ((bestCandidates p q ks).map (·.name)) :=
+  select_tie (cs := ks.map (Candidate.facts p)) (by rw [facts_names]; exact hn) ht
+    (fun f hf m hm => by
+      obtain ⟨c, hc, rfl, he⟩ := mem_survivors_facts.1 hf
+      exact hv c hc he m hm) hk
+
+/-- **The only candidate without a reason is chosen**, for distinct names, without a
+comparison, whatever the tie rule. -/
+theorem selectWith_chosen_of_only (hn : (ks.map (·.name)).Nodup) {c : Candidate} (hc : c ∈ ks)
+    (he : exclusions q (c.facts p) = [])
+    (ho : ∀ c' ∈ ks, c' ≠ c → exclusions q (c'.facts p) ≠ []) :
+    (selectWith p q ks).decision = .chosen c.name none :=
+  select_chosen_of_only (cs := ks.map (Candidate.facts p)) (by rw [facts_names]; exact hn)
+    (mem_survivors_facts.2 ⟨c, hc, rfl, he⟩) fun f hf => by
+      obtain ⟨c', hc', rfl, he'⟩ := mem_survivors_facts.1 hf
+      rw [Classical.byContradiction fun hne => ho c' hc' hne he']
 
 /-- **When the selection refuses.** Exactly when the names are distinct and every candidate
 has a reason to exclude it. -/
@@ -1039,12 +1436,29 @@ theorem selectWith_excluded (hn : (ks.map (·.name)).Nodup) {e : String × List 
 
 /-! ### What the evidence of a candidate is about -/
 
-/-- A candidate whose claims do not meet the profile, by the verdict of `Assurance.check`,
-has a reason to exclude it. The reason is that of the first step that excludes it, so it is
-the verdict's only when the candidate is not ambiguous and within the hard constraints. -/
-theorem Candidate.excluded_of_unmet {c : Candidate} (h : Assurance.check c.claims p ≠ .met) :
-    exclusions q (c.facts p) ≠ [] :=
+/-- A candidate whose claims do not meet the profile as it is asked of the candidate, by the
+verdict of `Assurance.check`, has a reason to exclude it. The reason is that of the first
+step that excludes it, so it is the verdict's only when the candidate is not ambiguous and
+within the hard constraints. -/
+theorem Candidate.excluded_of_unmet {c : Candidate}
+    (h : Assurance.check c.claims (c.profile p) ≠ .met) : exclusions q (c.facts p) ≠ [] :=
   fun he => h (Candidate.meets_of_exclusions_nil he).2.2
+
+/-- **A claim about another subject does not count for a candidate.** When the profile has a
+requirement that states no subject, and no claim of the candidate with the id of that
+requirement is about the candidate's own subject, the candidate has a reason to exclude it.
+The claims may be about any other subject, that of another candidate among them, or about
+none. -/
+theorem Candidate.excluded_of_no_claim_about {c : Candidate} {r : Assurance.Requirement}
+    (hr : r ∈ p) (hs : r.subject = none)
+    (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some c.subject) :
+    exclusions q (c.facts p) ≠ [] :=
+  Candidate.excluded_of_unmet fun hmet =>
+    Assurance.Requirement.not_satisfied_of_no_claim_about
+      (r := Selection.retarget c.subject r) (s := c.subject)
+      (by rw [Selection.retarget_of_none _ hs])
+      (by rw [(Selection.retarget_same c.subject r).1]; exact h)
+      (Assurance.check_met_iff.1 hmet _ (List.mem_map_of_mem hr))
 
 /-- **A candidate with a reason to exclude it is never selected**, whatever the other
 candidates are: its name is not chosen, and is not the name that a tie rule chose. -/
@@ -1055,37 +1469,56 @@ theorem selectWith_excluded_not_chosen {c : Candidate} (hc : c ∈ ks)
   have same : ∀ c' ∈ ks, c'.name = c.name → exclusions q (c'.facts p) = [] →
       (ks.map (·.name)).Nodup → False := fun c' hc' hname he' hn =>
     he (eq_of_map_nodup hn hc' hc hname ▸ he')
-  have nodup : ∀ {dec : Decision}, (selectWith p q ks).decision = dec →
-      (∀ ns, dec ≠ .duplicateNames ns) → (ks.map (·.name)).Nodup := by
-    intro dec hd hne
-    refine Classical.byContradiction fun hn => hne (repeated (sortNames (ks.map (·.name)))) ?_
-    rw [← hd]
-    exact selectWith_duplicateNames_iff.2 ⟨hn, rfl⟩
   constructor
   · intro d h
     obtain ⟨c', hc', hname, he'⟩ := selectWith_chosen_mem h
-    exact same c' hc' hname he' (nodup h fun _ => Decision.noConfusion)
+    exact same c' hc' hname he' (selectWith_nodup h fun _ => Decision.noConfusion)
   · intro names h
     have h' : (select q (ks.map (Candidate.facts p))).decision = .tieBroken c.name names := h
     obtain ⟨_, hmem, _, hall⟩ := select_tieBroken h'
     obtain ⟨f, hf, hname, he'⟩ := hall _ hmem
     obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hf
-    exact same c' hc' hname he' (nodup h fun _ => Decision.noConfusion)
+    exact same c' hc' hname he' (selectWith_nodup h fun _ => Decision.noConfusion)
 
-/-- **What the evidence of a chosen candidate is about.** For every requirement of the
-profile, the chosen candidate has a claim of its own that supports it in the sense of the
-assurance model (`Assurance.Requirement.Supports`: the id and the subject of the requirement,
-and a range that covers the asked one), at the level asked and without an assumption. The
-statement is that of `Assurance.check_met_iff`, read on the candidate's claims: a claim about
-another subject, or over a range that does not cover, is not that claim. -/
+/-- **A candidate whose claims are about another subject is never selected**, whatever the
+other candidates are, under a profile with a requirement that states no subject: its name is
+not chosen, and is not the name that a tie rule chose. -/
+theorem selectWith_other_subject_not_chosen {c : Candidate} (hc : c ∈ ks)
+    {r : Assurance.Requirement} (hr : r ∈ p) (hs : r.subject = none)
+    (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some c.subject) :
+    (∀ d, (selectWith p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectWith p q ks).decision ≠ .tieBroken c.name names :=
+  selectWith_excluded_not_chosen hc (Candidate.excluded_of_no_claim_about hr hs h)
+
+/-- **What the evidence of a chosen candidate is about.** For every requirement `r` of the
+profile, the chosen candidate has a claim of its own that supports `r` as it is asked of the
+candidate, in the sense of the assurance model (`Assurance.Requirement.Supports`: the id and
+the subject asked, and a range that covers the asked one), at the level asked and without an
+assumption. The last conjunct says which subject that is: when `r` states no subject, the
+claim is about the chosen candidate's own subject; when `r` states the subject `s`, the claim
+is about `s`. The statement is that of `Assurance.check_met_iff`, read on the candidate's
+claims: a claim about another subject, or over a range that does not cover, is not that
+claim. -/
 theorem selectWith_chosen_supported {n : String} {d : Option Metric}
     (h : (selectWith p q ks).decision = .chosen n d) :
     ∃ c ∈ ks, c.name = n ∧ ∀ r ∈ p, ∃ k ∈ c.claims,
-      r.Supports k ∧ r.required ≤ k.status ∧ k.carried = [] := by
+      (Selection.retarget c.subject r).Supports k ∧ r.required ≤ k.status ∧ k.carried = [] ∧
+      ((r.subject = none ∧ k.subject = some c.subject) ∨
+        ∃ s, r.subject = some s ∧ k.subject = some s) := by
   obtain ⟨c, hc, hn, _, _, hmet⟩ := selectWith_chosen_meets h
   refine ⟨c, hc, hn, fun r hr => ?_⟩
-  obtain ⟨⟨k, hk, hsup, hgood, _⟩, _⟩ := Assurance.check_met_iff.1 hmet r hr
-  exact ⟨k, hk, hsup, hgood⟩
+  obtain ⟨⟨k, hk, hsup, ⟨hlevel, hcarried⟩, _⟩, _⟩ :=
+    Assurance.check_met_iff.1 hmet _ (List.mem_map_of_mem hr)
+  rw [(Selection.retarget_same c.subject r).2.1] at hlevel
+  refine ⟨k, hk, hsup, hlevel, hcarried, ?_⟩
+  have hsub := hsup.1.2
+  cases hs : r.subject with
+  | none =>
+    rw [Selection.retarget_of_none _ hs] at hsub
+    exact .inl ⟨rfl, hsub⟩
+  | some s =>
+    rw [Selection.retarget_of_some _ hs] at hsub
+    exact .inr ⟨s, rfl, hsub.trans hs⟩
 
 /-! ### The checked candidates -/
 
@@ -1104,10 +1537,11 @@ def admitted (p : Assurance.Profile) (q : Quality.Requirement) (ks : List Candid
   ks.filterMap fun c => if h : exclusions q (c.facts p) = [] then some ⟨c, h⟩ else none
 
 /-- An admitted candidate is not ambiguous, meets every hard constraint with a value that is
-present, and its own claims meet the profile, by the verdict of `Assurance.check`. -/
+present, and its own claims meet the profile as it is asked of the candidate, by the verdict
+of `Assurance.check`. -/
 theorem Selection.Admitted.meets (a : Selection.Admitted p q) :
     ambiguities (a.candidate.facts p) = [] ∧ (∀ b ∈ q.hard, (a.candidate.facts p).Meets b) ∧
-      Assurance.check a.candidate.claims p = .met :=
+      Assurance.check a.candidate.claims (a.candidate.profile p) = .met :=
   Candidate.meets_of_exclusions_nil a.admitted
 
 /-- The admitted candidates of `ks` are exactly the admitted candidates that are in `ks`. -/
@@ -1133,6 +1567,14 @@ theorem selectWith_chosen_admitted {n : String} {d : Option Metric}
   obtain ⟨c, hc, hn, he⟩ := selectWith_chosen_mem h
   exact ⟨⟨c, he⟩, mem_admitted.2 hc, hn⟩
 
+/-- Each name of a broken tie is the name of an admitted candidate, as is the name that the
+rule chose. -/
+theorem selectWith_tieBroken_admitted {n : String} {names : List String}
+    (h : (selectWith p q ks).decision = .tieBroken n names) :
+    ∀ n' ∈ names, ∃ a ∈ admitted p q ks, a.candidate.name = n' := fun n' hn' => by
+  obtain ⟨c, hc, hname, he⟩ := (selectWith_tieBroken h).2.2.2 n' hn'
+  exact ⟨⟨c, he⟩, mem_admitted.2 hc, hname⟩
+
 /-! ## Examples -/
 
 namespace Example
@@ -1149,28 +1591,46 @@ def inputBits : Metric := { name := "inputBits", lowerIsBetter := false }
 def proven (id : String) : Assurance.Claim :=
   { id, status := .proven, evidence := "", scope := "", premises := [], assumptions := [] }
 
-/-- What the examples require of the evidence. It is an input of the assurance model, not of
-the selection. -/
+/-- A proven claim with the id `id`, about `subject`. -/
+def provenAbout (subject id : String) : Assurance.Claim :=
+  { proven id with subject := some subject }
+
+/-- The subject of a candidate of the examples. It stands for what the path that builds
+candidates computes, the site and the printed text of the generated code, and is shortened
+here to the site and the name. -/
+def code (name : String) : String := "rust: " ++ name
+
+/-- What the examples require of the evidence: `realizes`, proven. It states no subject, so it
+is asked of each candidate about the candidate's own subject. It is an input of the assurance
+model, not of the selection. -/
 def realizesProven : Assurance.Profile := [{ claim := "realizes", required := .proven }]
 
 def direct : Candidate :=
-  { name := "direct", values := [(maxError, 0), (divisions, 1), (inputBits, 29)],
-    claims := [proven "realizes"] }
+  { name := "direct", subject := code "direct",
+    values := [(maxError, 0), (divisions, 1), (inputBits, 29)],
+    claims := [provenAbout (code "direct") "realizes"] }
 
 def split : Candidate :=
-  { name := "split", values := [(maxError, 0), (divisions, 3), (inputBits, 32)],
-    claims := [proven "realizes"] }
+  { name := "split", subject := code "split",
+    values := [(maxError, 0), (divisions, 3), (inputBits, 32)],
+    claims := [provenAbout (code "split") "realizes"] }
 
 def fixed : Candidate :=
-  { name := "fixed", values := [(maxError, 2), (divisions, 0), (inputBits, 16)],
-    claims := [proven "realizes"] }
+  { name := "fixed", subject := code "fixed",
+    values := [(maxError, 2), (divisions, 0), (inputBits, 16)],
+    claims := [provenAbout (code "fixed") "realizes"] }
+
+/-- What `realizesProven` asks of the candidate with the name `name`, as an exclusion states
+it when it fails. -/
+def asked (name : String) : Assurance.Requirement :=
+  { claim := "realizes", required := .proven, subject := some (code name) }
 
 /-- `fixed` without its count of divisions. -/
 def fixedUncounted : Candidate := { fixed with values := [(maxError, 2), (inputBits, 16)] }
 
 /-- `split` with evidence from tests only. -/
 def splitTested : Candidate :=
-  { split with claims := [{ proven "realizes" with status := .tested }] }
+  { split with claims := [{ provenAbout (code "split") "realizes" with status := .tested }] }
 
 def accuracyFirst : Quality.Requirement :=
   { hard := [], objectives := [maxError, divisions] }
@@ -1276,13 +1736,13 @@ def atLeast30Bits : Quality.Requirement :=
 #guard selectWith realizesProven exactOnly [fixed, splitTested] ==
   { profile := some realizesProven, considered := ["fixed", "split"],
     excluded := [("fixed", [.violates { metric := maxError, limit := 0 } 2]),
-      ("split", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
+      ("split", [.unmetAssurance [asked "split"]])],
     comparison := [], decision := .refused }
 
 -- No claim at all: the assurance model's verdict is unmet, and the candidate is excluded.
 #guard selectWith realizesProven accuracyFirst [{ direct with claims := [] }, split] ==
   { profile := some realizesProven, considered := ["direct", "split"],
-    excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
+    excluded := [("direct", [.unmetAssurance [asked "direct"]])],
     comparison := [], decision := .chosen "split" none }
 
 -- Why `select` is private: its verdicts are the caller's word. A hand-written `met` for
@@ -1296,7 +1756,7 @@ def atLeast30Bits : Quality.Requirement :=
 -- is refused, and the record states the profile.
 #guard selectWith realizesProven accuracyFirst [{ direct with claims := [] }] ==
   { profile := some realizesProven, considered := ["direct"],
-    excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
+    excluded := [("direct", [.unmetAssurance [asked "direct"]])],
     comparison := [], decision := .refused }
 
 -- An empty profile requires nothing, and the record says that nothing was required.
@@ -1348,14 +1808,14 @@ def twoErrors (first second : Nat) : Candidate :=
 
 /-- `direct` with two claims of one id, in the order given. -/
 def twoClaims (first second : Assurance.Status) : Candidate :=
-  { direct with claims := [{ proven "realizes" with status := first },
-      { proven "realizes" with status := second }] }
+  { direct with claims := [{ provenAbout (code "direct") "realizes" with status := first },
+      { provenAbout (code "direct") "realizes" with status := second }] }
 
 -- Two claims with one id: the assurance model reads both and the weaker decides, in either
 -- order (`selectWith_claims_perm` is the theorem).
 #guard selectWith realizesProven accuracyFirst [twoClaims .proven .tested, split] ==
   { profile := some realizesProven, considered := ["direct", "split"],
-    excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
+    excluded := [("direct", [.unmetAssurance [asked "direct"]])],
     comparison := [], decision := .chosen "split" none }
 #guard selectWith realizesProven accuracyFirst [twoClaims .tested .proven, split] ==
   selectWith realizesProven accuracyFirst [twoClaims .proven .tested, split]
