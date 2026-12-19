@@ -49,9 +49,9 @@ import Evidentc.Frontend.Translate
    amounts that are not closed for `<<<` and for `>>>` and a rotation amount that is not closed
    (`capability`, each with its own way out), a definition of another module, whose result is a
    `String` (`capability`, at its position in that module), a definition added without a
-   declaration range, and ones whose range is copied from a definition of another module or of
-   one here whose name ends the same way (`SameA.same`, `capability`, with the line that says
-   that the range could not be confirmed as its name here), a name written with `«»` that it does not need (reported at the name), and a negation
+   declaration range, and ones with a range copied from a definition of another module or of one
+   here whose name ends the same way (`capability`, with the line that the range is not confirmed as
+   its name here), a name with `«»` it does not need (at the name), and a negation
    (`capability`, with `0 - x` as the way out). Where the error is reported is checked by
    elaborating commands and reading the position of their messages: at the name of a definition
    of this module (also a name with characters of more than one byte, a `private` definition, a
@@ -533,10 +533,10 @@ model_frontend negXModel from negX
 
 -- Two definitions whose names end the same way, in two namespaces; the range of the second is
 -- copied from the first. The text at the copied range is `same`, the end of both names, so the
--- text alone does not tell where the range came from: the error stays at the command and does
--- not point at the name of the other definition.
+-- text alone does not tell where the range came from: the error for either of them stays at the
+-- command (the position check below) and does not point at the name of the other definition.
 namespace SameA
-def same (x : BitVec 32) : BitVec 32 := ~~~x
+def same (x : BitVec 32) : BitVec 32 := -x
 end SameA
 
 open Lean in
@@ -561,6 +561,16 @@ the declaration range of Evidentc.Frontend.Negative.SameB.same could not be conf
 #guard_msgs in
 model_frontend sameBModel from SameB.same
 
+-- Two definitions whose names end the same way, each with its own range: each error is reported
+-- at its own name (the position check below).
+namespace P
+def dup (x : BitVec 32) : BitVec 32 := -x
+end P
+
+namespace Q
+def dup (x : BitVec 32) : BitVec 32 := -x
+end Q
+
 -- Where each error is reported: the position of its message, against the declaration range of
 -- the name of the definition (`some d`), or at the command (`none`); only an error reported at
 -- the name has the line that names the command.
@@ -582,6 +592,9 @@ run_cmd do
     (← `(command| model_frontend posNoRangeModel from $(mkIdent `noRange)), none),
     (← `(command| model_frontend posCopiedModel from $(mkIdent `copiedRange)), none),
     (← `(command| model_frontend posSameModel from $(mkIdent `SameB.same)), none),
+    (← `(command| model_frontend posSameAModel from $(mkIdent `SameA.same)), none),
+    (← `(command| model_frontend posPDupModel from $(mkIdent `P.dup)), some ``P.dup),
+    (← `(command| model_frontend posQDupModel from $(mkIdent `Q.dup)), some ``Q.dup),
     (← `(command| model_frontend $(mkIdent `sub2Model) from $(mkIdent `sub2)), none)]
   let mut wrong := #[]
   for (stx, decl?) in cases do

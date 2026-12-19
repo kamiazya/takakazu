@@ -35,12 +35,16 @@ position inside the definition is reported: an elaborated `Expr` carries no posi
 info trees of the definition's own command are not kept for a later command. The error is
 reported at the name of `f` in its declaration (its `selectionRange`) when that range is the
 name of `f` in the file being elaborated: `f` is declared in this file, the lines of the range
-are in the file, and the text at the range is the end of the name of `f` (with `«»` and a
-leading `_root_.` left out), and no other declaration whose name has the same last component
-has the same range. Otherwise (a definition of another module, one without a range, one whose
-range was copied from another declaration, also from one whose name ends the same way, as
-`A.same` to `B.same`) it is reported at the command: where the range came from is not
-confirmed, so no position is guessed. Each error has the fixed form
+are in the file, the text at the range is the end of the name of `f` (with `«»` and a leading
+`_root_.` left out), and no other declaration whose name has the same last component has the
+range (a declaration of this file with the same `selectionRange`, or an imported one with the
+same `range` and `selectionRange`). Otherwise (a definition of another module, one without a
+range, one whose range was copied from another declaration whose name ends the same way, as
+`A.same` to `B.same`) it is reported at the command. These checks do not show where the range
+came from: a range made by hand, whose text happens to be the end of the name, can still put
+the error elsewhere in this file, for example inside the body of another declaration; and an
+unrelated imported declaration with the same last component and the same ranges, by chance,
+moves the error to the command. Each error has the fixed form
 
 ```
 model_frontend [<kind>]: <what is refused, and why>
@@ -136,7 +140,7 @@ def kindName : Refusal.Kind → String
 `none` for a declaration of another module, for one without a range, and for one whose range
 is not the name in this file (its lines are not in the file, the text at its
 `selectionRange` is not the end of the name of `decl`, or another declaration whose name ends
-the same way has the same `selectionRange`, as for a range copied from it). -/
+the same way has the same range, as for a range copied from it). -/
 def localNameRange? (decl : Name) : CoreM (Option Syntax.Range) := do
   if (← getEnv).getModuleIdxFor? decl |>.isSome then return none
   let some r ← findDeclarationRanges? decl | return none
@@ -153,33 +157,43 @@ def localNameRange? (decl : Name) : CoreM (Option Syntax.Range) := do
   let full := plain decl.eraseMacroScopes.toString
   unless text != "" && (full == text || full.endsWith ("." ++ text)) do return none
   -- The text does not tell where the range came from: a range copied from another declaration
-  -- whose name ends the same way (`A.same` to `B.same`) passes. The range is taken as the name
-  -- of `decl` only when no other declaration with the same last component has the same
-  -- `selectionRange`; otherwise the error stays at the command.
+  -- whose name ends the same way (`A.same` to `B.same`) passes it. So the range is also refused
+  -- when another declaration with the same last component has it: a declaration of this file
+  -- with the same `selectionRange`, or an imported one with the same ranges (both `range` and
+  -- `selectionRange`; its positions are in another file, so the selection alone would match
+  -- by chance more often). This checks that no such declaration has the range, not where the
+  -- range came from.
   if let .str _ lastName := decl.eraseMacroScopes then
     let env ← getEnv
     let others := env.constants.fold (init := #[]) fun acc c _ =>
       match c.eraseMacroScopes with
       | .str _ l => if l == lastName && c != decl then acc.push c else acc
       | _ => acc
+    let same (a b : DeclarationRange) : Bool := a.pos == b.pos && a.endPos == b.endPos
     for c in others do
       if let some rc ← findDeclarationRanges? c then
-        if rc.selectionRange.pos == s.pos && rc.selectionRange.endPos == s.endPos then
+        if same rc.selectionRange s &&
+            ((env.getModuleIdxFor? c).isNone || same rc.range r.range) then
           return none
   else return none
   return some ⟨b, e⟩
 
 /-- The last line of a refusal: the position of the name of `decl` in its declaration (its
 `selectionRange`), or that it has none, or, for a declaration of this file, that its range
-could not be confirmed as its name in this file. -/
-def definedAt (decl : Name) : CoreM MessageData := do
+could not be confirmed as its name in this file. `local?`, when given, is `localNameRange? decl`,
+already computed. -/
+def definedAt (decl : Name) (local? : Option (Option Syntax.Range) := none) :
+    CoreM MessageData := do
   let some r ← findDeclarationRanges? decl
     | return m!"no declaration range is available for {decl}"
   let env ← getEnv
   let mod ← match env.getModuleIdxFor? decl with
     | some i => pure env.header.moduleNames[i.toNat]!
     | none =>
-      if (← localNameRange? decl).isNone then
+      let range? ← match local? with
+        | some x => pure x
+        | none => localNameRange? decl
+      if range?.isNone then
         return m!"the declaration range of {decl} could not be confirmed as its name in this file"
       pure env.mainModule
   return m!"{decl} is defined at {mod}:{r.selectionRange.pos.line}:{r.selectionRange.pos.column}"
@@ -198,8 +212,11 @@ def refuse {α : Type} (k : Refusal.Kind) (fn : Name) (msg : MessageData)
   let nt := match note with
     | some x => m!"\n{x}"
     | none => m!""
-  let text := m!"model_frontend [{kindName k}]: {msg}{exp}{nt}\n{← definedAt decl}"
-  let range? ← if atDecl then localNameRange? fn else pure none
+  -- `localNameRange?` scans the environment, so it runs once for `fn`.
+  let fnRange? ← if atDecl || decl == fn then localNameRange? fn else pure none
+  let text := m!"model_frontend [{kindName k}]: {msg}{exp}{nt}\n{← definedAt decl
+    (if decl == fn then some fnRange? else none)}"
+  let range? := if atDecl then fnRange? else none
   match range? with
   | some range =>
     let cmd ← getRef
