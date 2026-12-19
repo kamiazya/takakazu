@@ -4,27 +4,45 @@ import Evident.Verification.Assurance
 /-!
 # Selecting a candidate by a quality requirement, with the record of the selection
 
-`select q cs` evaluates the quality requirement `q` (`Evident.Computation.Quality.Requirement`)
-on the candidates `cs` and returns the record of the selection (`Selection.Record`). The
-requirement is the target-independent statement of what is asked, and lives in Evident. What
+`selectWith p q cs` evaluates the quality requirement `q`
+(`Evident.Computation.Quality.Requirement`) on the candidates `cs`, with the evidence for
+each judged by the assurance model under the one profile `p`, and returns the record of the
+selection (`Selection.Record`). `select q cs` is the same selection on verdicts that are
+given. The requirement is the target-independent statement of what is asked, and lives in
+Evident. What
 is known of a candidate, the run of the selection and its record are the compiler's, and live
 here, in the namespace `Evidentc.Realization.Selection`:
 
+* `Selection.Candidate`, a candidate as it is given: its name, its values and the claims at
+  hand for it;
 * `Selection.Facts`, what is known of one candidate: its name, its values, and the verdict of
-  the assurance model on it, with `Selection.Facts.value?` and `Selection.Facts.Meets`;
+  the assurance model on it, with `Selection.Facts.value?` and `Selection.Facts.Meets`.
+  `Candidate.facts p` computes it with `Assurance.check` for the profile `p`;
 * `Selection.Exclusion`, `Selection.Step`, `Selection.Decision` and `Selection.Record`, the
-  result of a selection: the candidates that were considered, each excluded candidate with
-  its reasons, the comparison of the others objective by objective, and the decision.
+  result of a selection: the profile the verdicts were computed under, the candidates that
+  were considered, each excluded candidate with its reasons, the comparison of the others
+  objective by objective, and the decision.
 
-**One path for evidence.** This module reads no claim and no assurance profile, and decides
-nothing about evidence. Whether the evidence at hand meets what is required of a candidate is
-decided by the assurance model (`Evident.Verification.Assurance.check` and its variants), and
-a candidate carries the verdict (`Facts.assurance`, an `Assurance.Verdict`). The selection
-excludes every candidate whose verdict is not `met`, and records the failing requirements
-that the verdict states (`Exclusion.unmetAssurance`). A verdict `unmet` that states no
-failing requirement excludes as well (`assuranceExclusions_eq_nil_iff`): only `met` passes.
-That the verdict a candidate carries is the one the assurance model gave for it is the
-caller's statement; nothing here re-derives it.
+**One path for evidence.** This module interprets no claim and compares no status. Whether
+the evidence at hand meets what is required of a candidate is decided by the assurance model,
+`Evident.Verification.Assurance.check`, and the selection reads its verdict
+(`Facts.assurance`, an `Assurance.Verdict`). It excludes every candidate whose verdict is not
+`met`, and records the failing requirements that the verdict states
+(`Exclusion.unmetAssurance`). A verdict `unmet` that states no failing requirement excludes
+as well (`assuranceExclusions_eq_nil_iff`): only `met` passes.
+
+**Which entry binds the verdict.** `selectWith` takes the assurance profile once, and each
+candidate with its claims. It calls `Assurance.check` on each candidate's own claims for that
+one profile, so every candidate is judged under the same requirements, no verdict is supplied
+by the caller, and the record states the profile (`Record.profile`). `select` takes the
+verdicts as given: there the verdict is the caller's statement, a hand-written `met` passes,
+candidates may have been judged under different profiles, and the record states no profile
+(`profile := none`). `select` is the comparison that `selectWith` runs, and is kept for a
+caller that obtained its verdicts from another check of the assurance model; a selection
+whose record is to say what was required of the evidence uses `selectWith`. An empty profile
+requires nothing, and `selectWith` with it accepts a candidate without any claim: the record
+then states the empty profile. Whether the claims given for a candidate are complete, and
+whether a claim is about that candidate, is not decided here.
 
 The order is fixed:
 
@@ -69,7 +87,16 @@ its direction, so a candidate may list two metrics with one name and opposite di
 
 ## What is proved, and what is not
 
-Proved: the record is the same for every permutation of the candidates (`select_perm`); a
+Proved, for `selectWith`: the record states the profile (`selectWith_profile`); a chosen
+candidate is not ambiguous, meets every hard constraint, and its own claims meet the one
+profile by the verdict of `Assurance.check` (`selectWith_chosen_meets`, from
+`Candidate.meets_of_exclusions_nil`); the same holds for every name of a broken tie
+(`selectWith_tieBroken`); the record is the same for every permutation of the candidates
+(`selectWith_perm`) and for every order of the claims of each candidate
+(`selectWith_claims_perm`, from `Assurance.check_perm`).
+
+Proved, for `select`: the record is the same for every permutation of the candidates
+(`select_perm`); a
 chosen name is the name of a candidate of `cs` without any exclusion (`select_chosen_mem`);
 that candidate is not ambiguous, meets every hard constraint, and its assurance verdict is
 `met` (`select_chosen_meets`); on the first objective, a chosen candidate has a value at
@@ -86,14 +113,45 @@ same for every order of the claims it was computed from (`assuranceExclusions_ch
 
 Not proved here:
 
+* that the names of a broken tie are two or more, and that the candidates they name are equal
+  on every objective. `select_tieBroken` states that the chosen name is the least of the
+  names listed and that each is an admissible candidate, and no more. With no objective, every
+  survivor is tied, and the rule `leastName` then chooses by the name alone (pinned below);
+* that a single survivor has a value for any objective. It is chosen without a comparison
+  (pinned below);
+
 * that the decision is the same for every permutation of a candidate's values. The `#guard`s
   below check some permutations of the examples only;
-* that the verdict a candidate carries was computed from complete evidence, or computed at
-  all. Reading claims, and checking them against an inventory, is the assurance model's;
+* for `select`, that the verdict a candidate carries was computed at all. For `selectWith`,
+  that the claims given are complete: it calls `Assurance.check`, not the check against an
+  inventory, so a candidate from which a refuting claim was left out is not detected;
 * that "not ambiguous" is the absence of a repeated metric as a `Nodup` statement.
   `select_chosen_meets` states `ambiguities c = []`, and no lemma relates it to `Nodup`;
 * that every survivor other than the chosen one is strictly worse in the lexicographic order
   of the objectives consulted. Only the first objective is covered, and without strictness.
+
+## Statements that changed
+
+Relative to the first version of this module, where a candidate carried its claims, the
+requirement carried the profile, and `select` called `Assurance.check` itself:
+
+* `select_chosen_meets` and `meets_of_exclusions_nil`: the third conjunct was
+  `Assurance.check c.claims q.guarantees = .met`, and is `c.assurance = .met`. The earlier
+  statement, with the one profile, is now `selectWith_chosen_meets` and
+  `Candidate.meets_of_exclusions_nil`;
+* `guaranteeExclusions_perm` is removed with step 2 of the earlier `select`. What replaces it
+  is `selectWith_claims_perm`, which is stronger: the whole record, and not only the reasons
+  of one step, is the same for every order of a candidate's claims.
+  `assuranceExclusions_check_perm` is the earlier statement on a verdict of `Assurance.check`;
+* `select_considered`: was the equality `considered = cs.map (·.name)`, and is a permutation,
+  since the record is in the order of the names;
+* `select_excluded`: has the added hypothesis that the names are distinct. When a name is
+  repeated the record lists no exclusion, where it listed them before; the decision is
+  `duplicateNames` in both versions;
+* `select_duplicateNames_iff`: the names are those repeated in the list of names in order,
+  `repeated (sortNames (cs.map (·.name)))`, and were `repeated (cs.map (·.name))`;
+* `select_refused_iff`, `select_chosen_mem` and `select_chosen_best_first` are unchanged in
+  statement.
 
 ## The examples
 
@@ -101,9 +159,9 @@ The examples at the end use three metrics. `maxError` is a proved bound of the e
 accuracy of a candidate as a metric. `divisions` is a static count of division and remainder
 operations in the implementation's text: it is not a measurement of speed, and "fewest
 divisions first" below is not "fastest first". `inputBits`, where more is better, is the
-width of the inputs served. The verdicts of the examples are computed by `Assurance.check`
-from claims and one profile, so each negative control on evidence is an input of the
-assurance model, and the selection sees its verdict only.
+width of the inputs served. The examples go through `selectWith` with one profile,
+`realizesProven`, so each negative control on evidence is shown from the claims to the
+record. The examples of `select` alone are marked as such.
 -/
 
 namespace Evidentc.Realization
@@ -171,10 +229,31 @@ inductive Decision where
   | refused
   deriving DecidableEq, Repr
 
-/-- The record of a selection: the names of every candidate that was considered, each
+/-- A candidate as it is given to `selectWith`: its name, its values and the claims at hand
+for it. The verdict is not a field: `selectWith` computes it. -/
+structure Candidate where
+  name : String
+  /-- The known values, one entry for a metric. -/
+  values : List (Metric × Nat)
+  /-- The claims at hand for this candidate. They are passed to the assurance model, and
+  read nowhere else. -/
+  claims : List Assurance.Claim
+  deriving Repr
+
+/-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
+of `Assurance.check` on its claims for `p`. -/
+def Candidate.facts (p : Assurance.Profile) (c : Candidate) : Facts :=
+  { name := c.name, values := c.values, assurance := Assurance.check c.claims p }
+
+/-- The record of a selection: the profile the verdicts were computed under, when the
+selection computed them, the names of every candidate that was considered, each
 excluded candidate with its reasons, the steps of the comparison of the others in the order
 they were taken, and the decision. Every list is in the order of the names. -/
 structure Record where
+  /-- The assurance profile under which every candidate's verdict was computed, when the
+  selection computed the verdicts (`selectWith`). It is `none` for `select`, which is given
+  the verdicts and does not know what they were computed from. -/
+  profile : Option Assurance.Profile
   considered : List String
   excluded : List (String × List Exclusion)
   comparison : List Step
@@ -183,7 +262,7 @@ structure Record where
 
 end Selection
 
-open Selection (Facts Exclusion Step Decision Record)
+open Selection (Facts Candidate Exclusion Step Decision Record)
 
 /-- The elements that occur twice or more, each once, in the order of their first
 occurrence. -/
@@ -267,17 +346,32 @@ def sortNames (names : List String) : List String :=
 
 /-- The selection on candidates with distinct names, in the order of their names. -/
 def selectSorted (q : Quality.Requirement) (cs : List Facts) : Record where
+  profile := none
   considered := cs.map (·.name)
   excluded := (cs.map fun c => (c.name, exclusions q c)).filter fun e => !e.2.isEmpty
   comparison := (decideSurvivors q.objectives (survivors q cs)).1
   decision := applyTie q.tie (decideSurvivors q.objectives (survivors q cs)).2
 
-/-- The selection. -/
+/-- The selection on verdicts that are given. The verdict of a candidate
+(`Facts.assurance`) is the caller's statement: nothing here says which claims or which
+profile it was computed from, or that it was computed at all, and a hand-written `met` passes
+step 2. The record says so by `profile := none`. The entry that binds the verdicts to claims
+and to one profile is `selectWith`. -/
 def select (q : Quality.Requirement) (cs : List Facts) : Record :=
   if (cs.map (·.name)).Nodup then selectSorted q (sortByName cs)
   else
-    { considered := sortNames (cs.map (·.name)), excluded := [], comparison := [],
+    { profile := none, considered := sortNames (cs.map (·.name)), excluded := [],
+      comparison := [],
       decision := .duplicateNames (repeated (sortNames (cs.map (·.name)))) }
+
+/-- **The selection, with the evidence judged by the assurance model under one profile.** The
+profile `p` is given once, for all candidates. The verdict of each candidate is that of
+`Evident.Verification.Assurance.check` on the candidate's own claims for `p`
+(`Candidate.facts`), and no other verdict enters. The record states the profile. This
+function reads no claim and compares no status: it calls the assurance model and `select`. -/
+def selectWith (p : Assurance.Profile) (q : Quality.Requirement) (cs : List Candidate) :
+    Record :=
+  { select q (cs.map (Candidate.facts p)) with profile := some p }
 
 /-! ## Theorems -/
 
@@ -719,6 +813,87 @@ theorem select_excluded (hn : (cs.map (·.name)).Nodup) {e : String × List Excl
   · rintro ⟨c, hc, rfl, he⟩
     exact ⟨⟨c, hc, rfl⟩, by simpa using he⟩
 
+/-! ### The selection with the evidence judged under one profile -/
+
+variable {p : Assurance.Profile} {ks ks' : List Candidate}
+
+/-- The record states the profile that the verdicts were computed under. -/
+theorem selectWith_profile (p : Assurance.Profile) (q : Quality.Requirement)
+    (ks : List Candidate) : (selectWith p q ks).profile = some p := rfl
+
+/-- `select` states no profile. -/
+theorem select_profile (q : Quality.Requirement) (cs : List Facts) :
+    (select q cs).profile = none := by
+  unfold select
+  split <;> rfl
+
+/-- A candidate without a reason under the profile `p` is not ambiguous, meets every hard
+constraint with a value that is present, and its claims meet `p`, by the verdict of
+`Assurance.check`. -/
+theorem Candidate.meets_of_exclusions_nil {c : Candidate}
+    (h : exclusions q (c.facts p) = []) :
+    ambiguities (c.facts p) = [] ∧ (∀ b ∈ q.hard, (c.facts p).Meets b) ∧
+      Assurance.check c.claims p = .met :=
+  Evidentc.Realization.meets_of_exclusions_nil h
+
+/-- **No fallback.** A name chosen by `selectWith` is the name of a candidate that was given,
+and that candidate has no reason to be excluded under the profile. -/
+theorem selectWith_chosen_mem {n : String} {d : Option Metric}
+    (h : (selectWith p q ks).decision = .chosen n d) :
+    ∃ c ∈ ks, c.name = n ∧ exclusions q (c.facts p) = [] := by
+  have h' : (select q (ks.map (Candidate.facts p))).decision = .chosen n d := h
+  obtain ⟨f, hf, hn, he⟩ := select_chosen_mem h'
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hf
+  exact ⟨c, hc, hn, he⟩
+
+/-- **A chosen candidate is admissible, and its claims meet the one profile.** A candidate
+chosen by `selectWith` is not ambiguous, meets every hard constraint, and its own claims meet
+the profile `p`, the same for every candidate, by the verdict of `Assurance.check`. -/
+theorem selectWith_chosen_meets {n : String} {d : Option Metric}
+    (h : (selectWith p q ks).decision = .chosen n d) :
+    ∃ c ∈ ks, c.name = n ∧ ambiguities (c.facts p) = [] ∧
+      (∀ b ∈ q.hard, (c.facts p).Meets b) ∧ Assurance.check c.claims p = .met := by
+  obtain ⟨c, hc, hn, he⟩ := selectWith_chosen_mem h
+  exact ⟨c, hc, hn, Candidate.meets_of_exclusions_nil he⟩
+
+/-- A name chosen by the tie rule is the name of a candidate whose claims meet the profile,
+as is every tied name. The rule is the requirement's, and the name is the least. -/
+theorem selectWith_tieBroken {n : String} {names : List String}
+    (h : (selectWith p q ks).decision = .tieBroken n names) :
+    q.tie = .leastName ∧ n ∈ names ∧ (∀ n' ∈ names, n ≤ n') ∧
+      ∀ n' ∈ names, ∃ c ∈ ks, c.name = n' ∧ Assurance.check c.claims p = .met := by
+  have h' : (select q (ks.map (Candidate.facts p))).decision = .tieBroken n names := h
+  obtain ⟨ht, hmem, hle, hall⟩ := select_tieBroken h'
+  refine ⟨ht, hmem, hle, fun n' hn' => ?_⟩
+  obtain ⟨f, hf, hfn, he⟩ := hall n' hn'
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hf
+  exact ⟨c, hc, hfn, (Candidate.meets_of_exclusions_nil he).2.2⟩
+
+/-- **The order of the candidates does not matter.** -/
+theorem selectWith_perm (hp : ks.Perm ks') : selectWith p q ks = selectWith p q ks' := by
+  unfold selectWith
+  rw [select_perm (hp.map _)]
+
+/-- What is known of a candidate does not depend on the order of its claims
+(`Assurance.check_perm`). -/
+theorem Candidate.facts_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
+    (hv : c.values = c'.values) (hc : c.claims.Perm c'.claims) : c.facts p = c'.facts p := by
+  unfold Candidate.facts
+  rw [hn, hv, Assurance.check_perm hc p]
+
+/-- **The order of a candidate's claims does not matter.** Reordering the claims of each
+candidate, by any `f` that keeps the name and the values of a candidate and permutes its
+claims, gives the same record. -/
+theorem selectWith_claims_perm (f : Candidate → Candidate)
+    (h : ∀ c ∈ ks, (f c).name = c.name ∧ (f c).values = c.values ∧ (f c).claims.Perm c.claims) :
+    selectWith p q (ks.map f) = selectWith p q ks := by
+  have hmap : (ks.map f).map (Candidate.facts p) = ks.map (Candidate.facts p) := by
+    rw [List.map_map]
+    exact List.map_congr_left fun c hc =>
+      Candidate.facts_claims_perm (h c hc).1 (h c hc).2.1 (h c hc).2.2
+  unfold selectWith
+  rw [hmap]
+
 /-! ## Examples -/
 
 namespace Example
@@ -739,28 +914,24 @@ def proven (id : String) : Assurance.Claim :=
 the selection. -/
 def realizesProven : Assurance.Profile := [{ claim := "realizes", required := .proven }]
 
-/-- The assurance model's verdict on claims, for `realizesProven`. -/
-def judged (claims : List Assurance.Claim) : Assurance.Verdict :=
-  Assurance.check claims realizesProven
-
-def direct : Facts :=
+def direct : Candidate :=
   { name := "direct", values := [(maxError, 0), (divisions, 1), (inputBits, 29)],
-    assurance := judged [proven "realizes"] }
+    claims := [proven "realizes"] }
 
-def split : Facts :=
+def split : Candidate :=
   { name := "split", values := [(maxError, 0), (divisions, 3), (inputBits, 32)],
-    assurance := judged [proven "realizes"] }
+    claims := [proven "realizes"] }
 
-def fixed : Facts :=
+def fixed : Candidate :=
   { name := "fixed", values := [(maxError, 2), (divisions, 0), (inputBits, 16)],
-    assurance := judged [proven "realizes"] }
+    claims := [proven "realizes"] }
 
 /-- `fixed` without its count of divisions. -/
-def fixedUncounted : Facts := { fixed with values := [(maxError, 2), (inputBits, 16)] }
+def fixedUncounted : Candidate := { fixed with values := [(maxError, 2), (inputBits, 16)] }
 
 /-- `split` with evidence from tests only. -/
-def splitTested : Facts :=
-  { split with assurance := judged [{ proven "realizes" with status := .tested }] }
+def splitTested : Candidate :=
+  { split with claims := [{ proven "realizes" with status := .tested }] }
 
 def accuracyFirst : Quality.Requirement :=
   { hard := [], objectives := [maxError, divisions] }
@@ -780,140 +951,177 @@ def atLeast30Bits : Quality.Requirement :=
 
 -- Accuracy first. `fixed` is dropped by the error, and `split` by the divisions. The lists
 -- are in the order of the names.
-#guard select accuracyFirst [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"], excluded := [],
+#guard selectWith realizesProven accuracyFirst [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] },
       { metric := divisions, best := 1, kept := ["direct"] }],
     decision := .chosen "direct" (some divisions) }
 
 -- Fewest divisions first, with an error of at most 2.
-#guard select fewestDivisionsFirst [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"], excluded := [],
+#guard selectWith realizesProven fewestDivisionsFirst [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := divisions, best := 0, kept := ["fixed"] }],
     decision := .chosen "fixed" (some divisions) }
 
 -- The order of the candidates does not decide, and does not change the record
 -- (`select_perm` is the theorem).
-#guard select accuracyFirst [fixed, split, direct] == select accuracyFirst [direct, split, fixed]
-#guard select fewestDivisionsFirst [split, fixed, direct] ==
-  select fewestDivisionsFirst [direct, split, fixed]
+#guard selectWith realizesProven accuracyFirst [fixed, split, direct] ==
+  selectWith realizesProven accuracyFirst [direct, split, fixed]
+#guard selectWith realizesProven fewestDivisionsFirst [split, fixed, direct] ==
+  selectWith realizesProven fewestDivisionsFirst [direct, split, fixed]
 
 -- The error alone does not separate `direct` and `split`. No rule is stated: no candidate.
-#guard select accuracyOnly [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"], excluded := [],
+#guard selectWith realizesProven accuracyOnly [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] }],
     decision := .tie ["direct", "split"] }
-#guard select accuracyOnly [split, fixed, direct] == select accuracyOnly [direct, split, fixed]
+#guard selectWith realizesProven accuracyOnly [split, fixed, direct] ==
+  selectWith realizesProven accuracyOnly [direct, split, fixed]
 
 -- The same tie under a stated rule: the least name, with the names that were tied.
-#guard select { accuracyOnly with tie := .leastName } [split, fixed, direct] ==
-  { considered := ["direct", "fixed", "split"], excluded := [],
+#guard selectWith realizesProven { accuracyOnly with tie := .leastName } [split, fixed, direct] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] }],
     decision := .tieBroken "direct" ["direct", "split"] }
 
 -- A stated rule changes nothing where the objectives separate the candidates.
-#guard select { accuracyFirst with tie := .leastName } [direct, split, fixed] ==
-  select accuracyFirst [direct, split, fixed]
+#guard selectWith realizesProven { accuracyFirst with tie := .leastName } [direct, split, fixed] ==
+  selectWith realizesProven accuracyFirst [direct, split, fixed]
 
 -- An objective that occurs twice separates nothing the second time: still a tie.
-#guard select { accuracyOnly with objectives := [maxError, maxError] } [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"], excluded := [],
+#guard selectWith realizesProven { accuracyOnly with objectives := [maxError, maxError] }
+    [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] },
       { metric := maxError, best := 0, kept := ["direct", "split"] }],
     decision := .tie ["direct", "split"] }
 
 -- A hard constraint that occurs twice excludes as it does once, with a reason for each.
-#guard (select { exactOnly with hard := exactOnly.hard ++ exactOnly.hard }
-    [direct, split, fixed]).decision == (select exactOnly [direct, split, fixed]).decision
+#guard (selectWith realizesProven { exactOnly with hard := exactOnly.hard ++ exactOnly.hard }
+    [direct, split, fixed]).decision ==
+    (selectWith realizesProven exactOnly [direct, split, fixed]).decision
 
 -- A survivor without a value for a consulted objective. The rule for ties does not decide it.
-#guard (select fewestDivisionsFirst [direct, split, fixedUncounted]).decision ==
+#guard (selectWith realizesProven fewestDivisionsFirst [direct, split, fixedUncounted]).decision ==
   .undetermined ["direct", "fixed", "split"] divisions
-#guard (select { fewestDivisionsFirst with tie := .leastName }
+#guard (selectWith realizesProven { fewestDivisionsFirst with tie := .leastName }
     [direct, split, fixedUncounted]).decision ==
   .undetermined ["direct", "fixed", "split"] divisions
 
 -- Where more is better, the largest value is the best, and a bound is a lower bound.
-#guard select widestFirst [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"], excluded := [],
+#guard selectWith realizesProven widestFirst [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := inputBits, best := 32, kept := ["split"] }],
     decision := .chosen "split" (some inputBits) }
-#guard select atLeast30Bits [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"],
+#guard selectWith realizesProven atLeast30Bits [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"],
     excluded := [("direct", [.violates { metric := inputBits, limit := 30 } 29]),
       ("fixed", [.violates { metric := inputBits, limit := 30 } 16])],
     comparison := [], decision := .chosen "split" none }
 
 -- A hard constraint excludes with the actual value, and the others are still compared.
-#guard select exactOnly [direct, split, fixed] ==
-  { considered := ["direct", "fixed", "split"],
+#guard selectWith realizesProven exactOnly [direct, split, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"],
     excluded := [("fixed", [.violates { metric := maxError, limit := 0 } 2])],
     comparison := [{ metric := divisions, best := 1, kept := ["direct"] }],
     decision := .chosen "direct" (some divisions) }
 
 -- A candidate without a value for a bounded metric is excluded, not passed.
-#guard select exactOnly [{ direct with values := [(divisions, 1)] }, split] ==
-  { considered := ["direct", "split"],
+#guard selectWith realizesProven exactOnly [{ direct with values := [(divisions, 1)] }, split] ==
+  { profile := some realizesProven, considered := ["direct", "split"],
     excluded := [("direct", [.missing maxError])],
     comparison := [], decision := .chosen "split" none }
 
 -- Every candidate excluded: refused. `fixed` is excluded at step 1 and `split` at step 2,
 -- by the verdict of the assurance model on a claim that is tested where proven is required.
-#guard select exactOnly [fixed, splitTested] ==
-  { considered := ["fixed", "split"],
+#guard selectWith realizesProven exactOnly [fixed, splitTested] ==
+  { profile := some realizesProven, considered := ["fixed", "split"],
     excluded := [("fixed", [.violates { metric := maxError, limit := 0 } 2]),
       ("split", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
     comparison := [], decision := .refused }
 
 -- No claim at all: the assurance model's verdict is unmet, and the candidate is excluded.
-#guard select accuracyFirst [{ direct with assurance := judged [] }, split] ==
-  { considered := ["direct", "split"],
+#guard selectWith realizesProven accuracyFirst [{ direct with claims := [] }, split] ==
+  { profile := some realizesProven, considered := ["direct", "split"],
     excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
     comparison := [], decision := .chosen "split" none }
 
--- A verdict `unmet` that states no failing requirement excludes as well: only `met` passes.
--- `Assurance.check` never returns it; a caller could write it.
-#guard select accuracyFirst [{ direct with assurance := .unmet [] }, split] ==
-  { considered := ["direct", "split"],
+-- The limit of `select`, stated: a verdict is the caller's word. A hand-written `met` for
+-- a candidate with no claim at all is chosen by `select`, and the record states no profile.
+#guard select accuracyFirst [{ name := "direct", values := direct.values, assurance := .met }] ==
+  { profile := none, considered := ["direct"], excluded := [], comparison := [],
+    decision := .chosen "direct" none }
+
+-- The same candidate through `selectWith`, with no claim and a profile that requires one,
+-- is refused, and the record states the profile.
+#guard selectWith realizesProven accuracyFirst [{ direct with claims := [] }] ==
+  { profile := some realizesProven, considered := ["direct"],
+    excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
+    comparison := [], decision := .refused }
+
+-- An empty profile requires nothing, and the record says that nothing was required.
+#guard selectWith [] accuracyFirst [{ direct with claims := [] }] ==
+  { profile := some [], considered := ["direct"], excluded := [], comparison := [],
+    decision := .chosen "direct" none }
+
+-- For `select`, a verdict `unmet` that states no failing requirement excludes as well: only
+-- `met` passes. `Assurance.check` never returns it; a caller of `select` could write it.
+#guard select accuracyFirst [{ direct.facts realizesProven with assurance := .unmet [] },
+    split.facts realizesProven] ==
+  { profile := none, considered := ["direct", "split"],
     excluded := [("direct", [.unmetAssurance []])],
     comparison := [], decision := .chosen "split" none }
 
+-- Limits of the tie rule, stated. With no objective and the rule `leastName`, the choice is
+-- by the name alone, and the record says that a tie was broken.
+#guard selectWith realizesProven { hard := [], objectives := [], tie := .leastName }
+    [split, fixed, direct] ==
+  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
+    comparison := [], decision := .tieBroken "direct" ["direct", "fixed", "split"] }
+
+-- A single survivor is chosen without any comparison, also when it has no value for an
+-- objective: `fixedUncounted` has no count of divisions.
+#guard selectWith realizesProven fewestDivisionsFirst [fixedUncounted] ==
+  { profile := some realizesProven, considered := ["fixed"], excluded := [], comparison := [],
+    decision := .chosen "fixed" none }
+
 -- Two candidates with one name: nothing is evaluated or compared, whatever their values,
 -- in every order.
-#guard select accuracyFirst [direct, { split with name := "direct" }, fixed] ==
-  { considered := ["direct", "direct", "fixed"], excluded := [],
+#guard selectWith realizesProven accuracyFirst [direct, { split with name := "direct" }, fixed] ==
+  { profile := some realizesProven, considered := ["direct", "direct", "fixed"], excluded := [],
     comparison := [], decision := .duplicateNames ["direct"] }
-#guard select accuracyFirst [fixed, { split with name := "direct" }, direct] ==
-  select accuracyFirst [direct, { split with name := "direct" }, fixed]
+#guard selectWith realizesProven accuracyFirst [fixed, { split with name := "direct" }, direct] ==
+  selectWith realizesProven accuracyFirst [direct, { split with name := "direct" }, fixed]
 
 /-- `direct` with two entries for the error, in the order given. -/
-def twoErrors (first second : Nat) : Facts :=
+def twoErrors (first second : Nat) : Candidate :=
   { direct with values := [(maxError, first), (maxError, second), (divisions, 1)] }
 
 -- A metric listed twice excludes the candidate, in either order of its entries: the first
 -- entry would pass the bound in one order and violate it in the other.
-#guard select exactOnly [twoErrors 0 9, split] ==
-  { considered := ["direct", "split"],
+#guard selectWith realizesProven exactOnly [twoErrors 0 9, split] ==
+  { profile := some realizesProven, considered := ["direct", "split"],
     excluded := [("direct", [.ambiguousValue maxError])],
     comparison := [], decision := .chosen "split" none }
-#guard select exactOnly [twoErrors 9 0, split] == select exactOnly [twoErrors 0 9, split]
+#guard selectWith realizesProven exactOnly [twoErrors 9 0, split] ==
+  selectWith realizesProven exactOnly [twoErrors 0 9, split]
 
-/-- `direct` with the verdict on two claims of one id, in the order given. -/
-def twoClaims (first second : Assurance.Status) : Facts :=
-  { direct with assurance := judged [{ proven "realizes" with status := first },
+/-- `direct` with two claims of one id, in the order given. -/
+def twoClaims (first second : Assurance.Status) : Candidate :=
+  { direct with claims := [{ proven "realizes" with status := first },
       { proven "realizes" with status := second }] }
 
 -- Two claims with one id: the assurance model reads both and the weaker decides, in either
--- order. The selection sees the verdict only.
-#guard select accuracyFirst [twoClaims .proven .tested, split] ==
-  { considered := ["direct", "split"],
+-- order (`selectWith_claims_perm` is the theorem).
+#guard selectWith realizesProven accuracyFirst [twoClaims .proven .tested, split] ==
+  { profile := some realizesProven, considered := ["direct", "split"],
     excluded := [("direct", [.unmetAssurance [{ claim := "realizes", required := .proven }]])],
     comparison := [], decision := .chosen "split" none }
-#guard select accuracyFirst [twoClaims .tested .proven, split] ==
-  select accuracyFirst [twoClaims .proven .tested, split]
+#guard selectWith realizesProven accuracyFirst [twoClaims .tested .proven, split] ==
+  selectWith realizesProven accuracyFirst [twoClaims .proven .tested, split]
 
 -- Two claims with one id that both meet the requirement do not exclude the candidate.
-#guard (select accuracyFirst [twoClaims .proven .proven, split]).decision ==
+#guard (selectWith realizesProven accuracyFirst [twoClaims .proven .proven, split]).decision ==
   .chosen "direct" (some divisions)
 
 end Example
