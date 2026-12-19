@@ -15,6 +15,13 @@
 'Evident.Verification.Assurance.Claim.support_status_le' depends on axioms: [propext]
 'Evident.Verification.Assurance.Claim.support_status_le_unknown' depends on axioms: [propext]
 'Evident.Verification.Assurance.Claim.support_status_le_unknown_of_domain' depends on axioms: [propext]
+'Evident.Verification.Assurance.Conclusion.deriveFrom_eq_first' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.Conclusion.deriveFrom_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.Conclusion.deriveFrom_refuted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Conclusion.ofClaim_of_no_subject' depends on axioms: [propext]
 'Evident.Verification.Assurance.Conclusion.ofClaim_status_le_unknown' depends on axioms: [propext]
 'Evident.Verification.Assurance.Domain.disjoint_of_sub' depends on axioms: [propext, Quot.sound]
@@ -31,6 +38,7 @@
 'Evident.Verification.Assurance.Domain.sub_sound' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.Domain.sub_trans' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.Extended.addSupports' depends on axioms: [propext]
+'Evident.Verification.Assurance.Extended.exists_id_of_mem_right' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.length_eq' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.refl' does not depend on any axioms
 'Evident.Verification.Assurance.Interval.disjoint_of_sub' depends on axioms: [propext, Quot.sound]
@@ -256,7 +264,8 @@
 'Evident.Verification.Assurance.StrengthenedPlain.not_of_satisfied_imp_of_subject_ne' depends on axioms: [propext]
 'Evident.Verification.Assurance.StrengthenedPlain.of_satisfied_imp' depends on axioms: [propext]
 'Evident.Verification.Assurance.SupportRequirement.Meets.mono' depends on axioms: [propext]
-'Evident.Verification.Assurance.SupportRequirement.Satisfied.mono' depends on axioms: [propext,
+'Evident.Verification.Assurance.SupportRequirement.Satisfied.mono' depends on axioms: [propext]
+'Evident.Verification.Assurance.SupportRequirement.Satisfied.satisfiedFirst' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evident.Verification.Assurance.SupportRequirement.SatisfiedComplete.of_sublist' depends on axioms: [propext,
@@ -267,6 +276,25 @@
  Quot.sound]
 'Evident.Verification.Assurance.SupportRequirement.holds_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.SupportRequirement.meets_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfiedComplete_iff_first' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfiedComplete_of_empty_deleted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfiedComplete_perm' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfiedFirst_not_satisfied' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfied_filter' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfied_iff_satisfiedFirst' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.SupportRequirement.satisfied_perm' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.checkAllowingComplete_eq_nil_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -286,11 +314,13 @@
 'Evident.Verification.Assurance.checkSupportsComplete_eq_nil_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evident.Verification.Assurance.checkSupportsComplete_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.checkSupports_addSupports_refuted' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evident.Verification.Assurance.checkSupports_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.checkSupports_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.checkSupports_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.check_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.check_met_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.check_met_iff_checkAllowing_nil' depends on axioms: [propext,
@@ -303,7 +333,9 @@
 'Evident.Verification.Assurance.check_unmet_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.check_unmet_mem' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.check_unmet_of_not_satisfied' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.choices_eq_nil_of_nil_mem' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.choices_mono' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Assurance.choices_perm' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.choices_singletons' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.combineAssumptions_assumed' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.combineAssumptions_mono' depends on axioms: [propext, Quot.sound]
@@ -325,6 +357,7 @@
 'Evident.Verification.Assurance.combine_le' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.combine_mem_deriveSupports' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.combine_status_le' depends on axioms: [propext]
+'Evident.Verification.Assurance.combine_status_perm' depends on axioms: [propext]
 'Evident.Verification.Assurance.deriveAbout_assumptions' depends on axioms: [propext]
 'Evident.Verification.Assurance.deriveAbout_status_le' depends on axioms: [propext]
 'Evident.Verification.Assurance.deriveAbout_status_le_unknown' depends on axioms: [propext, Quot.sound]
@@ -374,6 +407,7 @@
 'Evident.Verification.Assurance.deriveSupports_mono' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.deriveSupports_no_silent_weakening' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.deriveSupports_ofClaim' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Assurance.deriveSupports_perm' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.deriveSupports_refuted' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.deriveUnder_carried' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.deriveUnder_domain' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -409,8 +443,10 @@
 'Evident.Verification.Assurance.domainWithin_perm' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.domainWithin_sound' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.domainWithin_wellFormed' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Assurance.exists_mem_choices' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.flatStatus_deriveUnder' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.flatStatus_deriveUnder_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.holds_derive_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.le_combineStatus' depends on axioms: [propext]
 'Evident.Verification.Assurance.le_combineStatusUnder' depends on axioms: [propext]
 'Evident.Verification.Assurance.le_combineStatusUnder_iff' depends on axioms: [propext]
@@ -433,7 +469,7 @@
 'Evident.Verification.Assurance.not_exists_flat_of_deriveUnder' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'Evident.Verification.Assurance.not_satisfied_of_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.not_satisfied_of_refuted' depends on axioms: [propext]
 'Evident.Verification.Assurance.recordsWith_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.Domain.any_of_mem' does not depend on any axioms
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.Domain.eq_of_distinctVariables' depends on axioms: [propext,
@@ -461,6 +497,9 @@
  Quot.sound]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.eq_of_nodup_map' depends on axioms: [propext,
  Quot.sound]
+'_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.filter_eq_find?_toList' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.flatMap_congr_mem' depends on axioms: [propext]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.ifNeg' depends on axioms: [propext]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.ifPos' depends on axioms: [propext]
@@ -469,5 +508,11 @@
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.recordsWith_none_eq_find' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.zip_sublist_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.zip_sublist_length_le' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
