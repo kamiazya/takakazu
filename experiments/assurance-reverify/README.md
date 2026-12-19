@@ -13,9 +13,9 @@ connected, through a research adapter only, to the assurance model as it is on `
 the model?
 
 Result: **supported**. Of 34 scenarios, 1 changes its outcome (F), as predicted, by the
-same-range reading that #799 merged. Of the 159 theorems of the path, all but one are proved
-again with the same name and text; the one that is not (`run_supporting`) is shown false on
-`main` by a kernel-checked counterexample and replaced. No unexpected regression was observed on
+same-range reading that #799 merged. Of the 159 theorems of the path, all but two are proved
+again with the same name and text; the two that are not (`Satisfied.supporting` and
+`run_supporting`) are shown false on `main` by a kernel-checked counterexample and replaced. No unexpected regression was observed on
 the inputs evaluated.
 
 ## What is here
@@ -81,7 +81,7 @@ Recorded run: Lean 4.36.0, rustc 1.97.0 (2d8144b78 2026-07-07), Python 3, Linux 
 | L3a / L3b | refusal / `direct` | same | unchanged |
 | E1, H2, L4, C4c6, C4c7 | refusal | same | unchanged |
 | H1, L1, L2, L4 (refuted asked) | type errors | same errors | unchanged |
-| path of `7de6e60` (scenarios A to E, the negative pins) | as pinned | same | unchanged |
+| path of `7de6e60` as carried into `d2e097d` (scenarios A to E, the negative pins; three pins of `7de6e60` itself print `subject := none, domain := none` differently) | as pinned in `d2e097d` | same | unchanged |
 
 The new record of F lists both claims of `direct` on its evidence line ("proven over x in
 [0, 65535], tested over x in [0, 613566756]"); the record does not say which of them decided (see
@@ -214,8 +214,13 @@ need the same re-verification. The assurance verdicts above do not go through th
 - Outcomes of scenarios and cases are evaluated on the listed inputs, not checked by the kernel
   (`run` sorts with `List.mergeSort`). The statements for every request are the theorems.
 - The old column of the added cases comes from the reference copy `formA`, not from a build of
-  the snapshot; NC3 ties it to the old pins on the 34 scenarios only.
+  the snapshot; NC3 ties it to the old pins on the 34 scenarios only. NC3 is a weak control: it rebuilds the
+  requirement by hand (variable `x`, `bounds.headD`, the three candidates' code) instead of
+  calling `Candidate.requirement`, and on most scenarios form A and `main` agree trivially, so
+  it discriminates mainly on F.
 - The runs against the oracle are finite: they test the printed code on the inputs run.
+- The pins carried from `d2e097d` name rustc 1.97.1; this run used rustc 1.97.0
+  (`out/rustc-version.txt`).
 - The trust list of `d2e097d` (what a claim says, the claim id, the printer, the inventory, the
   issuer's reading of a range, the target assumptions, the measurement records) is unchanged.
 - No unit is added under `governance/units/`: where this result goes is the maintainer's
