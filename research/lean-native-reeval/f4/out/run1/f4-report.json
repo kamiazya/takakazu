@@ -1,0 +1,921 @@
+{
+ "checks": [
+  {
+   "detail": "pre-selection closure \u2229 registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: [] of 6",
+   "kind": "check",
+   "name": "H4.1 cpu-only",
+   "ok": true
+  },
+  {
+   "detail": "pre-selection closure \u2229 registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: [] of 7",
+   "kind": "check",
+   "name": "H4.1 gpu",
+   "ok": true
+  },
+  {
+   "detail": "pre-selection closure \u2229 registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: [] of 7",
+   "kind": "check",
+   "name": "H4.1 ctl-gpu-leak",
+   "ok": true
+  },
+  {
+   "detail": "pre-selection closure \u2229 registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: ['F4.Model.bound'] of 7",
+   "kind": "check",
+   "name": "H4.1 ctl-proof-leak",
+   "ok": true
+  },
+  {
+   "detail": "pre-selection closure \u2229 registered realizations and their runtime roots = ['F4.Cpu.cpu', 'F4.Cpu.cpuScaleFn']; selected realization's Lean closure visible before selection: ['F4.Cpu.cpuScaleFn', 'F4.Shared.Px', 'F4.Shared.Px.mk', 'F4.Shared.Px.v', 'F4.Shared.mulDiv', 'F4.Shared.word'] of 6",
+   "kind": "control",
+   "name": "H4.1 ctl-export-leak",
+   "ok": true
+  },
+  {
+   "detail": "pre-selection closure \u2229 registered realizations and their runtime roots = []; selected realization's Lean closure visible before selection: ['F4.Controls.slack', 'F4.Controls.slack.match_1'] of 8",
+   "kind": "check",
+   "name": "H4.1 ctl-proof-leak-ir",
+   "ok": true
+  },
+  {
+   "detail": "exclusive deps of unselected ['F4.Gpu.gpuK', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi']; violations []",
+   "kind": "check",
+   "name": "T1 cpu-only",
+   "ok": true
+  },
+  {
+   "detail": "exclusive deps of unselected ['F4.Cpu.cpuScaleFn', 'F4.Shared.mulDiv']; violations []",
+   "kind": "check",
+   "name": "T1 gpu",
+   "ok": true
+  },
+  {
+   "detail": "violations ['F4.Gpu.gpuK', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi']",
+   "kind": "control",
+   "name": "T1-control union-of-candidates for cpu-only",
+   "ok": true
+  },
+  {
+   "detail": "violations ['F4.Cpu.cpuScaleFn', 'F4.Shared.mulDiv', 'F4.Cpu.cpuScaleFn']",
+   "kind": "control",
+   "name": "T1-control union-of-candidates for gpu",
+   "ok": true
+  },
+  {
+   "detail": "GPU-only keys ['F4.Gpu.gpuK', 'F4.Gpu.gpuScaleFn', 'F4.Gpu.mulHi', 'wgsl:entry']; violations []",
+   "kind": "check",
+   "name": "T2 cpu-only",
+   "ok": true
+  },
+  {
+   "detail": "GPU deps ['F4.Gpu.mulHi']; generator refusals ['F4.Controls.gpuLeakFn: no rust entry', 'F4.Gpu.mulHi: no rust entry']",
+   "kind": "control",
+   "name": "T2-control ctl-gpu-leak",
+   "ok": true
+  },
+  {
+   "detail": "proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set []; in Lean IR runtime set []; theorems in runtime sets []",
+   "kind": "check",
+   "name": "T3 cpu-only",
+   "ok": true
+  },
+  {
+   "detail": "proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set []; in Lean IR runtime set []; theorems in runtime sets []",
+   "kind": "check",
+   "name": "T3 gpu",
+   "ok": true
+  },
+  {
+   "detail": "proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Model.bound']; in Lean IR runtime set []; theorems in runtime sets []",
+   "kind": "control",
+   "name": "T3-control ctl-proof-leak (target view)",
+   "ok": true
+  },
+  {
+   "detail": "proof-only before selection ['F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Model.bound']; in Lean IR runtime set []; theorems in runtime sets []",
+   "kind": "control",
+   "name": "T3-control ctl-proof-leak (Lean IR view)",
+   "ok": false
+  },
+  {
+   "detail": "proof-only before selection ['F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Controls.slack', 'F4.Controls.slack.match_1']; in Lean IR runtime set ['F4.Controls.slack']; theorems in runtime sets []",
+   "kind": "control",
+   "name": "T3-control ctl-proof-leak-ir (target view)",
+   "ok": true
+  },
+  {
+   "detail": "proof-only before selection ['F4.Controls.slack', 'F4.Controls.slack._f', 'F4.Controls.slack.match_1', 'F4.Model.bound', 'F4.Shared.within']; in target-view runtime set ['F4.Controls.slack', 'F4.Controls.slack.match_1']; in Lean IR runtime set ['F4.Controls.slack']; theorems in runtime sets []",
+   "kind": "control",
+   "name": "T3-control ctl-proof-leak-ir (Lean IR view)",
+   "ok": true
+  },
+  {
+   "detail": "units { f4_shared: ['F4.Shared.Px'], f4_cpu_only: ['F4.Cpu.cpuScaleFn', 'F4.Shared.mulDiv', 'F4.Shared.word'], f4_gpu: ['rust:host_pack'] }; emitted more than once []",
+   "kind": "check",
+   "name": "T4 shared layout",
+   "ok": true
+  },
+  {
+   "detail": "emitted more than once ['F4.Shared.Px']",
+   "kind": "control",
+   "name": "T4-control per-Export copies",
+   "ok": true
+  },
+  {
+   "detail": "[]",
+   "kind": "check",
+   "name": "T5 baseline: manifest complete",
+   "ok": true
+  },
+  {
+   "detail": "cargo rc 0, naga rc 0",
+   "kind": "check",
+   "name": "T5 baseline: target compilers accept",
+   "ok": true
+  },
+  {
+   "detail": "['rust f4_cpu_only: F4.Cpu.cpuScaleFn requires F4.Shared.Px', 'rust f4_gpu: rust:host_pack requires F4.Shared.Px', 'export cpu-only: rust key F4.Shared.Px not emitted']",
+   "kind": "control",
+   "name": "T5-control drop-rust-F4.Shared.Px (shared type): manifest",
+   "ok": true
+  },
+  {
+   "detail": "cargo rc 101 naga rc 0",
+   "kind": "control",
+   "name": "T5-control drop-rust-F4.Shared.Px (shared type): target compiler",
+   "ok": true
+  },
+  {
+   "detail": "['rust f4_cpu_only: F4.Cpu.cpuScaleFn requires F4.Shared.word', 'export cpu-only: rust key F4.Shared.word not emitted']",
+   "kind": "control",
+   "name": "T5-control drop-rust-F4.Shared.word (shared math def): manifest",
+   "ok": true
+  },
+  {
+   "detail": "cargo rc 101 naga rc 0",
+   "kind": "control",
+   "name": "T5-control drop-rust-F4.Shared.word (shared math def): target compiler",
+   "ok": true
+  },
+  {
+   "detail": "['rust f4_cpu_only: F4.Cpu.cpuScaleFn requires F4.Shared.mulDiv', 'export cpu-only: rust key F4.Shared.mulDiv not emitted']",
+   "kind": "control",
+   "name": "T5-control drop-rust-F4.Shared.mulDiv (shared helper (csimp source)): manifest",
+   "ok": true
+  },
+  {
+   "detail": "cargo rc 101 naga rc 0",
+   "kind": "control",
+   "name": "T5-control drop-rust-F4.Shared.mulDiv (shared helper (csimp source)): target compiler",
+   "ok": true
+  },
+  {
+   "detail": "['wgsl: F4.Gpu.gpuScaleFn requires F4.Gpu.mulHi', 'export gpu: wgsl key F4.Gpu.mulHi not emitted']",
+   "kind": "control",
+   "name": "T5-control drop-wgsl-F4.Gpu.mulHi (WGSL-only helper): manifest",
+   "ok": true
+  },
+  {
+   "detail": "cargo rc 0 naga rc 1",
+   "kind": "control",
+   "name": "T5-control drop-wgsl-F4.Gpu.mulHi (WGSL-only helper): target compiler",
+   "ok": true
+  },
+  {
+   "detail": "['export gpu: wgsl key wgsl:entry not emitted']",
+   "kind": "control",
+   "name": "T5-control drop-wgsl-wgsl_entry (target-only item): manifest",
+   "ok": true
+  },
+  {
+   "detail": "[]",
+   "kind": "check",
+   "name": "T5 baseline Lean runtime set closed (IR)",
+   "ok": true
+  },
+  {
+   "detail": "[('F4.Cpu.cpuScaleFn', 'F4.Shared.mulDivImpl')]",
+   "kind": "control",
+   "name": "T5-control drop csimp target F4.Shared.mulDivImpl: IR check",
+   "ok": true
+  },
+  {
+   "detail": "[('F4.Cpu.cpuScaleFn', 'Nat.mod')]",
+   "kind": "control",
+   "name": "T5-control drop extern Nat.mod (Lean primitive): IR check",
+   "ok": true
+  },
+  {
+   "detail": "word not an IR dependency",
+   "kind": "check",
+   "name": "T5 no false alarm: Lean runtime set without F4.Shared.word (inlined)",
+   "ok": true
+  }
+ ],
+ "compile": [
+  {
+   "cargo_first_error": "",
+   "cargo_rc": 0,
+   "cargo_warnings": 0,
+   "naga_first_error": "",
+   "naga_rc": 0,
+   "variant": "shared-layout"
+  },
+  {
+   "cargo_first_error": "",
+   "cargo_rc": 0,
+   "cargo_warnings": 0,
+   "naga_first_error": "",
+   "naga_rc": 0,
+   "variant": "copy-layout (T4 control)"
+  },
+  {
+   "cargo_first_error": "error[E0425]: cannot find type `Px` in this scope",
+   "cargo_rc": 101,
+   "cargo_warnings": 0,
+   "naga_first_error": "",
+   "naga_rc": 0,
+   "variant": "drop-rust-F4.Shared.Px"
+  },
+  {
+   "cargo_first_error": "error[E0425]: cannot find value `WORD` in this scope",
+   "cargo_rc": 101,
+   "cargo_warnings": 0,
+   "naga_first_error": "",
+   "naga_rc": 0,
+   "variant": "drop-rust-F4.Shared.word"
+  },
+  {
+   "cargo_first_error": "error[E0425]: cannot find function `mul_div` in this scope",
+   "cargo_rc": 101,
+   "cargo_warnings": 0,
+   "naga_first_error": "",
+   "naga_rc": 0,
+   "variant": "drop-rust-F4.Shared.mulDiv"
+  },
+  {
+   "cargo_first_error": "",
+   "cargo_rc": 0,
+   "cargo_warnings": 0,
+   "naga_first_error": "error: no definition in scope for identifier: `mul_hi`",
+   "naga_rc": 1,
+   "variant": "drop-wgsl-F4.Gpu.mulHi"
+  },
+  {
+   "cargo_first_error": "",
+   "cargo_rc": 0,
+   "cargo_warnings": 0,
+   "naga_first_error": "",
+   "naga_rc": 0,
+   "variant": "drop-wgsl-wgsl_entry"
+  }
+ ],
+ "exports": {
+  "cpu-only": {
+   "after_selection": {
+    "generator_refusals": [],
+    "kernel_closure_not_in_lean_runtime": [
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "lean_runtime_externs": [
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul"
+    ],
+    "lean_runtime_fixture": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.mulDivImpl"
+    ],
+    "lean_runtime_ir_closure": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.mulDivImpl",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul"
+    ],
+    "lean_runtime_not_in_kernel_closure": [
+     "F4.Shared.mulDivImpl"
+    ],
+    "realization_lean_closure_G_ur_rtty": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "realization_runtime_roots": [
+     "F4.Cpu.cpuScaleFn"
+    ],
+    "target": {
+     "rust": [
+      "F4.Cpu.cpuScaleFn",
+      "F4.Shared.Px",
+      "F4.Shared.mulDiv",
+      "F4.Shared.word"
+     ]
+    },
+    "target_only_items": []
+   },
+   "before_selection": {
+    "classes": {
+     "math": 3,
+     "proof": 6
+    },
+    "closure": [
+     "F4.Model.bound",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale",
+     "F4.Model.scale_mono",
+     "F4.Model.scale_mono._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2",
+     "F4.Shared.within"
+    ],
+    "math": [
+     "F4.Model.scale"
+    ],
+    "proof_only_defs": [
+     "F4.Model.bound",
+     "F4.Shared.within"
+    ],
+    "proofs": [
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale_mono",
+     "F4.Model.scale_mono._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2"
+    ],
+    "roots": [
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Model.scale_mono"
+    ],
+    "types_instances": []
+   },
+   "control": false,
+   "plan": "F4.Reg.planCpu",
+   "selected": "F4.Cpu.cpu"
+  },
+  "ctl-export-leak": {
+   "after_selection": {
+    "generator_refusals": [],
+    "kernel_closure_not_in_lean_runtime": [
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "lean_runtime_externs": [
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul"
+    ],
+    "lean_runtime_fixture": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.mulDivImpl"
+    ],
+    "lean_runtime_ir_closure": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.mulDivImpl",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul"
+    ],
+    "lean_runtime_not_in_kernel_closure": [
+     "F4.Shared.mulDivImpl"
+    ],
+    "realization_lean_closure_G_ur_rtty": [
+     "F4.Cpu.cpuScaleFn",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "realization_runtime_roots": [
+     "F4.Cpu.cpuScaleFn"
+    ],
+    "target": {
+     "rust": [
+      "F4.Cpu.cpuScaleFn",
+      "F4.Shared.Px",
+      "F4.Shared.mulDiv",
+      "F4.Shared.word"
+     ]
+    },
+    "target_only_items": []
+   },
+   "before_selection": {
+    "classes": {
+     "math": 7,
+     "proof": 8,
+     "type/instance": 3
+    },
+    "closure": [
+     "F4.Cpu.cpu",
+     "F4.Cpu.cpuScaleFn",
+     "F4.Cpu.cpuScaleFn_eq",
+     "F4.Cpu.cpuScaleFn_eq._proof_1_2",
+     "F4.Cpu.cpu_rel",
+     "F4.Cpu.cpu_rel._proof_1_2",
+     "F4.Model.bound",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.within",
+     "F4.Shared.word"
+    ],
+    "math": [
+     "F4.Model.scale"
+    ],
+    "proof_only_defs": [
+     "F4.Cpu.cpu",
+     "F4.Cpu.cpuScaleFn",
+     "F4.Model.bound",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.within",
+     "F4.Shared.word"
+    ],
+    "proofs": [
+     "F4.Cpu.cpuScaleFn_eq",
+     "F4.Cpu.cpuScaleFn_eq._proof_1_2",
+     "F4.Cpu.cpu_rel",
+     "F4.Cpu.cpu_rel._proof_1_2",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2"
+    ],
+    "roots": [
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Cpu.cpu_rel"
+    ],
+    "types_instances": [
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v"
+    ]
+   },
+   "control": true,
+   "plan": "F4.Reg.planCpu",
+   "selected": "F4.Cpu.cpu"
+  },
+  "ctl-gpu-leak": {
+   "after_selection": {
+    "generator_refusals": [
+     "F4.Controls.gpuLeakFn: no rust entry",
+     "F4.Gpu.mulHi: no rust entry"
+    ],
+    "kernel_closure_not_in_lean_runtime": [
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "lean_runtime_externs": [
+     "Nat.add",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul",
+     "Nat.shiftRight"
+    ],
+    "lean_runtime_fixture": [
+     "F4.Controls.gpuLeakFn",
+     "F4.Gpu.mulHi",
+     "F4.Shared.mulDivImpl"
+    ],
+    "lean_runtime_ir_closure": [
+     "F4.Controls.gpuLeakFn",
+     "F4.Gpu.mulHi",
+     "F4.Shared.mulDivImpl",
+     "Nat.add",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul",
+     "Nat.shiftRight"
+    ],
+    "lean_runtime_not_in_kernel_closure": [
+     "F4.Shared.mulDivImpl"
+    ],
+    "realization_lean_closure_G_ur_rtty": [
+     "F4.Controls.gpuLeakFn",
+     "F4.Gpu.mulHi",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "realization_runtime_roots": [
+     "F4.Controls.gpuLeakFn"
+    ],
+    "target": {
+     "rust": [
+      "F4.Shared.Px",
+      "F4.Shared.mulDiv",
+      "F4.Shared.word"
+     ]
+    },
+    "target_only_items": []
+   },
+   "before_selection": {
+    "classes": {
+     "math": 3,
+     "proof": 4
+    },
+    "closure": [
+     "F4.Model.bound",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2",
+     "F4.Shared.within"
+    ],
+    "math": [
+     "F4.Model.scale"
+    ],
+    "proof_only_defs": [
+     "F4.Model.bound",
+     "F4.Shared.within"
+    ],
+    "proofs": [
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2"
+    ],
+    "roots": [
+     "F4.Model.scale",
+     "F4.Model.scale_within"
+    ],
+    "types_instances": []
+   },
+   "control": true,
+   "plan": "F4.Reg.planGpuLeak",
+   "selected": "F4.Controls.cpuGpuLeak"
+  },
+  "ctl-proof-leak": {
+   "after_selection": {
+    "generator_refusals": [
+     "F4.Controls.proofLeakFn: no rust entry",
+     "F4.Model.bound: no rust entry"
+    ],
+    "kernel_closure_not_in_lean_runtime": [
+     "F4.Model.bound",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "lean_runtime_externs": [
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul"
+    ],
+    "lean_runtime_fixture": [
+     "F4.Controls.proofLeakFn",
+     "F4.Shared.mulDivImpl"
+    ],
+    "lean_runtime_ir_closure": [
+     "F4.Controls.proofLeakFn",
+     "F4.Shared.mulDivImpl",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul"
+    ],
+    "lean_runtime_not_in_kernel_closure": [
+     "F4.Shared.mulDivImpl"
+    ],
+    "realization_lean_closure_G_ur_rtty": [
+     "F4.Controls.proofLeakFn",
+     "F4.Model.bound",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "realization_runtime_roots": [
+     "F4.Controls.proofLeakFn"
+    ],
+    "target": {
+     "rust": [
+      "F4.Shared.Px",
+      "F4.Shared.mulDiv",
+      "F4.Shared.word"
+     ]
+    },
+    "target_only_items": []
+   },
+   "before_selection": {
+    "classes": {
+     "math": 3,
+     "proof": 4
+    },
+    "closure": [
+     "F4.Model.bound",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2",
+     "F4.Shared.within"
+    ],
+    "math": [
+     "F4.Model.scale"
+    ],
+    "proof_only_defs": [
+     "F4.Model.bound",
+     "F4.Shared.within"
+    ],
+    "proofs": [
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2"
+    ],
+    "roots": [
+     "F4.Model.scale",
+     "F4.Model.scale_within"
+    ],
+    "types_instances": []
+   },
+   "control": true,
+   "plan": "F4.Reg.planProofLeak",
+   "selected": "F4.Controls.cpuProofLeak"
+  },
+  "ctl-proof-leak-ir": {
+   "after_selection": {
+    "generator_refusals": [
+     "F4.Controls.proofLeakIrFn: no rust entry",
+     "F4.Controls.slack: no rust entry",
+     "F4.Controls.slack.match_1: no rust entry"
+    ],
+    "kernel_closure_not_in_lean_runtime": [
+     "F4.Controls.slack.match_1",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "lean_runtime_externs": [
+     "Nat.add",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul",
+     "Nat.sub"
+    ],
+    "lean_runtime_fixture": [
+     "F4.Controls.proofLeakIrFn",
+     "F4.Controls.slack",
+     "F4.Shared.mulDivImpl"
+    ],
+    "lean_runtime_ir_closure": [
+     "F4.Controls.proofLeakIrFn",
+     "F4.Controls.slack",
+     "F4.Shared.mulDivImpl",
+     "Nat.add",
+     "Nat.decEq",
+     "Nat.div",
+     "Nat.mod",
+     "Nat.mul",
+     "Nat.sub"
+    ],
+    "lean_runtime_not_in_kernel_closure": [
+     "F4.Shared.mulDivImpl"
+    ],
+    "realization_lean_closure_G_ur_rtty": [
+     "F4.Controls.proofLeakIrFn",
+     "F4.Controls.slack",
+     "F4.Controls.slack.match_1",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.mulDiv",
+     "F4.Shared.word"
+    ],
+    "realization_runtime_roots": [
+     "F4.Controls.proofLeakIrFn"
+    ],
+    "target": {
+     "rust": [
+      "F4.Shared.Px",
+      "F4.Shared.mulDiv",
+      "F4.Shared.word"
+     ]
+    },
+    "target_only_items": []
+   },
+   "before_selection": {
+    "classes": {
+     "math": 5,
+     "proof": 5,
+     "type/instance": 1
+    },
+    "closure": [
+     "F4.Controls.slack",
+     "F4.Controls.slack._f",
+     "F4.Controls.slack.match_1",
+     "F4.Controls.slack_eq_zero",
+     "F4.Model.bound",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2",
+     "F4.Shared.within"
+    ],
+    "math": [
+     "F4.Model.scale"
+    ],
+    "proof_only_defs": [
+     "F4.Controls.slack",
+     "F4.Controls.slack._f",
+     "F4.Controls.slack.match_1",
+     "F4.Model.bound",
+     "F4.Shared.within"
+    ],
+    "proofs": [
+     "F4.Controls.slack_eq_zero",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2"
+    ],
+    "roots": [
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Controls.slack_eq_zero"
+    ],
+    "types_instances": [
+     "F4.Controls.slack.match_1"
+    ]
+   },
+   "control": true,
+   "plan": "F4.Reg.planProofLeakIr",
+   "selected": "F4.Controls.cpuProofLeakIr"
+  },
+  "gpu": {
+   "after_selection": {
+    "generator_refusals": [],
+    "kernel_closure_not_in_lean_runtime": [
+     "F4.Gpu.gpuK",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.word"
+    ],
+    "lean_runtime_externs": [
+     "Nat.mod",
+     "Nat.mul",
+     "Nat.shiftRight"
+    ],
+    "lean_runtime_fixture": [
+     "F4.Gpu.gpuScaleFn",
+     "F4.Gpu.mulHi"
+    ],
+    "lean_runtime_ir_closure": [
+     "F4.Gpu.gpuScaleFn",
+     "F4.Gpu.mulHi",
+     "Nat.mod",
+     "Nat.mul",
+     "Nat.shiftRight"
+    ],
+    "lean_runtime_not_in_kernel_closure": [],
+    "realization_lean_closure_G_ur_rtty": [
+     "F4.Gpu.gpuK",
+     "F4.Gpu.gpuScaleFn",
+     "F4.Gpu.mulHi",
+     "F4.Shared.Px",
+     "F4.Shared.Px.mk",
+     "F4.Shared.Px.v",
+     "F4.Shared.word"
+    ],
+    "realization_runtime_roots": [
+     "F4.Gpu.gpuScaleFn"
+    ],
+    "target": {
+     "rust": [
+      "F4.Shared.Px",
+      "rust:host_pack"
+     ],
+     "wgsl": [
+      "F4.Gpu.gpuK",
+      "F4.Gpu.gpuScaleFn",
+      "F4.Gpu.mulHi",
+      "F4.Shared.Px",
+      "F4.Shared.word",
+      "wgsl:entry"
+     ]
+    },
+    "target_only_items": [
+     "rust:host_pack",
+     "wgsl:entry"
+    ]
+   },
+   "before_selection": {
+    "classes": {
+     "math": 3,
+     "proof": 4
+    },
+    "closure": [
+     "F4.Model.bound",
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2",
+     "F4.Shared.within"
+    ],
+    "math": [
+     "F4.Model.scale"
+    ],
+    "proof_only_defs": [
+     "F4.Model.bound",
+     "F4.Shared.within"
+    ],
+    "proofs": [
+     "F4.Model.le_scale_bound",
+     "F4.Model.le_scale_bound._proof_1_1",
+     "F4.Model.scale_within",
+     "F4.Model.scale_within._proof_1_2"
+    ],
+    "roots": [
+     "F4.Model.scale",
+     "F4.Model.scale_within"
+    ],
+    "types_instances": []
+   },
+   "control": false,
+   "plan": "F4.Reg.planGpu",
+   "selected": "F4.Gpu.gpu"
+  }
+ },
+ "h41_candidate_union": [
+  "F4.Controls.gpuLeakFn",
+  "F4.Controls.proofLeakFn",
+  "F4.Controls.proofLeakIrFn",
+  "F4.Controls.slack",
+  "F4.Controls.slack.match_1",
+  "F4.Cpu.cpuScaleFn",
+  "F4.Gpu.gpuK",
+  "F4.Gpu.gpuScaleFn",
+  "F4.Gpu.mulHi",
+  "F4.Model.bound",
+  "F4.Shared.Px",
+  "F4.Shared.Px.mk",
+  "F4.Shared.Px.v",
+  "F4.Shared.mulDiv",
+  "F4.Shared.word"
+ ],
+ "summary": {
+  "checks": 15,
+  "checks_passed": 15,
+  "controls": 20,
+  "controls_caught": 19,
+  "not_ok": [
+   "T3-control ctl-proof-leak (Lean IR view)"
+  ]
+ },
+ "t4_control_compiles": true,
+ "t4_lean_shared": [
+  "F4.Shared.Px",
+  "F4.Shared.Px.mk",
+  "F4.Shared.Px.v",
+  "F4.Shared.word"
+ ],
+ "t5_kernel_graph_misses_csimp_drop": true,
+ "t5_unchecked_by_compiler": [
+  "drop-wgsl-wgsl_entry"
+ ]
+}

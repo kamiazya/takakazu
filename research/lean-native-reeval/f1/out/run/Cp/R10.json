@@ -1,0 +1,36 @@
+[
+ {
+  "caption": "",
+  "data": "cprime_frontend [precondition]: the parameter b of F1.R10.spec has type\n  Bool\nnot BitVec 32",
+  "endPos": {
+   "column": 29,
+   "line": 7
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R10.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 7
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R10.R10",
+  "endPos": {
+   "column": 14,
+   "line": 8
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R10.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 8
+  },
+  "severity": "information"
+ }
+]

@@ -1,0 +1,47 @@
+== pre-registration
+PREREG.md: OK
+== dependency snapshot
+54fb49a82f67a8c3a371fa13f6fb910508effc4065813c4c9f8faed796320897 (recorded: 54fb49a82f67a8c3a371fa13f6fb910508effc4065813c4c9f8faed796320897)
+== run 1: build ok in 27 s; Build completed successfully (88 jobs).
+== run 2: build ok in 28 s; Build completed successfully (88 jobs).
+== dependency snapshot after
+unchanged
+== run 1 vs run 2
+info: identical (10 lines, sha256 4125a80b855d355a)
+olean: identical (37 lines, sha256 a5645d6619486380)
+order-AB: identical (5 lines, sha256 cdbd0295eac0e23b)
+order-BA: identical (5 lines, sha256 da88f9b6cb87dcd5)
+== import order AB vs BA (run 1), after removing the module name
+1c1
+< "T chosen: u32Checked"
+---
+> "T chosen: u32"
+4c4
+< "R raw: [compat needOrd:u32, compat needOrd:u32Checked, plan scale/needOrd:u32]"
+---
+> "R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"
+== review controls (v1) and v2 runs: pinned messages per file
+review/CX.lean: 13 guards, 1 pinned refusals
+review/CX2.lean: 5 guards, 0 pinned refusals
+review/ExportA.lean: 1 guards, 0 pinned refusals
+review/ExportB.lean: 1 guards, 0 pinned refusals
+review/F2/Review/P1.lean: 1 guards, 0 pinned refusals
+review/F2/Review/P2.lean: 1 guards, 0 pinned refusals
+review/V2/ExportAB.lean: 3 guards, 0 pinned refusals
+review/V2/ExportBA.lean: 3 guards, 0 pinned refusals
+review/V2/Main.lean: 12 guards, 5 pinned refusals
+review/V2/P1.lean: 1 guards, 0 pinned refusals
+review/V2/P2.lean: 1 guards, 0 pinned refusals
+review/V2/Setup.lean: 0 guards, 0 pinned refusals
+review/v2/RV2/Cost.lean: 4 guards, 0 pinned refusals
+review/v2/RV2/Cost2.lean: 2 guards, 0 pinned refusals
+review/v2/RV2/Main.lean: 20 guards, 4 pinned refusals
+review/v2/RV2/OrderA.lean: 3 guards, 1 pinned refusals
+review/v2/RV2/OrderB.lean: 3 guards, 1 pinned refusals
+review/v2/RV2/TolLoose.lean: 1 guards, 0 pinned refusals
+== guards and theorems
+#guard_msgs: 87
+theorems: 58
+== disk
+/dev/vda          258020 70136       258 100% /
+7.0M

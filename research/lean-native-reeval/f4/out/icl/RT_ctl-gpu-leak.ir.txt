@@ -1,0 +1,9 @@
+F4.Controls.gpuLeakFn
+F4.Gpu.mulHi
+F4.Shared.mulDivImpl
+Nat.add
+Nat.decEq
+Nat.div
+Nat.mod
+Nat.mul
+Nat.shiftRight

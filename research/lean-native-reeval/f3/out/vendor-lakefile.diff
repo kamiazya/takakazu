@@ -1,0 +1,9 @@
+12a13,14
+> # F3 deviation: 64 MiB thread stacks under ulimit -v (see f3 REPORT.md)
+> moreLeanArgs = ["--tstack=65536"]
+23a26,27
+> # F3 deviation: 64 MiB thread stacks under ulimit -v (see f3 REPORT.md)
+> moreLeanArgs = ["--tstack=65536"]
+26a31,32
+> # F3 deviation: 64 MiB thread stacks under ulimit -v (see f3 REPORT.md)
+> moreLeanArgs = ["--tstack=65536"]

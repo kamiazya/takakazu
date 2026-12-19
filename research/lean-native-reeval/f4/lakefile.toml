@@ -1,0 +1,19 @@
+# F4: dependencies and tree shaking under several realizations. Research only.
+# Lean core + evidentc + evident. evidentc is required by local path (read-only, takakazu main 6b164d7).
+# F2/Base.lean and F2/Registry.lean are byte-identical copies of lnf/f2 (out/vendor-sha256.txt).
+name = "f4"
+defaultTargets = ["F2", "F4"]
+
+[[require]]
+name = "evidentc"
+path = "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1/.lake/packages/evidentc"
+
+[[lean_lib]]
+name = "F2"
+roots = ["F2.Base", "F2.Registry"]
+moreLeanArgs = ["--tstack=65536"]
+
+[[lean_lib]]
+name = "F4"
+globs = ["F4.+"]
+moreLeanArgs = ["--tstack=65536"]

@@ -1,0 +1,59 @@
+--- a/base/LeanNativeFrontend/A/Reify.lean
++++ b/base/LeanNativeFrontend/A/Reify.lean
+@@ -54,6 +54,7 @@
+ def rShrBy (x y : BitVec 32) := x >>> y
+ def rSelect (x y t f : BitVec 32) := if x < y then t else f
+ def rAddU (x y : UInt32) := x + y
++def rAddI (x y : Int32) := x + y
+ 
+ namespace Reify
+ 
+@@ -69,7 +70,7 @@
+    (``rMul, ``Exp.mul, ``Inst.std), (``rDiv, ``Exp.div, ``Inst.std), (``rRem, ``Exp.rem, ``Inst.std),
+    (``rShl, ``Exp.shl, none), (``rShr, ``Exp.shr, none), (``rRotl, ``Exp.rotl, none),
+    (``rShlBy, ``Exp.shlBy, none), (``rShrBy, ``Exp.shrBy, none), (``rSelect, ``Exp.select, none),
+-   (``rAddU, ``Exp.add, ``Inst.u32)]
++   (``rAddU, ``Exp.add, ``Inst.u32), (``rAddI, ``Exp.add, ``Inst.i32)]
+ 
+ def kindName : Refusal.Kind → String
+   | .capability => "capability" | .precondition => "precondition"
+@@ -116,7 +117,7 @@
+   let n := mkNatLit vars.length
+   let ty ← inferType e
+   let isBv ← isType ty bv32
+-  unless isBv || (← isType ty (mkConst ``UInt32)) do
++  unless isBv || (← isType ty (mkConst ``UInt32)) || (← isType ty (mkConst ``Int32)) do
+     refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32 or UInt32"
+   if e.isFVar then
+     let some i := vars.idxOf? e | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+@@ -220,7 +221,8 @@
+     lambdaTelescope val fun xs body => do
+       -- The carrier: `BitVec 32`, or `UInt32` (the second template, through `UInt32.toBitVec`).
+       let u ← isType (← inferType body) (mkConst ``UInt32)
+-      let carrier := if u then mkConst ``UInt32 else bv32
++      let i ← isType (← inferType body) (mkConst ``Int32)
++      let carrier := if u then mkConst ``UInt32 else if i then mkConst ``Int32 else bv32
+       unless ← isType (← inferType body) carrier do
+         refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32 or UInt32"
+       let mut names := #[]
+@@ -233,7 +235,8 @@
+       let model := mkApp2 (mkConst ``Model.mk) (← mkListLit (mkConst ``String) names.toList) bodyE
+       -- The statement: `∀ xs, M.denote [xs] = spec xs`, or for `UInt32`
+       -- `∀ xs, M.denote [xs.toBitVec] = (spec xs).toBitVec`.
+-      let word (e : Expr) := if u then mkApp (mkConst ``UInt32.toBitVec) e else e
++      let word (e : Expr) := if u then mkApp (mkConst ``UInt32.toBitVec) e
++        else if i then mkApp (mkConst ``Int32.toBitVec) e else e
+       let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) (← mkListLit bv32 (xs.toList.map word))
+       let rhs := word (mkAppN spec xs)
+       let type ← mkForallFVars xs (← mkEq lhs rhs)
+--- a/base/LeanNativeFrontend/A/Term.lean
++++ b/base/LeanNativeFrontend/A/Term.lean
+@@ -26,6 +26,8 @@
+   | std
+   /-- The standard instance of `UInt32`, on the word `UInt32.toBitVec`. -/
+   | u32
++  /-- The standard instance of `Int32`, on the word `Int32.toBitVec`. -/
++  | i32
+   deriving Repr, DecidableEq
+ 
+ /-- An expression over `n` variables in scope (as `Evidentc.Frontend.Exp`, plus the tags and

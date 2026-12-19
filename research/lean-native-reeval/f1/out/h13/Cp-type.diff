@@ -1,0 +1,107 @@
+--- a/base/LeanNativeFrontend/CPrime.lean
++++ b/base/LeanNativeFrontend/CPrime.lean
+@@ -93,24 +93,25 @@
+       let (src, law?) ← if stx[4].isNone then pure (body, none) else do
+         let (b', p) ← reassociate f body
+         pure (b', some p)
+-      unless ← isBv32 (← inferType body) do
+-        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32"
++      let carrier ← inferType body
++      unless (← isBv32 carrier) || (← withNewMCtxDepth (isDefEq carrier (mkConst ``Int32))) do
++        refuse .precondition m!"the value of {f} is not written with its parameters, or its result is not BitVec 32 or Int32"
+       let mut names := #[]
+       for x in xs do
+         let xName := (← x.fvarId!.getUserName).eraseMacroScopes
+-        unless ← isBv32 (← inferType x) do
+-          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot BitVec 32"
++        unless ← withNewMCtxDepth (isDefEq (← inferType x) carrier) do
++          refuse .precondition m!"the parameter {xName} of {f} has type{indentExpr (← inferType x)}\nnot {carrier}"
+         names := names.push (mkStrLit xName.toString)
+       let (bodyT, cert) ← walkBody f xs.toList src
+-      let ρ ← mkListLit bv32 xs.toList
++      let ρ ← mkListLit bv32 (← xs.toList.mapM fun x => word x)
+       let cert := match law? with
+         | none => cert
+         | some p => mkApp6 (mkConst ``Eq.trans [1]) bv32
+             (mkApp3 (mkConst ``Body.denote) (mkNatLit xs.size) bodyT ρ) src body cert p
+       let model := mkApp2 (mkConst ``Model.mk) (← mkListLit (mkConst ``String) names.toList) bodyT
+-      -- The statement: C's fixed template `∀ xs, M.denote [xs] = spec xs`.
++      -- The statement: `∀ xs, M.denote [xs] = spec xs`, or `… = (spec xs).toBitVec` for `Int32`.
+       let lhs := mkApp2 (mkConst ``Model.denote) (mkConst name) ρ
+-      let type ← mkForallFVars xs (mkApp3 (mkConst ``Eq [1]) bv32 lhs (mkAppN spec xs))
++      let type ← mkForallFVars xs (mkApp3 (mkConst ``Eq [1]) bv32 lhs (← word (mkAppN spec xs)))
+       let value ← mkLambdaFVars xs cert
+       let env ← getEnv
+       -- Synchronous: under `Elab.async` a kernel error is reported after the theorem was added.
+--- a/base/LeanNativeFrontend/Entries.lean
++++ b/base/LeanNativeFrontend/Entries.lean
+@@ -36,5 +36,8 @@
+     (Exp.shlBy a b).denote ρ = x <<< y := by subst ha hb; rfl
+ @[hybrid_realizes] theorem shrBy (ha : a.denote ρ = x) (hb : b.denote ρ = y) :
+     (Exp.shrBy a b).denote ρ = x >>> y := by subst ha hb; rfl
++@[hybrid_realizes] theorem addI (u v : Int32) (ha : a.denote ρ = u.toBitVec)
++    (hb : b.denote ρ = v.toBitVec) : (Exp.add a b).denote ρ = (u + v).toBitVec := by
++  simp only [Exp.denote, ha, hb]; rfl
+ 
+ end LeanNativeFrontend.Entries
+--- a/base/LeanNativeFrontend/Hybrid.lean
++++ b/base/LeanNativeFrontend/Hybrid.lean
+@@ -98,7 +98,8 @@
+     let ops := xs[2:2 + k].toArray; let vals := xs[2 + k:2 + 2 * k].toArray
+     for i in [0:k] do
+       let hTy ← inferType xs[2 + 2 * k + i]!
+-      unless hTy == (← mkEq (mkApp3 (mkConst ``Exp.denote) n ρ ops[i]!) vals[i]!) do
++      let d := mkApp3 (mkConst ``Exp.denote) n ρ ops[i]!
++      unless hTy == (← mkEq d vals[i]!) || hTy == (← mkEq d (mkApp (mkConst ``Int32.toBitVec) vals[i]!)) do
+         return ← bad m!"hypothesis {i} is not {ops[i]!}.denote ρ = {vals[i]!}"
+     let some (_, lhs, rhs) := concl.eq? | return ← bad "the conclusion is not an equation"
+     let node := lhs.getArg! 2
+@@ -107,6 +108,7 @@
+         lhs == mkApp3 (mkConst ``Exp.denote) n ρ node &&
+         node.getAppArgs == #[n] ++ ops do
+       return ← bad "the left side is not (C a₁ … aₖ).denote ρ"
++    let rhs := if rhs.isAppOfArity ``Int32.toBitVec 1 then rhs.appArg! else rhs
+     let .const _ _ := rhs.getAppFn | return ← bad "the right side is not a constant applied"
+     let args := rhs.getAppArgs.map fun t => match vals.idxOf? t with
+       | some i => Sum.inl i | none => Sum.inr t
+@@ -141,16 +143,18 @@
+ partial def walk (fn : Name) (vars : List Expr) (ρ : Expr) (e : Expr) : MetaM (Expr × Expr) := do
+   let e := e.consumeMData
+   let n := mkNatLit vars.length
+-  let byRfl (t : Expr) : MetaM (Expr × Expr) := do
+-    return (t, ← mkExpectedTypeHint (← mkEqRefl e) (← mkEq (mkApp3 (mkConst ``Exp.denote) n ρ t) e))
+   let ty ← inferType e
+-  unless ← isBv32 ty do
+-    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32"
++  let i ← withNewMCtxDepth (isDefEq ty (mkConst ``Int32))
++  let w := if i then mkApp (mkConst ``Int32.toBitVec) e else e
++  let byRfl (t : Expr) : MetaM (Expr × Expr) := do
++    return (t, ← mkExpectedTypeHint (← mkEqRefl w) (← mkEq (mkApp3 (mkConst ``Exp.denote) n ρ t) w))
++  unless i || (← isBv32 ty) do
++    refuse .precondition m!"in {fn}, the term{indentExpr e}\nhas type{indentExpr ty}\nnot BitVec 32 or Int32"
+   if e.isFVar then
+     let some i := vars.idxOf? e | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+     let lt := mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (mkNatLit i) n
+     return ← byRfl (mkApp3 (mkConst ``Exp.var) n (mkNatLit i) (← mkDecideProof lt))
+-  if !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
++  if !i && !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
+       e.isAppOfArity ``NatCast.natCast 3 || e.isAppOfArity ``Nat.cast 3) then
+     return ← byRfl (mkApp2 (mkConst ``Exp.lit) n e)
+   let .const c _ := e.getAppFn | refuse .capability m!"in {fn}, unsupported term{indentExpr e}"
+@@ -169,10 +173,15 @@
+     let thms := many.map fun (s, _) => s.thm
+     refuse .internal m!"in {fn}, the realizations {thms} all match{indentD (← showRef e)}"
+ 
++/-- The word of an `Int32` (`Int32.toBitVec`); a `BitVec 32` is its own word. -/
++def word (e : Expr) : MetaM Expr := do
++  return if ← withNewMCtxDepth (isDefEq (← inferType e) (mkConst ``Int32)) then
++    mkApp (mkConst ``Int32.toBitVec) e else e
++
+ /-- The term `Body n` of a body and a proof of `b.denote ρ = e`. -/
+ partial def walkBody (fn : Name) (vars : List Expr) (e : Expr) : MetaM (Expr × Expr) := do
+   let n := mkNatLit vars.length
+-  let ρ ← mkListLit bv32 vars
++  let ρ ← mkListLit bv32 (← vars.mapM fun x => word x)
+   match e.consumeMData with
+   | .letE x ty v b _ =>
+     unless ← isBv32 ty do

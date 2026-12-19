@@ -1,0 +1,87 @@
+[
+ {
+  "caption": "",
+  "data": "b_frontend [capability]: in F1.R09.op, unsupported term\n  sorryAx (Lean.Name \u2192 BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) false\n    `out.run.B.R09.7.42.7.47.42.47._sorry._@.out.run.B.R09.1894617720._hygCtx._hyg.11",
+  "endPos": {
+   "column": 24,
+   "line": 10
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 10
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R09.R09op",
+  "endPos": {
+   "column": 16,
+   "line": 11
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 11
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "declaration uses `sorry`",
+  "endPos": {
+   "column": 26,
+   "line": 12
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "hasSorry",
+  "pos": {
+   "column": 0,
+   "line": 12
+  },
+  "severity": "warning"
+ },
+ {
+  "caption": "",
+  "data": "declaration uses `sorry`",
+  "endPos": {
+   "column": 26,
+   "line": 12
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "hasSorry",
+  "pos": {
+   "column": 0,
+   "line": 12
+  },
+  "severity": "warning"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.R09.R09lit spec=F1.R09.lit dataInst=[instOfNatNat] certInst=[instOfNatNat,instHAdd,BitVec.instAdd] dataOps=[] certOps=[HAdd.hAdd] dataConsts=[Evidentc.Ir.Program.mk,List.cons,String,List.nil,Evidentc.Ir.Stmt,Evidentc.Ir.Expr.add,Evidentc.Ir.Expr.var,Evidentc.Ir.Expr.lit,BitVec.ofNat,OfNat.ofNat,Nat,instOfNatNat,sorryAx,Lean.Name,Bool.false,Lean.Name.num,Lean.Name.str,Lean.Name.anonymous] axioms=[propext,sorryAx,Classical.choice,Quot.sound]",
+  "endPos": {
+   "column": 17,
+   "line": 13
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 13
+  },
+  "severity": "information"
+ }
+]

@@ -1,0 +1,53 @@
+[
+ {
+  "caption": "",
+  "data": "hybrid_frontend [capability]: in F1.A01.spec, no realization is registered for\n  @HShiftLeft.hShiftLeft (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) Nat\n    (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n    (@BitVec.instHShiftLeftNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) b\n    (@OfNat.ofNat Nat (nat_lit 3) (instOfNatNat (nat_lit 3)))",
+  "endPos": {
+   "column": 29,
+   "line": 19
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 19
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A01.A01",
+  "endPos": {
+   "column": 14,
+   "line": 20
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 20
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.A01.A01subset spec=F1.A01.subset dataInst=[instOfNatNat,instLTNat,Nat.decLt,BitVec.instOfNat] certInst=[instOfNatNat,instLTNat,Nat.decLt,BitVec.instOfNat,instHOrOfOrOp,BitVec.instOrOp,instHSub,BitVec.instSub,instHMul,BitVec.instMul,instHAdd,BitVec.instAdd,instHXorOfXorOp,BitVec.instXorOp,instHAndOfAndOp,BitVec.instAndOp,BitVec.instComplement,instHMod,BitVec.instMod,instHDiv,BitVec.instDiv,BitVec.instHShiftLeft,BitVec.instHShiftRight,instAddNat] dataOps=[] certOps=[HOr.hOr,HSub.hSub,HMul.hMul,HAdd.hAdd,HXor.hXor,HAnd.hAnd,Complement.complement,HMod.hMod,HDiv.hDiv,HShiftLeft.hShiftLeft,HShiftRight.hShiftRight] dataConsts=[Evidentc.Frontend.Model.mk,List.cons,String,List.nil,Evidentc.Frontend.Body.let_,OfNat.ofNat,Nat,instOfNatNat,Evidentc.Frontend.Exp.or,Evidentc.Frontend.Exp.sub,Evidentc.Frontend.Exp.mul,Evidentc.Frontend.Exp.add,Evidentc.Frontend.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,Evidentc.Frontend.Exp.xor,Evidentc.Frontend.Exp.and,Evidentc.Frontend.Exp.not,Evidentc.Frontend.Exp.rem,Evidentc.Frontend.Exp.div,Evidentc.Frontend.Exp.lit,BitVec,BitVec.instOfNat,Evidentc.Frontend.Body.ret,Evidentc.Frontend.Exp.shlBy,Evidentc.Frontend.Exp.shrBy] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 20,
+   "line": 22
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 22
+  },
+  "severity": "information"
+ }
+]

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# evident: the library of reusable definitions,
+# contracts, assurance and their proofs. It depends on Lean core only: not on mathlib, so that
+# integer models stay light, and not on the generator. Its modules are `Evident.*`; the
+# `EvidentStd.*` modules only hold deprecated aliases of the names that moved to `Evident`.
+name = "evident"
+defaultTargets = ["Evident", "EvidentStd"]
+
+[[lean_lib]]
+name = "Evident"
+# F3 deviation: 64 MiB thread stacks under ulimit -v (see f3 REPORT.md)
+moreLeanArgs = ["--tstack=65536"]
+
+[[lean_lib]]
+name = "EvidentStd"
+# F3 deviation: 64 MiB thread stacks under ulimit -v (see f3 REPORT.md)
+moreLeanArgs = ["--tstack=65536"]

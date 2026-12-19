@@ -1,0 +1,5 @@
+"T chosen: u32"
+"R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+plan `F2.Order.BA.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+"R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"
+"N: (some u32); E: u32; S: (some u32)"

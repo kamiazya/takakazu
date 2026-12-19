@@ -1,0 +1,79 @@
+⚠ [2/16] Replayed Evidentc.Transform.Pass
+warning: Evidentc/Transform/Pass.lean:216:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:219:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:224:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:229:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:234:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [9/16] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:264:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:383:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:388:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:592:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Verification/Assurance.lean:699:36: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.find?_append, hnone, Conclusion.addSupports]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:742:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:748:26: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hc', hd']
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [11/16] Built F2.Base (304ms)
+✔ [14/33] Built F2.Registry (1.3s)
+✔ [17/33] Built F4.Shared (302ms)
+✔ [19/33] Built F4.Model (359ms)
+✔ [21/33] Built F4.Cpu (332ms)
+✔ [22/33] Built F4.Gpu (422ms)
+✔ [25/33] Built F4.Needs (291ms)
+✔ [27/33] Built F4.Controls.Defs (420ms)
+✔ [29/33] Built F4.Exports (293ms)
+✔ [31/33] Built F4.Reg (917ms)
+Build completed successfully (33 jobs).

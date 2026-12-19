@@ -1,0 +1,40 @@
+0 A 0.714s 805276 KiB exit=1
+0 A-base 0.485s 795544 KiB exit=0
+0 Cp 0.616s 806040 KiB exit=1
+0 Cp-base 0.560s 795476 KiB exit=0
+0 B 0.728s 803916 KiB exit=1
+0 B-base 0.550s 794364 KiB exit=0
+1 A 0.658s 805656 KiB exit=1
+1 A-base 0.597s 795732 KiB exit=0
+1 Cp 0.675s 806108 KiB exit=1
+1 Cp-base 0.573s 795292 KiB exit=0
+1 B 0.771s 803952 KiB exit=1
+1 B-base 0.616s 794276 KiB exit=0
+2 A 0.676s 805668 KiB exit=1
+2 A-base 0.511s 795568 KiB exit=0
+2 Cp 0.674s 806048 KiB exit=1
+2 Cp-base 0.557s 795312 KiB exit=0
+2 B 0.680s 803900 KiB exit=1
+2 B-base 0.492s 794336 KiB exit=0
+3 A 0.666s 805556 KiB exit=1
+3 A-base 0.508s 795580 KiB exit=0
+3 Cp 0.621s 806012 KiB exit=1
+3 Cp-base 0.533s 795548 KiB exit=0
+3 B 0.707s 804056 KiB exit=1
+3 B-base 0.576s 794288 KiB exit=0
+4 A 0.649s 805608 KiB exit=1
+4 A-base 0.576s 795804 KiB exit=0
+4 Cp 0.671s 806068 KiB exit=1
+4 Cp-base 0.515s 795292 KiB exit=0
+4 B 0.724s 804020 KiB exit=1
+4 B-base 0.511s 794244 KiB exit=0
+config	median_wall_s	median_maxrss_kib	min_wall_s	max_wall_s
+A	0.666	805608	0.649	0.714
+A-base	0.511	795580	0.485	0.597
+B	0.724	803952	0.680	0.771
+B-base	0.550	794288	0.492	0.616
+Cp	0.671	806048	0.616	0.675
+Cp-base	0.557	795312	0.515	0.573
+ratio Cp/A	wall_total=1.007	maxrss_total=1.001	wall_net_of_base=0.734 (net A 0.155s, net Cp 0.113s)	
+ratio B/A	wall_total=1.087	maxrss_total=0.998	wall_net_of_base=1.127 (net A 0.155s, net B 0.174s)	
+

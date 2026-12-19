@@ -1,0 +1,6 @@
+declarations: 512
+ 240  does not depend on any axioms
+ 196  depends on axioms: [propext, Classical.choice, Quot.sound]
+  50  depends on axioms: [propext]
+  23  depends on axioms: [propext, Quot.sound]
+   3  depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]

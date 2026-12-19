@@ -1,0 +1,70 @@
+[
+ {
+  "caption": "",
+  "data": "a_frontend [precondition]: the parameter p of F1.A07.spec has type\n  Pair\nnot BitVec 32",
+  "endPos": {
+   "column": 24,
+   "line": 12
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A07.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 12
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A07.A07",
+  "endPos": {
+   "column": 14,
+   "line": 13
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A07.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 13
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "a_frontend [precondition]: in F1.A07.inner, the let p has type\n  Pair\nnot BitVec 32",
+  "endPos": {
+   "column": 30,
+   "line": 14
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A07.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 14
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A07.A07inner",
+  "endPos": {
+   "column": 19,
+   "line": 15
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/A07.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 15
+  },
+  "severity": "information"
+ }
+]

@@ -1,0 +1,13 @@
+# F3: use cases A-D bound with R + E + P. Research only. Lean core + evidentc + evident.
+# evidentc is required by local path to a byte-identical copy of the sources of takakazu main 6b164d7
+# (vendor/evidentc; out/vendor-files.sha256 = out/p1-files.sha256). See REPORT.md, deviations.
+name = "f3"
+defaultTargets = ["F3"]
+
+[[require]]
+name = "evidentc"
+path = "vendor/evidentc"
+
+[[lean_lib]]
+name = "F3"
+moreLeanArgs = ["--tstack=65536"]

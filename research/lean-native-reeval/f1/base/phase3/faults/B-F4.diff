@@ -1,0 +1,11 @@
+--- a/LeanNativeFrontend/B/Walk.lean
++++ b/LeanNativeFrontend/B/Walk.lean
+@@ -143,7 +143,7 @@
+   if e.isFVar then
+     let some i := vars.findIdx? (·.1 == e)
+       | refuse .precondition m!"in {fn}, the variable {e} is not in scope"
+-    return (mkApp (mkConst ``Ir.Expr.var) (mkStrLit vars[i]!.2), e, none)
++    return (mkApp (mkConst ``Ir.Expr.var) (mkStrLit vars[(i + 1) % vars.size]!.2), e, none)
+   if c.lits && !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
+       e.isAppOfArity ``NatCast.natCast 3 || e.isAppOfArity ``Nat.cast 3) then
+     return (mkApp (mkConst ``Ir.Expr.lit) e, e, none)

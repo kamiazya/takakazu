@@ -1,0 +1,4 @@
+# Hand-written skeleton (F3): the generated files are copied into it by tools/run.sh.
+[workspace]
+resolver = "2"
+members = ["caseA", "caseB", "L1/app", "L2/common", "L2/cpu"]

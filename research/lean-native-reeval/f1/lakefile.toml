@@ -1,0 +1,24 @@
+# F1 of the Lean-native frontend re-evaluation. Research only.
+# The approach code (A, B, C') is the archived #692 package at a5f3a24, in base/.
+# evidentc is a vendored, byte-identical subset of evidentc at 6b164d7 (see out/vendor-sha256.txt
+# and REPORT.md, deviation D1).
+name = "lnf-f1"
+srcDir = "base"
+defaultTargets = ["LeanNativeFrontend", "F1"]
+
+[[require]]
+name = "evidentc"
+path = "vendor/evidentc"
+
+[[lean_lib]]
+# F1 deviation D2: thread stacks of 8 MiB, so that lean fits under ulimit -v 8 GiB.
+moreLeanArgs = ["--tstack=8192"]
+name = "LeanNativeFrontend"
+roots = ["LeanNativeFrontend.A.Term", "LeanNativeFrontend.A.Translate", "LeanNativeFrontend.A.Reify", "LeanNativeFrontend.B.Walk", "LeanNativeFrontend.Hybrid", "LeanNativeFrontend.CPrime", "LeanNativeFrontend.Entries"]
+
+[[lean_lib]]
+# Measurement code of F1 (not an approach).
+moreLeanArgs = ["--tstack=8192"]
+name = "F1"
+srcDir = "../tools/lean"
+roots = ["F1.Probe"]

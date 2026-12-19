@@ -1,0 +1,87 @@
+[
+ {
+  "caption": "",
+  "data": "hybrid_frontend [capability]: in F1.R06.opq, no realization is registered for\n  secret x",
+  "endPos": {
+   "column": 31,
+   "line": 15
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 15
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R06.R06opq",
+  "endPos": {
+   "column": 17,
+   "line": 16
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 16
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "`F1.R06.secretNat` not supported by code generator; consider marking definition as `noncomputable`",
+  "endPos": {
+   "column": 29,
+   "line": 17
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "lean.dependsOnNoncomputable._namedError",
+  "pos": {
+   "column": 0,
+   "line": 17
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R06.R06ax",
+  "endPos": {
+   "column": 16,
+   "line": 18
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 18
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.R06.R06opqlit spec=F1.R06.opqlit dataInst=[instOfNatNat,instLTNat,Nat.decLt] certInst=[instOfNatNat,instLTNat,Nat.decLt,instHAdd,BitVec.instAdd] dataOps=[] certOps=[HAdd.hAdd] dataConsts=[Evidentc.Frontend.Model.mk,List.cons,String,List.nil,Evidentc.Frontend.Body.ret,OfNat.ofNat,Nat,instOfNatNat,Evidentc.Frontend.Exp.add,Evidentc.Frontend.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,Evidentc.Frontend.Exp.lit,BitVec.ofNat,F1.R06.secretOpaqueNat] axioms=[propext,Quot.sound]",
+  "endPos": {
+   "column": 20,
+   "line": 21
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/R06.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 21
+  },
+  "severity": "information"
+ }
+]

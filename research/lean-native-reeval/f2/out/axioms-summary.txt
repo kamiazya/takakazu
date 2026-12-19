@@ -1,0 +1,10 @@
+declarations: 287
+ 118  depends on axioms: [propext, Classical.choice, Quot.sound]
+  82  does not depend on any axioms
+  73  depends on axioms: [propext]
+   5  depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+   5  depends on axioms: [propext, Classical.choice, F2.fixed_rel_axiom, Quot.sound]
+   1  depends on axioms: [propext, sorryAx]
+   1  depends on axioms: [F2.fixed_rel_axiom]
+   1  depends on axioms: [sorryAx]
+   1  depends on axioms: [propext, Quot.sound]

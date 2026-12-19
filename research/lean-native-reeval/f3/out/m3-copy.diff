@@ -1,0 +1,16 @@
+1c1
+< import LeanNativeFrontend.Models
+---
+> import F3.M3.Models
+1c1
+< import LeanNativeFrontend.M3.R2
+---
+> import F3.M3.R2
+1c1
+< import LeanNativeFrontend.M3.R3
+---
+> import F3.M3.R3
+1c1
+< import LeanNativeFrontend.M3.R3Lower
+---
+> import F3.M3.R3Lower

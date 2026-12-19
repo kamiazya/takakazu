@@ -1,0 +1,70 @@
+[
+ {
+  "caption": "",
+  "data": "a_frontend [capability]: in F1.R09.op, no constructor for\n  sorryAx (Lean.Name \u2192 BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) false\n    `out.run.A.R09.7.42.7.47.42.47._sorry._@.out.run.A.R09.1894617720._hygCtx._hyg.11",
+  "endPos": {
+   "column": 24,
+   "line": 10
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 10
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.R09.R09op",
+  "endPos": {
+   "column": 16,
+   "line": 11
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 11
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "declaration uses `sorry`",
+  "endPos": {
+   "column": 26,
+   "line": 12
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "hasSorry",
+  "pos": {
+   "column": 0,
+   "line": 12
+  },
+  "severity": "warning"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.R09.R09lit spec=F1.R09.lit dataInst=[instOfNatNat,instLTNat,Nat.decLt] certInst=[instOfNatNat] dataOps=[] certOps=[] dataConsts=[LeanNativeFrontend.A.Model.mk,List.cons,String,List.nil,LeanNativeFrontend.A.Body.ret,OfNat.ofNat,Nat,instOfNatNat,LeanNativeFrontend.A.Exp.add,LeanNativeFrontend.A.Inst.std,LeanNativeFrontend.A.Exp.var,of_decide_eq_true,LT.lt,instLTNat,Nat.decLt,id,Eq,Bool,Decidable.decide,Bool.true,Eq.refl,LeanNativeFrontend.A.Exp.lit,BitVec.ofNat,sorryAx,Lean.Name,Bool.false,Lean.Name.num,Lean.Name.str,Lean.Name.anonymous] axioms=[propext,sorryAx,Quot.sound]",
+  "endPos": {
+   "column": 17,
+   "line": 13
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/A/R09.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 13
+  },
+  "severity": "information"
+ }
+]

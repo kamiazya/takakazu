@@ -1,0 +1,53 @@
+[
+ {
+  "caption": "",
+  "data": "b_frontend [capability]: in F1.A01.spec, the operation\n  @HShiftLeft.hShiftLeft (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) Nat\n    (BitVec (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32))))\n    (@BitVec.instHShiftLeftNat (@OfNat.ofNat Nat (nat_lit 32) (instOfNatNat (nat_lit 32)))) b\n    (@OfNat.ofNat Nat (nat_lit 3) (instOfNatNat (nat_lit 3)))\nis not the standard operation LeanNativeFrontend.B.Ref.shlBy (its type or instance arguments differ)",
+  "endPos": {
+   "column": 24,
+   "line": 18
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 18
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A01.A01",
+  "endPos": {
+   "column": 14,
+   "line": 19
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 19
+  },
+  "severity": "information"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.A01.A01subset spec=F1.A01.subset dataInst=[instOfNatNat,BitVec.instOfNat] certInst=[instOfNatNat,instHOrOfOrOp,BitVec.instOrOp,instHSub,BitVec.instSub,instHMul,BitVec.instMul,instHAdd,BitVec.instAdd,instHXorOfXorOp,BitVec.instXorOp,instHAndOfAndOp,BitVec.instAndOp,BitVec.instComplement,instHMod,BitVec.instMod,instHDiv,BitVec.instDiv,BitVec.instOfNat,BitVec.instHShiftLeft,BitVec.instHShiftRight] dataOps=[] certOps=[HOr.hOr,HSub.hSub,HMul.hMul,HAdd.hAdd,HXor.hXor,HAnd.hAnd,Complement.complement,HMod.hMod,HDiv.hDiv,HShiftLeft.hShiftLeft,HShiftRight.hShiftRight] dataConsts=[Evidentc.Ir.Program.mk,List.cons,String,List.nil,Evidentc.Ir.Stmt,Evidentc.Ir.Stmt.decl,Evidentc.Ir.Expr.or,Evidentc.Ir.Expr.sub,Evidentc.Ir.Expr.mul,Evidentc.Ir.Expr.add,Evidentc.Ir.Expr.var,Evidentc.Ir.Expr.xor,Evidentc.Ir.Expr.and,Evidentc.Ir.Expr.not,Evidentc.Ir.Expr.rem,Evidentc.Ir.Expr.div,Evidentc.Ir.Expr.lit,OfNat.ofNat,BitVec,Nat,instOfNatNat,BitVec.instOfNat,Evidentc.Ir.Expr.shlBy,Evidentc.Ir.Expr.shrBy] axioms=[propext,Classical.choice,Quot.sound]",
+  "endPos": {
+   "column": 20,
+   "line": 21
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/A01.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 21
+  },
+  "severity": "information"
+ }
+]

@@ -1,0 +1,3 @@
+./L1/app/shaders/luma.wgsl: valid
+./L2/gpu/luma.wgsl: valid
+./caseB/mix_gpu.wgsl: valid

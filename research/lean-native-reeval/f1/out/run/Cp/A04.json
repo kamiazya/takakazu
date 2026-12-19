@@ -1,0 +1,36 @@
+[
+ {
+  "caption": "",
+  "data": "hybrid_frontend [precondition]: in F1.A04.spec, the let _h has type\n  x + y = y + x\nnot BitVec 32",
+  "endPos": {
+   "column": 29,
+   "line": 10
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/A04.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 10
+  },
+  "severity": "error"
+ },
+ {
+  "caption": "",
+  "data": "F1RESULT absent F1.A04.A04",
+  "endPos": {
+   "column": 14,
+   "line": 11
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/Cp/A04.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 11
+  },
+  "severity": "information"
+ }
+]

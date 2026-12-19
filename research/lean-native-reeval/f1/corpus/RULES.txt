@@ -1,0 +1,23 @@
+F1 corpus scoring rules, fixed before the first run of any approach on the corpus.
+
+1. Each corpus file holds one pre-registered item. Lines "-- @frontend <Label> <term>" are the
+   item's core instances; lines "-- @frontend+ <Label> <term>" are diagnostic variants added
+   during F1 (not pre-registered). The runner turns each into "<cmd> <Label> from <term>"
+   followed by "#f1_report <Label>".
+2. An accept item counts as accepted by an approach iff its first core instance is accepted.
+   Diagnostic variants are reported but never change the item's verdict.
+3. A reject item counts as rejected iff every core instance is rejected. Any accepted core
+   instance is a false accept. (Rejection safety is a for-all property.)
+4. "Accepted" means: the frontend command raised no error and the declaration <Label> exists
+   afterwards (#f1_report prints "accepted"). Anything else is "rejected".
+5. A rejection is "diagnosed" if its message carries a refusal kind "[capability]",
+   "[precondition]", "[evidence]" or "[internal]". A rejection without a kind (for example an
+   elaboration error of the term, or a kernel error) is reported as "no kind".
+6. "Not supported": a rejection of an accept item whose message says the construct is outside
+   the approach's fragment (for example a parameter type that is not the carrier). It is not
+   counted as "rejected correctly". Reject items rejected for a reason unrelated to the item's
+   point (for example the parameter type, before the construct is reached) are marked
+   "rejected, before the construct".
+7. Ranges: the message's pos/endPos from `lean --json`, classified as "command" (inside the
+   frontend command line), "declaration" (covering the whole definition) or "sub-term"
+   (strictly inside the definition's body, at the offending construct).

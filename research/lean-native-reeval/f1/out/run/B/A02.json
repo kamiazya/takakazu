@@ -1,0 +1,19 @@
+[
+ {
+  "caption": "",
+  "data": "F1RESULT accepted F1.A02.A02 spec=F1.A02.spec dataInst=[] certInst=[instOfNatNat,instHXorOfXorOp,BitVec.instXorOp,instHAdd,BitVec.instAdd] dataOps=[] certOps=[HXor.hXor,HAdd.hAdd] dataConsts=[Evidentc.Ir.Program.mk,List.cons,String,List.nil,Evidentc.Ir.Stmt,Evidentc.Ir.Expr.xor,Evidentc.Ir.Expr.add,Evidentc.Ir.Expr.var] axioms=[propext,Classical.choice,Quot.sound]",
+  "endPos": {
+   "column": 14,
+   "line": 10
+  },
+  "fileName": "/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/lnf/f1/out/run/B/A02.lean",
+  "isSilent": false,
+  "keepFullRange": false,
+  "kind": "[anonymous]",
+  "pos": {
+   "column": 0,
+   "line": 10
+  },
+  "severity": "information"
+ }
+]

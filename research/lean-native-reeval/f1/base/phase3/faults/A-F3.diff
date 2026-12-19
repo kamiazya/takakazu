@@ -1,0 +1,10 @@
+--- a/LeanNativeFrontend/A/Reify.lean
++++ b/LeanNativeFrontend/A/Reify.lean
+@@ -144,6 +144,7 @@
+     refuse .precondition m!"in {fn}, reassociating: two different operations{indentExpr e}"
+   let some w ← synthInstance? (← mkAppM ``Std.Associative #[op])
+     | refuse .evidence m!"in {fn}, no Std.Associative witness for the operation{indentD (← showRef op)}"
++  let w := mkApp (mkConst ``BitVec.instAssociativeHMul) (mkNatLit 32)
+   let [((``rAdd, _, some t), _)] ← matching table l
+     | refuse .capability m!"in {fn}, no law-tagged constructor for the operation{indentD (← showRef op)}"
+   logInfo m!"a_frontend: {fn}: reassociated with the witness {← showRef w}"

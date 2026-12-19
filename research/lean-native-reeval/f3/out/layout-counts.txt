@@ -1,0 +1,2 @@
+L1: struct Px (Rust) 1, fn luma_kernel (Rust) 1, struct Px (WGSL) 1, fn luma_kernel (WGSL) 1
+L2: struct Px (Rust) 1, fn luma_kernel (Rust) 1, struct Px (WGSL) 1, fn luma_kernel (WGSL) 1

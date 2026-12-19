@@ -1,0 +1,12 @@
+PRE_cpu-only F4.Model.scale,F4.Model.scale_within,F4.Model.scale_mono
+RT_cpu-only F4.Cpu.cpuScaleFn
+PRE_gpu F4.Model.scale,F4.Model.scale_within
+RT_gpu F4.Gpu.gpuScaleFn
+PRE_ctl-gpu-leak F4.Model.scale,F4.Model.scale_within
+RT_ctl-gpu-leak F4.Controls.gpuLeakFn
+PRE_ctl-proof-leak F4.Model.scale,F4.Model.scale_within
+RT_ctl-proof-leak F4.Controls.proofLeakFn
+PRE_ctl-export-leak F4.Model.scale,F4.Model.scale_within,F4.Cpu.cpu_rel
+RT_ctl-export-leak F4.Cpu.cpuScaleFn
+PRE_ctl-proof-leak-ir F4.Model.scale,F4.Model.scale_within,F4.Controls.slack_eq_zero
+RT_ctl-proof-leak-ir F4.Controls.proofLeakIrFn

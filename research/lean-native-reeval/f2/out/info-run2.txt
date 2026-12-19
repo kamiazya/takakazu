@@ -1,0 +1,10 @@
+info: F2/Order/AB.lean:14:0: "T chosen: u32Checked"
+info: F2/Order/AB.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/AB.lean:18:2: plan `F2.Order.AB.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/AB.lean:20:0: "R raw: [compat needOrd:u32, compat needOrd:u32Checked, plan scale/needOrd:u32]"
+info: F2/Order/AB.lean:22:0: "N: (some u32); E: u32; S: (some u32)"
+info: F2/Order/BA.lean:14:0: "T chosen: u32"
+info: F2/Order/BA.lean:16:0: "R auto: refused (precondition): ambiguous, candidates [F2.u32, F2.u32Checked]"
+info: F2/Order/BA.lean:18:2: plan `F2.Order.BA.plan`: F2.scale for F2.Order.needOrd uses F2.u32; other registered candidates: [F2.u32Checked]
+info: F2/Order/BA.lean:20:0: "R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"
+info: F2/Order/BA.lean:22:0: "N: (some u32); E: u32; S: (some u32)"

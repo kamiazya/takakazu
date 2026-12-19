@@ -1,0 +1,26 @@
+modules 680 nodes_written 67246 env_constants 67121 graph_entries 67121 extract_failed 0
+import_s 0.111507 extract_s 12.143728
+closure PRE_cpu-only rt size 31 time_ms 0.066826
+closure PRE_cpu-only rtty size 38 time_ms 0.033870
+closure RT_cpu-only rt size 43 time_ms 0.035585
+closure RT_cpu-only rtty size 50 time_ms 0.026433
+closure PRE_gpu rt size 30 time_ms 0.013068
+closure PRE_gpu rtty size 37 time_ms 0.018526
+closure RT_gpu rt size 44 time_ms 0.056402
+closure RT_gpu rtty size 51 time_ms 0.027399
+closure PRE_ctl-gpu-leak rt size 30 time_ms 0.015765
+closure PRE_ctl-gpu-leak rtty size 37 time_ms 0.022929
+closure RT_ctl-gpu-leak rt size 52 time_ms 0.035983
+closure RT_ctl-gpu-leak rtty size 59 time_ms 0.038609
+closure PRE_ctl-proof-leak rt size 30 time_ms 0.012284
+closure PRE_ctl-proof-leak rtty size 37 time_ms 0.018748
+closure RT_ctl-proof-leak rt size 62 time_ms 0.041383
+closure RT_ctl-proof-leak rtty size 71 time_ms 0.040589
+closure PRE_ctl-export-leak rt size 31 time_ms 0.015048
+closure PRE_ctl-export-leak rtty size 38 time_ms 0.019681
+closure RT_ctl-export-leak rt size 43 time_ms 0.016010
+closure RT_ctl-export-leak rtty size 50 time_ms 0.022329
+closure PRE_ctl-proof-leak-ir rt size 31 time_ms 0.012016
+closure PRE_ctl-proof-leak-ir rtty size 38 time_ms 0.015544
+closure RT_ctl-proof-leak-ir rt size 55 time_ms 0.025142
+closure RT_ctl-proof-leak-ir rtty size 64 time_ms 0.032791

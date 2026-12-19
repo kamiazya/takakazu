@@ -1,0 +1,15 @@
+# The shared evidentc library. It depends on Lean core and evident only (no mathlib), so
+# that an experiment without mathlib stays light. Experiments require it as a path dependency.
+name = "evidentc"
+defaultTargets = ["Evidentc"]
+
+# evident, the model-facing standard library (Lean core only), for the contract language.
+[[require]]
+name = "evident"
+path = "std"
+
+[[lean_lib]]
+# F1 deviation D2: thread stacks of 8 MiB, so that lean fits under ulimit -v 8 GiB.
+moreLeanArgs = ["--tstack=8192"]
+name = "Evidentc"
+globs = ["Evidentc", "Evidentc.+"]

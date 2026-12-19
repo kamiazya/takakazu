@@ -1,0 +1,8 @@
+1c1
+< "T chosen: u32Checked"
+---
+> "T chosen: u32"
+4c4
+< "R raw: [compat needOrd:u32, compat needOrd:u32Checked, plan scale/needOrd:u32]"
+---
+> "R raw: [compat needOrd:u32Checked, compat needOrd:u32, plan scale/needOrd:u32]"

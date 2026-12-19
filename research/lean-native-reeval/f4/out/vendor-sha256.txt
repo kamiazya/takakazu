@@ -1,0 +1,11 @@
+# byte-identical copies; sources and sha256
+83c2fe86f5e5ffe788060e2ec609dbeedb7c63f7146c2b1f4fe4cc6ba461b2ce 83c2fe86f5e5ffe788060e2ec609dbeedb7c63f7146c2b1f4fe4cc6ba461b2ce lnf/f2/F2/Base.lean -> F2/Base.lean
+6a01a33785ab9ece7ae3fb8e478abbb7a34ac375ce904b25bd418b827cda9231 6a01a33785ab9ece7ae3fb8e478abbb7a34ac375ce904b25bd418b827cda9231 lnf/f2/F2/Registry.lean -> F2/Registry.lean
+b8e04b27bc90c84feebb42ce7c3f217b97c1c579 be761526caef43ea84979710fc0c419cb8f0f03f93d3f6eb671dba29bb78ff31 takakazu:research/tree-shaking-ir/tools/IRDump.lean -> vendor/m9/IRDump.lean
+b8e04b27bc90c84feebb42ce7c3f217b97c1c579 4377332120952563169a6512c46cb7569895575fa97cbc9bb12c155d23e0b6c6 takakazu:research/tree-shaking-ir/tools/compare.py -> vendor/m9/compare.py
+b8e04b27bc90c84feebb42ce7c3f217b97c1c579 cbff953fede8adcd225c02093bd0b97650a429e3606a93196a8d7f14478d3ac4 takakazu:research/tree-shaking-ir/tools/extra.py -> vendor/m9/extra.py
+b8e04b27bc90c84feebb42ce7c3f217b97c1c579 3ea4c1e061df867ab00d52f3e98839a6dbc80116ff8ceb4a50e79e19e268ac8f takakazu:research/tree-shaking-ir/tools/why.py -> vendor/m9/why.py
+b8e04b27bc90c84feebb42ce7c3f217b97c1c579 582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a takakazu:research/tree-shaking-ir/lean-toolchain -> vendor/m9/lean-toolchain
+c56de99443fa618a1b13b00108dcb9379add74efed0427e3c7f348e5a900ebf9 m8/M8/Extract.lean -> vendor/m8/Extract.lean (source of the m8-extract-dyn binary, read only)
+cd7dbfe01f065d827d37efe0e9d7fd8737ba0c64164003d26eda2143364e4b38 m8/M8/Whole.lean -> vendor/m8/Whole.lean (source of the m8-extract-dyn binary, read only)
+6c064ac6e64fb158dd902367ccc8a99a5a4f7b7420c073db6ef0c412da420e09 m8/m8-extract-dyn (run in place, not copied)
