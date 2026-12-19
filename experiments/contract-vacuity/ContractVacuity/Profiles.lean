@@ -19,7 +19,7 @@ namespace ContractVacuity.Controls
 /-- One `proven` claim per specification: a soundness proof exists for each. -/
 def claims : List Claim :=
   ["step", "unsatPre", "truePost", "emPost", "preImplied", "narrowPre", "halfPre",
-    "offByOnePost"].map fun id => ⟨id, .proven, s!"soundness of {id}", "", [], []⟩
+    "offByOnePost"].map fun id => ⟨id, .proven, s!"soundness of {id}", "", [], [], none, none⟩
 
 /-- Every specification that has a certificate. The vacuous ones have none
 (`Certificate.not_vacuous`). -/
@@ -30,7 +30,7 @@ def certified : List Certified := [
   ⟨"offByOnePost", _, _, offByOnePostCertificate⟩]
 
 /-- Every claim required `proven`. -/
-def requirements : Profile := claims.map fun c => ⟨c.id, .proven⟩
+def requirements : Profile := claims.map fun c => ⟨c.id, .proven, none, none⟩
 
 /-- Every claim required `proven`, each with a non-vacuity requirement of proven
 coverage; adequacy not required. -/
