@@ -668,6 +668,11 @@ jobs:
             .lake/build
             std/.lake/build
           key: ${{ steps.shared-cache.outputs.cache-primary-key }}
+      # Every constant of the built libraries sent to the kernel again, one module at a time,
+      # after a negative control: a theorem that meta code added with the kernel check turned
+      # off, which the axiom check accepts, must be rejected (tests/library/replay.sh).
+      - name: Replay the libraries with the kernel
+        run: bash tests/library/replay.sh
       # The evidence of this run for the placement report, in the form of a check job's, with
       # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact). The
       # axiom report is tests/library/axioms.txt, the aggregate that check.sh generates at this
