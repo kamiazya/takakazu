@@ -118,10 +118,16 @@ exists only for a candidate that is not ambiguous, meets every hard constraint, 
 claims meet `p`, as it is asked of the candidate, by `Assurance.check`
 (`Selection.Admitted.meets`). A function from
 `List (Selection.Admitted p q)` can therefore choose only among candidates that pass the
-check under `p` and `q`, however it chooses. `admitted p q cs` gives exactly the candidates
-of `cs` that pass (`mem_admitted`), and the candidate `selectWith` chooses is one of them, as is every
-candidate of a broken tie (`selectWith_chosen_admitted`, `selectWith_tieBroken_admitted`). No
-strategy is defined here.
+check under `p` and `q`, however it chooses. A strategy gets the checked set from
+`admitted p q cs` only when the names and the subjects of `cs` are distinct: then it gives
+exactly the candidates of `cs` that pass (`mem_admitted`, `exists_mem_admitted_iff`), and
+otherwise it gives none (`admitted_eq_nil_of_duplicateNames`,
+`admitted_eq_nil_of_duplicateSubjects`), in the cases that `selectWith` refuses, since two
+candidates with one subject could both be admitted on one claim. A list of `Admitted` values
+built otherwise than by `admitted` is not checked for distinct subjects. The candidate that
+`selectWith` chooses is one of the admitted candidates, as is every candidate of a broken tie
+(`selectWith_chosen_admitted`, `selectWith_tieBroken_admitted`). No strategy is defined
+here.
 
 The order is fixed:
 
@@ -346,7 +352,20 @@ neither stronger nor weaker than the reading by the requirement as written:
    applies, since the assurance model reads for a requirement only the claims about its
    subject;
 4. a claim derived by the assurance model's `deriveFrom` states no subject, so it meets no
-   requirement asked about a candidate's subject.
+   requirement asked about a candidate's subject;
+5. a refuted claim that states the candidate's subject had no effect before and now excludes
+   the candidate, unless its range is provably elsewhere;
+6. a claim about the candidate's subject that carries an assumption, or is below the level
+   asked, had no effect before and now counts: when its range supports the requirement, the
+   requirement is unmet, also beside a claim that meets it, as for such a claim that states
+   no subject before.
+
+The list is not exhaustive. The rule is this: for a requirement that states no subject, a
+claim of the candidate counts exactly when its subject is the candidate's own, where before
+it counted exactly when it stated no subject; what a claim that counts does to the verdict is
+the assurance model's, unchanged. `admitted` now gives no candidate when names or subjects
+are repeated (`admitted_eq_nil_of_duplicateNames`, `admitted_eq_nil_of_duplicateSubjects`),
+and `mem_admitted` has the added hypotheses that they are distinct.
 -/
 
 namespace Evidentc.Realization
@@ -1694,10 +1713,15 @@ structure Selection.Admitted (p : Assurance.Profile) (q : Quality.Requirement) w
   /-- The check under `p` and `q` gives no reason to exclude the candidate. -/
   admitted : exclusions q (candidate.facts p) = []
 
-/-- The candidates of `ks` that pass the check under `p` and `q`, in the order given. -/
+/-- The candidates of `ks` that pass the check under `p` and `q`, in the order given, when the
+names and the subjects of `ks` are distinct; none otherwise, in exactly the cases that
+`selectWith` refuses with `duplicateNames` or `duplicateSubjects`: candidates with one subject
+could hold one claim about it, and it would count for each of them. -/
 def admitted (p : Assurance.Profile) (q : Quality.Requirement) (ks : List Candidate) :
     List (Selection.Admitted p q) :=
-  ks.filterMap fun c => if h : exclusions q (c.facts p) = [] then some ⟨c, h⟩ else none
+  if (ks.map (·.name)).Nodup ∧ (ks.map (·.subject)).Nodup then
+    ks.filterMap fun c => if h : exclusions q (c.facts p) = [] then some ⟨c, h⟩ else none
+  else []
 
 /-- An admitted candidate is not ambiguous, meets every hard constraint with a value that is
 present, and its own claims meet the profile as it is asked of the candidate, by the verdict
@@ -1707,10 +1731,26 @@ theorem Selection.Admitted.meets (a : Selection.Admitted p q) :
       Assurance.check a.candidate.claims (a.candidate.profile p) = .met :=
   Candidate.meets_of_exclusions_nil a.admitted
 
-/-- The admitted candidates of `ks` are exactly the admitted candidates that are in `ks`. -/
-theorem mem_admitted {a : Selection.Admitted p q} :
-    a ∈ admitted p q ks ↔ a.candidate ∈ ks := by
-  simp only [admitted, List.mem_filterMap]
+/-- No candidate is admitted from a list in which a name is that of two candidates. -/
+theorem admitted_eq_nil_of_duplicateNames (h : ¬ (ks.map (·.name)).Nodup) :
+    admitted p q ks = [] := by
+  unfold admitted
+  rw [ite_eq_right fun hc => h hc.1]
+
+/-- **No candidate is admitted from a list in which a subject is that of two candidates**, so
+a strategy over the admitted candidates cannot let one claim count for two of them. -/
+theorem admitted_eq_nil_of_duplicateSubjects (h : ¬ (ks.map (·.subject)).Nodup) :
+    admitted p q ks = [] := by
+  unfold admitted
+  rw [ite_eq_right fun hc => h hc.2]
+
+/-- For distinct names and subjects, the admitted candidates of `ks` are exactly the admitted
+candidates that are in `ks`. -/
+theorem mem_admitted (hn : (ks.map (·.name)).Nodup) (hs : (ks.map (·.subject)).Nodup)
+    {a : Selection.Admitted p q} : a ∈ admitted p q ks ↔ a.candidate ∈ ks := by
+  unfold admitted
+  rw [ite_eq_left ⟨hn, hs⟩]
+  simp only [List.mem_filterMap]
   constructor
   · rintro ⟨c, hc, h⟩
     split at h
@@ -1723,12 +1763,34 @@ theorem mem_admitted {a : Selection.Admitted p q} :
     · rfl
     · exact absurd a.admitted ‹_›
 
+/-- For distinct names and subjects, a candidate is that of an admitted candidate exactly when
+it is in `ks` and has no reason to exclude it. -/
+theorem exists_mem_admitted_iff (hn : (ks.map (·.name)).Nodup)
+    (hs : (ks.map (·.subject)).Nodup) {c : Candidate} :
+    (∃ a ∈ admitted p q ks, a.candidate = c) ↔
+      c ∈ ks ∧ exclusions q (c.facts p) = [] := by
+  constructor
+  · rintro ⟨a, ha, rfl⟩
+    exact ⟨(mem_admitted hn hs).1 ha, a.admitted⟩
+  · rintro ⟨hc, he⟩
+    exact ⟨⟨c, he⟩, (mem_admitted hn hs).2 hc, rfl⟩
+
+/-- The subjects are distinct whenever the names are and the decision is not
+`duplicateSubjects`. -/
+private theorem selectWith_subjects_nodup {dec : Decision}
+    (hd : (selectWith p q ks).decision = dec) (hne : ∀ ss, dec ≠ .duplicateSubjects ss)
+    (hn : (ks.map (·.name)).Nodup) : (ks.map (·.subject)).Nodup :=
+  Classical.byContradiction fun hs =>
+    hne _ (hd ▸ selectWith_duplicateSubjects_iff.2 ⟨hn, hs, rfl⟩)
+
 /-- The candidate that `selectWith` chooses is one of the admitted candidates. -/
 theorem selectWith_chosen_admitted {n : String} {d : Option Metric}
     (h : (selectWith p q ks).decision = .chosen n d) :
     ∃ a ∈ admitted p q ks, a.candidate.name = n := by
   obtain ⟨c, hc, hn, he⟩ := selectWith_chosen_mem h
-  exact ⟨⟨c, he⟩, mem_admitted.2 hc, hn⟩
+  have hnd := selectWith_nodup h fun _ => Decision.noConfusion
+  have hsd := selectWith_subjects_nodup h (fun _ => Decision.noConfusion) hnd
+  exact ⟨⟨c, he⟩, (mem_admitted hnd hsd).2 hc, hn⟩
 
 /-- Each name of a broken tie is the name of an admitted candidate, as is the name that the
 rule chose. -/
@@ -1736,7 +1798,9 @@ theorem selectWith_tieBroken_admitted {n : String} {names : List String}
     (h : (selectWith p q ks).decision = .tieBroken n names) :
     ∀ n' ∈ names, ∃ a ∈ admitted p q ks, a.candidate.name = n' := fun n' hn' => by
   obtain ⟨c, hc, hname, he⟩ := (selectWith_tieBroken h).2.2.2 n' hn'
-  exact ⟨⟨c, he⟩, mem_admitted.2 hc, hname⟩
+  have hnd := selectWith_nodup h fun _ => Decision.noConfusion
+  have hsd := selectWith_subjects_nodup h (fun _ => Decision.noConfusion) hnd
+  exact ⟨⟨c, he⟩, (mem_admitted hnd hsd).2 hc, hname⟩
 
 /-! ## Examples -/
 

@@ -34,6 +34,9 @@
 'Evidentc.Realization.SelectControls.shared_subject_never_chosen' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evidentc.Realization.SelectControls.shared_subject_not_admitted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evidentc.Realization.SelectControls.shared_subject_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.split_chosen_direct_borrowing' depends on axioms: [propext,
  Classical.choice,

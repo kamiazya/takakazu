@@ -61,7 +61,8 @@ fixtures are those of `Evidentc.Realization.Example`.
    computed from the candidate's code is the caller's statement, and is not checked.
 7. **A checked candidate cannot be made up.** No value of `Selection.Admitted` exists for a
    candidate that the check excludes (`unclaimed_not_admitted`), and the attempt to write one
-   does not elaborate.
+   does not elaborate. `admitted` gives no candidate from the pair of section 6b, which
+   share a subject (`shared_subject_not_admitted`).
 
 **What is checked by the kernel, and what is evaluated.** The theorems of sections 3 to 7
 are checked by the kernel: the reasons to exclude a candidate (`exclusions`, by `decide`),
@@ -539,7 +540,13 @@ is false
 example : Admitted realizesProven accuracyFirst := ⟨directUnclaimed, by decide⟩
 
 -- With its claim, `direct` is admitted, and `admitted` keeps it.
-#guard (admitted realizesProven accuracyFirst [direct, directUnclaimed]).map
+#guard (admitted realizesProven accuracyFirst [direct, splitWith []]).map
     (·.candidate.name) == ["direct"]
+
+/-- **No candidate is admitted from the shared-subject pair**, so a strategy over the
+admitted candidates cannot choose `direct` on the one claim of `split`. -/
+theorem shared_subject_not_admitted :
+    admitted realizesOver accuracyFirst [directAsSplit, splitWith [splitClaim]] = [] :=
+  admitted_eq_nil_of_duplicateSubjects (by decide)
 
 end Evidentc.Realization.SelectControls
