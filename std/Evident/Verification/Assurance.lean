@@ -70,7 +70,12 @@ What the model does not contain: whether a claim's evidence is what its status s
 claim's scope. A tested claim's range is text in its scope and is not combined. The integrity
 of an inventory (that it was not changed together with the records) is outside it too. A
 conclusion is still read as the first with its id: that the ids of conclusions are unique is
-a convention that the check of supports does not verify.
+a convention that the check of supports does not verify, so with two conclusions under one id
+the verdict depends on their order, and removing the first can turn "unmet" into "met" even
+against an inventory. `deriveFrom` and `Conclusion.deriveFrom` also look a premise up as the
+first claim or conclusion with its id, and a premise that is not passed to `derive` at all is
+not missed by it. An inventory counts records: a refuted record replaced by a copy of another
+record keeps the count.
 
 The namespace is `Evident.Verification.Assurance`, the name of this module, so that its names
 (`Claim`, `check`) do not collide with a model's own when `Evident` is opened. The entry module

@@ -195,7 +195,8 @@ def parseProfile (spec : String) : Except String Evident.Verification.Assurance.
     | _ => throw s!"bad requirement {item}"
 
 /-- The message for a requirement that `claims` do not meet: it names the first claim with the
-id that does not reach the requirement, since every claim with the id is read. -/
+id that does not reach the requirement, since every claim with the id is read. It is meant for
+an unmet requirement: for a met one it answers that there is no such claim. -/
 def unmetMessage (claims : List Claim) (r : Evident.Verification.Assurance.Requirement) : String :=
   match claims.find? (fun c => c.id == r.claim && !r.required.ble c.status) with
   | none => s!"{r.claim}: no such claim"
