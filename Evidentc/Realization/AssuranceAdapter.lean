@@ -1,0 +1,196 @@
+import Evident.Verification.Assurance
+
+/-!
+# An adapter from the selection path to the assurance model
+
+The selection path asks one question of the evidence: do the claims at hand meet these
+requirements? This module puts the question in the types of
+`Evident.Verification.Assurance` and returns the model's answer. It converts data and calls
+the model. It defines no rule of its own: whether a claim supports a requirement, whether a
+range covers another, whether an assumption is allowed, whether a refutation applies and
+whether the claims are complete are decided by `Assurance.checkAllowing` and
+`Assurance.checkAllowingComplete`, and the reasons reported are the values of
+`Assurance.Requirement.refusals`.
+
+* `Evidence` is the claims at hand, an inventory of them when the issuer supplied one, and
+  whether the request requires one. An inventory of the model is a total function, so the
+  model's type cannot say "no inventory": the `Option` here is what carries that state.
+* `unmet evidence profile` is the list of what is not met. With an inventory it is the
+  model's complete check. Without one it is `missingInventory` when an inventory is required,
+  and the model's check without an inventory otherwise. A required and absent inventory never
+  gives the result of the check without one (`unmet_of_missing`).
+* `subject` and `requirement` build the requirement on the claim of a generated artifact: the
+  subject is the site with the text of the generated code, so that a claim about other code is
+  not read.
+
+The theorems restate, for `unmet`, what the model proves of its checks: `unmet_eq_nil_iff`
+gives the meaning of "nothing unmet", and the others read off a satisfied requirement what it
+says of the claims (`Satisfied.witness`, `Satisfied.supporting`, `Satisfied.no_refutation`).
+-/
+
+namespace Evidentc.Realization.AssuranceAdapter
+
+open Evident.Verification
+open Evident.Verification.Assurance
+  (Claim Requirement AllowingRequirement AllowingProfile ClaimInventory Domain Status)
+
+/-- The evidence of a request. -/
+structure Evidence where
+  /-- The claims at hand. -/
+  claims : List Claim
+  /-- The issuer's inventory of the claims, when one was supplied. -/
+  inventory : Option ClaimInventory := none
+  /-- Whether the request requires an inventory. -/
+  inventoryRequired : Bool := false
+
+/-- What is not met. -/
+inductive Unmet where
+  /-- The request requires an inventory and none was supplied. No check was made. -/
+  | missingInventory
+  /-- The model reports the requirement `r`. `reasons` is the model's
+  `Requirement.refusals` for it. With an inventory, `counts` is the number of claims at hand
+  that the requirement reads and the number that the inventory states. -/
+  | requirement (r : AllowingRequirement) (reasons : List Assurance.Refusal)
+      (counts : Option (Nat × Nat))
+  deriving DecidableEq, Repr
+
+/-- What the claims of `e` do not meet of the profile `p`, by the model. -/
+def unmet (e : Evidence) (p : AllowingProfile) : List Unmet :=
+  match e.inventory with
+  | some inv =>
+    (Assurance.checkAllowingComplete inv e.claims p).map fun r =>
+      .requirement r (r.toRequirement.refusals r.allowed e.claims)
+        (some (e.claims.countP r.toRequirement.reads, inv r.claim r.subject))
+  | none =>
+    if e.inventoryRequired then [.missingInventory]
+    else
+      (Assurance.checkAllowing e.claims p).map fun r =>
+        .requirement r (r.toRequirement.refusals r.allowed e.claims) none
+
+/-- The subject of generated code: the site and the text of the code. The subject is the
+generated artifact itself, so a change of the printer's output changes the subject, and
+evidence about the earlier text is no longer read. -/
+def subject (site code : String) : String := site ++ ": " ++ code
+
+/-- The requirement on the claim `claim` about the subject `subject`: the level, over the
+range, with the allowed assumptions. -/
+def requirement (claim : String) (level : Status) (subject : String) (range : Domain)
+    (allowed : List String) : AllowingRequirement where
+  claim := claim
+  required := level
+  subject := some subject
+  domain := some range
+  allowed := allowed
+
+/-- A profile: the requirement `own`, then the requirements `further`, each with nothing
+allowed. -/
+def profile (own : AllowingRequirement) (further : Assurance.Profile) : AllowingProfile :=
+  own :: further.map fun r => { toRequirement := r }
+
+variable {e : Evidence} {p : AllowingProfile}
+
+/-- **Nothing unmet.** Either an inventory was supplied and every requirement is satisfied
+against it, by the model's complete check; or none was supplied, none is required, and every
+requirement is satisfied, by the model's check. -/
+theorem unmet_eq_nil_iff : unmet e p = [] ↔
+    (∃ inv, e.inventory = some inv ∧
+      ∀ r ∈ p, r.toRequirement.SatisfiedAllowingComplete inv r.allowed e.claims) ∨
+    (e.inventory = none ∧ e.inventoryRequired = false ∧
+      ∀ r ∈ p, r.toRequirement.SatisfiedAllowing r.allowed e.claims) := by
+  unfold unmet
+  cases hi : e.inventory with
+  | some inv =>
+    simp only [List.map_eq_nil_iff, Assurance.checkAllowingComplete_eq_nil_iff, Option.some.injEq,
+      exists_eq_left', reduceCtorEq, false_and, or_false]
+  | none =>
+    cases hr : e.inventoryRequired <;>
+      simp [Assurance.checkAllowing_eq_nil_iff]
+
+/-- Nothing unmet: every requirement of the profile is satisfied under its own allowed
+assumptions, in the model's sense. -/
+theorem satisfied_of_unmet_nil (h : unmet e p = []) {r : AllowingRequirement} (hr : r ∈ p) :
+    r.toRequirement.SatisfiedAllowing r.allowed e.claims := by
+  rcases unmet_eq_nil_iff.1 h with ⟨_, _, hall⟩ | ⟨_, _, hall⟩
+  · exact (hall r hr).2
+  · exact hall r hr
+
+/-- **A required inventory was used.** Nothing unmet with an inventory required: an inventory
+was supplied, and for every requirement the number of claims at hand that it reads is the
+number the inventory states. -/
+theorem complete_of_unmet_nil (h : unmet e p = []) (hreq : e.inventoryRequired = true) :
+    ∃ inv, e.inventory = some inv ∧
+      ∀ r ∈ p, e.claims.countP r.toRequirement.reads = inv r.claim r.subject := by
+  rcases unmet_eq_nil_iff.1 h with ⟨inv, hi, hall⟩ | ⟨_, hno, _⟩
+  · exact ⟨inv, hi, fun r hr => (hall r hr).1⟩
+  · rw [hreq] at hno
+    cases hno
+
+/-- **A required and absent inventory is a refusal**, whatever the claims and the profile:
+the check without an inventory is not consulted. -/
+theorem unmet_of_missing (hi : e.inventory = none) (hreq : e.inventoryRequired = true) :
+    unmet e p = [.missingInventory] := by
+  simp [unmet, hi, hreq]
+
+/-- **An incomplete set of claims is reported.** With an inventory, a requirement of the
+profile for which the number of claims at hand differs from the number stated is among what is
+unmet, with both numbers. -/
+theorem incomplete_mem_unmet {inv : ClaimInventory} {r : AllowingRequirement}
+    (hi : e.inventory = some inv) (hr : r ∈ p)
+    (hne : e.claims.countP r.toRequirement.reads ≠ inv r.claim r.subject) :
+    .requirement r (r.toRequirement.refusals r.allowed e.claims)
+      (some (e.claims.countP r.toRequirement.reads, inv r.claim r.subject)) ∈ unmet e p := by
+  simp only [unmet, hi]
+  refine List.mem_map.2 ⟨r, ?_, rfl⟩
+  simp only [Assurance.checkAllowingComplete, List.mem_filter, hr, true_and, Bool.not_eq_true',
+    Bool.and_eq_false_iff, beq_eq_false_iff_ne]
+  exact .inl hne
+
+/-- **The reasons are the model's.** A requirement that is reported is one of the profile,
+and its reasons are the value of the model's `Requirement.refusals`. -/
+theorem mem_unmet {r : AllowingRequirement} {reasons : List Assurance.Refusal}
+    {counts : Option (Nat × Nat)} (h : .requirement r reasons counts ∈ unmet e p) :
+    r ∈ p ∧ reasons = r.toRequirement.refusals r.allowed e.claims := by
+  unfold unmet at h
+  split at h
+  · obtain ⟨r', hr', heq⟩ := List.mem_map.1 h
+    cases heq
+    exact ⟨(List.mem_filter.1 hr').1, rfl⟩
+  · split at h
+    · simp at h
+    · obtain ⟨r', hr', heq⟩ := List.mem_map.1 h
+      cases heq
+      exact ⟨(List.mem_filter.1 hr').1, rfl⟩
+
+/-! ## What a satisfied requirement says of the claims -/
+
+variable {allowed : List String} {cs : List Claim} {r : Requirement}
+
+/-- **Subject and range.** A satisfied requirement about the subject `s` over the range `D`
+has a witness: a claim with the id, about `s`, at the level, over a range that contains every
+point of `D`. -/
+theorem Satisfied.witness {s : String} {D : Domain} (h : r.SatisfiedAllowing allowed cs)
+    (hs : r.subject = some s) (hd : r.domain = some D) :
+    ∃ c ∈ cs, c.id = r.claim ∧ c.subject = some s ∧ r.required ≤ c.status ∧
+      ∃ E, c.domain = some E ∧ ∀ x, D.Holds x → E.Holds x := by
+  obtain ⟨⟨c, hc, hreads, hcov⟩, hall, _⟩ := h
+  cases hE : c.domain with
+  | none => simp [Requirement.covers, hd, hE] at hcov
+  | some E =>
+    have hsub : D.sub E = true := by simpa [Requirement.covers, hd, hE] using hcov
+    exact ⟨c, hc, hreads.1, hreads.2.trans hs, (hall c hc ⟨hreads, hcov⟩).1, E, hE,
+      Domain.sub_sound hsub⟩
+
+/-- **Levels and assumptions.** Under a satisfied requirement, every claim that supports it
+is at the level, whatever is allowed, and carries only allowed assumptions. -/
+theorem Satisfied.supporting (h : r.SatisfiedAllowing allowed cs) {c : Claim} (hc : c ∈ cs)
+    (hs : r.Supports c) : r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed :=
+  h.2.1 c hc hs
+
+/-- **Refutations.** A requirement for a level other than `refuted` is not satisfied while a
+refutation applies to it, whatever is allowed and whatever else supports it. -/
+theorem Satisfied.no_refutation (h : r.SatisfiedAllowing allowed cs)
+    (hreq : r.required ≠ .refuted) {c : Claim} (hc : c ∈ cs) : ¬ r.Refutes c :=
+  fun ⟨hreads, hstatus, hel⟩ =>
+    Requirement.not_satisfiedAllowing_of_refuted hc hreads hstatus hel hreq h
+
+end Evidentc.Realization.AssuranceAdapter
