@@ -38,6 +38,32 @@ that model.
 A requirement asks that a claim reach a level (`Level`): proven, or at least tested.
 `runCheck` reads requirements as `claim=level,claim=level`, checks them with
 `Evident.Verification.Assurance.check`, and reports every one that the claims do not meet.
+
+A claim of the assurance model may name a subject: what it is about, for example the model or
+the code generated from it. A manifest claim has no such field. A generator that says what its
+claims are about passes a table from claim ids to subjects (`Claim.toStdAbout`,
+`unmetRequirementsAbout`, `runCheckAbout`); an id that the table maps to `none` has no subject,
+and `Claim.toStd`, `unmetRequirements` and `runCheck` are the table that maps every id to
+`none`. A requirement names a subject as `claim@subject=level`, and the pair of id and subject
+is matched exactly: a requirement written `claim=level` reads only claims with no subject, so
+it is not met by a claim to which the table gives a subject
+(`unmetRequirementsAbout_no_subject`), and a requirement written `claim@subject=level` reads
+only the claims about that subject. The subject is the text between the first `@` and the
+`=`, compared as written; it cannot contain `=` or `,`. A claim id that contains `@` can
+therefore not be required: `a@b=proven` is the id `a` about the subject `b`, and `@b=proven`
+and `a@=proven` are errors. Nor can an id that contains `=` or `,`. `claimsWellFormed` rejects
+such ids.
+
+The table fails open in one direction. Removing the row of an id turns a requirement
+`id@subject=level` from met to unmet, which is safe, but turns a requirement `id=level` from
+unmet to met when the claim reaches the level: a claim that lost its subject is read as a
+claim about nothing in particular. The check does not tell "this claim has no subject" from
+"the table has no row for this claim", and it does not pin the table; both are assumptions of
+a verdict on a requirement without `@` (a third state and a pin of the table are the subject
+of issue #793). A requirement without `@` is parsed
+as before (`parseRequirement_of_no_at`) and, with the table that maps every id to `none`,
+gets the verdict of the reading by id alone (`satisfied_toStd_iff_satisfiedById`) and the same
+message (`unmetMessageAbout_none`).
 -/
 
 namespace Evidentc
@@ -64,6 +90,17 @@ assumptions. -/
 def Claim.toStd (c : Claim) : Evident.Verification.Assurance.Claim :=
   { id := c.id, status := c.status, evidence := c.evidence, scope := c.scope,
     premises := [], assumptions := [] }
+
+/-- A manifest claim as a claim of the assurance model about the subject that the table
+`subjectOf` gives its id, with no premises and no assumptions. An id that the table maps to
+`none` has no subject. -/
+def Claim.toStdAbout (subjectOf : String → Option String) (c : Claim) :
+    Evident.Verification.Assurance.Claim :=
+  { id := c.id, status := c.status, evidence := c.evidence, scope := c.scope,
+    premises := [], assumptions := [], subject := subjectOf c.id }
+
+/-- `Claim.toStd` is `Claim.toStdAbout` with the table that maps every id to `none`. -/
+theorem Claim.toStdAbout_none (c : Claim) : c.toStdAbout (fun _ => none) = c.toStd := rfl
 
 /-- One claim as an inline JSON object with the keys `claim`, `status`, `evidence` and
 `scope`, in this order. -/
@@ -102,14 +139,18 @@ def claimsJsonWithBuildProfiles (depth : Nat) (cs : List Claim) (ps : List Build
 def withBuildProfiles (cs : List Claim) (ps : List BuildProfileClaim) : List Claim :=
   cs ++ ps.map BuildProfileClaim.toClaim
 
-/-- Every id of the claims and the build-profile claims is used once, and every build-profile
-claim has a non-empty build profile that its id names. The manifest functions do not check
+/-- Every id of the claims and the build-profile claims is used once, every build-profile
+claim has a non-empty build profile that its id names, and no id contains `@`, `=` or `,`,
+which a requirement (`claim@subject=level,claim=level`) cannot name in an id. The manifest
+functions do not check
 it; by convention each generator checks its claims with it (`#guard`). The requirement checker
 does not rest on it: it reads every claim with a requirement's id, which for well-formed
 claims is the first (`satisfied_iff_satisfiedFirst_of_wellFormed`). -/
 def claimsWellFormed (cs : List Claim) (ps : List BuildProfileClaim) : Bool :=
   decide ((withBuildProfiles cs ps).map (·.id)).Nodup &&
-    ps.all (fun p => !p.buildProfile.isEmpty && p.idNamesBuildProfile)
+    ps.all (fun p => !p.buildProfile.isEmpty && p.idNamesBuildProfile) &&
+    (withBuildProfiles cs ps).all fun c =>
+      !(c.id.contains '@' || c.id.contains '=' || c.id.contains ',')
 
 /-- Build-profile claims change no requirement on an id that none of them has: such a requirement is
 satisfied with them exactly when it is satisfied by the other claims alone. -/
@@ -126,10 +167,19 @@ theorem satisfied_withBuildProfiles {cs : List Claim} {ps : List BuildProfileCla
   constructor
   · rintro ⟨⟨c, hc | hc, hid⟩, hall⟩
     · exact ⟨⟨c, hc, hid⟩, fun d hd => hall d (.inl hd)⟩
-    · exact absurd hid (hno c hc)
+    · exact absurd hid.1 (hno c hc)
   · rintro ⟨⟨c, hc, hid⟩, hall⟩
     exact ⟨⟨c, .inl hc, hid⟩, fun d hd hdid =>
-      hd.elim (fun hd => hall d hd hdid) fun hd => absurd hdid (hno d hd)⟩
+      hd.elim (fun hd => hall d hd hdid) fun hd => absurd hdid.1 (hno d hd)⟩
+
+/-- Compatibility: manifest claims read with no subject (`Claim.toStd`) satisfy a requirement
+that names no subject exactly when they do under the reading by id alone, the reading of the
+check before requirements could name a subject. -/
+theorem satisfied_toStd_iff_satisfiedById {cs : List Claim}
+    {r : Evident.Verification.Assurance.Requirement} (hr : r.subject = none) :
+    r.Satisfied (cs.map Claim.toStd) ↔ r.SatisfiedById (cs.map Claim.toStd) :=
+  Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedById
+    (fun c hc => by obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc; rfl) hr
 
 /-- Compatibility: for claims whose ids are used once (`claimsWellFormed`), a requirement is
 satisfied exactly when the first claim with its id reaches it. Reading every claim with the id
@@ -140,7 +190,7 @@ theorem satisfied_iff_satisfiedFirst_of_wellFormed {cs : List Claim} {ps : List 
       r.SatisfiedFirst ((withBuildProfiles cs ps).map Claim.toStd) := by
   apply Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedFirst
   simp only [claimsWellFormed, Bool.and_eq_true, decide_eq_true_eq] at h
-  simpa [List.map_map, Function.comp_def, Claim.toStd] using h.1
+  simpa [List.map_map, Function.comp_def, Claim.toStd] using h.1.1
 
 /-! ## Requirements -/
 
@@ -183,45 +233,154 @@ theorem Level.satisfiedBy_tested (s : Status) :
     Level.tested.satisfiedBy s = true ↔ s = .proven ∨ s = .tested := by
   cases s <;> decide
 
-/-- The profile written as `spec` (`claim=level,claim=level`), in its order. An error
+/-- The requirement written as `item` (`claim=level`), with no subject. An error for a
+malformed item or an unknown level. -/
+def parseRequirementPlain (item : String) :
+    Except String Evident.Verification.Assurance.Requirement :=
+  match item.splitOn "=" with
+  | [id, lvl] =>
+    match Level.parse lvl with
+    | some l => pure { claim := id, required := l.toStatus }
+    | none => throw s!"unknown level {lvl}"
+  | _ => throw s!"bad requirement {item}"
+
+/-- The requirement written as `item` when the text before its `=` has an `@`
+(`claim@subject=level`): the id is the text before the first `@` and the subject the text
+after it, which may contain further `@`. An error for an empty id or an empty subject. An
+item with no `@` before the `=` is read by `parseRequirementPlain`. -/
+def parseRequirementAbout (item : String) :
+    Except String Evident.Verification.Assurance.Requirement :=
+  match item.splitOn "=" with
+  | [key, lvl] =>
+    match key.splitOn "@" with
+    | id :: s :: rest =>
+      let subject := "@".intercalate (s :: rest)
+      if id.isEmpty then throw s!"bad requirement {item}: no claim id before @"
+      else if subject.isEmpty then throw s!"bad requirement {item}: no subject after @"
+      else
+        match Level.parse lvl with
+        | some l => pure { claim := id, required := l.toStatus, subject := some subject }
+        | none => throw s!"unknown level {lvl}"
+    | _ => parseRequirementPlain item
+  | _ => throw s!"bad requirement {item}"
+
+/-- The requirement written as `item`: `claim=level`, with no subject, or
+`claim@subject=level`. An item that contains no `@` is read by `parseRequirementPlain`
+alone. -/
+def parseRequirement (item : String) :
+    Except String Evident.Verification.Assurance.Requirement :=
+  if item.contains '@' then parseRequirementAbout item else parseRequirementPlain item
+
+/-- An item with no `@` is parsed as an item was before requirements could name a subject. -/
+theorem parseRequirement_of_no_at {item : String} (h : item.contains '@' = false) :
+    parseRequirement item = parseRequirementPlain item := by
+  simp [parseRequirement, h]
+
+/-- An item with no `@` names no subject. -/
+theorem parseRequirement_subject_of_no_at {item : String}
+    {r : Evident.Verification.Assurance.Requirement} (hat : item.contains '@' = false)
+    (h : parseRequirement item = .ok r) : r.subject = none := by
+  rw [parseRequirement_of_no_at hat] at h
+  unfold parseRequirementPlain at h
+  split at h
+  · split at h
+    · cases h; rfl
+    · cases h
+  · cases h
+
+/-- The profile written as `spec` (`claim=level,claim@subject=level`), in its order. An error
 for the first malformed item or unknown level. -/
 def parseProfile (spec : String) : Except String Evident.Verification.Assurance.Profile :=
-  (spec.splitOn ",").mapM fun item =>
-    match item.splitOn "=" with
-    | [id, lvl] =>
-      match Level.parse lvl with
-      | some l => pure { claim := id, required := l.toStatus }
-      | none => throw s!"unknown level {lvl}"
-    | _ => throw s!"bad requirement {item}"
+  (spec.splitOn ",").mapM parseRequirement
+
+private theorem exists_of_mem_mapM {α β : Type} {f : α → Except String β} :
+    ∀ {l : List α} {p : List β}, l.mapM f = .ok p → ∀ a ∈ l, ∃ b ∈ p, f a = .ok b
+  | [], _, _, _, ha => nomatch ha
+  | x :: xs, p, h, a, ha => by
+    rw [List.mapM_cons] at h
+    cases hx : f x with
+    | error e => simp [hx, bind, Except.bind] at h
+    | ok b =>
+      cases hxs : xs.mapM f with
+      | error e => simp [hx, hxs, bind, Except.bind] at h
+      | ok bs =>
+        simp only [hx, hxs, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        rcases List.mem_cons.1 ha with rfl | ha
+        · exact ⟨b, List.mem_cons_self .., hx⟩
+        · obtain ⟨b', hb', hfa⟩ := exists_of_mem_mapM hxs a ha
+          exact ⟨b', List.mem_cons_of_mem _ hb', hfa⟩
+
+/-- Every item of a spec that parses is parsed into a requirement of its profile. -/
+theorem parseProfile_mem {spec item : String} {p : Evident.Verification.Assurance.Profile}
+    (hp : parseProfile spec = .ok p) (hi : item ∈ spec.splitOn ",") :
+    ∃ r ∈ p, parseRequirement item = .ok r :=
+  exists_of_mem_mapM hp item hi
 
 /-- The message for a requirement that `claims` do not meet: it names the first claim with the
 id that does not reach the requirement, since every claim with the id is read. It is meant for
-an unmet requirement: for a met one it answers that there is no such claim. -/
+an unmet requirement: for a met one it answers that there is no such claim. It is the message
+for claims and requirements with no subject (`unmetMessageAbout_none`). -/
 def unmetMessage (claims : List Claim) (r : Evident.Verification.Assurance.Requirement) : String :=
   match claims.find? (fun c => c.id == r.claim && !r.required.ble c.status) with
   | none => s!"{r.claim}: no such claim"
   | some c =>
     s!"{r.claim}: required {Status.text r.required}, actual {c.status.text} ({c.scope})"
 
-/-- The requirements in `spec` (`claim=level,claim=level`) that `claims` do not meet,
-one message each, in the order of `spec`: the failing requirements of
-`Evident.Verification.Assurance.check`. An error for a malformed item or an unknown level;
-nothing is reported then. -/
-def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) := do
-  let p ← parseProfile spec
-  match Evident.Verification.Assurance.check (claims.map Claim.toStd) p with
-  | .met => pure []
-  | .unmet f => pure (f.map (unmetMessage claims))
+/-- The message for a requirement that `claims`, about the subjects of the table `subjectOf`,
+do not meet. It names the first claim with the id and the subject that does not reach the
+requirement. When no claim has the id and the subject but claims have the id, it says which
+subject those are about (the table gives one subject per id), or `<none>` for no subject. It
+is meant for an unmet requirement: for a met one it answers that there is no such claim. -/
+def unmetMessageAbout (subjectOf : String → Option String) (claims : List Claim)
+    (r : Evident.Verification.Assurance.Requirement) : String :=
+  match claims.find? (fun c =>
+    c.id == r.claim && subjectOf c.id == r.subject && !r.required.ble c.status) with
+  | some c =>
+    s!"{r.claim}: required {Status.text r.required}, actual {c.status.text} ({c.scope})"
+  | none =>
+    if claims.any (·.id == r.claim) && subjectOf r.claim != r.subject then
+      let wanted := match r.subject with
+        | none => "without a subject"
+        | some s => s!"about {s}"
+      s!"{r.claim}: required {Status.text r.required}, no claim {wanted} " ++
+        s!"(claims exist about: {(subjectOf r.claim).getD "<none>"})"
+    else s!"{r.claim}: no such claim"
 
-/-- `unmetRequirements` reports nothing exactly when every requirement of the parsed
+/-- With no subject in the table or in the requirement, the message is `unmetMessage`. -/
+theorem unmetMessageAbout_none (claims : List Claim)
+    {r : Evident.Verification.Assurance.Requirement} (hr : r.subject = none) :
+    unmetMessageAbout (fun _ => none) claims r = unmetMessage claims r := by
+  simp only [unmetMessageAbout, unmetMessage, hr, beq_self_eq_true, Bool.and_true,
+    bne_self_eq_false, Bool.and_false, Bool.false_eq_true, ite_false]
+  cases claims.find? (fun c => c.id == r.claim && !r.required.ble c.status) <;> rfl
+
+/-- The requirements in `spec` (`claim=level,claim@subject=level`) that `claims`, about the
+subjects of the table `subjectOf`, do not meet, one message each, in the order of `spec`: the
+failing requirements of `Evident.Verification.Assurance.check`. An error for a malformed item
+or an unknown level; nothing is reported then. -/
+def unmetRequirementsAbout (subjectOf : String → Option String) (claims : List Claim)
+    (spec : String) : Except String (List String) := do
+  let p ← parseProfile spec
+  match Evident.Verification.Assurance.check (claims.map (Claim.toStdAbout subjectOf)) p with
+  | .met => pure []
+  | .unmet f => pure (f.map (unmetMessageAbout subjectOf claims))
+
+/-- The requirements in `spec` that `claims`, read with no subject, do not meet:
+`unmetRequirementsAbout` with the table that maps every id to `none`. -/
+def unmetRequirements (claims : List Claim) (spec : String) : Except String (List String) :=
+  unmetRequirementsAbout (fun _ => none) claims spec
+
+/-- `unmetRequirementsAbout` reports nothing exactly when every requirement of the parsed
 profile is satisfied in the assurance model. -/
-theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
-    {p : Evident.Verification.Assurance.Profile} (hp : parseProfile spec = .ok p) :
-    unmetRequirements claims spec = .ok [] ↔
-      ∀ r ∈ p, r.Satisfied (claims.map Claim.toStd) := by
+theorem unmetRequirementsAbout_eq_nil_iff {subjectOf : String → Option String}
+    {claims : List Claim} {spec : String} {p : Evident.Verification.Assurance.Profile}
+    (hp : parseProfile spec = .ok p) :
+    unmetRequirementsAbout subjectOf claims spec = .ok [] ↔
+      ∀ r ∈ p, r.Satisfied (claims.map (Claim.toStdAbout subjectOf)) := by
   rw [← Evident.Verification.Assurance.check_met_iff]
-  simp only [unmetRequirements, hp, bind, Except.bind]
-  cases h : Evident.Verification.Assurance.check (claims.map Claim.toStd) p with
+  simp only [unmetRequirementsAbout, hp, bind, Except.bind]
+  cases h : Evident.Verification.Assurance.check (claims.map (Claim.toStdAbout subjectOf)) p with
   | met => simp [pure, Except.pure]
   | unmet f =>
     have hne := (Evident.Verification.Assurance.check_unmet_iff.1 h).2
@@ -229,17 +388,51 @@ theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
     | nil => exact absurd rfl hne
     | cons _ _ => simp [pure, Except.pure]
 
-/-- The `check` command of a generator: prints `requirements met` and returns 0, or
-prints every unmet requirement to standard error and returns 1. A malformed `spec` is
-thrown as an error. -/
-def runCheck (claims : List Claim) (spec : String) : IO UInt32 := do
-  let unmet ← IO.ofExcept (unmetRequirements claims spec)
+/-- `unmetRequirements` reports nothing exactly when every requirement of the parsed
+profile is satisfied in the assurance model. -/
+theorem unmetRequirements_eq_nil_iff {claims : List Claim} {spec : String}
+    {p : Evident.Verification.Assurance.Profile} (hp : parseProfile spec = .ok p) :
+    unmetRequirements claims spec = .ok [] ↔
+      ∀ r ∈ p, r.Satisfied (claims.map Claim.toStd) :=
+  unmetRequirementsAbout_eq_nil_iff (subjectOf := fun _ => none) hp
+
+/-- Security: a requirement that names no subject is not met by claims about a subject. When
+nothing is reported, every item of `spec` with no `@` parses into a requirement whose id is
+the id of a claim to which the table gives no subject; so when the table gives a subject to
+every claim with the id of such an item, the item is reported as unmet, whatever the status of
+those claims. -/
+theorem unmetRequirementsAbout_no_subject {subjectOf : String → Option String}
+    {claims : List Claim} {spec item : String}
+    (h : unmetRequirementsAbout subjectOf claims spec = .ok [])
+    (hi : item ∈ spec.splitOn ",") (hat : item.contains '@' = false) :
+    ∃ r, parseRequirement item = .ok r ∧
+      ∃ c ∈ claims, c.id = r.claim ∧ subjectOf c.id = none := by
+  cases hp : parseProfile spec with
+  | error e => simp [unmetRequirementsAbout, hp, bind, Except.bind] at h
+  | ok p =>
+    obtain ⟨r, hr, hparse⟩ := parseProfile_mem hp hi
+    obtain ⟨⟨c', hc', hid, hsub⟩, _⟩ := (unmetRequirementsAbout_eq_nil_iff hp).1 h r hr
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hc'
+    exact ⟨r, hparse, c, hc, hid,
+      hsub.trans (parseRequirement_subject_of_no_at hat hparse)⟩
+
+/-- The `check` command of a generator whose claims are about the subjects of the table
+`subjectOf`: prints `requirements met` and returns 0, or prints every unmet requirement to
+standard error and returns 1. A malformed `spec` is thrown as an error. -/
+def runCheckAbout (subjectOf : String → Option String) (claims : List Claim) (spec : String) :
+    IO UInt32 := do
+  let unmet ← IO.ofExcept (unmetRequirementsAbout subjectOf claims spec)
   if unmet.isEmpty then
     IO.println "requirements met"; pure 0
   else
     IO.eprintln "requirements unmet:"
     for u in unmet do IO.eprintln s!"  {u}"
     pure 1
+
+/-- The `check` command of a generator whose claims have no subject: `runCheckAbout` with the
+table that maps every id to `none`. -/
+def runCheck (claims : List Claim) (spec : String) : IO UInt32 :=
+  runCheckAbout (fun _ => none) claims spec
 
 end Evidentc
 
@@ -260,6 +453,90 @@ open Evidentc in
 open Evidentc in
 #guard unmetRequirements [⟨"a", .refuted, "", "s2"⟩, ⟨"a", .proven, "", "s1"⟩] "a=proven" matches
   .ok ["a: required proven, actual refuted (s2)"]
+-- Without `@` and without a table, the reports and errors are the texts below, which are the
+-- ones of the check before requirements could name a subject: met, unmet by status and no
+-- such claim (above), a malformed item, an unknown level (above) and the empty spec.
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "sa"⟩] "a=proven" matches .ok []
+open Evidentc in
+#guard unmetRequirements [⟨"a", .tested, "", "sa"⟩] "a=proven,a=tested" matches
+  .ok ["a: required proven, actual tested (sa)"]
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "sa"⟩] "b=proven" matches .ok ["b: no such claim"]
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "sa"⟩] "a" matches .error "bad requirement a"
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "sa"⟩] "a=proven=x" matches
+  .error "bad requirement a=proven=x"
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "sa"⟩] "a=proven," matches .error "bad requirement "
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "sa"⟩] "" matches .error "bad requirement "
+-- The grammar of a subject: the id is the text before the first `@`, the subject the text
+-- after it; an empty id or subject is an error.
+open Evidentc in
+#guard parseProfile "a@rust=proven,b=tested" matches
+  .ok [⟨"a", .proven, some "rust"⟩, ⟨"b", .tested, none⟩]
+open Evidentc in
+#guard parseProfile "a@b@c=proven" matches .ok [⟨"a", .proven, some "b@c"⟩]
+open Evidentc in
+#guard parseProfile "a@=proven" matches .error "bad requirement a@=proven: no subject after @"
+open Evidentc in
+#guard parseProfile "@rust=proven" matches
+  .error "bad requirement @rust=proven: no claim id before @"
+open Evidentc in
+#guard parseProfile "a@rust=assumed" matches .error "unknown level assumed"
+open Evidentc in
+#guard parseProfile "a@rust" matches .error "bad requirement a@rust"
+open Evidentc in
+#guard parseProfile "a=proven@rust" matches .error "unknown level proven@rust"
+-- Subjects are matched exactly. With the claim `stability` about the model: a requirement
+-- about the generated code is unmet, a requirement that names no subject is unmet, and the
+-- requirement about the model is met. A claim that the table gives no subject is read as
+-- before, and is not about any subject.
+open Evidentc in
+private def subjectOfExample : String → Option String
+  | "stability" => some "model"
+  | _ => none
+open Evidentc in
+private def subjectClaimsExample : List Claim :=
+  [⟨"stability", .proven, "", "ss"⟩, ⟨"a", .proven, "", "sa"⟩]
+open Evidentc in
+#guard unmetRequirementsAbout subjectOfExample subjectClaimsExample "stability@rust=proven" matches
+  .ok ["stability: required proven, no claim about rust (claims exist about: model)"]
+open Evidentc in
+#guard unmetRequirementsAbout subjectOfExample subjectClaimsExample "stability=proven" matches
+  .ok ["stability: required proven, no claim without a subject (claims exist about: model)"]
+open Evidentc in
+#guard unmetRequirementsAbout subjectOfExample subjectClaimsExample
+  "stability@model=proven,a=proven" matches .ok []
+open Evidentc in
+#guard unmetRequirementsAbout subjectOfExample subjectClaimsExample
+  "a@rust=proven,b@rust=proven" matches
+  .ok ["a: required proven, no claim about rust (claims exist about: <none>)",
+    "b: no such claim"]
+open Evidentc in
+#guard unmetRequirementsAbout subjectOfExample
+  [⟨"stability", .tested, "", "ss"⟩] "stability@model=proven" matches
+  .ok ["stability: required proven, actual tested (ss)"]
+-- The message of a requirement about a subject names the level of the claim about that
+-- subject; a claim with the id about another subject is not named as the one that falls
+-- short, although it does not reach the level either.
+open Evidentc in
+#guard unmetRequirementsAbout (fun id => if id == "stability" then some "rust" else none)
+  [⟨"stability", .tested, "", "ss"⟩] "stability@rust=proven" matches
+  .ok ["stability: required proven, actual tested (ss)"]
+open Evidentc in
+#guard unmetRequirementsAbout (fun id => if id == "stability" then some "rust" else none)
+  [⟨"stability", .tested, "", "ss"⟩] "stability=proven" matches
+  .ok ["stability: required proven, no claim without a subject (claims exist about: rust)"]
+-- Without a table the same claims have no subject: the requirement that names none is met,
+-- and the requirement about the model is not.
+open Evidentc in
+#guard unmetRequirements subjectClaimsExample "stability=proven" matches .ok []
+open Evidentc in
+#guard unmetRequirements subjectClaimsExample "stability@model=proven" matches
+  .ok ["stability: required proven, no claim about model (claims exist about: <none>)"]
 -- One claim per build profile: the same comparison, met in one profile and refuted in the
 -- other, renders with its build profile, and the checker reads each by its own id. A
 -- requirement that names no build profile finds no claim.
@@ -282,6 +559,16 @@ open Evidentc in
 #guard claimsWellFormed [⟨"a", .proven, "", "sa"⟩] profileClaimsExample
 open Evidentc in
 #guard !claimsWellFormed [⟨"c_debug", .proven, "", "sa"⟩] profileClaimsExample
+-- An id that a requirement cannot name is not well formed.
+open Evidentc in
+#guard !claimsWellFormed [⟨"a@rust", .proven, "", "sa"⟩] []
+open Evidentc in
+#guard !claimsWellFormed [⟨"a=b", .proven, "", "sa"⟩] []
+open Evidentc in
+#guard !claimsWellFormed [⟨"a,b", .proven, "", "sa"⟩] []
+open Evidentc in
+#guard !claimsWellFormed []
+  [{ id := "c@_debug", status := .tested, evidence := "", scope := "", buildProfile := "debug" }]
 open Evidentc in
 #guard !claimsWellFormed []
   [{ id := "c_release", status := .tested, evidence := "e", scope := "s", buildProfile := "debug" }]

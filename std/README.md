@@ -21,6 +21,31 @@ meets it and none of them is refuted. Adding a support that is not refuted never
 requirement into an unmet one; adding a refuted support makes every requirement on that
 conclusion unmet, since a refutation is evidence that the conclusion is false.
 
+A claim and a requirement may name a subject: what the claim is about, for example a model or
+the code generated from it. The key of a requirement is the pair of its id and its subject,
+matched exactly (`Requirement.Reads`): a requirement that names a subject reads only the
+claims about that subject, and a requirement that names none reads only the claims that name
+none, so a proof about a model does not meet a requirement on the generated code
+(`Requirement.not_satisfied_of_no_claim_about`), and a claim about some subject does not meet
+a requirement that does not say which subject it means
+(`Requirement.not_satisfied_of_only_claims_about`). Claims and requirements without a subject
+keep the verdict of the reading by id alone (`Requirement.satisfied_iff_satisfiedById`). When
+the issuer of the claims starts to give a claim a subject, the requirements that name its id
+without a subject stop being met and must be rewritten to name the subject; this is
+deliberate. An inventory of claims counts the records for each id and subject
+(`ClaimInventory`). Evidence about a subject is never reused implicitly by a derivation:
+`deriveFrom` reads only the claims that name no subject (`deriveFrom_filter_no_subject`), and
+a conclusion of `derive`, which names none, is at most unknown when a premise names one
+(`derive_status_le_unknown`). The explicit forms `deriveAbout` and `deriveFromAbout` state the
+subject of the conclusion and name each premise by its id and subject; the conclusion records
+those keys, every record with a key is a premise, so a refuted one is not hidden and the
+order of the claims does not matter (`deriveFromAbout_refuted`,
+`deriveFromAbout_status_perm`). That such a transfer is justified is outside the model and
+must itself be a premise. The limits: a subject is a free string, compared as written and not
+interpreted; there is no claim about every subject, so a refuted claim fails the requirements
+with its id and its own subject and no other (`Requirement.satisfied_cons_of_subject_ne`);
+and a conclusion with supports and a requirement on supports carry no subject.
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The

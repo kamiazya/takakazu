@@ -114,7 +114,7 @@ def channelRust : Evident.Verification.Assurance.Claim :=
     ["channel_bound_under_rust_contract", "rust_lowering_relative", "rust_exp_within_bound",
       "rust_f32_is_ieee_binary32", "target_semantics_faithful"] with
   | some c => c
-  | none => ⟨"channel_error_bound_rust", .unknown, "a premise is missing", "", [], []⟩
+  | none => ⟨"channel_error_bound_rust", .unknown, "a premise is missing", "", [], [], none⟩
 
 /-- A derived claim as a manifest claim (its premises and assumptions are rendered separately). -/
 def ofStd (c : Evident.Verification.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩

@@ -13,10 +13,13 @@ defines:
 * `Claim`, a claim with the ids of its premises and its named assumptions;
 * `combineStatus`, `combineAssumptions` and `derive`, the conclusion of a step from
   premise claims;
-* `Requirement`, `Profile` and `check`, the check of a set of claims against a profile;
-* `Inventory` and `checkComplete`, the same check against the issuer's count of the records
-  for each id, which detects a removed record (the section "Completeness against an
-  inventory" below);
+* `Requirement`, `Profile` and `check`, the check of a set of claims against a profile; a
+  claim and a requirement may name a subject (what the claim is about, for example a model or
+  the code generated from it), and a requirement reads the claims with its id and its
+  subject (`Requirement.Reads`);
+* `ClaimInventory` and `checkComplete`, the same check against the issuer's count of the
+  records for each id and subject, which detects a removed record (the section "Completeness
+  against an inventory" below);
 * `Support` and `Conclusion`, a conclusion with several independent supports (a proof
   under named assumptions, a test on a stated range), `deriveSupports`, and
   `SupportRequirement` and `checkSupports`, the check of conclusions against a profile
@@ -34,12 +37,20 @@ What is proven, by theorem:
 * a refuted premise makes the conclusion refuted: `combineStatus_refuted`;
 * the check is sound and complete: `check_met_iff`, `check_unmet_iff`;
 * strengthening evidence never turns "met" into "unmet": `check_mono`;
-* a requirement reads every claim with its id, so the verdict does not depend on the order of
-  the claims (`Requirement.satisfied_perm`, `check_perm`) and a refuted claim with the id
-  fails the requirement (`Requirement.not_satisfied_of_refuted`); this is at most as
-  permissive as reading the first claim with the id
+* a requirement reads every claim with its id and its subject, so the verdict does not depend
+  on the order of the claims (`Requirement.satisfied_perm`, `check_perm`) and a refuted claim
+  that it reads fails the requirement (`Requirement.not_satisfied_of_refuted`); this is at
+  most as permissive as reading the first such claim
   (`Requirement.Satisfied.satisfiedFirst`), and the same when ids are pairwise distinct
   (`Requirement.satisfied_iff_satisfiedFirst`);
+* the subject is matched exactly: a requirement that names a subject is not satisfied by
+  claims about other subjects or about none (`Requirement.not_satisfied_of_no_claim_about`),
+  a requirement that names no subject is not satisfied by claims that name one
+  (`Requirement.not_satisfied_of_only_claims_about`), and a claim that a requirement does
+  not read, refuted or not, does not change its verdict
+  (`Requirement.satisfied_cons_of_not_reads`, `Requirement.satisfied_cons_of_subject_ne`);
+  when no claim and no requirement names a subject, the verdict is the one of the reading by
+  id alone (`Requirement.satisfied_iff_satisfiedById`);
 * the check against an inventory is sound and complete (`checkComplete_met_iff`,
   `checkSupportsComplete_eq_nil_iff`), and against an inventory that the full records match,
   removing claims or supports never turns "unmet" into "met"
@@ -61,6 +72,10 @@ Security propositions (threats and the propositions that rule them out inside th
 * *A refuted premise hidden behind a conclusion.* `combineStatus_refuted`.
 * *A refuted claim hidden behind another claim with the same id.*
   `Requirement.not_satisfied_of_refuted`, `Requirement.satisfied_perm`.
+* *A requirement met by a claim about something else.* A proof about a model does not meet a
+  requirement on the code generated from it, and a requirement that names no subject is not
+  met by a claim about some subject: `Requirement.not_satisfied_of_no_claim_about`,
+  `Requirement.not_satisfied_of_only_claims_about`.
 * *A refuted claim or support removed from the records.* Detected only against an inventory
   that the issuer issued with the records: `Requirement.SatisfiedComplete.of_sublist`,
   `SupportRequirement.SatisfiedComplete.of_sublist`.
@@ -76,6 +91,21 @@ against an inventory. `deriveFrom` and `Conclusion.deriveFrom` also look a premi
 first claim or conclusion with its id, and a premise that is not passed to `derive` at all is
 not missed by it. An inventory counts records: a refuted record replaced by a copy of another
 record keeps the count.
+
+A subject is a label with equality: the model does not interpret it, and two subjects that
+are spelled differently are different. There is no claim "about every subject": a refuted
+claim fails the requirements with its id and its subject and no other (a deliberate limit), so
+a refutation of a property of a model does not fail a requirement on that property of the
+generated code, and a requirement on each subject has to be written. Evidence about a subject
+is not reused implicitly by a derivation: `deriveFrom` reads only claims that name no subject
+(`deriveFrom_filter_no_subject`), and a conclusion of `derive`, which names none, is at most
+`unknown` when a premise names one (`derive_status_le_unknown`). The explicit forms
+`deriveAbout` and `deriveFromAbout` state the subject of the conclusion and name each premise
+by its id and subject; that such a transfer is justified (for example, that the generated code
+realizes the model) is outside the model and must itself be a premise. A conclusion records
+its premises as text, `id` or `id@subject` (`Claim.key`), which is ambiguous for an id that
+contains `@`. Conclusions with supports, supports and requirements on supports are keyed by
+id only: they carry no subject, and their inventory (`Inventory`) is by id.
 
 The namespace is `Evident.Verification.Assurance`, the name of this module, so that its names
 (`Claim`, `check`) do not collide with a model's own when `Evident` is opened. The entry module
@@ -189,7 +219,10 @@ name, or the program, platform and inputs of a test), its scope (what exactly is
 and where it stops), the ids of the claims it was derived from, and the names of the
 assumptions it rests on. A claim read from a manifest has no premises and no
 assumptions; an `assumed` claim is itself an assumption, named by its id
-(`Claim.carried`). -/
+(`Claim.carried`). The `subject` says what the claim is about (for example a model, or the
+code generated from it), or is `none`; it is a label that is compared for equality and not
+interpreted, and a requirement reads the claims with its own subject only
+(`Requirement.Reads`). -/
 structure Claim where
   id : String
   status : Status
@@ -197,6 +230,7 @@ structure Claim where
   scope : String
   premises : List String
   assumptions : List String
+  subject : Option String := none
   deriving Repr
 
 /-- The assumptions that a claim passes on to a conclusion derived from it: its own id
@@ -222,18 +256,72 @@ def combineStatus (ps : List Claim) : Status :=
 def combineAssumptions (ps : List Claim) : List String :=
   ps.flatMap Claim.carried
 
-/-- The conclusion `id` derived from the premises `ps`. -/
-def derive (id evidence scope : String) (ps : List Claim) : Claim where
+/-- The key of a claim as text, as a conclusion records its premises: the id of a claim with
+no subject, and `id@subject` for a claim about a subject. -/
+def Claim.key (c : Claim) : String :=
+  match c.subject with
+  | none => c.id
+  | some s => c.id ++ "@" ++ s
+
+/-- The conclusion `id` about `subject`, derived from the premises `ps`, which may be about
+other subjects or about none. This is the explicit transfer of evidence from one subject to
+another: whoever calls it states the subject of the conclusion, and the conclusion records
+the key of each premise (`Claim.key`). Its status is the greatest lower bound of the
+premises' statuses (`combineStatus`). -/
+def deriveAbout (subject : Option String) (id evidence scope : String) (ps : List Claim) :
+    Claim where
   id := id
   status := combineStatus ps
   evidence := evidence
   scope := scope
-  premises := ps.map (·.id)
+  premises := ps.map Claim.key
+  assumptions := combineAssumptions ps
+  subject := subject
+
+/-- The conclusion `id`, with no subject, derived from the premises `ps`. Evidence about a
+subject is not reused implicitly: when a premise names a subject, the conclusion is at most
+`unknown` (`derive_status_le_unknown`), and `refuted` when a premise is refuted, so that it is
+never stronger than a premise (`derive_status_le`). For premises that name no subject it is
+`deriveAbout none` (`derive_eq_deriveAbout`). A conclusion that rests on evidence about a
+subject is stated with `deriveAbout`. -/
+def derive (id evidence scope : String) (ps : List Claim) : Claim where
+  id := id
+  status :=
+    if ps.all (·.subject.isNone) then combineStatus ps else (combineStatus ps).meet .unknown
+  evidence := evidence
+  scope := scope
+  premises := ps.map Claim.key
   assumptions := combineAssumptions ps
 
-/-- The conclusion `id` derived from the claims of `cs` named by `premiseIds`, or `none`
-when one of them is missing: a missing premise is refused, not dropped. -/
+/-- The claims of `cs` with the id `k.1` and the subject `k.2`, in the order of `cs`. -/
+def recordsWith (cs : List Claim) (k : String × Option String) : List Claim :=
+  cs.filter fun c => c.id == k.1 && c.subject == k.2
+
+/-- The conclusion `id` about `subject`, derived from the claims of `cs` named by the keys
+`premises` (id and subject, matched exactly), or `none` when no claim has one of the keys: a
+missing premise is refused, not dropped. Every claim with a key is a premise, so with two
+records under one key the weakest decides, the result does not depend on the order of `cs`
+(`deriveFromAbout_status_perm`), and a refuted record is not hidden
+(`deriveFromAbout_refuted`). -/
+def deriveFromAbout (cs : List Claim) (id : String) (subject : Option String)
+    (evidence scope : String) (premises : List (String × Option String)) : Option Claim :=
+  if premises.all fun k => !(recordsWith cs k).isEmpty then
+    some (deriveAbout subject id evidence scope (premises.flatMap (recordsWith cs)))
+  else none
+
+/-- The conclusion `id`, with no subject, derived from the claims of `cs` with no subject
+named by `premiseIds`, or `none` when one of them is missing: a missing premise is refused,
+not dropped. A claim about a subject is not read; a conclusion that rests on one is stated
+with `deriveFromAbout`. -/
 def deriveFrom (cs : List Claim) (id evidence scope : String) (premiseIds : List String) :
+    Option Claim :=
+  deriveFromAbout cs id none evidence scope (premiseIds.map (·, none))
+
+/-- The derivation by id alone, whatever the subjects, reading the first claim with each id.
+No derivation uses it. It is what `deriveFrom` was before claims could name a subject, and it
+is defined to state that nothing changes for claims that name none and whose ids are
+pairwise distinct (`deriveFrom_eq_deriveFromById`). -/
+def deriveFromById (cs : List Claim) (id evidence scope : String) (premiseIds : List String) :
     Option Claim :=
   (premiseIds.mapM fun i => cs.find? (·.id == i)).map (derive id evidence scope)
 
@@ -300,52 +388,245 @@ theorem mem_combineAssumptions {ps : List Claim} {a : String} :
     a ∈ combineAssumptions ps ↔ ∃ p ∈ ps, a ∈ p.carried := by
   simp [combineAssumptions]
 
+/-! ### Derivation and subjects -/
+
+theorem Status.meet_left_comm (a b c : Status) : a.meet (b.meet c) = b.meet (a.meet c) := by
+  cases a <;> cases b <;> cases c <;> rfl
+
+theorem meetAll_perm {ps ps' : List Claim} (h : ps.Perm ps') : meetAll ps = meetAll ps' := by
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp only [meetAll, List.foldr_cons] at *; rw [ih]
+  | swap => simp only [meetAll, List.foldr_cons]; exact Status.meet_left_comm ..
+  | trans _ _ ih1 ih2 => exact ih1.trans ih2
+
+/-- The status of a conclusion does not depend on the order of its premises. -/
+theorem combineStatus_perm {ps ps' : List Claim} (h : ps.Perm ps') :
+    combineStatus ps = combineStatus ps' := by
+  have he : ps.isEmpty = ps'.isEmpty := by
+    have := h.length_eq
+    cases ps <;> cases ps' <;> simp_all
+  simp only [combineStatus, he, meetAll_perm h]
+
+/-- A conclusion of `derive` carries no subject, whatever the subjects of its premises. -/
+theorem derive_subject (id evidence scope : String) (ps : List Claim) :
+    (derive id evidence scope ps).subject = none := rfl
+
+/-- Compatibility: for premises that name no subject, `derive` is `deriveAbout none`: its
+status is `combineStatus`, as before claims could name a subject. -/
+theorem derive_eq_deriveAbout {ps : List Claim} (h : ∀ p ∈ ps, p.subject = none)
+    (id evidence scope : String) :
+    derive id evidence scope ps = deriveAbout none id evidence scope ps := by
+  have hall : ps.all (·.subject.isNone) = true :=
+    List.all_eq_true.2 fun p hp => by simp [h p hp]
+  simp [derive, deriveAbout, hall]
+
+/-- A conclusion of `derive` is never stronger than `combineStatus` of its premises, so never
+stronger than any premise (`combineStatus_le`). -/
+theorem derive_status_le (id evidence scope : String) (ps : List Claim) :
+    (derive id evidence scope ps).status ≤ combineStatus ps := by
+  simp only [derive]
+  split
+  · exact Status.le_refl _
+  · exact Status.meet_le_left _ _
+
+/-- Security: evidence about a subject is not reused implicitly. A conclusion of `derive`,
+which has no subject, is at most `unknown` when one of its premises names a subject. -/
+theorem derive_status_le_unknown {ps : List Claim} {p : Claim} (hp : p ∈ ps)
+    (hs : p.subject ≠ none) (id evidence scope : String) :
+    (derive id evidence scope ps).status ≤ .unknown := by
+  have hall : ps.all (·.subject.isNone) = false :=
+    List.all_eq_false.2 ⟨p, hp, by cases h : p.subject <;> simp_all⟩
+  simp only [derive, hall, Bool.false_eq_true, ↓reduceIte]
+  exact Status.meet_le_right _ _
+
+theorem recordsWith_perm {cs cs' : List Claim} (hp : cs.Perm cs') (k : String × Option String) :
+    (recordsWith cs k).Perm (recordsWith cs' k) :=
+  hp.filter _
+
+/-- The conclusion of `deriveFromAbout` carries the stated subject. -/
+theorem deriveFromAbout_subject {cs : List Claim} {id evidence scope : String}
+    {subject : Option String} {premises : List (String × Option String)} {d : Claim}
+    (h : deriveFromAbout cs id subject evidence scope premises = some d) :
+    d.subject = subject := by
+  simp only [deriveFromAbout] at h
+  split at h
+  · cases h; rfl
+  · cases h
+
+/-- The status of the conclusion of `deriveFromAbout` does not depend on the order of the
+claims. -/
+theorem deriveFromAbout_status_perm {cs cs' : List Claim} (hp : cs.Perm cs') (id : String)
+    (subject : Option String) (evidence scope : String)
+    (premises : List (String × Option String)) :
+    (deriveFromAbout cs id subject evidence scope premises).map (·.status) =
+      (deriveFromAbout cs' id subject evidence scope premises).map (·.status) := by
+  have hflat : (premises.flatMap (recordsWith cs)).Perm (premises.flatMap (recordsWith cs')) := by
+    induction premises with
+    | nil => exact .refl _
+    | cons k ks ih =>
+      simp only [List.flatMap_cons]
+      exact (recordsWith_perm hp k).append ih
+  have hempty : ∀ k, (recordsWith cs k).isEmpty = (recordsWith cs' k).isEmpty := fun k => by
+    have := (recordsWith_perm hp k).length_eq
+    cases h1 : recordsWith cs k <;> cases h2 : recordsWith cs' k <;> simp_all
+  simp only [deriveFromAbout, hempty]
+  split
+  · simp only [Option.map_some, deriveAbout, combineStatus_perm hflat]
+  · rfl
+
+/-- Security: a refuted claim with the key of a premise makes the conclusion of
+`deriveFromAbout` refuted, whatever the other claims with that key say and wherever it
+stands. -/
+theorem deriveFromAbout_refuted {cs : List Claim} {id evidence scope : String}
+    {subject : Option String} {premises : List (String × Option String)} {d c : Claim}
+    (h : deriveFromAbout cs id subject evidence scope premises = some d) (hc : c ∈ cs)
+    (hk : (c.id, c.subject) ∈ premises) (hr : c.status = .refuted) : d.status = .refuted := by
+  simp only [deriveFromAbout] at h
+  split at h
+  · cases h
+    exact combineStatus_refuted
+      (List.mem_flatMap.2 ⟨_, hk, List.mem_filter.2 ⟨hc, by simp⟩⟩) hr
+  · cases h
+
+/-- Security: `deriveFrom` does not read a claim that names a subject: it gives the same
+conclusion from the claims of `cs` that name none. -/
+theorem deriveFrom_filter_no_subject (cs : List Claim) (id evidence scope : String)
+    (premiseIds : List String) :
+    deriveFrom (cs.filter (·.subject.isNone)) id evidence scope premiseIds =
+      deriveFrom cs id evidence scope premiseIds := by
+  have hk : ∀ k : String × Option String, k.2 = none →
+      recordsWith (cs.filter (·.subject.isNone)) k = recordsWith cs k := fun k hk => by
+    simp only [recordsWith, List.filter_filter, hk]
+    congr 1
+    funext c
+    cases c.subject <;> simp
+  have hall : ∀ k ∈ premiseIds.map (·, (none : Option String)), k.2 = none := fun k hk => by
+    obtain ⟨i, _, rfl⟩ := List.mem_map.1 hk
+    rfl
+  have hks : ∀ ks : List (String × Option String), (∀ k ∈ ks, k.2 = none) →
+      (ks.all fun k => !(recordsWith (cs.filter (·.subject.isNone)) k).isEmpty) =
+          (ks.all fun k => !(recordsWith cs k).isEmpty) ∧
+        ks.flatMap (recordsWith (cs.filter (·.subject.isNone))) =
+          ks.flatMap (recordsWith cs) := by
+    intro ks
+    induction ks with
+    | nil => exact fun _ => ⟨rfl, rfl⟩
+    | cons k ks ih =>
+      intro h
+      have ih := ih fun k hk => h k (List.mem_cons_of_mem _ hk)
+      have hk := hk k (h k (List.mem_cons_self ..))
+      exact ⟨by rw [List.all_cons, List.all_cons, hk, ih.1],
+        by rw [List.flatMap_cons, List.flatMap_cons, hk, ih.2]⟩
+  simp only [deriveFrom, deriveFromAbout, (hks _ hall).1, (hks _ hall).2]
+
+private theorem recordsWith_none_eq_find {cs : List Claim} (hnd : (cs.map (·.id)).Nodup)
+    (hs : ∀ c ∈ cs, c.subject = none) (i : String) :
+    recordsWith cs (i, none) = (cs.find? (·.id == i)).toList := by
+  induction cs with
+  | nil => rfl
+  | cons a as ih =>
+    rw [List.map_cons, List.nodup_cons] at hnd
+    have ha : a.subject = none := hs a (List.mem_cons_self ..)
+    have ih := ih hnd.2 fun c hc => hs c (List.mem_cons_of_mem _ hc)
+    by_cases hai : a.id = i
+    · simp only [recordsWith]
+      simp [hai, ha]
+      intro c hc hci
+      exact absurd (by rw [hai, ← hci]; exact List.mem_map_of_mem (f := (·.id)) hc) hnd.1
+    · simp [recordsWith, hai] at ih ⊢
+      exact ih
+
+private theorem mapM_option_eq {α β : Type} (g : α → Option β) (l : List α) :
+    l.mapM g =
+      if l.all (fun a => (g a).isSome) then some (l.flatMap fun a => (g a).toList)
+      else none := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    rw [List.mapM_cons, ih]
+    cases hga : g a with
+    | none => simp [hga]
+    | some b => split <;> simp_all
+
+/-- Compatibility: for claims that name no subject and whose ids are pairwise distinct,
+`deriveFrom` is the derivation by id alone, which reads the first claim with each id. -/
+theorem deriveFrom_eq_deriveFromById {cs : List Claim} (hnd : (cs.map (·.id)).Nodup)
+    (hs : ∀ c ∈ cs, c.subject = none) (id evidence scope : String)
+    (premiseIds : List String) :
+    deriveFrom cs id evidence scope premiseIds =
+      deriveFromById cs id evidence scope premiseIds := by
+  have hsub : ∀ p ∈ premiseIds.flatMap (fun i => (cs.find? (·.id == i)).toList),
+      p.subject = none := fun p hp => by
+    obtain ⟨i, _, hpi⟩ := List.mem_flatMap.1 hp
+    exact hs p (List.mem_of_find?_eq_some (by simpa using hpi))
+  simp only [deriveFrom, deriveFromAbout, deriveFromById, mapM_option_eq, List.all_map,
+    List.flatMap_map, Function.comp_def, recordsWith_none_eq_find hnd hs]
+  split <;> simp_all [derive_eq_deriveAbout hsub]
+
 /-! ## Requirement profiles -/
 
-/-- A requirement: the claim `claim` must reach the status `required`. -/
+/-- A requirement: the claim `claim` about `subject` must reach the status `required`. The key
+of a requirement is the pair of its id and its subject, matched exactly
+(`Requirement.Reads`): with `subject = none` it reads the claims that name no subject, and
+with `subject = some s` the claims about `s`. -/
 structure Requirement where
   claim : String
   required : Status
+  subject : Option String := none
   deriving DecidableEq, Repr
 
 /-- A requirement profile, for example "bit-exact determinism proven". -/
 abbrev Profile := List Requirement
 
-/-- `r` is satisfied by `cs`: some claim of `cs` has the id `r.claim`, and every claim of `cs`
-with that id is at least as strong as `r.required`. An id names one proposition, so two claims
-with one id are two records about the same proposition, and the weakest of them decides: the
+/-- `r` reads the claim `c`: `c` has the id and the subject of `r`. -/
+def Requirement.Reads (r : Requirement) (c : Claim) : Prop :=
+  c.id = r.claim ∧ c.subject = r.subject
+
+/-- The computable form of `Requirement.Reads`. -/
+def Requirement.reads (r : Requirement) (c : Claim) : Bool :=
+  c.id == r.claim && c.subject == r.subject
+
+theorem Requirement.reads_iff (r : Requirement) (c : Claim) : r.reads c = true ↔ r.Reads c := by
+  simp [reads, Reads]
+
+/-- `r` is satisfied by `cs`: `r` reads some claim of `cs` (one with the id `r.claim` and the
+subject `r.subject`), and every claim of `cs` that it reads is at least as strong as
+`r.required`. An id and a subject name one proposition, so two claims with one id and one
+subject are two records about the same proposition, and the weakest of them decides: the
 check does not rest on the convention that ids are unique, which it does not verify. In
-particular a refuted claim with the id fails every requirement on it except one for `refuted`
-(`Requirement.not_satisfied_of_refuted`), wherever it stands in `cs`
-(`Requirement.satisfied_perm`). -/
+particular a refuted claim that `r` reads fails every requirement on it except one for
+`refuted` (`Requirement.not_satisfied_of_refuted`), wherever it stands in `cs`
+(`Requirement.satisfied_perm`). A claim with the id and another subject is not read. -/
 def Requirement.Satisfied (cs : List Claim) (r : Requirement) : Prop :=
-  (∃ c ∈ cs, c.id = r.claim) ∧ ∀ c ∈ cs, c.id = r.claim → r.required ≤ c.status
+  (∃ c ∈ cs, r.Reads c) ∧ ∀ c ∈ cs, r.Reads c → r.required ≤ c.status
 
 /-- The computable form of `Requirement.Satisfied`. -/
 def Requirement.holds (cs : List Claim) (r : Requirement) : Bool :=
-  cs.any (·.id == r.claim) && cs.all fun c => !(c.id == r.claim) || r.required.ble c.status
+  cs.any r.reads && cs.all fun c => !r.reads c || r.required.ble c.status
 
 theorem Requirement.holds_iff (cs : List Claim) (r : Requirement) :
     r.holds cs = true ↔ r.Satisfied cs := by
   simp only [holds, Satisfied, Bool.and_eq_true, List.any_eq_true, List.all_eq_true,
-    Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq, beq_eq_false_iff_ne]
+    Bool.or_eq_true, Bool.not_eq_true', reads_iff]
   constructor
   · rintro ⟨h1, h2⟩
-    exact ⟨h1, fun c hc hid => (h2 c hc).resolve_left fun hne => hne hid⟩
+    exact ⟨h1, fun c hc hid => (h2 c hc).resolve_left fun hne => by
+      rw [(r.reads_iff c).2 hid] at hne; cases hne⟩
   · rintro ⟨h1, h2⟩
     refine ⟨h1, fun c hc => ?_⟩
-    by_cases hid : c.id = r.claim
-    · exact .inr (h2 c hc hid)
-    · exact .inl hid
+    by_cases hid : r.reads c = true
+    · exact .inr (h2 c hc ((r.reads_iff c).1 hid))
+    · exact .inl (by simpa using hid)
 
 instance (cs : List Claim) (r : Requirement) : Decidable (r.Satisfied cs) :=
   decidable_of_iff _ (r.holds_iff cs)
 
-/-- Security: a refuted claim with the id of a requirement fails it, whatever the other claims
-with that id say and wherever the refuted claim stands (a requirement for `refuted` is met by
-every status, so it is excepted). -/
+/-- Security: a refuted claim that a requirement reads (one with its id and its subject) fails
+it, whatever the other claims that it reads say and wherever the refuted claim stands (a
+requirement for `refuted` is met by every status, so it is excepted). -/
 theorem Requirement.not_satisfied_of_refuted {cs : List Claim} {r : Requirement} {c : Claim}
-    (hc : c ∈ cs) (hid : c.id = r.claim) (hr : c.status = .refuted)
+    (hc : c ∈ cs) (hid : r.Reads c) (hr : c.status = .refuted)
     (hreq : r.required ≠ .refuted) : ¬ r.Satisfied cs := fun h => by
   have hle := h.2 c hc hid
   rw [hr] at hle
@@ -357,47 +638,120 @@ theorem Requirement.satisfied_perm {cs cs' : List Claim} {r : Requirement} (hp :
     r.Satisfied cs ↔ r.Satisfied cs' := by
   simp only [Satisfied, hp.mem_iff]
 
-/-- The first-claim reading of a requirement: the first claim of `cs` with id `r.claim` exists
-and is at least as strong as `r.required`; later claims with that id are not read. No check
-uses it. It is defined to state how `Requirement.Satisfied` relates to it: `Satisfied` implies
-it (`Requirement.Satisfied.satisfiedFirst`), and the two agree when the ids of `cs` are
+/-- The first-claim reading of a requirement: the first claim of `cs` that `r` reads (with the
+id `r.claim` and the subject `r.subject`) exists and is at least as strong as `r.required`;
+later such claims are not read. No check uses it. It is defined to state how
+`Requirement.Satisfied` relates to it: `Satisfied` implies it
+(`Requirement.Satisfied.satisfiedFirst`), and the two agree when the ids of `cs` are
 pairwise distinct (`Requirement.satisfied_iff_satisfiedFirst`). -/
 def Requirement.SatisfiedFirst (cs : List Claim) (r : Requirement) : Prop :=
-  ∃ c, cs.find? (·.id == r.claim) = some c ∧ r.required ≤ c.status
+  ∃ c, cs.find? r.reads = some c ∧ r.required ≤ c.status
 
-/-- Reading every claim with the id is at most as permissive as reading the first. -/
+/-- Reading every claim with the id and the subject is at most as permissive as reading the
+first. -/
 theorem Requirement.Satisfied.satisfiedFirst {cs : List Claim} {r : Requirement}
     (h : r.Satisfied cs) : r.SatisfiedFirst cs := by
   obtain ⟨⟨c, hc, hid⟩, hall⟩ := h
-  cases hf : cs.find? (·.id == r.claim) with
-  | none => exact absurd hid (by simpa using List.find?_eq_none.1 hf c hc)
+  cases hf : cs.find? r.reads with
+  | none => exact absurd ((r.reads_iff c).2 hid) (List.find?_eq_none.1 hf c hc)
   | some d =>
-    exact ⟨d, hf, hall d (List.mem_of_find?_eq_some hf) (by simpa using List.find?_some hf)⟩
+    exact ⟨d, hf, hall d (List.mem_of_find?_eq_some hf) ((r.reads_iff d).1 (List.find?_some hf))⟩
 
-/-- Compatibility: when the ids of `cs` are pairwise distinct, reading every claim with the id
-and reading the first are the same. -/
-theorem Requirement.satisfied_iff_satisfiedFirst {cs : List Claim} {r : Requirement}
-    (hnd : (cs.map (·.id)).Nodup) : r.Satisfied cs ↔ r.SatisfiedFirst cs := by
+/-- Compatibility: when the keys of `cs` (id and subject) are pairwise distinct, reading every
+claim with the id and the subject and reading the first are the same. -/
+theorem Requirement.satisfied_iff_satisfiedFirst_of_keys {cs : List Claim} {r : Requirement}
+    (hnd : (cs.map fun c => (c.id, c.subject)).Nodup) :
+    r.Satisfied cs ↔ r.SatisfiedFirst cs := by
   refine ⟨Satisfied.satisfiedFirst, ?_⟩
   rintro ⟨d, hd, hreq⟩
-  have hdid : d.id = r.claim := by simpa using List.find?_some hd
+  have hdid : r.Reads d := (r.reads_iff d).1 (List.find?_some hd)
   refine ⟨⟨d, List.mem_of_find?_eq_some hd, hdid⟩, fun c hc hid => ?_⟩
-  suffices h : ∀ {cs : List Claim}, (cs.map (·.id)).Nodup →
-      cs.find? (·.id == r.claim) = some d → c ∈ cs → c = d by
+  suffices h : ∀ {cs : List Claim}, (cs.map fun c => (c.id, c.subject)).Nodup →
+      cs.find? r.reads = some d → c ∈ cs → c = d by
     rw [h hnd hd hc]; exact hreq
   intro cs hnd hd hc
   induction cs with
   | nil => cases hc
   | cons a as ih =>
     rw [List.map_cons, List.nodup_cons] at hnd
-    by_cases ha : a.id = r.claim
+    by_cases ha : r.reads a = true
     · have had : a = d := by simpa [List.find?_cons, ha] using hd
       rcases List.mem_cons.1 hc with rfl | hc
       · exact had
-      · exact absurd (List.mem_map_of_mem (f := (·.id)) hc) (by rw [hid, ← ha]; exact hnd.1)
+      · have hra := (r.reads_iff a).1 ha
+        exact absurd (List.mem_map_of_mem (f := fun c : Claim => (c.id, c.subject)) hc)
+          (by rw [hid.1, hid.2, ← hra.1, ← hra.2]; exact hnd.1)
     · rcases List.mem_cons.1 hc with rfl | hc
-      · exact absurd hid ha
+      · exact absurd ((r.reads_iff _).2 hid) ha
       · exact ih hnd.2 (by simpa [List.find?_cons, ha] using hd) hc
+
+/-- Compatibility: when the ids of `cs` are pairwise distinct, reading every claim with the id
+and the subject and reading the first are the same. -/
+theorem Requirement.satisfied_iff_satisfiedFirst {cs : List Claim} {r : Requirement}
+    (hnd : (cs.map (·.id)).Nodup) : r.Satisfied cs ↔ r.SatisfiedFirst cs :=
+  satisfied_iff_satisfiedFirst_of_keys (by
+    rw [List.Nodup, List.pairwise_map] at hnd ⊢
+    exact hnd.imp fun h e => h (congrArg Prod.fst e))
+
+/-! ### Subjects -/
+
+/-- The reading of a requirement by id alone, whatever the subjects: some claim of `cs` has
+the id `r.claim`, and every claim of `cs` with that id is at least as strong as `r.required`.
+No check uses it. It is the reading that `Requirement.Satisfied` had before claims and
+requirements could name a subject, and it is defined to state that nothing changes for claims
+and requirements that name none (`Requirement.satisfied_iff_satisfiedById`). -/
+def Requirement.SatisfiedById (cs : List Claim) (r : Requirement) : Prop :=
+  (∃ c ∈ cs, c.id = r.claim) ∧ ∀ c ∈ cs, c.id = r.claim → r.required ≤ c.status
+
+/-- Compatibility: when no claim of `cs` names a subject and `r` names none, `r` is satisfied
+exactly when it is under the reading by id alone. -/
+theorem Requirement.satisfied_iff_satisfiedById {cs : List Claim} {r : Requirement}
+    (hcs : ∀ c ∈ cs, c.subject = none) (hr : r.subject = none) :
+    r.Satisfied cs ↔ r.SatisfiedById cs := by
+  have hreads : ∀ c ∈ cs, c.id = r.claim → r.Reads c := fun c hc h =>
+    ⟨h, (hcs c hc).trans hr.symm⟩
+  constructor
+  · rintro ⟨⟨c, hc, hid⟩, hall⟩
+    exact ⟨⟨c, hc, hid.1⟩, fun d hd hdid => hall d hd (hreads d hd hdid)⟩
+  · rintro ⟨⟨c, hc, hid⟩, hall⟩
+    exact ⟨⟨c, hc, hreads c hc hid⟩, fun d hd hdid => hall d hd hdid.1⟩
+
+/-- Security: a requirement about the subject `s` is not satisfied when no claim with its id
+is about `s`, whatever the claims with its id about other subjects, or about none, say. -/
+theorem Requirement.not_satisfied_of_no_claim_about {cs : List Claim} {r : Requirement}
+    {s : String} (hr : r.subject = some s)
+    (h : ∀ c ∈ cs, c.id = r.claim → c.subject ≠ some s) : ¬ r.Satisfied cs := by
+  rintro ⟨⟨c, hc, hid, hsub⟩, _⟩
+  exact h c hc hid (hsub.trans hr)
+
+/-- Security: a requirement that names no subject is not satisfied when every claim with its
+id names one. A claim about some subject never meets a requirement that does not say which
+subject it is about. -/
+theorem Requirement.not_satisfied_of_only_claims_about {cs : List Claim} {r : Requirement}
+    (hr : r.subject = none) (h : ∀ c ∈ cs, c.id = r.claim → c.subject ≠ none) :
+    ¬ r.Satisfied cs := by
+  rintro ⟨⟨c, hc, hid, hsub⟩, _⟩
+  exact h c hc hid (hsub.trans hr)
+
+/-- A claim that `r` does not read changes nothing for `r`, whatever its status. -/
+theorem Requirement.satisfied_cons_of_not_reads {cs : List Claim} {r : Requirement} {c : Claim}
+    (h : ¬ r.Reads c) : r.Satisfied (c :: cs) ↔ r.Satisfied cs := by
+  simp only [Satisfied, List.mem_cons]
+  constructor
+  · rintro ⟨⟨d, rfl | hd, hrd⟩, hall⟩
+    · exact absurd hrd h
+    · exact ⟨⟨d, hd, hrd⟩, fun x hx => hall x (.inr hx)⟩
+  · rintro ⟨⟨d, hd, hrd⟩, hall⟩
+    exact ⟨⟨d, .inr hd, hrd⟩, fun x hx hrx =>
+      hx.elim (fun e => absurd (e ▸ hrx) h) fun hx => hall x hx hrx⟩
+
+/-- The limit of a refutation: a claim about another subject than the one of `r`, refuted or
+not, changes nothing for `r`. A refuted claim fails the requirements with its id and its own
+subject (`Requirement.not_satisfied_of_refuted`) and no other: there is no claim about every
+subject. -/
+theorem Requirement.satisfied_cons_of_subject_ne {cs : List Claim} {r : Requirement} {c : Claim}
+    (h : c.subject ≠ r.subject) : r.Satisfied (c :: cs) ↔ r.Satisfied cs :=
+  satisfied_cons_of_not_reads fun hr => h hr.2
 
 /-- The result of a check: every requirement met, or the failing requirements. -/
 inductive Verdict where
@@ -463,36 +817,37 @@ theorem check_unmet_of_not_satisfied {cs : List Claim} {p : Profile} {r : Requir
 
 /-! ## Monotonicity -/
 
-/-- `Strengthened cs cs'`: `cs'` lists the same ids in the same order as `cs`, each with a
-status at least as strong. Evidence, scope, premises and assumptions may change. -/
+/-- `Strengthened cs cs'`: `cs'` lists the same ids and subjects in the same order as `cs`,
+each with a status at least as strong. Evidence, scope, premises and assumptions may change. -/
 inductive Strengthened : List Claim → List Claim → Prop
   | nil : Strengthened [] []
   | cons {c c' : Claim} {cs cs' : List Claim} :
-      c.id = c'.id → c.status ≤ c'.status → Strengthened cs cs' →
+      c.id = c'.id → c.subject = c'.subject → c.status ≤ c'.status → Strengthened cs cs' →
       Strengthened (c :: cs) (c' :: cs')
 
 theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
     (hs : Strengthened cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
-  have key : (∀ x' ∈ cs', ∃ x ∈ cs, x.id = x'.id ∧ x.status ≤ x'.status) ∧
-      ∀ x ∈ cs, ∃ x' ∈ cs', x'.id = x.id := by
+  have key : (∀ x' ∈ cs', ∃ x ∈ cs, x.id = x'.id ∧ x.subject = x'.subject ∧
+        x.status ≤ x'.status) ∧
+      ∀ x ∈ cs, ∃ x' ∈ cs', x'.id = x.id ∧ x'.subject = x.subject := by
     clear h
     induction hs with
     | nil => exact ⟨fun _ hx => (nomatch hx), fun _ hx => (nomatch hx)⟩
-    | cons hid hle _ ih =>
+    | cons hid hsub hle _ ih =>
       refine ⟨fun x' hx' => ?_, fun x hx => ?_⟩
       · rcases List.mem_cons.1 hx' with rfl | hx'
-        · exact ⟨_, List.mem_cons_self .., hid, hle⟩
-        · obtain ⟨x, hx, hxid, hxle⟩ := ih.1 x' hx'
-          exact ⟨x, List.mem_cons_of_mem _ hx, hxid, hxle⟩
+        · exact ⟨_, List.mem_cons_self .., hid, hsub, hle⟩
+        · obtain ⟨x, hx, hxid, hxsub, hxle⟩ := ih.1 x' hx'
+          exact ⟨x, List.mem_cons_of_mem _ hx, hxid, hxsub, hxle⟩
       · rcases List.mem_cons.1 hx with rfl | hx
-        · exact ⟨_, List.mem_cons_self .., hid.symm⟩
+        · exact ⟨_, List.mem_cons_self .., hid.symm, hsub.symm⟩
         · obtain ⟨x', hx', hxid⟩ := ih.2 x hx
           exact ⟨x', List.mem_cons_of_mem _ hx', hxid⟩
   obtain ⟨⟨d, hd, hdid⟩, hall⟩ := h
-  obtain ⟨d', hd', hdid'⟩ := key.2 d hd
-  refine ⟨⟨d', hd', hdid'.trans hdid⟩, fun x' hx' hxid' => ?_⟩
-  obtain ⟨x, hx, hxid, hxle⟩ := key.1 x' hx'
-  exact Status.le_trans (hall x hx (hxid.trans hxid')) hxle
+  obtain ⟨d', hd', hdid', hdsub'⟩ := key.2 d hd
+  refine ⟨⟨d', hd', hdid'.trans hdid.1, hdsub'.trans hdid.2⟩, fun x' hx' hxid' => ?_⟩
+  obtain ⟨x, hx, hxid, hxsub, hxle⟩ := key.1 x' hx'
+  exact Status.le_trans (hall x hx ⟨hxid.trans hxid'.1, hxsub.trans hxid'.2⟩) hxle
 
 /-- Monotonicity: strengthening the evidence never turns "met" into "unmet". -/
 theorem check_mono {cs cs' : List Claim} {p : Profile} (hs : Strengthened cs cs')
@@ -512,9 +867,10 @@ theorem check_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : Profile) :
 `check` reads the claims it is given. It cannot tell a set of claims from the same set with
 one record removed: under `Requirement.Satisfied` alone, removing a refuted claim can turn
 "unmet" into "met" (`Requirement.satisfied_of_refutation_deleted`). What is missing cannot be
-recovered from what remains, so the issuer of the claims also issues an `Inventory`: for each
-id, the number of records it issued. `checkComplete` requires, for each requirement, that the
-number of claims with its id equals the inventory's, and then checks as `check` does. Against
+recovered from what remains, so the issuer of the claims also issues a `ClaimInventory`: for
+each id and subject, the number of records it issued. `checkComplete` requires, for each
+requirement, that the number of claims with its id and its subject equals the inventory's,
+and then checks as `check` does. Against
 an inventory that the full set of claims matches, removing claims never turns "unmet" into
 "met" (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`).
 
@@ -522,34 +878,42 @@ What the model does not contain: that the inventory is the one the issuer issued
 lowered together with the claims passes; its integrity is an assumption of every result here.
 -/
 
-/-- An inventory: for each id, the number of records that the issuer of a set of claims says
-it issued. For a claim id it counts the claims with that id (`Requirement.SatisfiedComplete`);
-for a conclusion id it counts the supports of that conclusion
+/-- An inventory of supports: for each conclusion id, the number of supports that the issuer
+of a set of conclusions says it issued for that conclusion
 (`SupportRequirement.SatisfiedComplete`). -/
 abbrev Inventory := String → Nat
 
-/-- `r` is satisfied by `cs`, and `cs` has exactly as many claims with id `r.claim` as the
-inventory `inv` says. -/
-def Requirement.SatisfiedComplete (inv : Inventory) (cs : List Claim) (r : Requirement) : Prop :=
-  cs.countP (·.id == r.claim) = inv r.claim ∧ r.Satisfied cs
+/-- An inventory of claims: for each id and subject, the number of claims with that id and
+that subject that the issuer of a set of claims says it issued
+(`Requirement.SatisfiedComplete`). -/
+abbrev ClaimInventory := String → Option String → Nat
+
+/-- `r` is satisfied by `cs`, and `cs` has exactly as many claims with the id `r.claim` and the
+subject `r.subject` as the inventory `inv` says. -/
+def Requirement.SatisfiedComplete (inv : ClaimInventory) (cs : List Claim) (r : Requirement) :
+    Prop :=
+  cs.countP r.reads = inv r.claim r.subject ∧ r.Satisfied cs
 
 /-- The computable form of `Requirement.SatisfiedComplete`. -/
-def Requirement.holdsComplete (inv : Inventory) (cs : List Claim) (r : Requirement) : Bool :=
-  cs.countP (·.id == r.claim) == inv r.claim && r.holds cs
+def Requirement.holdsComplete (inv : ClaimInventory) (cs : List Claim) (r : Requirement) :
+    Bool :=
+  cs.countP r.reads == inv r.claim r.subject && r.holds cs
 
-theorem Requirement.holdsComplete_iff (inv : Inventory) (cs : List Claim) (r : Requirement) :
+theorem Requirement.holdsComplete_iff (inv : ClaimInventory) (cs : List Claim)
+    (r : Requirement) :
     r.holdsComplete inv cs = true ↔ r.SatisfiedComplete inv cs := by
   simp only [holdsComplete, SatisfiedComplete, Bool.and_eq_true, beq_iff_eq, holds_iff]
 
 /-- Check the claims `cs` against the profile `p` and the inventory `inv`: as `check`, with a
-requirement also failing when the number of claims with its id is not the inventory's. -/
-def checkComplete (inv : Inventory) (cs : List Claim) (p : Profile) : Verdict :=
+requirement also failing when the number of claims with its id and its subject is not the
+inventory's. -/
+def checkComplete (inv : ClaimInventory) (cs : List Claim) (p : Profile) : Verdict :=
   match p.filter fun r => !r.holdsComplete inv cs with
   | [] => .met
   | f@(_ :: _) => .unmet f
 
 /-- Soundness and completeness of "met" against an inventory. -/
-theorem checkComplete_met_iff {inv : Inventory} {cs : List Claim} {p : Profile} :
+theorem checkComplete_met_iff {inv : ClaimInventory} {cs : List Claim} {p : Profile} :
     checkComplete inv cs p = .met ↔ ∀ r ∈ p, r.SatisfiedComplete inv cs := by
   have hnil : (p.filter fun r => !r.holdsComplete inv cs) = [] ↔
       ∀ r ∈ p, r.SatisfiedComplete inv cs := by
@@ -558,36 +922,38 @@ theorem checkComplete_met_iff {inv : Inventory} {cs : List Claim} {p : Profile} 
   unfold checkComplete
   split <;> simp_all
 
-/-- Security: against an inventory that the claims `cs` match on the id of `r`, a sublist of
-`cs` satisfies `r` only if `cs` does. Removing claims never turns "unmet" into "met". -/
-theorem Requirement.SatisfiedComplete.of_sublist {inv : Inventory} {cs cs' : List Claim}
-    {r : Requirement} (hsub : cs'.Sublist cs) (hinv : cs.countP (·.id == r.claim) = inv r.claim)
+/-- Security: against an inventory that the claims `cs` match on the id and the subject of `r`,
+a sublist of `cs` satisfies `r` only if `cs` does. Removing claims never turns "unmet" into
+"met". -/
+theorem Requirement.SatisfiedComplete.of_sublist {inv : ClaimInventory} {cs cs' : List Claim}
+    {r : Requirement} (hsub : cs'.Sublist cs)
+    (hinv : cs.countP r.reads = inv r.claim r.subject)
     (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs := by
-  have hf : cs'.filter (·.id == r.claim) = cs.filter (·.id == r.claim) :=
+  have hf : cs'.filter r.reads = cs.filter r.reads :=
     (hsub.filter _).eq_of_length (by
       rw [← List.countP_eq_length_filter, ← List.countP_eq_length_filter, h.1, hinv])
   obtain ⟨⟨c, hc, hid⟩, hall⟩ := h.2
   refine ⟨hinv, ⟨c, hsub.subset hc, hid⟩, fun d hd hdid => hall d ?_ hdid⟩
-  have hd' : d ∈ cs.filter (·.id == r.claim) := List.mem_filter.2 ⟨hd, by simpa using hdid⟩
+  have hd' : d ∈ cs.filter r.reads := List.mem_filter.2 ⟨hd, (r.reads_iff d).2 hdid⟩
   rw [← hf] at hd'
   exact (List.mem_filter.1 hd').1
 
-/-- Security: against an inventory that the claims `cs` match on every id of the profile, a
-sublist of `cs` is "met" only if `cs` is. -/
-theorem checkComplete_of_sublist {inv : Inventory} {cs cs' : List Claim} {p : Profile}
-    (hsub : cs'.Sublist cs) (hinv : ∀ r ∈ p, cs.countP (·.id == r.claim) = inv r.claim)
+/-- Security: against an inventory that the claims `cs` match on every id and subject of the
+profile, a sublist of `cs` is "met" only if `cs` is. -/
+theorem checkComplete_of_sublist {inv : ClaimInventory} {cs cs' : List Claim} {p : Profile}
+    (hsub : cs'.Sublist cs) (hinv : ∀ r ∈ p, cs.countP r.reads = inv r.claim r.subject)
     (h : checkComplete inv cs' p = .met) : checkComplete inv cs p = .met :=
   checkComplete_met_iff.2 fun r hr =>
     (checkComplete_met_iff.1 h r hr).of_sublist hsub (hinv r hr)
 
 /-- The limit of `Requirement.Satisfied` without an inventory: removing the refuted claim of
-two claims with one id turns "not satisfied" into "satisfied". -/
+two claims with one id (and no subject) turns "not satisfied" into "satisfied". -/
 theorem Requirement.satisfied_of_refutation_deleted (x e s : String) :
-    ¬ (Requirement.mk x .proven).Satisfied
-        [⟨x, .refuted, e, s, [], []⟩, ⟨x, .proven, e, s, [], []⟩] ∧
-      (Requirement.mk x .proven).Satisfied [⟨x, .proven, e, s, [], []⟩] :=
-  ⟨Requirement.not_satisfied_of_refuted (List.mem_cons_self ..) rfl rfl nofun,
-    ⟨_, List.mem_cons_self .., rfl⟩, fun c hc _ => by
+    ¬ (Requirement.mk x .proven none).Satisfied
+        [⟨x, .refuted, e, s, [], [], none⟩, ⟨x, .proven, e, s, [], [], none⟩] ∧
+      (Requirement.mk x .proven none).Satisfied [⟨x, .proven, e, s, [], [], none⟩] :=
+  ⟨Requirement.not_satisfied_of_refuted (List.mem_cons_self ..) ⟨rfl, rfl⟩ rfl nofun,
+    ⟨_, List.mem_cons_self .., rfl, rfl⟩, fun c hc _ => by
       rw [List.mem_singleton.1 hc]; exact Status.le_refl _⟩
 
 /-! ## Supports: independent evidence for one conclusion
@@ -1044,12 +1410,107 @@ end Evident.Verification.Assurance
 section
 open Evident.Verification.Assurance
 
-private def testClaim (id : String) (s : Status) : Claim := ⟨id, s, "", "", [], []⟩
+private def testClaim (id : String) (s : Status) : Claim := ⟨id, s, "", "", [], [], none⟩
+/-- The claim `id` about the subject `subject`. -/
+private def testClaimAbout (id subject : String) (s : Status) : Claim :=
+  { testClaim id s with subject := some subject }
 private def testSupport (s : Status) : Support := ⟨s, "", "", []⟩
-private def testRequirement : Requirement := ⟨"x", .proven⟩
+private def testRequirement : Requirement := ⟨"x", .proven, none⟩
+/-- The requirement that `x` about the subject `subject` is proven. -/
+private def testRequirementAbout (subject : String) : Requirement :=
+  ⟨"x", .proven, some subject⟩
 private def testSupportRequirement : SupportRequirement := ⟨"x", .proven, []⟩
 /-- The inventory that says `n` records were issued for `x` and none for any other id. -/
 private def testInventory (n : Nat) : Inventory := fun id => if id == "x" then n else 0
+/-- The inventory that says `n` claims were issued for `x` with no subject, and none for any
+other id or subject. -/
+private def testClaimInventory (n : Nat) : ClaimInventory := fun id subject =>
+  if id == "x" && subject == none then n else 0
+
+-- Derivation does not reuse evidence about a subject implicitly. `deriveFrom` reads only
+-- claims with no subject, so two proven premises about two subjects give no conclusion, and
+-- `derive` from them gives a conclusion with no subject that is `unknown`, which does not meet
+-- a requirement for `proven`.
+#guard (deriveFrom [testClaimAbout "p" "A" .proven, testClaimAbout "q" "B" .proven]
+  "x" "" "" ["p", "q"]).isNone
+#guard (derive "x" "" "" [testClaimAbout "p" "A" .proven, testClaimAbout "q" "B" .proven]).status
+  = .unknown
+#guard (derive "x" "" "" [testClaimAbout "p" "A" .proven, testClaim "q" .proven]).subject = none
+#guard check [derive "x" "" "" [testClaimAbout "p" "A" .proven, testClaimAbout "q" "B" .proven]]
+  [testRequirement] = .unmet [testRequirement]
+-- A refuted premise still makes the conclusion refuted, and premises with no subject are
+-- combined as before.
+#guard (derive "x" "" "" [testClaimAbout "p" "A" .refuted, testClaim "q" .proven]).status
+  = .refuted
+#guard (derive "x" "" "" [testClaim "p" .proven, testClaim "q" .tested]).status = .tested
+#guard (deriveFrom [testClaim "p" .proven, testClaim "q" .tested] "x" "" "" ["p", "q"]).map
+  (·.status) = some .tested
+-- Two records of one id under two subjects: `deriveFrom` reads neither, in either order, and
+-- the explicit form reads the one it names, in either order.
+#guard (deriveFrom [testClaimAbout "p" "B" .proven, testClaimAbout "p" "A" .refuted]
+  "x" "" "" ["p"]).isNone
+#guard (deriveFrom [testClaimAbout "p" "A" .refuted, testClaimAbout "p" "B" .proven]
+  "x" "" "" ["p"]).isNone
+#guard (deriveFromAbout [testClaimAbout "p" "B" .proven, testClaimAbout "p" "A" .refuted]
+  "x" none "" "" [("p", some "A")]).map (·.status) = some .refuted
+#guard (deriveFromAbout [testClaimAbout "p" "A" .refuted, testClaimAbout "p" "B" .proven]
+  "x" none "" "" [("p", some "A")]).map (·.status) = some .refuted
+-- Two records under one key: every one is a premise, so the refuted one decides in either
+-- order.
+#guard (deriveFromAbout [testClaimAbout "p" "A" .proven, testClaimAbout "p" "A" .refuted]
+  "x" none "" "" [("p", some "A")]).map (·.status) = some .refuted
+#guard (deriveFromAbout [testClaimAbout "p" "A" .refuted, testClaimAbout "p" "A" .proven]
+  "x" none "" "" [("p", some "A")]).map (·.status) = some .refuted
+-- The explicit transfer: from a proof about the model and a proof of the lowering, the
+-- conclusion about the generated code. It meets the requirement about that subject and not
+-- the requirement that names none, and it records the keys of its premises.
+private def testTransfer : List Claim :=
+  [testClaimAbout "x" "model" .proven, testClaim "lowering" .proven]
+#guard ((deriveFromAbout testTransfer "x" (some "rust") "" ""
+  [("x", some "model"), ("lowering", none)]).map fun c => (c.status, c.subject, c.premises)) =
+  some (.proven, some "rust", ["x@model", "lowering"])
+#guard ((deriveFromAbout testTransfer "x" (some "rust") "" ""
+  [("x", some "model"), ("lowering", none)]).map fun c =>
+    (check [c] [testRequirementAbout "rust"], check [c] [testRequirement])) =
+  some (.met, .unmet [testRequirement])
+-- A premise named under another subject, or under none, is missing.
+#guard (deriveFromAbout testTransfer "x" (some "rust") "" ""
+  [("x", some "rust"), ("lowering", none)]).isNone
+#guard (deriveFromAbout testTransfer "x" (some "rust") "" ""
+  [("x", none), ("lowering", none)]).isNone
+
+-- Subjects are matched exactly. A claim with no subject meets a requirement with none.
+#guard check [testClaim "x" .proven] [testRequirement] = .met
+-- A claim about a subject does not meet a requirement that names none.
+#guard check [testClaimAbout "x" "rust" .proven] [testRequirement] = .unmet [testRequirement]
+-- A claim about one subject does not meet a requirement about another, and a claim with no
+-- subject does not meet a requirement about one.
+#guard check [testClaimAbout "x" "model" .proven] [testRequirementAbout "rust"] =
+  .unmet [testRequirementAbout "rust"]
+#guard check [testClaim "x" .proven] [testRequirementAbout "rust"] =
+  .unmet [testRequirementAbout "rust"]
+-- A refutation about one subject fails the requirement about that subject and not the one
+-- about another, in either order.
+#guard check [testClaimAbout "x" "rust" .proven, testClaimAbout "x" "model" .refuted]
+  [testRequirementAbout "rust"] = .met
+#guard check [testClaimAbout "x" "model" .refuted, testClaimAbout "x" "rust" .proven]
+  [testRequirementAbout "rust"] = .met
+#guard check [testClaimAbout "x" "rust" .proven, testClaimAbout "x" "model" .refuted]
+  [testRequirementAbout "model"] = .unmet [testRequirementAbout "model"]
+#guard check [testClaimAbout "x" "model" .refuted, testClaimAbout "x" "rust" .proven]
+  [testRequirementAbout "model"] = .unmet [testRequirementAbout "model"]
+-- Two claims with one id and one subject, one of them refuted: unmet, in either order.
+#guard check [testClaimAbout "x" "rust" .proven, testClaimAbout "x" "rust" .refuted]
+  [testRequirementAbout "rust"] = .unmet [testRequirementAbout "rust"]
+#guard check [testClaimAbout "x" "rust" .refuted, testClaimAbout "x" "rust" .proven]
+  [testRequirementAbout "rust"] = .unmet [testRequirementAbout "rust"]
+-- The inventory is read at the subject of the requirement: a claim about a subject is not
+-- counted for the requirement that names none.
+#guard checkComplete (testClaimInventory 1)
+  [testClaim "x" .proven, testClaimAbout "x" "rust" .refuted] [testRequirement] = .met
+#guard checkComplete (testClaimInventory 1) [testClaimAbout "x" "rust" .proven]
+  [testRequirementAbout "rust"] = .unmet [testRequirementAbout "rust"]
+
 
 -- Two claims with one id, one of them refuted: unmet, in either order.
 #guard check [testClaim "x" .proven, testClaim "x" .refuted] [testRequirement] =
@@ -1058,21 +1519,21 @@ private def testInventory (n : Nat) : Inventory := fun id => if id == "x" then n
   .unmet [testRequirement]
 -- Two claims with one id that both reach the requirement, distinct ids, and a missing claim.
 #guard check [testClaim "x" .proven, testClaim "x" .proven] [testRequirement] = .met
-#guard check [testClaim "x" .proven, testClaim "y" .tested] [testRequirement, ⟨"y", .tested⟩] =
-  .met
+#guard check [testClaim "x" .proven, testClaim "y" .tested]
+  [testRequirement, ⟨"y", .tested, none⟩] = .met
 #guard check [testClaim "y" .proven] [testRequirement] = .unmet [testRequirement]
 -- The limit without an inventory: with the refuted claim removed, the check is met.
 #guard check [testClaim "x" .proven] [testRequirement] = .met
 -- With the inventory of the two claims issued, the removal is detected: unmet before it and
 -- after it. A full set without a refutation is met.
-#guard checkComplete (testInventory 2) [testClaim "x" .refuted, testClaim "x" .proven]
+#guard checkComplete (testClaimInventory 2) [testClaim "x" .refuted, testClaim "x" .proven]
   [testRequirement] = .unmet [testRequirement]
-#guard checkComplete (testInventory 2) [testClaim "x" .proven] [testRequirement] =
+#guard checkComplete (testClaimInventory 2) [testClaim "x" .proven] [testRequirement] =
   .unmet [testRequirement]
-#guard checkComplete (testInventory 2) [testClaim "x" .proven, testClaim "x" .proven]
+#guard checkComplete (testClaimInventory 2) [testClaim "x" .proven, testClaim "x" .proven]
   [testRequirement] = .met
 -- What the integrity of the inventory carries: lowered together with the claims, it passes.
-#guard checkComplete (testInventory 1) [testClaim "x" .proven] [testRequirement] = .met
+#guard checkComplete (testClaimInventory 1) [testClaim "x" .proven] [testRequirement] = .met
 -- Supports: a refuted support fails the requirement, and removing it turns the check to met.
 #guard checkSupports [⟨"x", [testSupport .proven, testSupport .refuted]⟩]
   [testSupportRequirement] = [testSupportRequirement]
