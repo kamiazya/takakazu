@@ -245,7 +245,7 @@ allowed list never serves it under that list (`Requirement.not_serves_deriveUnde
 claim by which a requirement is met; another claim of the list may still serve the
 requirement, and that is a guarantee of that claim, not of the conclusion.
 
-A claim is not derived under itself in one step. A premise with the id of the conclusion makes
+A premise with the id of the conclusion is refused. It makes
 the conclusion of `deriveUnder` at most unknown, still carrying the names
 (`deriveUnder_status_le_unknown_of_self`), and `deriveFromUnder` gives no conclusion when the
 id of the conclusion is among the ids named (`deriveFromUnder_eq_none_of_self`). So the
@@ -286,20 +286,30 @@ which is never above the status that `derive` gives (`flatStatus_deriveUnder_le`
 assumed for a claim that carries a name (`Claim.flatStatus_le_assumed`). The flattened record
 is another record than the conclusion: "tested, under `h`" flattens to unknown, and a plain
 requirement for unknown is met by the flattened record while the plain `check` refuses the
-conclusion itself. Nothing enforces this. A cycle of more than one step is not detected: from
+conclusion itself. Nothing enforces this. A premise with another id that names the id of the
+conclusion among its assumptions is not seen, in one step or more: from a proven premise that
+names `x`, the conclusion `x` is proven under `x`; and from
 the assumption `y`, the conclusion `x` is proven under `y`, and from that `x` the conclusion
-`y` is proven under `y`, which the requirement "`y`, proven, allowing `y`" accepts. No check
+`y` is proven under `y`, which the requirement "`y`, proven, allowing `y`" accepts. Either
+step of such a cycle can be `derive`: `derive` of `y` from that `x` is proven under `y` too.
+With `derive` at both steps the two conclusions are assumed, since `derive` lowers the status
+by an assumed premise. No check
 of a list of claims for cycles exists; the caller has to derive in an order in which no
 conclusion rests on itself, for example by giving every conclusion an id that no earlier claim
-has or carries. A check does not look up the status of an assumption that it allows: allowing
+has or carries. The plain `check` refuses every conclusion that carries its own id, because it
+carries a name; only a requirement that itself allows that name accepts it. A check does not
+look up the status of an assumption that it allows: allowing
 a name is the decision of the requirement, and with a refuted record of `h` in the same list
 the conclusion built by `deriveUnder` from the assumed premise `h` still meets "proven,
 allowing `h`". A caller that wants "allowed and not refuted" derives with `deriveFromUnder`
-from the full list, which then gives refuted (`deriveFromUnder_refuted`), or adds a
-requirement on `h`. An assumption is a string, and nothing checks that a name a requirement
+from the full list, which reads every record with the id `h`, whatever it is about, and then
+gives refuted (`deriveFromUnder_refuted`). A requirement added on `h` is narrower: it reads
+only the records with the id `h` and the subject of that requirement, and it has to ask for a
+level above refuted, since a requirement for refuted is met by a refuted claim. An assumption
+is a string, and nothing checks that a name a requirement
 allows denotes the assumption that the reader has in mind. Removing a refuted premise raises
 the status of the conclusion, as for `derive`: a derivation reads the premises it is given.
-Each limit has a `#guard` at the end of the module.
+The limits that an example can show have a `#guard` at the end of the module.
 
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its

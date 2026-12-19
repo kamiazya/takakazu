@@ -84,21 +84,23 @@ inventory forms are the readings that are guarantees. Generated output has no fi
 names (a manifest of evidentc records a status and no assumptions), so no generator may emit a
 claim built with `deriveUnder` that carries a name: the single status that may be written is
 `Claim.flatStatus`, in a record that is then another record than the conclusion; nothing here
-enforces that. A claim under itself is refused in one step only: a premise with the id of the
-conclusion makes `deriveUnder` at most `unknown`, and `deriveFromUnder` gives no conclusion
-when that id is among the ids named (`deriveFromUnder_eq_none_of_self`); a cycle through other
-claims is not detected, and the caller has to derive in an order without one. Allowing a name
+enforces that. A premise with the id of the conclusion is refused: it makes `deriveUnder` at
+most `unknown`, and `deriveFromUnder` gives no conclusion when that id is among the ids named
+(`deriveFromUnder_eq_none_of_self`). Only the ids of the premises are compared: a premise with
+another id that names the id of the conclusion among its assumptions is not seen, in one step
+or more, and the caller has to derive in an order without one. Allowing a name
 is the decision of the requirement: no check looks up the status of the assumption named, so a
 refuted record of it in the same list does not make the check fail, unless the conclusion was
-derived with `deriveFromUnder` from that list (`deriveFromUnder_refuted`) or a requirement is
-put on the assumption. The conclusion names no subject and states no range, and a premise that
+derived with `deriveFromUnder` from that list (`deriveFromUnder_refuted`) or a requirement for
+a level above `refuted` is put on the assumption. The conclusion names no subject and states no range, and a premise that
 names a subject or states a range makes it at most `unknown`; a derivation under named assumptions
 whose conclusion is about a subject or over a range is not defined. `deriveFromUnder` reads
 every claim with a named id, whatever its subject and its range, so a refuted record of a
 premise is not hidden, and it gives no conclusion when a named id has no claim without a
 subject. An assumption is a string, and nothing checks that an allowed name denotes the
 assumption that the reader has in mind. Removing a refuted premise raises the status of the
-conclusion, as for `derive`. The section below states each limit with its `#guard`.
+conclusion, as for `derive`. The section below states each limit, with a `#guard` for the
+limits that an example can show.
 
 ## The level and the allowed assumptions
 
@@ -4472,7 +4474,8 @@ premise names a subject or states a range, the conclusion is at most `unknown`
 (`deriveUnder_status_le_unknown`, `deriveUnder_status_le_unknown_of_domain`), as for `derive`.
 `deriveFromUnder` gives no conclusion when a named id has no claim without a subject, as
 `deriveFrom` does, and when the id of the conclusion is among the ids named, where `deriveFrom`
-gives one (`deriveFromUnder_eq_none_iff`, `deriveFromUnder_eq_none_iff_deriveFrom`,
+gives one when each named id has a claim without a subject (`deriveFromUnder_eq_none_iff`,
+`deriveFromUnder_eq_none_iff_deriveFrom`,
 `deriveFromUnder_eq_none_of_self`); it
 reads every claim with a named id, whatever its subject and its range, so its conclusion is at
 most `unknown` when one of them names a subject or states a range
@@ -4496,7 +4499,8 @@ What is proven, by theorem:
   which has the id of the conclusion (`deriveUnder_status_of_plain`,
   `deriveUnder_status_of_not_self`), and never above it (`deriveUnder_status_le`); premise by
   premise it is `le_deriveUnder_status_iff`;
-* security, no claim under itself in one step: a conclusion with a premise that has its id is
+* security, a premise with the id of the conclusion is refused: a conclusion with a premise
+  that has its id is
   at most `unknown`, still carrying the names (`deriveUnder_status_le_unknown_of_self`), and
   `deriveFromUnder` gives no conclusion when the id of the conclusion is among the ids named
   (`deriveFromUnder_eq_none_of_self`). So the conclusion `x` from the `assumed` premise `x` is
@@ -4590,23 +4594,32 @@ What this section does not contain:
   is another record than the conclusion: "`tested`, under `h`" flattens to `unknown`, and a
   plain requirement for `unknown` is met by the flattened record while the plain `check`
   refuses the conclusion itself, which carries `h` (a `#guard` at the end of this file);
-* a claim under itself is refused in one step only. `deriveUnder` sees a premise with the id of
-  its conclusion, and `deriveFromUnder` sees that id among the ids named. A longer cycle is
-  not detected by these functions, and no check of a list of claims for cycles exists in this
+* only a premise with the id of the conclusion is refused. `deriveUnder` sees a premise with
+  the id of its conclusion, and `deriveFromUnder` sees that id among the ids named. A premise
+  with another id that names the id of the conclusion among its assumptions is not seen, in
+  one step or more: from a `proven` premise `p` that names `x`, the conclusion `x` is `proven`
+  under `x`. No check of a list of claims for cycles exists in this
   module: from the assumption `y`, the conclusion `x` is `proven` under `y`, and from that `x`
   the conclusion `y` is `proven` under `y`, which the requirement "`y`, `proven`, allowing `y`"
-  accepts (a `#guard` at the end of this file). The caller has to ensure that the steps have
+  accepts (a `#guard` at the end of this file). Either step of such a cycle can be `derive`:
+  `derive` of `y` from that `x` is `proven` under `y` too. With `derive` at both steps the two
+  conclusions are `assumed`, since `derive` lowers the status by an `assumed` premise. The
+  caller has to ensure that the steps have
   an order in which every conclusion is derived only from claims that do not rest on it,
   directly or through other steps: for example that the id of every conclusion is new, the id
-  of no claim built before it and no name that such a claim carries;
+  of no claim built before it and no name that such a claim carries. The plain `check` refuses
+  every conclusion that carries its own id, because it carries a name; only a requirement that
+  itself allows that name accepts it;
 * a check does not look up the status of an assumption that it allows. Allowing a name is the
   decision of the requirement, and the check of a requirement on `x` reads the claims with the
   id `x` only. So with a refuted record of `h` in the same list, the conclusion `x` built by
   `deriveUnder` from the `assumed` premise `h` given by hand still meets "`x`, `proven`,
   allowing `h`" (a `#guard` at the end of this file). A caller that wants "allowed and not
   refuted" derives the conclusion with `deriveFromUnder` from the full list, which reads every
-  record of `h` and gives `refuted` (`deriveFromUnder_refuted`), or adds a requirement on `h`
-  itself;
+  record with the id `h`, whatever it is about, and gives `refuted`
+  (`deriveFromUnder_refuted`). A requirement added on `h` itself is narrower: it reads only
+  the records with the id `h` and the subject of that requirement, and it has to ask for a
+  level above `refuted`, since a requirement for `refuted` is met by a refuted claim;
 * generated output has no field for the names: a manifest of evidentc records a claim with a
   status and without assumptions. No generator may therefore emit a claim built with
   `deriveUnder` that carries a name: its status alone would read as a guarantee without
@@ -4639,10 +4652,11 @@ implicitly: when a premise names a subject or states a range, the conclusion is 
 names the assumptions; the plain `check` refuses it when a premise carries an assumption
 (`Requirement.not_satisfied_deriveUnder`).
 
-A claim is not derived under itself in one step: when a premise has the id of the conclusion,
+A premise with the id of the conclusion is refused: when a premise has that id,
 whatever its subject and its range, the conclusion is at most `unknown`
-(`deriveUnder_status_le_unknown_of_self`), and it still carries the names. Only that premise is
-seen. A cycle through other claims (`x` under `y`, then `y` from that `x`) is not detected, and
+(`deriveUnder_status_le_unknown_of_self`), and it still carries the names. Only the ids of the
+premises are compared. A premise with another id that names the id of the conclusion among its
+assumptions is not seen (so `x` under `y`, then `y` from that `x`), and
 the caller has to derive in an order without one.
 
 Its status read alone is not a guarantee: the conclusion from one `assumed` premise is `proven`
@@ -4654,7 +4668,8 @@ must not record it by its status: the single status to record is `Claim.flatStat
 The premises are the claims given. A check of a requirement that allows the name of an
 `assumed` premise does not look up the other records of that name: a refuted record of it
 elsewhere is read only by `deriveFromUnder` over a list that holds it
-(`deriveFromUnder_refuted`), or by a requirement on the assumption itself. -/
+(`deriveFromUnder_refuted`), or by a requirement on the assumption itself for a level above
+`refuted`, which reads the records with the subject of that requirement only. -/
 def deriveUnder (id evidence scope : String) (ps : List Claim) : Claim where
   id := id
   status :=
@@ -4670,9 +4685,9 @@ def deriveUnder (id evidence scope : String) (ps : List Claim) : Claim where
 has no claim in `cs` that names no subject (`deriveFromUnder_eq_none_iff`): a missing premise
 is refused, not dropped, and a claim about a subject is not a premise by its id alone, as for
 `deriveFrom` (`deriveFromUnder_eq_none_iff_deriveFrom`). It is `none` too when `id`, the id of
-the conclusion, is among `premiseIds` (`deriveFromUnder_eq_none_of_self`): a claim is not
-derived under itself. Only this direct case is refused; a cycle through other claims of `cs` is
-not detected.
+the conclusion, is among `premiseIds` (`deriveFromUnder_eq_none_of_self`): a premise with the
+id of the conclusion is refused. Only the ids are compared; a claim of `cs` with another id
+that names `id` among its assumptions is not seen.
 
 The premises are every claim of `cs` whose id is in `premiseIds`, in the order of `cs`,
 whatever its subject and its range. Every record of a named id is read, so a refuted record of
@@ -4840,13 +4855,14 @@ theorem deriveUnder_status_le_unknown_of_domain {ps : List Claim} {p : Claim} (h
   simp only [deriveUnder, hall, Bool.false_eq_true, ↓reduceIte]
   exact Status.meet_le_right _ _
 
-/-- Security, no claim under itself in one step: a conclusion of `deriveUnder` is at most
+/-- Security, a premise with the id of the conclusion is refused: a conclusion of `deriveUnder`
+is at most
 `unknown` when one of its premises has its id, whatever the subject and the range of that
 premise, and `refuted` when a premise is refuted (`deriveUnder_status_le`). The names are still
 carried (`mem_deriveUnder_carried`). So the conclusion `x` from the `assumed` premise `x` is
 not "`proven`, under `x`", and a requirement that allows the name `x` is not met by it above
-`unknown`. Only a premise with the id of the conclusion is seen: a cycle through other claims
-(`x` under `y`, then `y` from that `x`) is not, see the section documentation. -/
+`unknown`. Only a premise with the id of the conclusion is seen: a premise with another id that
+names the id of the conclusion among its assumptions is not, see the section documentation. -/
 theorem deriveUnder_status_le_unknown_of_self {ps : List Claim} {p : Claim} {id : String}
     (hp : p ∈ ps) (hid : p.id = id) (e s : String) :
     (deriveUnder id e s ps).status ≤ .unknown := by
@@ -5346,10 +5362,11 @@ theorem deriveFromUnder_eq_none_iff {cs : List Claim} {id e s : String}
       Classical.byContradiction fun hno =>
         hne (.inr ⟨i, hi, fun c hc hid hsb => hno ⟨c, hc, hid, hsb⟩⟩)⟩
 
-/-- Security, no claim under itself in one step: `deriveFromUnder` gives no conclusion when the
+/-- Security, a premise with the id of the conclusion is refused: `deriveFromUnder` gives no
+conclusion when the
 id of the conclusion is among the ids of the premises named, whatever the claims are. Only
-this direct case is refused: a cycle through other claims is not seen, see the section
-documentation. -/
+the ids are compared: a claim with another id that names the id of the conclusion among its
+assumptions is not seen, see the section documentation. -/
 theorem deriveFromUnder_eq_none_of_self {cs : List Claim} {id e s : String}
     {premiseIds : List String} (h : id ∈ premiseIds) :
     deriveFromUnder cs id e s premiseIds = none :=
@@ -6280,7 +6297,8 @@ private def underChain : Claim := deriveUnder "z" "" "" [underTested, testClaim 
       checkAllowing [d] [{ claim := "x", required := .unknown, allowed := ["h"] }] ≠ []
 #guard ((deriveFrom [testClaim "p" .tested, testClaimAbout "p" "gpu" .refuted] "x" "" ""
     ["p"]).map (·.status)) = some .tested
--- No claim under itself in one step. The conclusion `x` from the `assumed` premise `x` is
+-- A premise with the id of the conclusion is refused. The conclusion `x` from the `assumed`
+-- premise `x` is
 -- `unknown` and carries the name `x`: the requirement "`proven`, allowing `x`" is not met by
 -- it, alone or beside the premise, and neither is one for `tested` or `assumed`. A requirement
 -- for `unknown` that allows the name is met.
@@ -6299,11 +6317,12 @@ private def underSelf : Claim := deriveUnder "x" "" "" [testClaim "x" .assumed]
   (deriveUnder "x" "" "" [testClaimAbout "x" "gpu" st]).status = .unknown
 #guard (deriveUnder "x" "" "" [testClaim "x" .refuted]).status = .refuted
 -- `deriveFromUnder` gives no conclusion when the id of the conclusion is among the ids named,
--- where `deriveFrom` gives one.
+-- where `deriveFrom` gives one when each named id has a claim without a subject.
 #guard (deriveFromUnder [testClaim "x" .assumed] "x" "" "" ["x"]).isNone &&
   (deriveFromUnder [testClaim "x" .proven, testClaim "h" .assumed] "x" "" "" ["h", "x"]).isNone &&
   (deriveFrom [testClaim "x" .assumed] "x" "" "" ["x"]).isSome
--- The limit: a cycle of two steps is not detected. From the assumption `y`, the conclusion `x`
+-- The limit: a premise that names the id of the conclusion among its assumptions is not seen.
+-- From the assumption `y`, the conclusion `x`
 -- is `proven` under `y`; from that `x`, the conclusion `y` is `proven` under `y`, a claim under
 -- itself, and the requirement "`y`, `proven`, allowing `y`" is met by the two conclusions. The
 -- same with `deriveFromUnder`. The conclusion carries its own id here; nothing reads that.
@@ -6324,7 +6343,8 @@ private def cycleY : Claim := deriveUnder "y" "" "" [cycleX]
   [{ claim := "x", required := .proven, allowed := ["h"] }] = []
 -- Two ways to ask for "allowed and not refuted". `deriveFromUnder` over the same list reads
 -- every record of `h` and gives `refuted`, with or without the `assumed` record; and a
--- requirement on `h` itself is not met.
+-- requirement on `h` itself for a level above `refuted` (here `assumed`, with no subject) is
+-- not met.
 #guard ((deriveFromUnder [underAssumed, testClaim "h" .refuted] "x" "" ""
     ["h"]).map (·.status)) = some .refuted &&
   ((deriveFromUnder [testClaim "h" .assumed, testClaim "h" .refuted] "x" "" ""
