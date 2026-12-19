@@ -21,8 +21,10 @@ choice: `planFull` serves the full range of a word with `split` (`direct` does n
 Each implementation is read by `model_frontend`, which gives its `Lowering` for the plain
 convention (`wordConvention`) with the theorem `denote_eq` as the proof of `agrees`. The
 bounds of each use on its one argument word are stated with their proof (`boundsFull`,
-`boundsSmall`, `boundsApprox`). Code is generated with the claims and the available sites,
-and only for a plan that passes the check.
+`boundsSmall`, `boundsApprox`). What is asked of the evidence is stated
+beside the needs, as a request (`askProven`): the claim of the chosen realization, proven.
+Code is generated with the request, the claims and the available sites, and only for a plan
+that passes the check.
 
 The claims (`claims`) are written as an issuer would write them: each names the id of a
 realization, the site and the full text of the function it is about (`directRust`,
@@ -116,34 +118,30 @@ def fixed : Realization Site scale wordInterface where
 
 /-! ## Needs and plans -/
 
-/-- Every word, exactly, in Rust, with the evidence for the chosen realization proven. -/
+/-- Every word, exactly, in Rust. -/
 def needFull : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 2 ^ 32
   accuracy := .exact
   sites := fun s => s == .rust
-  evidence := .proven
-  profile := []
 
-/-- Inputs below `65536`, exactly, in Rust, with the evidence for the chosen realization
-proven. -/
+/-- Inputs below `65536`, exactly, in Rust. -/
 def needSmall : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 65536
   accuracy := .exact
   sites := fun s => s == .rust
-  evidence := .proven
-  profile := []
 
-/-- Inputs below `65536`, within `2`, in WGSL, with the evidence for the chosen realization
-proven. -/
+/-- Inputs below `65536`, within `2`, in WGSL. -/
 def needApprox : Need Site Nat where
   interface := wordInterface
   space := fun a => a < 65536
   accuracy := .within 2
   sites := fun s => s == .wgsl
-  evidence := .proven
-  profile := []
+
+/-- What the examples ask of the evidence: the claim of the chosen realization proven, and
+nothing further. -/
+def askProven : Request := { evidence := .proven, further := [] }
 
 /-- The full range is served by `split`. -/
 def planFull : Plan scale needFull where
@@ -241,39 +239,42 @@ def claims : List Assurance.Claim :=
 
 -- Each plan passes the check with `claims`, and the text that is printed is the text that
 -- its claim is about. Evaluated by compiled code.
-#guard (match Plan.toRust? claims [.rust, .wgsl] planFull splitLowering boundsFull "scale" with
+#guard (match Plan.toRust? askProven claims [.rust, .wgsl] planFull splitLowering boundsFull
+    "scale" with
   | .ok f => f.print
   | .error _ => "refused") == splitRust
 
-#guard (match Plan.toRust? claims [.rust] planSmall directLowering boundsSmall "scale" with
+#guard (match Plan.toRust? askProven claims [.rust] planSmall directLowering boundsSmall
+    "scale" with
   | .ok f => f.print
   | .error _ => "refused") == directRust
 
-#guard (match Plan.toWgsl? claims [.wgsl] planApprox fixedLowering boundsApprox "scale" with
+#guard (match Plan.toWgsl? askProven claims [.wgsl] planApprox fixedLowering boundsApprox
+    "scale" with
   | .ok f => f.print
   | .error _ => "refused") == fixedWgsl
 
 /-- A Rust function returned for `planFull` returns the model's value on every word, for
-every list of claims and of sites. -/
-theorem planFull_rust_meets {claims : List Assurance.Claim} {available : List Site}
-    {name : String} {f : Rust.U32FnDef}
-    (h : Plan.toRust? claims available planFull splitLowering boundsFull name = .ok f)
+every request and every list of claims and of sites. -/
+theorem planFull_rust_meets {req : Request} {claims : List Assurance.Claim}
+    {available : List Site} {name : String} {f : Rust.U32FnDef}
+    (h : Plan.toRust? req claims available planFull splitLowering boundsFull name = .ok f)
     (x : BitVec 32) : ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat :=
   Plan.toRust?_meets h x x.isLt
 
 /-- A Rust function returned for `planSmall` returns the model's value on every word below
 `65536`. -/
-theorem planSmall_rust_meets {claims : List Assurance.Claim} {available : List Site}
-    {name : String} {f : Rust.U32FnDef}
-    (h : Plan.toRust? claims available planSmall directLowering boundsSmall name = .ok f)
+theorem planSmall_rust_meets {req : Request} {claims : List Assurance.Claim}
+    {available : List Site} {name : String} {f : Rust.U32FnDef}
+    (h : Plan.toRust? req claims available planSmall directLowering boundsSmall name = .ok f)
     (x : BitVec 32) (hx : x.toNat < 65536) : ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat :=
   Plan.toRust?_meets h x hx
 
 /-- A WGSL function returned for `planApprox` returns a value within `2` of the model's on
 every word below `65536`. -/
-theorem planApprox_wgsl_meets {claims : List Assurance.Claim} {available : List Site}
-    {name : String} {f : Wgsl.U32FnDef}
-    (h : Plan.toWgsl? claims available planApprox fixedLowering boundsApprox name = .ok f)
+theorem planApprox_wgsl_meets {req : Request} {claims : List Assurance.Claim}
+    {available : List Site} {name : String} {f : Wgsl.U32FnDef}
+    (h : Plan.toWgsl? req claims available planApprox fixedLowering boundsApprox name = .ok f)
     (x : BitVec 32) (hx : x.toNat < 65536) :
     ∃ w, f.eval [x] = some w ∧ w.toNat ≤ scale x.toNat + 2 ∧ scale x.toNat ≤ w.toNat + 2 :=
   Plan.toWgsl?_meets h x hx
@@ -295,18 +296,18 @@ def ownClaim (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need con
     domain := some (l.range b.intervals) }
 
 /-- **The check is not vacuous.** A plan whose function is generated, whose site is
-available, whose range is well formed and whose need has no further requirement passes the
-check with the one claim that its requirement asks for. -/
-theorem check_ownClaim {p : Plan m need} {l : Lowering conv p.chosen} {b : Bounds need conv}
-    {name : String} {code : Code} {available : List Site} (hcode : p.code? l name = .ok code)
-    (hs : p.chosen.site ∈ available) (hwf : (l.range b.intervals).wellFormed = true)
-    (hp : need.profile = []) :
-    Plan.check [ownClaim p l b code] available p l b name = .ok code := by
+available and whose range is well formed passes the check with the one claim that its
+requirement asks for, at either level, when the request has no further requirement. -/
+theorem check_ownClaim {req : Request} {p : Plan m need} {l : Lowering conv p.chosen}
+    {b : Bounds need conv} {name : String} {code : Code} {available : List Site}
+    (hcode : p.code? l name = .ok code) (hs : p.chosen.site ∈ available)
+    (hwf : (l.range b.intervals).wellFormed = true) (hp : req.further = []) :
+    Plan.check req [ownClaim p l b code] available p l b name = .ok code := by
   refine Plan.check_ok_iff.2 ⟨hcode, hs, Assurance.check_met_iff.2 fun r hr => ?_⟩
-  have hr : r = p.claimRequirement l b code := by simpa [Plan.requirements, hp] using hr
+  have hr : r = p.claimRequirement req l b code := by simpa [Plan.requirements, hp] using hr
   subst hr
-  have hle : need.evidence.status ≤ Assurance.Status.proven := by
-    generalize need.evidence = a
+  have hle : req.evidence.toStatus ≤ Assurance.Status.proven := by
+    generalize req.evidence = a
     cases a <;> decide
   exact ⟨⟨_, List.mem_singleton.2 rfl,
       ⟨⟨rfl, rfl⟩, Assurance.Requirement.covers_of_domain_eq rfl⟩, ⟨hle, rfl⟩,
@@ -322,13 +323,16 @@ end OwnClaim
 function generated for it, that function is returned, and it returns the model's value on an
 input: `scale 1000 = 700`. -/
 theorem scale_plan_nonvacuous :
-    ∃ claims f, Plan.toRust? claims [.rust, .wgsl] planFull splitLowering boundsFull "scale" =
+    ∃ claims f,
+      Plan.toRust? askProven claims [.rust, .wgsl] planFull splitLowering boundsFull "scale" =
         .ok f ∧ f.eval [1000] = some 700 := by
   obtain ⟨f, hcode⟩ : ∃ f, Plan.code? planFull splitLowering "scale" = .ok (.rust f) :=
     ⟨_, rfl⟩
-  have hcheck := check_ownClaim (b := boundsFull) (available := [.rust, .wgsl]) hcode
+  have hcheck :=
+    check_ownClaim (req := askProven) (b := boundsFull) (available := [.rust, .wgsl]) hcode
     (by decide) (by decide) rfl
-  have hf : Plan.toRust? [ownClaim planFull splitLowering boundsFull (.rust f)] [.rust, .wgsl]
+  have hf :
+      Plan.toRust? askProven [ownClaim planFull splitLowering boundsFull (.rust f)] [.rust, .wgsl]
       planFull splitLowering boundsFull "scale" = .ok f := by
     unfold Plan.toRust?
     rw [hcheck]

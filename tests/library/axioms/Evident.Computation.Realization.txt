@@ -4,8 +4,4 @@
 'Evident.Computation.Fit.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Computation.Fit.serves' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Computation.Fit.site' does not depend on any axioms
-'Evident.Computation.Further.satisfied_witness' depends on axioms: [propext]
-'Evident.Computation.Level.not_le_refuted' depends on axioms: [propext]
-'Evident.Computation.Level.not_le_unknown' depends on axioms: [propext]
-'Evident.Computation.Level.status_ne_refuted' does not depend on any axioms
 'Evident.Computation.Realization.realizes' does not depend on any axioms

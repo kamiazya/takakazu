@@ -1,10 +1,18 @@
 'Evidentc.Realization.Bounds.inside' depends on axioms: [propext]
+'Evidentc.Realization.Further.asks' does not depend on any axioms
+'Evidentc.Realization.Further.asks_guarantee' does not depend on any axioms
+'Evidentc.Realization.Further.satisfied_witness' depends on axioms: [propext]
 'Evidentc.Realization.Lowering.agrees' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Lowering.arity' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Lowering.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.check_admits' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.check_evidence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.check_further' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.check_invalidName' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.check_ok_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.check_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.check_refused_further' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.check_refused_site' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.code?_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.code?_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.fit' does not depend on any axioms
@@ -18,5 +26,6 @@
 'Evidentc.Realization.Plan.toWgsl?_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.toWgsl?_name' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Plan.toWgsl?_rust' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.aboutSite_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.assignment_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.checked_params_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
