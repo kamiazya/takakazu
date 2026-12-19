@@ -35,9 +35,12 @@ position inside the definition is reported: an elaborated `Expr` carries no posi
 info trees of the definition's own command are not kept for a later command. The error is
 reported at the name of `f` in its declaration (its `selectionRange`) when that range is the
 name of `f` in the file being elaborated: `f` is declared in this file, the lines of the range
-are in the file, and the text at the range is the end of the name of `f`. Otherwise (a
-definition of another module, one without a range, one whose range was copied from another
-declaration) it is reported at the command. Each error has the fixed form
+are in the file, and the text at the range is the end of the name of `f` (with `«»` and a
+leading `_root_.` left out). Otherwise (a definition of another module, one without a range,
+one whose range was copied from another declaration) it is reported at the command. One case is
+not told apart: a range copied from a declaration of this file whose name ends the same way
+(`A.same` to `B.same`) passes the check, so the error is reported at the name of that other
+declaration. Each error has the fixed form
 
 ```
 model_frontend [<kind>]: <what is refused, and why>
@@ -51,8 +54,8 @@ by Lean's pretty printer. The `expected:` line is there for every refusal by the
 variable it did not bind, and not for a refusal of the kernel or the compiler. The line
 `<f> is defined at` gives the position of the name of `f` in its declaration (the line from 1,
 the column from 0, as Lean's messages give them); it says instead that no declaration range is
-available for `f`, or, for a declaration of this file, that its range is not its name in this
-file. The last line, which names the command and its position, is there only when the error is
+available for `f`, or, for a declaration of this file, that its range could not be confirmed
+as its name in this file. The last line, which names the command and its position, is there only when the error is
 reported at the name of `f`, so that the command is still known when several commands read
 `f`. For a model name that is taken, the error is reported at the command and the line
 `is defined at` gives the declaration that has the name. The kinds:
@@ -144,13 +147,16 @@ def localNameRange? (decl : Name) : CoreM (Option Syntax.Range) := do
   let b := fm.ofPosition s.pos
   let e := fm.ofPosition s.endPos
   let text := String.Pos.Raw.extract fm.source b e
-  let full := decl.eraseMacroScopes.toString
+  -- The name as written may have `«»` that it does not need, or `_root_.` in front.
+  let plain (t : String) : String := String.ofList (t.toList.filter (· ∉ ['«', '»']))
+  let text := plain (if text.startsWith "_root_." then text.drop 7 |>.toString else text)
+  let full := plain decl.eraseMacroScopes.toString
   unless text != "" && (full == text || full.endsWith ("." ++ text)) do return none
   return some ⟨b, e⟩
 
 /-- The last line of a refusal: the position of the name of `decl` in its declaration (its
-`selectionRange`), or that it has none, or, for a declaration of this file, that its range is
-not its name in this file. -/
+`selectionRange`), or that it has none, or, for a declaration of this file, that its range
+could not be confirmed as its name in this file. -/
 def definedAt (decl : Name) : CoreM MessageData := do
   let some r ← findDeclarationRanges? decl
     | return m!"no declaration range is available for {decl}"
@@ -159,7 +165,7 @@ def definedAt (decl : Name) : CoreM MessageData := do
     | some i => pure env.header.moduleNames[i.toNat]!
     | none =>
       if (← localNameRange? decl).isNone then
-        return m!"the declaration range of {decl} is not its name in this file"
+        return m!"the declaration range of {decl} could not be confirmed as its name in this file"
       pure env.mainModule
   return m!"{decl} is defined at {mod}:{r.selectionRange.pos.line}:{r.selectionRange.pos.column}"
 
@@ -251,7 +257,8 @@ def callNotations : List (Name × String) :=
   [(``BitVec.not, "~~~x"), (``BitVec.xor, "x ^^^ y"), (``BitVec.and, "x &&& y"),
    (``BitVec.or, "x ||| y"), (``BitVec.add, "x + y"), (``BitVec.sub, "x - y"),
    (``BitVec.mul, "x * y"), (``BitVec.udiv, "x / y"), (``BitVec.umod, "x % y"),
-   (``BitVec.shiftLeft, "x <<< k"), (``BitVec.ushiftRight, "x >>> k")]
+   (``BitVec.shiftLeft, "x <<< k"), (``BitVec.ushiftRight, "x >>> k"), (``BitVec.neg, "0 - x"),
+   (``Neg.neg, "0 - x")]
 
 /-- The way out for an unsupported term `e`, by its head: the notation of the fragment for an
 operation of `BitVec` written as a call; none for a conditional or a match; writing out the
@@ -264,6 +271,8 @@ def unsupportedHint (e : Expr) : MetaM MessageData := do
   if [``ite, ``dite, ``cond].contains c || (← isMatcher c) then
     return m!"no conditional or match: the fragment has no form that chooses between values"
   if (← getEnv).find? c |>.any (·.hasValue) then
+    if (← getEnv).isProjectionFn c then
+      return m!"{general}: write the call of {c} with an operation that the fragment takes"
     return m!"{general}; a call of {c} is not unfolded, so write out its body"
   return general
 

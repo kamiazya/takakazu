@@ -50,10 +50,13 @@ import Evidentc.Frontend.Translate
    (`capability`, each with its own way out), a definition of another module, whose result is a
    `String` (`capability`, at its position in that module), a definition added without a
    declaration range, and one whose range is copied from a definition of another module
-   (`capability`, with the line that says that the range is not its name here). Where the error
-   is reported is checked by elaborating commands and reading the position of their messages:
-   at the name of a definition of this module (also a name with characters of more than one
-   byte, and a `private` definition), and at the command for a definition of another module,
+   (`capability`, with the line that says that the range could not be confirmed as its name
+   here), a name written with `«»` that it does not need (reported at the name), and a negation
+   (`capability`, with `0 - x` as the way out). Where the error is reported is checked by
+   elaborating commands and reading the position of their messages: at the name of a definition
+   of this module (also a name with characters of more than one byte, a `private` definition, a
+   name written with `«»` and one written with `_root_.`), and at the command for a definition
+   of another module,
    for one without a range, for one with a copied range and for a model name that is taken. No
    position inside the definition is reported. The kernel's limits are told apart from a
    rejection by their messages (`isKernelLimit`, checked here on each). The `internal` refusals
@@ -124,8 +127,8 @@ error: model_frontend [capability]: the parameter b of Evidentc.Frontend.Negativ
   Bool
 the fragment accepts parameters of type BitVec 32 only
 expected: a parameter of type BitVec 32
-Evidentc.Frontend.Negative.typed is defined at Evidentc.Frontend.Negative:120:4
-refused by `model_frontend typedModel from typed` at 131:0
+Evidentc.Frontend.Negative.typed is defined at Evidentc.Frontend.Negative:123:4
+refused by `model_frontend typedModel from typed` at 134:0
 -/
 #guard_msgs in
 model_frontend typedModel from typed
@@ -139,8 +142,8 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.natLet, the le
   Nat
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 expected: a let of type BitVec 32
-Evidentc.Frontend.Negative.natLet is defined at Evidentc.Frontend.Negative:133:4
-refused by `model_frontend natLetModel from natLet` at 146:0
+Evidentc.Frontend.Negative.natLet is defined at Evidentc.Frontend.Negative:136:4
+refused by `model_frontend natLetModel from natLet` at 149:0
 -/
 #guard_msgs in
 model_frontend natLetModel from natLet
@@ -182,8 +185,8 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.cond, unsuppor
   if x < 5 then x else 0
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 expected: no conditional or match: the fragment has no form that chooses between values
-Evidentc.Frontend.Negative.cond is defined at Evidentc.Frontend.Negative:178:4
-refused by `model_frontend condModel from cond` at 189:0
+Evidentc.Frontend.Negative.cond is defined at Evidentc.Frontend.Negative:181:4
+refused by `model_frontend condModel from cond` at 192:0
 -/
 #guard_msgs in
 model_frontend condModel from cond
@@ -198,8 +201,8 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.callsRotl, uns
   rotl x 7
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 expected: the term written with the operations of the fragment; a call of Evidentc.Frontend.Negative.rotl is not unfolded, so write out its body
-Evidentc.Frontend.Negative.callsRotl is defined at Evidentc.Frontend.Negative:194:4
-refused by `model_frontend callsRotlModel from callsRotl` at 205:0
+Evidentc.Frontend.Negative.callsRotl is defined at Evidentc.Frontend.Negative:197:4
+refused by `model_frontend callsRotlModel from callsRotl` at 208:0
 -/
 #guard_msgs in
 model_frontend callsRotlModel from callsRotl
@@ -212,8 +215,8 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.innerLet, a le
   y
 is not supported; bind it before the result
 expected: the lets of the body before its result, as `let y := v; r`
-Evidentc.Frontend.Negative.innerLet is defined at Evidentc.Frontend.Negative:207:4
-refused by `model_frontend innerLetModel from innerLet` at 219:0
+Evidentc.Frontend.Negative.innerLet is defined at Evidentc.Frontend.Negative:210:4
+refused by `model_frontend innerLetModel from innerLet` at 222:0
 -/
 #guard_msgs in
 model_frontend innerLetModel from innerLet
@@ -225,8 +228,8 @@ error: model_frontend [capability]: the value of Evidentc.Frontend.Negative.poin
   BitVec 32 → BitVec 32
 is not BitVec 32
 expected: a value `fun x₁ … xₖ => body` whose body has type BitVec 32
-Evidentc.Frontend.Negative.pointFree is defined at Evidentc.Frontend.Negative:221:4
-refused by `model_frontend pointFreeModel from pointFree` at 232:0
+Evidentc.Frontend.Negative.pointFree is defined at Evidentc.Frontend.Negative:224:4
+refused by `model_frontend pointFreeModel from pointFree` at 235:0
 -/
 #guard_msgs in
 model_frontend pointFreeModel from pointFree
@@ -243,8 +246,8 @@ error: model_frontend [evidence]: (kernel) declaration type mismatch, 'Evidentc.
 but it is expected to have type
   ∀ (a b : BitVec 32), addOddModel.denote [a, b] = addOdd a b
 a known cause: an operation written with an instance that is not the standard one of BitVec 32, which the reader takes for the standard operation
-Evidentc.Frontend.Negative.addOdd is defined at Evidentc.Frontend.Negative:238:4
-refused by `model_frontend addOddModel from addOdd` at 250:0
+Evidentc.Frontend.Negative.addOdd is defined at Evidentc.Frontend.Negative:241:4
+refused by `model_frontend addOddModel from addOdd` at 253:0
 -/
 #guard_msgs in
 model_frontend addOddModel from addOdd
@@ -286,8 +289,8 @@ error: model_frontend [precondition]: in Evidentc.Frontend.Negative.withOpaque, 
   BitVec.ofNat 32 secret
 does not reduce to a natural number literal
 expected: a literal whose BitVec.toNat reduces to a natural number literal by evalNat or by whnf at the default transparency
-Evidentc.Frontend.Negative.withOpaque is defined at Evidentc.Frontend.Negative:282:4
-refused by `model_frontend withOpaqueModel from withOpaque` at 293:0
+Evidentc.Frontend.Negative.withOpaque is defined at Evidentc.Frontend.Negative:285:4
+refused by `model_frontend withOpaqueModel from withOpaque` at 296:0
 -/
 #guard_msgs in
 model_frontend withOpaqueModel from withOpaque
@@ -324,8 +327,8 @@ error: model_frontend [precondition]: in Evidentc.Frontend.Negative.withImplOpaq
   BitVec.ofNat 32 eightOpaque
 does not reduce to a natural number literal
 expected: a literal whose BitVec.toNat reduces to a natural number literal by evalNat or by whnf at the default transparency
-Evidentc.Frontend.Negative.withImplOpaque is defined at Evidentc.Frontend.Negative:320:4
-refused by `model_frontend withImplOpaqueModel from withImplOpaque` at 331:0
+Evidentc.Frontend.Negative.withImplOpaque is defined at Evidentc.Frontend.Negative:323:4
+refused by `model_frontend withImplOpaqueModel from withImplOpaque` at 334:0
 -/
 #guard_msgs in
 model_frontend withImplOpaqueModel from withImplOpaque
@@ -357,7 +360,7 @@ run_meta do
 /--
 error: model_frontend [precondition]: the name Evidentc.Frontend.Negative.sub2Model is already declared
 expected: a model name M such that neither M nor M.denote_eq is declared; rename the model or remove the existing declaration
-Evidentc.Frontend.Negative.sub2Model is defined at Evidentc.Frontend.Negative:96:15
+Evidentc.Frontend.Negative.sub2Model is defined at Evidentc.Frontend.Negative:99:15
 -/
 #guard_msgs in
 model_frontend sub2Model from sub2
@@ -365,8 +368,8 @@ model_frontend sub2Model from sub2
 /--
 error: model_frontend [precondition]: Evidentc.Frontend.Negative.secret is not a definition with a value (opaque or partial)
 expected: a def with a value, not an opaque or a partial def
-Evidentc.Frontend.Negative.secret is defined at Evidentc.Frontend.Negative:280:7
-refused by `model_frontend secretModel from secret` at 372:0
+Evidentc.Frontend.Negative.secret is defined at Evidentc.Frontend.Negative:283:7
+refused by `model_frontend secretModel from secret` at 375:0
 -/
 #guard_msgs in
 model_frontend secretModel from secret
@@ -377,7 +380,7 @@ def takenProof.denote_eq : Nat := 0
 /--
 error: model_frontend [precondition]: the name Evidentc.Frontend.Negative.takenProof.denote_eq is already declared
 expected: a model name M such that neither M nor M.denote_eq is declared; rename the model or remove the existing declaration
-Evidentc.Frontend.Negative.takenProof.denote_eq is defined at Evidentc.Frontend.Negative:375:4
+Evidentc.Frontend.Negative.takenProof.denote_eq is defined at Evidentc.Frontend.Negative:378:4
 -/
 #guard_msgs in
 model_frontend takenProof from sub2
@@ -389,8 +392,8 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.openShift, the
   x.toNat
 is not a closed natural number
 expected: a natural number without parameters or lets in it, or an amount of type BitVec 32: `x <<< y` with `y : BitVec 32` is accepted, and is `x <<< y.toNat`
-Evidentc.Frontend.Negative.openShift is defined at Evidentc.Frontend.Negative:385:4
-refused by `model_frontend openShiftModel from openShift` at 396:0
+Evidentc.Frontend.Negative.openShift is defined at Evidentc.Frontend.Negative:388:4
+refused by `model_frontend openShiftModel from openShift` at 399:0
 -/
 #guard_msgs in
 model_frontend openShiftModel from openShift
@@ -440,8 +443,8 @@ unsafe def unsafeAdd (x : BitVec 32) : BitVec 32 := x + 1
 /--
 error: model_frontend [precondition]: Evidentc.Frontend.Negative.unsafeAdd is unsafe
 expected: a definition that is not unsafe
-Evidentc.Frontend.Negative.unsafeAdd is defined at Evidentc.Frontend.Negative:438:11
-refused by `model_frontend unsafeAddModel from unsafeAdd` at 447:0
+Evidentc.Frontend.Negative.unsafeAdd is defined at Evidentc.Frontend.Negative:441:11
+refused by `model_frontend unsafeAddModel from unsafeAdd` at 450:0
 -/
 #guard_msgs in
 model_frontend unsafeAddModel from unsafeAdd
@@ -453,8 +456,8 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.rotOpen, the a
   x.toNat
 is not a closed natural number
 expected: a natural number without parameters or lets in it; the fragment has no rotation by an amount that is not closed
-Evidentc.Frontend.Negative.rotOpen is defined at Evidentc.Frontend.Negative:449:4
-refused by `model_frontend rotOpenModel from rotOpen` at 460:0
+Evidentc.Frontend.Negative.rotOpen is defined at Evidentc.Frontend.Negative:452:4
+refused by `model_frontend rotOpenModel from rotOpen` at 463:0
 -/
 #guard_msgs in
 model_frontend rotOpenModel from rotOpen
@@ -466,14 +469,14 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.openShiftRight
   x.toNat
 is not a closed natural number
 expected: a natural number without parameters or lets in it, or an amount of type BitVec 32: `x >>> y` with `y : BitVec 32` is accepted, and is `x >>> y.toNat`
-Evidentc.Frontend.Negative.openShiftRight is defined at Evidentc.Frontend.Negative:462:4
-refused by `model_frontend openShiftRightModel from openShiftRight` at 473:0
+Evidentc.Frontend.Negative.openShiftRight is defined at Evidentc.Frontend.Negative:465:4
+refused by `model_frontend openShiftRightModel from openShiftRight` at 476:0
 -/
 #guard_msgs in
 model_frontend openShiftRightModel from openShiftRight
 
 -- A definition of this module whose declaration range is copied from a definition of another
--- module: the range is not its name in this file, so the error stays at the command.
+-- module: the range is not confirmed as its name in this file, so the error stays at the command.
 open Lean in
 run_meta do
   let bv := mkApp (mkConst ``BitVec) (mkNatLit 32)
@@ -491,7 +494,7 @@ error: model_frontend [capability]: in Evidentc.Frontend.Negative.copiedRange, u
   x.not
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
 expected: the same operation written as `~~~x`, the notation that the reader takes
-the declaration range of Evidentc.Frontend.Negative.copiedRange is not its name in this file
+the declaration range of Evidentc.Frontend.Negative.copiedRange could not be confirmed as its name in this file
 -/
 #guard_msgs in
 model_frontend copiedRangeModel from copiedRange
@@ -499,6 +502,34 @@ model_frontend copiedRangeModel from copiedRange
 def αβγ (x : BitVec 32) : BitVec 32 := if x < 1 then x else 0
 
 private def privCond (x : BitVec 32) : BitVec 32 := if x < 1 then x else 0
+
+def «quoted» (x : BitVec 32) : BitVec 32 := if x < 1 then x else 0
+
+/--
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.quoted, unsupported term
+  if x < 1 then x else 0
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+expected: no conditional or match: the fragment has no form that chooses between values
+Evidentc.Frontend.Negative.quoted is defined at Evidentc.Frontend.Negative:506:4
+refused by `model_frontend quotedModel from quoted` at 517:0
+-/
+#guard_msgs in
+model_frontend quotedModel from «quoted»
+
+def _root_.negativeTopCond (x : BitVec 32) : BitVec 32 := if x < 1 then x else 0
+
+def negX (x : BitVec 32) : BitVec 32 := -x
+
+/--
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.negX, unsupported term
+  -x
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+expected: the same operation written as `0 - x`, the notation that the reader takes
+Evidentc.Frontend.Negative.negX is defined at Evidentc.Frontend.Negative:521:4
+refused by `model_frontend negXModel from negX` at 532:0
+-/
+#guard_msgs in
+model_frontend negXModel from negX
 
 -- Where each error is reported: the position of its message, against the declaration range of
 -- the name of the definition (`some d`), or at the command (`none`); only an error reported at
@@ -514,6 +545,9 @@ run_cmd do
     (← `(command| model_frontend posTypedModel from $(mkIdent `typed)), some ``typed),
     (← `(command| model_frontend posGreekModel from $(mkIdent `αβγ)), some ``αβγ),
     (← `(command| model_frontend posPrivModel from $(mkIdent `privCond)), some priv),
+    (← `(command| model_frontend posQuotedModel from $(mkIdent `quoted)), some ``quoted),
+    (← `(command| model_frontend posRootModel from $(mkIdent `negativeTopCond)),
+      some ``negativeTopCond),
     (← `(command| model_frontend posOtherModel from Evidentc.Frontend.boundTwiceMessage), none),
     (← `(command| model_frontend posNoRangeModel from $(mkIdent `noRange)), none),
     (← `(command| model_frontend posCopiedModel from $(mkIdent `copiedRange)), none),
