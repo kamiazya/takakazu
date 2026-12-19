@@ -22,7 +22,7 @@ Modules are organized in two levels:
   `Evident.Numerics.Binary32` (an interface to binary32 operations and a finite model of IEEE 754
   binary32 with round-to-nearest-even on bit patterns) and
   `Evident.Computation.Quality` (quality requirements over candidates and the record of a
-  selection).
+  selection, as data: the selection itself is the compiler's).
 
 An implementation module never imports an entry module. See the skill
 `.agents/skills/organizing-evident-modules` for the rules.
