@@ -115,6 +115,91 @@ about a subject becomes a support that is at most unknown
 (`Claim.support_status_le_unknown`). The checks of claims, `check` and `checkAllowing`, read
 the status of the claim itself and do not go through a support.
 
+A claim may state the range of inputs over which it holds, and a requirement the range over
+which it asks: a `Domain`, a list of constraints `lo ≤ variable ≤ hi` on integer variables (a
+variable that is not listed is unconstrained). The range is a field of its own, beside the id
+and the subject, and stating none is not "every input". A requirement is met when three
+conditions hold (`Requirement.SatisfiedWith`, which `check`, the level alone and
+`checkAllowing` all instantiate). First, the range of some claim serves it: the claim has the
+id and the subject, its range covers the asked one (both state none, or `Domain.sub` places
+the asked range inside the stated one), and that claim and every claim with the id and the
+subject over the same range reach the level and carry only allowed assumptions. Second, no
+refuted claim with the id and the subject applies: one applies unless `Domain.disjoint` places
+its range elsewhere than the asked one, so a refuted claim with no range applies to every
+range; a requirement for the level `refuted`, which every status reaches, is excepted. Third,
+the ranges compared are well-formed (`Domain.wellFormed`, `Requirement.WellRanged`): in the
+range that the requirement asks for, and in the range of every claim with the id and the
+subject, no variable is constrained twice and no interval is empty. A requirement over a range
+that is not well-formed is not met, and a claim with the id and the subject over such a range
+makes it not met, whatever that claim says (`Requirement.not_satisfiedWith_of_illFormed`,
+`Requirement.not_satisfiedWith_of_illFormed_claim`); the reason reported is
+`Refusal.illFormedRange`. What follows:
+
+* records over one range are records about the same inputs, and the weakest decides: a test
+  beside a proof over the same range fails a requirement for proven when every supporting
+  claim is over that range (`Requirement.not_satisfiedWith_of_not_good`); another range that
+  serves still meets it. A record over another range does not defeat a range: a test
+  over `[0, 20]` beside a proof over `[0, 10]` leaves a requirement for proven over `[2, 5]`
+  met (`Requirement.SatisfiedWith.cons_of_other_range`);
+* a refutation that applies fails the requirement whatever supports it, also when its range
+  only overlaps the asked one (`Requirement.not_satisfiedWith_of_refutes`,
+  `Requirement.not_satisfied_of_refuted`, `Requirement.refutes_of_overlap`), except a
+  requirement for the level `refuted`;
+* narrowing the asked range to a well-formed range keeps a met requirement met
+  (`Requirement.Satisfied.narrow`, `Requirement.SatisfiedAllowing.narrow`);
+* evidence is not reused beyond its range: a claim whose range does not cover the asked one
+  does not support, a claim with no range does not meet a requirement over a range, and a
+  claim over a range does not meet a requirement that asks for none
+  (`Requirement.not_satisfiedWith_of_no_claim_over`,
+  `Requirement.not_satisfiedWith_of_claims_without_domain`,
+  `Requirement.not_satisfiedWith_of_only_claims_over`);
+* claims and requirements without ranges keep their verdicts and refusals, with no other
+  hypothesis (`Requirement.satisfied_iff_satisfiedByKey`,
+  `Requirement.satisfiedLevel_iff_satisfiedByKey`,
+  `Requirement.satisfiedAllowing_iff_satisfiedByKey`, `check_met_iff_of_no_domain`,
+  `checkAllowing_eq_nil_iff_of_no_domain`, `Requirement.refusals_eq_of_no_domain`). When the
+  issuer starts to state the range of a claim, a requirement on it that asks for no range
+  stops being met and must be rewritten to ask for one.
+
+The limits. The integers are not interpreted: the issuer and the author of the requirements
+share an encoding. `Domain.sub` and `Domain.disjoint` are sufficient tests, sound
+(`Domain.sub_sound`, `Domain.disjoint_sound`), and a `false` of either makes the check refuse:
+a claim does not support, or a refutation applies. "The same range" is `Domain.same` (each
+inside the other by `Domain.sub`), an equivalence (`Domain.same_refl`, `Domain.same_symm`,
+`Domain.same_trans`). Its `false` for two equal ranges would be on the accepting side, since
+two records that it does not relate are not compared; it gives that answer only when one of the
+two ranges is not well-formed (`0 ≤ v ≤ 10` with `5 ≤ v ≤ 20` against `5 ≤ v ≤ 10`, or two
+empty ranges written differently). On well-formed ranges `Domain.sub` and `Domain.same` are
+complete (`Domain.sub_complete`, `Domain.same_complete`), so `Domain.same` decides whether two
+ranges have the same inputs (`Domain.same_iff_of_wellFormed`), and the checks refuse every
+other range: two records over equal ranges are compared however the ranges are written, or the
+requirement is not met (`Requirement.not_satisfiedWith_of_not_good_of_same_points`,
+`Requirement.not_satisfied_of_range_not_recognised`). The cost is that a range must be written
+with each variable constrained once and no empty interval, and that an empty range cannot be
+stated. That `Domain.disjoint` is complete on well-formed ranges is not proven; its `false` is
+on the refusing side. There is no union of ranges: two
+claims that cover a range only together do not support a requirement over it. A weaker record
+over a wider or narrower range than the one that serves is not read as a contradiction, and
+only a refutation is read across ranges. A derivation does not carry evidence beyond its range
+either: a conclusion of `derive` or `deriveFrom` states no range and is at most unknown when a
+premise states one (`derive_status_le_unknown_of_domain`), and `deriveAbout` and
+`deriveFromAbout` state the range of the conclusion, which `Domain.sub` must place inside the
+range of every premise, or the conclusion is at most unknown
+(`deriveAbout_status_le_unknown`, `deriveAbout_status_le_unknown_of_no_domain`), as it is when
+its range or the range of a premise is not well-formed
+(`deriveAbout_status_le_unknown_of_illFormed`,
+`deriveAbout_status_le_unknown_of_illFormed_premise`); a derivation
+names a premise by its id and subject and cannot select a record by its range. Supports and
+requirements on supports carry no range (`Claim.support_status_le_unknown_of_domain`). An
+inventory counts the records for an id and a subject whatever their ranges, so it detects a
+removed record and not a record whose range was rewritten. `Strengthened` and
+`StrengthenedPlain` ask that the two claims state the same range, written the same, and
+`StrengthenedPlain` that a claim that is not refuted be not replaced by a refuted one.
+`deriveAbout` and `deriveFromAbout` take the range of the conclusion as a positional argument
+after the subject (`none` for no range), so a call written before ranges does not compile. The
+statements that changed are listed in the module documentation of
+`Evident.Verification.Assurance`, section "Ranges".
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
