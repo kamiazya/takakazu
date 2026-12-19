@@ -64,6 +64,22 @@ of issue #793). A requirement without `@` is parsed
 as before (`parseRequirement_of_no_at`) and, with the table that maps every id to `none`,
 gets the verdict of the reading by id alone (`satisfied_toStd_iff_satisfiedById`) and the same
 message (`unmetMessageAbout_none`).
+
+A claim of the assurance model may also state the range of inputs over which it holds, and a
+requirement the range over which it asks (`Evident.Verification.Assurance.Domain`). A manifest
+claim has no such field either, and the manifest is unchanged. A generator that states ranges
+passes a second table, from claim ids to ranges, with the table of subjects
+(`Claim.toStdOver`); an id that it maps to `none` states no range, which is not "every input".
+There is no grammar for a range in a spec: every requirement that `parseProfile` reads asks
+for no range (`parseProfile_domain`), so `unmetRequirements`, `unmetRequirementsAbout`,
+`runCheck` and `runCheckAbout`, whose claims state no range, give the verdicts of the reading
+by id and subject (`satisfied_toStdAbout_iff_satisfiedByKey`) and the same reports
+(`unmetRequirementsAbout_eq_unmetProfileOver`). A requirement over a range is built in Lean, as
+a value of the assurance model, and checked with `unmetProfileOver`, whose message for a
+requirement that no claim covers says so (`unmetMessageOver`). The table of ranges fails as
+the table of subjects does: a claim that lost its row is read as a claim with no stated
+range, which stops meeting a requirement over a range (safe) and starts to count for a
+requirement that asks for none.
 -/
 
 namespace Evidentc
@@ -101,6 +117,19 @@ def Claim.toStdAbout (subjectOf : String → Option String) (c : Claim) :
 
 /-- `Claim.toStd` is `Claim.toStdAbout` with the table that maps every id to `none`. -/
 theorem Claim.toStdAbout_none (c : Claim) : c.toStdAbout (fun _ => none) = c.toStd := rfl
+
+/-- A manifest claim as a claim of the assurance model about the subject that the table
+`subjectOf` gives its id, over the range of inputs that the table `domainOf` gives its id,
+with no premises and no assumptions. An id that `domainOf` maps to `none` states no range. -/
+def Claim.toStdOver (subjectOf : String → Option String)
+    (domainOf : String → Option Evident.Verification.Assurance.Domain) (c : Claim) :
+    Evident.Verification.Assurance.Claim :=
+  { id := c.id, status := c.status, evidence := c.evidence, scope := c.scope,
+    premises := [], assumptions := [], subject := subjectOf c.id, domain := domainOf c.id }
+
+/-- `Claim.toStdAbout` is `Claim.toStdOver` with the table that gives no id a range. -/
+theorem Claim.toStdOver_none (subjectOf : String → Option String) (c : Claim) :
+    c.toStdOver subjectOf (fun _ => none) = c.toStdAbout subjectOf := rfl
 
 /-- One claim as an inline JSON object with the keys `claim`, `status`, `evidence` and
 `scope`, in this order. -/
@@ -165,21 +194,36 @@ theorem satisfied_withBuildProfiles {cs : List Claim} {ps : List BuildProfileCla
   simp only [Evident.Verification.Assurance.Requirement.Satisfied, withBuildProfiles, List.map_append,
     List.mem_append]
   constructor
-  · rintro ⟨⟨c, hc | hc, hid⟩, hall⟩
-    · exact ⟨⟨c, hc, hid⟩, fun d hd => hall d (.inl hd)⟩
-    · exact absurd hid.1 (hno c hc)
-  · rintro ⟨⟨c, hc, hid⟩, hall⟩
-    exact ⟨⟨c, .inl hc, hid⟩, fun d hd hdid =>
-      hd.elim (fun hd => hall d hd hdid) fun hd => absurd hdid.1 (hno d hd)⟩
+  · rintro ⟨⟨c, hc | hc, hs⟩, hall, href⟩
+    · exact ⟨⟨c, hc, hs⟩, fun d hd => hall d (.inl hd), fun d hd => href d (.inl hd)⟩
+    · exact absurd hs.1.1 (hno c hc)
+  · rintro ⟨⟨c, hc, hs⟩, hall, href⟩
+    exact ⟨⟨c, .inl hc, hs⟩,
+      fun d hd hds => hd.elim (fun hd => hall d hd hds) fun hd => absurd hds.1.1 (hno d hd),
+      fun d hd hdr => hd.elim (fun hd => href d hd hdr) fun hd => absurd hdr.1.1 (hno d hd)⟩
 
 /-- Compatibility: manifest claims read with no subject (`Claim.toStd`) satisfy a requirement
-that names no subject exactly when they do under the reading by id alone, the reading of the
-check before requirements could name a subject. -/
+that names no subject and asks for no range exactly when they do under the reading by id
+alone, the reading of the check before requirements could name a subject. Every requirement
+read from a spec asks for no range (`parseProfile_domain`). -/
 theorem satisfied_toStd_iff_satisfiedById {cs : List Claim}
-    {r : Evident.Verification.Assurance.Requirement} (hr : r.subject = none) :
+    {r : Evident.Verification.Assurance.Requirement} (hr : r.subject = none)
+    (hd : r.domain = none) :
     r.Satisfied (cs.map Claim.toStd) ↔ r.SatisfiedById (cs.map Claim.toStd) :=
   Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedById
     (fun c hc => by obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc; rfl) hr
+    (fun c hc => by obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc; rfl) hd
+
+/-- Compatibility: manifest claims read with the subjects of a table and no range
+(`Claim.toStdAbout`) satisfy a requirement that asks for no range exactly when they do under
+the reading by id and subject, the reading of the check before claims and requirements could
+state a range. -/
+theorem satisfied_toStdAbout_iff_satisfiedByKey {subjectOf : String → Option String}
+    {cs : List Claim} {r : Evident.Verification.Assurance.Requirement} (hd : r.domain = none) :
+    r.Satisfied (cs.map (Claim.toStdAbout subjectOf)) ↔
+      r.SatisfiedByKey (cs.map (Claim.toStdAbout subjectOf)) :=
+  Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedByKey
+    (fun c hc => by obtain ⟨d, _, rfl⟩ := List.mem_map.1 hc; rfl) hd
 
 /-- Compatibility: for claims whose ids are used once (`claimsWellFormed`), a requirement is
 satisfied exactly when the first claim with its id reaches it. Reading every claim with the id
@@ -317,6 +361,65 @@ theorem parseProfile_mem {spec item : String} {p : Evident.Verification.Assuranc
     ∃ r ∈ p, parseRequirement item = .ok r :=
   exists_of_mem_mapM hp item hi
 
+private theorem forall_of_mapM {α β : Type} {f : α → Except String β} {P : β → Prop}
+    (hf : ∀ a b, f a = .ok b → P b) :
+    ∀ {l : List α} {p : List β}, l.mapM f = .ok p → ∀ b ∈ p, P b
+  | [], p, h, b, hb => by
+    simp only [List.mapM_nil, pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    cases hb
+  | x :: xs, p, h, b, hb => by
+    rw [List.mapM_cons] at h
+    cases hx : f x with
+    | error e => simp [hx, bind, Except.bind] at h
+    | ok y =>
+      cases hxs : xs.mapM f with
+      | error e => simp [hx, hxs, bind, Except.bind] at h
+      | ok ys =>
+        simp only [hx, hxs, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        rcases List.mem_cons.1 hb with rfl | hb
+        · exact hf x b hx
+        · exact forall_of_mapM hf hxs b hb
+
+/-- A requirement written without `@` asks for no range. -/
+theorem parseRequirementPlain_domain {item : String}
+    {r : Evident.Verification.Assurance.Requirement} (h : parseRequirementPlain item = .ok r) :
+    r.domain = none := by
+  unfold parseRequirementPlain at h
+  split at h
+  · split at h
+    · cases h; rfl
+    · cases h
+  · cases h
+
+/-- There is no grammar for a range: a requirement read from an item asks for none. -/
+theorem parseRequirement_domain {item : String}
+    {r : Evident.Verification.Assurance.Requirement} (h : parseRequirement item = .ok r) :
+    r.domain = none := by
+  unfold parseRequirement at h
+  split at h
+  · unfold parseRequirementAbout at h
+    split at h
+    · split at h
+      · dsimp only at h
+        split at h
+        · cases h
+        · split at h
+          · cases h
+          · split at h
+            · cases h; rfl
+            · cases h
+      · exact parseRequirementPlain_domain h
+    · cases h
+  · exact parseRequirementPlain_domain h
+
+/-- There is no grammar for a range: every requirement of a profile read from a spec asks for
+none. -/
+theorem parseProfile_domain {spec : String} {p : Evident.Verification.Assurance.Profile}
+    (hp : parseProfile spec = .ok p) : ∀ r ∈ p, r.domain = none :=
+  forall_of_mapM (fun _ _ => parseRequirement_domain) hp
+
 /-- The message for a requirement that `claims` do not meet: it names the first claim with the
 id that does not reach the requirement, since every claim with the id is read. It is meant for
 an unmet requirement: for a met one it answers that there is no such claim. It is the message
@@ -411,10 +514,113 @@ theorem unmetRequirementsAbout_no_subject {subjectOf : String → Option String}
   | error e => simp [unmetRequirementsAbout, hp, bind, Except.bind] at h
   | ok p =>
     obtain ⟨r, hr, hparse⟩ := parseProfile_mem hp hi
-    obtain ⟨⟨c', hc', hid, hsub⟩, _⟩ := (unmetRequirementsAbout_eq_nil_iff hp).1 h r hr
+    obtain ⟨⟨c', hc', ⟨hid, hsub⟩, _⟩, _⟩ :=
+      (unmetRequirementsAbout_eq_nil_iff hp).1 h r hr
     obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hc'
     exact ⟨r, hparse, c, hc, hid,
       hsub.trans (parseRequirement_subject_of_no_at hat hparse)⟩
+
+/-- The message for a requirement that `claims`, about the subjects of the table `subjectOf`
+and over the ranges of the table `domainOf`, do not meet. It names the first claim that fails
+the requirement: a supporting claim (with the id and the subject, over a range that covers
+the asked one) that does not reach it, or a refuted claim with the id and the subject whose
+range is not provably elsewhere. When no claim supports the requirement but claims have its
+id and its subject, it says that none covers the asked range. Otherwise it is
+`unmetMessageAbout`. It is meant for an unmet requirement. -/
+def unmetMessageOver (subjectOf : String → Option String)
+    (domainOf : String → Option Evident.Verification.Assurance.Domain) (claims : List Claim)
+    (r : Evident.Verification.Assurance.Requirement) : String :=
+  let std := claims.map (Claim.toStdOver subjectOf domainOf)
+  match std.find? (fun c => (r.supports c || r.refutes c) && !r.required.ble c.status) with
+  | some c =>
+    s!"{r.claim}: required {Status.text r.required}, actual {Status.text c.status} ({c.scope})"
+  | none =>
+    if std.any r.reads && !std.any r.supports then
+      let wanted := match r.domain with
+        | none => "no claim without a range"
+        | some _ => "no claim over a range that covers the required one"
+      s!"{r.claim}: required {Status.text r.required}, {wanted} " ++
+        "(claims exist with this id and subject)"
+    else unmetMessageAbout subjectOf claims r
+
+/-- With no range in the table or in the requirement, the message is `unmetMessageAbout`. -/
+theorem unmetMessageOver_none (subjectOf : String → Option String) (claims : List Claim)
+    {r : Evident.Verification.Assurance.Requirement} (hr : r.domain = none) :
+    unmetMessageOver subjectOf (fun _ => none) claims r =
+      unmetMessageAbout subjectOf claims r := by
+  have hsup : ∀ c : Claim, r.supports (c.toStdOver subjectOf fun _ => none) =
+      r.reads (c.toStdOver subjectOf fun _ => none) := fun c => by
+    simp [Evident.Verification.Assurance.Requirement.supports,
+      Evident.Verification.Assurance.Requirement.covers, Claim.toStdOver, hr]
+  have hp : (fun c : Claim =>
+        (r.supports (c.toStdOver subjectOf fun _ => none) ||
+          r.refutes (c.toStdOver subjectOf fun _ => none)) &&
+          !r.required.ble (c.toStdOver subjectOf fun _ => none).status) =
+      fun c => c.id == r.claim && subjectOf c.id == r.subject && !r.required.ble c.status := by
+    funext c
+    rw [hsup c]
+    simp only [Evident.Verification.Assurance.Requirement.refutes,
+      Evident.Verification.Assurance.Requirement.reads, Claim.toStdOver]
+    cases (c.id == r.claim && subjectOf c.id == r.subject) <;> simp
+  have hany : (claims.map (Claim.toStdOver subjectOf fun _ => none)).any r.supports =
+      (claims.map (Claim.toStdOver subjectOf fun _ => none)).any r.reads := by
+    simp only [List.any_map, Function.comp_def, hsup]
+  simp only [unmetMessageOver, List.find?_map, Function.comp_def, hp, hany]
+  unfold unmetMessageAbout
+  cases claims.find?
+      (fun c => c.id == r.claim && subjectOf c.id == r.subject && !r.required.ble c.status) with
+  | some c => rfl
+  | none => simp
+
+/-- The requirements of the profile `p` that `claims`, about the subjects of the table
+`subjectOf` and over the ranges of the table `domainOf`, do not meet, one message each, in
+the order of `p`: the failing requirements of `Evident.Verification.Assurance.check`. The
+profile is a value of the assurance model, since a spec cannot state a range. -/
+def unmetProfileOver (subjectOf : String → Option String)
+    (domainOf : String → Option Evident.Verification.Assurance.Domain) (claims : List Claim)
+    (p : Evident.Verification.Assurance.Profile) : List String :=
+  match Evident.Verification.Assurance.check
+      (claims.map (Claim.toStdOver subjectOf domainOf)) p with
+  | .met => []
+  | .unmet f => f.map (unmetMessageOver subjectOf domainOf claims)
+
+/-- `unmetProfileOver` reports nothing exactly when every requirement of the profile is
+satisfied in the assurance model. -/
+theorem unmetProfileOver_eq_nil_iff {subjectOf : String → Option String}
+    {domainOf : String → Option Evident.Verification.Assurance.Domain} {claims : List Claim}
+    {p : Evident.Verification.Assurance.Profile} :
+    unmetProfileOver subjectOf domainOf claims p = [] ↔
+      ∀ r ∈ p, r.Satisfied (claims.map (Claim.toStdOver subjectOf domainOf)) := by
+  rw [← Evident.Verification.Assurance.check_met_iff]
+  simp only [unmetProfileOver]
+  cases h : Evident.Verification.Assurance.check
+      (claims.map (Claim.toStdOver subjectOf domainOf)) p with
+  | met => simp
+  | unmet f =>
+    have hne := (Evident.Verification.Assurance.check_unmet_iff.1 h).2
+    cases f with
+    | nil => exact absurd rfl hne
+    | cons _ _ => simp
+
+/-- Compatibility: the reports of a spec are those of its profile with no range in the table.
+A spec states no range, so `unmetRequirementsAbout` reports what it did before claims and
+requirements could state one. -/
+theorem unmetRequirementsAbout_eq_unmetProfileOver {subjectOf : String → Option String}
+    {claims : List Claim} {spec : String} {p : Evident.Verification.Assurance.Profile}
+    (hp : parseProfile spec = .ok p) :
+    unmetRequirementsAbout subjectOf claims spec =
+      .ok (unmetProfileOver subjectOf (fun _ => none) claims p) := by
+  have hmap : claims.map (Claim.toStdOver subjectOf fun _ => none) =
+      claims.map (Claim.toStdAbout subjectOf) := rfl
+  simp only [unmetRequirementsAbout, unmetProfileOver, hp, bind, Except.bind, hmap]
+  cases h : Evident.Verification.Assurance.check (claims.map (Claim.toStdAbout subjectOf)) p with
+  | met => rfl
+  | unmet f =>
+    have hf : ∀ r ∈ f, r.domain = none := fun r hr =>
+      parseProfile_domain hp r ((Evident.Verification.Assurance.check_unmet_mem h r).1 hr).1
+    simp only [pure, Except.pure]
+    exact congrArg Except.ok (List.map_congr_left fun r hr =>
+      (unmetMessageOver_none subjectOf claims (hf r hr)).symm)
 
 /-- The `check` command of a generator whose claims are about the subjects of the table
 `subjectOf`: prints `requirements met` and returns 0, or prints every unmet requirement to
@@ -476,9 +682,9 @@ open Evidentc in
 -- after it; an empty id or subject is an error.
 open Evidentc in
 #guard parseProfile "a@rust=proven,b=tested" matches
-  .ok [⟨"a", .proven, some "rust"⟩, ⟨"b", .tested, none⟩]
+  .ok [⟨"a", .proven, some "rust", none⟩, ⟨"b", .tested, none, none⟩]
 open Evidentc in
-#guard parseProfile "a@b@c=proven" matches .ok [⟨"a", .proven, some "b@c"⟩]
+#guard parseProfile "a@b@c=proven" matches .ok [⟨"a", .proven, some "b@c", none⟩]
 open Evidentc in
 #guard parseProfile "a@=proven" matches .error "bad requirement a@=proven: no subject after @"
 open Evidentc in
@@ -537,6 +743,58 @@ open Evidentc in
 open Evidentc in
 #guard unmetRequirements subjectClaimsExample "stability@model=proven" matches
   .ok ["stability: required proven, no claim about model (claims exist about: <none>)"]
+-- Ranges. With the claim `bound` over 0 ≤ x ≤ 10 and the claim `a` with no range: a
+-- requirement on `bound` over 2 ≤ x ≤ 5 is met; over 0 ≤ x ≤ 20, or with no range, it is
+-- unmet, and the message says that no claim covers it; a requirement on `a` over a range is
+-- unmet; a claim that is missing is reported as before.
+open Evidentc in
+private def rangeExample (lo hi : Int) : Evident.Verification.Assurance.Domain :=
+  ⟨[("x", ⟨lo, hi⟩)]⟩
+open Evidentc in
+private def domainOfExample : String → Option Evident.Verification.Assurance.Domain
+  | "bound" => some (rangeExample 0 10)
+  | _ => none
+open Evidentc in
+private def rangeClaimsExample (s : Status) : List Claim :=
+  [⟨"bound", s, "", "sb"⟩, ⟨"a", .proven, "", "sa"⟩]
+open Evidentc in
+#guard unmetProfileOver (fun _ => none) domainOfExample (rangeClaimsExample .proven)
+  [⟨"bound", .proven, none, some (rangeExample 2 5)⟩, ⟨"a", .proven, none, none⟩] = []
+open Evidentc in
+#guard unmetProfileOver (fun _ => none) domainOfExample (rangeClaimsExample .proven)
+  [⟨"bound", .proven, none, some (rangeExample 0 20)⟩, ⟨"bound", .proven, none, none⟩,
+    ⟨"a", .proven, none, some (rangeExample 2 5)⟩,
+    ⟨"c", .proven, none, some (rangeExample 2 5)⟩] =
+  ["bound: required proven, no claim over a range that covers the required one " ++
+      "(claims exist with this id and subject)",
+    "bound: required proven, no claim without a range (claims exist with this id and subject)",
+    "a: required proven, no claim over a range that covers the required one " ++
+      "(claims exist with this id and subject)",
+    "c: no such claim"]
+-- A claim over a covering range that does not reach the level is named, and so is a refuted
+-- claim whose range does not cover the required one but is not provably elsewhere; a refuted
+-- claim provably elsewhere leaves "no claim covers".
+open Evidentc in
+#guard unmetProfileOver (fun _ => none) domainOfExample (rangeClaimsExample .tested)
+  [⟨"bound", .proven, none, some (rangeExample 2 5)⟩] =
+  ["bound: required proven, actual tested (sb)"]
+open Evidentc in
+#guard unmetProfileOver (fun _ => none) domainOfExample (rangeClaimsExample .refuted)
+  [⟨"bound", .proven, none, some (rangeExample 5 20)⟩] =
+  ["bound: required proven, actual refuted (sb)"]
+open Evidentc in
+#guard unmetProfileOver (fun _ => none) domainOfExample (rangeClaimsExample .refuted)
+  [⟨"bound", .proven, none, some (rangeExample 11 20)⟩] =
+  ["bound: required proven, no claim over a range that covers the required one " ++
+    "(claims exist with this id and subject)"]
+-- With no range in the table, the reports are those of the spec.
+open Evidentc in
+#guard (match unmetRequirementsAbout subjectOfExample subjectClaimsExample
+    "stability@rust=proven,stability=proven,a=proven,b=tested" with
+  | .ok l => l == unmetProfileOver subjectOfExample (fun _ => none) subjectClaimsExample
+    [⟨"stability", .proven, some "rust", none⟩, ⟨"stability", .proven, none, none⟩,
+      ⟨"a", .proven, none, none⟩, ⟨"b", .tested, none, none⟩] && l.length == 3
+  | _ => false)
 -- One claim per build profile: the same comparison, met in one profile and refuted in the
 -- other, renders with its build profile, and the checker reads each by its own id. A
 -- requirement that names no build profile finds no claim.

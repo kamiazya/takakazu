@@ -51,6 +51,50 @@ and a conclusion with supports and a requirement on supports carry no subject, s
 about a subject becomes a support that is at most unknown
 (`Claim.support_status_le_unknown`).
 
+A claim may state the range of inputs over which it holds, and a requirement the range over
+which it asks for the claim: a `Domain`, a box given as a list of variable names with closed
+intervals of integers (an unlisted variable is unconstrained). The range is a field of its
+own, beside the id and the subject. Of the claims with a requirement's id and subject, those
+whose range covers the asked one support it (`Requirement.Supports`): a requirement with no
+range is supported by the claims with no range, and a requirement over `D` by the claims over
+some `E` with `D.sub E`. A requirement is met when some claim supports it, every supporting
+claim reaches its status, and no refuted claim with its id and subject applies; a refuted
+claim applies unless its range is provably elsewhere (`D.disjoint E`), so a refuted claim
+with no range applies to every range (`Requirement.not_satisfied_of_refuted`,
+`Requirement.not_satisfied_of_refuted_no_domain`). Evidence is
+never reused beyond its range: a claim over a range that does not cover the asked one does not
+support, a claim with no stated range is not read as a claim over every input, and a claim
+over a range does not meet a requirement that asks for none
+(`Requirement.not_satisfied_of_no_claim_over`,
+`Requirement.not_satisfied_of_claims_without_domain`,
+`Requirement.not_satisfied_of_only_claims_over`); a met requirement over a range has a claim
+that reaches its status over a range containing every point of the asked one
+(`Requirement.Satisfied.exists_covering`). Claims and requirements without ranges keep their
+verdicts (`Requirement.satisfied_iff_satisfiedByKey`), and when the issuer starts to state the
+range of a claim, a requirement on it that asks for no range stops being met and must be
+rewritten to ask for one. A derivation does not carry evidence beyond its range either: a
+conclusion of `derive` or `deriveFrom` states no range and is at most unknown when a premise
+states one (`derive_status_le_unknown_of_domain`), and the explicit forms state the range of
+the conclusion, which must be inside the range of every premise, or the conclusion is at most
+unknown (`deriveAbout_status_le_unknown`); a premise that states no range does not support a
+conclusion over a range (`deriveAbout_status_le_unknown_of_no_domain`), and a premise that
+holds for every input is issued over the range with no constraint, `some ⟨[]⟩`. The limits:
+the integers are
+not interpreted (the issuer and the author of the requirements share an encoding, for example
+an order key for a binary32 input); `Domain.sub` and `Domain.disjoint` are sufficient tests,
+sound (`Domain.sub_sound`, `Domain.disjoint_sound`) and not complete, and a wrong answer
+makes the check refuse; there is no union of ranges, so two claims that cover a range only
+together do not support a requirement over it; every supporting claim must reach the status,
+so a weaker claim over a wider range fails the requirement, and narrowing the asked range can
+turn a met requirement into an unmet one (`Requirement.narrowing_can_fail`,
+`Requirement.Satisfied.narrow`); a reading per range, which compares only records whose
+ranges are inside one another, is the known alternative and is not what the model does; the
+ranges of the premises of a derivation are not intersected, and a derivation names a premise
+by its id and subject, so it cannot select a record by its range, and a refuted record over a
+range elsewhere makes the conclusion refuted; supports and requirements on supports carry no
+range; and an inventory counts the records for an id and a subject whatever their ranges, so
+a refuted record whose range is changed to one elsewhere keeps the count.
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
