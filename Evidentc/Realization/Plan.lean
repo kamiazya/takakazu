@@ -84,18 +84,19 @@ that begins with the plan's site, the level without an assumption, and a range t
 asked one is inside. A plan passes only with a claim that the test admits
 (`Plan.check_admits`), so when the test admits no claim at hand the plan is refused for
 every list of sites and every name (`Plan.check_refused`). In the same way a plan is refused
-when a further requirement does not hold of the claims (`Plan.check_refused_further`) and
-when its site is not available (`Plan.check_refused_site`). The kernel evaluates the test, and
-the rejections that follow from it are theorems on the fixtures (`Negative`): no claim, a
-level below the one asked, a claim that rests on an assumption, another id, no subject, no
-range, the other site, a narrower range, another variable, a range split in two, a claim
-that is `refuted`, `unknown` or `assumed`, a further requirement that is not met (about
-another subject, over a narrower range, or over a range split in two), and a site that is
-not available. Three kinds of outcome
-depend on the text that the printer gives and are evaluated by `#guard`, since the kernel
-does not evaluate the printer (`Template.fill` is `partial`): that a correctly stated claim
-passes, that a claim about the text of another function is refused, and that a claim about
-the text under another name is refused. No theorem here states what the text of a particular
+when a further requirement does not hold of the claims (`Plan.check_refused_further`), when
+its site is not available (`Plan.check_refused_site`), and, whatever the claims and the
+sites, when the name is one that the printers may not emit (`Plan.check_invalidName`). The
+kernel evaluates the test, and the rejections that follow from it are theorems on the
+fixtures (`Negative`): no claim, a level below the one asked, a claim that rests on an
+assumption, another id, no subject, no range, the other site, a narrower range, another
+variable, a range split in two, a claim that is `refuted`, `unknown` or `assumed`, a further
+requirement that is not met (about another subject, over a narrower range, or over a range
+split in two), and a site that is not available. Three kinds of outcome depend on the text
+that the printer gives and are evaluated by `#guard`, since the kernel does not evaluate the
+printer (`Template.fill` is `partial`): that a correctly stated claim passes, that a claim
+about the text of another function is refused, and that a claim about the text under another
+name is refused. No theorem here states what the text of a particular
 function is: the theorems are about the term `code.print`, for every plan.
 
 **How such a claim is issued is not decided here.** The subject is the site and the full text
