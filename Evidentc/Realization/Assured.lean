@@ -11,23 +11,31 @@ a candidate used to state replaced by what the compiler computes or owns.
 **The evidence.** The question "do the claims at hand support this candidate?" is put to the
 assurance model with a subject, a range, the allowed assumptions and, when there is one, an
 inventory, through `Evidentc.Realization.AssuranceAdapter`. This module decides none of it.
-A request states the range asked of the evidence as data of the model (`Assurance.Domain`),
-with an encoding of an input and a proof that every input of the need is in the range. The
-subject of a candidate's claim is computed (`Candidate.subject`): the site with the text that
-the generator prints for the candidate's own lowering. The subject is the generated artifact:
-a claim with the id of the candidate about other code is not read, and a change of the
-printer's output changes the subject.
+A request states one interval for each argument word of the calling convention (`bounds`),
+with a proof that the arguments passed for every input of the use are inside them
+(`inBounds`). It writes no encoding of an input and no variable name: the range asked of a
+candidate's claim puts each bound on the parameter of the candidate's own lowered program at
+its position (`Candidate.range`). The level a request asks is `proven`, `tested` or `assumed`
+(`AssuranceAdapter.Asked`); it cannot ask for `unknown` or `refuted`. The subject of a
+candidate's claim is computed (`Candidate.subject`): the site with the text that the
+generator prints for the candidate's own lowering. The subject is the generated artifact: a
+claim with the id of the candidate about other code is not read, and a change of the printer's
+output changes the subject.
 
 **The convention.** `Calling` is the compiler's enumeration of the supported pairs of a
 calling convention and a reading. A request names one. It has no field for an interface, a
 reading or a convention: the interface of the need and the convention of every lowering are
 computed from the name (`Request.need`, `Calling.convention`).
 
-**The environment.** A request names a code generator of the compiler (`Backend.Adapter`: a
-backend with its capability table, its lowering and the proof of the lowering) and the target
-assumptions that the environment grants. A candidate states no capability. The operations it
-needs are those of its lowered program (`Backend.Program.ops`); whether the environment has
-them is decided by the generator's `legalize`, and its diagnostics are the reasons. The IR
+**The environment.** A request names a code generator from the compiler's enumeration
+(`Generator`), at most one operation that the environment lacks, and the target assumptions
+that the environment grants. The adapter it runs on (`Request.adapter`: the backend with its
+capability table, the lowering, the printer and the proof of the lowering) is computed from
+those; a request has no field for an adapter, a printer or a capability table. Each generator
+has its own target assumptions (`Generator.assumptions`). A candidate states no capability.
+The operations it needs are those of its lowered program (`Backend.Program.ops`); whether the
+environment has them is decided by the generator's `legalize`, and its diagnostics are the
+reasons. The IR
 distinguishes each operation of `Backend.Op` (division apart from remainder, a shift by a
 constant apart from a shift by an expression, `select` and `loop`). It does not distinguish a
 word width: every value is 32 bits.
@@ -36,10 +44,14 @@ word width: every value is 32 bits.
 candidate states none. A `RunCost` is a cost that needs a run; it has a `MeasurementRecord`
 with an id, an environment, a method and a unit. The two are different types. An objective is
 the accuracy, a static cost, or a run cost in a stated environment, by a stated method, in a
-stated unit. A run cost is a value for such an objective only when its record names the same
-three and none is empty (`RunCost.metric?`); otherwise the candidate has no value, and the
-comparison of `select` is undetermined. Costs measured in different environments are
-therefore never compared.
+stated unit. A run cost is a value for such an objective only when its name and the
+environment, the method and the unit of its record equal the objective's, as a structure, and
+none is empty (`RunCost.key?`); otherwise the candidate has no value, and the comparison of
+`select` is undetermined. The formatted name of an objective is for the record of the
+comparison only. A request with two run objectives of one formatted name, or with a run
+objective that has the formatted name of the accuracy or of a static cost, is refused before
+any comparison (`ambiguous`). The values compared for one run objective therefore come from
+records that name one environment, one method and one unit (`run_values_same_key`).
 
 ## Theorems, for every request and every list of candidates
 
@@ -53,21 +65,29 @@ For an outcome with code (`run req cs = .planned plan code rec`):
 * `run_admissible`: the candidate fits, and its site is the generator's target;
 * `run_operations`: `legalize` accepted the program, and the backend declares none of its
   operations unsupported;
-* `run_evidence`, `run_supporting`, `run_no_refutation`, `run_inventory`: what the evidence
-  says, as the assurance model reads it.
+* `run_evidence`: a claim at hand is about the printed code, reaches the level, and states a
+  range that contains, under the parameter names of the printed code, the arguments passed for
+  every input of the use; on those same arguments the printed function meets the need;
+* `run_level`, `run_supporting`, `run_no_refutation`, `run_inventory`: what the evidence says,
+  as the assurance model reads it. `run_no_refutation` has no condition on the level.
 
 For every outcome: `run_perm`, `run_missing_inventory`, `run_no_admissible`, `run_entries`,
 `entry_generated` (the operations and the static costs of an entry are those of the
-candidate's program), `unsupported_mem_reasons`, `assurance_reason`, and the two statements on
-ties.
+candidate's program), `unsupported_mem_reasons`, `assurance_reason`, `run_values_same_key`,
+`run_ambiguous`, and the two statements on ties.
 
 ## Limits
 
-The need's inputs are proved to be inside the range asked, and a satisfied requirement has a
+The arguments of the use are proved to be inside the bounds, and a satisfied requirement has a
 claim whose stated range contains the range asked. That the range a claim states is one on
 which the realization's guarantee holds is what the claim says; nothing here establishes it.
-The claim id says, by convention only, which guarantee and which model a claim is about.
-The target assumptions of the generator are granted by the request, not checked. A
+It is also the issuer's reading that a variable of that range is the parameter of that name in
+the printed code, with its unsigned value: the path asks under those names and cannot check
+how the issuer read them. The claim id says, by convention only, which guarantee and which
+model a claim is about. The target assumptions of the generator are granted by the request,
+not checked. The identity of a measurement is its name, environment, method and unit, compared
+as written: variance, classes of comparable environments and an exhaustive run against a
+sample are not stated. A
 measurement record is referred to, not read: nothing here shows that it exists or says what
 the cost says. A static cost is a count of operations, not a time.
 -/
@@ -79,7 +99,7 @@ open Evident.Computation.Quality (Metric)
 open Evidentc.Realization.Pipeline
   (TieRule maxError Guarantee.bound FitReason FitDecision pick sortNames sortNames_perm
    eq_of_map_nodup)
-open Evidentc.Realization.AssuranceAdapter (Evidence Unmet unmet)
+open Evidentc.Realization.AssuranceAdapter (Evidence Unmet unmet Asked)
 
 /-! ## The convention -/
 
@@ -106,6 +126,39 @@ def Calling.convention {α : Type} : (k : Calling α) → Convention k.interface
 def Calling.name {α : Type} : Calling α → String
   | .word => "word"
   | .pair => "pair"
+
+/-! ## The generator -/
+
+/-- The code generators of the compiler, by name. A request names one and cannot write one:
+the adapter of a generator, with its capability table, its printer and the proof of its
+lowering, and its target assumptions are functions of the name. A constructor added here does
+not compile until `Generator.adapter` (whose field `sound` is the proof), `Generator.assumptions`
+and the two theorems below cover it. Only Rust is enumerated: only Rust was evaluated. -/
+inductive Generator where
+  /-- The Rust adapter of the shared lowering. -/
+  | rust
+  deriving DecidableEq, Repr
+
+/-- The adapter of a generator. -/
+def Generator.adapter : Generator → Backend.Adapter
+  | .rust => Backend.rustAdapter
+
+/-- The target assumptions of a generator: what its capabilities rely on. -/
+def Generator.assumptions : Generator → List String
+  | .rust => Backend.rustAssumptions
+
+/-- The capability table of every generator passes the declaration check. -/
+theorem Generator.consistent (g : Generator) :
+    g.adapter.backend.declarationDiagnostics = [] := by
+  cases g
+  exact Backend.rustBackend_consistent
+
+/-- The assumptions of a generator hold every assumption that a capability of its backend
+names. -/
+theorem Generator.assumptions_cover (g : Generator) (op : Backend.Op) :
+    ∀ a ∈ (g.adapter.backend.support op).assumptions, a ∈ g.assumptions := by
+  cases g
+  cases op <;> exact fun _ h => h
 
 /-! ## The costs -/
 
@@ -153,7 +206,10 @@ structure RunCost where
   deriving DecidableEq, Repr
 
 /-- A run cost as an objective: the cost, in an environment, by a method, in a unit. Less is
-better. -/
+better. This structure is the key by which a run cost is a value for an objective
+(`RunCost.key?`). What else would make two measurements comparable or not (the variance, a
+class of comparable environments, an exhaustive run against a sample) is not stated: each
+would be a field here. -/
 structure RunObjective where
   name : String
   environment : String
@@ -170,24 +226,40 @@ inductive Objective where
   deriving DecidableEq, Repr
 
 /-- The metric of a run cost in a context: its name with the unit, the method and the
-environment. -/
+environment. It is a text for the comparison's record and is not injective: no decision on
+whether a cost is a value for an objective reads it (`RunCost.key?`). -/
 def runMetric (name environment method unit : String) : Metric :=
   { name := s!"{name} in {unit}, by {method}, in {environment}", lowerIsBetter := true }
 
 def StaticKind.metric (k : StaticKind) : Metric := { name := k.name, lowerIsBetter := true }
 
+def RunObjective.metric (o : RunObjective) : Metric :=
+  runMetric o.name o.environment o.method o.unit
+
 def Objective.metric : Objective → Metric
   | .accuracy => maxError
   | .static k => k.metric
-  | .run o => runMetric o.name o.environment o.method o.unit
+  | .run o => o.metric
 
-/-- The metric that a run cost is a value for: none when its record leaves the environment,
-the method or the unit empty. -/
-def RunCost.metric? (c : RunCost) : Option Metric :=
+/-- The objective that a run cost is a value for, as a structure: none when its record leaves
+the environment, the method or the unit empty. -/
+def RunCost.key? (c : RunCost) : Option RunObjective :=
   if c.record.environment.isEmpty || c.record.method.isEmpty || c.record.unit.isEmpty then none
-  else some (runMetric c.name c.record.environment c.record.method c.record.unit)
+  else some ⟨c.name, c.record.environment, c.record.method, c.record.unit⟩
+
+/-- The metrics that every candidate has a value for: the accuracy and the static costs. -/
+def fixedMetrics : List Metric :=
+  [maxError, StaticKind.operations.metric, StaticKind.divisions.metric,
+   StaticKind.branches.metric]
 
 /-! ## Requests and candidates -/
+
+/-- The argument words are inside the bounds: there is one bound for each word, and the
+unsigned number of each word is in its bound. -/
+def Within : List Assurance.Interval → List (BitVec 32) → Prop
+  | [], [] => True
+  | b :: bs, w :: ws => b.Mem (w.toNat : Int) ∧ Within bs ws
+  | _, _ => False
 
 /-- A request: the model's use, the environment, what is asked of the evidence, the evidence,
 and how the admissible candidates are ordered. -/
@@ -202,20 +274,22 @@ structure Request (α : Type) where
   space : α → Prop
   /-- The guarantee that the use requires on them. -/
   guarantee : Guarantee
-  /-- The status required of the evidence for the chosen realization. -/
-  level : Assurance.Status
+  /-- The level required of the evidence for the chosen realization. -/
+  level : Asked
   /-- The further assurance that the use requires, whichever realization is chosen. -/
   profile : Assurance.Profile := []
-  /-- The code generator of the environment. -/
-  generator : Backend.Adapter
+  /-- The code generator of the environment, by name. -/
+  generator : Generator
+  /-- An operation that the environment lacks, if any. -/
+  lacking : Option Backend.Op := none
   /-- The target assumptions that the environment grants. -/
   granted : List String
-  /-- The range asked of the evidence. -/
-  range : Assurance.Domain
-  /-- An input as an assignment of the variables of the range. -/
-  encode : α → String → Int
-  /-- Every input of the use is in the range. -/
-  inRange : ∀ a, space a → range.Holds (encode a)
+  /-- One interval for each argument word of the calling convention. -/
+  bounds : List Assurance.Interval
+  /-- For every input of the use, the arguments that the calling convention passes are inside
+  the bounds, each read as its unsigned number. -/
+  inBounds : ∀ x : calling.interface.ρ, space (calling.interface.readIn x) →
+    Within bounds (calling.convention.args x)
   /-- The names of the assumptions that the evidence may carry. -/
   allowed : List String := []
   evidence : Evidence
@@ -225,14 +299,29 @@ structure Request (α : Type) where
 
 variable {α : Type} {m : α → Nat}
 
+/-- The adapter that a request runs on: that of the generator it names, on the backend without
+the operation it says the environment lacks. A request can only remove an operation; the
+lowering, the printer and the proof are the generator's. -/
+def Request.adapter (req : Request α) : Backend.Adapter :=
+  match req.lacking with
+  | none => req.generator.adapter
+  | some op =>
+    { req.generator.adapter with backend := req.generator.adapter.backend.without op }
+
+/-- The target of a request's adapter is that of the generator it names. -/
+theorem Request.adapter_target (req : Request α) :
+    req.adapter.backend.target = req.generator.adapter.backend.target := by
+  unfold Request.adapter
+  split <;> rfl
+
 /-- The need of a request. Its interface is that of the pair the request selects, and its
 only site is the target of the generator. -/
 @[reducible] def Request.need (req : Request α) : Need Site α where
   interface := req.calling.interface
   space := req.space
   guarantee := req.guarantee
-  sites := fun s => s == req.generator.backend.target
-  evidence := req.level
+  sites := fun s => s == req.adapter.backend.target
+  evidence := req.level.status
   profile := req.profile
 
 /-- A candidate for a request: the realization, its lowering for the convention the request
@@ -258,12 +347,26 @@ text. -/
 def Candidate.subject (c : Candidate m req) (code : String) : String :=
   AssuranceAdapter.subject (siteName c.realization.site) code
 
+/-- The arguments of a call as an assignment of the parameter names: the unsigned number of
+the argument passed for the parameter, and `0` for any other name. -/
+def assignment (params : List String) (ws : List (BitVec 32)) : String → Int :=
+  fun v =>
+    match (params.zip ws).lookup v with
+    | some w => (w.toNat : Int)
+    | none => 0
+
+/-- The range asked of the claim of a candidate: the bounds of the request, each on the
+parameter of the candidate's own lowered program at its position. The request writes no name;
+the names are those of the code that is printed. -/
+def Candidate.range (c : Candidate m req) : Assurance.Domain :=
+  ⟨c.lowering.model.params.zip req.bounds⟩
+
 /-- The requirement on the claim of a candidate for which the generator prints `code`: the
 claim id of its realization, about the printed code, at the level the request requires, over
-the range of the request, with the assumptions the request allows. -/
+the range of the candidate, with the assumptions the request allows. -/
 def Candidate.requirement (c : Candidate m req) (code : String) :
     Assurance.AllowingRequirement :=
-  AssuranceAdapter.requirement c.realization.claim req.level (c.subject code) req.range
+  AssuranceAdapter.requirement c.realization.claim req.level (c.subject code) c.range
     req.allowed
 
 /-- What is asked of the evidence for a candidate: the requirement on its claim, then the
@@ -291,6 +394,9 @@ inductive Stop where
   | noChoice
   /-- No code could be generated for the chosen candidate. -/
   | notEmitted
+  /-- Two run objectives, or a run objective and the accuracy or a static cost, have one
+  formatted name: the comparison could not tell them apart. -/
+  | ambiguousObjectives
   deriving DecidableEq, Repr
 
 /-- What the record holds of one candidate. -/
@@ -299,6 +405,8 @@ structure Entry where
   site : Site
   claim : String
   guarantee : Guarantee
+  /-- The range asked of its claim. -/
+  range : Assurance.Domain
   /-- The text the generator prints for it, when it does: with the site, the subject. -/
   code : Option String
   /-- The operations of its program. -/
@@ -342,11 +450,11 @@ the frontend model of its lowering, then the generator's `emit`, which asks `leg
 claim is read here, and nothing but the candidate's lowering and the request decides the
 result. -/
 def generated (req : Request α) (c : Candidate m req) :
-    Except (List Reason) (Ir.Program × req.generator.Ast) :=
+    Except (List Reason) (Ir.Program × req.adapter.Ast) :=
   match c.lowering.model.toChecked with
   | .error msg => .error [.notLowerable msg]
   | .ok p =>
-    match req.generator.emit req.granted [] req.function p with
+    match req.adapter.emit req.granted [] req.function p with
     | .error ds => .error (ds.map .generator)
     | .ok f => .ok (p, f)
 
@@ -359,7 +467,7 @@ def reasons (req : Request α) (c : Candidate m req) : List Reason :=
   | .fits _ =>
     match generated req c with
     | .error rs => rs
-    | .ok (_, f) => (unmet req.evidence (c.profile (req.generator.print f))).map .assurance
+    | .ok (_, f) => (unmet req.evidence (c.profile (req.adapter.print f))).map .assurance
 
 /-- The candidates without a reason to exclude them. -/
 def admissible (req : Request α) (cs : List (Candidate m req)) : List (Candidate m req) :=
@@ -371,15 +479,31 @@ def Candidate.static (c : Candidate m req) : List StaticCost :=
   | .ok p => staticCosts p
   | .error _ => []
 
+/-- The run objectives of a request. -/
+def runObjectives (req : Request α) : List RunObjective :=
+  req.objectives.filterMap fun
+    | .run o => some o
+    | _ => none
+
+/-- Whether the objectives of a request cannot be told apart by their metrics: a run objective
+has the formatted name of the accuracy or of a static cost, or two different run objectives
+have one formatted name. -/
+def ambiguous (req : Request α) : Bool :=
+  (runObjectives req).any fun o =>
+    fixedMetrics.contains o.metric ||
+      (runObjectives req).any fun o' => o' != o && o'.metric == o.metric
+
 /-- The facts of a candidate as the comparison reads them: the accuracy, from the guarantee of
-its realization; the static costs of its program; and each run cost under the metric of its
-record. -/
+its realization; the static costs of its program; and each run cost whose record is, as a
+structure, a run objective of the request (`RunCost.key?`), under the metric of that
+objective. A run cost for any other condition is not a value for anything. -/
 def Candidate.facts (c : Candidate m req) : Quality.Facts where
   name := c.name
   values :=
     (maxError, Guarantee.bound c.realization.guarantee) ::
       (c.static.map fun s => (s.kind.metric, s.value)) ++
-      c.measured.filterMap fun r => r.metric?.map fun k => (k, r.value)
+      c.measured.filterMap fun r => r.key?.bind fun o =>
+        if o ∈ runObjectives req then some (o.metric, r.value) else none
   claims := []
 
 /-- The quality requirement of the comparison: the objectives of the request, and nothing
@@ -407,7 +531,7 @@ def emit (req : Request α) (c : Candidate m req) : Option (Plan m req.need × S
   | .unfit _ _ => none
   | .fits h =>
     match generated req c with
-    | .ok (_, f) => some (⟨c.realization, h⟩, req.generator.print f)
+    | .ok (_, f) => some (⟨c.realization, h⟩, req.adapter.print f)
     | .error _ => none
 
 /-- The entry of a candidate in the record. -/
@@ -416,7 +540,8 @@ def entry (req : Request α) (c : Candidate m req) : Entry where
   site := c.realization.site
   claim := c.realization.claim
   guarantee := c.realization.guarantee
-  code := (generated req c).toOption.map fun g => req.generator.print g.2
+  range := c.range
+  code := (generated req c).toOption.map fun g => req.adapter.print g.2
   ops :=
     match c.lowering.model.toChecked with
     | .ok p => Backend.Program.ops p
@@ -450,7 +575,10 @@ def sortByName (cs : List (Candidate m req)) : List (Candidate m req) :=
 
 /-- **The path.** -/
 def run (req : Request α) (cs : List (Candidate m req)) : Outcome m req :=
-  if (cs.map (·.name)).Nodup then runSorted req (sortByName cs)
+  if (cs.map (·.name)).Nodup then
+    if ambiguous req then
+      .refused (record req (sortByName cs) none none (some .ambiguousObjectives))
+    else runSorted req (sortByName cs)
   else
     .refused { entries := [], selection := none, chosen := none,
                stop := some (.duplicateNames (sortNames (cs.map (·.name)))) }
@@ -462,10 +590,10 @@ variable {cs cs' : List (Candidate m req)} {plan : Plan m req.need} {code : Stri
 
 /-- What `generated` returns: the checked program of the candidate's own lowering, and what
 the generator's `emit` makes of it. -/
-theorem generated_ok {c : Candidate m req} {p : Ir.Program} {f : req.generator.Ast}
+theorem generated_ok {c : Candidate m req} {p : Ir.Program} {f : req.adapter.Ast}
     (h : generated req c = .ok (p, f)) :
     c.lowering.model.toChecked = .ok p ∧
-      req.generator.emit req.granted [] req.function p = .ok f := by
+      req.adapter.emit req.granted [] req.function p = .ok f := by
   unfold generated at h
   split at h
   · cases h
@@ -490,9 +618,9 @@ theorem generated_error_ne_nil {c : Candidate m req} {rs : List Reason}
 /-- What `emit` returns is the candidate's own realization with a proof of fit, and the
 generator's print of what it generates from the candidate's own lowering. -/
 theorem emit_some {c : Candidate m req} (h : emit req c = some (plan, code)) :
-    ∃ (hfit : Fit req.need c.realization) (p : Ir.Program) (f : req.generator.Ast),
+    ∃ (hfit : Fit req.need c.realization) (p : Ir.Program) (f : req.adapter.Ast),
       c.fit = .fits hfit ∧ plan = ⟨c.realization, hfit⟩ ∧
-      generated req c = .ok (p, f) ∧ code = req.generator.print f := by
+      generated req c = .ok (p, f) ∧ code = req.adapter.print f := by
   unfold emit at h
   split at h
   · cases h
@@ -504,9 +632,9 @@ theorem emit_some {c : Candidate m req} (h : emit req c = some (plan, code)) :
 /-- A candidate without a reason fits, code is generated for it, and the adapter reports
 nothing unmet for its profile. -/
 theorem reasons_nil {c : Candidate m req} (h : reasons req c = []) :
-    ∃ (hfit : Fit req.need c.realization) (p : Ir.Program) (f : req.generator.Ast),
+    ∃ (hfit : Fit req.need c.realization) (p : Ir.Program) (f : req.adapter.Ast),
       c.fit = .fits hfit ∧ generated req c = .ok (p, f) ∧
-      unmet req.evidence (c.profile (req.generator.print f)) = [] := by
+      unmet req.evidence (c.profile (req.adapter.print f)) = [] := by
   unfold reasons at h
   split at h
   · cases h
@@ -538,12 +666,17 @@ theorem runSorted_planned (h : runSorted req cs = .planned plan code rec) :
 theorem mem_sortByName {c : Candidate m req} : c ∈ sortByName cs ↔ c ∈ cs :=
   (List.mergeSort_perm cs _).mem_iff
 
-/-- An outcome of `run` with code comes from `runSorted` on candidates with distinct names. -/
+/-- An outcome of `run` with code comes from `runSorted` on candidates with distinct names,
+for a request whose objectives are not ambiguous. -/
 theorem run_planned (h : run req cs = .planned plan code rec) :
-    (cs.map (·.name)).Nodup ∧ runSorted req (sortByName cs) = .planned plan code rec := by
+    (cs.map (·.name)).Nodup ∧ ambiguous req = false ∧
+      runSorted req (sortByName cs) = .planned plan code rec := by
   unfold run at h
   split at h
-  · next hn => exact ⟨hn, h⟩
+  · next hn =>
+    split at h
+    · cases h
+    · next ha => exact ⟨hn, by simpa using ha, h⟩
   · cases h
 
 /-- **The chosen candidate is the one printed, and the evidence was asked about it.** For
@@ -552,11 +685,11 @@ that: the plan is that candidate's realization with its proof of fit; the code i
 generator's print of what it generates from that candidate's own lowering; and the adapter of
 the assurance model reports nothing unmet for the profile of that candidate and that code. -/
 theorem run_planned_candidate (h : run req cs = .planned plan code rec) :
-    ∃ c ∈ cs, ∃ (hfit : Fit req.need c.realization) (p : Ir.Program) (f : req.generator.Ast),
+    ∃ c ∈ cs, ∃ (hfit : Fit req.need c.realization) (p : Ir.Program) (f : req.adapter.Ast),
       reasons req c = [] ∧ rec.chosen = some c.name ∧
       plan = ⟨c.realization, hfit⟩ ∧ generated req c = .ok (p, f) ∧
-      code = req.generator.print f ∧ unmet req.evidence (c.profile code) = [] := by
-  obtain ⟨c, hc, hr, he, _, hrec⟩ := runSorted_planned (run_planned h).2
+      code = req.adapter.print f ∧ unmet req.evidence (c.profile code) = [] := by
+  obtain ⟨c, hc, hr, he, _, hrec⟩ := runSorted_planned (run_planned h).2.2
   obtain ⟨hfit, p, f, _, hplan, hg, hcode⟩ := emit_some he
   obtain ⟨_, p', f', _, hg', hun⟩ := reasons_nil hr
   rw [hg] at hg'
@@ -573,9 +706,9 @@ model's value as the request requires. -/
 theorem run_code (h : run req cs = .planned plan code rec) :
     ∃ c ∈ cs, ∃ (hfit : Fit req.need c.realization) (p : Ir.Program),
       plan = ⟨c.realization, hfit⟩ ∧ c.lowering.model.toChecked = .ok p ∧
-      code = req.generator.print (req.generator.lower req.function p) ∧
+      code = req.adapter.print (req.adapter.lower req.function p) ∧
       ∀ x : req.calling.interface.ρ, req.space (req.calling.interface.readIn x) →
-        ∃ w, req.generator.eval (req.generator.lower req.function p)
+        ∃ w, req.adapter.eval (req.adapter.lower req.function p)
             (req.calling.convention.args x) = some w ∧
           req.guarantee.Holds (m (req.calling.interface.readIn x))
             (req.calling.interface.readOut (req.calling.convention.read w)) := by
@@ -595,7 +728,7 @@ is that of a candidate of the list, it fits the need, and its site is the target
 generator. -/
 theorem run_admissible (h : run req cs = .planned plan code rec) :
     ∃ c ∈ cs, plan.chosen = c.realization ∧ Fit req.need plan.chosen ∧
-      plan.chosen.site = req.generator.backend.target := by
+      plan.chosen.site = req.adapter.backend.target := by
   obtain ⟨c, hc, hfit, _, _, _, _, hplan, _, _, _⟩ := run_planned_candidate h
   subst hplan
   exact ⟨c, hc, rfl, hfit, by simpa using hfit.site⟩
@@ -607,8 +740,8 @@ unsupported. The operations are computed from the program; the candidate states 
 theorem run_operations (h : run req cs = .planned plan code rec) :
     ∃ c ∈ cs, ∃ p : Ir.Program, plan.chosen = c.realization ∧
       c.lowering.model.toChecked = .ok p ∧
-      (∃ q, Backend.legalize req.generator.backend req.granted [] p = .ok q) ∧
-      ∀ op ∈ Backend.Program.ops p, (req.generator.backend.support op).level ≠ .unsupported := by
+      (∃ q, Backend.legalize req.adapter.backend req.granted [] p = .ok q) ∧
+      ∀ op ∈ Backend.Program.ops p, (req.adapter.backend.support op).level ≠ .unsupported := by
   obtain ⟨c, hc, hfit, p, f, _, _, hplan, hg, _, _⟩ := run_planned_candidate h
   obtain ⟨hp, hf⟩ := generated_ok hg
   subst hplan
@@ -623,14 +756,18 @@ theorem run_operations (h : run req cs = .planned plan code rec) :
   · cases hf
 
 /-- **A missing operation is a reason (P2).** A fitting candidate whose checked program uses
-an operation has, when the backend of the generator is a backend without that operation, the
-generator's diagnostic `unsupported` for it among its reasons. -/
+an operation has, when the request says the environment lacks that operation, the generator's
+diagnostic `unsupported` for it among its reasons. -/
 theorem unsupported_mem_reasons {c : Candidate m req} {hfit : Fit req.need c.realization}
-    {p : Ir.Program} {b : Backend.Backend} {op : Backend.Op} (hf : c.fit = .fits hfit)
+    {p : Ir.Program} {op : Backend.Op} (hf : c.fit = .fits hfit)
     (hp : c.lowering.model.toChecked = .ok p) (hop : op ∈ Backend.Program.ops p)
-    (hb : req.generator.backend = b.without op) :
-    .generator (.unsupported b.target op) ∈ reasons req c := by
-  obtain ⟨ds, hds, hmem⟩ := Backend.legalize_without_rejects b op req.granted [] p hop
+    (hl : req.lacking = some op) :
+    .generator (.unsupported req.generator.adapter.backend.target op) ∈ reasons req c := by
+  obtain ⟨ds, hds, hmem⟩ :=
+    Backend.legalize_without_rejects req.generator.adapter.backend op req.granted [] p hop
+  have hb : req.adapter.backend = req.generator.adapter.backend.without op := by
+    unfold Request.adapter
+    rw [hl]
   rw [← hb] at hds
   have hemit := (Backend.Adapter.emit_error (name := req.function)).2 hds
   unfold reasons
@@ -658,20 +795,93 @@ theorem run_satisfied (h : run req cs = .planned plan code rec) :
   exact ⟨c, hc, rfl,
     AssuranceAdapter.satisfied_of_unmet_nil hun (r := c.requirement code) (List.mem_cons_self ..)⟩
 
-/-- **The evidence is about the printed code, over the inputs of the use (G1, G2).** For
-every outcome with code, a claim at hand has the claim id of the plan's realization, is about
-the subject computed from the plan's site and the printed code, reaches the level the request
-requires, and states a range that contains the encoding of every input of the use. -/
+/-- The parameter names of a model with a checked program are distinct, and they are the
+parameter names of the program. -/
+theorem checked_params {md : Frontend.Model} {p : Ir.Program} (h : md.toChecked = .ok p) :
+    md.params.Nodup ∧ p.params = md.params := by
+  have h := Frontend.Model.toChecked_toProgram h
+  unfold Frontend.Model.toProgram at h
+  split at h
+  · next hn =>
+    split at h
+    · cases h; exact ⟨hn, rfl⟩
+    · cases h
+  · cases h
+
+/-- Arguments inside the bounds are, as an assignment of distinct parameter names, in the
+range that puts each bound on the parameter at its position. -/
+theorem assignment_holds :
+    ∀ {params : List String} {bounds : List Assurance.Interval} {ws : List (BitVec 32)},
+      params.Nodup → Within bounds ws →
+      (Assurance.Domain.mk (params.zip bounds)).Holds (assignment params ws)
+  | [], _, _, _, _ => fun p hp => by simp at hp
+  | _ :: _, [], _, _, _ => fun p hp => by simp at hp
+  | _ :: _, _ :: _, [], _, h => h.elim
+  | n :: ns, b :: bs, w :: ws, hn, h => fun p hp => by
+    rw [List.nodup_cons] at hn
+    simp only [List.zip_cons_cons, List.mem_cons] at hp
+    rcases hp with rfl | hp
+    · simpa [assignment, List.lookup] using h.1
+    · have hne : (p.1 == n) = false := by
+        have hmem : p.1 ∈ ns := (List.of_mem_zip (a := p.1) (b := p.2) hp).1
+        exact beq_false_of_ne fun heq => hn.1 (heq ▸ hmem)
+      have := assignment_holds hn.2 h.2 p hp
+      simpa [assignment, List.lookup, hne] using this
+
+/-- **The evidence is about the printed code, over the arguments of the use, and that code
+meets the need (G1, G2, G7).** For every outcome with code there are a candidate of the list
+and its checked program `p` such that: the plan's realization is the candidate's; the code is
+the generator's print of its lowering of `p`; a claim at hand has the candidate's claim id, is
+about the subject computed from the candidate's site and that code, and reaches the level the
+request requires; and for every representation of an input of the use, the arguments that the
+calling convention passes are, under the parameter names of `p`, in the range that the claim
+states, and on those same arguments the printed function returns a word whose value relates to
+the model's value as the request requires. The request writes neither the names nor the
+assignment: both are computed from the calling convention and the candidate's program. -/
 theorem run_evidence (h : run req cs = .planned plan code rec) :
-    ∃ claim ∈ req.evidence.claims, claim.id = plan.chosen.claim ∧
-      claim.subject = some (AssuranceAdapter.subject (siteName plan.chosen.site) code) ∧
-      req.level ≤ claim.status ∧
-      ∃ E, claim.domain = some E ∧ ∀ a, req.space a → E.Holds (req.encode a) := by
-  obtain ⟨c, _, hplan, hsat⟩ := run_satisfied h
+    ∃ c ∈ cs, ∃ p : Ir.Program, plan.chosen = c.realization ∧
+      c.lowering.model.toChecked = .ok p ∧ p.params = c.lowering.model.params ∧
+      code = req.adapter.print (req.adapter.lower req.function p) ∧
+      ∃ claim ∈ req.evidence.claims, claim.id = c.realization.claim ∧
+        claim.subject = some (c.subject code) ∧ req.level.status ≤ claim.status ∧
+        ∃ E, claim.domain = some E ∧
+          ∀ x : req.calling.interface.ρ, req.space (req.calling.interface.readIn x) →
+            E.Holds (assignment p.params (req.calling.convention.args x)) ∧
+            ∃ w, req.adapter.eval (req.adapter.lower req.function p)
+                (req.calling.convention.args x) = some w ∧
+              req.guarantee.Holds (m (req.calling.interface.readIn x))
+                (req.calling.interface.readOut (req.calling.convention.read w)) := by
+  obtain ⟨c, hc, hfit, p, f, _, _, hplan, hg, hcode, hun⟩ := run_planned_candidate h
+  obtain ⟨hp, hf⟩ := generated_ok hg
+  obtain ⟨hlower, _⟩ := Backend.Adapter.emit_eq_lower hf
+  have hsat := AssuranceAdapter.satisfied_of_unmet_nil hun (r := c.requirement code)
+    (List.mem_cons_self ..)
   obtain ⟨claim, hmem, hid, hsub, hlevel, E, hE, hin⟩ :=
     AssuranceAdapter.Satisfied.witness hsat rfl rfl
+  obtain ⟨hnodup, hparams⟩ := checked_params hp
+  subst hlower hplan
+  refine ⟨c, hc, p, rfl, hp, hparams, hcode, claim, hmem, hid, hsub, hlevel, E, hE,
+    fun x hx => ⟨?_, c.lowering.model.denote (req.calling.convention.args x), ?_, ?_⟩⟩
+  · rw [hparams]
+    exact hin _ (assignment_holds hnodup (req.inBounds x hx))
+  · exact (Backend.Adapter.emit_eval hf _).trans
+      (Frontend.Model.toProgram_eval (Frontend.Model.toChecked_toProgram hp) _
+        (c.lowering.arity x))
+  · exact Lowering.meets ⟨c.realization, hfit⟩ c.lowering x hx
+
+/-- **The level of the evidence is one that can be asked (G5).** For every outcome with code,
+the claim of `run_evidence` is neither `unknown` nor `refuted`: no request can ask for those,
+so no claim at one of them reaches the level. -/
+theorem run_level (h : run req cs = .planned plan code rec) :
+    ∃ claim ∈ req.evidence.claims, claim.id = plan.chosen.claim ∧
+      claim.subject = some (AssuranceAdapter.subject (siteName plan.chosen.site) code) ∧
+      req.level.status ≤ claim.status ∧ claim.status ≠ .unknown ∧
+      claim.status ≠ .refuted := by
+  obtain ⟨c, _, _, hplan, _, _, _, claim, hmem, hid, hsub, hlevel, _⟩ := run_evidence h
   rw [hplan]
-  exact ⟨claim, hmem, hid, hsub, hlevel, E, hE, fun a ha => hin _ (req.inRange a ha)⟩
+  exact ⟨claim, hmem, hid, hsub, hlevel,
+    fun hu => Asked.not_le_unknown req.level (by rw [← hu]; exact hlevel),
+    fun hr => Asked.not_le_refuted req.level (by rw [← hr]; exact hlevel)⟩
 
 /-- **Levels and assumptions (G3, G4).** For every outcome with code, every claim at hand
 that supports the requirement on the chosen candidate's claim, in the model's sense, reaches
@@ -680,19 +890,19 @@ that the request allows. -/
 theorem run_supporting (h : run req cs = .planned plan code rec) :
     ∃ c ∈ cs, plan.chosen = c.realization ∧
       ∀ claim ∈ req.evidence.claims, (c.requirement code).toRequirement.Supports claim →
-        req.level ≤ claim.status ∧ ∀ a ∈ claim.carried, a ∈ req.allowed := by
+        req.level.status ≤ claim.status ∧ ∀ a ∈ claim.carried, a ∈ req.allowed := by
   obtain ⟨c, hc, hplan, hsat⟩ := run_satisfied h
   exact ⟨c, hc, hplan, fun _ hmem hs => AssuranceAdapter.Satisfied.supporting hsat hmem hs⟩
 
-/-- **No refutation applies (G5).** For every outcome with code, when the level required is
-not `refuted`, no claim at hand is a refutation that applies, in the model's sense, to the
-requirement on the chosen candidate's claim. -/
-theorem run_no_refutation (hlevel : req.level ≠ .refuted)
-    (h : run req cs = .planned plan code rec) :
+/-- **No refutation applies (G5).** For every outcome with code, no claim at hand is a
+refutation that applies, in the model's sense, to the requirement on the chosen candidate's
+claim. There is no condition on the level: a request cannot ask for `refuted`. -/
+theorem run_no_refutation (h : run req cs = .planned plan code rec) :
     ∃ c ∈ cs, plan.chosen = c.realization ∧
       ∀ claim ∈ req.evidence.claims, ¬ (c.requirement code).toRequirement.Refutes claim := by
   obtain ⟨c, hc, hplan, hsat⟩ := run_satisfied h
-  exact ⟨c, hc, hplan, fun _ hmem => AssuranceAdapter.Satisfied.no_refutation hsat hlevel hmem⟩
+  exact ⟨c, hc, hplan, fun _ hmem =>
+    AssuranceAdapter.Satisfied.no_refutation hsat (Asked.status_ne_refuted req.level) hmem⟩
 
 /-- **A required inventory was used (G6).** For every outcome with code, when the request
 requires an inventory, one was supplied, and the number of claims at hand that the requirement
@@ -720,7 +930,7 @@ theorem run_missing_inventory (hi : req.evidence.inventory = none)
 /-- A fitting candidate for which code is generated has, when an inventory is required and
 absent, the reason that says so. -/
 theorem missing_inventory_mem_reasons {c : Candidate m req} {hfit : Fit req.need c.realization}
-    {p : Ir.Program} {f : req.generator.Ast} (hf : c.fit = .fits hfit)
+    {p : Ir.Program} {f : req.adapter.Ast} (hf : c.fit = .fits hfit)
     (hg : generated req c = .ok (p, f)) (hi : req.evidence.inventory = none)
     (hreq : req.evidence.inventoryRequired = true) :
     .assurance .missingInventory ∈ reasons req c := by
@@ -768,7 +978,9 @@ theorem run_entries (hn : (cs.map (·.name)).Nodup) :
   simp only [run, runSorted, hn, ↓reduceIte]
   split
   · rfl
-  · split <;> rfl
+  · split
+    · rfl
+    · split <;> rfl
 
 /-- Candidates with distinct names have one order by name, whatever order they are given in. -/
 theorem sortByName_perm (hp : cs.Perm cs') (hn : (cs.map (·.name)).Nodup) :
@@ -800,7 +1012,7 @@ theorem run_perm (hp : cs.Perm cs') : run req cs = run req cs' := by
 theorem run_chosen_of_no_tie_rule (ht : req.tie = .none)
     (h : run req cs = .planned plan code rec) :
     ∃ sel n d, rec.selection = some sel ∧ sel.decision = .chosen n d := by
-  obtain ⟨c, _, _, _, ⟨n, hn⟩, hrec⟩ := runSorted_planned (run_planned h).2
+  obtain ⟨c, _, _, _, ⟨n, hn⟩, hrec⟩ := runSorted_planned (run_planned h).2.2
   subst hrec
   rw [ht] at hn
   cases hd : (selection req (sortByName cs)).decision with
@@ -810,10 +1022,93 @@ theorem run_chosen_of_no_tie_rule (ht : req.tie = .none)
 /-- **A tie without a tie rule is a refusal (D1).** No code is printed, and the record holds
 the selection, whose decision names the tied candidates. -/
 theorem run_tie_refused {names : List String} (hn : (cs.map (·.name)).Nodup)
-    (ht : req.tie = .none) (hd : (selection req (sortByName cs)).decision = .tie names) :
+    (ha : ambiguous req = false) (ht : req.tie = .none)
+    (hd : (selection req (sortByName cs)).decision = .tie names) :
     run req cs = .refused (record req (sortByName cs)
       (some (selection req (sortByName cs))) none (some .noChoice)) := by
-  simp only [run, runSorted, chosen?, hn, hd, ht, pick, ↓reduceIte, Option.bind_none]
+  simp only [run, runSorted, chosen?, hn, ha, hd, ht, pick, ↓reduceIte, Option.bind_none,
+    Bool.false_eq_true]
+
+/-! ## The identity of a measurement -/
+
+/-- A run objective is one of the run objectives exactly when it is an objective. -/
+theorem mem_runObjectives {o : RunObjective} :
+    o ∈ runObjectives req ↔ .run o ∈ req.objectives := by
+  simp only [runObjectives, List.mem_filterMap]
+  constructor
+  · rintro ⟨a, ha, h⟩
+    cases a <;> simp_all
+  · exact fun h => ⟨_, h, rfl⟩
+
+/-- The record of a run cost with a key names the environment, the method and the unit of the
+key, and none is empty. -/
+theorem RunCost.key?_some {r : RunCost} {o : RunObjective} (h : r.key? = some o) :
+    o = ⟨r.name, r.record.environment, r.record.method, r.record.unit⟩ := by
+  unfold RunCost.key? at h
+  split at h
+  · cases h
+  · cases h; rfl
+
+/-- Without ambiguity, a run objective has the metric of no fixed cost, and of no other run
+objective. -/
+theorem ambiguous_false (ha : ambiguous req = false) {o : RunObjective}
+    (ho : o ∈ runObjectives req) :
+    o.metric ∉ fixedMetrics ∧
+      ∀ o' ∈ runObjectives req, o'.metric = o.metric → o' = o := by
+  have h := List.any_eq_false.1 ha o ho
+  simp only [Bool.or_eq_true, not_or, List.contains_iff_mem, List.any_eq_true, not_exists,
+    Bool.and_eq_true, bne_iff_ne, beq_iff_eq, not_and] at h
+  exact ⟨h.1, fun o' ho' heq => Classical.byContradiction fun hne => h.2 o' ho' hne heq⟩
+
+/-- **A value for a run objective is a run cost under that objective, as a structure (P3).**
+For a request whose objectives are not ambiguous, the value that the comparison reads for a
+run objective of the request is the value of a run cost of the candidate whose key is that
+objective. -/
+theorem Candidate.run_value {c : Candidate m req} {o : RunObjective} {v : Nat}
+    (ha : ambiguous req = false) (ho : .run o ∈ req.objectives)
+    (hv : c.facts.value? o.metric = some v) :
+    ∃ r ∈ c.measured, r.key? = some o ∧ r.value = v := by
+  obtain ⟨hfixed, hothers⟩ := ambiguous_false ha (mem_runObjectives.2 ho)
+  unfold Quality.Facts.value? at hv
+  obtain ⟨kv, hfind, rfl⟩ := Option.map_eq_some_iff.1 hv
+  have hk : kv.1 = o.metric := by simpa using List.find?_some hfind
+  have hmem := List.mem_of_find?_eq_some hfind
+  simp only [Candidate.facts, List.mem_cons, List.mem_append, List.mem_map,
+    List.mem_filterMap] at hmem
+  rcases hmem with (rfl | ⟨s, _, rfl⟩) | ⟨r, hr, hkv⟩
+  · exact absurd (hk ▸ by simp [fixedMetrics]) hfixed
+  · refine absurd (hk ▸ ?_) hfixed
+    cases s.kind <;> simp [fixedMetrics]
+  · obtain ⟨o', hkey, hif⟩ := Option.bind_eq_some_iff.1 hkv
+    split at hif
+    · next ho' =>
+      cases hif
+      exact ⟨r, hr, by rw [hkey, hothers o' ho' hk], rfl⟩
+    · cases hif
+
+/-- **Values that are compared were measured under one condition (P3).** For a request whose
+objectives are not ambiguous, and so for every outcome with code (`run_planned`), the values
+that the comparison reads for one run objective, for any two candidates, are the values of run
+costs whose key is that objective: their records name the same environment, the same method
+and the same unit. -/
+theorem run_values_same_key {c c' : Candidate m req} {o : RunObjective} {v v' : Nat}
+    (ha : ambiguous req = false) (ho : .run o ∈ req.objectives)
+    (hv : c.facts.value? o.metric = some v) (hv' : c'.facts.value? o.metric = some v') :
+    ∃ r ∈ c.measured, ∃ r' ∈ c'.measured, r.value = v ∧ r'.value = v' ∧
+      r.key? = some o ∧ r'.key? = some o ∧ r.name = r'.name ∧
+      r.record.environment = r'.record.environment ∧ r.record.method = r'.record.method ∧
+      r.record.unit = r'.record.unit := by
+  obtain ⟨r, hr, hkey, hval⟩ := Candidate.run_value ha ho hv
+  obtain ⟨r', hr', hkey', hval'⟩ := Candidate.run_value ha ho hv'
+  have h := (RunCost.key?_some hkey).symm.trans (RunCost.key?_some hkey')
+  simp only [RunObjective.mk.injEq] at h
+  exact ⟨r, hr, r', hr', hval, hval', hkey, hkey', h.1, h.2.1, h.2.2.1, h.2.2.2⟩
+
+/-- **Ambiguous objectives give no code (P3).** -/
+theorem run_ambiguous (ha : ambiguous req = true) : (run req cs).code? = none := by
+  cases h : run req cs with
+  | refused _ => rfl
+  | planned plan code rec => rw [(run_planned h).2.1] at ha; cases ha
 
 /-! ## The record as text -/
 
@@ -872,6 +1167,8 @@ def stop : Stop → String
   | .duplicateNames names => s!"two candidates have one name, among {list names}"
   | .noChoice => "the selection chose no candidate"
   | .notEmitted => "no code could be generated for the chosen candidate"
+  | .ambiguousObjectives =>
+    "two objectives, or an objective and a computed cost, have one name in the comparison"
 
 def staticCost (s : StaticCost) : String := s!"{s.kind.name} = {s.value}"
 
@@ -879,7 +1176,7 @@ def staticCost (s : StaticCost) : String := s!"{s.kind.name} = {s.value}"
 def runCost (c : RunCost) : String :=
   s!"{c.name} = {c.value} {c.record.unit}, by {c.record.method}, in {c.record.environment}, " ++
     s!"record {c.record.id}" ++
-    (if c.metric?.isNone then
+    (if c.key?.isNone then
       " (no value for any objective: its record leaves the environment, the method or the " ++
         "unit empty)"
      else "")
@@ -894,10 +1191,11 @@ def Entry.claimsLine (req : Request α) (e : Entry) : String :=
   | none => s!"    claim {e.claim}: no subject, since no code is generated for it"
   | some code =>
     let r := AssuranceAdapter.requirement e.claim req.level
-      (AssuranceAdapter.subject (siteName e.site) code) req.range req.allowed
+      (AssuranceAdapter.subject (siteName e.site) code) e.range req.allowed
     let read := req.evidence.claims.filter r.toRequirement.reads
     let others := (req.evidence.claims.filter fun c => c.id == e.claim).length - read.length
-    s!"    claim {e.claim} about this code: {list (read.map Text.claim)}" ++
+    s!"    claim {e.claim} about this code, asked over {Text.range e.range}: " ++
+      s!"{list (read.map Text.claim)}" ++
       (if others == 0 then "" else s!"; {others} with this id about another subject")
 
 open Pipeline.Text (list) in
@@ -919,14 +1217,16 @@ open Pipeline.Text (status guarantee list exclusion decision tie) in
 same text. -/
 def render (req : Request α) (r : Record) : String :=
   let chosenEntry := r.chosen.bind fun n => r.entries.find? fun e => e.name == n
-  let backend := req.generator.backend
+  let backend := req.adapter.backend
+  let bounds := ", ".intercalate (req.bounds.map fun b => s!"[{b.lo}, {b.hi}]")
   "\n".intercalate <|
     [s!"request: {req.subject} as the function {req.function}, called and read as " ++
        s!"{req.calling.name}",
-     s!"need: {guarantee req.guarantee} on its inputs, which are within " ++
-       s!"{Text.range req.range} (proved)",
-     s!"evidence required: {status req.level} over {Text.range req.range}, about the " ++
-       s!"printed code; assumptions allowed: {list req.allowed}; inventory: " ++
+     s!"need: {guarantee req.guarantee} on its inputs, whose arguments as called are within " ++
+       s!"{bounds} (proved)",
+     s!"evidence required: {status req.level.status} over those bounds on the parameters of " ++
+       s!"the printed code, about the printed code; assumptions allowed: {list req.allowed}; " ++
+       s!"inventory: " ++
        (match req.evidence.inventory, req.evidence.inventoryRequired with
         | some _, true => "required and supplied"
         | some _, false => "supplied"
@@ -934,7 +1234,8 @@ def render (req : Request α) (r : Record) : String :=
         | none, false => "not required, not supplied") ++
        s!"; further requirements: " ++
        s!"{list (req.profile.map fun q => s!"{q.claim} {status q.required}")}",
-     s!"generator: {siteName backend.target}, {backend.toolchain}; operations it does not " ++
+     s!"generator: {siteName backend.target}, of the compiler, {backend.toolchain}; its " ++
+       s!"target assumptions: {list req.generator.assumptions}; operations it does not " ++
        s!"support: " ++
        s!"{list ((Backend.allOps.filter fun o => (backend.support o).level == .unsupported).map
           Text.op)}" ++

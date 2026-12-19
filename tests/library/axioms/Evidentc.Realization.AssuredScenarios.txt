@@ -1,5 +1,5 @@
-'Evidentc.Realization.AssuredScenarios.Setting.inRange' does not depend on any axioms
+'Evidentc.Realization.AssuredScenarios.Setting.inBounds' depends on axioms: [propext]
 'Evidentc.Realization.AssuredScenarios.fit_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.AssuredScenarios.full_inRange' depends on axioms: [propext, Quot.sound]
-'Evidentc.Realization.AssuredScenarios.generator_target' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.AssuredScenarios.small_inRange' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.AssuredScenarios.full_inBounds' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.AssuredScenarios.request_target' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.AssuredScenarios.small_inBounds' depends on axioms: [propext, Quot.sound]

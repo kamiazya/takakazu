@@ -49,9 +49,9 @@ here=$(pwd)
 rm -rf out
 mkdir -p out
 
-refused="S1-E S7a S8 C1ii C4c2 C4c3 C4c4 C6"
+refused="S1-E S7a S8 C1ii C4c2 C4c3 C4c4 C6 L3a E1 C4c6 C4c7"
 exact="C1i C1iii"
-within2="S1-B R S2 S3a S3b S4a S4b S5 S6a S6b S7b S7c C3c C4c1 C4c5 F"
+within2="S1-B R S2 S3a S3b S4a S4b S5 S6a S6b S7b S7c C3c C4c1 C4c5 F L3b"
 
 step "lake build of evident-std alone (std/, Lean core only)"
 (cd ../../std && lake build)

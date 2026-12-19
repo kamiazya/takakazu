@@ -22,6 +22,9 @@ whether the claims are complete are decided by `Assurance.checkAllowing` and
 * `subject` and `requirement` build the requirement on the claim of a generated artifact: the
   subject is the site with the text of the generated code, so that a claim about other code is
   not read.
+* `Asked` is the level that a request may ask: `proven`, `tested` or `assumed`. The model's
+  `Status` also has `unknown` and `refuted`, which are results. `Asked.status` is the
+  injection, and a requirement built here never asks for those two.
 
 The theorems restate, for `unmet`, what the model proves of its checks: `unmet_eq_nil_iff`
 gives the meaning of "nothing unmet", and the others read off a satisfied requirement what it
@@ -72,12 +75,38 @@ generated artifact itself, so a change of the printer's output changes the subje
 evidence about the earlier text is no longer read. -/
 def subject (site code : String) : String := site ++ ": " ++ code
 
+/-- The level that a request may ask of the evidence. `unknown` and `refuted` are statuses of
+a claim only: a request cannot ask for them. -/
+inductive Asked where
+  | proven
+  | tested
+  | assumed
+  deriving DecidableEq, Repr
+
+/-- The level asked, as a status of the model. -/
+def Asked.status : Asked → Status
+  | .proven => .proven
+  | .tested => .tested
+  | .assumed => .assumed
+
+/-- No level that can be asked is `refuted`. -/
+theorem Asked.status_ne_refuted (a : Asked) : a.status ≠ .refuted := by
+  cases a <;> decide
+
+/-- No level that can be asked is met by an `unknown` claim. -/
+theorem Asked.not_le_unknown (a : Asked) : ¬ a.status ≤ .unknown := by
+  cases a <;> decide
+
+/-- No level that can be asked is met by a `refuted` claim. -/
+theorem Asked.not_le_refuted (a : Asked) : ¬ a.status ≤ .refuted := by
+  cases a <;> decide
+
 /-- The requirement on the claim `claim` about the subject `subject`: the level, over the
 range, with the allowed assumptions. -/
-def requirement (claim : String) (level : Status) (subject : String) (range : Domain)
+def requirement (claim : String) (level : Asked) (subject : String) (range : Domain)
     (allowed : List String) : AllowingRequirement where
   claim := claim
-  required := level
+  required := level.status
   subject := some subject
   domain := some range
   allowed := allowed
