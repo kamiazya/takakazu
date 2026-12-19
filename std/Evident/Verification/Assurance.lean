@@ -37,7 +37,70 @@ defines:
   claims against requirements that each state which assumptions a claim may carry (the section
   "Requirements with allowed assumptions" below, with its own list of theorems), and
   `Requirement.refusals`, the reasons why a requirement is not met, which tell a level that is
-  not reached from an assumption that is not allowed.
+  not reached from an assumption that is not allowed;
+* `combineStatusUnder`, `deriveUnder`, `deriveFromUnder` and `Claim.flatStatus`, the conclusion
+  of a step whose `assumed` premises are read as names and not as a level (the section
+  "Derivation under named assumptions" below, with its own list of theorems and limits).
+
+## Derivation under named assumptions, in short
+
+`derive` counts an `assumed` premise twice: in the status of the conclusion, by the meet, and
+as a named assumption. Tested evidence that relies on a named assumption is then `unknown`.
+`deriveUnder` counts it once, as a name: the status is the meet of the statuses of the other
+premises, and the assumptions are those of `derive`. `derive` is unchanged, and it is the
+flattened view of `deriveUnder`: never stronger (`combineStatus_le_combineStatusUnder`), and
+what `Claim.flatStatus` reads from the conclusion of `deriveUnder` when every premise that names
+an assumption is `assumed` and no premise has the id of the conclusion
+(`flatStatus_deriveUnder`; without that, at most it: `flatStatus_deriveUnder_le`). Two
+properties are proven:
+
+* the assumptions are kept while the level is handled: the conclusion carries exactly what its
+  premises carry (`mem_deriveUnder_carried`), and, with at least one premise, none of which has
+  the id of the conclusion, its status reaches a level exactly when every premise is `assumed`
+  or reaches it, and no premise names a subject or states a range unless the level is `unknown`
+  or `refuted` (`le_deriveUnder_status_iff`); for no premise it is `unknown`, and with a
+  premise that has the id of the conclusion it is at most `unknown`
+  (`deriveUnder_status_le_unknown_of_self`);
+* an assumption that is not allowed is never an unconditional guarantee: the plain `check`
+  refuses the conclusion when a premise carries an assumption
+  (`Requirement.not_satisfied_deriveUnder`), `checkAllowing` refuses it when a premise carries
+  one outside the allowed list (`Requirement.not_satisfiedAllowing_deriveUnder`), and what is
+  allowed never raises the level (`Requirement.SatisfiedAllowing.le_premise_of_deriveUnder`,
+  `Requirement.satisfiedAllowing_deriveUnder_iff`). These are stated for the requirements that
+  read the conclusion as a supporting claim: those on its id that name no subject and ask for
+  no range. For the others: the conclusion supports no requirement that names a subject or
+  asks for a range (`Requirement.not_supports_deriveUnder`), and it serves no requirement at
+  all, under the plain condition when a premise carries an assumption and under an allowed
+  list when a premise carries one outside it (`Requirement.not_serves_deriveUnder_of_carried`,
+  `Requirement.not_serves_deriveUnder_of_not_allowed`). Another claim of the list may still
+  serve such a requirement: that is a guarantee of that claim, not of the conclusion.
+
+Limits. The status of a conclusion of `deriveUnder`, read alone, is not a guarantee: the
+definitions that accept a claim by its status without reading what it carries
+(`Requirement.SatisfiedLevel`, `Requirement.holdsLevel`, `Requirement.SatisfiedById`) accept
+the conclusion "`proven`, under `h`" at the level `proven`, and `derive` applied to such a
+conclusion keeps `proven` or `tested` with the names. `check`, `checkAllowing` and their
+inventory forms are the readings that are guarantees. Generated output has no field for the
+names (a manifest of evidentc records a status and no assumptions), so no generator may emit a
+claim built with `deriveUnder` that carries a name: the single status that may be written is
+`Claim.flatStatus`, in a record that is then another record than the conclusion; nothing here
+enforces that. A premise with the id of the conclusion is refused: it makes `deriveUnder` at
+most `unknown`, and `deriveFromUnder` gives no conclusion when that id is among the ids named
+(`deriveFromUnder_eq_none_of_self`). Only the ids of the premises are compared: a premise with
+another id that names the id of the conclusion among its assumptions is not seen, in one step
+or more, and the caller has to derive in an order without one. Allowing a name
+is the decision of the requirement: no check looks up the status of the assumption named, so a
+refuted record of it in the same list does not make the check fail, unless the conclusion was
+derived with `deriveFromUnder` from that list (`deriveFromUnder_refuted`) or a requirement for
+a level above `refuted` is put on the assumption. The conclusion names no subject and states no range, and a premise that
+names a subject or states a range makes it at most `unknown`; a derivation under named assumptions
+whose conclusion is about a subject or over a range is not defined. `deriveFromUnder` reads
+every claim with a named id, whatever its subject and its range, so a refuted record of a
+premise is not hidden, and it gives no conclusion when a named id has no claim without a
+subject. An assumption is a string, and nothing checks that an allowed name denotes the
+assumption that the reader has in mind. Removing a refuted premise raises the status of the
+conclusion, as for `derive`. The section below states each limit, with a `#guard` for the
+limits that an example can show.
 
 ## The level and the allowed assumptions
 
@@ -91,7 +154,9 @@ Three readings of the table:
 
 The level alone, without the assumptions, is `Requirement.SatisfiedLevel`. No check uses it; it
 states what `check` adds to it (`Requirement.Satisfied.satisfiedLevel`) and when the two agree
-(`Requirement.satisfied_iff_satisfiedLevel`).
+(`Requirement.satisfied_iff_satisfiedLevel`). It is not a guarantee on its own: it accepts a
+claim that is `proven` or `tested` under a named assumption, as a conclusion of `deriveUnder`
+can be.
 
 Migration from a `check` that compared statuses only. These uses change verdict, from met to
 unmet: a requirement for the level `assumed`, `unknown` or `refuted` that an `assumed` claim
@@ -402,8 +467,9 @@ outside `Claim` and refuses such a claim before this check, as evidentc's requir
 does: there, forgetting what is known about a claim never turns "unmet" into "met". What
 remains there too is a caller that states "no assumption" falsely. An assumption is a name, a
 string compared exactly with the names a requirement allows; names have no canonical form. No
-check decides whether an allowed assumption holds, and none reads a conclusion that rests on a
-tested claim and on an assumed claim together as anything but `unknown`. The reasons of refusal
+check decides whether an allowed assumption holds. A conclusion of `derive` that rests on a
+tested claim and on an assumed claim together is `unknown` under every check; `deriveUnder` is
+the derivation that reads it as `tested` under the name of the assumption. The reasons of refusal
 (`Requirement.refusals`) are per claim: they do not say which claim each reason is about.
 
 A subject is a label with equality: the model does not interpret it, and two subjects that
@@ -2169,7 +2235,11 @@ theorem Requirement.satisfiedWith_cons_of_disjoint {good : Claim → Prop} {cs :
 /-- The level of `r` alone: `Requirement.SatisfiedWith` for the condition that a claim is at
 least as strong as `r.required`. The range of some supporting claim of `cs` serves `r`: that
 claim, and every claim that `r` reads over the same range, reaches the level; and no refutation
-applies. The assumptions that the claims carry are not read. No check uses it: it is the half
+applies. The assumptions that the claims carry are not read, so it is not a guarantee on its
+own: it accepts a claim that is `proven` or `tested` under a named assumption, for example the
+conclusion of `deriveUnder` from one `assumed` premise, which is `proven` under the name of
+that premise. Use `check` or `checkAllowing` to decide a requirement. No check uses this
+reading: it is the half
 of `Requirement.Satisfied` and of `Requirement.SatisfiedAllowing` that is about the status
 (`Requirement.Satisfied.satisfiedLevel`, `Requirement.SatisfiedAllowing.satisfiedLevel`). -/
 def Requirement.SatisfiedLevel (cs : List Claim) (r : Requirement) : Prop :=
@@ -2486,7 +2556,9 @@ theorem Requirement.satisfied_iff_satisfiedFirst {cs : List Claim} {r : Requirem
 
 /-- The reading of a requirement by id alone, whatever the subjects: some claim of `cs` has
 the id `r.claim`, and every claim of `cs` with that id is at least as strong as `r.required`.
-The assumptions that the claims carry are not read. No check uses it. It is the reading of the
+The assumptions that the claims carry are not read, so it is not a guarantee on its own: it
+accepts a claim that is `proven` under a named assumption, as a conclusion of `deriveUnder` can
+be. No check uses it. It is the reading of the
 level before claims and requirements could name a subject, and it is defined to state that
 nothing changes for claims and requirements that name none
 (`Requirement.satisfiedLevel_iff_satisfiedById`, `Requirement.satisfied_iff_satisfiedById`). -/
@@ -3587,8 +3659,9 @@ What is proven, by theorem:
 
 What this section does not contain: a conclusion that rests on a tested claim and on an assumed
 claim together has, by `combineStatus`, the status `unknown`, and no `allowed` list makes it
-reach `tested`; a reading of such a chain is not defined here. Whether an allowed assumption
-holds is outside the model.
+reach `tested`; the derivation that reads such a chain as `tested` under the name of the
+assumption is `deriveUnder` (the section "Derivation under named assumptions" below). Whether
+an allowed assumption holds is outside the model.
 -/
 
 /-- `r` is satisfied by `cs` under the allowed assumptions `allowed`: `Requirement.SatisfiedWith`
@@ -4379,6 +4452,1055 @@ theorem Requirement.illFormedRange_mem_refusals {allowed : List String} {cs : Li
   · intro h
     exact .inl (by rw [ifNeg h]; exact List.mem_singleton.2 rfl)
 
+/-! ## Derivation under named assumptions
+
+`derive` reads an `assumed` premise twice: it lowers the status of the conclusion by the meet
+(`proven` with `assumed` is `assumed`, `tested` with `assumed` is `unknown`), and it carries the
+id of the premise as a named assumption. A conclusion that rests on tested evidence and on a
+named assumption is therefore `unknown`, and no requirement "`tested`, allowing that assumption"
+can be met by it.
+
+`deriveUnder` reads an `assumed` premise once: as a name. Its status is the meet of the statuses
+of the premises that are not `assumed` (`combineStatusUnder`), and its assumptions are those of
+`derive` (`combineAssumptions`), which already hold the id of every `assumed` premise. The
+conclusion reads "this level, under these assumptions", the two halves that
+`Requirement.SatisfiedAllowing` asks for separately. `derive`, `deriveAbout`, `deriveFrom`,
+`deriveFromAbout`, `combineStatus` and `Claim.carried` are unchanged.
+
+Subjects and ranges. This derivation is for claims that name no subject and state no range. The
+conclusion of `deriveUnder` names no subject and states no range (`deriveUnder_subject`,
+`deriveUnder_domain`), and evidence about a subject or over a range is not reused by it: when a
+premise names a subject or states a range, the conclusion is at most `unknown`
+(`deriveUnder_status_le_unknown`, `deriveUnder_status_le_unknown_of_domain`), as for `derive`.
+`deriveFromUnder` gives no conclusion when a named id has no claim without a subject, as
+`deriveFrom` does, and when the id of the conclusion is among the ids named, where `deriveFrom`
+gives one when each named id has a claim without a subject (`deriveFromUnder_eq_none_iff`,
+`deriveFromUnder_eq_none_iff_deriveFrom`,
+`deriveFromUnder_eq_none_of_self`); it
+reads every claim with a named id, whatever its subject and its range, so its conclusion is at
+most `unknown` when one of them names a subject or states a range
+(`deriveFromUnder_status_le_unknown`), and `refuted` when one of them is refuted
+(`deriveFromUnder_refuted`). In this it is stricter than `deriveFrom`, which does not read a
+claim about a subject. There is no derivation under named assumptions whose conclusion names a
+subject or states a range.
+
+What is proven, by theorem:
+
+* the assumptions are kept: the conclusion carries exactly what its premises carry
+  (`mem_deriveUnder_carried`, `deriveUnder_carried`), whatever their subjects and ranges;
+* the level is that of the evidence that is not an assumption: with at least one premise, the
+  status of `combineStatusUnder` is the strongest status that no premise other than an `assumed`
+  one is below (`combineStatusUnder_le`, `le_combineStatusUnder`, `le_combineStatusUnder_iff`);
+  for no premise it is `unknown`, and for premises that are all `assumed` it is `proven`, under
+  their names; a refuted premise gives `refuted` (`combineStatusUnder_refuted`), an `unknown`
+  premise gives at most `unknown` (`combineStatusUnder_le_unknown`), and the status is never
+  `assumed` (`combineStatusUnder_ne_assumed`, `deriveUnder_status_ne_assumed`). The status of
+  `deriveUnder` is that status for premises that name no subject and state no range, none of
+  which has the id of the conclusion (`deriveUnder_status_of_plain`,
+  `deriveUnder_status_of_not_self`), and never above it (`deriveUnder_status_le`); premise by
+  premise it is `le_deriveUnder_status_iff`;
+* security, a premise with the id of the conclusion is refused: a conclusion with a premise
+  that has its id is
+  at most `unknown`, still carrying the names (`deriveUnder_status_le_unknown_of_self`), and
+  `deriveFromUnder` gives no conclusion when the id of the conclusion is among the ids named
+  (`deriveFromUnder_eq_none_of_self`). So the conclusion `x` from the `assumed` premise `x` is
+  not "`proven`, under `x`", and the requirement "`x`, `proven`, allowing `x`" is not met by it
+  (a `#guard` at the end of this file);
+* security, an assumption that is not allowed is never an unconditional guarantee: when a
+  premise carries an assumption, the conclusion fails every requirement on its id, with no
+  subject and no range, under the plain `check` (`Requirement.not_satisfied_deriveUnder`), and
+  when a premise carries an assumption outside the allowed list, it fails every such
+  requirement under that list (`Requirement.not_satisfiedAllowing_deriveUnder`). Both hold
+  whatever the other claims say. No hypothesis on the other records is needed: a requirement
+  that asks for no range is supported only by claims that state none, which are over the range
+  of the conclusion (`Requirement.sameRange_deriveUnder`). The requirement names no subject
+  and asks for no range because the conclusion has none. For the other requirements two
+  statements hold. The conclusion supports no requirement that names a subject or asks for a
+  range, so alone it satisfies none, under any condition on the claims
+  (`Requirement.not_supports_deriveUnder`,
+  `Requirement.not_satisfiedWith_singleton_deriveUnder`). And with no hypothesis on the
+  requirement, whatever else is in the list: a conclusion with a premise that carries an
+  assumption never serves a requirement under the plain condition, and one with a premise
+  that carries an assumption outside the allowed list never serves a requirement under that
+  list (`Requirement.not_serves_deriveUnder_of_carried`,
+  `Requirement.not_serves_deriveUnder_of_not_allowed`). These exclude that the conclusion is
+  the claim by which a requirement is met. They do not exclude that the requirement is met:
+  another claim of the list may serve it (`#guard`s at the end of this file), and that is a
+  guarantee of that other claim, by its own status and by what it carries, not of the
+  conclusion;
+* premise by premise: the conclusion of at least one premise, none of which has its id, alone,
+  meets "level `lvl`,
+  allowing `allowed`" exactly when every premise is `assumed` or reaches `lvl`, every premise
+  names no subject and states no range unless `lvl` is `unknown` or `refuted`, and every
+  assumption that a premise carries is in `allowed`
+  (`Requirement.satisfiedAllowing_deriveUnder_iff`). This holds for every level; for the level
+  `assumed` it asks that every premise that is not `assumed` be `proven`;
+* allowing a name does not raise the level: a conclusion among claims that meet a requirement
+  on its id, with no subject and no range, under any allowed list, has every premise that is
+  not `assumed` at the level required
+  (`Requirement.SatisfiedAllowing.le_premise_of_deriveUnder`);
+* `derive` is a view of `deriveUnder` that loses information and is never stronger: the status
+  of `combineStatus` is at most that of `combineStatusUnder`
+  (`combineStatus_le_combineStatusUnder`), equal to it when no premise is `assumed`
+  (`combineStatus_eq_of_no_assumed`), and its meet with `assumed` when one is
+  (`combineStatus_eq_of_assumed`);
+* the flat status (`Claim.flatStatus`) of a conclusion of `deriveUnder` is at most the status
+  that `derive` gives (`flatStatus_deriveUnder_le`), and it is that status when every premise
+  that names an assumption is `assumed` and no premise has the id of the conclusion
+  (`flatStatus_deriveUnder`). Without the first hypothesis no
+  function of the conclusion gives the status of `derive` (`not_exists_flat_of_deriveUnder`):
+  an `assumed` premise `h` and a `proven` premise `h` that names `h` give the same conclusion
+  under `deriveUnder`, and `assumed` and `proven` under `derive`. A claim that carries an
+  assumption has a flat status of at most `assumed` (`Claim.flatStatus_le_assumed`), so it is
+  never `proven` or `tested`;
+* strengthening the premises (`Strengthened`) never lowers the status and never adds an
+  assumption (`combineStatusUnder_mono`, `combineAssumptions_mono`, `deriveUnder_strengthened`);
+  `StrengthenedPlain` is not enough (a `#guard` at the end of this file);
+* the status does not depend on the order of the premises, and the assumptions are the same up
+  to their order (`combineStatusUnder_perm`, `combineAssumptions_perm`);
+* `deriveFromUnder` reads every claim with a named id: its conclusion is `deriveUnder` of
+  exactly those claims (`deriveFromUnder_eq_some_iff`, `deriveFromUnder_eq_some`), a named id
+  without a claim that names no subject, or the id of the conclusion among the ids named,
+  gives `none`, and nothing else does (`deriveFromUnder_eq_none_iff`), a refuted
+  claim with a named id gives `refuted` wherever it stands and whatever its subject and its
+  range (`deriveFromUnder_refuted`, `deriveFromUnder_status_le`), every assumption that such a
+  claim carries is carried (`mem_deriveFromUnder_carried`), and the result does not depend on
+  the order of the claims (`deriveFromUnder_perm`: the same id, status, evidence and scope, and
+  the same premises and assumptions up to their order) or on the order or repetition of the ids
+  named (`deriveFromUnder_congr_ids`, `deriveFromUnder_perm_ids`: equal in every field). Two
+  claims with one named id that both carry a name give that name twice.
+
+What this section does not contain:
+
+* the status of a conclusion of `deriveUnder`, read alone, is not a guarantee. From the one
+  premise `h`, `assumed`, the conclusion is `proven` under the name `h`. Three definitions of
+  this module accept a claim by its status without reading what it carries (`Claim.carried`):
+  `Requirement.SatisfiedLevel`, its computable form `Requirement.holdsLevel`, and
+  `Requirement.SatisfiedById`. (`Requirement.Refutes` reads a status alone too, but only to
+  block a requirement, never to accept a claim.) Each of the three accepts that conclusion at
+  the level `proven` (`#guard`s
+  and an `example` at the end of this file). No check uses them. For a claim built by `derive`
+  from claims that name no assumption (as claims read from a manifest), the status alone was a
+  safe reading, since an assumption lowered it; for `deriveUnder` it is not. The readings that
+  are guarantees are `check`, `checkAllowing` and their inventory forms, which read what the
+  claim carries. The derivations (`combineStatus`, `derive`, `deriveAbout`, `deriveFrom`,
+  `deriveFromAbout`, `deriveFromById`) and `Claim.support` read the status of a premise too,
+  and keep what it carries in the assumptions of their result: `derive` applied to a conclusion
+  of `deriveUnder` does not flatten it, and keeps `proven` or `tested` with the names
+  (`#guard`s at the end of this file). `Claim.flatStatus` is the reading as a single status
+  that is never above the reading without conditions: it is at most the status that `derive`
+  gives (`flatStatus_deriveUnder_le`), and at most `assumed` for a claim that carries a name
+  (`Claim.flatStatus_le_assumed`). A record written with the flat status and no assumptions
+  is another record than the conclusion: "`tested`, under `h`" flattens to `unknown`, and a
+  plain requirement for `unknown` is met by the flattened record while the plain `check`
+  refuses the conclusion itself, which carries `h` (a `#guard` at the end of this file);
+* only a premise with the id of the conclusion is refused. `deriveUnder` sees a premise with
+  the id of its conclusion, and `deriveFromUnder` sees that id among the ids named. A premise
+  with another id that names the id of the conclusion among its assumptions is not seen, in
+  one step or more: from a `proven` premise `p` that names `x`, the conclusion `x` is `proven`
+  under `x`. No check of a list of claims for cycles exists in this
+  module: from the assumption `y`, the conclusion `x` is `proven` under `y`, and from that `x`
+  the conclusion `y` is `proven` under `y`, which the requirement "`y`, `proven`, allowing `y`"
+  accepts (a `#guard` at the end of this file). Either step of such a cycle can be `derive`:
+  `derive` of `y` from that `x` is `proven` under `y` too. With `derive` at both steps the two
+  conclusions are `assumed`, since `derive` lowers the status by an `assumed` premise. The
+  caller has to ensure that the steps have
+  an order in which every conclusion is derived only from claims that do not rest on it,
+  directly or through other steps: for example that the id of every conclusion is new, the id
+  of no claim built before it and no name that such a claim carries. The plain `check` refuses
+  every conclusion that carries its own id, because it carries a name; only a requirement that
+  itself allows that name accepts it;
+* a check does not look up the status of an assumption that it allows. Allowing a name is the
+  decision of the requirement, and the check of a requirement on `x` reads the claims with the
+  id `x` only. So with a refuted record of `h` in the same list, the conclusion `x` built by
+  `deriveUnder` from the `assumed` premise `h` given by hand still meets "`x`, `proven`,
+  allowing `h`" (a `#guard` at the end of this file). A caller that wants "allowed and not
+  refuted" derives the conclusion with `deriveFromUnder` from the full list, which reads every
+  record with the id `h`, whatever it is about, and gives `refuted`
+  (`deriveFromUnder_refuted`). A requirement added on `h` itself is narrower: it reads only
+  the records with the id `h` and the subject of that requirement, and it has to ask for a
+  level above `refuted`, since a requirement for `refuted` is met by a refuted claim;
+* generated output has no field for the names: a manifest of evidentc records a claim with a
+  status and without assumptions. No generator may therefore emit a claim built with
+  `deriveUnder` that carries a name: its status alone would read as a guarantee without
+  conditions. What may be written as a single status is `Claim.flatStatus`; otherwise the
+  claim is kept and checked with `checkAllowing`. Nothing in this module enforces this;
+* a conclusion about a subject or over a range: `deriveUnder` and `deriveFromUnder` state
+  neither, and lower to `unknown` a conclusion that rests on such evidence;
+* an assumption is a name, a string. Nothing checks that a name a requirement allows denotes
+  the assumption that the reader has in mind, or that the assumption holds;
+* removing a refuted premise raises the status of the conclusion, as for `derive` (a `#guard`
+  at the end of this file): a derivation reads the premises it is given. As for `derive`, a
+  conclusion with no premise is `unknown`.
+-/
+
+/-- The status of a conclusion derived from the premises `ps` under named assumptions: the
+greatest lower bound of the statuses of the premises that are not `assumed`. An `assumed`
+premise does not lower it: it contributes `proven`, the unit of `Status.meet`, and it is read
+as a name instead (`Claim.carried`, `combineAssumptions`). As for `combineStatus`, a conclusion
+with no premise is `unknown`; a conclusion whose premises are all `assumed` is `proven` under
+their names. -/
+def combineStatusUnder (ps : List Claim) : Status :=
+  if ps.isEmpty then .unknown else meetAll (ps.filter (·.status != .assumed))
+
+/-- The conclusion `id`, with no subject and no stated range, derived from the premises `ps`
+under named assumptions: the status `combineStatusUnder ps`, and the assumptions and the other
+fields of `derive`. As for `derive`, evidence about a subject or over a range is not reused
+implicitly: when a premise names a subject or states a range, the conclusion is at most
+`unknown` (`deriveUnder_status_le_unknown`, `deriveUnder_status_le_unknown_of_domain`), and
+`refuted` when a premise is refuted. It is read with `checkAllowing`, by a requirement that
+names the assumptions; the plain `check` refuses it when a premise carries an assumption
+(`Requirement.not_satisfied_deriveUnder`).
+
+A premise with the id of the conclusion is refused: when a premise has that id,
+whatever its subject and its range, the conclusion is at most `unknown`
+(`deriveUnder_status_le_unknown_of_self`), and it still carries the names. Only the ids of the
+premises are compared. A premise with another id that names the id of the conclusion among its
+assumptions is not seen (so `x` under `y`, then `y` from that `x`), and
+the caller has to derive in an order without one.
+
+Its status read alone is not a guarantee: the conclusion from one `assumed` premise is `proven`
+under the name of that premise. A definition that accepts a claim by its status without
+reading `Claim.carried` (`Requirement.SatisfiedLevel`, `Requirement.holdsLevel`,
+`Requirement.SatisfiedById`) accepts it at `proven`, and an output with no field for the names
+must not record it by its status: the single status to record is `Claim.flatStatus`.
+
+The premises are the claims given. A check of a requirement that allows the name of an
+`assumed` premise does not look up the other records of that name: a refuted record of it
+elsewhere is read only by `deriveFromUnder` over a list that holds it
+(`deriveFromUnder_refuted`), or by a requirement on the assumption itself for a level above
+`refuted`, which reads the records with the subject of that requirement only. -/
+def deriveUnder (id evidence scope : String) (ps : List Claim) : Claim where
+  id := id
+  status :=
+    if ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) then
+      combineStatusUnder ps
+    else (combineStatusUnder ps).meet .unknown
+  evidence := evidence
+  scope := scope
+  premises := ps.map Claim.key
+  assumptions := combineAssumptions ps
+
+/-- `deriveUnder` from the claims of `cs` named by `premiseIds`, or `none` when some named id
+has no claim in `cs` that names no subject (`deriveFromUnder_eq_none_iff`): a missing premise
+is refused, not dropped, and a claim about a subject is not a premise by its id alone, as for
+`deriveFrom` (`deriveFromUnder_eq_none_iff_deriveFrom`). It is `none` too when `id`, the id of
+the conclusion, is among `premiseIds` (`deriveFromUnder_eq_none_of_self`): a premise with the
+id of the conclusion is refused. Only the ids are compared; a claim of `cs` with another id
+that names `id` among its assumptions is not seen.
+
+The premises are every claim of `cs` whose id is in `premiseIds`, in the order of `cs`,
+whatever its subject and its range. Every record of a named id is read, so a refuted record of
+a premise is not hidden by another record with its id, about a subject or over a range or not
+(`deriveFromUnder_refuted`), and the result does not depend on the order of `cs`
+(`deriveFromUnder_perm`). A record with a named id that names a subject or states a range
+makes the conclusion at most `unknown` (`deriveFromUnder_status_le_unknown`). This is stricter
+than `deriveFrom`, which does not read a claim about a subject.
+
+Only the set of the ids named matters, so their order and a repeated id change nothing
+(`deriveFromUnder_congr_ids`). The field `premises` of the conclusion holds the key of each
+premise read (`Claim.key`), one for each record. -/
+def deriveFromUnder (cs : List Claim) (id evidence scope : String) (premiseIds : List String) :
+    Option Claim :=
+  if id ∉ premiseIds ∧ ∀ i ∈ premiseIds, ∃ c ∈ cs, c.id = i ∧ c.subject = none then
+    some (deriveUnder id evidence scope (cs.filter (·.id ∈ premiseIds)))
+  else none
+
+/-- The status of a claim read without its assumptions, as a single status has to be: the status
+itself for a claim that carries nothing, and its meet with `assumed` for one that carries an
+assumption (`assumed` for `proven`, `unknown` for `tested`). For a conclusion of `deriveUnder`
+it is at most the status that `derive` gives (`flatStatus_deriveUnder_le`). A record that holds
+this status and no assumption is another record than the claim: a plain requirement for
+`unknown` is met by the flattened record of a `tested` claim that carries a name, and not by
+that claim itself. -/
+def Claim.flatStatus (c : Claim) : Status :=
+  if c.carried = [] then c.status else c.status.meet .assumed
+
+/-- A meet is `assumed` only when one of the two statuses is. -/
+theorem Status.meet_eq_assumed {a b : Status} (h : a.meet b = .assumed) :
+    a = .assumed ∨ b = .assumed := by
+  revert h
+  cases a <;> cases b <;> decide
+
+/-- With at least one premise, `combineStatusUnder` is the meet of the statuses of the premises
+that are not `assumed`. -/
+theorem combineStatusUnder_of_ne_nil {ps : List Claim} (hne : ps ≠ []) :
+    combineStatusUnder ps = meetAll (ps.filter (·.status != .assumed)) := by
+  have : ps.isEmpty = false := by cases ps <;> simp_all
+  simp [combineStatusUnder, this]
+
+/-- The level is handled: a conclusion under named assumptions is never stronger than a premise
+that is not `assumed`. -/
+theorem combineStatusUnder_le {ps : List Claim} {p : Claim} (h : p ∈ ps)
+    (hna : p.status ≠ .assumed) : combineStatusUnder ps ≤ p.status := by
+  rw [combineStatusUnder_of_ne_nil (List.ne_nil_of_mem h)]
+  exact meetAll_le (List.mem_filter.2 ⟨h, by simpa using hna⟩)
+
+/-- A conclusion under named assumptions, with premises, is as strong as every status that no
+premise other than an `assumed` one is below: only the assumptions are taken out of the level. -/
+theorem le_combineStatusUnder {ps : List Claim} {s : Status} (hne : ps ≠ [])
+    (h : ∀ p ∈ ps, p.status ≠ .assumed → s ≤ p.status) : s ≤ combineStatusUnder ps := by
+  rw [combineStatusUnder_of_ne_nil hne]
+  exact le_meetAll fun p hp =>
+    h p (List.mem_filter.1 hp).1 (by simpa using (List.mem_filter.1 hp).2)
+
+/-- The level of a conclusion under named assumptions, premise by premise: with at least one
+premise, it reaches `s` exactly when every premise is `assumed` or reaches `s`. -/
+theorem le_combineStatusUnder_iff {ps : List Claim} {s : Status} (hne : ps ≠ []) :
+    s ≤ combineStatusUnder ps ↔ ∀ p ∈ ps, p.status = .assumed ∨ s ≤ p.status := by
+  constructor
+  · intro h p hp
+    by_cases hna : p.status = .assumed
+    · exact .inl hna
+    · exact .inr (Status.le_trans h (combineStatusUnder_le hp hna))
+  · intro h
+    exact le_combineStatusUnder hne fun p hp hna => (h p hp).resolve_left hna
+
+/-- Security: a refuted premise makes the conclusion under named assumptions refuted, whatever
+is assumed. -/
+theorem combineStatusUnder_refuted {ps : List Claim} {p : Claim} (h : p ∈ ps)
+    (hr : p.status = .refuted) : combineStatusUnder ps = .refuted := by
+  have := combineStatusUnder_le h (by rw [hr]; decide)
+  rw [hr] at this
+  exact Status.le_antisymm this (Status.refuted_le _)
+
+/-- An `unknown` premise makes the conclusion under named assumptions at most `unknown`: naming
+assumptions does not establish what is not established. -/
+theorem combineStatusUnder_le_unknown {ps : List Claim} {p : Claim} (h : p ∈ ps)
+    (hu : p.status = .unknown) : combineStatusUnder ps ≤ .unknown := by
+  have := combineStatusUnder_le h (by rw [hu]; decide)
+  rwa [hu] at this
+
+/-- The status of a conclusion under named assumptions is never `assumed`: an assumption is a
+name that the conclusion carries, not its level. -/
+theorem combineStatusUnder_ne_assumed (ps : List Claim) : combineStatusUnder ps ≠ .assumed := by
+  unfold combineStatusUnder
+  split
+  · decide
+  · suffices h : ∀ l : List Claim, (∀ p ∈ l, p.status ≠ .assumed) → meetAll l ≠ .assumed from
+      h _ fun p hp => by simpa using (List.mem_filter.1 hp).2
+    intro l hl
+    induction l with
+    | nil => decide
+    | cons q qs ih =>
+      intro h
+      have h' : q.status.meet (meetAll qs) = .assumed := h
+      rcases Status.meet_eq_assumed h' with h' | h'
+      · exact hl q (List.mem_cons_self ..) h'
+      · exact ih (fun p hp => hl p (List.mem_cons_of_mem _ hp)) h'
+
+/-- A conclusion of `deriveUnder` names no subject. -/
+theorem deriveUnder_subject (id e s : String) (ps : List Claim) :
+    (deriveUnder id e s ps).subject = none := rfl
+
+/-- A conclusion of `deriveUnder` states no range. -/
+theorem deriveUnder_domain (id e s : String) (ps : List Claim) :
+    (deriveUnder id e s ps).domain = none := rfl
+
+/-- When no premise has the id of the conclusion, the status of a conclusion of `deriveUnder` is
+decided by the subjects and the ranges of the premises alone: `combineStatusUnder` when no
+premise names a subject or states a range, and its meet with `unknown` otherwise. -/
+theorem deriveUnder_status_of_not_self {ps : List Claim} {id : String}
+    (hself : ∀ p ∈ ps, p.id ≠ id) (e s : String) :
+    (deriveUnder id e s ps).status =
+      if ps.all (fun p => p.subject.isNone && p.domain.isNone) then combineStatusUnder ps
+      else (combineStatusUnder ps).meet .unknown := by
+  have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) =
+      ps.all (fun p => p.subject.isNone && p.domain.isNone) :=
+    Bool.eq_iff_iff.2 (by
+      simp only [List.all_eq_true, Bool.and_eq_true, bne_iff_ne, ne_eq]
+      exact ⟨fun h p hp => (h p hp).1, fun h p hp => ⟨h p hp, hself p hp⟩⟩)
+  simp only [deriveUnder, hall]
+
+/-- Compatibility: for premises that name no subject and state no range, none of which has the
+id of the conclusion, the status of a conclusion of `deriveUnder` is `combineStatusUnder`. The
+last hypothesis is needed: from the one `proven` premise `x`, the conclusion `x` is `unknown`
+(`deriveUnder_status_le_unknown_of_self`). -/
+theorem deriveUnder_status_of_plain {ps : List Claim}
+    (h : ∀ p ∈ ps, p.subject = none ∧ p.domain = none) (id e s : String)
+    (hself : ∀ p ∈ ps, p.id ≠ id) :
+    (deriveUnder id e s ps).status = combineStatusUnder ps := by
+  have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone) = true :=
+    List.all_eq_true.2 fun p hp => by simp [(h p hp).1, (h p hp).2]
+  simp [deriveUnder_status_of_not_self hself, hall]
+
+/-- A conclusion of `deriveUnder` is never stronger than `combineStatusUnder` of its premises,
+so never stronger than a premise that is not `assumed` (`combineStatusUnder_le`). -/
+theorem deriveUnder_status_le (id e s : String) (ps : List Claim) :
+    (deriveUnder id e s ps).status ≤ combineStatusUnder ps := by
+  simp only [deriveUnder]
+  split
+  · exact Status.le_refl _
+  · exact Status.meet_le_left _ _
+
+/-- Security: evidence about a subject is not reused implicitly under named assumptions. A
+conclusion of `deriveUnder`, which has no subject, is at most `unknown` when one of its
+premises names a subject. -/
+theorem deriveUnder_status_le_unknown {ps : List Claim} {p : Claim} (hp : p ∈ ps)
+    (hs : p.subject ≠ none) (id e s : String) :
+    (deriveUnder id e s ps).status ≤ .unknown := by
+  have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) = false :=
+    List.all_eq_false.2 ⟨p, hp, by cases h : p.subject <;> simp_all⟩
+  simp only [deriveUnder, hall, Bool.false_eq_true, ↓reduceIte]
+  exact Status.meet_le_right _ _
+
+/-- Security: evidence over a range is not reused implicitly under named assumptions. A
+conclusion of `deriveUnder`, which states no range, is at most `unknown` when one of its
+premises states a range. -/
+theorem deriveUnder_status_le_unknown_of_domain {ps : List Claim} {p : Claim} (hp : p ∈ ps)
+    (hd : p.domain ≠ none) (id e s : String) :
+    (deriveUnder id e s ps).status ≤ .unknown := by
+  have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) = false :=
+    List.all_eq_false.2 ⟨p, hp, by cases h : p.domain <;> simp_all⟩
+  simp only [deriveUnder, hall, Bool.false_eq_true, ↓reduceIte]
+  exact Status.meet_le_right _ _
+
+/-- Security, a premise with the id of the conclusion is refused: a conclusion of `deriveUnder`
+is at most
+`unknown` when one of its premises has its id, whatever the subject and the range of that
+premise, and `refuted` when a premise is refuted (`deriveUnder_status_le`). The names are still
+carried (`mem_deriveUnder_carried`). So the conclusion `x` from the `assumed` premise `x` is
+not "`proven`, under `x`", and a requirement that allows the name `x` is not met by it above
+`unknown`. Only a premise with the id of the conclusion is seen: a premise with another id that
+names the id of the conclusion among its assumptions is not, see the section documentation. -/
+theorem deriveUnder_status_le_unknown_of_self {ps : List Claim} {p : Claim} {id : String}
+    (hp : p ∈ ps) (hid : p.id = id) (e s : String) :
+    (deriveUnder id e s ps).status ≤ .unknown := by
+  have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) = false :=
+    List.all_eq_false.2 ⟨p, hp, by simp [hid]⟩
+  simp only [deriveUnder, hall, Bool.false_eq_true, ↓reduceIte]
+  exact Status.meet_le_right _ _
+
+/-- The level of a conclusion of `deriveUnder`, premise by premise: with at least one premise,
+none of which has the id of the conclusion, it reaches `lvl` exactly when every premise is
+`assumed` or reaches `lvl`, and every premise names no subject and states no range unless `lvl`
+is at most `unknown`. With a premise that has the id of the conclusion the right side can hold
+for `proven` while the conclusion is `unknown` (`deriveUnder_status_le_unknown_of_self`; the
+one `assumed` premise `x` of the conclusion `x`). -/
+theorem le_deriveUnder_status_iff {id e s : String} {ps : List Claim} {lvl : Status}
+    (hne : ps ≠ []) (hself : ∀ p ∈ ps, p.id ≠ id) :
+    lvl ≤ (deriveUnder id e s ps).status ↔
+      (∀ p ∈ ps, p.status = .assumed ∨ lvl ≤ p.status) ∧
+        ((∀ p ∈ ps, p.subject = none ∧ p.domain = none) ∨ lvl ≤ .unknown) := by
+  by_cases hpl : ∀ p ∈ ps, p.subject = none ∧ p.domain = none
+  · rw [deriveUnder_status_of_plain hpl id e s hself, le_combineStatusUnder_iff hne]
+    exact ⟨fun h => ⟨h, .inl hpl⟩, fun h => h.1⟩
+  · have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone) = false := by
+      rw [Bool.eq_false_iff]
+      intro h
+      exact hpl fun p hp => by
+        have := List.all_eq_true.1 h p hp
+        simpa [Option.isNone_iff_eq_none] using this
+    simp only [deriveUnder_status_of_not_self hself, hall, Bool.false_eq_true, ↓reduceIte]
+    constructor
+    · intro h
+      exact ⟨(le_combineStatusUnder_iff hne).1 (Status.le_trans h (Status.meet_le_left _ _)),
+        .inr (Status.le_trans h (Status.meet_le_right _ _))⟩
+    · intro h
+      exact Status.le_meet ((le_combineStatusUnder_iff hne).2 h.1) (h.2.resolve_left hpl)
+
+/-- The status of a conclusion of `deriveUnder` is never `assumed`. -/
+theorem deriveUnder_status_ne_assumed (id e s : String) (ps : List Claim) :
+    (deriveUnder id e s ps).status ≠ .assumed := by
+  simp only [deriveUnder]
+  split
+  · exact combineStatusUnder_ne_assumed ps
+  · intro h
+    rcases Status.meet_eq_assumed h with h | h
+    · exact combineStatusUnder_ne_assumed ps h
+    · cases h
+
+/-- What a conclusion of `deriveUnder` carries is its named assumptions, those of `derive`. -/
+theorem deriveUnder_carried (id e s : String) (ps : List Claim) :
+    (deriveUnder id e s ps).carried = combineAssumptions ps :=
+  Claim.carried_of_ne_assumed (deriveUnder_status_ne_assumed id e s ps)
+
+/-- The assumptions are kept, and nothing is added: a conclusion of `deriveUnder` carries
+exactly what its premises carry, the id of each `assumed` premise included, whatever the
+subjects and the ranges of the premises. -/
+theorem mem_deriveUnder_carried {id e s : String} {ps : List Claim} {a : String} :
+    a ∈ (deriveUnder id e s ps).carried ↔ ∃ p ∈ ps, a ∈ p.carried := by
+  rw [deriveUnder_carried]
+  exact mem_combineAssumptions
+
+/-- `derive` is never stronger than `deriveUnder`: its status is at most the status under named
+assumptions. -/
+theorem combineStatus_le_combineStatusUnder (ps : List Claim) :
+    combineStatus ps ≤ combineStatusUnder ps := by
+  by_cases hne : ps = []
+  · subst hne
+    exact Status.le_refl _
+  · exact le_combineStatusUnder hne fun p hp _ => combineStatus_le hp
+
+/-- With no `assumed` premise, `derive` and `deriveUnder` give the same status. -/
+theorem combineStatus_eq_of_no_assumed {ps : List Claim} (h : ∀ p ∈ ps, p.status ≠ .assumed) :
+    combineStatus ps = combineStatusUnder ps := by
+  by_cases hne : ps = []
+  · subst hne
+    rfl
+  · exact Status.le_antisymm (combineStatus_le_combineStatusUnder ps)
+      (le_combineStatus hne fun p hp => combineStatusUnder_le hp (h p hp))
+
+/-- The status under named assumptions, lowered by `assumed`, is at most the status that
+`derive` gives: `derive` lowers by `assumed` only when a premise is `assumed`. -/
+theorem meet_assumed_le_combineStatus (ps : List Claim) :
+    (combineStatusUnder ps).meet .assumed ≤ combineStatus ps := by
+  by_cases hne : ps = []
+  · subst hne
+    decide
+  · refine le_combineStatus hne fun p hp => ?_
+    by_cases hna : p.status = .assumed
+    · rw [hna]
+      exact Status.meet_le_right _ _
+    · exact Status.le_trans (Status.meet_le_left _ _) (combineStatusUnder_le hp hna)
+
+/-- With an `assumed` premise, the status that `derive` gives is the status under named
+assumptions lowered by `assumed`: `derive` counts the assumption in the level too. -/
+theorem combineStatus_eq_of_assumed {ps : List Claim} {p : Claim} (hp : p ∈ ps)
+    (ha : p.status = .assumed) :
+    combineStatus ps = (combineStatusUnder ps).meet .assumed := by
+  refine Status.le_antisymm (Status.le_meet (combineStatus_le_combineStatusUnder ps) ?_)
+    (meet_assumed_le_combineStatus ps)
+  rw [← ha]
+  exact combineStatus_le hp
+
+/-- The flat status of a claim that carries nothing is its status. -/
+theorem Claim.flatStatus_of_carried_eq_nil {c : Claim} (h : c.carried = []) :
+    c.flatStatus = c.status := by
+  simp [Claim.flatStatus, h]
+
+/-- The flat status of a claim that carries an assumption is the meet of its status with
+`assumed`. -/
+theorem Claim.flatStatus_of_carried_ne_nil {c : Claim} (h : c.carried ≠ []) :
+    c.flatStatus = c.status.meet .assumed := by
+  simp [Claim.flatStatus, h]
+
+/-- The flat status is at most the status. -/
+theorem Claim.flatStatus_le (c : Claim) : c.flatStatus ≤ c.status := by
+  unfold Claim.flatStatus
+  split
+  · exact Status.le_refl _
+  · exact Status.meet_le_left _ _
+
+/-- The flat status of a claim that carries an assumption is at most `assumed`: it is never
+`proven` or `tested`, so it does not read as a guarantee without conditions. -/
+theorem Claim.flatStatus_le_assumed {c : Claim} (h : c.carried ≠ []) :
+    c.flatStatus ≤ .assumed := by
+  rw [Claim.flatStatus_of_carried_ne_nil h]
+  exact Status.meet_le_right _ _
+
+/-- The flat status of a conclusion of `deriveUnder` is at most the status that `derive` gives
+from the same premises: read without its assumptions, `deriveUnder` claims no more than
+`derive`. -/
+theorem flatStatus_deriveUnder_le (id e s : String) (ps : List Claim) :
+    (deriveUnder id e s ps).flatStatus ≤ (derive id e s ps).status := by
+  have hlow : ∀ a b : Status, a.meet .assumed ≤ b →
+      (a.meet .unknown).meet .assumed ≤ b.meet .unknown := by
+    intro a b
+    cases a <;> cases b <;> decide
+  -- With and without its assumptions, in the three cases of the two definitions: no lowering,
+  -- a lowering of `deriveUnder` alone (a premise with the id of the conclusion), and both.
+  have key : (deriveUnder id e s ps).status.meet .assumed ≤ (derive id e s ps).status ∧
+      ((∀ p ∈ ps, p.status ≠ .assumed) →
+        (deriveUnder id e s ps).status ≤ (derive id e s ps).status) := by
+    by_cases h1 : ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) = true
+    · have h2 : ps.all (fun p => p.subject.isNone && p.domain.isNone) = true :=
+        List.all_eq_true.2 fun p hp => by
+          have := List.all_eq_true.1 h1 p hp
+          simp only [Bool.and_eq_true] at this ⊢
+          exact this.1
+      simp only [deriveUnder, derive, h1, h2, ↓reduceIte]
+      exact ⟨meet_assumed_le_combineStatus ps, fun hno => by
+        rw [combineStatus_eq_of_no_assumed hno]
+        exact Status.le_refl _⟩
+    · by_cases h2 : ps.all (fun p => p.subject.isNone && p.domain.isNone) = true
+      · simp only [deriveUnder, derive, h1, h2, ↓reduceIte]
+        exact ⟨Status.le_trans (hlow _ _ (meet_assumed_le_combineStatus ps))
+          (Status.meet_le_left _ _), fun hno => by
+            rw [combineStatus_eq_of_no_assumed hno]
+            exact Status.meet_le_left _ _⟩
+      · simp only [deriveUnder, derive, h1, h2]
+        exact ⟨hlow _ _ (meet_assumed_le_combineStatus ps), fun hno => by
+          rw [combineStatus_eq_of_no_assumed hno]
+          exact Status.le_refl _⟩
+  by_cases hc : (deriveUnder id e s ps).carried = []
+  · rw [Claim.flatStatus_of_carried_eq_nil hc]
+    exact key.2 fun p hp ha => by
+      have hm : p.id ∈ (deriveUnder id e s ps).carried :=
+        mem_deriveUnder_carried.2 ⟨p, hp, by simp [Claim.carried, ha]⟩
+      rw [hc] at hm
+      cases hm
+  · rw [Claim.flatStatus_of_carried_ne_nil hc]
+    exact key.1
+
+/-- `derive` is the flat view of `deriveUnder`: when every premise that names an assumption is
+`assumed` (as for premises read from a manifest, which name none) and no premise has the id of
+the conclusion, the flat status of the conclusion of `deriveUnder` is the status that `derive`
+gives. Without the first hypothesis it is at most that status (`flatStatus_deriveUnder_le`),
+and no function of the conclusion gives it (`not_exists_flat_of_deriveUnder`). Without the
+second it is at most that status too: from the one `proven` premise `x`, the conclusion `x` of
+`deriveUnder` is `unknown` (`deriveUnder_status_le_unknown_of_self`) and that of `derive` is
+`proven`. -/
+theorem flatStatus_deriveUnder {ps : List Claim} (id e s : String)
+    (hwf : ∀ p ∈ ps, p.status ≠ .assumed → p.assumptions = [])
+    (hself : ∀ p ∈ ps, p.id ≠ id) :
+    (deriveUnder id e s ps).flatStatus = (derive id e s ps).status := by
+  have hcomm : ∀ a : Status, (a.meet .unknown).meet .assumed = (a.meet .assumed).meet .unknown := by
+    intro a
+    cases a <;> rfl
+  by_cases hc : (deriveUnder id e s ps).carried = []
+  · exact Status.le_antisymm (flatStatus_deriveUnder_le id e s ps) (by
+      rw [Claim.flatStatus_of_carried_eq_nil hc]
+      have hle := combineStatus_le_combineStatusUnder ps
+      simp only [deriveUnder_status_of_not_self hself, derive]
+      split
+      · exact hle
+      · revert hle
+        cases combineStatus ps <;> cases combineStatusUnder ps <;> decide)
+  · rw [Claim.flatStatus_of_carried_ne_nil hc]
+    obtain ⟨a, ha⟩ := List.exists_mem_of_ne_nil _ hc
+    obtain ⟨p, hp, hap⟩ := mem_deriveUnder_carried.1 ha
+    have hpa : p.status = .assumed := Classical.byContradiction fun hna => by
+      rw [Claim.carried_of_ne_assumed hna, hwf p hp hna] at hap
+      cases hap
+    simp only [deriveUnder_status_of_not_self hself, derive, combineStatus_eq_of_assumed hp hpa]
+    split
+    · rfl
+    · exact hcomm _
+
+/-- The limit of every flat reading: no function of the conclusion of `deriveUnder` gives the
+status of `derive` for all premises. The `assumed` premise `h`, and the `proven` premise `h`
+that names the assumption `h`, give the same conclusion under `deriveUnder`; `derive` gives
+`assumed` for the first and `proven` for the second. -/
+theorem not_exists_flat_of_deriveUnder (id e s : String) :
+    ¬ ∃ f : Claim → Status, ∀ ps, f (deriveUnder id e s ps) = (derive id e s ps).status := by
+  rintro ⟨f, hf⟩
+  have h1 := hf [⟨"h", .assumed, "", "", [], [], none, none⟩]
+  have h2 := hf [⟨"h", .proven, "", "", [], ["h"], none, none⟩]
+  have heq : deriveUnder id e s [⟨"h", .assumed, "", "", [], [], none, none⟩] =
+      deriveUnder id e s [⟨"h", .proven, "", "", [], ["h"], none, none⟩] := rfl
+  rw [heq] at h1
+  have : Status.assumed = .proven := h1.symm.trans h2
+  cases this
+
+/-- A requirement that names no subject and asks for no range reads a conclusion of
+`deriveUnder` with its id as a supporting claim. -/
+theorem Requirement.supports_deriveUnder {r : Requirement} {id e s : String} {ps : List Claim}
+    (hid : id = r.claim) (hsb : r.subject = none) (hdom : r.domain = none) :
+    r.Supports (deriveUnder id e s ps) :=
+  ⟨⟨hid, hsb.symm⟩, by simp [covers, hdom, deriveUnder]⟩
+
+/-- Every supporting claim of a requirement that asks for no range is over the range of a
+conclusion of `deriveUnder`: both state none. So such a conclusion is compared with every
+supporting claim, and no record over another range can serve in its place. -/
+theorem Requirement.sameRange_deriveUnder {r : Requirement} {d : Claim} (id e s : String)
+    (ps : List Claim) (hdom : r.domain = none) (hd : r.Supports d) :
+    (deriveUnder id e s ps).sameRange d = true := by
+  cases hdd : d.domain with
+  | none => simp [Claim.sameRange, deriveUnder, hdd]
+  | some E =>
+    have := hd.2
+    simp [covers, hdom, hdd] at this
+
+/-- A conclusion of `deriveUnder` supports no requirement that names a subject or asks for a
+range: it names no subject and states no range. Whatever its status and whatever it carries, it
+is not the claim that serves such a requirement. -/
+theorem Requirement.not_supports_deriveUnder {r : Requirement} {id e s : String}
+    {ps : List Claim} (h : r.subject ≠ none ∨ r.domain ≠ none) :
+    ¬ r.Supports (deriveUnder id e s ps) := by
+  rintro ⟨⟨_, hsb⟩, hcov⟩
+  rcases h with h | h
+  · exact h hsb.symm
+  · cases hd : r.domain with
+    | none => exact h hd
+    | some D => simp [covers, hd, deriveUnder] at hcov
+
+/-- A conclusion of `deriveUnder`, alone, satisfies no requirement that names a subject or asks
+for a range, under any condition `good` on the claims (so under the plain `check` and under
+every allowed list). Among other claims such a requirement can be satisfied, by a claim that
+supports it; the conclusion is not that claim (`Requirement.not_supports_deriveUnder`). -/
+theorem Requirement.not_satisfiedWith_singleton_deriveUnder {good : Claim → Prop}
+    {r : Requirement} {id e s : String} {ps : List Claim}
+    (h : r.subject ≠ none ∨ r.domain ≠ none) :
+    ¬ r.SatisfiedWith good [deriveUnder id e s ps] := by
+  rintro ⟨⟨c, hc, hsup, _⟩, _⟩
+  rw [List.mem_singleton.1 hc] at hsup
+  exact not_supports_deriveUnder h hsup
+
+/-- Security, for every requirement: a conclusion of `deriveUnder` with a premise that carries
+an assumption never serves a requirement under the plain condition (the level, and nothing
+carried), whatever the id, the subject and the range of the requirement and whatever the other
+claims of the list are. It excludes that the conclusion is the claim by which a requirement is
+met. It does not exclude that the requirement is met: another claim of the list may serve it,
+and that is a guarantee of that claim, by what it carries, not of the conclusion. -/
+theorem Requirement.not_serves_deriveUnder_of_carried {cs : List Claim} {r : Requirement}
+    {id e s : String} {ps : List Claim} {p : Claim} (hp : p ∈ ps) (hcar : p.carried ≠ []) :
+    ¬ r.Serves (fun c => r.required ≤ c.status ∧ c.carried = []) cs (deriveUnder id e s ps) := by
+  rintro ⟨_, hg, _⟩
+  obtain ⟨a, ha⟩ := List.exists_mem_of_ne_nil _ hcar
+  have hm : a ∈ (deriveUnder id e s ps).carried := mem_deriveUnder_carried.2 ⟨p, hp, ha⟩
+  rw [hg.2] at hm
+  cases hm
+
+/-- Security, for every requirement: a conclusion of `deriveUnder` with a premise that carries
+an assumption outside `allowed` never serves a requirement under `allowed`, whatever the id,
+the subject and the range of the requirement and whatever the other claims of the list are. As
+for `Requirement.not_serves_deriveUnder_of_carried`, it excludes that the conclusion is the
+claim by which a requirement is met, and not that another claim of the list serves it. -/
+theorem Requirement.not_serves_deriveUnder_of_not_allowed {allowed : List String}
+    {cs : List Claim} {r : Requirement} {id e s : String} {ps : List Claim} {p : Claim}
+    {a : String} (hp : p ∈ ps) (ha : a ∈ p.carried) (hna : a ∉ allowed) :
+    ¬ r.Serves (fun c => r.required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed) cs
+      (deriveUnder id e s ps) := by
+  rintro ⟨_, hg, _⟩
+  exact hna (hg.2 a (mem_deriveUnder_carried.2 ⟨p, hp, ha⟩))
+
+/-- Security, no unconditional guarantee: when a premise is `assumed` or names an assumption,
+the conclusion of `deriveUnder` fails every requirement on its id that names no subject and
+asks for no range under the plain `check`, whatever its status, whatever the level required and
+whatever the other claims say. The two hypotheses on the requirement say that it reads the
+conclusion as a supporting claim. For a requirement that names a subject or asks for a range
+the statement is another one: the conclusion does not support it
+(`Requirement.not_supports_deriveUnder`) and, for every requirement, does not serve it
+(`Requirement.not_serves_deriveUnder_of_carried`), while other claims can satisfy it (`#guard`s
+at the end of this file). -/
+theorem Requirement.not_satisfied_deriveUnder {cs : List Claim} {r : Requirement}
+    {id e s : String} {ps : List Claim} {p : Claim} (hc : deriveUnder id e s ps ∈ cs)
+    (hid : id = r.claim) (hsb : r.subject = none) (hdom : r.domain = none) (hp : p ∈ ps)
+    (hcar : p.carried ≠ []) : ¬ r.Satisfied cs :=
+  not_satisfied_of_carried hc ⟨hid, hsb.symm⟩ (fun h => by
+    obtain ⟨a, ha⟩ := List.exists_mem_of_ne_nil _ hcar
+    have hm : a ∈ (deriveUnder id e s ps).carried := mem_deriveUnder_carried.2 ⟨p, hp, ha⟩
+    rw [h] at hm
+    cases hm) fun _ _ hd => sameRange_deriveUnder id e s ps hdom hd
+
+/-- Security, no acceptance outside the allowed list: when a premise carries an assumption that
+is not in `allowed`, the conclusion of `deriveUnder` fails every requirement on its id that
+names no subject and asks for no range under `allowed`, whatever its status, the level required
+and the other claims. For the other requirements see `Requirement.not_supports_deriveUnder` and
+`Requirement.not_serves_deriveUnder_of_not_allowed`. -/
+theorem Requirement.not_satisfiedAllowing_deriveUnder {allowed : List String} {cs : List Claim}
+    {r : Requirement} {id e s : String} {ps : List Claim} {p : Claim} {a : String}
+    (hc : deriveUnder id e s ps ∈ cs) (hid : id = r.claim) (hsb : r.subject = none)
+    (hdom : r.domain = none) (hp : p ∈ ps) (ha : a ∈ p.carried)
+    (hna : a ∉ allowed) : ¬ r.SatisfiedAllowing allowed cs :=
+  not_satisfiedAllowing_of_not_allowed hc ⟨hid, hsb.symm⟩
+    (mem_deriveUnder_carried.2 ⟨p, hp, ha⟩) hna
+    fun _ _ hd => sameRange_deriveUnder id e s ps hdom hd
+
+/-- Premise by premise: the conclusion of `deriveUnder` from at least one premise, none of which
+has its id, alone, meets
+"level `lvl`, allowing `allowed`" (with no subject and no range) exactly when every premise is
+`assumed` or reaches `lvl`, every premise names no subject and states no range unless `lvl` is
+at most `unknown`, and every assumption that a premise carries is in `allowed`. It holds for
+every level: for `lvl = assumed`, a premise that is not `assumed` reaches it only when it is
+`proven`. For premises that name no subject and state no range the second condition holds, and
+the two others are the whole statement. Without a premise the conclusion is `unknown` and the
+right side holds for every level (a `#guard` at the end of this file). With a premise that has
+the id of the conclusion the right side can hold while the conclusion is `unknown`: the
+conclusion `x` from the one `assumed` premise `x` does not meet "`proven`, allowing `x`"
+(`deriveUnder_status_le_unknown_of_self`, and a `#guard`). -/
+theorem Requirement.satisfiedAllowing_deriveUnder_iff {allowed : List String} {id e s : String}
+    {ps : List Claim} {lvl : Status} (hne : ps ≠ []) (hself : ∀ p ∈ ps, p.id ≠ id) :
+    (Requirement.mk id lvl none none).SatisfiedAllowing allowed [deriveUnder id e s ps] ↔
+      (∀ p ∈ ps, p.status = .assumed ∨ lvl ≤ p.status) ∧
+        ((∀ p ∈ ps, p.subject = none ∧ p.domain = none) ∨ lvl ≤ .unknown) ∧
+          ∀ p ∈ ps, ∀ a ∈ p.carried, a ∈ allowed := by
+  have hsup : (Requirement.mk id lvl none none).Supports (deriveUnder id e s ps) :=
+    supports_deriveUnder rfl rfl rfl
+  rw [satisfiedAllowing_iff]
+  constructor
+  · rintro ⟨⟨c, hc, _, hgood, _⟩, _, _⟩
+    rw [List.mem_singleton.1 hc] at hgood
+    obtain ⟨hl, hpl⟩ := (le_deriveUnder_status_iff hne hself).1 hgood.1
+    exact ⟨hl, hpl, fun p hp a hap => hgood.2 a (mem_deriveUnder_carried.2 ⟨p, hp, hap⟩)⟩
+  · rintro ⟨hl, hpl, ha⟩
+    have hlvl : lvl ≤ (deriveUnder id e s ps).status :=
+      (le_deriveUnder_status_iff hne hself).2 ⟨hl, hpl⟩
+    have hgood : lvl ≤ (deriveUnder id e s ps).status ∧
+        ∀ a ∈ (deriveUnder id e s ps).carried, a ∈ allowed :=
+      ⟨hlvl, fun a hac => by
+        obtain ⟨p, hp, hap⟩ := mem_deriveUnder_carried.1 hac
+        exact ha p hp a hap⟩
+    refine ⟨⟨_, List.mem_singleton.2 rfl, hsup, hgood, fun d hd _ _ => ?_⟩,
+      fun c hc href => ?_, rfl, fun c hc _ => ?_⟩
+    · rw [List.mem_singleton.1 hd]
+      exact hgood
+    · rw [List.mem_singleton.1 hc] at href
+      have hle : lvl ≤ .refuted := by
+        rw [← href.2.1]
+        exact hlvl
+      exact Status.le_antisymm hle (Status.refuted_le _)
+    · rw [List.mem_singleton.1 hc]
+      rfl
+
+/-- Allowing a name does not raise the level: when a conclusion of `deriveUnder` is among claims
+that satisfy a requirement on its id that names no subject and asks for no range, under any
+allowed list, every premise that is not `assumed` reaches the level required. The hypotheses on
+the requirement are needed as in `Requirement.not_satisfied_deriveUnder`. -/
+theorem Requirement.SatisfiedAllowing.le_premise_of_deriveUnder {allowed : List String}
+    {cs : List Claim} {r : Requirement} {id e s : String} {ps : List Claim} {p : Claim}
+    (h : r.SatisfiedAllowing allowed cs) (hc : deriveUnder id e s ps ∈ cs) (hid : id = r.claim)
+    (hsb : r.subject = none) (hdom : r.domain = none)
+    (hp : p ∈ ps) (hna : p.status ≠ .assumed) : r.required ≤ p.status := by
+  obtain ⟨⟨_, _, hsup, _, hall⟩, _, _⟩ := h
+  have hle : r.required ≤ (deriveUnder id e s ps).status :=
+    (hall _ hc ⟨hid, hsb.symm⟩ (sameRange_deriveUnder id e s ps hdom hsup)).1
+  exact Status.le_trans hle
+    (Status.le_trans (deriveUnder_status_le id e s ps) (combineStatusUnder_le hp hna))
+
+/-- Monotonicity: strengthening the premises (`Strengthened`) never lowers the status of the
+conclusion under named assumptions. -/
+theorem combineStatusUnder_mono {ps ps' : List Claim} (hs : Strengthened ps ps') :
+    combineStatusUnder ps ≤ combineStatusUnder ps' := by
+  have key : ∀ t : Status, Status.assumed ≤ t → t ≠ .assumed → t = .proven := by
+    intro t
+    cases t <;> decide
+  cases hs with
+  | nil => exact Status.le_refl _
+  | cons hid hsb hdom hle hsub htl =>
+    refine le_combineStatusUnder (List.cons_ne_nil _ _) fun x' hx' hna' => ?_
+    obtain ⟨x, hx, _, _, _, hxle, _⟩ :=
+      (Strengthened.cons hid hsb hdom hle hsub htl).exists_of_mem_right hx'
+    by_cases hna : x.status = .assumed
+    · rw [hna] at hxle
+      rw [key _ hxle hna']
+      exact Status.le_proven _
+    · exact Status.le_trans (combineStatusUnder_le hx hna) hxle
+
+/-- Monotonicity: strengthening the premises (`Strengthened`) never adds an assumption to the
+conclusion, of `derive` or of `deriveUnder`. -/
+theorem combineAssumptions_mono {ps ps' : List Claim} (hs : Strengthened ps ps') {a : String}
+    (ha : a ∈ combineAssumptions ps') : a ∈ combineAssumptions ps := by
+  obtain ⟨x', hx', hax'⟩ := mem_combineAssumptions.1 ha
+  obtain ⟨x, hx, _, _, _, _, hsub⟩ := hs.exists_of_mem_right hx'
+  exact mem_combineAssumptions.2 ⟨x, hx, hsub a hax'⟩
+
+/-- Monotonicity of `deriveUnder`: from strengthened premises it gives a strengthened
+conclusion, so by `checkAllowing_mono` and `check_mono` no check turns from "met" to "unmet". -/
+theorem deriveUnder_strengthened {ps ps' : List Claim} (hs : Strengthened ps ps')
+    (id e s e' s' : String) :
+    Strengthened [deriveUnder id e s ps] [deriveUnder id e' s' ps'] := by
+  have hmeet : ∀ a b : Status, a ≤ b → a.meet .unknown ≤ b.meet .unknown := by
+    intro a b
+    cases a <;> cases b <;> decide
+  have hall : ps.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) =
+      ps'.all (fun p => p.subject.isNone && p.domain.isNone && p.id != id) := by
+    induction hs with
+    | nil => rfl
+    | cons hid hsb hdom _ _ _ ih => simp only [List.all_cons, hid, hsb, hdom, ih]
+  refine .cons rfl rfl rfl ?_ (fun a ha => by
+    rw [deriveUnder_carried] at ha ⊢
+    exact combineAssumptions_mono hs ha) .nil
+  simp only [deriveUnder, hall]
+  split
+  · exact combineStatusUnder_mono hs
+  · exact hmeet _ _ (combineStatusUnder_mono hs)
+
+/-- The status of a conclusion under named assumptions does not depend on the order of the
+premises. -/
+theorem combineStatusUnder_perm {ps ps' : List Claim} (hp : ps.Perm ps') :
+    combineStatusUnder ps = combineStatusUnder ps' := by
+  have aux : ∀ {l l' : List Claim}, l.Perm l' → combineStatusUnder l ≤ combineStatusUnder l' := by
+    intro l l' h
+    by_cases hne : l' = []
+    · subst hne
+      rw [h.eq_nil]
+      exact Status.le_refl _
+    · exact le_combineStatusUnder hne fun p hp' hna =>
+        combineStatusUnder_le (h.mem_iff.2 hp') hna
+  exact Status.le_antisymm (aux hp) (aux hp.symm)
+
+/-- The assumptions of a conclusion, of `derive` or of `deriveUnder`, are the same for any
+reordering of the premises, up to their own order. -/
+theorem combineAssumptions_perm {ps ps' : List Claim} (hp : ps.Perm ps') :
+    (combineAssumptions ps).Perm (combineAssumptions ps') :=
+  hp.flatMap_right _
+
+/-- `deriveFromUnder` gives a conclusion exactly when the id of the conclusion is not among the
+ids named and every named id has a claim in `cs` that names no subject, and the conclusion is
+then `deriveUnder` of every claim of `cs` with a named id, in the order of `cs`. -/
+theorem deriveFromUnder_eq_some_iff {cs : List Claim} {id e s : String} {premiseIds : List String}
+    {d : Claim} :
+    deriveFromUnder cs id e s premiseIds = some d ↔
+      id ∉ premiseIds ∧ (∀ i ∈ premiseIds, ∃ c ∈ cs, c.id = i ∧ c.subject = none) ∧
+        d = deriveUnder id e s (cs.filter (·.id ∈ premiseIds)) := by
+  unfold deriveFromUnder
+  split
+  · rename_i h
+    exact ⟨fun hd => ⟨h.1, h.2, (Option.some.inj hd).symm⟩, fun hd => congrArg some hd.2.2.symm⟩
+  · rename_i h
+    exact ⟨fun hd => (nomatch hd), fun hd => absurd ⟨hd.1, hd.2.1⟩ h⟩
+
+/-- A conclusion of `deriveFromUnder` is `deriveUnder` of premises that are exactly the claims
+of `cs` with a named id: every record of each named id, whatever its subject and its range, and
+nothing else. -/
+theorem deriveFromUnder_eq_some {cs : List Claim} {id e s : String} {premiseIds : List String}
+    {d : Claim} (h : deriveFromUnder cs id e s premiseIds = some d) :
+    ∃ ps, d = deriveUnder id e s ps ∧ ∀ p, p ∈ ps ↔ p ∈ cs ∧ p.id ∈ premiseIds :=
+  ⟨_, (deriveFromUnder_eq_some_iff.1 h).2.2, fun p => by simp [List.mem_filter]⟩
+
+/-- A claim is not derived from itself, a missing premise is refused, and a claim about a
+subject is not a premise by its id alone: `deriveFromUnder` gives `none` exactly when the id of
+the conclusion is among the ids named or some named id has no claim in `cs` that names no
+subject. -/
+theorem deriveFromUnder_eq_none_iff {cs : List Claim} {id e s : String}
+    {premiseIds : List String} :
+    deriveFromUnder cs id e s premiseIds = none ↔
+      id ∈ premiseIds ∨ ∃ i ∈ premiseIds, ∀ c ∈ cs, c.id = i → c.subject ≠ none := by
+  unfold deriveFromUnder
+  split
+  · rename_i h
+    refine ⟨fun hd => (nomatch hd), ?_⟩
+    rintro (hs | ⟨i, hi, hno⟩)
+    · exact absurd hs h.1
+    · obtain ⟨c, hc, hid, hsb⟩ := h.2 i hi
+      exact absurd hsb (hno c hc hid)
+  · rename_i h
+    refine ⟨fun _ => ?_, fun _ => rfl⟩
+    exact Classical.byContradiction fun hne => h ⟨fun hs => hne (.inl hs), fun i hi =>
+      Classical.byContradiction fun hno =>
+        hne (.inr ⟨i, hi, fun c hc hid hsb => hno ⟨c, hc, hid, hsb⟩⟩)⟩
+
+/-- Security, a premise with the id of the conclusion is refused: `deriveFromUnder` gives no
+conclusion when the
+id of the conclusion is among the ids of the premises named, whatever the claims are. Only
+the ids are compared: a claim with another id that names the id of the conclusion among its
+assumptions is not seen, see the section documentation. -/
+theorem deriveFromUnder_eq_none_of_self {cs : List Claim} {id e s : String}
+    {premiseIds : List String} (h : id ∈ premiseIds) :
+    deriveFromUnder cs id e s premiseIds = none :=
+  deriveFromUnder_eq_none_iff.2 (.inl h)
+
+/-- When the id of the conclusion is not among the ids named, `deriveFromUnder` refuses exactly
+the premise ids that `deriveFrom` refuses: it gives `none` exactly when `deriveFrom` does. The
+hypothesis is needed: `deriveFrom` gives the conclusion `x` from the premise `x`, and
+`deriveFromUnder` gives none (`deriveFromUnder_eq_none_of_self`). -/
+theorem deriveFromUnder_eq_none_iff_deriveFrom {cs : List Claim} {id e s : String}
+    {premiseIds : List String} (hself : id ∉ premiseIds) :
+    deriveFromUnder cs id e s premiseIds = none ↔ deriveFrom cs id e s premiseIds = none := by
+  rw [deriveFromUnder_eq_none_iff, or_iff_right hself]
+  unfold deriveFrom deriveFromAbout
+  by_cases h : ((premiseIds.map fun i => (i, (none : Option String))).all fun k =>
+      !(recordsWith cs k).isEmpty) = true
+  · rw [ifPos h]
+    refine ⟨fun ⟨i, hi, hno⟩ => ?_, fun hd => (nomatch hd)⟩
+    have := List.all_eq_true.1 h (i, none) (List.mem_map.2 ⟨i, hi, rfl⟩)
+    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff_exists_mem] at this
+    obtain ⟨c, hc⟩ := this
+    obtain ⟨hc, hk⟩ := List.mem_filter.1 hc
+    simp only [Bool.and_eq_true, beq_iff_eq] at hk
+    exact absurd hk.2 (hno c hc hk.1)
+  · rw [ifNeg h]
+    refine ⟨fun _ => rfl, fun _ => ?_⟩
+    exact Classical.byContradiction fun hne => h (List.all_eq_true.2 fun k hk => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hk
+      have hex : ∃ c ∈ cs, c.id = i ∧ c.subject = none :=
+        Classical.byContradiction fun hno =>
+          hne ⟨i, hi, fun c hc hid hsb => hno ⟨c, hc, hid, hsb⟩⟩
+      obtain ⟨c, hc, hid, hsb⟩ := hex
+      simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff_exists_mem]
+      exact ⟨c, List.mem_filter.2 ⟨hc, by simp [hid, hsb]⟩⟩)
+
+/-- Security: a refuted claim of `cs` with a named id makes the conclusion of `deriveFromUnder`
+refuted, wherever it stands in `cs`, whatever its subject and its range, and whatever the other
+claims with that id say. -/
+theorem deriveFromUnder_refuted {cs : List Claim} {id e s : String} {premiseIds : List String}
+    {d c : Claim} (h : deriveFromUnder cs id e s premiseIds = some d) (hc : c ∈ cs)
+    (hid : c.id ∈ premiseIds) (hr : c.status = .refuted) : d.status = .refuted := by
+  obtain ⟨_, _, rfl⟩ := deriveFromUnder_eq_some_iff.1 h
+  have hle := deriveUnder_status_le id e s (cs.filter (·.id ∈ premiseIds))
+  rw [combineStatusUnder_refuted (List.mem_filter.2 ⟨hc, by simpa using hid⟩) hr] at hle
+  exact Status.le_antisymm hle (Status.refuted_le _)
+
+/-- The level of a conclusion of `deriveFromUnder`: it is never stronger than a claim of `cs`
+with a named id that is not `assumed`. -/
+theorem deriveFromUnder_status_le {cs : List Claim} {id e s : String}
+    {premiseIds : List String} {d c : Claim} (h : deriveFromUnder cs id e s premiseIds = some d)
+    (hc : c ∈ cs) (hid : c.id ∈ premiseIds) (hna : c.status ≠ .assumed) :
+    d.status ≤ c.status := by
+  obtain ⟨_, _, rfl⟩ := deriveFromUnder_eq_some_iff.1 h
+  exact Status.le_trans (deriveUnder_status_le ..)
+    (combineStatusUnder_le (List.mem_filter.2 ⟨hc, by simpa using hid⟩) hna)
+
+/-- Security: evidence about a subject or over a range is not reused by its id. A claim of `cs`
+with a named id that names a subject or states a range makes the conclusion of
+`deriveFromUnder` at most `unknown`, whatever the other claims with that id say. -/
+theorem deriveFromUnder_status_le_unknown {cs : List Claim} {id e s : String}
+    {premiseIds : List String} {d c : Claim} (h : deriveFromUnder cs id e s premiseIds = some d)
+    (hc : c ∈ cs) (hid : c.id ∈ premiseIds) (hsd : c.subject ≠ none ∨ c.domain ≠ none) :
+    d.status ≤ .unknown := by
+  obtain ⟨_, _, rfl⟩ := deriveFromUnder_eq_some_iff.1 h
+  have hm : c ∈ cs.filter (·.id ∈ premiseIds) := List.mem_filter.2 ⟨hc, by simpa using hid⟩
+  rcases hsd with hsb | hdm
+  · exact deriveUnder_status_le_unknown hm hsb id e s
+  · exact deriveUnder_status_le_unknown_of_domain hm hdm id e s
+
+/-- The assumptions are kept, and nothing is added: a conclusion of `deriveFromUnder` carries
+exactly what the claims of `cs` with a named id carry, every record of each id included. -/
+theorem mem_deriveFromUnder_carried {cs : List Claim} {id e s : String}
+    {premiseIds : List String} {d : Claim} {a : String}
+    (h : deriveFromUnder cs id e s premiseIds = some d) :
+    a ∈ d.carried ↔ ∃ c ∈ cs, c.id ∈ premiseIds ∧ a ∈ c.carried := by
+  obtain ⟨_, _, rfl⟩ := deriveFromUnder_eq_some_iff.1 h
+  rw [mem_deriveUnder_carried]
+  constructor
+  · rintro ⟨p, hp, ha⟩
+    exact ⟨p, (List.mem_filter.1 hp).1, by simpa using (List.mem_filter.1 hp).2, ha⟩
+  · rintro ⟨c, hc, hid, ha⟩
+    exact ⟨c, List.mem_filter.2 ⟨hc, by simpa using hid⟩, ha⟩
+
+/-- Only the set of the ids named matters: for two lists with the same members,
+`deriveFromUnder` gives the same result, equal in every field. A repeated id and the order of
+the ids change nothing. -/
+theorem deriveFromUnder_congr_ids {cs : List Claim} {id e s : String}
+    {premiseIds premiseIds' : List String} (h : ∀ i, i ∈ premiseIds ↔ i ∈ premiseIds') :
+    deriveFromUnder cs id e s premiseIds = deriveFromUnder cs id e s premiseIds' := by
+  have hf : cs.filter (·.id ∈ premiseIds) = cs.filter (·.id ∈ premiseIds') :=
+    List.filter_congr fun c _ => by simp [h]
+  cases hr : deriveFromUnder cs id e s premiseIds' with
+  | none =>
+    rcases deriveFromUnder_eq_none_iff.1 hr with hs | ⟨i, hi, hno⟩
+    · exact deriveFromUnder_eq_none_iff.2 (.inl ((h id).2 hs))
+    · exact deriveFromUnder_eq_none_iff.2 (.inr ⟨i, (h i).2 hi, hno⟩)
+  | some d =>
+    obtain ⟨hs, hall, hd⟩ := deriveFromUnder_eq_some_iff.1 hr
+    exact deriveFromUnder_eq_some_iff.2
+      ⟨fun hm => hs ((h id).1 hm), fun i hi => hall i ((h i).1 hi), by rw [hf]; exact hd⟩
+
+/-- The result of `deriveFromUnder` is the same, in every field, for any reordering of the ids
+named. -/
+theorem deriveFromUnder_perm_ids {cs : List Claim} {id e s : String}
+    {premiseIds premiseIds' : List String} (hp : premiseIds.Perm premiseIds') :
+    deriveFromUnder cs id e s premiseIds = deriveFromUnder cs id e s premiseIds' :=
+  deriveFromUnder_congr_ids fun _ => hp.mem_iff
+
+/-- `deriveFromUnder` does not depend on the order of the claims: for a reordering of `cs` it
+gives a conclusion when it gave one (and so `none` when it gave `none`), with the same id,
+status, evidence and scope; the premises and the assumptions carried are the same up to their
+order. -/
+theorem deriveFromUnder_perm {cs cs' : List Claim} {id e s : String} {premiseIds : List String}
+    {d : Claim} (hp : cs.Perm cs') (h : deriveFromUnder cs id e s premiseIds = some d) :
+    ∃ d', deriveFromUnder cs' id e s premiseIds = some d' ∧ d'.id = d.id ∧
+      d'.status = d.status ∧ d'.evidence = d.evidence ∧ d'.scope = d.scope ∧
+      d'.premises.Perm d.premises ∧ d'.carried.Perm d.carried := by
+  obtain ⟨hs, hall, rfl⟩ := deriveFromUnder_eq_some_iff.1 h
+  have hf : (cs'.filter (·.id ∈ premiseIds)).Perm (cs.filter (·.id ∈ premiseIds)) :=
+    (hp.filter _).symm
+  have hplain :
+      (cs'.filter (·.id ∈ premiseIds)).all
+          (fun p => p.subject.isNone && p.domain.isNone && p.id != id) =
+        (cs.filter (·.id ∈ premiseIds)).all
+          (fun p => p.subject.isNone && p.domain.isNone && p.id != id) :=
+    Bool.eq_iff_iff.2 (by simp only [List.all_eq_true, hf.mem_iff])
+  refine ⟨_, deriveFromUnder_eq_some_iff.2 ⟨hs, fun i hi => ?_, rfl⟩, rfl,
+    ?_, rfl, rfl, hf.map _, ?_⟩
+  · obtain ⟨c, hc, hid, hsb⟩ := hall i hi
+    exact ⟨c, hp.mem_iff.1 hc, hid, hsb⟩
+  · simp only [deriveUnder, hplain, combineStatusUnder_perm hf]
+  · rw [deriveUnder_carried, deriveUnder_carried]
+    exact combineAssumptions_perm hf
+
 end Evident.Verification.Assurance
 
 section
@@ -4980,5 +6102,272 @@ private def testClaimAboutNaming : Claim := ⟨"x", .proven, "", "", [], ["h"], 
 -- `deriveFromAbout` matches the subject of a premise exactly: a claim with the id and no
 -- subject is not the premise about `m`.
 #guard (deriveFromAbout [testClaim "x" .proven] "d" none none "" "" [("x", some "m")]).isNone
+
+-- Derivation under named assumptions. Tested evidence `t` and the assumption `h`: `derive`
+-- gives `unknown`, `deriveUnder` gives `tested` under the name `h`.
+private def underTested : Claim :=
+  deriveUnder "x" "" "" [testClaim "t" .tested, testClaim "h" .assumed]
+#guard underTested.status = .tested && underTested.assumptions = ["h"] &&
+  underTested.premises = ["t", "h"] && underTested.subject = none && underTested.domain.isNone
+#guard (derive "x" "" "" [testClaim "t" .tested, testClaim "h" .assumed]).status = .unknown
+-- The plain check refuses it at `tested`, and the reason is the assumption; allowing `h` meets
+-- `tested` and does not meet `proven`; allowing another name meets nothing.
+#guard check [underTested] [⟨"x", .tested, none, none⟩] = .unmet [⟨"x", .tested, none, none⟩]
+#guard (Requirement.mk "x" .tested none none).refusals [] [underTested] = [.assumptions ["h"]]
+#guard checkAllowing [underTested] [{ claim := "x", required := .tested, allowed := ["h"] }] = []
+#guard checkAllowing [underTested] [{ claim := "x", required := .proven, allowed := ["h"] }] =
+  [{ claim := "x", required := .proven, allowed := ["h"] }]
+#guard checkAllowing [underTested] [{ claim := "x", required := .tested, allowed := ["k"] }] =
+  [{ claim := "x", required := .tested, allowed := ["k"] }]
+-- A proof under `h`: `proven` under the name `h`, where `derive` gives `assumed`. With a test
+-- too: `tested` under `h`, where `derive` gives `unknown`. Only assumptions: `proven` under
+-- their names.
+#guard (deriveUnder "x" "" "" [testClaim "p" .proven, testClaim "h" .assumed]).status = .proven &&
+  (deriveUnder "x" "" "" [testClaim "p" .proven, testClaim "h" .assumed]).assumptions = ["h"] &&
+  (derive "x" "" "" [testClaim "p" .proven, testClaim "h" .assumed]).status = .assumed
+#guard (deriveUnder "x" "" ""
+    [testClaim "p" .proven, testClaim "t" .tested, testClaim "h" .assumed]).status = .tested &&
+  (deriveUnder "x" "" ""
+    [testClaim "p" .proven, testClaim "t" .tested, testClaim "h" .assumed]).assumptions = ["h"] &&
+  (derive "x" "" ""
+    [testClaim "p" .proven, testClaim "t" .tested, testClaim "h" .assumed]).status = .unknown
+#guard (deriveUnder "x" "" "" [testClaim "h" .assumed, testClaim "g" .assumed]).status = .proven &&
+  (deriveUnder "x" "" "" [testClaim "h" .assumed, testClaim "g" .assumed]).assumptions =
+    ["h", "g"]
+-- An assumption does not establish what is not established: with an `unknown` premise the
+-- conclusion is `unknown`, and with a refuted premise it is refuted, whatever the other is.
+#guard (deriveUnder "x" "" "" [testClaim "u" .unknown, testClaim "h" .assumed]).status = .unknown
+#guard [Status.proven, .tested, .assumed, .unknown, .refuted].all fun s =>
+  (deriveUnder "x" "" "" [testClaim "a" s, testClaim "r" .refuted]).status = .refuted &&
+    (deriveUnder "x" "" ""
+      [testClaim "a" s, testClaim "h" .assumed, testClaim "r" .refuted]).status = .refuted
+-- The named assumptions of a premise are carried with the id of an `assumed` premise.
+#guard (deriveUnder "x" "" ""
+  [⟨"p", .proven, "", "", [], ["g"], none, none⟩, testClaim "h" .assumed]).assumptions = ["g", "h"]
+-- Deletion: with the refuted premise removed, the status rises, as for `derive`. A derivation
+-- reads the premises it is given.
+#guard (deriveUnder "x" "" "" [testClaim "t" .tested, testClaim "r" .refuted]).status = .refuted &&
+  (deriveUnder "x" "" "" [testClaim "t" .tested]).status = .tested &&
+  (derive "x" "" "" [testClaim "t" .tested, testClaim "r" .refuted]).status = .refuted &&
+  (derive "x" "" "" [testClaim "t" .tested]).status = .tested
+-- The flat status: what `derive` gives for these premises, and the status itself for a
+-- conclusion that carries nothing.
+#guard underTested.flatStatus = .unknown &&
+  (deriveUnder "x" "" "" [testClaim "p" .proven, testClaim "h" .assumed]).flatStatus = .assumed &&
+  (deriveUnder "x" "" "" [testClaim "p" .proven, testClaim "t" .tested]).flatStatus = .tested
+-- For a `proven` premise that names `h`, the flat status (`assumed`) is below what `derive`
+-- gives (`proven`): the conclusion does not say whether a premise was `assumed`.
+#guard (deriveUnder "x" "" ""
+    [⟨"p", .proven, "", "", [], ["h"], none, none⟩]).flatStatus = .assumed &&
+  (derive "x" "" "" [⟨"p", .proven, "", "", [], ["h"], none, none⟩]).status = .proven
+-- No premise: `unknown`, as for `derive`. `Requirement.satisfiedAllowing_deriveUnder_iff` needs a
+-- premise: here its right side holds for every level, and `proven` is not met.
+#guard (deriveUnder "x" "" "" []).status = .unknown &&
+  !(Requirement.mk "x" .proven none none).holdsAllowing [] [deriveUnder "x" "" "" []]
+-- `StrengthenedPlain` is not enough for `combineStatusUnder_mono`: the pair of the `example`
+-- above lowers the status of the conclusion.
+#guard (deriveUnder "y" "" "" [⟨"x", .proven, "", "", [], ["h"], none, none⟩]).status = .proven &&
+  (deriveUnder "y" "" "" [⟨"x", .unknown, "", "", [], ["g"], none, none⟩]).status = .unknown
+-- The status of a conclusion of `deriveUnder` read alone is not a guarantee. The worst case:
+-- from the one premise `h`, `assumed`, the conclusion is `proven` under the name `h`. The level
+-- alone (`holdsLevel`) accepts it at `proven`, and so does the reading by id alone
+-- (`Requirement.SatisfiedById`); `check` refuses it, and `checkAllowing` accepts it only when
+-- `h` is allowed.
+private def underAssumed : Claim := deriveUnder "x" "" "" [testClaim "h" .assumed]
+#guard underAssumed.status = .proven && underAssumed.assumptions = ["h"] &&
+  testRequirement.holdsLevel [underAssumed] &&
+  check [underAssumed] [testRequirement] = .unmet [testRequirement] &&
+  checkAllowing [underAssumed] [{ claim := "x", required := .proven }] ≠ [] &&
+  checkAllowing [underAssumed] [{ claim := "x", required := .proven, allowed := ["k"] }] ≠ [] &&
+  checkAllowing [underAssumed] [{ claim := "x", required := .proven, allowed := ["h"] }] = [] &&
+  underAssumed.flatStatus = .assumed
+example : testRequirement.SatisfiedById [underAssumed] :=
+  ⟨⟨_, List.mem_singleton.2 rfl, rfl⟩, fun c hc _ => by
+    rw [List.mem_singleton.1 hc]
+    decide⟩
+-- The inventory forms read what the claim carries too.
+#guard checkComplete (testClaimInventory 1) [underAssumed] [testRequirement] ≠ .met &&
+  checkAllowingComplete (testClaimInventory 1) [underAssumed]
+    [{ claim := "x", required := .proven }] ≠ [] &&
+  checkAllowingComplete (testClaimInventory 1) [underAssumed]
+    [{ claim := "x", required := .proven, allowed := ["h"] }] = []
+-- Another record does not make the plain check accept it: with a `proven` claim `x` that
+-- carries nothing beside it, the requirement is still not met.
+#guard !testMet [underAssumed, testClaim "x" .proven] testRequirement &&
+  !testMet [testClaim "x" .proven, underAssumed] testRequirement
+-- The hypotheses of `Requirement.not_satisfied_deriveUnder` on the requirement are needed. A
+-- requirement about a subject does not read the conclusion, and a requirement over a range is
+-- not supported by it: each is met by another claim, with the conclusion among the claims.
+#guard testMet [underAssumed, testClaimAbout "x" "m" .proven] (testRequirementAbout "m") &&
+  testMet [underAssumed, testClaimOver 0 10 .proven] (testRequirementOver 2 5)
+-- So are those of `Requirement.SatisfiedAllowing.le_premise_of_deriveUnder`: the requirement
+-- over a range is met by the proof over `[0, 10]`, and the premise `u` of the conclusion is
+-- `unknown`.
+#guard testMet [deriveUnder "x" "" "" [testClaim "u" .unknown], testClaimOver 0 10 .proven]
+  (testRequirementOver 2 5)
+-- `derive` does not flatten a conclusion of `deriveUnder`: it keeps `proven` or `tested`, with
+-- the names.
+#guard (derive "y" "" "" [underAssumed]).status = .proven &&
+  (derive "y" "" "" [underAssumed]).assumptions = ["h"] &&
+  (derive "y" "" "" [underTested]).status = .tested &&
+  (derive "y" "" "" [underTested]).assumptions = ["h"]
+-- A chain of two steps keeps every name: the conclusion of `deriveUnder` from `underTested` and
+-- the assumption `g` is `tested` under `h` and `g`. The plain check refuses it, an allowed list
+-- without one of the two names refuses it, and the list of both accepts it at `tested` only.
+private def underChain : Claim := deriveUnder "z" "" "" [underTested, testClaim "g" .assumed]
+#guard underChain.status = .tested && underChain.assumptions = ["h", "g"] &&
+  check [underChain] [⟨"z", .tested, none, none⟩] ≠ .met &&
+  checkAllowing [underChain] [{ claim := "z", required := .tested, allowed := ["h"] }] ≠ [] &&
+  checkAllowing [underChain] [{ claim := "z", required := .tested, allowed := ["g"] }] ≠ [] &&
+  checkAllowing [underChain] [{ claim := "z", required := .tested, allowed := ["h", "g"] }] = [] &&
+  checkAllowing [underChain] [{ claim := "z", required := .proven, allowed := ["h", "g"] }] ≠ []
+-- `deriveFromUnder` reads every claim with a named id; a missing premise is refused.
+#guard ((deriveFromUnder [testClaim "t" .tested, testClaim "h" .assumed] "x" "" ""
+    ["t", "h"]).map (·.status)) = some .tested &&
+  ((deriveFromUnder [testClaim "t" .tested, testClaim "h" .assumed, testClaim "o" .refuted]
+    "x" "" "" ["t", "h"]).map (·.premises)) = some ["t", "h"] &&
+  (deriveFromUnder [testClaim "t" .tested] "x" "" "" ["t", "h"]).isNone
+-- A refuted record under the id of a premise is read wherever it stands: the conclusion is
+-- refuted for both orders, and the requirement that allows `h` is not met.
+#guard [[testClaim "t" .tested, testClaim "h" .assumed, testClaim "h" .refuted],
+    [testClaim "t" .tested, testClaim "h" .refuted, testClaim "h" .assumed]].all fun cs =>
+  match deriveFromUnder cs "x" "" "" ["t", "h"] with
+  | none => false
+  | some d => d.status = .refuted && d.assumptions = ["h"] && d.premises.length = 3 &&
+      checkAllowing [d] [{ claim := "x", required := .tested, allowed := ["h"] }] ≠ []
+-- A repeated id, and the order of the ids, change nothing: the status and the list carried
+-- are the same, with no name repeated. Two `assumed` records under one id give its name twice.
+#guard [["t", "h"], ["h", "t"], ["t", "h", "h", "t"]].all fun ids =>
+  match deriveFromUnder [testClaim "t" .tested, testClaim "h" .assumed] "x" "" "" ids with
+  | none => false
+  | some d => d.status = .tested && d.assumptions = ["h"] && d.premises = ["t", "h"]
+#guard ((deriveFromUnder [testClaim "h" .assumed, testClaim "h" .assumed] "x" "" ""
+    ["h"]).map (·.assumptions)) = some ["h", "h"]
+-- Subjects and ranges under named assumptions. `deriveUnder` states no subject and no range:
+-- with a premise about a subject, or over a range, its conclusion is `unknown`, and `refuted`
+-- when that premise is refuted; the names are kept.
+#guard (deriveUnder "x" "" "" [testClaimAbout "p" "gpu" .proven, testClaim "h" .assumed]).status
+    = .unknown &&
+  (deriveUnder "x" "" "" [testClaimOver 0 10 .tested, testClaim "h" .assumed]).status = .unknown &&
+  (deriveUnder "x" "" "" [testClaimAbout "p" "gpu" .refuted, testClaim "h" .assumed]).status
+    = .refuted &&
+  (deriveUnder "x" "" "" [testClaimAbout "p" "gpu" .proven, testClaim "h" .assumed]).assumptions
+    = ["h"] &&
+  (deriveUnder "x" "" "" [testClaimAbout "p" "gpu" .proven]).premises = ["p@gpu"]
+-- Such a conclusion meets a requirement for `unknown` that allows its names, and none for
+-- `tested` or `proven` (the second condition of
+-- `Requirement.satisfiedAllowing_deriveUnder_iff`).
+#guard [Status.proven, .tested, .assumed].all fun lvl =>
+  checkAllowing [deriveUnder "x" "" "" [testClaimAbout "p" "gpu" .proven, testClaim "h" .assumed]]
+    [{ claim := "x", required := lvl, allowed := ["h"] }] ≠ []
+#guard checkAllowing
+  [deriveUnder "x" "" "" [testClaimAbout "p" "gpu" .proven, testClaim "h" .assumed]]
+  [{ claim := "x", required := .unknown, allowed := ["h"] }] = []
+-- A premise that is available only about a subject is not a premise by its id:
+-- `deriveFromUnder` gives no conclusion, as `deriveFrom`, also when that record is refuted.
+#guard [Status.proven, .refuted].all fun st =>
+  (deriveFromUnder [testClaimAbout "p" "gpu" st, testClaim "h" .assumed] "x" "" ""
+    ["p", "h"]).isNone &&
+  (deriveFrom [testClaimAbout "p" "gpu" st, testClaim "h" .assumed] "x" "" "" ["p", "h"]).isNone
+-- A premise over a range does not support a conclusion that states none: the conclusion is
+-- `unknown`, as for `deriveFrom`.
+#guard ((deriveFromUnder [testClaimOver 0 10 .proven, testClaim "h" .assumed] "y" "" ""
+    ["x", "h"]).map (·.status)) = some .unknown &&
+  ((deriveFrom [testClaimOver 0 10 .proven, testClaim "h" .assumed] "y" "" ""
+    ["x", "h"]).map (·.status)) = some .unknown
+-- A record about a subject or over a range beside a record of the premise without them is
+-- read: the conclusion is `unknown`. `deriveFrom` does not read the record about a subject.
+#guard ((deriveFromUnder [testClaim "p" .tested, testClaimAbout "p" "gpu" .proven,
+    testClaim "h" .assumed] "x" "" "" ["p", "h"]).map (·.status)) = some .unknown &&
+  ((deriveFromUnder [testClaim "x" .tested, testClaimOver 0 10 .proven,
+    testClaim "h" .assumed] "y" "" "" ["x", "h"]).map (·.status)) = some .unknown &&
+  ((deriveFrom [testClaim "p" .tested, testClaimAbout "p" "gpu" .proven] "x" "" ""
+    ["p"]).map (·.status)) = some .tested
+-- A refuted record with the id of a premise blocks the derivation whatever its subject and its
+-- range, and wherever it stands: the conclusion is `refuted`, and no requirement above
+-- `refuted` is met under any allowed list. `deriveFrom` does not read the refuted record about
+-- a subject.
+#guard [[testClaim "p" .tested, testClaimAbout "p" "gpu" .refuted, testClaim "h" .assumed],
+    [testClaimAbout "p" "gpu" .refuted, testClaim "h" .assumed, testClaim "p" .tested],
+    [testClaim "p" .tested, { testClaim "p" .refuted with domain := some (testRange 0 10) },
+      testClaim "h" .assumed]].all fun cs =>
+  match deriveFromUnder cs "x" "" "" ["p", "h"] with
+  | none => false
+  | some d => d.status = .refuted &&
+      checkAllowing [d] [{ claim := "x", required := .unknown, allowed := ["h"] }] ≠ []
+#guard ((deriveFrom [testClaim "p" .tested, testClaimAbout "p" "gpu" .refuted] "x" "" ""
+    ["p"]).map (·.status)) = some .tested
+-- A premise with the id of the conclusion is refused. The conclusion `x` from the `assumed`
+-- premise `x` is
+-- `unknown` and carries the name `x`: the requirement "`proven`, allowing `x`" is not met by
+-- it, alone or beside the premise, and neither is one for `tested` or `assumed`. A requirement
+-- for `unknown` that allows the name is met.
+private def underSelf : Claim := deriveUnder "x" "" "" [testClaim "x" .assumed]
+#guard underSelf.status = .unknown && underSelf.assumptions = ["x"] &&
+  ([Status.proven, .tested, .assumed].all fun lvl =>
+    checkAllowing [underSelf] [{ claim := "x", required := lvl, allowed := ["x"] }] ≠ [] &&
+    checkAllowing [underSelf, testClaim "x" .assumed]
+      [{ claim := "x", required := lvl, allowed := ["x"] }] ≠ []) &&
+  checkAllowing [underSelf] [{ claim := "x", required := .unknown, allowed := ["x"] }] = []
+-- So for every status of the premise with the id of the conclusion, with other premises, and
+-- for a premise with that id about a subject; a refuted premise still gives `refuted`.
+#guard [Status.proven, .tested, .assumed, .unknown].all fun st =>
+  (deriveUnder "x" "" "" [testClaim "x" st]).status = .unknown &&
+  (deriveUnder "x" "" "" [testClaim "p" .proven, testClaim "x" st]).status = .unknown &&
+  (deriveUnder "x" "" "" [testClaimAbout "x" "gpu" st]).status = .unknown
+#guard (deriveUnder "x" "" "" [testClaim "x" .refuted]).status = .refuted
+-- `deriveFromUnder` gives no conclusion when the id of the conclusion is among the ids named,
+-- where `deriveFrom` gives one when each named id has a claim without a subject.
+#guard (deriveFromUnder [testClaim "x" .assumed] "x" "" "" ["x"]).isNone &&
+  (deriveFromUnder [testClaim "x" .proven, testClaim "h" .assumed] "x" "" "" ["h", "x"]).isNone &&
+  (deriveFrom [testClaim "x" .assumed] "x" "" "" ["x"]).isSome
+-- The limit: a premise that names the id of the conclusion among its assumptions is not seen.
+-- From the assumption `y`, the conclusion `x`
+-- is `proven` under `y`; from that `x`, the conclusion `y` is `proven` under `y`, a claim under
+-- itself, and the requirement "`y`, `proven`, allowing `y`" is met by the two conclusions. The
+-- same with `deriveFromUnder`. The conclusion carries its own id here; nothing reads that.
+private def cycleX : Claim := deriveUnder "x" "" "" [testClaim "y" .assumed]
+private def cycleY : Claim := deriveUnder "y" "" "" [cycleX]
+#guard cycleX.status = .proven && cycleX.assumptions = ["y"] &&
+  cycleY.status = .proven && cycleY.assumptions = ["y"] &&
+  checkAllowing [cycleX, cycleY] [{ claim := "y", required := .proven, allowed := ["y"] },
+    { claim := "x", required := .proven, allowed := ["y"] }] = [] &&
+  ((deriveFromUnder [testClaim "y" .assumed] "x" "" "" ["y"]).map
+    fun d => (d.status, d.assumptions)) = some (.proven, ["y"]) &&
+  ((deriveFromUnder [cycleX] "y" "" "" ["x"]).map
+    fun d => (d.status, d.assumptions)) = some (.proven, ["y"])
+-- The limit: a check does not look up the status of an allowed assumption. With a refuted
+-- record of `h` in the list, the requirement on `x` that allows `h` is still met by the
+-- conclusion built by hand from the `assumed` premise `h`.
+#guard checkAllowing [underAssumed, testClaim "h" .refuted]
+  [{ claim := "x", required := .proven, allowed := ["h"] }] = []
+-- Two ways to ask for "allowed and not refuted". `deriveFromUnder` over the same list reads
+-- every record of `h` and gives `refuted`, with or without the `assumed` record; and a
+-- requirement on `h` itself for a level above `refuted` (here `assumed`, with no subject) is
+-- not met.
+#guard ((deriveFromUnder [underAssumed, testClaim "h" .refuted] "x" "" ""
+    ["h"]).map (·.status)) = some .refuted &&
+  ((deriveFromUnder [testClaim "h" .assumed, testClaim "h" .refuted] "x" "" ""
+    ["h"]).map (·.status)) = some .refuted &&
+  checkAllowing [underAssumed, testClaim "h" .refuted]
+    [{ claim := "x", required := .proven, allowed := ["h"] },
+      { claim := "h", required := .assumed, allowed := ["h"] }] =
+    [{ claim := "h", required := .assumed, allowed := ["h"] }]
+-- A conclusion of `deriveUnder` does not support a requirement about a subject or over a
+-- range (`Requirement.not_supports_deriveUnder`): alone it meets none, at any level and under
+-- any allowed list.
+#guard [Status.proven, .tested, .assumed, .unknown, .refuted].all fun lvl =>
+  checkAllowing [underAssumed]
+    [{ claim := "x", required := lvl, subject := some "m", allowed := ["h"] }] ≠ [] &&
+  !(Requirement.mk "x" lvl none (some (testRange 2 5))).holdsAllowing ["h"] [underAssumed]
+-- The flat status is a status for another record. A record with the flat status of
+-- `underTested` (`unknown`) and no assumptions meets the plain requirement for `unknown`,
+-- which the conclusion itself, carrying `h`, does not meet; no requirement above `unknown` is
+-- met by either.
+#guard check [⟨"x", underTested.flatStatus, "", "", [], [], none, none⟩]
+    [⟨"x", .unknown, none, none⟩] = .met &&
+  check [underTested] [⟨"x", .unknown, none, none⟩] ≠ .met &&
+  check [⟨"x", underTested.flatStatus, "", "", [], [], none, none⟩]
+    [⟨"x", .assumed, none, none⟩] ≠ .met
 
 end
