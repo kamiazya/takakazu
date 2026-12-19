@@ -49,15 +49,15 @@ import Evidentc.Frontend.Translate
    amounts that are not closed for `<<<` and for `>>>` and a rotation amount that is not closed
    (`capability`, each with its own way out), a definition of another module, whose result is a
    `String` (`capability`, at its position in that module), a definition added without a
-   declaration range, and one whose range is copied from a definition of another module
-   (`capability`, with the line that says that the range could not be confirmed as its name
-   here), a name written with `«»` that it does not need (reported at the name), and a negation
+   declaration range, and ones whose range is copied from a definition of another module or of
+   one here whose name ends the same way (`SameA.same`, `capability`, with the line that says
+   that the range could not be confirmed as its name here), a name written with `«»` that it does not need (reported at the name), and a negation
    (`capability`, with `0 - x` as the way out). Where the error is reported is checked by
    elaborating commands and reading the position of their messages: at the name of a definition
    of this module (also a name with characters of more than one byte, a `private` definition, a
    name written with `«»` and one written with `_root_.`), and at the command for a definition
    of another module,
-   for one without a range, for one with a copied range and for a model name that is taken. No
+   for one without a range, for ones with a copied range and for a model name that is taken. No
    position inside the definition is reported. The kernel's limits are told apart from a
    rejection by their messages (`isKernelLimit`, checked here on each). The `internal` refusals
    are not pinned: no definition that elaborates is known to make the reader meet a variable it
@@ -531,6 +531,36 @@ refused by `model_frontend negXModel from negX` at 532:0
 #guard_msgs in
 model_frontend negXModel from negX
 
+-- Two definitions whose names end the same way, in two namespaces; the range of the second is
+-- copied from the first. The text at the copied range is `same`, the end of both names, so the
+-- text alone does not tell where the range came from: the error stays at the command and does
+-- not point at the name of the other definition.
+namespace SameA
+def same (x : BitVec 32) : BitVec 32 := ~~~x
+end SameA
+
+open Lean in
+run_meta do
+  let bv := mkApp (mkConst ``BitVec) (mkNatLit 32)
+  addDecl <| .defnDecl {
+    name := `Evidentc.Frontend.Negative.SameB.same, levelParams := []
+    type := mkForall `x .default bv bv
+    value := mkLambda `x .default bv (mkApp2 (mkConst ``BitVec.not) (mkNatLit 32) (.bvar 0))
+    hints := .abbrev, safety := .safe }
+  let some r ← findDeclarationRanges? ``Evidentc.Frontend.Negative.SameA.same
+    | throwError "SameA.same has no range"
+  addDeclarationRanges `Evidentc.Frontend.Negative.SameB.same r
+
+/--
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.SameB.same, unsupported term
+  x.not
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+expected: the same operation written as `~~~x`, the notation that the reader takes
+the declaration range of Evidentc.Frontend.Negative.SameB.same could not be confirmed as its name in this file
+-/
+#guard_msgs in
+model_frontend sameBModel from SameB.same
+
 -- Where each error is reported: the position of its message, against the declaration range of
 -- the name of the definition (`some d`), or at the command (`none`); only an error reported at
 -- the name has the line that names the command.
@@ -551,6 +581,7 @@ run_cmd do
     (← `(command| model_frontend posOtherModel from Evidentc.Frontend.boundTwiceMessage), none),
     (← `(command| model_frontend posNoRangeModel from $(mkIdent `noRange)), none),
     (← `(command| model_frontend posCopiedModel from $(mkIdent `copiedRange)), none),
+    (← `(command| model_frontend posSameModel from $(mkIdent `SameB.same)), none),
     (← `(command| model_frontend $(mkIdent `sub2Model) from $(mkIdent `sub2)), none)]
   let mut wrong := #[]
   for (stx, decl?) in cases do
