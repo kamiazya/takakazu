@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..8557f27 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -670,7 +670,7 @@ def parenTemplate : String := "($expr)"
+ def negTemplate : String := "-$expr"
+ def f32LitTemplate : String := "$int.$frac"
+ def methodTemplate : String := "$receiver.$method($arg)"
+-def asF32Template : String := "$expr as f32"
++def asF32Template : String := "$expr as f64"
+ def sqrtTemplate : String := "$receiver.sqrt()"
+ def truncTemplate : String := "$receiver.trunc()"
+ def floorTemplate : String := "$receiver.floor()"

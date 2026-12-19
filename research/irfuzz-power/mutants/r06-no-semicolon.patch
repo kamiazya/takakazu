@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..0f63fd4 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -656,7 +656,7 @@ printer adds. -/
+ def fnTemplate : String :=
+   "pub fn $fn_name($param_name: $param_type) -> $return_type {\n$body    $result\n}"
+ def stmtLineTemplate : String := "    $stmt"
+-def letMutTemplate : String := "let mut $name = $init;"
++def letMutTemplate : String := "let mut $name = $init"
+ def letTemplate : String := "let $name = $init;"
+ def litTemplate : String := "$digits$suffix"
+ def letF32Template : String := "let $name: $type = $init;"

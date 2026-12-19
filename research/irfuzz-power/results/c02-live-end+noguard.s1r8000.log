@@ -1,0 +1,291 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+accepted: program 213, array 154, in place 54, f32 824, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 67, array 81, in place 23, indexed 27, f32 indexed 44, indexed runs 1399, f32 175
+divided by a power of two: f32 66, f32 indexed 23
+divided by a rounded reciprocal: f32 200, rounding changed 33
+accepted u32 programs and arrays with: / 63, << by an expression 50, >> by an expression 60, - 74
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_2270: error: unused variable: `y`
+  rustc rejected arr_2704: error: unused variable: `y`
+  rustc rejected arr_3040: error: unused variable: `t`
+  rustc rejected arr_3404: error: unused variable: `s`
+  rustc rejected arr_3561: error: unused variable: `y`
+  rustc rejected arr_3786: error: unused variable: `s`
+  rustc rejected arr_3937: error: unused variable: `y`
+  rustc rejected arr_4212: error: unused variable: `x`
+  rustc rejected arr_5213: error: value assigned to `y` is never read
+  rustc rejected arr_5721: error: unused variable: `s`
+  rustc rejected arr_5724: error: unused variable: `x`
+  rustc rejected arr_6491: error: unused variable: `t`
+  rustc rejected arr_6689: error: value assigned to `x` is never read
+  rustc rejected arr_6927: error: unused variable: `t`
+  rustc rejected arr_7554: error: unused variable: `x`
+  rustc rejected arr_7598: error: unused variable: `y`
+  rustc rejected arr_7828: error: unused variable: `y`
+  rustc rejected arr_7893: error: unused variable: `y`
+  rustc rejected f32_106: error: unused variable: `t`
+  rustc rejected f32_1164: error: value assigned to `s` is never read
+  rustc rejected f32_1225: error: unused variable: `t`
+  rustc rejected f32_1256: error: unused variable: `x`
+  rustc rejected f32_1356: error: unused variable: `y`
+  rustc rejected f32_1434: error: unused variable: `x`
+  rustc rejected f32_1446: error: unused variable: `s`
+  rustc rejected f32_1484: error: unused variable: `s`
+  rustc rejected f32_1484: error: value assigned to `y` is never read
+  rustc rejected f32_15: error: unused variable: `y`
+  rustc rejected f32_175: error: unused variable: `x`
+  rustc rejected f32_1818: error: unused variable: `x`
+  rustc rejected f32_1818: error: unused variable: `t`
+  rustc rejected f32_182: error: value assigned to `x` is never read
+  rustc rejected f32_1900: error: unused variable: `t`
+  rustc rejected f32_1923: error: unused variable: `t`
+  rustc rejected f32_2100: error: unused variable: `t`
+  rustc rejected f32_2101: error: value assigned to `s` is never read
+  rustc rejected f32_2131: error: unused variable: `x`
+  rustc rejected f32_2444: error: variable `y` is assigned to, but never used
+  rustc rejected f32_2444: error: value assigned to `y` is never read
+  rustc rejected f32_250: error: unused variable: `t`
+  rustc rejected f32_2694: error: unused variable: `x`
+  rustc rejected f32_275: error: unused variable: `y`
+  rustc rejected f32_2752: error: unused variable: `t`
+  rustc rejected f32_2768: error: unused variable: `x`
+  rustc rejected f32_3070: error: unused variable: `s`
+  rustc rejected f32_3077: error: unused variable: `s`
+  rustc rejected f32_3092: error: unused variable: `y`
+  rustc rejected f32_3242: error: unused variable: `x`
+  rustc rejected f32_3252: error: value assigned to `t` is never read
+  rustc rejected f32_3357: error: unused variable: `y`
+  rustc rejected f32_3408: error: unused variable: `y`
+  rustc rejected f32_3408: error: value assigned to `t` is never read
+  rustc rejected f32_3488: error: unused variable: `x`
+  rustc rejected f32_3503: error: unused variable: `x`
+  rustc rejected f32_3577: error: unused variable: `s`
+  rustc rejected f32_3628: error: unused variable: `y`
+  rustc rejected f32_3649: error: unused variable: `y`
+  rustc rejected f32_367: error: unused variable: `t`
+  rustc rejected f32_3835: error: unused variable: `t`
+  rustc rejected f32_385: error: value assigned to `x` is never read
+  rustc rejected f32_3913: error: value assigned to `s` is never read
+  rustc rejected f32_4014: error: value assigned to `y` is never read
+  rustc rejected f32_4043: error: unused variable: `x`
+  rustc rejected f32_4054: error: unused variable: `t`
+  rustc rejected f32_4091: error: unused variable: `y`
+  rustc rejected f32_4092: error: value assigned to `s` is never read
+  rustc rejected f32_4125: error: unused variable: `t`
+  rustc rejected f32_4125: error: value assigned to `x` is never read
+  rustc rejected f32_4144: error: unused variable: `x`
+  rustc rejected f32_417: error: unused variable: `x`
+  rustc rejected f32_4171: error: unused variable: `s`
+  rustc rejected f32_4251: error: value assigned to `s` is never read
+  rustc rejected f32_429: error: unused variable: `s`
+  rustc rejected f32_4448: error: unused variable: `x`
+  rustc rejected f32_4572: error: unused variable: `s`
+  rustc rejected f32_4572: error: unused variable: `y`
+  rustc rejected f32_4589: error: unused variable: `t`
+  rustc rejected f32_4645: error: unused variable: `t`
+  rustc rejected f32_4658: error: unused variable: `x`
+  rustc rejected f32_4669: error: unused variable: `t`
+  rustc rejected f32_4874: error: unused variable: `x`
+  rustc rejected f32_5129: error: unused variable: `t`
+  rustc rejected f32_5258: error: value assigned to `y` is never read
+  rustc rejected f32_5294: error: unused variable: `x`
+  rustc rejected f32_5309: error: unused variable: `y`
+  rustc rejected f32_5416: error: unused variable: `x`
+  rustc rejected f32_5430: error: unused variable: `t`
+  rustc rejected f32_5430: error: unused variable: `s`
+  rustc rejected f32_5435: error: unused variable: `t`
+  rustc rejected f32_5454: error: unused variable: `y`
+  rustc rejected f32_5533: error: unused variable: `x`
+  rustc rejected f32_5578: error: unused variable: `x`
+  rustc rejected f32_5630: error: unused variable: `t`
+  rustc rejected f32_5763: error: unused variable: `y`
+  rustc rejected f32_5763: error: value assigned to `s` is never read
+  rustc rejected f32_5859: error: unused variable: `t`
+  rustc rejected f32_5934: error: value assigned to `x` is never read
+  rustc rejected f32_5969: error: unused variable: `y`
+  rustc rejected f32_6012: error: variable `y` is assigned to, but never used
+  rustc rejected f32_6012: error: value assigned to `y` is never read
+  rustc rejected f32_6017: error: unused variable: `t`
+  rustc rejected f32_6019: error: unused variable: `t`
+  rustc rejected f32_6044: error: unused variable: `y`
+  rustc rejected f32_6044: error: unused variable: `t`
+  rustc rejected f32_6076: error: value assigned to `x` is never read
+  rustc rejected f32_6400: error: unused variable: `s`
+  rustc rejected f32_6404: error: value assigned to `y` is never read
+  rustc rejected f32_6441: error: unused variable: `s`
+  rustc rejected f32_6496: error: unused variable: `s`
+  rustc rejected f32_6498: error: unused variable: `t`
+  rustc rejected f32_6523: error: unused variable: `x`
+  rustc rejected f32_6528: error: unused variable: `s`
+  rustc rejected f32_6545: error: value assigned to `s` is never read
+  rustc rejected f32_6548: error: unused variable: `y`
+  rustc rejected f32_6863: error: unused variable: `x`
+  rustc rejected f32_7049: error: value assigned to `y` is never read
+  rustc rejected f32_7140: error: value assigned to `x` is never read
+  rustc rejected f32_7219: error: unused variable: `s`
+  rustc rejected f32_750: error: unused variable: `t`
+  rustc rejected f32_7610: error: unused variable: `s`
+  rustc rejected f32_7690: error: unused variable: `t`
+  rustc rejected f32_7778: error: value assigned to `s` is never read
+  rustc rejected f32_7877: error: unused variable: `s`
+  rustc rejected f32_7982: error: unused variable: `s`
+  rustc rejected f32_800: error: value assigned to `y` is never read
+  rustc rejected f32_859: error: value assigned to `y` is never read
+  rustc rejected inpl_2704: error: unused variable: `y`
+  rustc rejected inpl_3786: error: unused variable: `s`
+  rustc rejected inpl_4212: error: unused variable: `x`
+  rustc rejected inpl_5213: error: value assigned to `y` is never read
+  rustc rejected inpl_6491: error: unused variable: `t`
+  rustc rejected inpl_6927: error: unused variable: `t`
+  rustc rejected inpl_7828: error: unused variable: `y`
+  rustc rejected inpl_7893: error: unused variable: `y`
+  rustc rejected prog_1069: error: unused variable: `y`
+  rustc rejected prog_1077: error: unused variable: `y`
+  rustc rejected prog_1120: error: unused variable: `s`
+  rustc rejected prog_1135: error: value assigned to `y` is never read
+  rustc rejected prog_1512: error: unused variable: `t`
+  rustc rejected prog_1625: error: unused variable: `s`
+  rustc rejected prog_1805: error: value assigned to `t` is never read
+  rustc rejected prog_1940: error: unused variable: `s`
+  rustc rejected prog_2139: error: unused variable: `y`
+  rustc rejected prog_2162: error: unused variable: `t`
+  rustc rejected prog_2188: error: variable `s` is assigned to, but never used
+  rustc rejected prog_2188: error: unused variable: `t`
+  rustc rejected prog_2188: error: unused variable: `y`
+  rustc rejected prog_2188: error: value assigned to `s` is never read
+  rustc rejected prog_2243: error: value assigned to `s` is never read
+  rustc rejected prog_227: error: unused variable: `s`
+  rustc rejected prog_2312: error: unused variable: `s`
+  rustc rejected prog_2483: error: unused variable: `s`
+  rustc rejected prog_2737: error: unused variable: `s`
+  rustc rejected prog_3077: error: unused variable: `s`
+  rustc rejected prog_3148: error: unused variable: `x`
+  rustc rejected prog_3219: error: value assigned to `s` is never read
+  rustc rejected prog_3332: error: unused variable: `y`
+  rustc rejected prog_3462: error: unused variable: `y`
+  rustc rejected prog_3838: error: unused variable: `t`
+  rustc rejected prog_3878: error: unused variable: `y`
+  rustc rejected prog_4432: error: unused variable: `x`
+  rustc rejected prog_4476: error: unused variable: `s`
+  rustc rejected prog_4724: error: unused variable: `s`
+  rustc rejected prog_514: error: unused variable: `s`
+  rustc rejected prog_5207: error: unused variable: `t`
+  rustc rejected prog_5295: error: unused variable: `s`
+  rustc rejected prog_531: error: value assigned to `t` is never read
+  rustc rejected prog_5452: error: unused variable: `x`
+  rustc rejected prog_5452: error: unused variable: `t`
+  rustc rejected prog_5472: error: unused variable: `y`
+  rustc rejected prog_6120: error: unused variable: `t`
+  rustc rejected prog_6331: error: unused variable: `x`
+  rustc rejected prog_6370: error: unused variable: `x`
+  rustc rejected prog_641: error: unused variable: `s`
+  rustc rejected prog_6603: error: unused variable: `y`
+  rustc rejected prog_6688: error: unused variable: `x`
+  rustc rejected prog_6906: error: unused variable: `t`
+  rustc rejected prog_6906: error: unused variable: `y`
+  rustc rejected prog_7031: error: unused variable: `s`
+  rustc rejected prog_7415: error: unused variable: `y`
+  rustc rejected prog_759: error: unused variable: `s`
+  rustc rejected rr_f32_1434: error: unused variable: `x`
+  rustc rejected rr_f32_1446: error: unused variable: `s`
+  rustc rejected rr_f32_1484: error: unused variable: `s`
+  rustc rejected rr_f32_1484: error: value assigned to `y` is never read
+  rustc rejected rr_f32_1923: error: unused variable: `t`
+  rustc rejected rr_f32_2131: error: unused variable: `x`
+  rustc rejected rr_f32_275: error: unused variable: `y`
+  rustc rejected rr_f32_3252: error: value assigned to `t` is never read
+  rustc rejected rr_f32_3913: error: value assigned to `s` is never read
+  rustc rejected rr_f32_417: error: unused variable: `x`
+  rustc rejected rr_f32_4448: error: unused variable: `x`
+  rustc rejected rr_f32_4572: error: unused variable: `s`
+  rustc rejected rr_f32_4572: error: unused variable: `y`
+  rustc rejected rr_f32_4589: error: unused variable: `t`
+  rustc rejected rr_f32_5533: error: unused variable: `x`
+  rustc rejected rr_f32_5969: error: unused variable: `y`
+  rustc rejected rr_f32_6012: error: variable `y` is assigned to, but never used
+  rustc rejected rr_f32_6012: error: value assigned to `y` is never read
+  rustc rejected rr_f32_6044: error: unused variable: `y`
+  rustc rejected rr_f32_6044: error: unused variable: `t`
+  rustc rejected rr_f32_6400: error: unused variable: `s`
+  rustc rejected rr_f32_6498: error: unused variable: `t`
+  rustc rejected rr_f32_6545: error: value assigned to `s` is never read
+  rustc rejected rr_f32_6548: error: unused variable: `y`
+  rustc rejected rr_f32_7140: error: value assigned to `x` is never read
+  rustc rejected rr_f32_7610: error: unused variable: `s`
+  rustc rejected rw_arr_3937: error: unused variable: `y`
+  rustc rejected rw_arr_4212: error: unused variable: `x`
+  rustc rejected rw_arr_5721: error: unused variable: `s`
+  rustc rejected rw_arr_6491: error: unused variable: `t`
+  rustc rejected rw_arr_6689: error: value assigned to `x` is never read
+  rustc rejected rw_arr_6927: error: unused variable: `t`
+  rustc rejected rw_arr_7598: error: unused variable: `y`
+  rustc rejected rw_f32_1434: error: unused variable: `x`
+  rustc rejected rw_f32_1446: error: unused variable: `s`
+  rustc rejected rw_f32_1484: error: unused variable: `s`
+  rustc rejected rw_f32_1484: error: value assigned to `y` is never read
+  rustc rejected rw_f32_1923: error: unused variable: `t`
+  rustc rejected rw_f32_2131: error: unused variable: `x`
+  rustc rejected rw_f32_275: error: unused variable: `y`
+  rustc rejected rw_f32_3252: error: value assigned to `t` is never read
+  rustc rejected rw_f32_3913: error: value assigned to `s` is never read
+  rustc rejected rw_f32_417: error: unused variable: `x`
+  rustc rejected rw_f32_4448: error: unused variable: `x`
+  rustc rejected rw_f32_4572: error: unused variable: `s`
+  rustc rejected rw_f32_4572: error: unused variable: `y`
+  rustc rejected rw_f32_4589: error: unused variable: `t`
+  rustc rejected rw_f32_5533: error: unused variable: `x`
+  rustc rejected rw_f32_5969: error: unused variable: `y`
+  rustc rejected rw_f32_6012: error: variable `y` is assigned to, but never used
+  rustc rejected rw_f32_6012: error: value assigned to `y` is never read
+  rustc rejected rw_f32_6044: error: unused variable: `y`
+  rustc rejected rw_f32_6044: error: unused variable: `t`
+  rustc rejected rw_f32_6400: error: unused variable: `s`
+  rustc rejected rw_f32_6498: error: unused variable: `t`
+  rustc rejected rw_f32_6545: error: value assigned to `s` is never read
+  rustc rejected rw_f32_7140: error: value assigned to `x` is never read
+  rustc rejected rw_f32_7610: error: unused variable: `s`
+  rustc rejected rw_inpl_4212: error: unused variable: `x`
+  rustc rejected rw_inpl_6491: error: unused variable: `t`
+  rustc rejected rw_inpl_6927: error: unused variable: `t`
+  rustc rejected rw_prog_1069: error: unused variable: `y`
+  rustc rejected rw_prog_1077: error: unused variable: `y`
+  rustc rejected rw_prog_1120: error: unused variable: `s`
+  rustc rejected rw_prog_1135: error: value assigned to `y` is never read
+  rustc rejected rw_prog_1625: error: unused variable: `s`
+  rustc rejected rw_prog_1805: error: value assigned to `t` is never read
+  rustc rejected rw_prog_2162: error: unused variable: `t`
+  rustc rejected rw_prog_2188: error: variable `s` is assigned to, but never used
+  rustc rejected rw_prog_2188: error: unused variable: `t`
+  rustc rejected rw_prog_2188: error: unused variable: `y`
+  rustc rejected rw_prog_2188: error: value assigned to `s` is never read
+  rustc rejected rw_prog_2243: error: value assigned to `s` is never read
+  rustc rejected rw_prog_227: error: unused variable: `s`
+  rustc rejected rw_prog_2737: error: unused variable: `s`
+  rustc rejected rw_prog_3148: error: unused variable: `x`
+  rustc rejected rw_prog_3219: error: value assigned to `s` is never read
+  rustc rejected rw_prog_3332: error: unused variable: `y`
+  rustc rejected rw_prog_3838: error: unused variable: `t`
+  rustc rejected rw_prog_3878: error: unused variable: `y`
+  rustc rejected rw_prog_5207: error: unused variable: `t`
+  rustc rejected rw_prog_531: error: value assigned to `t` is never read
+  rustc rejected rw_prog_5452: error: unused variable: `x`
+  rustc rejected rw_prog_5452: error: unused variable: `t`
+  rustc rejected rw_prog_6331: error: unused variable: `x`
+  rustc rejected rw_prog_6370: error: unused variable: `x`
+  rustc rejected rw_prog_6603: error: unused variable: `y`
+  rustc rejected rw_prog_6906: error: unused variable: `t`
+  rustc rejected rw_prog_6906: error: unused variable: `y`
+  rustc rejected rw_prog_759: error: unused variable: `s`
+rust: 20842 programs in 417 batches, 271 rejections, 5424 allowed (unread parameter or loop counter)
+wgsl: 20842 programs in 417 batches, 0 rejections

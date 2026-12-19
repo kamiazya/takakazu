@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Ir/RustLower.lean b/Evidentc/Ir/RustLower.lean
+index 6b5e799..9aefb29 100644
+--- a/Evidentc/Ir/RustLower.lean
++++ b/Evidentc/Ir/RustLower.lean
+@@ -570,7 +570,7 @@ def Ir.FExpr.toRust : Ir.FExpr → Rust.Expr
+   | .var n => .var n
+   | .lit m e => .f32Lit m e
+   | .add a b => .bin .add (.paren a.toRust) (.paren b.toRust)
+-  | .sub a b => .bin .sub (.paren a.toRust) (.paren b.toRust)
++  | .sub a b => .bin .add (.paren a.toRust) (.paren b.toRust)
+   | .mul a b => .bin .mul (.paren a.toRust) (.paren b.toRust)
+   | .div a b => .bin .div (.paren a.toRust) (.paren b.toRust)
+   | .neg a => .neg a.toRust

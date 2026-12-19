@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Ir.lean b/Evidentc/Ir.lean
+index 3e24161..56d3b04 100644
+--- a/Evidentc/Ir.lean
++++ b/Evidentc/Ir.lean
+@@ -463,7 +463,7 @@ def Expr.checked : Expr → Bool
+   | .div a b => b.nonZero && a.hasVar && a.checked && b.checked
+   | .shlBy a b | .shrBy a b => b.below32 && a.hasVar && a.checked && b.checked
+   | .select op a b t f => a.checked && b.checked && t.checked && f.checked &&
+-    !(op == .lt && (b == .lit 0 || a == .lit 0xFFFFFFFF))
++    true
+ 
+ mutual
+ /-- The expression of a declaration or an assignment is `Expr.checked`; a loop has a count

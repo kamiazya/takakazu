@@ -1,0 +1,156 @@
+rust: 5 programs in 5 batches, 6 rejections, 0 allowed (unread parameter or loop counter)
+wgsl: 4 programs in 4 batches, 4 rejections
+  rejected as expected: teeth_assign_counter: error[E0384]: cannot assign twice to immutable variable `i`
+  rejected as expected: teeth_assign_counter: error: value assigned to `i` is never read
+  rejected as expected: teeth_assign_load: error[E0384]: cannot assign twice to immutable variable `x`
+  rejected as expected: teeth_assign_param: error[E0384]: cannot assign to immutable argument `a`
+  rejected as expected: teeth_f32_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_read_unbound: error[E0425]: cannot find value `zz` in this scope
+  rejected as expected: teeth_assign_load: error: invalid left-hand side of assignment
+  rejected as expected: teeth_assign_param: error: invalid left-hand side of assignment
+  rejected as expected: teeth_f32_unbound: error: no definition in scope for identifier: `zz`
+  rejected as expected: teeth_read_unbound: error: no definition in scope for identifier: `zz`
+accepted: program 171, array 134, in place 45, f32 726, indexed 52, f32 indexed 64, indexed runs 1967
+rewritten: program 43, array 74, in place 20, indexed 27, f32 indexed 44, indexed runs 1399, f32 154
+divided by a power of two: f32 62, f32 indexed 23
+divided by a rounded reciprocal: f32 178, rounding changed 29
+accepted u32 programs and arrays with: / 52, << by an expression 36, >> by an expression 49, - 57
+polynomials: accepted 8000, in Horner's form 7498, Horner's form not kept 387
+  rustc rejected arr_1471: error: unnecessary parentheses around method argument
+  rustc rejected arr_1575: error: unnecessary parentheses around method argument
+  rustc rejected arr_2035: error: unnecessary parentheses around method argument
+  rustc rejected arr_212: error: unnecessary parentheses around method argument
+  rustc rejected arr_2719: error: unnecessary parentheses around method argument
+  rustc rejected arr_2719: error: unnecessary parentheses around method argument
+  rustc rejected arr_3671: error: unnecessary parentheses around method argument
+  rustc rejected arr_3833: error: unnecessary parentheses around method argument
+  rustc rejected arr_4097: error: unnecessary parentheses around method argument
+  rustc rejected arr_4114: error: unnecessary parentheses around method argument
+  rustc rejected arr_4129: error: unnecessary parentheses around method argument
+  rustc rejected arr_4155: error: unnecessary parentheses around method argument
+  rustc rejected arr_4229: error: unnecessary parentheses around method argument
+  rustc rejected arr_4380: error: unnecessary parentheses around method argument
+  rustc rejected arr_451: error: unnecessary parentheses around method argument
+  rustc rejected arr_4648: error: unnecessary parentheses around method argument
+  rustc rejected arr_4755: error: unnecessary parentheses around method argument
+  rustc rejected arr_4817: error: unnecessary parentheses around method argument
+  rustc rejected arr_4817: error: unnecessary parentheses around method argument
+  rustc rejected arr_4905: error: unnecessary parentheses around method argument
+  rustc rejected arr_5061: error: unnecessary parentheses around method argument
+  rustc rejected arr_5477: error: unnecessary parentheses around method argument
+  rustc rejected arr_5788: error: unnecessary parentheses around method argument
+  rustc rejected arr_6186: error: unnecessary parentheses around method argument
+  rustc rejected arr_6426: error: unnecessary parentheses around method argument
+  rustc rejected arr_6650: error: unnecessary parentheses around method argument
+  rustc rejected arr_6772: error: unnecessary parentheses around method argument
+  rustc rejected arr_6772: error: unnecessary parentheses around method argument
+  rustc rejected arr_6783: error: unnecessary parentheses around method argument
+  rustc rejected arr_6878: error: unnecessary parentheses around method argument
+  rustc rejected arr_7049: error: unnecessary parentheses around method argument
+  rustc rejected arr_7063: error: unnecessary parentheses around method argument
+  rustc rejected arr_7484: error: unnecessary parentheses around method argument
+  rustc rejected arr_806: error: unnecessary parentheses around method argument
+  rustc rejected arr_806: error: unnecessary parentheses around method argument
+  rustc rejected arr_915: error: unnecessary parentheses around method argument
+  rustc rejected arr_993: error: unnecessary parentheses around method argument
+  rustc rejected f32_1076: error: unnecessary parentheses around method argument
+  rustc rejected f32_2850: error: unnecessary parentheses around method argument
+  rustc rejected f32_4246: error: unnecessary parentheses around method argument
+  rustc rejected f32_5900: error: unnecessary parentheses around method argument
+  rustc rejected idx_3452: error: unnecessary parentheses around method argument
+  rustc rejected idx_3856: error: unnecessary parentheses around method argument
+  rustc rejected idx_4131: error: unnecessary parentheses around method argument
+  rustc rejected idx_5545: error: unnecessary parentheses around method argument
+  rustc rejected idx_6701: error: unnecessary parentheses around method argument
+  rustc rejected idx_923: error: unnecessary parentheses around method argument
+  rustc rejected inpl_212: error: unnecessary parentheses around method argument
+  rustc rejected inpl_4380: error: unnecessary parentheses around method argument
+  rustc rejected inpl_6426: error: unnecessary parentheses around method argument
+  rustc rejected inpl_6650: error: unnecessary parentheses around method argument
+  rustc rejected inpl_7049: error: unnecessary parentheses around method argument
+  rustc rejected inpl_806: error: unnecessary parentheses around method argument
+  rustc rejected inpl_806: error: unnecessary parentheses around method argument
+  rustc rejected inpl_915: error: unnecessary parentheses around method argument
+  rustc rejected prog_1099: error: unnecessary parentheses around method argument
+  rustc rejected prog_1142: error: unnecessary parentheses around method argument
+  rustc rejected prog_1162: error: unnecessary parentheses around method argument
+  rustc rejected prog_1396: error: unnecessary parentheses around method argument
+  rustc rejected prog_1425: error: unnecessary parentheses around method argument
+  rustc rejected prog_1536: error: unnecessary parentheses around method argument
+  rustc rejected prog_1568: error: unnecessary parentheses around method argument
+  rustc rejected prog_1918: error: unnecessary parentheses around method argument
+  rustc rejected prog_2041: error: unnecessary parentheses around method argument
+  rustc rejected prog_208: error: unnecessary parentheses around method argument
+  rustc rejected prog_2099: error: unnecessary parentheses around method argument
+  rustc rejected prog_2447: error: unnecessary parentheses around method argument
+  rustc rejected prog_2568: error: unnecessary parentheses around method argument
+  rustc rejected prog_267: error: unnecessary parentheses around method argument
+  rustc rejected prog_267: error: unnecessary parentheses around method argument
+  rustc rejected prog_2715: error: unnecessary parentheses around method argument
+  rustc rejected prog_280: error: unnecessary parentheses around method argument
+  rustc rejected prog_2805: error: unnecessary parentheses around method argument
+  rustc rejected prog_2871: error: unnecessary parentheses around method argument
+  rustc rejected prog_3162: error: unnecessary parentheses around method argument
+  rustc rejected prog_3484: error: unnecessary parentheses around method argument
+  rustc rejected prog_3490: error: unnecessary parentheses around method argument
+  rustc rejected prog_3490: error: unnecessary parentheses around method argument
+  rustc rejected prog_3822: error: unnecessary parentheses around method argument
+  rustc rejected prog_391: error: unnecessary parentheses around method argument
+  rustc rejected prog_4408: error: unnecessary parentheses around method argument
+  rustc rejected prog_4484: error: unnecessary parentheses around method argument
+  rustc rejected prog_462: error: unnecessary parentheses around method argument
+  rustc rejected prog_4651: error: unnecessary parentheses around method argument
+  rustc rejected prog_4651: error: unnecessary parentheses around method argument
+  rustc rejected prog_4670: error: unnecessary parentheses around method argument
+  rustc rejected prog_4824: error: unnecessary parentheses around method argument
+  rustc rejected prog_4848: error: unnecessary parentheses around method argument
+  rustc rejected prog_5041: error: unnecessary parentheses around method argument
+  rustc rejected prog_5659: error: unnecessary parentheses around method argument
+  rustc rejected prog_5993: error: unnecessary parentheses around method argument
+  rustc rejected prog_5993: error: unnecessary parentheses around method argument
+  rustc rejected prog_6114: error: unnecessary parentheses around method argument
+  rustc rejected prog_6114: error: unnecessary parentheses around method argument
+  rustc rejected prog_6269: error: unnecessary parentheses around method argument
+  rustc rejected prog_6269: error: unnecessary parentheses around method argument
+  rustc rejected prog_6925: error: unnecessary parentheses around method argument
+  rustc rejected prog_7046: error: unnecessary parentheses around method argument
+  rustc rejected prog_7532: error: unnecessary parentheses around method argument
+  rustc rejected prog_7544: error: unnecessary parentheses around method argument
+  rustc rejected prog_7634: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_1471: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_3671: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_4097: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_4114: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_4129: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_4155: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_4380: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_451: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_4648: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_5061: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_5477: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_6650: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_6772: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_6783: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_6878: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_7049: error: unnecessary parentheses around method argument
+  rustc rejected rw_arr_7063: error: unnecessary parentheses around method argument
+  rustc rejected rw_idx_3452: error: unnecessary parentheses around method argument
+  rustc rejected rw_idx_3856: error: unnecessary parentheses around method argument
+  rustc rejected rw_idx_4131: error: unnecessary parentheses around method argument
+  rustc rejected rw_idx_5545: error: unnecessary parentheses around method argument
+  rustc rejected rw_inpl_4380: error: unnecessary parentheses around method argument
+  rustc rejected rw_inpl_6650: error: unnecessary parentheses around method argument
+  rustc rejected rw_inpl_7049: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_2099: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_267: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_267: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_2715: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_2805: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_4824: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_5659: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_6925: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_7532: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_7544: error: unnecessary parentheses around method argument
+  rustc rejected rw_prog_7634: error: unnecessary parentheses around method argument
+rust: 20596 programs in 412 batches, 136 rejections, 5397 allowed (unread parameter or loop counter)
+wgsl: 20596 programs in 412 batches, 0 rejections

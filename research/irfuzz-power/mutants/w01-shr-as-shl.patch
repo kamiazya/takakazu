@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Wgsl.lean b/Evidentc/Target/Wgsl.lean
+index 0eac4c4..5b1569f 100644
+--- a/Evidentc/Target/Wgsl.lean
++++ b/Evidentc/Target/Wgsl.lean
+@@ -853,7 +853,7 @@ def BinOp.token : BinOp → String
+   | .and => "&"
+   | .or => "|"
+   | .shl => "<<"
+-  | .shr => ">>"
++  | .shr => "<<"
+   | .add => "+"
+   | .sub => "-"
+   | .mul => "*"

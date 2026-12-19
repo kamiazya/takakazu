@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Ir.lean b/Evidentc/Ir.lean
+index 3e24161..b3e2993 100644
+--- a/Evidentc/Ir.lean
++++ b/Evidentc/Ir.lean
+@@ -612,7 +612,7 @@ mutual
+ variables in scope; a loop body is analysed with its counter in scope, and not mutable. -/
+ def Stmt.inScope (vars muts : List String) : Stmt → Bool
+   | .decl _ e => e.within vars
+-  | .assign n e => muts.contains n && e.within vars
++  | .assign n e => e.within vars
+   | .loop i _ body => inScope (i :: vars) (muts.filter (· != i)) (fun _ => true) body
+ 
+ /-- The statements are `Stmt.inScope`, each with the names that the earlier ones declare in

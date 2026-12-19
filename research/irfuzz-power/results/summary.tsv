@@ -1,0 +1,30 @@
+id	class	build	noguard_build	s1r8000	s2r8000	s3r8000	s1r24000
+base	control	ok	-	survived(329s)	survived(310s)	survived(365s)	survived(1002s)
+r01-add-token	printer-semantic	guard-failed(3)	ok, guards off in 4 files	survived(307s)	survived(308s)	survived(338s)	-
+r02-wrapping-sub-as-add	printer-semantic	guard-failed(1)	ok, guards off in 1 files	survived(312s)	survived(311s)	survived(334s)	-
+r03-rotate-right	printer-semantic	guard-failed(1)	ok, guards off in 1 files	survived(309s)	survived(312s)	survived(339s)	-
+r04-lit-u64	printer-type	guard-failed(10)	ok, guards off in 5 files	killed:compile@0(19659 progs,404s)	-	-	-
+r05-no-bin-parens	printer-precedence	guard-failed(3)	ok, guards off in 2 files	killed:compile@586(19 progs,310s)	-	-	-
+r06-no-semicolon	printer-syntax	guard-failed(6)	ok, guards off in 2 files	killed:compile@0(5500 progs,337s)	-	-	-
+r07-if-branches-swapped	printer-semantic	guard-failed(3)	ok, guards off in 2 files	survived(360s)	survived(312s)	survived(365s)	-
+r08-method-args-swapped	printer-semantic	guard-failed(3)	ok, guards off in 5 files	killed:compile@208(124 progs,343s)	-	-	-
+r09-as-f64	printer-type	guard-failed(3)	ok, guards off in 2 files	killed:compile@7(1078 progs,361s)	-	-	-
+r10-for-inclusive	printer-semantic	guard-failed(2)	ok, guards off in 5 files	survived(355s)	survived(318s)	survived(377s)	-
+r11-param-separator	equivalent	guard-failed(5)	ok, guards off in 4 files	survived(357s)	survived(319s)	survived(379s)	-
+w01-shr-as-shl	printer-semantic	guard-failed(3)	ok, guards off in 1 files	survived(370s)	survived(341s)	survived(369s)	-
+w02-select-swapped	printer-semantic	guard-failed(2)	ok, guards off in 2 files	killed:compile@795(2 progs,360s)	killed:compile@4859(1 progs,337s)	survived(334s)	-
+w03-lit-i	printer-type	guard-failed(14)	ok, guards off in 5 files	killed:compile@0(17933 progs,386s)	-	-	-
+w04-for-le	printer-semantic	guard-failed(2)	ok, guards off in 5 files	survived(349s)	survived(339s)	survived(376s)	-
+w05-no-bin-parens	printer-precedence	guard-failed(5)	ok, guards off in 3 files	killed:compile@586(38 progs,359s)	-	-	-
+w06-neg-no-parens	printer-syntax	guard-failed(1)	ok, guards off in 2 files	survived(363s)	survived(345s)	survived(375s)	survived(1032s)
+w07-inverse-sqrt	printer-semantic	guard-failed(3)	ok, guards off in 2 files	survived(356s)	survived(320s)	survived(339s)	-
+w08-f32-suffix	equivalent	ok	-	survived(350s)	survived(319s)	survived(334s)	-
+c01-self-assign	checker-accept	guard-failed(1)	ok, guards off in 1 files	killed:compile@4194(1 progs,319s)	killed:compile@7296(1 progs,333s)	survived(328s)	-
+c02-live-end	checker-accept	guard-failed(3)	ok, guards off in 1 files	killed:compile@15(243 progs,350s)	-	-	-
+c03-assign-immutable	checker-accept	guard-failed(2)	ok, guards off in 2 files	killed:teeth-generator(0 progs,0s)	-	-	-
+c04-counter-mutable	checker-accept	ok	-	survived(335s)	survived(321s)	survived(375s)	survived(1030s)
+c05-cmp-lint	checker-accept	guard-failed(2)	ok, guards off in 1 files	killed:compile@197(17 progs,324s)	-	-	-
+c06-rem-zero	checker-accept	guard-failed(4)	failed(12 errors, 0 guards), guards off in 1 files	-	-	-	-
+c07-keyword-dyn	checker-accept	guard-failed(1)	ok, guards off in 1 files	survived(328s)	survived(310s)	survived(365s)	-
+l01-sub-as-add	lowering-semantic	failed(3 errors, 2 guards)	-	-	-	-	-
+l02-f32-sub-as-add	lowering-semantic	failed(4 errors, 3 guards)	-	-	-	-	-

@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Rust.lean b/Evidentc/Target/Rust.lean
+index 07edad2..89e09c8 100644
+--- a/Evidentc/Target/Rust.lean
++++ b/Evidentc/Target/Rust.lean
+@@ -683,7 +683,7 @@ def elemSeparator : String := ", "
+ def inPlaceFnTemplate : String := "pub fn $fn_name($state: &mut $state_type) {\n$body    *$state = $result;\n}"
+ def loadTemplate : String := "let $name = $state[$index];"
+ def ifElseTemplate : String := "if $lhs $op $rhs { $if_true } else { $if_false }"
+-def forTemplate : String := "for $var in 0..$count$count_type {"
++def forTemplate : String := "for $var in 0..=$count$count_type {"
+ def blockEndTemplate : String := "}"
+ 
+ def BinOp.token : BinOp → String

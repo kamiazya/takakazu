@@ -1,0 +1,13 @@
+diff --git a/Evidentc/Target/Wgsl.lean b/Evidentc/Target/Wgsl.lean
+index 0eac4c4..c22f1c4 100644
+--- a/Evidentc/Target/Wgsl.lean
++++ b/Evidentc/Target/Wgsl.lean
+@@ -844,7 +844,7 @@ def inPlaceFnTemplate : String :=
+ def addressSpace : String := "function"
+ def loadTemplate : String := "let $name = (*$state)[$index];"
+ def storeTemplate : String := "*$state = $value;"
+-def selectTemplate : String := "select($if_false, $if_true, $lhs $op $rhs)"
++def selectTemplate : String := "select($if_true, $if_false, $lhs $op $rhs)"
+ def forTemplate : String := "for (var $var = $start; $var < $count; $var++) {"
+ def blockEndTemplate : String := "}"
+ 
