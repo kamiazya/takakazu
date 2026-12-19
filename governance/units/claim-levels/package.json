@@ -1,0 +1,8 @@
+{
+ "unit": "claim-levels/package",
+ "experiment": "claim-levels",
+ "destinations": [
+  "evidentc-core"
+ ],
+ "scope": "a research prototype of what a claim is about (a subject: the exact model, the binary32 program under an arithmetic, or a target's AST, text or execution), requirements on a subject, and a fixed table of links that carries a claim between subjects through Evident.Verification.Assurance.derive, with theorems that a carried status is at most its source's, that a missing bridge or link carries nothing and that removing claims or links never meets an unmet requirement, checked on wave-grid's 21 claims copied as data, Lean v4.36.0"
+}
