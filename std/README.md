@@ -24,29 +24,42 @@ allowed. For a claim `x`, with the allowed lists `[]` (the plain `check`), `[h]`
 `[h, x]` in this order (`+` met, `-` not met; the table is computed by the `#guard`s of the
 module):
 
-| claim `x`            | level proven | level tested | level assumed |
-| -------------------- | ------------ | ------------ | ------------- |
-| proven, no name      | `++++`       | `++++`       | `++++`        |
-| proven, names `h`    | `-+-+`       | `-+-+`       | `-+-+`        |
-| tested, no name      | `----`       | `++++`       | `----`        |
-| tested, names `h`    | `----`       | `-+-+`       | `----`        |
-| assumed, no name     | `----`       | `----`       | `--++`        |
-| assumed, names `h`   | `----`       | `----`       | `---+`        |
-| unknown or refuted   | `----`       | `----`       | `----`        |
+| claim `x`          | proven | tested | assumed | unknown | refuted |
+| ------------------ | ------ | ------ | ------- | ------- | ------- |
+| proven, no name    | `++++` | `++++` | `++++`  | `++++`  | `++++`  |
+| proven, names `h`  | `-+-+` | `-+-+` | `-+-+`  | `-+-+`  | `-+-+`  |
+| tested, no name    | `----` | `++++` | `----`  | `++++`  | `++++`  |
+| tested, names `h`  | `----` | `-+-+` | `----`  | `-+-+`  | `-+-+`  |
+| assumed, no name   | `----` | `----` | `--++`  | `--++`  | `--++`  |
+| assumed, names `h` | `----` | `----` | `---+`  | `---+`  | `---+`  |
+| unknown, no name   | `----` | `----` | `----`  | `++++`  | `++++`  |
+| unknown, names `h` | `----` | `----` | `----`  | `-+-+`  | `-+-+`  |
+| refuted, no name   | `----` | `----` | `----`  | `----`  | `++++`  |
+| refuted, names `h` | `----` | `----` | `----`  | `----`  | `-+-+`  |
 
-So "level assumed, allowed `[x]`" is how a named assumption is accepted, "level proven, allowed
-`[h]`" is a proof that rests on `h`, and "level assumed, nothing allowed" accepts only a proven
-claim that needs no assumption.
+The columns are the level required. So "level assumed, allowed `[x]`" is how a named assumption
+is accepted, "level proven, allowed `[h]`" is a proof that rests on `h`, and "level assumed,
+nothing allowed" accepts only a proven claim that needs no assumption. The last two columns
+follow from the order of the levels, which has refuted at the bottom, and can surprise: under
+the plain `check` a requirement of the level refuted is met by every claim that carries
+nothing, a refuted claim that names no assumption included, and a requirement of the level
+unknown by the proven, tested and unknown claims that name none.
 
-Migration from a `check` that compared statuses only. Two uses change verdict, from met to
-unmet: a requirement for the level assumed that an assumed claim met, and a requirement met by
-a claim that names assumptions. Write each with `checkAllowing` and name what is accepted:
+Migration from a `check` that compared statuses only. These uses change verdict, from met to
+unmet: a requirement for the level assumed that an assumed claim met; a requirement for the
+level unknown or refuted that an assumed claim met (an assumed claim now meets no level under
+`check`); and a requirement, at any level, met by a claim that names assumptions. Write each
+with `checkAllowing` and name what is accepted:
 `{ claim := "x", required := .assumed, allowed := ["x"] }` for the assumed claim `x`, and
 `{ claim := "x", required := .proven, allowed := ["h"] }` for a proof that rests on `h`.
 Nothing else changes: for claims that are not assumed and name no assumption, `check` is the
 comparison of statuses (`Requirement.satisfied_iff_satisfiedLevel`), which stays available as
-`Requirement.SatisfiedLevel`. `Strengthened`, the relation of `check_mono`, now also asks that
-the stronger claim carry no assumption that the weaker did not.
+`Requirement.SatisfiedLevel`. The theorem `Requirement.SatisfiedAllowing.satisfied` is removed,
+since a requirement met under an allowed list need not be met by the plain check; its
+replacement is `Requirement.SatisfiedAllowing.satisfiedLevel` (allowing assumptions never
+lowers the level). `Strengthened`, the relation of `check_mono` and `checkAllowing_mono`, now
+also asks that the stronger claim carry no assumption that the weaker did not; the plain check
+alone needs only `StrengthenedPlain` (`check_mono_plain`).
 
 A claim cannot say that its assumptions are not known: an empty
 list reads as "none", so a caller that may not know them refuses such a claim before this

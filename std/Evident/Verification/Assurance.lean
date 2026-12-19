@@ -45,20 +45,26 @@ claim with the id `x`: its status, and whether it names the assumption `h`. A co
 level required. Each cell has four marks, for the allowed lists `[]` (the plain `check`), `[h]`,
 `[x]` and `[h, x]` in this order: `+` met, `-` not met.
 
-| claim `x`            | `proven` | `tested` | `assumed` |
-| -------------------- | -------- | -------- | --------- |
-| `proven`, no name    | `++++`   | `++++`   | `++++`    |
-| `proven`, names `h`  | `-+-+`   | `-+-+`   | `-+-+`    |
-| `tested`, no name    | `----`   | `++++`   | `----`    |
-| `tested`, names `h`  | `----`   | `-+-+`   | `----`    |
-| `assumed`, no name   | `----`   | `----`   | `--++`    |
-| `assumed`, names `h` | `----`   | `----`   | `---+`    |
-| `unknown`, no name   | `----`   | `----`   | `----`    |
-| `unknown`, names `h` | `----`   | `----`   | `----`    |
-| `refuted`, no name   | `----`   | `----`   | `----`    |
-| `refuted`, names `h` | `----`   | `----`   | `----`    |
+| claim `x`            | `proven` | `tested` | `assumed` | `unknown` | `refuted` |
+| -------------------- | -------- | -------- | --------- | --------- | --------- |
+| `proven`, no name    | `++++`   | `++++`   | `++++`    | `++++`    | `++++`    |
+| `proven`, names `h`  | `-+-+`   | `-+-+`   | `-+-+`    | `-+-+`    | `-+-+`    |
+| `tested`, no name    | `----`   | `++++`   | `----`    | `++++`    | `++++`    |
+| `tested`, names `h`  | `----`   | `-+-+`   | `----`    | `-+-+`    | `-+-+`    |
+| `assumed`, no name   | `----`   | `----`   | `--++`    | `--++`    | `--++`    |
+| `assumed`, names `h` | `----`   | `----`   | `---+`    | `---+`    | `---+`    |
+| `unknown`, no name   | `----`   | `----`   | `----`    | `++++`    | `++++`    |
+| `unknown`, names `h` | `----`   | `----`   | `----`    | `-+-+`    | `-+-+`    |
+| `refuted`, no name   | `----`   | `----`   | `----`    | `----`    | `++++`    |
+| `refuted`, names `h` | `----`   | `----`   | `----`    | `----`    | `-+-+`    |
 
-Three readings of it:
+The last two columns follow from the order of the levels, which has `refuted` at the bottom, and
+they can surprise. Under the plain `check`, a requirement of the level `refuted` is met by every
+claim that carries nothing, a `refuted` claim that names no assumption included: it asks for no
+evidence. A requirement of the level `unknown` is met by the `proven`, `tested` and `unknown`
+claims that name no assumption. An `assumed` claim meets neither: it carries its own id.
+
+Three readings of the table:
 
 * *level `assumed`, allowed `[x]`* is how a named assumption is accepted. The claim
   `rust_f32_is_ieee_binary32`, taken from a language reference, has the status `assumed`; the
@@ -72,6 +78,14 @@ Three readings of it:
 The level alone, without the assumptions, is `Requirement.SatisfiedLevel`. No check uses it; it
 states what `check` adds to it (`Requirement.Satisfied.satisfiedLevel`) and when the two agree
 (`Requirement.satisfied_iff_satisfiedLevel`).
+
+Migration from a `check` that compared statuses only. These uses change verdict, from met to
+unmet: a requirement for the level `assumed`, `unknown` or `refuted` that an `assumed` claim
+met (an `assumed` claim now meets no level under `check`), and a requirement, at any level, met
+by a claim that names assumptions. Each is written with `checkAllowing`, naming what is
+accepted. The theorem `Requirement.SatisfiedAllowing.satisfied` is removed, since it is false
+for the strict `Requirement.Satisfied`; its replacement is
+`Requirement.SatisfiedAllowing.satisfiedLevel`.
 
 What is proven, by theorem:
 
@@ -93,7 +107,11 @@ What is proven, by theorem:
   id carries an assumption (`Requirement.satisfied_iff_satisfiedLevel`);
 * strengthening evidence never turns "met" into "unmet": `check_mono`, `checkAllowing_mono`,
   where a stronger claim has a status at least as strong and carries no assumption that the
-  weaker did not (`Strengthened`);
+  weaker did not (`Strengthened`). The plain check needs less: only of a claim that carries
+  nothing, that what replaces it carries nothing and is at least as strong
+  (`StrengthenedPlain`, `check_mono_plain`; implied by `Strengthened`: `Strengthened.plain`),
+  and for one claim that is necessary (`StrengthenedPlain.of_satisfied_imp`). It is not enough
+  for `checkAllowing` (an `example` at the end of this file);
 * a requirement reads every claim with its id, so the verdict does not depend on the order of
   the claims (`Requirement.satisfied_perm`, `check_perm`) and a refuted claim with the id
   fails the requirement (`Requirement.not_satisfied_of_refuted`); this is at most as
@@ -110,8 +128,15 @@ What is proven, by theorem:
   outside the list fails it whatever its status
   (`Requirement.not_satisfiedAllowing_of_not_allowed`);
 * a requirement has no reason of refusal exactly when it is met
-  (`Requirement.refusals_eq_nil_iff`, `Requirement.refusals_nil_eq_nil_iff`), and the reasons
-  do not depend on the order of the claims, up to their own order (`Requirement.refusals_perm`).
+  (`Requirement.refusals_eq_nil_iff`, `Requirement.refusals_nil_eq_nil_iff`), the reasons
+  do not depend on the order of the claims, up to their own order (`Requirement.refusals_perm`),
+  and each reason is reported exactly when it applies (`Requirement.noClaim_mem_refusals`,
+  `Requirement.level_mem_refusals`, `Requirement.assumptions_mem_refusals`): a level that is
+  not reached is reported also when the assumptions of that claim are not allowed;
+* the check against an inventory does not depend on the order of the claims
+  (`checkComplete_perm`), and the check with allowed assumptions has an inventory form
+  (`checkAllowingComplete`) under which removing claims never turns "unmet" into "met"
+  (`Requirement.SatisfiedAllowingComplete.of_sublist`, `checkAllowingComplete_of_sublist`).
 
 What is not proven, and is false without an inventory: that removing claims never turns
 "unmet" into "met" (`Requirement.satisfied_of_refutation_deleted`).
@@ -482,8 +507,10 @@ theorem Requirement.Satisfied.satisfiedLevel {cs : List Claim} {r : Requirement}
 /-- Compatibility: when no claim of `cs` with the id `r.claim` carries an assumption, the check
 and the level alone are the same. -/
 theorem Requirement.satisfied_iff_satisfiedLevel {cs : List Claim} {r : Requirement}
-    (hno : ∀ c ∈ cs, c.id = r.claim → c.carried = []) : r.Satisfied cs ↔ r.SatisfiedLevel cs :=
-  ⟨Satisfied.satisfiedLevel, fun h => ⟨h.1, fun c hc hid => ⟨h.2 c hc hid, hno c hc hid⟩⟩⟩
+    (hno : ∀ c ∈ cs, c.id = r.claim → c.carried = []) :
+    r.Satisfied cs ↔ r.SatisfiedLevel cs :=
+  ⟨Satisfied.satisfiedLevel,
+    fun h => ⟨h.1, fun c hc hid => ⟨h.2 c hc hid, hno c hc hid⟩⟩⟩
 
 /-- Compatibility for a required status of `proven` or `tested`: when no claim of `cs` with the
 id `r.claim` names an assumption (`Claim.assumptions`), the check and the level alone are the
@@ -663,7 +690,8 @@ inductive Strengthened : List Claim → List Claim → Prop
 most as strong, and every assumption that it carries. -/
 theorem Strengthened.exists_of_mem_right {cs cs' : List Claim} (hs : Strengthened cs cs')
     {x' : Claim} (hx' : x' ∈ cs') :
-    ∃ x ∈ cs, x.id = x'.id ∧ x.status ≤ x'.status ∧ ∀ a ∈ x'.carried, a ∈ x.carried := by
+    ∃ x ∈ cs, x.id = x'.id ∧ x.status ≤ x'.status ∧
+      ∀ a ∈ x'.carried, a ∈ x.carried := by
   induction hs with
   | nil => exact nomatch hx'
   | cons hid hle hsub _ ih =>
@@ -683,22 +711,93 @@ theorem Strengthened.exists_of_mem_left {cs cs' : List Claim} (hs : Strengthened
     · obtain ⟨x', hx', h⟩ := ih hx
       exact ⟨x', List.mem_cons_of_mem _ hx', h⟩
 
-theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
-    (hs : Strengthened cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
+/-- `StrengthenedPlain cs cs'`: the weakest relation, position by position, under which the
+plain `check` is monotone. `cs'` lists the same ids in the same order as `cs`, and each claim of
+`cs` that carries no assumption is replaced by one that carries none and has a status at least
+as strong. A claim of `cs` that carries an assumption meets no requirement under `check`, so
+nothing is asked of what replaces it: its status may even be lower.
+
+It is implied by `Strengthened` (`Strengthened.plain`), it is enough for `check`
+(`check_mono_plain`), and for one claim it is necessary (`StrengthenedPlain.of_satisfied_imp`).
+It is not enough for `checkAllowing`: the `proven` claim that names `h` and the `refuted` claim
+that names `g` are related by it, and the first meets "`proven`, allowing `h`" while the second
+does not (an `example` at the end of this file). `checkAllowing_mono` needs `Strengthened`. -/
+inductive StrengthenedPlain : List Claim → List Claim → Prop
+  | nil : StrengthenedPlain [] []
+  | cons {c c' : Claim} {cs cs' : List Claim} :
+      c.id = c'.id → (c.carried = [] → c.status ≤ c'.status ∧ c'.carried = []) →
+      StrengthenedPlain cs cs' → StrengthenedPlain (c :: cs) (c' :: cs')
+
+/-- `Strengthened` implies the relation that the plain check needs. -/
+theorem Strengthened.plain {cs cs' : List Claim} (hs : Strengthened cs cs') :
+    StrengthenedPlain cs cs' := by
+  induction hs with
+  | nil => exact .nil
+  | cons hid hle hsub _ ih =>
+    refine .cons hid (fun hnil => ⟨hle, List.eq_nil_iff_forall_not_mem.2 fun a ha => ?_⟩) ih
+    have := hsub a ha
+    rw [hnil] at this
+    cases this
+
+theorem StrengthenedPlain.exists_of_mem_right {cs cs' : List Claim}
+    (hs : StrengthenedPlain cs cs') {x' : Claim} (hx' : x' ∈ cs') :
+    ∃ x ∈ cs, x.id = x'.id ∧
+      (x.carried = [] → x.status ≤ x'.status ∧ x'.carried = []) := by
+  induction hs with
+  | nil => exact nomatch hx'
+  | cons hid h _ ih =>
+    rcases List.mem_cons.1 hx' with rfl | hx'
+    · exact ⟨_, List.mem_cons_self .., hid, h⟩
+    · obtain ⟨x, hx, h⟩ := ih hx'
+      exact ⟨x, List.mem_cons_of_mem _ hx, h⟩
+
+theorem StrengthenedPlain.exists_of_mem_left {cs cs' : List Claim}
+    (hs : StrengthenedPlain cs cs') {x : Claim} (hx : x ∈ cs) : ∃ x' ∈ cs', x'.id = x.id := by
+  induction hs with
+  | nil => exact nomatch hx
+  | cons hid _ _ ih =>
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact ⟨_, List.mem_cons_self .., hid.symm⟩
+    · obtain ⟨x', hx', h⟩ := ih hx
+      exact ⟨x', List.mem_cons_of_mem _ hx', h⟩
+
+/-- A requirement satisfied under the plain check stays satisfied under `StrengthenedPlain`. -/
+theorem Requirement.Satisfied.mono_plain {cs cs' : List Claim} {r : Requirement}
+    (hs : StrengthenedPlain cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
   obtain ⟨⟨d, hd, hdid⟩, hall⟩ := h
   obtain ⟨d', hd', hdid'⟩ := hs.exists_of_mem_left hd
   refine ⟨⟨d', hd', hdid'.trans hdid⟩, fun x' hx' hxid' => ?_⟩
-  obtain ⟨x, hx, hxid, hxle, hsub⟩ := hs.exists_of_mem_right hx'
+  obtain ⟨x, hx, hxid, hx'⟩ := hs.exists_of_mem_right hx'
   obtain ⟨hreq, hnil⟩ := hall x hx (hxid.trans hxid')
-  refine ⟨Status.le_trans hreq hxle, List.eq_nil_iff_forall_not_mem.2 fun a ha => ?_⟩
-  have := hsub a ha
-  rw [hnil] at this
-  cases this
+  exact ⟨Status.le_trans hreq (hx' hnil).1, (hx' hnil).2⟩
 
-/-- Monotonicity: strengthening the evidence never turns "met" into "unmet". -/
+/-- Monotonicity of the plain check under the weakest relation: `StrengthenedPlain` never turns
+"met" into "unmet". -/
+theorem check_mono_plain {cs cs' : List Claim} {p : Profile} (hs : StrengthenedPlain cs cs')
+    (h : check cs p = .met) : check cs' p = .met :=
+  check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono_plain hs
+
+/-- Necessity, for one claim: if replacing `c` by `c'`, with the same id, turns no satisfied
+requirement into an unsatisfied one, the two are related as `StrengthenedPlain` asks. -/
+theorem StrengthenedPlain.of_satisfied_imp {c c' : Claim} (hid : c.id = c'.id)
+    (h : ∀ r : Requirement, r.Satisfied [c] → r.Satisfied [c']) :
+    StrengthenedPlain [c] [c'] :=
+  .cons hid (fun hnil =>
+    (h ⟨c.id, c.status⟩ ⟨⟨c, List.mem_singleton.2 rfl, rfl⟩, fun d hd _ => by
+      rw [List.mem_singleton.1 hd]; exact ⟨Status.le_refl _, hnil⟩⟩).2 c'
+      (List.mem_singleton.2 rfl) hid.symm) .nil
+
+/-- A corollary of `Requirement.Satisfied.mono_plain`, by `Strengthened.plain`. -/
+theorem Requirement.Satisfied.mono {cs cs' : List Claim} {r : Requirement}
+    (hs : Strengthened cs cs') (h : r.Satisfied cs) : r.Satisfied cs' :=
+  h.mono_plain hs.plain
+
+/-- Monotonicity: strengthening the evidence never turns "met" into "unmet". A corollary of
+`check_mono_plain`, which asks less; `Strengthened` is the relation that `checkAllowing_mono`
+needs. -/
 theorem check_mono {cs cs' : List Claim} {p : Profile} (hs : Strengthened cs cs')
     (h : check cs p = .met) : check cs' p = .met :=
-  check_met_iff.2 fun r hr => (check_met_iff.1 h r hr).mono hs
+  check_mono_plain hs.plain h
 
 /-- The verdict does not depend on the order of the claims. -/
 theorem check_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : Profile) :
@@ -758,6 +857,19 @@ theorem checkComplete_met_iff {inv : Inventory} {cs : List Claim} {p : Profile} 
   rw [← hnil]
   unfold checkComplete
   split <;> simp_all
+
+/-- The verdict against an inventory does not depend on the order of the claims. -/
+theorem checkComplete_perm {inv : Inventory} {cs cs' : List Claim} (hp : cs.Perm cs')
+    (p : Profile) : checkComplete inv cs p = checkComplete inv cs' p := by
+  have hf : (p.filter fun r => !r.holdsComplete inv cs) =
+      p.filter fun r => !r.holdsComplete inv cs' :=
+    List.filter_congr fun r _ => by
+      have : r.holds cs = r.holds cs' := Bool.eq_iff_iff.2 (by
+        rw [Requirement.holds_iff, Requirement.holds_iff]
+        exact Requirement.satisfied_perm hp)
+      simp only [Requirement.holdsComplete, hp.countP_eq, this]
+  unfold checkComplete
+  rw [hf]
 
 /-- Security: against an inventory that the claims `cs` match on the id of `r`, a sublist of
 `cs` satisfies `r` only if `cs` does. Removing claims never turns "unmet" into "met". -/
@@ -1477,6 +1589,53 @@ theorem checkAllowing_mono {cs cs' : List Claim} {p : AllowingProfile}
     (hs : Strengthened cs cs') (h : checkAllowing cs p = []) : checkAllowing cs' p = [] :=
   checkAllowing_eq_nil_iff.2 fun r hr => (checkAllowing_eq_nil_iff.1 h r hr).mono hs
 
+/-- `r` is satisfied by `cs` under `allowed`, and `cs` has exactly as many claims with id
+`r.claim` as the inventory `inv` says. -/
+def Requirement.SatisfiedAllowingComplete (inv : Inventory) (allowed : List String)
+    (cs : List Claim) (r : Requirement) : Prop :=
+  cs.countP (·.id == r.claim) = inv r.claim ∧ r.SatisfiedAllowing allowed cs
+
+/-- Check the claims `cs` against the profile `p` and the inventory `inv`: as `checkAllowing`,
+with a requirement also reported when the number of claims with its id is not the
+inventory's. -/
+def checkAllowingComplete (inv : Inventory) (cs : List Claim) (p : AllowingProfile) :
+    List AllowingRequirement :=
+  p.filter fun r => !(cs.countP (·.id == r.claim) == inv r.claim &&
+    r.toRequirement.holdsAllowing r.allowed cs)
+
+/-- Soundness and completeness against an inventory. -/
+theorem checkAllowingComplete_eq_nil_iff {inv : Inventory} {cs : List Claim}
+    {p : AllowingProfile} : checkAllowingComplete inv cs p = [] ↔
+      ∀ r ∈ p, r.toRequirement.SatisfiedAllowingComplete inv r.allowed cs := by
+  simp [checkAllowingComplete, List.filter_eq_nil_iff, Requirement.holdsAllowing_iff,
+    Requirement.SatisfiedAllowingComplete]
+
+/-- Security: against an inventory that the claims `cs` match on the id of `r`, a sublist of
+`cs` satisfies `r` under `allowed` only if `cs` does. Removing claims never turns "unmet" into
+"met", whatever is allowed. -/
+theorem Requirement.SatisfiedAllowingComplete.of_sublist {inv : Inventory}
+    {allowed : List String} {cs cs' : List Claim} {r : Requirement} (hsub : cs'.Sublist cs)
+    (hinv : cs.countP (·.id == r.claim) = inv r.claim)
+    (h : r.SatisfiedAllowingComplete inv allowed cs') :
+    r.SatisfiedAllowingComplete inv allowed cs := by
+  have hf : cs'.filter (·.id == r.claim) = cs.filter (·.id == r.claim) :=
+    (hsub.filter _).eq_of_length (by
+      rw [← List.countP_eq_length_filter, ← List.countP_eq_length_filter, h.1, hinv])
+  obtain ⟨⟨c, hc, hid⟩, hall⟩ := h.2
+  refine ⟨hinv, ⟨c, hsub.subset hc, hid⟩, fun d hd hdid => hall d ?_ hdid⟩
+  have hd' : d ∈ cs.filter (·.id == r.claim) := List.mem_filter.2 ⟨hd, by simpa using hdid⟩
+  rw [← hf] at hd'
+  exact (List.mem_filter.1 hd').1
+
+/-- Security: against an inventory that the claims `cs` match on every id of the profile, a
+sublist of `cs` reports nothing only if `cs` reports nothing. -/
+theorem checkAllowingComplete_of_sublist {inv : Inventory} {cs cs' : List Claim}
+    {p : AllowingProfile} (hsub : cs'.Sublist cs)
+    (hinv : ∀ r ∈ p, cs.countP (·.id == r.claim) = inv r.claim)
+    (h : checkAllowingComplete inv cs' p = []) : checkAllowingComplete inv cs p = [] :=
+  checkAllowingComplete_eq_nil_iff.2 fun r hr =>
+    (checkAllowingComplete_eq_nil_iff.1 h r hr).of_sublist hsub (hinv r hr)
+
 /-- The plain check is the check with nothing allowed: for a profile read with no allowed
 assumption, `checkAllowing` reports the requirements that `check` reports (`failing`), in the
 same order. -/
@@ -1543,6 +1702,92 @@ theorem Requirement.refusals_perm {allowed : List String} {cs cs' : List Claim}
   unfold refusals
   rw [hp.any_eq]
   exact (hp.flatMap_right _).append_left _
+
+/-- `noClaim` is a reason exactly when no claim has the id. -/
+theorem Requirement.noClaim_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} :
+    Refusal.noClaim ∈ r.refusals allowed cs ↔ ∀ c ∈ cs, c.id ≠ r.claim := by
+  have hno : ∀ c : Claim, Refusal.noClaim ∉
+      (if c.id == r.claim then
+        (if r.required.ble c.status then [] else [Refusal.level c.status]) ++
+          (if c.carried.all (allowed.contains ·) then []
+            else [Refusal.assumptions (c.carried.filter (!allowed.contains ·))])
+      else []) := by
+    intro c
+    split
+    · split <;> split <;> simp
+    · simp
+  simp only [refusals, List.mem_append, List.mem_flatMap]
+  constructor
+  · rintro (h | ⟨c, _, hc⟩)
+    · by_cases hany : cs.any (·.id == r.claim) = true
+      · simp [hany] at h
+      · simpa using hany
+    · exact absurd hc (hno c)
+  · intro h
+    have hany : cs.any (·.id == r.claim) = false := by simpa using h
+    exact .inl (by simp [hany])
+
+/-- `level s` is a reason exactly when a claim with the id has the status `s`, and `s` is below
+the level required. The level is reported whether or not the assumptions of that claim are
+allowed. -/
+theorem Requirement.level_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} {s : Status} : Refusal.level s ∈ r.refusals allowed cs ↔
+      ∃ c ∈ cs, c.id = r.claim ∧ c.status = s ∧ ¬ r.required ≤ s := by
+  have hle : ∀ c : Claim, r.required ≤ c.status ↔ r.required.ble c.status = true :=
+    fun _ => Iff.rfl
+  simp only [refusals, List.mem_append, List.mem_flatMap]
+  constructor
+  · rintro (h | ⟨c, hc, h⟩)
+    · split at h <;> simp at h
+    · refine ⟨c, hc, ?_⟩
+      split at h
+      · rename_i hid
+        rcases List.mem_append.1 h with h | h
+        · split at h
+          · simp at h
+          · rename_i hl
+            have hs : s = c.status := by simpa using h
+            exact ⟨by simpa using hid, hs.symm, hs ▸ fun h => hl ((hle c).1 h)⟩
+        · split at h <;> simp at h
+      · simp at h
+  · rintro ⟨c, hc, hid, rfl, hl⟩
+    refine .inr ⟨c, hc, ?_⟩
+    have hl' : r.required.ble c.status = false := by
+      simpa using fun h => hl ((hle c).2 h)
+    simp [hid, hl']
+
+/-- `assumptions as` is a reason exactly when a claim with the id carries assumptions outside
+`allowed`, and `as` lists them, in the order in which the claim carries them. -/
+theorem Requirement.assumptions_mem_refusals {allowed : List String} {cs : List Claim}
+    {r : Requirement} {as : List String} : Refusal.assumptions as ∈ r.refusals allowed cs ↔
+      ∃ c ∈ cs, c.id = r.claim ∧
+        as = c.carried.filter (!allowed.contains ·) ∧ as ≠ [] := by
+  have hne : ∀ c : Claim, c.carried.all (allowed.contains ·) = true ↔
+      c.carried.filter (!allowed.contains ·) = [] := by
+    intro c
+    simp [List.filter_eq_nil_iff]
+  simp only [refusals, List.mem_append, List.mem_flatMap]
+  constructor
+  · rintro (h | ⟨c, hc, h⟩)
+    · split at h <;> simp at h
+    · refine ⟨c, hc, ?_⟩
+      split at h
+      · rename_i hid
+        rcases List.mem_append.1 h with h | h
+        · split at h <;> simp at h
+        · split at h
+          · simp at h
+          · rename_i ha
+            have hs : as = c.carried.filter (!allowed.contains ·) := by simpa using h
+            exact ⟨by simpa using hid, hs, hs ▸ fun h => ha ((hne c).2 h)⟩
+      · simp at h
+  · rintro ⟨c, hc, hid, rfl, ha⟩
+    refine .inr ⟨c, hc, ?_⟩
+    have ha' : c.carried.all (allowed.contains ·) = false := by
+      simpa using fun h => ha ((hne c).1 h)
+    rw [show (c.id == r.claim) = true from beq_iff_eq.2 hid, ha']
+    simp
 
 end Evident.Verification.Assurance
 
@@ -1646,27 +1891,37 @@ private def testInventory (n : Nat) : Inventory := fun id => if id == "x" then n
   check [testClaim "x" .assumed] [⟨"x", .unknown⟩] = .unmet [⟨"x", .unknown⟩]
 
 /-- One row of the table of the module docstring: for the claim `x` with the status `s` and the
-named assumptions `as`, and each level `proven`, `tested`, `assumed`, four marks for the allowed
-lists `[]`, `[h]`, `[x]`, `[h, x]`: `+` met, `-` not met. -/
+named assumptions `as`, and each level `proven`, `tested`, `assumed`, `unknown`, `refuted`, four
+marks for the allowed lists `[]`, `[h]`, `[x]`, `[h, x]`: `+` met, `-` not met. -/
 private def tableRow (s : Status) (as : List String) : List String :=
-  [Status.proven, .tested, .assumed].map fun lvl =>
+  [Status.proven, .tested, .assumed, .unknown, .refuted].map fun lvl =>
     String.ofList <| [[], ["h"], ["x"], ["h", "x"]].map fun allowed =>
       if (Requirement.mk "x" lvl).holdsAllowing allowed [⟨"x", s, "", "", [], as⟩] then '+'
       else '-'
 
-#guard tableRow .proven [] = ["++++", "++++", "++++"]
-#guard tableRow .proven ["h"] = ["-+-+", "-+-+", "-+-+"]
-#guard tableRow .tested [] = ["----", "++++", "----"]
-#guard tableRow .tested ["h"] = ["----", "-+-+", "----"]
-#guard tableRow .assumed [] = ["----", "----", "--++"]
-#guard tableRow .assumed ["h"] = ["----", "----", "---+"]
-#guard tableRow .unknown [] = ["----", "----", "----"]
-#guard tableRow .unknown ["h"] = ["----", "----", "----"]
-#guard tableRow .refuted [] = ["----", "----", "----"]
-#guard tableRow .refuted ["h"] = ["----", "----", "----"]
+#guard tableRow .proven [] = ["++++", "++++", "++++", "++++", "++++"]
+#guard tableRow .proven ["h"] = ["-+-+", "-+-+", "-+-+", "-+-+", "-+-+"]
+#guard tableRow .tested [] = ["----", "++++", "----", "++++", "++++"]
+#guard tableRow .tested ["h"] = ["----", "-+-+", "----", "-+-+", "-+-+"]
+#guard tableRow .assumed [] = ["----", "----", "--++", "--++", "--++"]
+#guard tableRow .assumed ["h"] = ["----", "----", "---+", "---+", "---+"]
+#guard tableRow .unknown [] = ["----", "----", "----", "++++", "++++"]
+#guard tableRow .unknown ["h"] = ["----", "----", "----", "-+-+", "-+-+"]
+#guard tableRow .refuted [] = ["----", "----", "----", "----", "++++"]
+#guard tableRow .refuted ["h"] = ["----", "----", "----", "----", "-+-+"]
+-- `StrengthenedPlain` is not enough for `checkAllowing`: the `proven` claim that names `h` and
+-- the `refuted` claim that names `g` are related by it, since the first carries an assumption;
+-- under "`proven`, allowing `h`" the first is met and the second is not.
+example : StrengthenedPlain [⟨"x", .proven, "", "", [], ["h"]⟩]
+    [⟨"x", .refuted, "", "", [], ["g"]⟩] :=
+  .cons rfl (fun h => absurd h (by simp [Claim.carried])) .nil
+#guard checkAllowing [⟨"x", .proven, "", "", [], ["h"]⟩]
+    [{ claim := "x", required := .proven, allowed := ["h"] }] = [] &&
+  checkAllowing [⟨"x", .refuted, "", "", [], ["g"]⟩]
+    [{ claim := "x", required := .proven, allowed := ["h"] }] ≠ []
 -- The first mark of each cell is the plain `check`.
 #guard [Status.proven, .tested, .assumed, .unknown, .refuted].all fun s =>
-  [[], ["h"]].all fun as => [Status.proven, .tested, .assumed].all fun lvl =>
+  [[], ["h"]].all fun as => [Status.proven, .tested, .assumed, .unknown, .refuted].all fun lvl =>
     (check [⟨"x", s, "", "", [], as⟩] [⟨"x", lvl⟩] == .met) ==
       (Requirement.mk "x" lvl).holdsAllowing [] [⟨"x", s, "", "", [], as⟩]
 
