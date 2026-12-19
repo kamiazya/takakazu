@@ -376,9 +376,11 @@ What is proven, by theorem:
   (`Requirement.satisfied_iff_satisfiedById`);
 * the check against an inventory is sound and complete (`checkComplete_met_iff`,
   `checkSupportsComplete_eq_nil_iff`), and against an inventory that the full records match,
-  removing claims or supports never turns "unmet" into "met"
+  removing claims, supports or conclusions never turns "unmet" into "met"
   (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`,
-  `SupportRequirement.SatisfiedComplete.of_sublist`);
+  `SupportRequirement.SatisfiedComplete.of_sublist`), and removing a conclusion with the id of a
+  requirement on supports, one with no support included, is detected
+  (`SupportRequirement.not_satisfiedComplete_of_sublist`);
 * a requirement read with its allowed assumptions is at most as permissive as its level alone
   (`Requirement.SatisfiedAllowing.satisfiedLevel`), and a claim that it reads and that carries
   an assumption outside the list fails it whatever its status, when every supporting claim is
@@ -455,9 +457,11 @@ id (`not_satisfied_of_refuted`, `Conclusion.deriveFrom_refuted`). Supports given
 conclusions under one id are not read as one conclusion with both: `[⟨x, [s]⟩, ⟨x, [t]⟩]`
 needs each of `s` and `t` to meet a requirement that `[⟨x, [s, t]⟩]` meets with one of them,
 and a conclusion with the id and no support fails it. The inventory of supports counts the
-supports of every conclusion with the id, so a conclusion with no support is not counted, and
-removing it turns "unmet" into "met" against the inventory
-(`SupportRequirement.satisfiedComplete_of_empty_deleted`). `deriveFrom` and `deriveFromAbout`
+supports of every conclusion with the id, a conclusion with no support counting as one
+(`supportCount`), so removing any conclusion with the id is detected against it
+(`SupportRequirement.not_satisfiedComplete_of_sublist`); removing the only support of a
+conclusion keeps the count and leaves a conclusion that fails the requirement, and a support
+replaced by another keeps the count, as for claims. `deriveFrom` and `deriveFromAbout`
 read every claim with the key of a premise,
 but only the claims they are given: there is no inventory for a derivation, so removing the
 refuted record of two records under one key turns a refuted conclusion into a proven one
@@ -3011,8 +3015,9 @@ lowered together with the claims passes; its integrity is an assumption of every
 -/
 
 /-- An inventory of supports: for each conclusion id, the number of supports that the issuer
-of a set of conclusions says it issued for that conclusion
-(`SupportRequirement.SatisfiedComplete`). -/
+of a set of conclusions says it issued under that id, over every conclusion with the id, a
+conclusion with no support counting as one (`supportCount`,
+`SupportRequirement.SatisfiedComplete`). -/
 abbrev Inventory := String → Nat
 
 /-- An inventory of claims: for each id and subject, the number of claims with that id and
@@ -3843,53 +3848,73 @@ theorem Conclusion.deriveFrom_eq_first {cs : List Conclusion} (hnd : (cs.map (·
 
 The check of supports fails closed on a refuted support, so removing that support from a
 conclusion can turn "unmet" into "met". As for claims, this is detected only against an
-`Inventory`, which here gives the number of supports of each conclusion id, counted over every
-conclusion with that id (`SupportRequirement.SatisfiedComplete.of_sublist`). A conclusion with
-no support adds nothing to the count, so its removal is not detected
-(`SupportRequirement.satisfiedComplete_of_empty_deleted`). The integrity of the inventory is
-assumed, as for claims.
+`Inventory`, which here gives the count of each conclusion id (`supportCount`): the number of
+supports of every conclusion with that id, where a conclusion with no support counts as one.
+Every conclusion with the id is read and counted, and each counts at least one, so against an
+inventory that the full list matches, removing supports never turns "unmet" into "met"
+(`SupportRequirement.SatisfiedComplete.of_sublist`), and removing any conclusion with the id,
+with supports or without, is detected (`SupportRequirement.not_satisfiedComplete_of_sublist`).
+A conclusion with no support is not established and fails every requirement on its id, and
+`Conclusion.derive` gives one when a premise has no support, so its removal must not pass
+unnoticed. Removing the only support of a conclusion keeps the count, and leaves a conclusion
+with no support, which fails the requirement. The integrity of the inventory is assumed, as for
+claims.
 -/
 
-/-- `r` is satisfied by `cs`, and the conclusions of `cs` with id `r.conclusion` have together
-exactly as many supports as the inventory `inv` says: every conclusion with the id is counted,
-as every one is read. -/
+/-- The count of the conclusions of `cs` with the id `k`, as an inventory gives it: the number
+of supports of each, where a conclusion with no support counts as one, summed over every
+conclusion with the id. -/
+def supportCount (cs : List Conclusion) (k : String) : Nat :=
+  ((cs.filter (·.id == k)).map fun c => max 1 c.supports.length).sum
+
+/-- `r` is satisfied by `cs`, and the count of the conclusions of `cs` with id `r.conclusion`
+(`supportCount`: every conclusion with the id, one with no support counting as one) is the
+inventory's. -/
 def SupportRequirement.SatisfiedComplete (inv : Inventory) (cs : List Conclusion)
     (r : SupportRequirement) : Prop :=
-  ((cs.filter (·.id == r.conclusion)).flatMap (·.supports)).length = inv r.conclusion ∧
-    r.Satisfied cs
+  supportCount cs r.conclusion = inv r.conclusion ∧ r.Satisfied cs
 
 /-- The computable form of `SupportRequirement.SatisfiedComplete`. -/
 def SupportRequirement.holdsComplete (inv : Inventory) (cs : List Conclusion)
     (r : SupportRequirement) : Bool :=
-  ((cs.filter (·.id == r.conclusion)).flatMap (·.supports)).length == inv r.conclusion &&
-    r.holds cs
+  supportCount cs r.conclusion == inv r.conclusion && r.holds cs
 
 theorem SupportRequirement.holdsComplete_iff (inv : Inventory) (cs : List Conclusion)
     (r : SupportRequirement) : r.holdsComplete inv cs = true ↔ r.SatisfiedComplete inv cs := by
   rw [holdsComplete, SatisfiedComplete, Bool.and_eq_true, beq_iff_eq, holds_iff]
 
 /-- Compatibility: when the ids of `cs` are pairwise distinct, the check against an inventory
-counts the supports of the first conclusion with the id and reads that conclusion only. -/
+counts the supports of the first conclusion with the id and reads that conclusion only. (A
+conclusion with no support counts as one, and fails the requirement on either side.) -/
 theorem SupportRequirement.satisfiedComplete_iff_first {inv : Inventory} {cs : List Conclusion}
     {r : SupportRequirement} (hnd : (cs.map (·.id)).Nodup) :
     r.SatisfiedComplete inv cs ↔
       (∃ c, cs.find? (·.id == r.conclusion) = some c ∧ c.supports.length = inv r.conclusion) ∧
         r.SatisfiedFirst cs := by
-  rw [SatisfiedComplete, satisfied_iff_satisfiedFirst hnd,
+  rw [SatisfiedComplete, satisfied_iff_satisfiedFirst hnd, supportCount,
     filter_eq_find?_toList Conclusion.id hnd r.conclusion]
   unfold SatisfiedFirst
-  cases cs.find? (·.id == r.conclusion) <;> simp
+  cases hf : cs.find? (·.id == r.conclusion) with
+  | none => simp
+  | some c =>
+    simp only [Option.toList_some, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+      Nat.add_zero, Option.some.injEq, exists_eq_left']
+    constructor
+    · rintro ⟨h1, h2, s, hs, hm⟩
+      exact ⟨(Nat.max_eq_right (List.length_pos_of_mem hs)).symm.trans h1, h2, s, hs, hm⟩
+    · rintro ⟨h1, h2, s, hs, hm⟩
+      exact ⟨(Nat.max_eq_right (List.length_pos_of_mem hs)).trans h1, h2, s, hs, hm⟩
 
 /-- The verdict against an inventory does not depend on the order of the conclusions. -/
 theorem SupportRequirement.satisfiedComplete_perm {inv : Inventory} {cs cs' : List Conclusion}
     {r : SupportRequirement} (hp : cs.Perm cs') :
     r.SatisfiedComplete inv cs ↔ r.SatisfiedComplete inv cs' := by
-  rw [SatisfiedComplete, SatisfiedComplete, satisfied_perm hp,
-    ((hp.filter _).flatMap_right (·.supports)).length_eq]
+  rw [SatisfiedComplete, SatisfiedComplete, satisfied_perm hp, supportCount, supportCount,
+    ((hp.filter _).map _).sum_nat]
 
 /-- Check the conclusions `cs` against the profile `p` and the inventory `inv`: as
-`checkSupports`, with a requirement also reported when the number of supports of its
-conclusion is not the inventory's. -/
+`checkSupports`, with a requirement also reported when the count of the conclusions with its
+id (`supportCount`) is not the inventory's. -/
 def checkSupportsComplete (inv : Inventory) (cs : List Conclusion) (p : SupportProfile) :
     List SupportRequirement :=
   p.filter fun r => !r.holdsComplete inv cs
@@ -3911,33 +3936,61 @@ theorem checkSupportsComplete_perm {inv : Inventory} {cs cs' : List Conclusion}
     rw [SupportRequirement.holdsComplete_iff, SupportRequirement.holdsComplete_iff]
     exact SupportRequirement.satisfiedComplete_perm hp))
 
-private theorem zip_sublist_length_le : ∀ {l' l : List Conclusion}, l'.length = l.length →
+/-- Removing conclusions lowers the count, by at least one for each conclusion removed. -/
+private theorem count_sublist {l' l : List Conclusion} (h : l'.Sublist l) :
+    (l'.map fun c => max 1 c.supports.length).sum ≤ (l.map fun c => max 1 c.supports.length).sum ∧
+      ((l'.map fun c => max 1 c.supports.length).sum =
+        (l.map fun c => max 1 c.supports.length).sum → l' = l) := by
+  induction h with
+  | slnil => exact ⟨Nat.le_refl _, fun _ => rfl⟩
+  | cons a _ ih =>
+    simp only [List.map_cons, List.sum_cons]
+    have := ih.1
+    have := Nat.le_max_left 1 a.supports.length
+    exact ⟨by omega, fun h => absurd h (by omega)⟩
+  | cons_cons a _ ih =>
+    simp only [List.map_cons, List.sum_cons]
+    have := ih.1
+    exact ⟨by omega, fun h => by rw [ih.2 (by omega)]⟩
+
+private theorem zip_sublist_count_le : ∀ {l' l : List Conclusion}, l'.length = l.length →
     (∀ p ∈ l'.zip l, p.1.supports.Sublist p.2.supports) →
-    (l'.flatMap (·.supports)).length ≤ (l.flatMap (·.supports)).length
+    (l'.map fun c => max 1 c.supports.length).sum ≤ (l.map fun c => max 1 c.supports.length).sum
   | [], [], _, _ => Nat.le_refl _
   | a :: as, b :: bs, hl, h => by
     have hab : a.supports.Sublist b.supports := h (a, b) (by simp)
-    have ih := zip_sublist_length_le (l' := as) (l := bs) (by simpa using hl)
+    have ih := zip_sublist_count_le (l' := as) (l := bs) (by simpa using hl)
       fun p hp => h p (by simp [hp])
-    simp only [List.flatMap_cons, List.length_append]
+    simp only [List.map_cons, List.sum_cons]
     have := hab.length_le
+    have : max 1 a.supports.length ≤ max 1 b.supports.length := by
+      simp only [Nat.max_def]
+      split <;> split <;> omega
     omega
   | [], _ :: _, hl, _ => by simp at hl
   | _ :: _, [], hl, _ => by simp at hl
 
 private theorem zip_sublist_eq {k : String} : ∀ {l' l : List Conclusion},
     l'.length = l.length → (∀ p ∈ l'.zip l, p.1.supports.Sublist p.2.supports) →
-    (∀ c ∈ l', c.id = k) → (∀ c ∈ l, c.id = k) →
-    (l'.flatMap (·.supports)).length = (l.flatMap (·.supports)).length → l' = l
-  | [], [], _, _, _, _, _ => rfl
-  | a :: as, b :: bs, hl, h, hk', hk, hlen => by
+    (∀ c ∈ l', c.supports ≠ []) → (∀ c ∈ l', c.id = k) → (∀ c ∈ l, c.id = k) →
+    (l'.map fun c => max 1 c.supports.length).sum =
+      (l.map fun c => max 1 c.supports.length).sum → l' = l
+  | [], [], _, _, _, _, _, _ => rfl
+  | a :: as, b :: bs, hl, h, hne, hk', hk, hlen => by
     have hab : a.supports.Sublist b.supports := h (a, b) (by simp)
     have hrest : ∀ p ∈ as.zip bs, p.1.supports.Sublist p.2.supports :=
       fun p hp => h p (by simp [hp])
     have hl' : as.length = bs.length := by simpa using hl
-    simp only [List.flatMap_cons, List.length_append] at hlen
+    simp only [List.map_cons, List.sum_cons] at hlen
     have h1 := hab.length_le
-    have h2 := zip_sublist_length_le hl' hrest
+    have h2 := zip_sublist_count_le hl' hrest
+    have ha : 1 ≤ a.supports.length :=
+      List.length_pos_iff.2 (hne a (List.mem_cons_self ..))
+    have e1 : max 1 a.supports.length = a.supports.length := Nat.max_eq_right ha
+    have e2 := Nat.le_max_right 1 b.supports.length
+    have e3 : max 1 a.supports.length ≤ max 1 b.supports.length := by
+      simp only [Nat.max_def]
+      split <;> split <;> omega
     have hs : a.supports = b.supports := hab.eq_of_length (by omega)
     have hid : a.id = b.id :=
       (hk' a (List.mem_cons_self ..)).trans (hk b (List.mem_cons_self ..)).symm
@@ -3946,45 +3999,50 @@ private theorem zip_sublist_eq {k : String} : ∀ {l' l : List Conclusion},
       cases b
       dsimp only at hs hid
       rw [hs, hid]
-    rw [hab', zip_sublist_eq hl' hrest (fun c hc => hk' c (List.mem_cons_of_mem _ hc))
+    rw [hab', zip_sublist_eq hl' hrest (fun c hc => hne c (List.mem_cons_of_mem _ hc))
+      (fun c hc => hk' c (List.mem_cons_of_mem _ hc))
       (fun c hc => hk c (List.mem_cons_of_mem _ hc)) (by omega)]
-  | [], _ :: _, hl, _, _, _, _ => by simp at hl
-  | _ :: _, [], hl, _, _, _, _ => by simp at hl
+  | [], _ :: _, hl, _, _, _, _, _ => by simp at hl
+  | _ :: _, [], hl, _, _, _, _, _ => by simp at hl
 
-/-- Security: against an inventory that the conclusions of `cs` with the id of `r` match, the
-list `cs'` whose conclusions with that id are those of `cs`, in the same order, each with a
-sublist of its supports, satisfies `r` only if `cs` does. Removing supports never turns
-"unmet" into "met". Removing a whole conclusion with the id is detected when it has a support
-(the count changes) and not when it has none
-(`SupportRequirement.satisfiedComplete_of_empty_deleted`). -/
+/-- Security: against an inventory that `cs` matches on the id of `r`, a list `cs'` whose
+conclusions with that id are some of those of `cs` (a sublist `l`), in the same order, each with
+a sublist of its supports, satisfies `r` only if `cs` does. Removing supports, or conclusions
+with the id, with supports or without, never turns "unmet" into "met". -/
 theorem SupportRequirement.SatisfiedComplete.of_sublist {inv : Inventory}
-    {cs cs' : List Conclusion} {r : SupportRequirement}
-    (hn : (cs'.filter (·.id == r.conclusion)).length = (cs.filter (·.id == r.conclusion)).length)
-    (hsub : ∀ p ∈ (cs'.filter (·.id == r.conclusion)).zip (cs.filter (·.id == r.conclusion)),
-      p.1.supports.Sublist p.2.supports)
-    (hinv : ((cs.filter (·.id == r.conclusion)).flatMap (·.supports)).length = inv r.conclusion)
+    {cs cs' : List Conclusion} {r : SupportRequirement} {l : List Conclusion}
+    (hl : l.Sublist (cs.filter (·.id == r.conclusion)))
+    (hn : (cs'.filter (·.id == r.conclusion)).length = l.length)
+    (hsub : ∀ p ∈ (cs'.filter (·.id == r.conclusion)).zip l, p.1.supports.Sublist p.2.supports)
+    (hinv : supportCount cs r.conclusion = inv r.conclusion)
     (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs := by
   obtain ⟨hlen, hsat⟩ := h
-  have heq := zip_sublist_eq hn hsub
+  have hne : ∀ c ∈ cs'.filter (·.id == r.conclusion), c.supports ≠ [] := fun c hc h0 => by
+    obtain ⟨_, s, hs, _⟩ := hsat.2 c (List.mem_filter.1 hc).1 (by simpa using (List.mem_filter.1 hc).2)
+    rw [h0] at hs
+    cases hs
+  have h1 := zip_sublist_count_le hn hsub
+  have h2 := count_sublist hl
+  unfold supportCount at hlen hinv
+  have hlf : l = cs.filter (·.id == r.conclusion) := h2.2 (by omega)
+  subst hlf
+  have heq := zip_sublist_eq hn hsub hne
     (fun c hc => by simpa using (List.mem_filter.1 hc).2)
-    (fun c hc => by simpa using (List.mem_filter.1 hc).2) (hlen.trans hinv.symm)
+    (fun c hc => by simpa using (List.mem_filter.1 hc).2) (by omega)
   exact ⟨hinv, satisfied_filter.1 (by rw [← heq]; exact satisfied_filter.2 hsat)⟩
 
-/-- The limit of an inventory that counts supports: a conclusion with the id and no support
-fails the requirement, and removing it keeps the count, so the removal turns "unmet" into
-"met". -/
-theorem SupportRequirement.satisfiedComplete_of_empty_deleted (x e s : String) :
-    ¬ (SupportRequirement.mk x .proven []).SatisfiedComplete (fun _ => 1)
-        [⟨x, [⟨.proven, e, s, []⟩]⟩, ⟨x, []⟩] ∧
-      (SupportRequirement.mk x .proven []).SatisfiedComplete (fun _ => 1)
-        [⟨x, [⟨.proven, e, s, []⟩]⟩] := by
-  refine ⟨fun ⟨_, _, hall⟩ => ?_, by simp, ⟨_, List.mem_singleton_self _, rfl⟩,
-    fun d hd _ => ?_⟩
-  · obtain ⟨_, _, hm, _⟩ := hall ⟨x, []⟩ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) rfl
-    cases hm
-  · rw [List.mem_singleton.1 hd]
-    exact ⟨fun t ht hr => (by rw [List.mem_singleton.1 ht] at hr; cases hr),
-      _, List.mem_singleton_self _, Status.le_refl _, fun _ h => nomatch h⟩
+/-- Security: against an inventory that `cs` matches on the id of `r`, removing any conclusion
+with that id from `cs`, with supports or without, is detected: what remains does not satisfy `r`
+against the inventory. A conclusion with no support counts as one (`supportCount`). -/
+theorem SupportRequirement.not_satisfiedComplete_of_sublist {inv : Inventory}
+    {cs cs' : List Conclusion} {r : SupportRequirement} (hsub : cs'.Sublist cs)
+    (hinv : supportCount cs r.conclusion = inv r.conclusion)
+    (hne : cs'.filter (·.id == r.conclusion) ≠ cs.filter (·.id == r.conclusion)) :
+    ¬ r.SatisfiedComplete inv cs' := by
+  rintro ⟨hlen, _⟩
+  have h2 := count_sublist (hsub.filter (·.id == r.conclusion))
+  unfold supportCount at hlen hinv
+  exact hne (h2.2 (by omega))
 
 /-! ## Requirements with allowed assumptions
 
@@ -6385,12 +6443,30 @@ private def testEvidence : List Claim := [testClaimAbout "x" "model" .proven]
 #guard checkSupportsComplete (testInventory 1)
   [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .proven]⟩] [testSupportRequirement] =
   [testSupportRequirement]
--- The limit of counting supports: removing a conclusion with no support keeps the count and
--- turns "unmet" into "met" (`SupportRequirement.satisfiedComplete_of_empty_deleted`).
+-- A conclusion with no support counts as one, so its removal is detected
+-- (`SupportRequirement.not_satisfiedComplete_of_sublist`): the issued list fails, and so does
+-- the list without the empty conclusion, in either order.
+#guard supportCount [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩, ⟨"y", [testSupport .proven]⟩] "x" = 2
+#guard checkSupportsComplete (testInventory 2) [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2) [⟨"x", []⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2) [⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
 #guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩]
   [testSupportRequirement] = [testSupportRequirement]
-#guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩]
-  [testSupportRequirement] = []
+#guard checkSupportsComplete (testInventory 1) [⟨"x", []⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 1) [⟨"x", []⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+-- With the inventory that the issuer computes from the issued list, the list without its empty
+-- conclusion is refused, in either order of the issued list.
+#guard checkSupportsComplete (supportCount [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩])
+  [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (supportCount [⟨"x", []⟩, ⟨"x", [testSupport .proven]⟩])
+  [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (supportCount [⟨"x", [testSupport .proven]⟩])
+  [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = []
 -- `Conclusion.deriveFrom` takes every conclusion with the id of a premise as a premise: from a
 -- proven and a refuted conclusion under one id it derives a refuted support, in either order.
 #guard (Conclusion.deriveFrom [⟨"p", [testSupport .proven]⟩, ⟨"p", [testSupport .refuted]⟩]
