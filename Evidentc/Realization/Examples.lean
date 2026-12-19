@@ -19,14 +19,25 @@ choice: `planFull` serves the full range of a word with `split` (`direct` does n
 `planApprox` serves a use that accepts an error of `2`, on the other target, with `fixed`.
 
 Each implementation is read by `model_frontend`, which gives its `Lowering` for the plain
-convention (`wordConvention`) with the theorem `denote_eq` as the proof of `agrees`. Code is
-generated with the claims and the available sites, and only for a plan that passes the check.
-The printed Rust and WGSL are pinned by `#guard`, and
-`planFull_rust_meets`, `planSmall_rust_meets` and `planApprox_wgsl_meets` state that a
-function is generated and what it returns: the returned word, as a number, relates to
-`scale x.toNat`. `scale_plan_nonvacuous` shows that
-those statements are not vacuous: a plan exists, passes the check, generates a function, and
-the function returns the model's value on an input.
+convention (`wordConvention`) with the theorem `denote_eq` as the proof of `agrees`. The
+bounds of each use on its one argument word are stated with their proof (`boundsFull`,
+`boundsSmall`, `boundsApprox`). Code is generated with the claims and the available sites,
+and only for a plan that passes the check.
+
+The claims (`claims`) are written as an issuer would write them: each names the id of a
+realization, the site and the full text of the function it is about (`directRust`,
+`splitRust`, `fixedWgsl`), and the range of the parameter `x` on which it holds. The check
+computes the subject it requires from the function it generates, so a plan passes only when
+the text in the claim is the text that is printed.
+
+What is checked by the kernel, and what is evaluated: the printer is not evaluated by the
+kernel, so that a plan passes with `claims`, and the text that is printed, are evaluated
+(`#guard`). `planFull_rust_meets`, `planSmall_rust_meets` and `planApprox_wgsl_meets` are
+theorems for every list of claims and of sites: a function returned for the plan returns a
+word that, as a number, relates to `scale x.toNat`. `scale_plan_nonvacuous` is a theorem
+too: for the claim that the plan's requirement asks for (`ownClaim`, built from the term of
+the generated function and not from its text), `planFull` passes the check, a function is
+returned, and it returns the model's value on an input.
 -/
 
 namespace Evidentc.Realization.Examples
@@ -156,22 +167,7 @@ def planSmallSplit : Plan scale needSmall where
   fit := { covers := fun a (h : a < 65536) => show a < 2 ^ 32 by omega,
            accuracy := rfl, site := rfl }
 
-/-! ## Checking the plans -/
-
-def proven (id : String) : Assurance.Claim :=
-  { id, status := .proven, evidence := "", scope := "", premises := [], assumptions := [] }
-
-/-- The claims of the three theorems above. -/
-def claims : List Assurance.Claim :=
-  [proven "scale.direct.realizes", proven "scale.split.realizes", proven "scale.fixed.realizes"]
-
-theorem planFull_check : Plan.check claims [.rust, .wgsl] planFull = .ok () := rfl
-
-theorem planSmall_check : Plan.check claims [.rust] planSmall = .ok () := rfl
-
-theorem planApprox_check : Plan.check claims [.wgsl] planApprox = .ok () := rfl
-
-/-! ## Generated code -/
+/-! ## Lowerings and bounds -/
 
 model_frontend directModel from directImpl
 model_frontend splitModel from splitImpl
@@ -192,55 +188,152 @@ def fixedLowering : Lowering wordConvention fixed where
   arity := fun _ => rfl
   agrees := fixedModel.denote_eq
 
--- The printed code, computed by compiled code.
-#guard (match Plan.toRust? claims [.rust, .wgsl] planFull splitLowering "scale" with
-  | .ok f => f.print
-  | .error _ => "refused") ==
+/-- The one argument word of the plain convention is inside one interval. -/
+theorem within_word {lo hi : Int} (x : BitVec 32) (h : lo ≤ x.toNat ∧ (x.toNat : Int) ≤ hi) :
+    Within [⟨lo, hi⟩] (wordConvention.args x) :=
+  ⟨h, trivial⟩
+
+/-- Every word is passed. -/
+def boundsFull : Bounds needFull wordConvention where
+  intervals := [⟨0, 4294967295⟩]
+  inside := fun x _ => within_word x ⟨by omega, by have := x.isLt; omega⟩
+
+/-- The words below `65536` are passed. -/
+def boundsSmall : Bounds needSmall wordConvention where
+  intervals := [⟨0, 65535⟩]
+  inside := fun x (h : x.toNat < 65536) => within_word x ⟨by omega, by omega⟩
+
+/-- The words below `65536` are passed. -/
+def boundsApprox : Bounds needApprox wordConvention where
+  intervals := [⟨0, 65535⟩]
+  inside := fun x (h : x.toNat < 65536) => within_word x ⟨by omega, by omega⟩
+
+/-! ## Claims -/
+
+/-- The text printed for `direct` in Rust under the name `scale`. -/
+def directRust : String := "pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}"
+
+/-- The text printed for `split` in Rust under the name `scale`. -/
+def splitRust : String :=
   "pub fn scale(x: u32) -> u32 {\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}"
 
-#guard (match Plan.toRust? claims [.rust] planSmall directLowering "scale" with
-  | .ok f => f.print
-  | .error _ => "refused") == "pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}"
+/-- The text printed for `fixed` in WGSL under the name `scale`. -/
+def fixedWgsl : String := "fn scale(x: u32) -> u32 {\n    return (x * 45875u) >> 16u;\n}"
 
-#guard (match Plan.toWgsl? claims [.wgsl] planApprox fixedLowering "scale" with
-  | .ok f => f.print
-  | .error _ => "refused") == "fn scale(x: u32) -> u32 {\n    return (x * 45875u) >> 16u;\n}"
+/-- The inputs from `lo` to `hi` of the parameter `x`. -/
+def inputs (lo hi : Int) : Assurance.Domain := ⟨[("x", ⟨lo, hi⟩)]⟩
 
-/-- The Rust function of `planFull` returns the model's value on every word. -/
-theorem planFull_rust_meets :
-    ∃ f, Plan.toRust? claims [.rust, .wgsl] planFull splitLowering "scale" = .ok f ∧
-      ∀ x : BitVec 32, ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat :=
-  ⟨_, rfl, fun x => Plan.toRust?_meets (claims := claims) (available := [.rust, .wgsl]) planFull
-    splitLowering "scale" rfl x x.isLt⟩
+/-- A proven claim with the id `id`, as an issuer writes it: about the text `code` at `site`,
+for the parameter `x` from `lo` to `hi`. -/
+def provenAbout (id : String) (site : Site) (code : String) (lo hi : Int) : Assurance.Claim :=
+  { id, status := .proven, evidence := "", scope := "", premises := [], assumptions := [],
+    subject := some (subject site code), domain := some (inputs lo hi) }
 
-/-- The Rust function of `planSmall` returns the model's value on every word below `65536`. -/
-theorem planSmall_rust_meets :
-    ∃ f, Plan.toRust? claims [.rust] planSmall directLowering "scale" = .ok f ∧
-      ∀ x : BitVec 32, x.toNat < 65536 →
-        ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat :=
-  ⟨_, rfl, fun x hx => Plan.toRust?_meets (claims := claims) (available := [.rust]) planSmall
-    directLowering "scale" rfl x hx⟩
-
-/-- The WGSL function of `planApprox` returns a value within `2` of the model's on every word
+/-- The claims of the three theorems above, each about the text of its function and over the
+inputs of its theorem: `direct` where `7 * x` does not wrap, `split` on every word, `fixed`
 below `65536`. -/
-theorem planApprox_wgsl_meets :
-    ∃ f, Plan.toWgsl? claims [.wgsl] planApprox fixedLowering "scale" = .ok f ∧
-      ∀ x : BitVec 32, x.toNat < 65536 →
-        ∃ w, f.eval [x] = some w ∧
-          w.toNat ≤ scale x.toNat + 2 ∧ scale x.toNat ≤ w.toNat + 2 :=
-  ⟨_, rfl, fun x hx => Plan.toWgsl?_meets (claims := claims) (available := [.wgsl]) planApprox
-    fixedLowering "scale" rfl x hx⟩
+def claims : List Assurance.Claim :=
+  [provenAbout "scale.direct.realizes" .rust directRust 0 613566756,
+   provenAbout "scale.split.realizes" .rust splitRust 0 4294967295,
+   provenAbout "scale.fixed.realizes" .wgsl fixedWgsl 0 65535]
 
-/-- **Non-vacuity.** A plan exists for the model, it passes the check, a function is generated
-from it, and that function returns the model's value on an input: `scale 1000 = 700`. -/
+/-! ## Generated code -/
+
+-- Each plan passes the check with `claims`, and the text that is printed is the text that
+-- its claim is about. Evaluated by compiled code.
+#guard (match Plan.toRust? claims [.rust, .wgsl] planFull splitLowering boundsFull "scale" with
+  | .ok f => f.print
+  | .error _ => "refused") == splitRust
+
+#guard (match Plan.toRust? claims [.rust] planSmall directLowering boundsSmall "scale" with
+  | .ok f => f.print
+  | .error _ => "refused") == directRust
+
+#guard (match Plan.toWgsl? claims [.wgsl] planApprox fixedLowering boundsApprox "scale" with
+  | .ok f => f.print
+  | .error _ => "refused") == fixedWgsl
+
+/-- A Rust function returned for `planFull` returns the model's value on every word, for
+every list of claims and of sites. -/
+theorem planFull_rust_meets {claims : List Assurance.Claim} {available : List Site}
+    {name : String} {f : Rust.U32FnDef}
+    (h : Plan.toRust? claims available planFull splitLowering boundsFull name = .ok f)
+    (x : BitVec 32) : ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat :=
+  Plan.toRust?_meets h x x.isLt
+
+/-- A Rust function returned for `planSmall` returns the model's value on every word below
+`65536`. -/
+theorem planSmall_rust_meets {claims : List Assurance.Claim} {available : List Site}
+    {name : String} {f : Rust.U32FnDef}
+    (h : Plan.toRust? claims available planSmall directLowering boundsSmall name = .ok f)
+    (x : BitVec 32) (hx : x.toNat < 65536) : ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat :=
+  Plan.toRust?_meets h x hx
+
+/-- A WGSL function returned for `planApprox` returns a value within `2` of the model's on
+every word below `65536`. -/
+theorem planApprox_wgsl_meets {claims : List Assurance.Claim} {available : List Site}
+    {name : String} {f : Wgsl.U32FnDef}
+    (h : Plan.toWgsl? claims available planApprox fixedLowering boundsApprox name = .ok f)
+    (x : BitVec 32) (hx : x.toNat < 65536) :
+    ∃ w, f.eval [x] = some w ∧ w.toNat ≤ scale x.toNat + 2 ∧ scale x.toNat ≤ w.toNat + 2 :=
+  Plan.toWgsl?_meets h x hx
+
+/-! ## The check can be passed -/
+
+section OwnClaim
+
+variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
+
+/-- The claim that the requirement of a plan asks for, proven and without an assumption: the
+id of the chosen realization, about `code` at the plan's site, over the range of the bounds.
+A fixture: its subject is the term of the generated function's text, not a text that an
+issuer wrote, and nothing in the library issues claims. -/
+def ownClaim (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv)
+    (code : Code) : Assurance.Claim :=
+  { id := p.chosen.claim, status := .proven, evidence := "", scope := "", premises := [],
+    assumptions := [], subject := some (subject p.chosen.site code.print),
+    domain := some (l.range b.intervals) }
+
+/-- **The check is not vacuous.** A plan whose function is generated, whose site is
+available, whose range is well formed and whose need has no further requirement passes the
+check with the one claim that its requirement asks for. -/
+theorem check_ownClaim {p : Plan m need} {l : Lowering conv p.chosen} {b : Bounds need conv}
+    {name : String} {code : Code} {available : List Site} (hcode : p.code? l name = .ok code)
+    (hs : p.chosen.site ∈ available) (hwf : (l.range b.intervals).wellFormed = true)
+    (hp : need.profile = []) :
+    Plan.check [ownClaim p l b code] available p l b name = .ok code := by
+  refine Plan.check_ok_iff.2 ⟨hcode, hs, Assurance.check_met_iff.2 fun r hr => ?_⟩
+  have hr : r = p.claimRequirement l b code := by simpa [Plan.requirements, hp] using hr
+  subst hr
+  have hle : need.evidence.status ≤ Assurance.Status.proven := by
+    generalize need.evidence = a
+    cases a <;> decide
+  exact ⟨⟨_, List.mem_singleton.2 rfl,
+      ⟨⟨rfl, rfl⟩, Assurance.Requirement.covers_of_domain_eq rfl⟩, ⟨hle, rfl⟩,
+      fun d hd _ _ => by rw [List.mem_singleton.1 hd]; exact ⟨hle, rfl⟩⟩,
+    fun d hd hrf => by
+      rw [List.mem_singleton.1 hd] at hrf
+      exact Assurance.Status.noConfusion hrf.2.1,
+    hwf, fun d hd _ => by rw [List.mem_singleton.1 hd]; exact hwf⟩
+
+end OwnClaim
+
+/-- **Non-vacuity.** A plan exists for the model, it passes the check with a claim about the
+function generated for it, that function is returned, and it returns the model's value on an
+input: `scale 1000 = 700`. -/
 theorem scale_plan_nonvacuous :
-    Plan.check claims [.rust, .wgsl] planFull = .ok () ∧
-      ∃ f, Plan.toRust? claims [.rust, .wgsl] planFull splitLowering "scale" = .ok f ∧
-        f.eval [1000] = some 700 := by
-  refine ⟨rfl, ?_⟩
-  obtain ⟨f, hf, h⟩ := planFull_rust_meets
-  obtain ⟨w, hw, hv⟩ := h 1000
-  refine ⟨f, hf, ?_⟩
+    ∃ claims f, Plan.toRust? claims [.rust, .wgsl] planFull splitLowering boundsFull "scale" =
+        .ok f ∧ f.eval [1000] = some 700 := by
+  obtain ⟨f, hcode⟩ : ∃ f, Plan.code? planFull splitLowering "scale" = .ok (.rust f) :=
+    ⟨_, rfl⟩
+  have hcheck := check_ownClaim (b := boundsFull) (available := [.rust, .wgsl]) hcode
+    (by decide) (by decide) rfl
+  have hf : Plan.toRust? [ownClaim planFull splitLowering boundsFull (.rust f)] [.rust, .wgsl]
+      planFull splitLowering boundsFull "scale" = .ok f := by
+    unfold Plan.toRust?
+    rw [hcheck]
+  obtain ⟨w, hw, hv⟩ := planFull_rust_meets hf 1000
+  refine ⟨_, f, hf, ?_⟩
   rw [hw]
   congr 1
   exact BitVec.eq_of_toNat_eq (by simpa [scale] using hv)

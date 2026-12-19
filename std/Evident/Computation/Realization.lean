@@ -17,11 +17,16 @@ from a result. This module defines:
   at a compute site of the consumer's type `κ`. The type is indexed by the model and by the
   interface. A realization holds an implementation `I.ρ → I.σ` and no reading of its own. It
   is identified by the term, never by its display name;
+* `Level`, the level of evidence that a need may ask for: `proven`, `tested` or `assumed`.
+  `unknown` and `refuted` are statuses of a claim in the assurance model, and are not levels
+  that can be asked: no claim at either status meets a level (`Level.not_le_unknown`,
+  `Level.not_le_refuted`);
+* `Further`, a further requirement of a need: a requirement of the assurance model whose
+  level is a `Level`, with `Further.toRequirement`;
 * `Need κ α`, what a use requires: its interface, the inputs it supplies, the accuracy, the
-  admissible sites, the status required of the evidence for whichever realization is chosen,
-  and an assurance profile for what does not depend on that choice, held by reference
-  (`Evident.Verification.Assurance.Profile`). Neither is evaluated here. A need names no
-  realization and no claim of one;
+  admissible sites, the level required of the evidence for whichever realization is chosen,
+  and further requirements for what does not depend on that choice. Neither is evaluated
+  here. A need names no realization and no claim of one;
 * `Fit need r`, that the realization `r`, for the need's interface, serves the need: its
   domain covers the inputs, its accuracy implies the required one, and its site is
   admissible;
@@ -29,7 +34,7 @@ from a result. This module defines:
   need's inputs.
 
 `Accuracy` is the numeric relation between a result and the model's value, and nothing else:
-the level of the evidence is `Need.evidence` and `Need.profile`, in the vocabulary of
+the level of the evidence is `Need.evidence` and `Need.profile`, which the consumer passes to
 `Evident.Verification.Assurance`, and the two are stated separately. The type of the compute
 sites, `κ`, is a parameter: this module names no target. Choosing a realization, checking the
 choice against claims and an environment, and generating code from it, are the consumer's:
@@ -51,9 +56,24 @@ A need that supplies no input (`space` false everywhere) asks nothing: every rea
 accuracy and site are admissible fits it, and `Fit.meets` holds for it vacuously. This is a
 property of the definitions, not a check that passed.
 
-The models are `Nat`-valued. Whether the claims at hand give the chosen realization's claim
-the status the need requires, and meet the need's profile, is decided by the consumer, with
-`Evident.Verification.Assurance.check`.
+Whether the claims at hand give the chosen realization's claim the level the need requires,
+and meet the need's further requirements, is decided by the consumer, with
+`Evident.Verification.Assurance.check`. This module does not say what a claim is about: a
+realization holds the id of its claim, and the consumer computes the subject and the input
+range that a claim with that id must state (for the compiler, the generated code and the
+arguments of the use: `Evidentc.Realization.Plan`).
+
+**Limits that remain.**
+
+* The models are `Nat`-valued, and so is `Interface.readOut`: a model with another codomain
+  is stated through an encoding into `Nat` that the use chooses.
+* The tolerance of `Accuracy.within` is an absolute natural number. There is no relative
+  error, no error that depends on the input, and no one-sided bound.
+* `Need.interface` is written by whoever states the need. Nothing here restricts it to the
+  readings that a consumer supports, or judges it (see above).
+* A level that can be asked is not a judgement that the level is enough: a need may ask for
+  `assumed`, and what an assumed claim may rest on is the assurance model's and the
+  consumer's.
 -/
 
 namespace Evident.Computation
@@ -103,7 +123,9 @@ structure Interface (α : Type) where
   ρ : Type
   /-- The representation of the results. -/
   σ : Type
+  /-- The input of the model that a representation stands for. -/
   readIn : ρ → α
+  /-- The value of the model that a result stands for. -/
   readOut : σ → Nat
 
 /-- A realization of the model `m` for the interface `I`, at a compute site of type `κ`. The
@@ -114,13 +136,75 @@ structure Realization (κ : Type) {α : Type} (m : α → Nat) (I : Interface α
   name : String
   /-- Where the implementation runs. -/
   site : κ
-  /-- The id of the assurance claim that records the evidence for `realizes`. -/
+  /-- The id of the assurance claim that records the evidence for `realizes`. The id is text
+  that the author of the realization writes, and by itself it binds nothing: another
+  realization can state the same id. What a claim with this id must be about, and over which
+  inputs, is not a field: the consumer computes both from the realization it chose and
+  requires them of the claim (`Evidentc.Realization.Plan.claimRequirement`). -/
   claim : String
   /-- The inputs on which the accuracy is stated. -/
   domain : α → Prop
+  /-- How the results relate to the model's value on `domain`. -/
   accuracy : Accuracy
+  /-- The implementation, on the representations of the interface. -/
   impl : I.ρ → I.σ
+  /-- The proof that `impl` realizes the model on `domain` with `accuracy`, for the readings
+  of the interface. -/
   realizes : Realizes m I.readIn I.readOut domain accuracy impl
+
+/-- The level of evidence that a need may ask for. `unknown` and `refuted` are statuses of a
+claim only: a need cannot ask for them. -/
+inductive Level where
+  | proven
+  | tested
+  | assumed
+  deriving DecidableEq, Repr
+
+/-- The level, as a status of the assurance model. -/
+def Level.status : Level → Assurance.Status
+  | .proven => .proven
+  | .tested => .tested
+  | .assumed => .assumed
+
+/-- No level that can be asked is `refuted`. -/
+theorem Level.status_ne_refuted (a : Level) : a.status ≠ .refuted := by
+  cases a <;> decide
+
+/-- No level that can be asked is met by an `unknown` claim. -/
+theorem Level.not_le_unknown (a : Level) : ¬ a.status ≤ .unknown := by
+  cases a <;> decide
+
+/-- No level that can be asked is met by a `refuted` claim. -/
+theorem Level.not_le_refuted (a : Level) : ¬ a.status ≤ .refuted := by
+  cases a <;> decide
+
+/-- A further requirement of a need: the claim `claim` about `subject`, over `domain`, at a
+level that can be asked. It is a requirement of the assurance model but for the type of its
+level. -/
+structure Further where
+  claim : String
+  required : Level
+  subject : Option String := none
+  domain : Option Assurance.Domain := none
+  deriving DecidableEq, Repr
+
+/-- A further requirement as a requirement of the assurance model, which checks it. -/
+def Further.toRequirement (f : Further) : Assurance.Requirement where
+  claim := f.claim
+  required := f.required.status
+  subject := f.subject
+  domain := f.domain
+
+/-- **No weak claim meets a further requirement.** When the assurance model gives a further
+requirement as satisfied, a claim that it reads reaches its level, and that claim is neither
+`unknown` nor `refuted`. -/
+theorem Further.satisfied_witness {f : Further} {cs : List Assurance.Claim}
+    (h : f.toRequirement.Satisfied cs) :
+    ∃ c ∈ cs, f.toRequirement.Reads c ∧ f.required.status ≤ c.status ∧
+      c.status ≠ .unknown ∧ c.status ≠ .refuted := by
+  obtain ⟨⟨c, hc, hsup, hgood, _⟩, _⟩ := h
+  exact ⟨c, hc, hsup.1, hgood.1, fun hu => f.required.not_le_unknown (hu ▸ hgood.1),
+    fun hr => f.required.not_le_refuted (hr ▸ hgood.1)⟩
 
 /-- What a use requires of a realization of a model on `α`. -/
 structure Need (κ α : Type) where
@@ -132,12 +216,12 @@ structure Need (κ α : Type) where
   accuracy : Accuracy
   /-- The sites at which the use can run the implementation. -/
   sites : κ → Bool
-  /-- The status required of the claim that records the evidence for the chosen realization
+  /-- The level required of the claim that records the evidence for the chosen realization
   (`Realization.claim`). -/
-  evidence : Assurance.Status
-  /-- The further assurance that the use requires, whichever realization is chosen, by
-  reference: this module does not evaluate it. -/
-  profile : Assurance.Profile
+  evidence : Level
+  /-- The further assurance that the use requires, whichever realization is chosen. This
+  module does not evaluate it. -/
+  profile : List Further
 
 /-- The realization `r`, for the need's interface, serves the need. -/
 structure Fit {κ α : Type} {m : α → Nat} (need : Need κ α)
