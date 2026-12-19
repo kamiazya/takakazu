@@ -93,7 +93,7 @@ def main (args : List String) : IO UInt32 := do
       | _, _ => throw (IO.userError "the channel's declarations have no value")
     pure 0
   | ["manifest"] => IO.println Claims.manifest; pure 0
-  | ["check", spec] => runCheck Claims.all spec
+  | ["check", spec] => runCheckWith Claims.assumptionsOf Claims.all spec
   | _ =>
     IO.eprintln "usage: generate (rust | wesl | rust-poly | vectors | manifest | check SPEC)"
     pure 2

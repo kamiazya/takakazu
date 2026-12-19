@@ -14,7 +14,10 @@ channel's bound on Rust (`channel_error_bound_rust`) is `assumed` because three 
 are. The manifest renders a derived claim with the extra key `assumptions`, the ids it carries.
 
 `refuses_assumed_for_proven`: the requirement check refuses `channel_error_bound_rust=proven`,
-the model's choice of a proven bound where the realization calls an assumed `exp`.
+the model's choice of a proven bound where the realization calls an assumed `exp`. The check
+reads what is known of the assumptions of each claim from `assumptionsOf`, which says "none"
+for five proven claims only and "not known" for every other claim, the derived one included; a
+claim whose assumptions are not known meets no requirement.
 
 The texts of the tested claims are verified by `scripts/tested-claims.py` against what
 `check.sh` observes and against the committed records in `records/` (`tested-claims.txt`).
@@ -130,9 +133,83 @@ level `proven`. -/
 theorem refuses_assumed_for_proven : Level.proven.satisfiedBy channelRust.status = false := by
   decide
 
+/-- The claims of `base` that are confirmed to rest on no named assumption. The criterion: the
+claim is `proven`, its evidence is a Lean theorem that the CI of this repository builds and
+whose axioms it checks (in this experiment's own build, or in another experiment of this
+repository against whose list of theorems `check.sh` verifies the name, as for
+`exp_polynomial_error_bound`), and neither its evidence nor its scope states a dependence. -/
+def confirmedNoAssumption : List String := [
+  "conservative_extension", "rust_lowering_relative", "wgsl_lowering_relative",
+  "program_checked", "exp_polynomial_error_bound"]
+
+/-- The assumptions of each claim, as the requirement checker reads them
+(`Evidentc.AssumptionTable`):
+
+* a claim of `confirmedNoAssumption` is stated to rest on no named assumption (`some []`);
+* the derived claim rests on the assumptions it carries when the entry of each of its premises
+  is known, and its entry is not known otherwise. It is computed from the premises, and it is
+  not known (`none`): `channel_bound_under_rust_contract` and the three assumed premises are
+  not known;
+* every other id is not known (`none`): the other claims of `base`, and any id that the
+  experiment does not list.
+
+"Named assumptions" are the names that a derivation carries. They do not cover a dependence
+that only the evidence or the scope of a claim states, a proof at a pinned commit that the CI of
+this repository does not check (`contract_instances`, `channel_bound_under_rust_contract`,
+`channel_bound_under_wgsl_contract`), or a test. For such claims, and for the claims that are
+`assumed`, `refuted` or `unknown`, this table does not say "none": their assumptions are not
+known, and the check refuses them for every requirement that reads them. -/
+def assumptionsOf : AssumptionTable := fun id =>
+  let ofBase : AssumptionTable := fun id =>
+    if confirmedNoAssumption.contains id then some [] else none
+  if id == channelRust.id then
+    if channelRust.premises.all fun p => (ofBase p).isSome then some channelRust.assumptions
+    else none
+  else ofBase id
+
 #guard (unmetRequirements all "channel_error_bound_rust=proven").toOption.map (·.length) == some 1
 #guard unmetRequirements all "exp_polynomial_error_bound=proven" matches .ok []
 #guard claimsWellFormed base []
+-- The table: the five confirmed claims are claims of `base` and are proven; every other claim
+-- of `base`, the derived claim and an id that is not listed are not known.
+#guard confirmedNoAssumption.all fun id =>
+  base.any (fun c => c.id == id && c.status == .proven) && assumptionsOf id == some []
+#guard base.all fun c => confirmedNoAssumption.contains c.id || assumptionsOf c.id == none
+-- The criterion of `confirmedNoAssumption`, as far as the claim records decide it: no confirmed
+-- claim has evidence that names the retained repository, whose proofs the CI of this repository
+-- does not check. The marker is not vacuous: exactly the three claims of the bound layer carry
+-- it. Not checked here: that each theorem an evidence names is in a build and an axiom check of
+-- this repository's CI (`check.sh` verifies the names against the lists of `Axioms.lean`), and
+-- that neither the evidence nor the scope states a dependence, which is a reading of the text.
+#guard confirmedNoAssumption.all fun id => base.any fun c =>
+  c.id == id && c.status == .proven && (c.evidence.splitOn "takakazu-retained").length == 1
+#guard (base.filter fun c => (c.evidence.splitOn "takakazu-retained").length != 1).map (·.id) ==
+  ["contract_instances", "channel_bound_under_rust_contract", "channel_bound_under_wgsl_contract"]
+#guard assumptionsOf "channel_error_bound_rust" == none
+#guard channelRust.premises.filter (fun p => assumptionsOf p == none) ==
+  ["channel_bound_under_rust_contract", "rust_exp_within_bound", "rust_f32_is_ieee_binary32",
+    "target_semantics_faithful"]
+#guard assumptionsOf "not_a_claim" == none
+-- With the table, as `generate check` reads the claims: the same two verdicts. The derived
+-- claim is below the level and its assumptions are not known, also when the requirement allows
+-- the three assumptions that the manifest lists for it; a tested claim is not known.
+#guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=proven").toOption.map
+  (·.map (·.startsWith ("channel_error_bound_rust: required proven, actual assumed; " ++
+    "the assumptions of the claim are not known ("))) == some [true]
+#guard (unmetRequirementsWith assumptionsOf all "rust_exp_exhaustive=tested").toOption.map
+  (·.map (·.startsWith ("rust_exp_exhaustive: required tested, " ++
+    "assumptions of the claim are not known ("))) == some [true]
+-- A claim that the table does not know is refused, whatever its status.
+#guard (unmetRequirementsWith assumptionsOf (all ++ [⟨"not_a_claim", .proven, "", ""⟩])
+  "not_a_claim=tested").toOption.map (·.length) == some 1
+#guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=proven").toOption.map
+  (·.length) == some 1
+#guard unmetRequirementsWith assumptionsOf all "exp_polynomial_error_bound=proven" matches .ok []
+#guard (unmetRequirementsWith assumptionsOf all "channel_error_bound_rust=tested").toOption.map
+  (·.length) == some 1
+#guard (unmetRequirementsWith assumptionsOf all
+  ("channel_error_bound_rust=proven/rust_exp_within_bound+rust_f32_is_ieee_binary32+" ++
+    "target_semantics_faithful")).toOption.map (·.length) == some 1
 
 /-- One assumed operation on one target, as recorded in the manifest. -/
 structure AssumedRecord where
