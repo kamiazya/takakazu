@@ -76,6 +76,53 @@ meets it and none of them is refuted. Adding a support that is not refuted never
 requirement into an unmet one; adding a refuted support makes every requirement on that
 conclusion unmet, since a refutation is evidence that the conclusion is false.
 
+Derivation under named assumptions. `derive` counts an assumed premise twice: it lowers the
+status of the conclusion (proven with assumed is assumed, tested with assumed is unknown) and it
+carries the id of the premise as a named assumption. Tested evidence that relies on a named
+assumption is then unknown, and no requirement "tested, allowing that assumption" can be met.
+`deriveUnder` counts an assumed premise once, as a name: the status of its conclusion is the
+meet of the statuses of the premises that are not assumed (`combineStatusUnder`), and the
+assumptions are those of `derive`. Premises that are all assumed give proven under their names,
+and no premise gives unknown. So a tested premise and the assumed premise `h` give
+"tested, under `h`", which meets `{ claim := "x", required := .tested, allowed := ["h"] }`
+under `checkAllowing`, and meets neither the plain `check` at tested, nor proven allowing `h`,
+nor tested allowing another name. `derive` is unchanged and is the flattened view: its status is
+never above that of `deriveUnder` (`combineStatus_le_combineStatusUnder`), and it is what
+`Claim.flatStatus` reads from the conclusion of `deriveUnder` when every premise that names an
+assumption is assumed (`flatStatus_deriveUnder`); for other premises the flat status is at most
+the status of `derive` (`flatStatus_deriveUnder_le`), and no function of the conclusion gives
+that status exactly (`not_exists_flat_of_deriveUnder`). Two properties are proven. The
+assumptions are kept while the level is handled: the conclusion carries exactly what its
+premises carry (`mem_deriveUnder_carried`), and with at least one premise it reaches a level
+exactly when every premise is assumed or reaches it (`le_combineStatusUnder_iff`), so a refuted
+premise gives refuted and an unknown premise at most unknown. An assumption that is not allowed
+is never an unconditional guarantee: the plain `check` refuses the conclusion when a premise
+carries an assumption (`Requirement.not_satisfied_deriveUnder`), `checkAllowing` refuses it when
+a premise carries one outside the allowed list
+(`Requirement.not_satisfiedAllowing_deriveUnder`), and allowing a name never raises the level
+(`Requirement.SatisfiedAllowing.le_premise_of_deriveUnder`); the two conditions together are
+exact (`Requirement.satisfiedAllowing_deriveUnder_iff`). `deriveFromUnder` takes the premises
+from a list of claims by their ids, and reads every claim with a named id, not the first: a
+refuted record under the id of a premise gives refuted wherever it stands
+(`deriveFromUnder_refuted`), a named id without a claim gives no conclusion
+(`deriveFromUnder_eq_none_iff`), and the result does not depend on the order of the claims
+(`deriveFromUnder_perm`) or on the order or repetition of the ids
+(`deriveFromUnder_congr_ids`); `deriveFrom` is unchanged and reads the first claim with each
+id. Four limits. The status of a conclusion of `deriveUnder`, read alone, is not a guarantee:
+the level-only reading (`Requirement.SatisfiedLevel`, `Requirement.holdsLevel`) accepts it, so
+the conclusion from one assumed premise `h`, which is proven under `h`, reaches the level proven
+there, while `check` refuses it and `checkAllowing` accepts it only when `h` is allowed. For a
+claim built by `derive` from claims read from a manifest the status alone was a safe reading,
+since an assumption lowered it; for `deriveUnder` it is not, and `derive` applied to a
+conclusion of `deriveUnder` keeps proven or tested with the names: it does not flatten. `check`
+and `checkAllowing` are the readings that are guarantees. A manifest of evidentc
+has no field for assumptions, so a claim built with `deriveUnder` must not be written to a
+manifest by its status alone, which would read as a guarantee without conditions: write
+`Claim.flatStatus`, or keep the claim and check it with `checkAllowing`; nothing enforces this.
+An assumption is a string, and nothing checks that a name a requirement allows denotes the
+assumption that the reader has in mind. Removing a refuted premise raises the status of the
+conclusion, as for `derive`: a derivation reads the premises it is given.
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
