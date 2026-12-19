@@ -1,0 +1,15 @@
+info: scratch: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+✔ [0/8] Ran job computation
+✔ [1/8] Ran scratch:extraDep
+ℹ [2/8] Built L.A (177ms)
+trace: .> LEAN_PATH=<pkg>/.lake/build/lib/lean <toolchain>/bin/lean <pkg>/L/A.lean -o <pkg>/.lake/build/lib/lean/L/A.olean -i <pkg>/.lake/build/lib/lean/L/A.ilean -c <pkg>/.lake/build/ir/L/A.c --setup <pkg>/.lake/build/ir/L/A.setup.json --json
+✔ [3/8] Ran L.A:irArts
+ℹ [4/8] Built L.Orphan (175ms)
+trace: .> LEAN_PATH=<pkg>/.lake/build/lib/lean <toolchain>/bin/lean <pkg>/L/Orphan.lean -o <pkg>/.lake/build/lib/lean/L/Orphan.olean -i <pkg>/.lake/build/lib/lean/L/Orphan.ilean -c <pkg>/.lake/build/ir/L/Orphan.c --setup <pkg>/.lake/build/ir/L/Orphan.setup.json --json
+✔ [5/8] Ran L.Orphan:irArts
+ℹ [6/8] Built L.B.C (204ms)
+trace: .> LEAN_PATH=<pkg>/.lake/build/lib/lean <toolchain>/bin/lean <pkg>/L/B/C.lean -o <pkg>/.lake/build/lib/lean/L/B/C.olean -i <pkg>/.lake/build/lib/lean/L/B/C.ilean -c <pkg>/.lake/build/ir/L/B/C.c --setup <pkg>/.lake/build/ir/L/B/C.setup.json --json
+✔ [7/8] Ran L.B.C:irArts
+✔ [8/8] Ran scratch/L:default
+Build completed successfully (8 jobs).

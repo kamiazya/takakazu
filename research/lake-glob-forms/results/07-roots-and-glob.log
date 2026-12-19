@@ -1,0 +1,9 @@
+info: scratch: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+✔ [0/4] Ran job computation
+✔ [1/4] Ran scratch:extraDep
+ℹ [2/4] Built L.Orphan (189ms)
+trace: .> LEAN_PATH=<pkg>/.lake/build/lib/lean <toolchain>/bin/lean <pkg>/L/Orphan.lean -o <pkg>/.lake/build/lib/lean/L/Orphan.olean -i <pkg>/.lake/build/lib/lean/L/Orphan.ilean -c <pkg>/.lake/build/ir/L/Orphan.c --setup <pkg>/.lake/build/ir/L/Orphan.setup.json --json
+✔ [3/4] Ran L.Orphan:irArts
+✔ [4/4] Ran scratch/L:default
+Build completed successfully (4 jobs).

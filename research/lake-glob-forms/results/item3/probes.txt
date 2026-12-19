@@ -1,0 +1,10 @@
+FAIL	import Evident	Probe1.lean:1:0: error: unknown module prefix 'Evident'  No directory 'Evident' or file 'Evident.olean' in the search path entries: 
+FAIL	import EvidentStd	Probe2.lean:1:0: error: unknown module prefix 'EvidentStd'  No directory 'EvidentStd' or file 'EvidentStd.olean' in the search path entries: 
+ok	import Evidentc	0 
+FAIL	import Evidentc.1X	Probe4.lean:1:16: error: unexpected token; expected identifier 
+ok	import Evidentc.A	0 
+FAIL	import Evidentc.Foo.Bar	Probe6.lean:1:0: error: object file '.lake/build/lib/lean/Evidentc/Foo/Bar.olean' of module Evidentc.Foo.Bar does not exist 
+FAIL	import Evidentc.my-dir.X	Probe7.lean:1:0: error: object file '.lake/build/lib/lean/Evidentc/my.olean' of module Evidentc.my does not exist 
+ok	import Evidentc.«Foo.Bar»	0 
+ok	import Evidentc.«my-dir».X	0 
+ok	import Evidentc.«1X»	0 

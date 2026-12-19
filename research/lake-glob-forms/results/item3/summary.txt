@@ -1,0 +1,3 @@
+boundary.py modules: exit 0
+lake build: exit 0
+boundary.py built: exit 1 (std is not built here; see built.err for Evidentc lines)
