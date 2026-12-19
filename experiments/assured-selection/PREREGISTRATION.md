@@ -344,3 +344,19 @@ candidate's program, and every operation of that program is one the backend does
 unsupported (P2); the static costs in the record of a candidate are the function of its
 lowered program (P3); the code is the generator's print of the lowering of that program (P4).
 P1 and the first halves of C3 and C4 are excluded by types.
+
+## Amendment 3: the four holes of the independent review
+
+Committed alone, before the counterexamples are pinned and before the repairs are written.
+
+Reason: the independent review found four inputs that the path accepts and should not. Each is first added as a scenario and pinned as accepted. The repairs follow; the same inputs must then be unwritable or refused.
+
+**H1, generator.** A request names a generator from the compiler's enumeration and may name one operation the environment lacks. It cannot supply a generator, a printer or a capability table. Each enumerated generator has its own stated target assumptions, and a generator is added only together with its soundness proof and assumptions. Expected: the request whose printer prints the identity for `scale` is a type error.
+
+**L1–L3, level.** A request asks `proven`, `tested` or `assumed`; `unknown` and `refuted` are results only. The assurance model is unchanged. Expected: requests at `refuted` or `unknown` are type errors; no refutation applies to any outcome with code, without a side condition; asking `assumed` with nothing allowed refuses an `assumed` claim, and allowing its name admits it.
+
+**E1, range.** A request states one interval for each argument word and proves that the arguments the calling convention passes, for every input of the use, lie inside them. The range asked of a candidate's claim is over the parameter names of that candidate's lowered program. A request writes no encoding and no variable name. Expected: the constant encoding cannot be written; a one-point range for the full input space cannot be proved; a one-point claim against the honest range is refused as not covering. Still trusted: that the issuer reads a variable as the parameter of that name in the printed code.
+
+**C4 (c6), measurement identity.** A run cost is a value for an objective only when its environment, method and unit equal the objective's as a structure; the formatted name is for display. A request whose objectives share a display name is refused. Expected: environment `a, in b` with method `m` against environment `b` with method `m, in a` is undetermined, no code. Variance, comparability classes and exhaustive against sampled measurement are not addressed.
+
+**Expected for the earlier scenarios.** Every outcome is unchanged; the lines of the record that state the range and the generator change.
