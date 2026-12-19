@@ -9,6 +9,7 @@
 'Evidentc.Realization.Selection.retarget_same' does not depend on any axioms
 'Evidentc.Realization.applyTie_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.applyTie_duplicateNames' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.applyTie_duplicateSubjects' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.applyTie_of_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.applyTie_refuse' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.applyTie_refused_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -35,6 +36,7 @@
 'Evidentc.Realization.selectWith_claims_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_considered' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_duplicateNames_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectWith_duplicateSubjects_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_excluded' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_excluded_not_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_other_subject_not_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -54,6 +56,7 @@
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_chosen_mem' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_chosen_unique' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_duplicateNames' depends on axioms: [propext]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_duplicateSubjects' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_refused' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_tieBroken' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_tie_mem' depends on axioms: [propext,
@@ -63,6 +66,7 @@
  Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors_chosen_mem' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors_ne_duplicateNames' depends on axioms: [propext]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors_ne_duplicateSubjects' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors_ne_tieBroken' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors_refused_iff' depends on axioms: [propext]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors_tie_mem' depends on axioms: [propext,
@@ -79,7 +83,13 @@
  Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.mem_survivors_sortByName' depends on axioms: [propext,
  Quot.sound]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.selectWith_decision_select' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.selectWith_nodup' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.selectWith_select' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.select_chosen_best_first' depends on axioms: [propext,
@@ -110,6 +120,9 @@
  Classical.choice,
  Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.select_excluded' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.select_ne_duplicateSubjects' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.select_perm' depends on axioms: [propext,

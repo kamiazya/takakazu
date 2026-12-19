@@ -28,6 +28,13 @@
 'Evidentc.Realization.SelectControls.scale_other_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.scale_own_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.scale_two_ranges' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.shared_claim_admits_both' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.shared_subject_never_chosen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.shared_subject_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.split_chosen_direct_borrowing' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -40,5 +47,7 @@
 'Evidentc.Realization.SelectControls.tested_never_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.tie_is_the_decision' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.tie_refused_by_default' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.tied_best' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.tied_decision' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.unclaimed_never_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.unclaimed_not_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
