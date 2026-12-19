@@ -120,11 +120,10 @@ def channelRust : Evident.Verification.Assurance.Claim :=
   | none =>
     ⟨"channel_error_bound_rust", .unknown, "a premise is missing", "", [], [], none, none⟩
 
-/-- A derived claim as a manifest claim (its premises and assumptions are rendered separately). -/
-def ofStd (c : Evident.Verification.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩
-
-/-- Every claim, as the requirement checker reads them. -/
-def all : List Claim := base ++ [ofStd channelRust]
+/-- Every claim, as the requirement checker reads them. The derived claim is written by
+`Claim.ofStd`, without its premises and assumptions (the manifest renders them separately,
+`derivedJson`). -/
+def all : List Claim := base ++ [Claim.ofStd channelRust]
 
 theorem channelRust_assumed : channelRust.status = .assumed := by decide
 
