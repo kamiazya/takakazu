@@ -155,4 +155,112 @@ commands and versions.
 
 ## Amendments
 
-(none yet)
+### Amendment 1: details of the scenarios, fixed before any of them is evaluated
+
+Reason: the scenarios above name outcomes in general terms. This fixes the inputs and the
+expected outcome of each, before the adapted path exists. It was written after reading the
+assurance model at `1cf179a` and before any scenario was run.
+
+**The adapted path, as far as the scenarios depend on it.**
+
+- The requirement on a candidate is a value of the model
+  (`Assurance.AllowingRequirement`): the claim id of the candidate's realization, the level
+  `need.evidence`, the subject derived below, the range of the request, and the allowed
+  assumption names of the request (default none). The requirements of the need's profile follow
+  it, each with nothing allowed.
+- Subject. The model's subject is a label compared for equality. The subject of a candidate is
+  computed: the name of its site, `": "`, and the text of the function that the printer gives
+  for the candidate's own lowering under the request's function name. A candidate has no field
+  for it. The claims of the scenarios write their subjects as literal text.
+- Range. The request states a range as data of the model (`Assurance.Domain`), an encoding of
+  an input as an assignment of the range's variables, and a proof that every input of the need
+  is in the range. Here the variable is `x` and the encoding is the number itself.
+  `full` is `x` in `[0, 4294967295]`; `small` is `x` in `[0, 65535]`.
+- Completeness. With an inventory, the path calls the model's complete check
+  (`checkAllowingComplete`). Without one, it refuses when the request requires an inventory,
+  and calls `checkAllowing` otherwise.
+- Reasons. For each requirement the model reports, the record holds the requirement, the
+  model's `Requirement.refusals` for it, and, with an inventory, the number of records at hand
+  and the number the inventory states.
+- The refusal of two candidates with one claim id is removed: the key of a claim is now its id
+  with its subject.
+- Capabilities and costs are stated by the candidates as in the previous experiment until the
+  second phase (P2, P3).
+
+**Baseline evidence.** Three claims, each `proven`, with no assumption:
+`scale.direct.realizes` about the code of `direct` over `x` in `[0, 613566756]`;
+`scale.split.realizes` about the code of `split` over `[0, 4294967295]`;
+`scale.fixed.realizes` about the code of `fixed` over `[0, 65535]`. Evidence required:
+`proven`. No assumption allowed. No inventory required. Environment: Rust; multiply, divide,
+shift.
+
+**S1.** With the baseline evidence:
+- S1-A (exact on `full`, objectives maxError then divisions): `split`; `direct` excluded by its
+  domain, `fixed` by its guarantee. The code of A of the previous experiment.
+- S1-B (within 2 on `small`, divisions then maxError): `fixed`. The code of B.
+- S1-E (S1-A without divide): refusal, no code; `split` lacks divide.
+
+**The reference R** for S2 to S8: within 2 on `small`, objectives maxError then divisions, the
+baseline evidence. Expected: `direct` (all three admissible; maxError keeps `direct` and
+`split`; divisions decides). R is the positive control of S2 to S6: each differs from R in the
+evidence of `direct` only, unless stated.
+
+**S2.** The claim of `direct` is about the code of `split` (same id). Expected: `direct`
+excluded, model reason `noClaim`; `split` chosen.
+
+**S3.** (a) The claim of `direct` is over `[0, 1000]`. (b) Two claims of `direct`, over
+`[0, 1000]` and `[1001, 65535]`. Expected for both: `direct` excluded, `noCover`; `split`
+chosen.
+
+**S4.** The claim of `direct` is `proven` and names the assumption `no-overflow`.
+(a) Nothing allowed: `direct` excluded, `assumptions [no-overflow]`; `split` chosen.
+(b) The request allows `no-overflow`: `direct` chosen; the record shows the claim as proven
+under `no-overflow`.
+
+**S5.** The claim of `direct` is `tested` and names `no-overflow`; the request allows
+`no-overflow`. Expected: `direct` excluded, `level tested` and no other reason; `split` chosen.
+
+**S6.** (a) The baseline, and a second claim with the id and subject of `direct`, `refuted`,
+over `[0, 65535]`. Expected: `direct` excluded, `level refuted`; `split` chosen.
+(b) The same with the refuted claim over `[70000, 80000]`. Expected: `direct` chosen: the model
+sets aside a refutation whose range it proves disjoint from the range asked. Recorded as the
+model's behaviour.
+
+**S7.** On R. (a) Inventory required, none supplied: refusal, no code; every candidate has the
+reason "inventory required and not supplied", and no result of a check without an inventory
+appears. (b) Inventory supplied, stating one record for each of the three keys: `direct`
+chosen (positive control). (c) Inventory supplied, stating two records for the key of `direct`
+(the issuer issued a proof and a refutation), with only the proven one at hand: `direct`
+excluded, the record shows 1 at hand and 2 stated and no reason of the model on the claims
+themselves; `split` chosen. The same claims without an inventory are R, which admits `direct`.
+
+**S8.** On R with: the claim of `direct` over `[0, 1000]`; the claim of `split` naming
+`no-overflow`, nothing allowed; the claim of `fixed` together with a `refuted` claim of the
+same key over `[0, 65535]`. Expected: refusal, no code; `direct` `noCover`, `fixed`
+`level refuted`, `split` `assumptions [no-overflow]`.
+
+**Controls.**
+- C1. `impostor` is the implementation of `direct` under another name, with the claim id
+  `scale.split.realizes`. Need: exact on `small`, divisions then maxError; baseline evidence.
+  (i) with `split` in the list: `impostor` excluded, `noClaim` (its subject is the code of
+  `direct`); `split` chosen. (ii) alone: refusal, no code (the previous experiment printed the
+  code of `direct` here). (iii) alone, with one more claim `scale.split.realizes` about the
+  code of `direct`, proven over `small`: accepted. Expected and recorded as the residual: the
+  path cannot tell that such a claim should not have been issued.
+- C5. The reversed list of R gives the same outcome; the general statement is a theorem.
+- C6. Exact on `small`, maxError as the only objective, no tie rule: refusal naming `direct`
+  and `split`, no code.
+- C7. S1-A's code with the first `7u32` changed to `8u32` fails against the oracle.
+- C2, C3, C4 belong to the second phase. Expected: C2 and both halves of C4 are not
+  constructible (pinned type errors); C3: a candidate has no field for capabilities, the
+  capabilities computed for `direct` include divide, and it is excluded in an environment
+  without divide. Their details are fixed by a second amendment before that phase is evaluated.
+
+**Form A and form C.** Scenario F, on R: the claims of `direct` are `proven` over `[0, 65535]`
+and `tested` over `[0, 613566756]`, same key. Expected under form A (the snapshot):
+`direct` excluded, `level tested`, because every supporting claim must reach the level and the
+wider, weaker claim supports too; `split` chosen. This is the kind of input on which a reading
+per range could differ. S1 to S8 contain no such pair of claims.
+
+**Runs.** As in the previous experiment: S1-A against the oracle on every `x < 2^20` and the
+boundary values; every other scenario with code on every `x < 65536`.
