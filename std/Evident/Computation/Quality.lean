@@ -79,8 +79,6 @@ def Facts.Meets (c : Facts) (b : Bound) : Prop :=
 inductive Exclusion where
   /-- Its values list the metric `m` twice, so its value would depend on their order. -/
   | ambiguousValue (m : Metric)
-  /-- Its claims hold the id twice, so its status would depend on their order. -/
-  | ambiguousClaim (id : String)
   /-- Its value `actual` is outside the bound. -/
   | violates (b : Bound) (actual : Nat)
   /-- It has no value for a bounded metric. -/

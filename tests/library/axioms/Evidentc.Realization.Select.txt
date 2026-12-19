@@ -6,6 +6,7 @@
 'Evidentc.Realization.decideSurvivors_chosen_mem' depends on axioms: [propext]
 'Evidentc.Realization.decideSurvivors_ne_duplicateNames' depends on axioms: [propext]
 'Evidentc.Realization.decideSurvivors_refused_iff' depends on axioms: [propext]
+'Evidentc.Realization.guaranteeExclusions_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.meets_of_exclusions_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.select_chosen_best_first' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.select_chosen_meets' depends on axioms: [propext, Classical.choice, Quot.sound]

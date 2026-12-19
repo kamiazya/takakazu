@@ -7,9 +7,12 @@ import Evident.Computation.Quality
 on the candidates `cs` and returns the record of the selection (`Quality.Record`). The order
 is fixed:
 
-0. a candidate whose values list a metric twice, or whose claims hold an id twice, is excluded
-   as ambiguous. `Facts.value?` and `Assurance.check` read the first entry, so without this
-   the order of the entries would decide;
+0. a candidate whose values list a metric twice is excluded as ambiguous. `Facts.value?`
+   reads the first entry, so without this the order of the entries would decide. Claims
+   need no such step: `Assurance.check` reads every claim with a requirement's id, the
+   weakest of them decides, and its verdict does not depend on their order
+   (`Assurance.check_perm`, here `guaranteeExclusions_perm`). Two claims with one id are
+   therefore the evaluator's matter, and this module adds no rule of its own for them;
 1. a remaining candidate outside a hard constraint is excluded. A candidate without a value
    for a bounded metric is excluded as `missing`: an absent value never passes;
 2. a remaining candidate whose claims do not meet the required guarantees is excluded. The
@@ -52,12 +55,15 @@ candidate has a value at least as good as that of every other survivor
 (`select_chosen_best_first`); the decision is `refused` exactly when the names are distinct
 and no candidate survives (`select_refused_iff`), and `duplicateNames` exactly when a name
 occurs twice (`select_duplicateNames_iff`); the record lists every candidate
-(`select_considered`) and exactly the candidates with a reason (`select_excluded`).
+(`select_considered`) and exactly the candidates with a reason (`select_excluded`); the
+reasons of step 2 are the same for every order of a candidate's claims
+(`guaranteeExclusions_perm`).
 
 Not proved here:
 
-* that the decision is the same for every permutation of `cs`, of a candidate's values and of
-  its claims. The `#guard`s below check some permutations of the examples only;
+* that the decision is the same for every permutation of `cs` and of a candidate's values.
+  The `#guard`s below check some permutations of the examples only. For a candidate's claims
+  the invariance of step 2 is proved, and it is not carried through to `select` as a theorem;
 * that every survivor other than the chosen one is strictly worse in the lexicographic order
   of the objectives consulted. Only the first objective is covered, and without strictness.
 
@@ -79,10 +85,9 @@ occurrence. -/
 def repeated {α : Type} [BEq α] (l : List α) : List α :=
   (l.filter fun a => l.count a > 1).eraseDups
 
-/-- Step 0: the metrics the candidate lists twice, then the claim ids it holds twice. -/
+/-- Step 0: the metrics the candidate lists twice. -/
 def ambiguities (c : Facts) : List Exclusion :=
-  (repeated (c.values.map (·.1))).map .ambiguousValue ++
-    (repeated (c.claims.map (·.id))).map .ambiguousClaim
+  (repeated (c.values.map (·.1))).map .ambiguousValue
 
 /-- Step 1: the reasons from the hard constraints, in their order. -/
 def hardExclusions (q : Quality.Requirement) (c : Facts) : List Exclusion :=
@@ -152,6 +157,12 @@ def select (q : Quality.Requirement) (cs : List Facts) : Record where
   decision := (outcome q cs).2
 
 /-! ## Theorems -/
+
+/-- The reasons of step 2 do not depend on the order of the candidate's claims. -/
+theorem guaranteeExclusions_perm {q : Quality.Requirement} {c c' : Facts}
+    (h : c.claims.Perm c'.claims) : guaranteeExclusions q c = guaranteeExclusions q c' := by
+  unfold guaranteeExclusions
+  rw [Assurance.check_perm h]
 
 /-- `c` is at least as good as `c'` on `m`, both with a value. -/
 def AtLeastAsGood (m : Metric) (c c' : Facts) : Prop :=
@@ -520,14 +531,17 @@ def twoClaims (first second : Assurance.Status) : Facts :=
   { direct with claims := [{ proven "realizes" with status := first },
       { proven "realizes" with status := second }] }
 
--- A claim id held twice excludes the candidate, in either order of its claims: the first
--- claim would meet the guarantee in one order and not in the other.
+-- Two claims with one id: the evaluator reads both and the weaker decides, in either order.
 #guard select accuracyFirst [twoClaims .proven .tested, split] ==
   { subject := "scale", considered := ["direct", "split"],
-    excluded := [("direct", [.ambiguousClaim "realizes"])],
+    excluded := [("direct", [.unmetGuarantee { claim := "realizes", required := .proven }])],
     comparison := [], decision := .chosen "split" none }
 #guard select accuracyFirst [twoClaims .tested .proven, split] ==
   select accuracyFirst [twoClaims .proven .tested, split]
+
+-- Two claims with one id that both meet the guarantee do not exclude the candidate.
+#guard (select accuracyFirst [twoClaims .proven .proven, split]).decision ==
+  .chosen "direct" (some divisions)
 
 end Example
 
