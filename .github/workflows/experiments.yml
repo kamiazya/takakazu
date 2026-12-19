@@ -668,22 +668,32 @@ jobs:
             .lake/build
             std/.lake/build
           key: ${{ steps.shared-cache.outputs.cache-primary-key }}
+      # Every constant of the built libraries sent to the kernel again, one module at a time,
+      # after a negative control: a theorem that meta code added with the kernel check turned
+      # off, which the axiom check accepts, must be rejected (tests/library/replay.sh).
+      - name: Replay the libraries with the kernel
+        id: replay
+        run: bash tests/library/replay.sh
       # The evidence of this run for the placement report, in the form of a check job's, with
       # the suite named in the envelope (scripts/placement-collect.py, evidence_artifact). The
       # axiom report is tests/library/axioms.txt, the aggregate that check.sh generates at this
       # commit: check.sh deletes any earlier one before its first step and publishes it only after
       # the shards in tests/library/axioms/ equal what Lean reports for every theorem of both
       # libraries and scripts/check-axioms.py accepts it, so a failed run leaves none; it is
-      # copied only when check.sh succeeded.
+      # copied only when check.sh succeeded. The outcome is that of check.sh when it did not
+      # succeed, else that of the replay, so a failed or skipped replay is never a success;
+      # "replay" records the replay's own outcome.
       - name: Collect placement evidence
         if: always() && steps.run.outcome != 'skipped'
         env:
-          OUTCOME: ${{ steps.run.outcome }}
+          OUTCOME: ${{ steps.run.outcome != 'success' && steps.run.outcome || steps.replay.outcome }}
+          REPLAY: ${{ steps.replay.outcome }}
         run: |
           dest="$RUNNER_TEMP/placement-evidence-tests-library"
           mkdir -p "$dest"
           python3 -I -c 'import json, os, sys
           json.dump({"suite": "library", "outcome": os.environ["OUTCOME"],
+                     "replay": os.environ["REPLAY"],
                      "sha": os.environ["GITHUB_SHA"]}, sys.stdout)' > "$dest/envelope.json"
           if [ "$OUTCOME" = success ]; then
             cp tests/library/axioms.txt "$dest/axioms.txt"
