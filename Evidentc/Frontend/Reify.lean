@@ -32,24 +32,30 @@ the parameters and of the `let` bindings are kept.
 
 Everything else is refused with an error that names the term or parameter and says why. No
 position inside the definition is reported: an elaborated `Expr` carries no positions, and the
-info trees of the definition's own command are not kept for a later command. When `f` is
-declared in the file being elaborated and has a declaration range, the error is reported at the
-name of `f` in its declaration (its `selectionRange`); otherwise (a definition of another
-module, or one without a range) it is reported at the command. Each error has the fixed form
+info trees of the definition's own command are not kept for a later command. The error is
+reported at the name of `f` in its declaration (its `selectionRange`) when that range is the
+name of `f` in the file being elaborated: `f` is declared in this file, the lines of the range
+are in the file, and the text at the range is the end of the name of `f`. Otherwise (a
+definition of another module, one without a range, one whose range was copied from another
+declaration) it is reported at the command. Each error has the fixed form
 
 ```
 model_frontend [<kind>]: <what is refused, and why>
 expected: <what the reader takes instead, or how to write it so that it is read>
 <f> is defined at <module>:<line>:<column>
+refused by `model_frontend M from f` at <line>:<column>
 ```
 
 with `<kind>` a `Evidentc.Transform.Refusal.Kind`; the refused term, when there is one, is shown
 by Lean's pretty printer. The `expected:` line is there for every refusal by the reader but a
-variable it did not bind, and not for a refusal of the kernel or the compiler. The last line is the position of the name of `f`
-in its declaration (the line from 1, the column from 0, as Lean's messages give them), or `no
-declaration range is available for <f>` when it has none. For a model name that is taken, the
-error is reported at the command and the last line is the position of the declaration that has
-the name. The kinds:
+variable it did not bind, and not for a refusal of the kernel or the compiler. The line
+`<f> is defined at` gives the position of the name of `f` in its declaration (the line from 1,
+the column from 0, as Lean's messages give them); it says instead that no declaration range is
+available for `f`, or, for a declaration of this file, that its range is not its name in this
+file. The last line, which names the command and its position, is there only when the error is
+reported at the name of `f`, so that the command is still known when several commands read
+`f`. For a model name that is taken, the error is reported at the command and the line
+`is defined at` gives the declaration that has the name. The kinds:
 
 | refusal | kind |
 |---|---|
@@ -60,22 +66,21 @@ the name. The kinds:
 | universe parameters; no value (`opaque`, `partial`); an `unsafe` definition | `precondition` |
 | the name `M` or `M.denote_eq` is taken | `precondition` |
 | a shift or rotation amount, or a literal, that does not reduce | `precondition` |
-| a variable that the reader did not bind; the kernel or the compiler rejects `M` or `M.denote_eq` | `internal` |
+| a variable that the reader did not bind; the kernel or the compiler rejects the model `M` | `internal` |
+| the kernel rejects `M.denote_eq` | `evidence` |
 
 The fragment is what the reader realizes, so a term or a type outside it is a `capability`
 refusal; a definition that the reader cannot read at all (no value, universe parameters,
 `unsafe`), a name that is taken, or a closed term that does not reduce is outside the domain of
-the reader (`precondition`). `internal` is a fault of the reader, the case of `Refusal.Kind`
-where the pass's own declarations are inconsistent: a variable it meets without having bound
-it, a model value that the kernel or the compiler rejects, or a theorem `M.denote_eq` that the
-kernel rejects, which means that the model the reader built is not the definition (as for an
-`Add` instance that subtracts, read as an addition). It is not `evidence`: that kind is for a
-relation whose assurance or assumptions are below what is required, and here no relation was
-established at all. A runtime error (heartbeats, recursion depth) and the kernel's own limits
-(`(kernel) deterministic timeout`, excessive memory, deep recursion: Lean v4.36 throws them as
-ordinary errors, so they are recognized by the kernel's message for each) are passed on as Lean
-gives them, without a kind: they say that a resource ran out, not why the definition is
-refused.
+the reader (`precondition`). `internal` is a fault of the reader: a variable it meets without
+having bound it, or a model value that the kernel or the compiler rejects; no definition that
+elaborates is known to give either. A rejected `M.denote_eq` means that the model is not
+supported by its theorem (`evidence`); the message names a known cause, an operation written
+with an instance that is not the standard one. A runtime error (heartbeats, recursion depth) and
+the kernel's own limits (`(kernel) deterministic timeout`, excessive memory, deep recursion: Lean
+v4.36 throws them as ordinary errors, so they are recognized by the kernel's message for each)
+are passed on as Lean gives them, without a kind: they say that a resource ran out, not why the
+definition is refused.
 
 The refusals: a parameter or a subterm of another type, a conditional, a call of another
 function on a variable (not unfolded: unfolding would put a different operation in the IR than
@@ -124,39 +129,67 @@ def kindName : Refusal.Kind → String
   | .evidence => "evidence"
   | .internal => "internal"
 
-/-- The last line of a refusal: the position of the name of `decl` in its declaration (its
-`selectionRange`), or that it has none. -/
-def definedAt (decl : Name) : CoreM MessageData := do
-  let some r ← findDeclarationRanges? decl | return m!"no declaration range is available for {decl}"
-  let env ← getEnv
-  let mod := match env.getModuleIdxFor? decl with
-    | some i => env.header.moduleNames[i.toNat]!
-    | none => env.mainModule
-  return m!"{decl} is defined at {mod}:{r.selectionRange.pos.line}:{r.selectionRange.pos.column}"
-
-/-- The range of the name of `decl` in its declaration, as a syntax to report at, when `decl`
-is declared in the file being elaborated and has a declaration range; `none` otherwise (a
-declaration of another module, or one without a range). -/
-def nameRangeHere? (decl : Name) : CoreM (Option Syntax) := do
+/-- The range of the name of `decl` in the file being elaborated, from its declaration range:
+`none` for a declaration of another module, for one without a range, and for one whose range
+is not the name in this file (its lines are not in the file, or the text at its
+`selectionRange` is not the end of the name of `decl`, as for a range copied from another
+declaration). -/
+def localNameRange? (decl : Name) : CoreM (Option Syntax.Range) := do
   if (← getEnv).getModuleIdxFor? decl |>.isSome then return none
   let some r ← findDeclarationRanges? decl | return none
   let fm ← getFileMap
-  return some (Syntax.ofRange ⟨fm.ofPosition r.selectionRange.pos, fm.ofPosition r.selectionRange.endPos⟩)
+  let s := r.selectionRange
+  let last := fm.getLastLine
+  unless 1 ≤ s.pos.line && s.pos.line ≤ last && s.endPos.line ≤ last do return none
+  let b := fm.ofPosition s.pos
+  let e := fm.ofPosition s.endPos
+  let text := String.Pos.Raw.extract fm.source b e
+  let full := decl.eraseMacroScopes.toString
+  unless text != "" && (full == text || full.endsWith ("." ++ text)) do return none
+  return some ⟨b, e⟩
+
+/-- The last line of a refusal: the position of the name of `decl` in its declaration (its
+`selectionRange`), or that it has none, or, for a declaration of this file, that its range is
+not its name in this file. -/
+def definedAt (decl : Name) : CoreM MessageData := do
+  let some r ← findDeclarationRanges? decl
+    | return m!"no declaration range is available for {decl}"
+  let env ← getEnv
+  let mod ← match env.getModuleIdxFor? decl with
+    | some i => pure env.header.moduleNames[i.toNat]!
+    | none =>
+      if (← localNameRange? decl).isNone then
+        return m!"the declaration range of {decl} is not its name in this file"
+      pure env.mainModule
+  return m!"{decl} is defined at {mod}:{r.selectionRange.pos.line}:{r.selectionRange.pos.column}"
 
 /-- A refusal of kind `k` of the definition `fn`, in the fixed form of the module doc, with
-the line `expected: …` when `expected` is given. The last line names where `decl` (by default
-`fn`) is declared. The error is reported at the name of `fn` in its declaration when `fn` is
-declared in this file with a range and `atDecl` holds, and at the command otherwise. -/
+the line `expected: …` when `expected` is given and the line `note` when it is given. The
+last line names where `decl` (by default `fn`) is declared. The error is reported at the name
+of `fn` in its declaration when `atDecl` holds and `localNameRange? fn` gives it, with one more
+line that names the command and its position; it is reported at the command otherwise. -/
 def refuse {α : Type} (k : Refusal.Kind) (fn : Name) (msg : MessageData)
-    (expected : Option MessageData := none) (decl : Name := fn) (atDecl : Bool := true) :
-    MetaM α := do
+    (expected : Option MessageData := none) (decl : Name := fn) (atDecl : Bool := true)
+    (note : Option MessageData := none) : MetaM α := do
   let exp := match expected with
     | some x => m!"\nexpected: {x}"
     | none => m!""
-  let text := m!"model_frontend [{kindName k}]: {msg}{exp}\n{← definedAt decl}"
-  let ref? ← if atDecl then nameRangeHere? fn else pure none
-  match ref? with
-  | some ref => throwErrorAt ref text
+  let nt := match note with
+    | some x => m!"\n{x}"
+    | none => m!""
+  let text := m!"model_frontend [{kindName k}]: {msg}{exp}{nt}\n{← definedAt decl}"
+  let range? ← if atDecl then localNameRange? fn else pure none
+  match range? with
+  | some range =>
+    let cmd ← getRef
+    let fm ← getFileMap
+    let what := if cmd.getKind == `Evidentc.Frontend.Reify.modelFrontend then
+        m!"`model_frontend {cmd[1]} from {cmd[3]}`"
+      else m!"the command"
+    let pos := match cmd.getPos? with
+      | some p => let q := fm.toPosition p; m!" at {q.line}:{q.column}"
+      | none => m!""
+    throwErrorAt (Syntax.ofRange range) m!"{text}\nrefused by {what}{pos}"
   | none => throwError text
 
 /-- The kernel's limits, as Lean v4.36 renders them: it throws them as ordinary errors. -/
@@ -166,13 +199,14 @@ def isKernelLimit (msg : MessageData) : MetaM Bool := do
   [Kernel.Exception.deterministicTimeout, .excessiveMemory, .deepRecursion].anyM fun k =>
     return text == (← (k.toMessageData opts).toString)
 
-/-- `act`, with an error refused as of kind `k`; a runtime error and a kernel limit are passed
-on as they are. -/
-def refusing {α : Type} (k : Refusal.Kind) (fn : Name) (act : MetaM α) : MetaM α :=
+/-- `act`, with an error refused as of kind `k` (with the line `note` when it is given); a
+runtime error and a kernel limit are passed on as they are. -/
+def refusing {α : Type} (k : Refusal.Kind) (fn : Name) (act : MetaM α)
+    (note : Option MessageData := none) : MetaM α :=
   tryCatchRuntimeEx act fun e => do
     match e with
     | .error _ msg =>
-      if e.isRuntime || (← isKernelLimit msg) then throw e else refuse k fn msg
+      if e.isRuntime || (← isKernelLimit msg) then throw e else refuse k fn msg (note := note)
     | .internal .. => throw e
 
 /-- The value of a closed natural number, by `evalNat` or else by `whnf` to a raw literal: both
@@ -181,16 +215,20 @@ def reduceNat? (k : Expr) : MetaM (Option Nat) := do
   if let some v ← (evalNat k).run then return some v
   return (← whnf k).rawNatLit?
 
-/-- A closed natural number, as a literal. `shift` says that it is the amount of a shift, which
-the fragment also takes as a `BitVec 32`. -/
-def closedNat (fn : Name) (k : Expr) (shift : Bool) : MetaM Expr := do
+/-- A closed natural number, as a literal. `shift` is the operator (`<<<` or `>>>`) when it is
+the amount of a shift, which the fragment also takes as a `BitVec 32`, and `none` for the
+amount of a rotation. -/
+def closedNat (fn : Name) (k : Expr) (shift : Option String) : MetaM Expr := do
   let k ← instantiateMVars k
   if k.hasFVar then
     refuse .capability fn m!"in {fn}, the amount{indentExpr k}\nis not a closed natural number"
-      (if shift then
-        m!"a natural number without parameters or lets in it, or an amount of type BitVec 32: `x <<< y` and `x >>> y` with `y : BitVec 32` are accepted, and `x <<< y` is `x <<< y.toNat`"
-      else
-        m!"a natural number without parameters or lets in it; the fragment has no rotation by an amount that is not closed")
+      (match shift with
+        | some op =>
+          m!"a natural number without parameters or lets in it, or an amount of type BitVec 32: " ++
+            m!"`x {op} y` with `y : BitVec 32` is accepted, and is `x {op} y.toNat`"
+        | none =>
+          m!"a natural number without parameters or lets in it; the fragment has no rotation " ++
+            m!"by an amount that is not closed")
   match ← reduceNat? k with
   | some v => return mkNatLit v
   | none =>
@@ -207,6 +245,27 @@ def closedLit (fn : Name) (e : Expr) : MetaM Expr := do
   | none =>
     refuse .precondition fn m!"in {fn}, the literal{indentExpr e}\ndoes not reduce to a natural number literal"
       m!"a literal whose BitVec.toNat reduces to a natural number literal by evalNat or by whnf at the default transparency"
+
+/-- The operations of `BitVec` written as a call, and the notation of the fragment for each. -/
+def callNotations : List (Name × String) :=
+  [(``BitVec.not, "~~~x"), (``BitVec.xor, "x ^^^ y"), (``BitVec.and, "x &&& y"),
+   (``BitVec.or, "x ||| y"), (``BitVec.add, "x + y"), (``BitVec.sub, "x - y"),
+   (``BitVec.mul, "x * y"), (``BitVec.udiv, "x / y"), (``BitVec.umod, "x % y"),
+   (``BitVec.shiftLeft, "x <<< k"), (``BitVec.ushiftRight, "x >>> k")]
+
+/-- The way out for an unsupported term `e`, by its head: the notation of the fragment for an
+operation of `BitVec` written as a call; none for a conditional or a match; writing out the
+body for a call of another function; and the fragment in general otherwise. -/
+def unsupportedHint (e : Expr) : MetaM MessageData := do
+  let general := m!"the term written with the operations of the fragment"
+  let .const c _ := e.getAppFn | return general
+  if let some (_, n) := callNotations.find? (·.1 == c) then
+    return m!"the same operation written as `{n}`, the notation that the reader takes"
+  if [``ite, ``dite, ``cond].contains c || (← isMatcher c) then
+    return m!"no conditional or match: the fragment has no form that chooses between values"
+  if (← getEnv).find? c |>.any (·.hasValue) then
+    return m!"{general}; a call of {c} is not unfolded, so write out its body"
+  return general
 
 /-- The binary operations of the fragment and the constructors they become. -/
 def binOps : List (Name × Name) :=
@@ -235,25 +294,25 @@ partial def reifyExp (fn : Name) (vars : List Expr) (e : Expr) : MetaM Expr := d
   for (op, c) in binOps do
     if e.isAppOfArity op 6 then
       return mk c #[← reifyExp fn vars (e.getArg! 4), ← reifyExp fn vars (e.getArg! 5)]
-  for (op, byNat, byBv) in [(``HShiftLeft.hShiftLeft, ``Exp.shl, ``Exp.shlBy),
-      (``HShiftRight.hShiftRight, ``Exp.shr, ``Exp.shrBy)] do
+  for (op, opStr, byNat, byBv) in [(``HShiftLeft.hShiftLeft, "<<<", ``Exp.shl, ``Exp.shlBy),
+      (``HShiftRight.hShiftRight, ">>>", ``Exp.shr, ``Exp.shrBy)] do
     if e.isAppOfArity op 6 then
       let a ← reifyExp fn vars (e.getArg! 4)
       let amount := e.getArg! 5
       let amountTy ← inferType amount
-      if ← isNat amountTy then return mk byNat #[a, ← closedNat fn amount true]
+      if ← isNat amountTy then return mk byNat #[a, ← closedNat fn amount (some opStr)]
       if ← isBv32 amountTy then return mk byBv #[a, ← reifyExp fn vars amount]
       refuse .capability fn m!"in {fn}, the shift amount{indentExpr amount}\nhas type{indentExpr amountTy}\n{fragment}"
         m!"a shift amount of type Nat (closed) or BitVec 32"
   if e.isAppOfArity ``Complement.complement 3 then
     return mk ``Exp.not #[← reifyExp fn vars (e.getArg! 2)]
   if e.isAppOfArity ``BitVec.rotateLeft 3 then
-    return mk ``Exp.rotl #[← reifyExp fn vars (e.getArg! 1), ← closedNat fn (e.getArg! 2) false]
+    return mk ``Exp.rotl #[← reifyExp fn vars (e.getArg! 1), ← closedNat fn (e.getArg! 2) none]
   if !e.hasFVar && (e.isAppOfArity ``OfNat.ofNat 3 || e.isAppOfArity ``BitVec.ofNat 2 ||
       e.isAppOfArity ``NatCast.natCast 3 || e.isAppOfArity ``Nat.cast 3) then
     return mk ``Exp.lit #[← closedLit fn e]
   refuse .capability fn m!"in {fn}, unsupported term{indentExpr e}\n{fragment}"
-    m!"the term written with the operations of the fragment: a call of another function written out as its body, which is read as written; a conditional or a match has no form in the fragment"
+    (← unsupportedHint e)
 
 /-- The term `Body n` of a body: its `let` bindings, then its result. -/
 partial def reifyBody (fn : Name) (vars : List Expr) (e : Expr) : MetaM Expr := do
@@ -323,7 +382,10 @@ def elabModelFrontend : CommandElab := fun stx => do
           let rhs := mkAppN (mkConst fn) xs
           let type ← mkForallFVars xs (← mkEq lhs rhs)
           let value ← mkLambdaFVars xs (← mkEqRefl rhs)
-          refusing .internal fn <| addDecl <| .thmDecl { name := name ++ `denote_eq, levelParams := [], type, value })
+          let note := m!"a known cause: an operation written with an instance that is not the " ++
+            m!"standard one of BitVec 32, which the reader takes for the standard operation"
+          refusing .evidence fn (note := some note) <|
+            addDecl <| .thmDecl { name := name ++ `denote_eq, levelParams := [], type, value })
         fun e => do
           setEnv env
           throw e
