@@ -1,0 +1,13 @@
+'Evidentc.Realization.Lowering.agrees' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Lowering.arity' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Lowering.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.check_ok_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.fit' does not depend on any axioms
+'Evidentc.Realization.Plan.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.serves' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.toRust?_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.toRust?_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.toRust?_wgsl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.toWgsl?_checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.toWgsl?_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.toWgsl?_rust' depends on axioms: [propext, Classical.choice, Quot.sound]
