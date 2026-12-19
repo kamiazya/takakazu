@@ -124,7 +124,7 @@ structure Request (α : Type) where
   available : List Site
   /-- The capabilities of the environment. -/
   capabilities : List Capability
-  /-- The claims at hand. -/
+  /-- The claims at hand: the evidence supplied with the request. -/
   claims : List Assurance.Claim
   /-- The objectives, the most important first. -/
   objectives : List Metric
@@ -336,6 +336,250 @@ def run (req : Request α) (cs : List (Candidate m req)) : Outcome m req :=
   else
     .refused { entries := [], selection := none, chosen := none,
                stop := some (.duplicateNames (sortNames (cs.map (·.name)))) }
+
+/-! ## Theorems -/
+
+variable {cs cs' : List (Candidate m req)} {plan : Plan m req.need} {code : String}
+  {rec : Record}
+
+/-- What `emit` returns is the candidate's own realization with a proof of fit, and the
+printed function of its own lowering. -/
+theorem emit_ok {c : Candidate m req} (h : emit req c = .ok (plan, code)) :
+    ∃ (hfit : Fit req.need c.realization) (f : Rust.U32FnDef),
+      c.fit = .fits hfit ∧ plan = ⟨c.realization, hfit⟩ ∧
+      Plan.toRust? req.claims req.available ⟨c.realization, hfit⟩ c.lowering req.function =
+        .ok f ∧ code = f.print := by
+  unfold emit at h
+  split at h
+  · cases h
+  · next hfit hc =>
+    split at h
+    · next f hf => cases h; exact ⟨hfit, f, hc, rfl, hf, rfl⟩
+    · cases h
+
+/-- `Plan.check` refuses with a reason. -/
+theorem check_error_ne_nil {need : Need Site α} {claims : List Assurance.Claim}
+    {available : List Site} {p : Plan m need} {rs : List Refusal}
+    (h : Plan.check claims available p = .error rs) : rs ≠ [] := by
+  intro hnil
+  subst hnil
+  unfold Plan.check at h
+  dsimp only at h
+  split at h
+  · cases h
+  · next hx => injection h with h'; exact hx h'
+
+/-- A candidate without a reason fits, the environment has every capability it requires, and
+the plan built from it passes `Plan.check`. -/
+theorem reasons_nil {c : Candidate m req} (h : reasons req c = []) :
+    ∃ hfit : Fit req.need c.realization, c.fit = .fits hfit ∧
+      (∀ k ∈ c.requires, k ∈ req.capabilities) ∧
+      Plan.check req.claims req.available ⟨c.realization, hfit⟩ = .ok () := by
+  unfold reasons at h
+  split at h
+  · cases h
+  · next hfit hc =>
+    obtain ⟨hcap, hcheck⟩ := List.append_eq_nil_iff.1 h
+    refine ⟨hfit, hc, fun k hk => ?_, ?_⟩
+    · have := List.filter_eq_nil_iff.1 (List.map_eq_nil_iff.1 hcap) k hk
+      simpa using this
+    · split at hcheck
+      · assumption
+      · next rs hrs => exact absurd (List.map_eq_nil_iff.1 hcheck) (check_error_ne_nil hrs)
+
+/-- An outcome of `runSorted` with code: the candidate chosen is one of the list, has no
+reason, and the plan and the code are those `emit` gives for it. -/
+theorem runSorted_planned (h : runSorted req cs = .planned plan code rec) :
+    ∃ c ∈ cs, reasons req c = [] ∧ emit req c = .ok (plan, code) ∧
+      (∃ n, pick req.tie (selection req cs).decision = some n) ∧
+      rec = record req cs (some (selection req cs)) (some c.name) none := by
+  unfold runSorted at h
+  split at h
+  · split at h
+    · cases h
+    · next c hc =>
+      split at h
+      · next p k he =>
+        cases h
+        unfold chosen? at hc
+        obtain ⟨n, hn, hfind⟩ := Option.bind_eq_some_iff.1 hc
+        obtain ⟨hmem, hadm⟩ := List.mem_filter.1 (List.mem_of_find?_eq_some hfind)
+        exact ⟨c, hmem, List.isEmpty_iff.1 hadm, he, ⟨n, hn⟩, rfl⟩
+      · cases h
+  · cases h
+
+/-- The candidates in the order of their names are the candidates. -/
+theorem mem_sortByName {c : Candidate m req} : c ∈ sortByName cs ↔ c ∈ cs :=
+  (List.mergeSort_perm cs _).mem_iff
+
+/-- An outcome of `run` with code comes from `runSorted` on candidates with distinct names. -/
+theorem run_planned (h : run req cs = .planned plan code rec) :
+    (cs.map (·.name)).Nodup ∧ runSorted req (sortByName cs) = .planned plan code rec := by
+  unfold run at h
+  split at h
+  · next hn => exact ⟨hn, h⟩
+  · cases h
+
+/-- **The chosen candidate is the one printed, and the code meets the need (H2).** For every
+outcome with code there is a candidate of the list such that: the plan is that candidate's
+realization with its proof of fit; the code is the printed Rust function that `Plan.toRust?`
+returns for that plan and that candidate's own lowering; and on the arguments, by the
+request's convention, of every representation of an input of the need, that function returns
+a word whose value, read by the convention and the interface of the request, relates to the
+model's value as the need requires. -/
+theorem run_code (h : run req cs = .planned plan code rec) :
+    ∃ c ∈ cs, ∃ (hfit : Fit req.need c.realization) (f : Rust.U32FnDef),
+      plan = ⟨c.realization, hfit⟩ ∧
+      Plan.toRust? req.claims req.available ⟨c.realization, hfit⟩ c.lowering req.function =
+        .ok f ∧
+      code = f.print ∧
+      ∀ x : req.need.interface.ρ, req.need.space (req.need.interface.readIn x) →
+        ∃ w, f.eval (req.convention.args x) = some w ∧
+          req.need.guarantee.Holds (m (req.need.interface.readIn x))
+            (req.need.interface.readOut (req.convention.read w)) := by
+  obtain ⟨c, hc, _, he, _, _⟩ := runSorted_planned (run_planned h).2
+  obtain ⟨hfit, f, _, hplan, hf, hcode⟩ := emit_ok he
+  exact ⟨c, mem_sortByName.1 hc, hfit, f, hplan, hf, hcode, fun x hx =>
+    Plan.toRust?_meets (p := ⟨c.realization, hfit⟩) c.lowering req.function hf x hx⟩
+
+/-- **Hard requirements dominate (H3).** For every outcome with code, the plan's realization
+is that of a candidate of the list, it fits the need, the environment has every capability the
+candidate requires, its site is available, and the claims meet the plan's requirements, by the
+verdict of `Assurance.check`. -/
+theorem run_admissible (h : run req cs = .planned plan code rec) :
+    ∃ c ∈ cs, plan.chosen = c.realization ∧ Fit req.need plan.chosen ∧
+      (∀ k ∈ c.requires, k ∈ req.capabilities) ∧
+      plan.chosen.site ∈ req.available ∧
+      Assurance.check req.claims (Plan.requirements plan) = .met := by
+  obtain ⟨c, hc, hr, he, _, _⟩ := runSorted_planned (run_planned h).2
+  obtain ⟨hfit, f, _, hplan, hf, _⟩ := emit_ok he
+  obtain ⟨_, _, hcap, _⟩ := reasons_nil hr
+  subst hplan
+  have hcheck := Plan.check_ok_iff.1 (Plan.toRust?_checked hf)
+  exact ⟨c, mem_sortByName.1 hc, rfl, hfit, hcap, hcheck.1, hcheck.2⟩
+
+/-- Two elements of a list whose images are pairwise distinct are equal when their images
+are. -/
+theorem eq_of_map_nodup {β γ : Type} {f : β → γ} :
+    ∀ {l : List β} {a b : β}, (l.map f).Nodup → a ∈ l → b ∈ l → f a = f b → a = b
+  | [], _, _, _, ha, _, _ => by cases ha
+  | x :: xs, a, b, hn, ha, hb, hab => by
+    rw [List.map_cons, List.nodup_cons] at hn
+    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
+    · rfl
+    · exact absurd (by rw [hab]; exact List.mem_map_of_mem hb') hn.1
+    · exact absurd (by rw [← hab]; exact List.mem_map_of_mem ha') hn.1
+    · exact eq_of_map_nodup hn.2 ha' hb' hab
+
+/-- Candidates with distinct names have one order by name, whatever order they are given in. -/
+theorem sortByName_perm (hp : cs.Perm cs') (hn : (cs.map (·.name)).Nodup) :
+    sortByName cs = sortByName cs' := by
+  have hle : ∀ l : List (Candidate m req),
+      (sortByName l).Pairwise fun a b => decide (a.name ≤ b.name) = true := fun l =>
+    List.pairwise_mergeSort (le := fun a b => decide (a.name ≤ b.name))
+      (fun a b c hab hbc => decide_eq_true
+        (Std.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc)))
+      (fun a b => by
+        rcases Std.le_total (a := a.name) (b := b.name) with h | h <;> simp [h]) l
+  refine List.Perm.eq_of_pairwise (fun a b ha hb hab hba => ?_) (hle cs) (hle cs')
+    ((List.mergeSort_perm cs _).trans (hp.trans (List.mergeSort_perm cs' _).symm))
+  exact eq_of_map_nodup hn (mem_sortByName.1 ha) (hp.mem_iff.2 (mem_sortByName.1 hb))
+    (Std.le_antisymm (of_decide_eq_true hab) (of_decide_eq_true hba))
+
+/-- Names have one order, whatever order they are given in. -/
+theorem sortNames_perm {l l' : List String} (hp : l.Perm l') : sortNames l = sortNames l' := by
+  have hle : ∀ l : List String, (sortNames l).Pairwise fun a b => decide (a ≤ b) = true :=
+    fun l => List.pairwise_mergeSort (le := fun a b => decide (a ≤ b))
+      (fun a b c hab hbc => decide_eq_true
+        (Std.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc)))
+      (fun a b => by rcases Std.le_total (a := a) (b := b) with h | h <;> simp [h]) l
+  exact List.Perm.eq_of_pairwise
+    (fun a b _ _ hab hba => Std.le_antisymm (of_decide_eq_true hab) (of_decide_eq_true hba))
+    (hle l) (hle l')
+    ((List.mergeSort_perm l _).trans (hp.trans (List.mergeSort_perm l' _).symm))
+
+/-- **The order of the candidates does not matter (H4).** The outcome, with its plan, its
+code and its record, is the same for every permutation of the candidates. -/
+theorem run_perm (hp : cs.Perm cs') : run req cs = run req cs' := by
+  have hnames := hp.map (fun c : Candidate m req => c.name)
+  unfold run
+  by_cases hn : (cs.map (·.name)).Nodup
+  · have hn' := hnames.nodup_iff.1 hn
+    simp only [hn, hn', ↓reduceIte, sortByName_perm hp hn]
+  · have hn' : ¬ (cs'.map (·.name)).Nodup := fun h => hn (hnames.nodup_iff.2 h)
+    simp only [hn, hn', ↓reduceIte, sortNames_perm hnames]
+
+/-- **Without a tie rule, code is printed only for a decision `chosen` (H5).** -/
+theorem run_chosen_of_no_tie_rule (ht : req.tie = .none)
+    (h : run req cs = .planned plan code rec) :
+    ∃ sel n d, rec.selection = some sel ∧ sel.decision = .chosen n d := by
+  obtain ⟨c, _, _, _, ⟨n, hn⟩, hrec⟩ := runSorted_planned (run_planned h).2
+  subst hrec
+  rw [ht] at hn
+  cases hd : (selection req (sortByName cs)).decision with
+  | chosen n' d => exact ⟨_, n', d, rfl, hd⟩
+  | _ => simp [pick, hd] at hn
+
+/-- **A tie without a tie rule is a refusal (H5).** No code is printed, and the record holds
+the selection, whose decision names the tied candidates. -/
+theorem run_tie_refused {names : List String} (hn : (cs.map (·.name)).Nodup)
+    (hc : ((sortByName cs).map (·.realization.claim)).Nodup) (ht : req.tie = .none)
+    (hd : (selection req (sortByName cs)).decision = .tie names) :
+    run req cs = .refused (record req (sortByName cs)
+      (some (selection req (sortByName cs))) none (some .noChoice)) := by
+  simp only [run, runSorted, chosen?, hn, hc, hd, ht, pick, ↓reduceIte, Option.bind_none]
+
+/-- **A missing capability is a reason (H8).** A candidate that fits and requires a capability
+the environment lacks has that capability among its reasons. -/
+theorem missingCapability_mem_reasons {c : Candidate m req} {k : Capability}
+    {hfit : Fit req.need c.realization} (hf : c.fit = .fits hfit) (hk : k ∈ c.requires)
+    (hno : k ∉ req.capabilities) : .missingCapability k ∈ reasons req c := by
+  unfold reasons
+  split
+  · next heq => rw [hf] at heq; cases heq
+  · exact List.mem_append_left _
+      (List.mem_map_of_mem (List.mem_filter.2 ⟨hk, by simpa using hno⟩))
+
+/-- A plan from which Rust is printed is sited in Rust. -/
+theorem site_of_toRust? {need : Need Site α} {conv : Convention need.interface}
+    {claims : List Assurance.Claim} {available : List Site} {p : Plan m need}
+    {l : Lowering conv p.chosen} {name : String} {f : Rust.U32FnDef}
+    (h : Plan.toRust? claims available p l name = .ok f) : p.chosen.site = .rust := by
+  unfold Plan.toRust? at h
+  split at h
+  · cases h
+  · split at h
+    · assumption
+    · cases h
+
+/-- **An absent target is a refusal (H8).** An outcome has code only when the Rust target is
+among the available ones. -/
+theorem run_planned_of_rust (h : run req cs = .planned plan code rec) :
+    Backend.Target.rust ∈ req.available := by
+  obtain ⟨c, _, _, he, _, _⟩ := runSorted_planned (run_planned h).2
+  obtain ⟨hfit, f, _, _, hf, _⟩ := emit_ok he
+  have hs := (Plan.check_ok_iff.1 (Plan.toRust?_checked hf)).1
+  rw [site_of_toRust? hf] at hs
+  exact hs
+
+/-- A chosen candidate has no reason, so it lacks no capability: a candidate with a reason is
+not the one an outcome with code was built from. -/
+theorem run_chosen_no_reason (h : run req cs = .planned plan code rec) :
+    ∃ c ∈ cs, reasons req c = [] ∧ rec.chosen = some c.name := by
+  obtain ⟨c, hc, hr, _, _, hrec⟩ := runSorted_planned (run_planned h).2
+  subst hrec
+  exact ⟨c, mem_sortByName.1 hc, hr, rfl⟩
+
+/-- **The record holds every candidate with its reasons.** When the names and the claim ids
+are distinct, the entries are the candidates in the order of their names, each with its
+reasons. -/
+theorem run_entries (hn : (cs.map (·.name)).Nodup)
+    (hc : ((sortByName cs).map (·.realization.claim)).Nodup) :
+    (run req cs).record.entries = (sortByName cs).map (entry req) := by
+  simp only [run, runSorted, hn, hc, ↓reduceIte]
+  split
+  · rfl
+  · split <;> rfl
 
 /-! ## The record as text -/
 
