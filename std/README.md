@@ -7,7 +7,15 @@ contract can name, and the soundness statement that a model proves to discharge 
 It also defines the assurance model (`Evident.Verification.Assurance`): the statuses of a claim
 (proven, tested, assumed, unknown, refuted) and their partial order, how the status and
 assumptions of a conclusion follow from its premises, and the check of a set of claims against
-a requirement profile. A conclusion can have several independent supports (for example a proof
+a requirement profile. A requirement reads every claim with its id: when two claims share an
+id, the weakest decides, so a refuted claim fails the requirement wherever it stands. The check
+reads the claims it is given and cannot see that one was removed; checked against an inventory
+(the issuer's count of the records for each id), a removal is detected, and against an
+inventory that the full records match, removing a claim or a support never turns an unmet
+requirement into a met one. The integrity of the inventory itself is assumed, and it counts
+records without comparing them. Conclusions and the premises of a derivation are still looked
+up as the first with an id, so repeated conclusion ids are not covered. A conclusion can
+have several independent supports (for example a proof
 under named assumptions and a test on a stated range); a requirement is met when one of them
 meets it and none of them is refuted. Adding a support that is not refuted never turns a met
 requirement into an unmet one; adding a refuted support makes every requirement on that
