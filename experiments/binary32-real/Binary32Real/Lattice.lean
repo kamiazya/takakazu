@@ -32,6 +32,13 @@ this package has `abs_toReal`, `units_lt` and `units_ne_zero_of_toReal`. mathlib
 binary32 model (see `Binary32Real.Basic`); the divisibility lemmas used are Lean core's
 `Nat.pow_dvd_pow`, `Nat.dvd_mul_left_of_dvd` and `Int.natCast_dvd_natCast`.
 
+Overlap with a package that depends on this one: `experiments/exp-f32` has `units_dvd`
+(`ExpF32/SinCosBound.lean`, the statement of `pow_dvd_units` with the index shifted by 23),
+and `units_normal` and `units_ge_of_abs` (`ExpF32/LogBound.lean`, which cover part of
+`one_le_expField` and `isNormal_of_le`). They cannot be reused here because the dependency
+runs the other way; the lemmas are stated here so that packages which do not depend on
+`exp-f32` can use them.
+
 This file depends on mathlib; the shared library does not.
 -/
 
