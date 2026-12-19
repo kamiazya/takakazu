@@ -158,7 +158,9 @@ What the check does not contain:
   establishes it: a generator whose claims rest on assumptions must use the form with a table
   (`runCheckWith`, or `runCheckWithAbout` when its claims also have subjects);
 * whether the table is true. A table may state "no assumption" for a claim that rests on one,
-  and the check then reads the claim as resting on none. A table is not pinned and has no
+  and the check then reads the claim as resting on none. The check pins no table: a unit can
+  pin its assumption table with `scripts/claims-pin.py --table`, and nothing pins a table of
+  subjects or of ranges, whose answers the manifest does not carry. A table has no
   inventory, as claims have one (`Evident.Verification.Assurance.checkComplete`): an entry
   replaced by another entry that knows more or names less is not detected;
 * an assumption name is a string, compared exactly. Names have no canonical form: `a=proven/ x`

@@ -130,6 +130,11 @@ What this does not detect:
     refuted: it compares counts only. `verify` reports such a change.
   * whether a unit pinned with `table=absent` has a table after all: without `--table` nothing
     is read, and nothing checks that the generator prints none.
+  * a generator's table of subjects or of input ranges (`subjectOf`, `DomainTable` in
+    `Evidentc/Claim.lean`): the manifest does not carry what they answer, and only the
+    assumption table is read (`--table`). Changing one of them alone can turn an unmet
+    requirement into a met one with every pin unchanged. No unit uses either table yet; a unit
+    that does needs them pinned first.
   * whether the table that a generator prints is the one that its check reads. In the unit
     that pins a table, both commands name the same function; that is known by reading its
     source, and no check compares them.
