@@ -104,7 +104,9 @@ def withBuildProfiles (cs : List Claim) (ps : List BuildProfileClaim) : List Cla
 
 /-- Every id of the claims and the build-profile claims is used once, and every build-profile
 claim has a non-empty build profile that its id names. The manifest functions do not check
-it; by convention each generator checks its claims with it (`#guard`). -/
+it; by convention each generator checks its claims with it (`#guard`). The requirement checker
+does not rest on it: it reads every claim with a requirement's id, which for well-formed
+claims is the first (`satisfied_iff_satisfiedFirst_of_wellFormed`). -/
 def claimsWellFormed (cs : List Claim) (ps : List BuildProfileClaim) : Bool :=
   decide ((withBuildProfiles cs ps).map (·.id)).Nodup &&
     ps.all (fun p => !p.buildProfile.isEmpty && p.idNamesBuildProfile)
@@ -114,15 +116,31 @@ satisfied with them exactly when it is satisfied by the other claims alone. -/
 theorem satisfied_withBuildProfiles {cs : List Claim} {ps : List BuildProfileClaim}
     {r : Evident.Verification.Assurance.Requirement} (h : ∀ p ∈ ps, p.id ≠ r.claim) :
     r.Satisfied ((withBuildProfiles cs ps).map Claim.toStd) ↔ r.Satisfied (cs.map Claim.toStd) := by
-  have hnone :
-      ((ps.map BuildProfileClaim.toClaim).map Claim.toStd).find? (·.id == r.claim) = none := by
-    rw [List.find?_eq_none]
+  have hno : ∀ c ∈ (ps.map BuildProfileClaim.toClaim).map Claim.toStd, c.id ≠ r.claim := by
     intro c hc
     simp only [List.map_map, List.mem_map, Function.comp_apply] at hc
     obtain ⟨p, hp, rfl⟩ := hc
     simpa [Claim.toStd] using h p hp
   simp only [Evident.Verification.Assurance.Requirement.Satisfied, withBuildProfiles, List.map_append,
-    List.find?_append, hnone, Option.or_none]
+    List.mem_append]
+  constructor
+  · rintro ⟨⟨c, hc | hc, hid⟩, hall⟩
+    · exact ⟨⟨c, hc, hid⟩, fun d hd => hall d (.inl hd)⟩
+    · exact absurd hid (hno c hc)
+  · rintro ⟨⟨c, hc, hid⟩, hall⟩
+    exact ⟨⟨c, .inl hc, hid⟩, fun d hd hdid =>
+      hd.elim (fun hd => hall d hd hdid) fun hd => absurd hdid (hno d hd)⟩
+
+/-- Compatibility: for claims whose ids are used once (`claimsWellFormed`), a requirement is
+satisfied exactly when the first claim with its id reaches it. Reading every claim with the id
+changes a verdict only for claims that repeat an id. -/
+theorem satisfied_iff_satisfiedFirst_of_wellFormed {cs : List Claim} {ps : List BuildProfileClaim}
+    {r : Evident.Verification.Assurance.Requirement} (h : claimsWellFormed cs ps = true) :
+    r.Satisfied ((withBuildProfiles cs ps).map Claim.toStd) ↔
+      r.SatisfiedFirst ((withBuildProfiles cs ps).map Claim.toStd) := by
+  apply Evident.Verification.Assurance.Requirement.satisfied_iff_satisfiedFirst
+  simp only [claimsWellFormed, Bool.and_eq_true, decide_eq_true_eq] at h
+  simpa [List.map_map, Function.comp_def, Claim.toStd] using h.1
 
 /-! ## Requirements -/
 
@@ -176,9 +194,11 @@ def parseProfile (spec : String) : Except String Evident.Verification.Assurance.
       | none => throw s!"unknown level {lvl}"
     | _ => throw s!"bad requirement {item}"
 
-/-- The message for a requirement that `claims` do not meet. -/
+/-- The message for a requirement that `claims` do not meet: it names the first claim with the
+id that does not reach the requirement, since every claim with the id is read. It is meant for
+an unmet requirement: for a met one it answers that there is no such claim. -/
 def unmetMessage (claims : List Claim) (r : Evident.Verification.Assurance.Requirement) : String :=
-  match claims.find? (·.id == r.claim) with
+  match claims.find? (fun c => c.id == r.claim && !r.required.ble c.status) with
   | none => s!"{r.claim}: no such claim"
   | some c =>
     s!"{r.claim}: required {Status.text r.required}, actual {c.status.text} ({c.scope})"
@@ -232,6 +252,14 @@ open Evidentc in
   .ok ["b: required tested, actual refuted (sb)", "c: no such claim"]
 open Evidentc in
 #guard unmetRequirements [] "a=assumed" matches .error "unknown level assumed"
+-- Two claims with one id: every one is read, in either order, and the message names the one
+-- that does not reach the requirement.
+open Evidentc in
+#guard unmetRequirements [⟨"a", .proven, "", "s1"⟩, ⟨"a", .refuted, "", "s2"⟩] "a=proven" matches
+  .ok ["a: required proven, actual refuted (s2)"]
+open Evidentc in
+#guard unmetRequirements [⟨"a", .refuted, "", "s2"⟩, ⟨"a", .proven, "", "s1"⟩] "a=proven" matches
+  .ok ["a: required proven, actual refuted (s2)"]
 -- One claim per build profile: the same comparison, met in one profile and refuted in the
 -- other, renders with its build profile, and the checker reads each by its own id. A
 -- requirement that names no build profile finds no claim.

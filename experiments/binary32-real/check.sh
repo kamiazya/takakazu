@@ -86,7 +86,7 @@ lake build
 step "axioms of the theorems"
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-python3 -I ../../scripts/check-axioms.py check --count 69 <<<"$axioms"
+python3 -I ../../scripts/check-axioms.py check --count 83 <<<"$axioms"
 
 current=""
 echo "All binary32-real checks passed."
