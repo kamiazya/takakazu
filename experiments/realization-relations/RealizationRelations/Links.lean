@@ -134,7 +134,10 @@ theorem chain_proven_iff {ps : List Claim} (hne : ps ≠ []) :
 /-- So whatever the statuses of the first three links, the end-to-end claim is not `proven`
 while the fourth link is not. -/
 theorem endToEnd_not_proven {ps : List Claim} {p : Claim} (hp : p ∈ ps)
-    (h : p.status ≠ .proven) : (endToEndOf ps).status ≠ .proven := fun hs =>
-  h ((chain_proven_iff (List.ne_nil_of_mem hp)).1 hs p hp)
+    (h : p.status ≠ .proven) : (endToEndOf ps).status ≠ .proven := fun hs => by
+  have hle : (endToEndOf ps).status ≤ combineStatus ps := derive_status_le _ _ _ ps
+  rw [hs] at hle
+  exact h ((chain_proven_iff (List.ne_nil_of_mem hp)).1
+    (Status.le_antisymm (Status.le_proven _) hle) p hp)
 
 end RealizationRelations

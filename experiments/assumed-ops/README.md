@@ -157,9 +157,22 @@ scripts write the committed records in `records/`, against which `check.sh` veri
 3. **Reference**: `check_reference.py` rejects a copy with one `f64` value changed by `2^-40`
    relative; `check_vectors.py` rejects a `y` one ULP off.
 4. **Refusal**: `lake exe generate check channel_error_bound_rust=proven` exits 1 with
-   `required proven, actual assumed` and the three assumptions it carries (its premises also
-   include the proven `channel_bound_under_rust_contract` and `rust_lowering_relative`); `exp_polynomial_error_bound=proven`
-   exits 0.
+   `required proven, actual assumed; the assumptions of the claim are not known`; the manifest
+   lists the three assumptions that the derivation carries (its premises also include the proven
+   `channel_bound_under_rust_contract` and `rust_lowering_relative`);
+   `exp_polynomial_error_bound=proven` exits 0. The check reads what is known of the assumptions
+   of each claim from `Claims.assumptionsOf`. That table says "rests on no named assumption" only
+   for a claim that is `proven` by a Lean theorem which the CI of this repository builds and
+   whose axioms it checks (in this experiment's build, or in another experiment of this
+   repository against whose list of theorems `check.sh` verifies the name), and whose evidence
+   and scope state no dependence: `conservative_extension`, `rust_lowering_relative`,
+   `wgsl_lowering_relative`, `program_checked` and `exp_polynomial_error_bound`. Named
+   assumptions are the names that a derivation carries; they do not cover a dependence stated
+   only in the text of an evidence or a scope, a proof at a pinned commit outside the CI of this
+   repository, or a test. The assumptions of every such claim are "not known", and so are those
+   of the derived claim, since one of its premises is proved at a pinned commit elsewhere; the
+   check refuses a claim whose assumptions are not known for every requirement that reads it, so
+   `rust_exp_exhaustive=tested` exits 1.
 5. **Lean**: the exclusion theorems of H3.
 6. **Tested claims**: `tested-claims.py teeth` on `rust_exp_sample` (a count of `check.sh`) and on
    `lavapipe_exp_within_wgsl_bound` (a count of a committed record) both fail verification.
