@@ -1,0 +1,22 @@
+E-kernel-gpu: HOLDS
+E-kernel-gpu-lost: HOLDS
+E-kernel-cpu: HOLDS
+E-prekernel-gpu: HOLDS
+E-prekernel-gpu-lost: HOLDS
+E-prekernel-cpu: HOLDS
+X1-Bfb-device: HOLDS
+X1-Bfb-device-lost: HOLDS
+X1-Bfb-none: HOLDS
+E-kernel-gpu-N1a: HOLDS
+E-kernel-gpu-N1b: HOLDS (also fired: {'dispatch-unresolved': 62})
+E-kernel-gpu-N2a: HOLDS (also fired: {'dispatch-unresolved': 237})
+E-kernel-gpu-N2b: HOLDS
+X1-Bfb-none-N3: HOLDS
+X1-Bfb-device-lost-N3: HOLDS
+E-kernel-gpu-N4a: HOLDS
+E-kernel-gpu-N4b: HOLDS
+ALL HOLD
+-- exploratory (post-review, outside PREREG):
+E-kernel-gpu-fail_after_dispatch: HOLDS
+X1-Bfb-device-fail_after_dispatch: HOLDS
+ALL HOLD

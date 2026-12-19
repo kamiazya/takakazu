@@ -1,0 +1,1 @@
+summary E-kernel gpu: calls 308, lean mismatches 236 (device errors 0 not compared), traced != untraced 0, adapter TEST DOUBLE (not a GPU; device lost: false; fail after dispatch: false)

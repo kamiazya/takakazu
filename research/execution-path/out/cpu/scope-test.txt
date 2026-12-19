@@ -1,0 +1,3 @@
+device, p3_double false -> device_read_back_used 237; GPU evidence counted 237 [gpu_evidence, environment-scoped: forged]
+device, p3_double true -> device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]
+device, p3_double missing -> device_read_back_used 237; GPU evidence counted 0 [harness_only (test double, or no build mark; not GPU evidence)]

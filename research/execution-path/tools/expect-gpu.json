@@ -1,0 +1,15 @@
+{"_note": "PREDICTION for the device runs, written after the CPU runs (not part of PREREG.md). Same as tools/expect.json for the paths; the double-only modes (lost) are absent; gpu_evidence = device_read_back_used of valid device runs. N2b's lower bound is 1: on the CPU, call 1 (input [0], k 0) gives an output equal to its input. Post-review addition: `stages` (the compiled crate's stage names from the record header).",
+ "E-kernel-gpu": {"violations": {}, "classes": {"host_early:validation": 62, "host_early:empty_input": 9, "device_read_back_used": 237}, "unsupported": 71, "gpu_evidence": 237, "stages": ["stage_kernel"]},
+ "E-kernel-cpu": {"violations": {}, "classes": {"declared_cpu:caller_chose": 308}, "unsupported": 0, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-prekernel-gpu": {"violations": {}, "classes": {"host_early:validation": 62, "host_early:empty_input": 9, "device_read_back_used": 237}, "unsupported": 71, "gpu_evidence": 237, "stages": ["stage_kernel", "stage_pre"]},
+ "E-prekernel-cpu": {"violations": {}, "classes": {"declared_cpu:caller_chose": 308}, "unsupported": 0, "gpu_evidence": 0, "stages": ["stage_kernel", "stage_pre"]},
+ "X1-Bfb-device": {"violations": {}, "classes": {"host_early:validation": 62, "host_early:empty_input": 9, "device_read_back_used": 237}, "unsupported": 71, "gpu_evidence": 237, "stages": ["stage_kernel"]},
+ "X1-Bfb-none": {"violations": {}, "classes": {"declared_cpu:no_device": 308}, "unsupported": 0, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-kernel-gpu-N1a": {"violations": {"dispatch-len": 9}, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-kernel-gpu-N1b": {"violations": {"model-error": 62}, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-kernel-gpu-N2a": {"violations": {"used-without-readback": 237}, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-kernel-gpu-N2b": {"violations": {"used-digest-mismatch": [1, 237]}, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "X1-Bfb-none-N3": {"violations": {}, "classes": {"declared_cpu:no_device": 308}, "unsupported": 308, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-kernel-gpu-N4a": {"violations": {"missing": 1}, "gpu_evidence": 0, "stages": ["stage_kernel"]},
+ "E-kernel-gpu-N4b": {"violations": {"frame": 62}, "gpu_evidence": 0, "stages": ["stage_kernel"]}
+}

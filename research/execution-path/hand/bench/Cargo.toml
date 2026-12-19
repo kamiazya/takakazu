@@ -1,0 +1,12 @@
+# Hand-written P3 overhead measurement (research-only). Release build, CPU only; the GPU rows use the TEST DOUBLE.
+[package]
+name = "bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pipe = { path = "../pipe" }
+pipe_cpu = { path = "../pipe_cpu" }
+pipe_gpu = { path = "../pipe_gpu", features = ["wgpu"] }
+pipe_cpu_e1 = { path = "../pipe_cpu_e1" }

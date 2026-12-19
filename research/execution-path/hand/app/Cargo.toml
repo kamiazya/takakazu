@@ -1,0 +1,14 @@
+# Hand-written downstream (research-only): uses the CPU and the GPU realisation; names the site explicitly.
+[package]
+name = "app"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pipe_cpu = { path = "../pipe_cpu" }
+pipe_gpu = { path = "../pipe_gpu" }
+
+[features]
+gpu = ["pipe_gpu/wgpu"]
+blocking = ["gpu", "pipe_gpu/blocking"]
