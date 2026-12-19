@@ -1754,6 +1754,126 @@ theorem runCheckAbout_eq (subjectOf : String → Option String) (claims : List C
 theorem runCheckAbout_none (claims : List Claim) (spec : String) :
     runCheckAbout (fun _ => none) claims spec = runCheck claims spec := rfl
 
+/-- A name that a line of a printed assumption table can hold: not empty, and without `+`
+(which separates the names), a tab (which separates the fields) and a line break. -/
+def AssumptionTable.plainName (s : String) : Bool :=
+  s != "" && s.toList.all fun c => c != '+' && c != '\t' && c != '\n' && c != '\r'
+
+/-- The names of an entry, separated by `+`. -/
+def AssumptionTable.joinNames : List String → String
+  | [] => ""
+  | [a] => a
+  | a :: b :: r => a ++ "+" ++ joinNames (b :: r)
+
+/-- An entry of an assumption table as text: `unknown` for `none`, `none` for `some []`, and
+`names<TAB>a+b` for `some ["a", "b"]`, in the order of the list. -/
+def AssumptionTable.entryText : Option (List String) → String
+  | none => "unknown"
+  | some [] => "none"
+  | some (a :: as) => "names\t" ++ joinNames (a :: as)
+
+/-- The line of a printed assumption table for the claim id `id` with the entry `entry`:
+`<id><TAB><entry text>` and a line break. An error for an id that is empty or has a tab or a
+line break, and for an entry with a name that is not `AssumptionTable.plainName`: such a line
+could be read in two ways. -/
+def AssumptionTable.line (id : String) (entry : Option (List String)) : Except String String :=
+  if id == "" || id.toList.any (fun c => c == '\t' || c == '\n' || c == '\r') then
+    .error s!"assumption table: the claim id {id.quote} is empty or has a tab or a line break"
+  else if (entry.getD []).all plainName then .ok (id ++ "\t" ++ entryText entry ++ "\n")
+  else .error s!"assumption table: an assumption of {id} is empty or has a +, a tab or a line break"
+
+/-- The assumption table `assume` printed for the ids of `claims`, one line per id
+(`AssumptionTable.line`), in the order of `claims`; an id that occurs more than once is printed
+once, at its first occurrence. This is the format that `scripts/claims-pin.py verify --table`
+reads, so that a unit can pin the entries of its table in a committed file. Without it a table
+is a function that nothing prints: an entry rewritten from "not known" to "no assumption"
+changes no file that a check compares. The line of an id determines its entry
+(`AssumptionTable.line_injective`). Only the entries for the ids of `claims` are printed;
+nothing is said about the answer of the table for another id. A name twice in one entry is
+printed twice, and the script rejects that line. -/
+def assumptionTableLines (assume : AssumptionTable) (claims : List Claim) : Except String String :=
+  String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => AssumptionTable.line id (assume id)
+
+private theorem sep_unique {c : Char} : ∀ {a a' r r' : List Char}, c ∉ a → c ∉ a' →
+    a ++ c :: r = a' ++ c :: r' → a = a' ∧ r = r'
+  | [], [], _, _, _, _, h => by simpa using h
+  | [], x :: a', _, _, _, h', h => by
+    simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
+    exact absurd (h.1 ▸ List.mem_cons_self) h'
+  | x :: a, [], _, _, h', _, h => by
+    simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
+    exact absurd (h.1 ▸ List.mem_cons_self) h'
+  | x :: a, y :: a', _, _, ha, ha', h => by
+    simp only [List.cons_append, List.cons.injEq] at h
+    have := sep_unique (fun m => ha (List.mem_cons_of_mem _ m))
+      (fun m => ha' (List.mem_cons_of_mem _ m)) h.2
+    exact ⟨by rw [h.1, this.1], this.2⟩
+
+private theorem plainName_ne {s : String} (h : AssumptionTable.plainName s = true) :
+    s.toList ≠ [] ∧ '+' ∉ s.toList := by
+  simp only [AssumptionTable.plainName, Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true] at h
+  exact ⟨fun e => h.1 (String.toList_eq_nil_iff.mp e), fun m => (h.2 _ m).1.1.1 rfl⟩
+
+/-- Two lists of plain names with the same joined text are the same list. -/
+theorem AssumptionTable.joinNames_injective : ∀ {l l' : List String},
+    l.all plainName = true → l'.all plainName = true → joinNames l = joinNames l' → l = l'
+  | [], [], _, _, _ => rfl
+  | [], [a], _, h', h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h'
+    exact absurd (String.toList_eq_nil_iff.mpr h.symm) (plainName_ne h').1
+  | [a], [], h', _, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h'
+    exact absurd (String.toList_eq_nil_iff.mpr h) (plainName_ne h').1
+  | [], a :: b :: r, _, _, h | a :: b :: r, [], _, _, h => by
+    have := congrArg String.toList h
+    simp [joinNames] at this
+  | [a], [a'], _, _, h => by simpa [joinNames] using h
+  | [a], a' :: b :: r, h1, _, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h1
+    have := congrArg String.toList h
+    simp only [joinNames, String.toList_append] at this
+    exact absurd (this ▸ by simp) (plainName_ne h1).2
+  | a' :: b :: r, [a], _, h1, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h1
+    have := congrArg String.toList h
+    simp only [joinNames, String.toList_append] at this
+    exact absurd (this ▸ by simp) (plainName_ne h1).2
+  | a :: b :: r, a' :: b' :: r', h1, h1', h => by
+    rw [List.all_cons, Bool.and_eq_true] at h1 h1'
+    have := congrArg String.toList h
+    simp only [joinNames, String.toList_append, List.append_assoc] at this
+    have := sep_unique (plainName_ne h1.1).2 (plainName_ne h1'.1).2 this
+    rw [String.toList_inj.mp this.1, joinNames_injective h1.2 h1'.2 (String.toList_inj.mp this.2)]
+
+/-- The line that is printed for an id determines the entry: two entries with the same line
+for the same id are equal, as lists (the order of the names included). So no two different
+entries of a table print the same line. -/
+theorem AssumptionTable.line_injective {id l : String} {e e' : Option (List String)}
+    (h : line id e = .ok l) (h' : line id e' = .ok l) : e = e' := by
+  unfold line at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  split at h
+  case isFalse => cases h
+  split at h'
+  case isFalse => cases h'
+  rename_i p p'
+  cases h
+  have h' := Except.ok.inj h'
+  rw [String.append_left_inj, String.append_right_inj] at h'
+  have t := congrArg String.toList h'
+  match e, e' with
+  | none, none => rfl
+  | some [], some [] => rfl
+  | none, some [] | some [], none => simp [entryText] at h'
+  | none, some (_ :: _) | some (_ :: _), none | some [], some (_ :: _) | some (_ :: _), some [] =>
+    simp [entryText] at t
+  | some (a :: as), some (b :: bs) =>
+    simp only [entryText, String.append_right_inj] at h'
+    exact congrArg some (joinNames_injective p p' h'.symm)
+
 end Evidentc
 
 open Evidentc in
@@ -2248,3 +2368,17 @@ open Evidentc in
 #guard ((rangeClaimsExample .proven).filterMap
   (Claim.toStdWithAboutOver assumeBound (fun _ => none) domainOfTwice)).map (·.domain) =
   [some ⟨[("x", ⟨0, 10⟩), ("x", ⟨0, 20⟩)]⟩, none]
+-- The printed assumption table: the three entries, an id that occurs twice printed once, and
+-- the names and ids that are refused.
+open Evidentc in
+#guard assumptionTableLines
+    (fun id => if id == "a" then some [] else if id == "b" then none else some ["x", "y"])
+    [⟨"a", .proven, "", ""⟩, ⟨"b", .tested, "", ""⟩, ⟨"c", .assumed, "", ""⟩,
+      ⟨"a", .refuted, "", ""⟩] matches
+  .ok "a\tnone\nb\tunknown\nc\tnames\tx+y\n"
+open Evidentc in
+#guard ["x+y", "", "x\ty", "x\ny"].all fun name =>
+  assumptionTableLines (fun _ => some ["x", name]) [⟨"a", .proven, "", ""⟩] matches .error _
+open Evidentc in
+#guard ["", "a\tb", "a\nb"].all fun id =>
+  assumptionTableLines (fun _ => some []) [⟨id, .proven, "", ""⟩] matches .error _

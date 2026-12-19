@@ -14,6 +14,10 @@
 # module, with a negative control (control 3); the refusal of an assumed step by the requirement
 # check and its positive control (control 4); and the tested claims, against what these checks
 # observe and the committed records of run-rust-sweep.sh and run-gpu.sh, with a negative control.
+# After the generation, the claim records of the manifest and the assumption table of the
+# generator (generate assumptions) must equal the committed claims.pin (scripts/claims-pin.py),
+# with three negative controls on copies: an evidence replaced, the refuted record removed, and
+# an entry of the table changed.
 #
 # The full sweep of H5 (run-rust-sweep.sh), the lavapipe run of H6 (run-gpu.sh) and the timing
 # (run-timing.sh) are run by hand; this script verifies the claims against their records. The
@@ -112,6 +116,60 @@ if grep -qF '.exp()' out/assumed_ops_poly.rs; then
   echo "out/assumed_ops_poly.rs calls f32::exp" >&2
   exit 1
 fi
+
+step "claims pin: the claim records and the assumption table equal the committed claims.pin (scripts/claims-pin.py); three negative controls"
+pin="$PWD/../../scripts/claims-pin.py"
+lake exe generate assumptions > out/assumptions.txt
+python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json
+# Teeth, on copies. The pin names a manifest by its path, so a control runs in out/claims-pin,
+# with a copy of the committed pin and the changed files under the same relative paths. The
+# unchanged copies must pass there, so that a control fails for its change only.
+pin_copies() {
+  rm -rf out/claims-pin
+  mkdir -p out/claims-pin/out
+  cp claims.pin out/claims-pin/claims.pin
+  cp out/manifest.json out/assumptions.txt out/claims-pin/out/
+}
+pin_control() {
+  local name="$1" want="$2" rc
+  set +e
+  (cd out/claims-pin && python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json) \
+    > "out/claims-pin-$name.log" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -ne 1 ] || ! grep -qF "$want" "out/claims-pin-$name.log"; then
+    cat "out/claims-pin-$name.log" >&2
+    echo "claims-pin.py did not fail with '$want' (control $name, exit code $rc)" >&2
+    exit 1
+  fi
+  echo "claims-pin.py rejects: $name"
+}
+pin_copies
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json) > /dev/null
+# The evidence of program_checked without its first theorem.
+sed 's/"evidence": "AssumedOps\.Channel\.program_checked, /"evidence": "/' out/manifest.json > out/claims-pin/out/manifest.json
+cmp -s out/manifest.json out/claims-pin/out/manifest.json && { echo "the negative control did not change the manifest" >&2; exit 1; }
+pin_control evidence-replaced $'claim=program_checked\tsubject=-\tdomain=-: evidence replaced'
+# The refuted claim removed, from the manifest and from the table.
+pin_copies
+python3 -I - out/manifest.json out/claims-pin/out/manifest.json lavapipe_exp_within_wgsl_bound <<'PY'
+import json, sys
+source, copy, claim = sys.argv[1:]
+manifest = json.load(open(source))
+kept = [c for c in manifest["claims"] if c["claim"] != claim]
+removed = [c for c in manifest["claims"] if c["claim"] == claim]
+if [c["status"] for c in removed] != ["refuted"]:
+    sys.exit(f"{claim} is not exactly one refuted claim of {source}")
+manifest["claims"] = kept
+json.dump(manifest, open(copy, "w"))
+PY
+awk -F'\t' '$1 != "lavapipe_exp_within_wgsl_bound"' out/assumptions.txt > out/claims-pin/out/assumptions.txt
+pin_control refuted-removed $'!! refuted record removed: manifest=out/manifest.json\tclaim=lavapipe_exp_within_wgsl_bound'
+# The first entry "none" of the table changed to "unknown".
+pin_copies
+awk -F'\t' -v OFS='\t' '!done && $2 == "none" { $2 = "unknown"; done = 1 } { print }' out/assumptions.txt > out/claims-pin/out/assumptions.txt
+cmp -s out/assumptions.txt out/claims-pin/out/assumptions.txt && { echo "the negative control did not change the table" >&2; exit 1; }
+pin_control table-entry-changed "table none -> unknown"
 
 step "every theorem named by a proven claim is listed in Axioms.lean, or in ../binary32-real/Axioms.lean, or is in the bound layer and its claim names takakazu-retained"
 python3 - Axioms.lean ../binary32-real/Axioms.lean out/manifest.json <<'PY'

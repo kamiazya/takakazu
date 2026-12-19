@@ -100,4 +100,6 @@ lake exe generate manifest > out/manifest.json
 python3 check_vectors.py out/vectors.txt
 ```
 
+`claims.pin` is one line per claim record of the manifest (id, status, digests of the evidence and scope texts, and of the other fields). `check.sh` fails unless the committed file equals what the generator gives (`scripts/claims-pin.py verify`), so a replaced evidence, a dropped record (the refuted one included) or a changed status changes a committed file. After an intended change of the claims, in this directory: `python3 -I ../../scripts/claims-pin.py verify claims.pin --update out/manifest.json`, then review the diff of `claims.pin`. It does not detect a generator and a pin changed together (the diff shows the change; only review judges it), nor evidence whose text is unchanged while what it names changed.
+
 The GPU run: `bash ../../tests/gpu-conformance/run-two-sum.sh` after `check.sh` (Mesa lavapipe; see `tests/gpu-conformance/README.md`).
