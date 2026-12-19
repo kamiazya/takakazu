@@ -1,3 +1,14 @@
+-- SPDX-License-Identifier: Apache-2.0
+/-
+Copyright (c) 2023 Kim Morrison. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Kim Morrison, Sebastian Ullrich
+
+Derived from `replayFromImports` in `src/lean/LeanChecker.lean` of Lean v4.36.0
+(https://github.com/leanprover/lean4). Changed for this repository: it replays exactly one
+module named on the command line, reports a rejection with exit code 1 instead of an uncaught
+exception, prints the number of constants it read, and does not call `env.freeRegions`.
+-/
 import Lean.Replay
 import Lean.Util.Path
 
@@ -9,15 +20,24 @@ import Lean.Util.Path
 exits with code 1 when the kernel rejects one. A declaration that entered the environment
 without a kernel check (meta code that turned the check off) is rejected here.
 
-These are the steps of `replayFromImports` of `leanchecker` (Lean v4.36.0,
-`src/lean/LeanChecker.lean`, Apache-2.0, by Kim Morrison and Sebastian Ullrich), for one module.
-`leanchecker` itself takes a module name as a prefix of the modules to check, and with more than
-one module in one process it crashed (signal 11, in `findOLean` of the second module) on the
-modules of evidentc with Lean v4.36.0; replay.sh therefore runs this once per module.
+It uses `Kernel.Environment.replay` (`Lean.Replay`) and internal functions of Lean's import
+(`findOLean`, `readModuleDataParts`, `importModulesCore`, `finalizeImport`), as `leanchecker`
+does; a new Lean version can change them.
 
-What it does not check: unsafe and partial constants (`Kernel.Environment.replay` skips them),
-the imported modules (each is replayed by its own run), and the entries of environment
-extensions (what meta code wrote to a registry is not a declaration).
+Why not `leanchecker`: it reads a module name as a prefix of the modules to check, so it cannot
+select one module that has submodules. With Lean v4.36.0 it crashed (signal 11, in `findOLean`
+of the second module) when one run held two modules of evidentc, for example
+`Evidentc.Assumed.Lower` and `Evidentc.Assumed.Target`; each of them alone passed, and `Evident`
+with `EvidentStd` (9 modules) passed in one run. replay.sh runs this file once per module.
+
+What it does not check:
+- unsafe and partial constants, which `Kernel.Environment.replay` skips;
+- a theorem whose name, type, universe parameters and mutual block equal those of a theorem
+  already in the environment (imported or replayed before): `Kernel.Environment.replay` skips
+  it without checking its value;
+- the imported modules (each is replayed by its own run);
+- the entries of environment extensions (what meta code wrote to a registry is not a
+  declaration).
 -/
 
 open Lean
