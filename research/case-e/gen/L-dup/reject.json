@@ -1,0 +1,12 @@
+{
+ "design": "L",
+ "details": [
+  "Pipe.fold16 referenced from crate pipe resolves to [('pipe', ()), ('pipe_cpu', ())]"
+ ],
+ "inputs_sha256": {
+  "dump": "83966ee91005bf9494a23039d9757d997e9c63c37359476735146fbed0b8bfde",
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "320bdcab081c0cb7f20ed33afe36ce2d1a5644addb87bd747cf70ae2194d8f2f"
+ },
+ "reject": "ambiguous"
+}

@@ -1,0 +1,2 @@
+GPU deps: naga naga-types wgpu wgpu-core wgpu-hal wgpu-types
+D-neg on M-kernel: gpu-deps.sh exit 1 (1 = leak reported)

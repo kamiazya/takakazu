@@ -1,0 +1,1 @@
+{"name": "T-neg-copy", "export": "E", "crates": {"pipe": {"kind": "generated", "file": "pipe/lib.rs"}}, "place": [["Pipe", "pipe", []]], "copy": [["Pipe.Rejected", []], ["Pipe.validate", []]]}

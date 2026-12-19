@@ -1,0 +1,10 @@
+== run L-kernel (free 378 MB)
+check --workspace (default): exit 0, warnings 0
+check --workspace --features gpu: exit 0, warnings 0
+check --workspace --features blocking: exit 0, warnings 0
+test cpu_only app: exit 0; test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s cases 307 (expected errors 62), big input 1, mismatches 0 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s 
+tree -e normal -p cpu_only (default): GPU deps: none
+tree -e normal -p app (default): GPU deps: none
+tree -e normal -p app --features gpu: GPU deps: naga naga-types wgpu wgpu-core wgpu-hal wgpu-types
+tree -e normal -p app --features blocking: GPU deps: naga naga-types pollster wgpu wgpu-core wgpu-hal wgpu-types
+naga kernel.wgsl: exit 0

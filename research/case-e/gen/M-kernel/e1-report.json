@@ -1,0 +1,340 @@
+{
+ "assignment": [
+  {
+   "crate": "pipe",
+   "decl": "Pipe.Rejected",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.Rejected",
+   "form": "rust",
+   "module": "-",
+   "product": "gpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.fold16",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.fold16",
+   "form": "rust",
+   "module": "-",
+   "product": "gpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe_cpu",
+   "decl": "Pipe.kernel",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe_cpu",
+   "decl": "Pipe.normalize",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe_gpu",
+   "decl": "Pipe.normalize",
+   "form": "rust",
+   "module": "-",
+   "product": "gpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.post",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.post",
+   "form": "rust",
+   "module": "-",
+   "product": "gpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.pre",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.pre",
+   "form": "rust",
+   "module": "-",
+   "product": "gpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe_cpu",
+   "decl": "Pipe.rot13",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "priv"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.validate",
+   "form": "rust",
+   "module": "-",
+   "product": "cpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe",
+   "decl": "Pipe.validate",
+   "form": "rust",
+   "module": "-",
+   "product": "gpu",
+   "vis": "pub"
+  },
+  {
+   "crate": "pipe_gpu",
+   "decl": "Pipe.fold16",
+   "form": "wgsl",
+   "module": "kernel.wgsl",
+   "product": "gpu",
+   "vis": "-"
+  },
+  {
+   "crate": "pipe_gpu",
+   "decl": "Pipe.kernel",
+   "form": "wgsl",
+   "module": "kernel.wgsl",
+   "product": "gpu",
+   "vis": "-"
+  },
+  {
+   "crate": "pipe_gpu",
+   "decl": "Pipe.rot13",
+   "form": "wgsl",
+   "module": "kernel.wgsl",
+   "product": "gpu",
+   "vis": "-"
+  }
+ ],
+ "crate_deps": {
+  "pipe": [],
+  "pipe_cpu": [
+   "pipe"
+  ],
+  "pipe_gpu": [
+   "pipe"
+  ]
+ },
+ "design": "M",
+ "duplicated_rust_realisations": [],
+ "external_deps": {
+  "pipe_gpu": {
+   "pollster": "optional (feature blocking)",
+   "wgpu": "optional (feature wgpu)"
+  }
+ },
+ "files": {
+  "pipe/Cargo.toml": "f5c874bdbefe15b3ef89444ff2368ab9fae74e2b66a161871a862f89bbd46e07",
+  "pipe/lib.rs": "5724a0c018dd247c0e431197e70c90e788a1e897d1b470ffdd478849c340a41c",
+  "pipe_cpu/Cargo.toml": "7fff548c1e4eb06f832081a7ed5aa8222338e7aa39825193398b1c38772c4e61",
+  "pipe_cpu/lib.rs": "cff5663b2e640c5904035155d5c49d1f33f5ca45bff946d4bba4be994ea66b9f",
+  "pipe_gpu/Cargo.toml": "eb9fc1a94bdcc4a01d256907d937857e8d579c981c30053ab699b697c1cafb45",
+  "pipe_gpu/gpu.rs": "33066337ae4b341095155544bd5d9bb3e2d8eea59fa8974b92835113f5136e9a",
+  "pipe_gpu/kernel.wgsl": "2c725f0efc06bb3a34881fa22ca3313412d52a44b02655d4c22fe9d77190fc52",
+  "pipe_gpu/lib.rs": "ec23dca9d7a12a2c4bdc1312b660d256121449a8241be27dac350e54231ea244"
+ },
+ "inputs_sha256": {
+  "dump": "83966ee91005bf9494a23039d9757d997e9c63c37359476735146fbed0b8bfde",
+  "export": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "layout": "04b3afc6969c753932fe11b9e6529e49286edbee2f276e64a5d1ba5737be70e4",
+  "rule": "2aae6dfacb4b0e17e588237e84538ad99cdf81d3cc2d9c189c5e0c5a572a7be6",
+  "sites": "cabd174a2e7aa71de62e2066a3a1336a0228a5301dc8a0aab1aad426278312ab"
+ },
+ "logical_export": {
+  "api": [
+   "Pipe.Rejected",
+   "Pipe.normalize"
+  ],
+  "closure": [
+   "Pipe.Rejected",
+   "Pipe.fold16",
+   "Pipe.kernel",
+   "Pipe.normalize",
+   "Pipe.post",
+   "Pipe.pre",
+   "Pipe.rot13",
+   "Pipe.validate"
+  ],
+  "export_sha256": "34f75cb6de0d29bd295d549af78f24ad046f04e16cb7810a211122222ba3361a",
+  "roots": [
+   "Pipe.normalize"
+  ]
+ },
+ "physical_api": {
+  "pipe": [
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub struct Rejected"
+   },
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub fn fold16(x_0: u32) -> u32"
+   },
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub fn post(x_0: u32) -> u32"
+   },
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub fn pre(x_0: u32) -> u32"
+   },
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub fn validate(x_0: u32) -> Result<u32, Rejected>"
+   }
+  ],
+  "pipe_cpu": [
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub fn normalize(xs_p0: &[u32], k_p1: u32) -> Result<Vec<u32>, ::pipe::Rejected>"
+   }
+  ],
+  "pipe_gpu": [
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub const KERNEL_WGSL: &str = include_str!(\"kernel.wgsl\")"
+   },
+   {
+    "feature": null,
+    "file": "lib.rs",
+    "item": "pub const STAGES: &[&str] = &[\"stage_kernel\"]"
+   },
+   {
+    "feature": "wgpu",
+    "file": "lib.rs",
+    "item": "pub mod gpu"
+   },
+   {
+    "feature": "wgpu",
+    "file": "lib.rs",
+    "item": "pub use gpu::{Gpu, GpuError}"
+   },
+   {
+    "feature": "wgpu",
+    "file": "lib.rs",
+    "item": "pub async fn normalize(gpu: &crate::gpu::Gpu, xs_p0: &[u32], k_p1: u32) -> Result<Result<Vec<u32>, ::pipe::Rejected>, crate::gpu::GpuError>"
+   },
+   {
+    "feature": "blocking",
+    "file": "lib.rs",
+    "item": "pub mod blocking"
+   },
+   {
+    "feature": "blocking",
+    "file": "lib.rs",
+    "item": "pub fn new_gpu() -> Result<crate::Gpu, crate::GpuError>"
+   },
+   {
+    "feature": "blocking",
+    "file": "lib.rs",
+    "item": "pub fn normalize(gpu: &crate::gpu::Gpu, xs_p0: &[u32], k_p1: u32) -> Result<Result<Vec<u32>, ::pipe::Rejected>, crate::gpu::GpuError>"
+   },
+   {
+    "feature": "wgpu",
+    "file": "gpu.rs",
+    "item": "pub enum GpuError"
+   },
+   {
+    "feature": "wgpu",
+    "file": "gpu.rs",
+    "item": "pub struct Gpu"
+   },
+   {
+    "feature": "wgpu",
+    "file": "gpu.rs",
+    "item": "pub async fn new() -> Result<Gpu, GpuError>"
+   },
+   {
+    "feature": "wgpu",
+    "file": "gpu.rs",
+    "item": "pub fn max_len(&self) -> usize"
+   },
+   {
+    "feature": "wgpu",
+    "file": "gpu.rs",
+    "item": "pub async fn run_segment(&self, input: &[u32], stages: &[(&str, [u32; 4])]) -> Result<Vec<u32>, GpuError>"
+   }
+  ]
+ },
+ "plans": {
+  "cpu": [],
+  "gpu": [
+   "Pipe.kernel"
+  ]
+ },
+ "products": [
+  "cpu",
+  "gpu"
+ ],
+ "roots_by_crate": {
+  "pipe": [],
+  "pipe_cpu": [
+   "Pipe.normalize"
+  ],
+  "pipe_gpu": [
+   "Pipe.normalize"
+  ]
+ },
+ "rust_decls_by_crate": {
+  "pipe": [
+   "Pipe.Rejected",
+   "Pipe.fold16",
+   "Pipe.post",
+   "Pipe.pre",
+   "Pipe.validate"
+  ],
+  "pipe_cpu": [
+   "Pipe.kernel",
+   "Pipe.normalize",
+   "Pipe.rot13"
+  ],
+  "pipe_gpu": [
+   "Pipe.normalize"
+  ]
+ },
+ "wgsl_decls_by_crate": {
+  "pipe_gpu": [
+   "Pipe.fold16",
+   "Pipe.kernel",
+   "Pipe.rot13"
+  ]
+ }
+}
