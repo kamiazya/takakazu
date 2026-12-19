@@ -40,6 +40,18 @@ import Evidentc.Frontend.Translate
    numeral itself, not a term that reduces to it), and the emitted Rust adds `8u32` (a
    `#guard`). A plain numeral, a numeral as a `Nat.cast` and a closed sum under `BitVec.ofNat`
    are accepted as their numerals (`literals_program`, `modelNumerals`).
+7. **The kind of a refusal and where the definition is.** Every refusal above is pinned with its
+   kind (`capability`, `precondition` or `evidence`), its `expected:` line where it has one, and
+   the declaration range of the definition in this module. The pins below add a model name that
+   is taken and a name `M.denote_eq` that is taken (`precondition`), a definition without a
+   value (`precondition`), a shift amount that is not closed (`capability`), a definition of
+   another module, whose result is a `String` (`capability`, at its range in that module), and a
+   definition added without a declaration range (`capability`, with the line that says there is
+   none). The range is that of the whole declaration, from its doc comment; no position inside
+   the definition is reported. The kernel's limits are told apart from a rejection by their
+   messages (`isKernelLimit`, checked here on each). The `internal` refusals are not pinned: no
+   definition that elaborates is known to make the reader meet a variable it did not bind, or
+   make the kernel or the compiler reject the model value.
 -/
 
 namespace Evidentc.Frontend.Negative
@@ -101,9 +113,11 @@ example : Exp 1 := .var 1
 def typed (x : BitVec 32) (b : Bool) : BitVec 32 := if b then x else 0
 
 /--
-error: model_frontend: the parameter b of Evidentc.Frontend.Negative.typed has type
+error: model_frontend [capability]: the parameter b of Evidentc.Frontend.Negative.typed has type
   Bool
 the fragment accepts parameters of type BitVec 32 only
+expected: a parameter of type BitVec 32
+Evidentc.Frontend.Negative.typed is defined at Evidentc.Frontend.Negative:113:0
 -/
 #guard_msgs in
 model_frontend typedModel from typed
@@ -113,9 +127,11 @@ def natLet (x : BitVec 32) : BitVec 32 :=
   x <<< k
 
 /--
-error: model_frontend: in Evidentc.Frontend.Negative.natLet, the let k has type
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.natLet, the let k has type
   Nat
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+expected: a let of type BitVec 32
+Evidentc.Frontend.Negative.natLet is defined at Evidentc.Frontend.Negative:125:0
 -/
 #guard_msgs in
 model_frontend natLetModel from natLet
@@ -153,9 +169,10 @@ theorem masked_refuted : masked 1 32 ≠ shiftBy 1 32 := by decide
 def cond (x : BitVec 32) : BitVec 32 := if x < 5 then x else 0
 
 /--
-error: model_frontend: in Evidentc.Frontend.Negative.cond, unsupported term
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.cond, unsupported term
   if x < 5 then x else 0
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+Evidentc.Frontend.Negative.cond is defined at Evidentc.Frontend.Negative:169:0
 -/
 #guard_msgs in
 model_frontend condModel from cond
@@ -166,9 +183,10 @@ def rotl (x : BitVec 32) (k : Nat) : BitVec 32 := (x <<< k) ||| (x >>> (32 - k))
 def callsRotl (x : BitVec 32) : BitVec 32 := rotl x 7
 
 /--
-error: model_frontend: in Evidentc.Frontend.Negative.callsRotl, unsupported term
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.callsRotl, unsupported term
   rotl x 7
 the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+Evidentc.Frontend.Negative.callsRotl is defined at Evidentc.Frontend.Negative:183:0
 -/
 #guard_msgs in
 model_frontend callsRotlModel from callsRotl
@@ -176,10 +194,12 @@ model_frontend callsRotlModel from callsRotl
 def innerLet (x : BitVec 32) : BitVec 32 := (let y := x + 1; y) * 2
 
 /--
-error: model_frontend: in Evidentc.Frontend.Negative.innerLet, a let inside an expression
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.innerLet, a let inside an expression
   have y := x + 1;
   y
 is not supported; bind it before the result
+expected: the lets of the body before its result, as `let y := v; r`
+Evidentc.Frontend.Negative.innerLet is defined at Evidentc.Frontend.Negative:194:0
 -/
 #guard_msgs in
 model_frontend innerLetModel from innerLet
@@ -187,9 +207,11 @@ model_frontend innerLetModel from innerLet
 def pointFree : BitVec 32 → BitVec 32 := BitVec.not
 
 /--
-error: model_frontend: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result
+error: model_frontend [capability]: the value of Evidentc.Frontend.Negative.pointFree is not written with its parameters, or its result
   BitVec 32 → BitVec 32
 is not BitVec 32
+expected: a value `fun x₁ … xₖ => body` whose body has type BitVec 32
+Evidentc.Frontend.Negative.pointFree is defined at Evidentc.Frontend.Negative:207:0
 -/
 #guard_msgs in
 model_frontend pointFreeModel from pointFree
@@ -201,10 +223,11 @@ model_frontend pointFreeModel from pointFree
 def addOdd (a b : BitVec 32) : BitVec 32 := @HAdd.hAdd _ _ _ (@instHAdd _ SubAsAdd) a b
 
 /--
-error: (kernel) declaration type mismatch, 'Evidentc.Frontend.Negative.addOddModel.denote_eq' has type
+error: model_frontend [evidence]: (kernel) declaration type mismatch, 'Evidentc.Frontend.Negative.addOddModel.denote_eq' has type
   ∀ (a b : BitVec 32), addOdd a b = addOdd a b
 but it is expected to have type
   ∀ (a b : BitVec 32), addOddModel.denote [a, b] = addOdd a b
+Evidentc.Frontend.Negative.addOdd is defined at Evidentc.Frontend.Negative:223:0
 -/
 #guard_msgs in
 model_frontend addOddModel from addOdd
@@ -242,9 +265,11 @@ opaque secret : Nat
 def withOpaque (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 secret
 
 /--
-error: model_frontend: in Evidentc.Frontend.Negative.withOpaque, the literal
+error: model_frontend [precondition]: in Evidentc.Frontend.Negative.withOpaque, the literal
   BitVec.ofNat 32 secret
 does not reduce to a natural number literal
+expected: a literal whose BitVec.toNat reduces to a natural number literal by evalNat or by whnf at the default transparency
+Evidentc.Frontend.Negative.withOpaque is defined at Evidentc.Frontend.Negative:265:0
 -/
 #guard_msgs in
 model_frontend withOpaqueModel from withOpaque
@@ -277,9 +302,11 @@ theorem withImpl_program :
 def withImplOpaque (x : BitVec 32) : BitVec 32 := x + BitVec.ofNat 32 eightOpaque
 
 /--
-error: model_frontend: in Evidentc.Frontend.Negative.withImplOpaque, the literal
+error: model_frontend [precondition]: in Evidentc.Frontend.Negative.withImplOpaque, the literal
   BitVec.ofNat 32 eightOpaque
 does not reduce to a natural number literal
+expected: a literal whose BitVec.toNat reduces to a natural number literal by evalNat or by whnf at the default transparency
+Evidentc.Frontend.Negative.withImplOpaque is defined at Evidentc.Frontend.Negative:302:0
 -/
 #guard_msgs in
 model_frontend withImplOpaqueModel from withImplOpaque
@@ -304,6 +331,87 @@ run_meta do
       wrong := wrong.push m!"the literals of {model} are {found}, not the numerals {expected}"
   unless wrong.isEmpty do
     Lean.throwError (Lean.MessageData.joinSep wrong.toList "\n")
+
+/-! ## 7. The kind of a refusal and where the definition is -/
+
+-- The name `sub2Model` is taken, so the model is not added.
+/--
+error: model_frontend [precondition]: the name Evidentc.Frontend.Negative.sub2Model is already declared
+expected: a model name M such that neither M nor M.denote_eq is declared; rename the model or remove the existing declaration
+Evidentc.Frontend.Negative.sub2 is defined at Evidentc.Frontend.Negative:87:0
+-/
+#guard_msgs in
+model_frontend sub2Model from sub2
+
+/--
+error: model_frontend [precondition]: Evidentc.Frontend.Negative.secret is not a definition with a value (opaque or partial)
+expected: a def with a value, not an opaque or a partial def
+Evidentc.Frontend.Negative.secret is defined at Evidentc.Frontend.Negative:262:0
+-/
+#guard_msgs in
+model_frontend secretModel from secret
+
+/-- Takes the name of the theorem of a model `takenProof`. -/
+def takenProof.denote_eq : Nat := 0
+
+/--
+error: model_frontend [precondition]: the name Evidentc.Frontend.Negative.takenProof.denote_eq is already declared
+expected: a model name M such that neither M nor M.denote_eq is declared; rename the model or remove the existing declaration
+Evidentc.Frontend.Negative.sub2 is defined at Evidentc.Frontend.Negative:87:0
+-/
+#guard_msgs in
+model_frontend takenProof from sub2
+
+def openShift (x : BitVec 32) : BitVec 32 := x <<< x.toNat
+
+/--
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.openShift, the amount
+  x.toNat
+is not a closed natural number
+expected: a natural number without parameters or lets in it
+Evidentc.Frontend.Negative.openShift is defined at Evidentc.Frontend.Negative:365:0
+-/
+#guard_msgs in
+model_frontend openShiftModel from openShift
+
+-- The kernel's limits are recognized, and a rejection by the kernel is not taken for one.
+open Lean in
+run_meta do
+  let opts ← getOptions
+  for k in [Kernel.Exception.deterministicTimeout, .excessiveMemory, .deepRecursion] do
+    unless ← Reify.isKernelLimit (k.toMessageData opts) do
+      throwError "a kernel limit is not recognized: {k.toMessageData opts}"
+  if ← Reify.isKernelLimit m!"(kernel) declaration type mismatch" then
+    throwError "a rejection by the kernel is taken for a limit"
+
+-- A definition of another module, reported at its range in that module.
+/--
+error: model_frontend [capability]: the value of Evidentc.Frontend.boundTwiceMessage is not written with its parameters, or its result
+  String
+is not BitVec 32
+expected: a value `fun x₁ … xₖ => body` whose body has type BitVec 32
+Evidentc.Frontend.boundTwiceMessage is defined at Evidentc.Frontend.Translate:47:0
+-/
+#guard_msgs in
+model_frontend boundTwiceModel from Evidentc.Frontend.boundTwiceMessage
+
+-- A definition added without a declaration range.
+open Lean in
+run_meta do
+  let bv := mkApp (mkConst ``BitVec) (mkNatLit 32)
+  addDecl <| .defnDecl {
+    name := `Evidentc.Frontend.Negative.noRange, levelParams := [], type := mkForall `x .default bv bv
+    value := mkLambda `x .default bv (mkApp2 (mkConst ``BitVec.not) (mkNatLit 32) (.bvar 0))
+    hints := .abbrev, safety := .safe }
+
+/--
+error: model_frontend [capability]: in Evidentc.Frontend.Negative.noRange, unsupported term
+  x.not
+the fragment accepts parameters and earlier lets, literals, ^^^, &&&, |||, ~~~, +, -, *, /, %, <<< and >>> by a closed Nat or a BitVec 32, and BitVec.rotateLeft by a closed Nat, all of type BitVec 32
+no declaration range is available for Evidentc.Frontend.Negative.noRange
+-/
+#guard_msgs in
+model_frontend noRangeModel from noRange
 
 run_meta do
   for model in [`shadowModel, `sub2Model, `shiftByModel, `maskedModel, `withImplModel,
