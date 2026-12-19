@@ -1,0 +1,2 @@
+overflow_policy plus: 1605 of 4292 vector pairs overflow a + b; first: input 27, (1, 4294967295)
+scalar_params_u32 plus: vector states that overflow, per set: {'default': 16, 'r_eighth': 16, 'small': 16, 'shift_40': 16, 'shift_0': 16, 'wrapping': 32, 'shift_max': 30}; first: set default, state 1, (p, q, s) ['64', '128', '8'], cell 0 4294967295

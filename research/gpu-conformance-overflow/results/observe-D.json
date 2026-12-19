@@ -1,0 +1,213 @@
+[
+ {
+  "program": "overflow_policy",
+  "variant": "unmodified",
+  "conf": "D",
+  "change": null,
+  "exit": 0,
+  "stdout": [
+   "overflow_policy vectors: 4292 inputs, 0 mismatched words, 0 native mismatched words, input fnv1a64 41de47015fd1f8b3, cpu output fnv1a64 a0fef7c824a6ebc6, gpu output fnv1a64 a0fef7c824a6ebc6",
+   "overflow_policy random: 4194304 inputs, 0 mismatched words, 0 native mismatched words, input fnv1a64 ff9c6adc9d0f7f3a, cpu output fnv1a64 0cb92b2fa50422df, gpu output fnv1a64 0cb92b2fa50422df",
+   "all GPU words equal to the CPU, and all CPU words to the standard library"
+  ],
+  "panic": [],
+  "stderr_tail": [],
+  "seconds": 14.52
+ },
+ {
+  "program": "scalar_params_u32",
+  "variant": "unmodified",
+  "conf": "D",
+  "change": null,
+  "exit": 0,
+  "stdout": [
+   "heat_advance default: 131105 states, 0 mismatched words, input fnv1a64 b34d08738cbce94c, cpu output fnv1a64 b5726e60c2cbf158, gpu output fnv1a64 b5726e60c2cbf158",
+   "heat_advance r_eighth: 131105 states, 0 mismatched words, input fnv1a64 c6716acbc679c00a, cpu output fnv1a64 fb26853476ccb9aa, gpu output fnv1a64 fb26853476ccb9aa",
+   "heat_advance small: 131105 states, 0 mismatched words, input fnv1a64 de29a354b1e6e928, cpu output fnv1a64 7a8d4fe5f733ffd5, gpu output fnv1a64 7a8d4fe5f733ffd5",
+   "heat_advance shift_40: 131105 states, 0 mismatched words, input fnv1a64 ec5b6a8478143acd, cpu output fnv1a64 8fbe4f91e0b20121, gpu output fnv1a64 8fbe4f91e0b20121",
+   "heat_advance shift_0: 131105 states, 0 mismatched words, input fnv1a64 10e7f2ef569efc69, cpu output fnv1a64 4663f565c78f414b, gpu output fnv1a64 4663f565c78f414b",
+   "heat_advance wrapping: 131105 states, 0 mismatched words, input fnv1a64 83fd3c0e13ba47a5, cpu output fnv1a64 37eecb34a9713e41, gpu output fnv1a64 37eecb34a9713e41",
+   "heat_advance shift_max: 131105 states, 0 mismatched words, input fnv1a64 e692cb4e190a1668, cpu output fnv1a64 06cb8e6ca4816ddd, gpu output fnv1a64 06cb8e6ca4816ddd",
+   "all GPU words equal to the CPU"
+  ],
+  "panic": [],
+  "stderr_tail": [],
+  "seconds": 3.86
+ },
+ {
+  "program": "gpu-conformance",
+  "variant": "unmodified",
+  "conf": "D",
+  "change": null,
+  "exit": 0,
+  "stdout": [
+   "xorshift32_step vectors: 3075 items, 0 mismatched words, input fnv1a64 0fa10bbca154c6c7, rust output fnv1a64 2b461e390b22e086, gpu output fnv1a64 2b461e390b22e086",
+   "xorshift32_step random: 4194304 items, 0 mismatched words, input fnv1a64 27b38ee9ffeda180, rust output fnv1a64 3061ac61eae20299, gpu output fnv1a64 3061ac61eae20299",
+   "all GPU output words equal the Rust module"
+  ],
+  "panic": [],
+  "stderr_tail": [],
+  "seconds": 1.2
+ },
+ {
+  "program": "overflow_policy",
+  "variant": "plus",
+  "conf": "D",
+  "change": [
+   "a.wrapping_add(b)",
+   "(a + b)",
+   "u32_wrapping_add"
+  ],
+  "exit": 101,
+  "stdout": [],
+  "panic": [
+   "thread 'main' (31776) panicked at src/bin/../../../../experiments/overflow-policy/out/overflow_policy.rs:14:5:",
+   "attempt to add with overflow"
+  ],
+  "stderr_tail": [
+   "",
+   "thread 'main' (31776) panicked at src/bin/../../../../experiments/overflow-policy/out/overflow_policy.rs:14:5:",
+   "attempt to add with overflow",
+   "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+  ],
+  "seconds": 0.22
+ },
+ {
+  "program": "scalar_params_u32",
+  "variant": "plus",
+  "conf": "D",
+  "change": [
+   ".wrapping_add(r.wrapping_mul(p))",
+   " + r.wrapping_mul(p)",
+   null
+  ],
+  "exit": 101,
+  "stdout": [],
+  "panic": [
+   "thread 'main' (31890) panicked at src/bin/../../../../experiments/scalar-params/out/u32/scalar_params_u32.rs:15:48:",
+   "attempt to add with overflow"
+  ],
+  "stderr_tail": [
+   "",
+   "thread 'main' (31890) panicked at src/bin/../../../../experiments/scalar-params/out/u32/scalar_params_u32.rs:15:48:",
+   "attempt to add with overflow",
+   "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+  ],
+  "seconds": 0.3
+ },
+ {
+  "program": "scalar_params_u32",
+  "variant": "mask",
+  "conf": "D",
+  "change": [
+   "(s & 31u32)",
+   "s",
+   null
+  ],
+  "exit": 101,
+  "stdout": [
+   "heat_advance default: 131105 states, 0 mismatched words, input fnv1a64 b34d08738cbce94c, cpu output fnv1a64 b5726e60c2cbf158, gpu output fnv1a64 b5726e60c2cbf158",
+   "heat_advance r_eighth: 131105 states, 0 mismatched words, input fnv1a64 c6716acbc679c00a, cpu output fnv1a64 fb26853476ccb9aa, gpu output fnv1a64 fb26853476ccb9aa",
+   "heat_advance small: 131105 states, 0 mismatched words, input fnv1a64 de29a354b1e6e928, cpu output fnv1a64 7a8d4fe5f733ffd5, gpu output fnv1a64 7a8d4fe5f733ffd5"
+  ],
+  "panic": [
+   "thread 'main' (32004) panicked at src/bin/../../../../experiments/scalar-params/out/u32/scalar_params_u32.rs:15:48:",
+   "attempt to shift right with overflow"
+  ],
+  "stderr_tail": [
+   "",
+   "thread 'main' (32004) panicked at src/bin/../../../../experiments/scalar-params/out/u32/scalar_params_u32.rs:15:48:",
+   "attempt to shift right with overflow",
+   "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+  ],
+  "seconds": 1.96
+ },
+ {
+  "program": "overflow_policy",
+  "variant": "control",
+  "conf": "D",
+  "change": [
+   "a.wrapping_add(b)",
+   "a.wrapping_sub(b)",
+   "u32_wrapping_add"
+  ],
+  "exit": 1,
+  "stdout": [
+   "overflow_policy vectors: 4292 inputs, 4264 mismatched words, 4264 native mismatched words, input fnv1a64 41de47015fd1f8b3, cpu output fnv1a64 44d6a833b4ce9f10, gpu output fnv1a64 a0fef7c824a6ebc6",
+   "  input 1, word 0: [0, 1], gpu 0x1, cpu 0xffffffff",
+   "  input 2, word 0: [0, 2], gpu 0x2, cpu 0xfffffffe",
+   "  input 3, word 0: [0, 127], gpu 0x7f, cpu 0xffffff81",
+   "  input 4, word 0: [0, 128], gpu 0x80, cpu 0xffffff80",
+   "  input 5, word 0: [0, 255], gpu 0xff, cpu 0xffffff01",
+   "overflow_policy random: 4194304 inputs, 4194304 mismatched words, 4194304 native mismatched words, input fnv1a64 ff9c6adc9d0f7f3a, cpu output fnv1a64 3877cc2ce6f2065b, gpu output fnv1a64 0cb92b2fa50422df",
+   "  input 0, word 0: [70769034, 4109516951], gpu 0xf92a1a21, cpu 0xf4598f3",
+   "  input 1, word 0: [93128364, 2747563613], gpu 0xa9518509, cpu 0x61c8884f",
+   "  input 2, word 0: [973820870, 2825643695], gpu 0xe2773a75, cpu 0x919f6d17",
+   "  input 3, word 0: [789697060, 1485627889], gpu 0x879eb415, cpu 0xd684f033",
+   "  input 4, word 0: [2688872629, 1773331902], gpu 0x9f7d673, cpu 0x36920af7",
+   "FAILED: some GPU words differ from the CPU, or CPU words from the standard library"
+  ],
+  "panic": [],
+  "stderr_tail": [],
+  "seconds": 14.5
+ },
+ {
+  "program": "scalar_params_u32",
+  "variant": "control",
+  "conf": "D",
+  "change": [
+   ".wrapping_add(r.wrapping_mul(p))",
+   ".wrapping_sub(r.wrapping_mul(p))",
+   null
+  ],
+  "exit": 1,
+  "stdout": [
+   "heat_advance default: 131105 states, 1835441 mismatched words, input fnv1a64 b34d08738cbce94c, cpu output fnv1a64 bfc68a0a54ebb299, gpu output fnv1a64 b5726e60c2cbf158",
+   "  state 2, cell 1: gpu 0x000003e8, cpu 0x00000000",
+   "  state 2, cell 2: gpu 0x000007d0, cpu 0x000001f4",
+   "  state 2, cell 3: gpu 0x00000bb8, cpu 0x000003e8",
+   "  state 2, cell 4: gpu 0x00000fa0, cpu 0x000005dc",
+   "  state 2, cell 5: gpu 0x00001388, cpu 0x000007d0",
+   "heat_advance r_eighth: 131105 states, 1835439 mismatched words, input fnv1a64 c6716acbc679c00a, cpu output fnv1a64 340e1140c775c9d9, gpu output fnv1a64 fb26853476ccb9aa",
+   "  state 2, cell 1: gpu 0x000003e8, cpu 0x000001f4",
+   "  state 2, cell 2: gpu 0x000007d0, cpu 0x000004e2",
+   "  state 2, cell 3: gpu 0x00000bb8, cpu 0x000007d0",
+   "  state 2, cell 4: gpu 0x00000fa0, cpu 0x00000abe",
+   "  state 2, cell 5: gpu 0x00001388, cpu 0x00000dac",
+   "heat_advance small: 131105 states, 1835440 mismatched words, input fnv1a64 de29a354b1e6e928, cpu output fnv1a64 1bd2969edc3e584a, gpu output fnv1a64 7a8d4fe5f733ffd5",
+   "  state 2, cell 1: gpu 0x000003e8, cpu 0x00000000",
+   "  state 2, cell 2: gpu 0x000007d0, cpu 0x000001f4",
+   "  state 2, cell 3: gpu 0x00000bb8, cpu 0x000003e8",
+   "  state 2, cell 4: gpu 0x00000fa0, cpu 0x000005dc",
+   "  state 2, cell 5: gpu 0x00001388, cpu 0x000007d0",
+   "heat_advance shift_40: 131105 states, 1835442 mismatched words, input fnv1a64 ec5b6a8478143acd, cpu output fnv1a64 5f15873970bcdb82, gpu output fnv1a64 8fbe4f91e0b20121",
+   "  state 2, cell 1: gpu 0x000003e8, cpu 0x00000000",
+   "  state 2, cell 2: gpu 0x000007d0, cpu 0x000001f4",
+   "  state 2, cell 3: gpu 0x00000bb8, cpu 0x000003e8",
+   "  state 2, cell 4: gpu 0x00000fa0, cpu 0x000005dc",
+   "  state 2, cell 5: gpu 0x00001388, cpu 0x000007d0",
+   "heat_advance shift_0: 131105 states, 1835454 mismatched words, input fnv1a64 10e7f2ef569efc69, cpu output fnv1a64 864e31d0515dc409, gpu output fnv1a64 4663f565c78f414b",
+   "  state 1, cell 1: gpu 0xfffffff0, cpu 0xfffffff6",
+   "  state 1, cell 2: gpu 0xfffffff0, cpu 0xfffffff6",
+   "  state 1, cell 3: gpu 0xfffffff0, cpu 0xfffffff6",
+   "  state 1, cell 4: gpu 0xfffffff0, cpu 0xfffffff6",
+   "  state 1, cell 5: gpu 0xfffffff0, cpu 0xfffffff6",
+   "heat_advance wrapping: 131105 states, 1835450 mismatched words, input fnv1a64 83fd3c0e13ba47a5, cpu output fnv1a64 c3e497574d31ceb8, gpu output fnv1a64 37eecb34a9713e41",
+   "  state 1, cell 1: gpu 0x00022234, cpu 0x000405ac",
+   "  state 1, cell 2: gpu 0x00022234, cpu 0x000405ac",
+   "  state 1, cell 3: gpu 0x00022234, cpu 0x000405ac",
+   "  state 1, cell 4: gpu 0x00022234, cpu 0x000405ac",
+   "  state 1, cell 5: gpu 0x00022234, cpu 0x000405ac",
+   "heat_advance shift_max: 131105 states, 698489 mismatched words, input fnv1a64 e692cb4e190a1668, cpu output fnv1a64 ea34877a9ab5735c, gpu output fnv1a64 06cb8e6ca4816ddd",
+   "  state 3, cell 8: gpu 0x00000000, cpu 0x00000001",
+   "  state 4, cell 1: gpu 0x00000000, cpu 0x00000001",
+   "  state 4, cell 2: gpu 0x00000000, cpu 0x00000001",
+   "  state 4, cell 3: gpu 0x00000000, cpu 0x00000001",
+   "  state 4, cell 4: gpu 0x00000001, cpu 0x00000000",
+   "FAILED: some GPU words differ from the CPU"
+  ],
+  "panic": [],
+  "stderr_tail": [],
+  "seconds": 4.01
+ }
+]
