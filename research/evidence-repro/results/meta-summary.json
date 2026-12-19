@@ -1,0 +1,183 @@
+{
+ "runs": 200,
+ "events": {
+  "push": 197,
+  "schedule": 3
+ },
+ "reruns": [],
+ "artifacts": 12617,
+ "expired": 0,
+ "repeated_digests": 0,
+ "size_equal_across_different_commits": {
+  "pairs": 12127,
+  "equal": 3441,
+  "rate": 0.284
+ },
+ "same_sha": [
+  {
+   "sha": "f21848b4df3e",
+   "a": [
+    49818079979,
+    "schedule"
+   ],
+   "b": [
+    49817633830,
+    "push"
+   ],
+   "only_in_b": 16,
+   "only_in_a": 0,
+   "common": {
+    "placement-evidence-tests-conformance-harness": {
+     "size": [
+      3162,
+      3162
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-generation": {
+     "size": [
+      224,
+      224
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-graph-generators": {
+     "size": [
+      5707,
+      5707
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-ir-fuzz": {
+     "size": [
+      223,
+      223
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-library": {
+     "size": [
+      11180,
+      11180
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-reference-realization": {
+     "size": [
+      3481,
+      3481
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-report": {
+     "size": [
+      30496,
+      32810
+     ],
+     "same_size": false,
+     "same_digest": false
+    }
+   }
+  },
+  {
+   "sha": "6b76a4282c22",
+   "a": [
+    49669093365,
+    "schedule"
+   ],
+   "b": [
+    49627730951,
+    "push"
+   ],
+   "only_in_b": 17,
+   "only_in_a": 0,
+   "common": {
+    "placement-evidence-tests-conformance-harness": {
+     "size": [
+      3160,
+      3160
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-generation": {
+     "size": [
+      225,
+      225
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-graph-generators": {
+     "size": [
+      5707,
+      5707
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-ir-fuzz": {
+     "size": [
+      223,
+      223
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-evidence-tests-reference-realization": {
+     "size": [
+      3481,
+      3481
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-report": {
+     "size": [
+      30598,
+      34446
+     ],
+     "same_size": false,
+     "same_digest": false
+    }
+   }
+  },
+  {
+   "sha": "19c2bae882ed",
+   "a": [
+    49368574823,
+    "schedule"
+   ],
+   "b": [
+    49302681527,
+    "push"
+   ],
+   "only_in_b": 83,
+   "only_in_a": 0,
+   "common": {
+    "placement-evidence-ir-fuzz": {
+     "size": [
+      227,
+      227
+     ],
+     "same_size": true,
+     "same_digest": false
+    },
+    "placement-report": {
+     "size": [
+      32524,
+      39179
+     ],
+     "same_size": false,
+     "same_digest": false
+    }
+   }
+  }
+ ]
+}

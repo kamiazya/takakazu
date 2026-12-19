@@ -1,0 +1,4 @@
+good      semantic-assurance=proven/validated problems=[]
+sorryAx   semantic-assurance=unknown/validated problems=[]
+missing   semantic-assurance=proven/validated problems=['experiments/two-sum: no axioms.txt in placement-evidence-two-sum']
+malformed semantic-assurance=proven/validated problems=['experiments/two-sum: axioms.txt has 0 reports for 52 #print axioms lines']
