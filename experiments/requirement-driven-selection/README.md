@@ -23,6 +23,9 @@ This directory holds the run of step 10:
   development;
 - `check.sh` runs all of it.
 
+`lean-toolchain` is a copy of the repository's: the CI job of an experiment reads it from the
+experiment's directory.
+
 This experiment has no Lake package and no `Axioms.lean` of its own: its Lean code is two
 modules of evidentc, whose theorems are listed in the axiom inventory of the library
 (`tests/library/axioms/Evidentc.Realization.Pipeline.txt`).
