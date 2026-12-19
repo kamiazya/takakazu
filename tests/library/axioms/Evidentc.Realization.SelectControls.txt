@@ -1,0 +1,10 @@
+'Evidentc.Realization.SelectControls.narrow_range_never_chosen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.other_subject_never_chosen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.tested_never_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.tie_refused_by_default' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.unclaimed_never_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.unclaimed_not_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
