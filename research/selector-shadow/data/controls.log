@@ -1,0 +1,108 @@
+axiom injected into Evidentc/Ir/Rename.lean
+   precise                                selected= 36 missed=[] extra=4
+   strict                                 selected= 37 missed=[] extra=0
+   precise+drop_transitive                selected=  5 missed=['check:assumed-ops', 'check:binary32-real', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:finite-graphs', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'reference-realization'] extra=0
+   precise+unclassified_nothing           selected= 36 missed=[] extra=4
+   precise+head_only                      selected= 36 missed=[] extra=4
+axiom injected into std/Evident/Verification/Assurance.lean
+   precise                                selected= 35 missed=[] extra=1
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected=  6 missed=['check:assumed-ops', 'check:binary-format', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:contract-vacuity', 'check:conversions', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:finite-graphs', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'reference-realization'] extra=0
+   precise+unclassified_nothing           selected= 35 missed=[] extra=1
+   precise+head_only                      selected= 35 missed=[] extra=1
+stale root lake-manifest.json
+   precise                                selected= 38 missed=[] extra=0
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected= 38 missed=[] extra=0
+   precise+unclassified_nothing           selected= 38 missed=[] extra=0
+   precise+head_only                      selected= 38 missed=[] extra=0
+stale experiment lake-manifest.json
+   precise                                selected=  9 missed=[] extra=1
+   strict                                 selected=  9 missed=[] extra=1
+   precise+drop_transitive                selected=  9 missed=[] extra=1
+   precise+unclassified_nothing           selected=  9 missed=[] extra=1
+   precise+head_only                      selected=  9 missed=[] extra=1
+lean-toolchain bump
+   precise                                selected= 38 missed=[] extra=0
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected= 38 missed=[] extra=0
+   precise+unclassified_nothing           selected= 38 missed=[] extra=0
+   precise+head_only                      selected= 38 missed=[] extra=0
+experiment lean-toolchain bump
+   precise                                selected= 11 missed=[] extra=4
+   strict                                 selected= 11 missed=[] extra=4
+   precise+drop_transitive                selected= 11 missed=[] extra=4
+   precise+unclassified_nothing           selected= 11 missed=[] extra=4
+   precise+head_only                      selected= 11 missed=[] extra=4
+new unclassified file weird/place/odd.cfg
+   precise                                selected= 38 missed=[] extra=0
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected= 38 missed=[] extra=0
+   precise+unclassified_nothing           selected=  4 missed=['check:assumed-ops', 'check:binary-format', 'check:binary32-real', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:contract-vacuity', 'check:conversions', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:failure-outcomes', 'check:finite-graphs', 'check:finite-graphs-mathlib', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'ir-fuzz', 'library', 'reference-realization'] extra=0
+   precise+head_only                      selected= 38 missed=[] extra=0
+new unclassified file .agents/notes.txt
+   precise                                selected= 38 missed=[] extra=0
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected= 38 missed=[] extra=0
+   precise+unclassified_nothing           selected=  4 missed=['check:assumed-ops', 'check:binary-format', 'check:binary32-real', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:contract-vacuity', 'check:conversions', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:failure-outcomes', 'check:finite-graphs', 'check:finite-graphs-mathlib', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'ir-fuzz', 'library', 'reference-realization'] extra=0
+   precise+head_only                      selected= 38 missed=[] extra=0
+new unclassified file experiments/stray.txt
+   precise                                selected= 38 missed=[] extra=0
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected= 38 missed=[] extra=0
+   precise+unclassified_nothing           selected=  4 missed=['check:assumed-ops', 'check:binary-format', 'check:binary32-real', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:contract-vacuity', 'check:conversions', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:failure-outcomes', 'check:finite-graphs', 'check:finite-graphs-mathlib', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'ir-fuzz', 'library', 'reference-realization'] extra=0
+   precise+head_only                      selected= 38 missed=[] extra=0
+new unclassified file Evidentc/notes.txt
+   precise                                selected= 38 missed=[] extra=0
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected= 38 missed=[] extra=0
+   precise+unclassified_nothing           selected=  4 missed=['check:assumed-ops', 'check:binary-format', 'check:binary32-real', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:contract-vacuity', 'check:conversions', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:failure-outcomes', 'check:finite-graphs', 'check:finite-graphs-mathlib', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'ir-fuzz', 'library', 'reference-realization'] extra=0
+   precise+head_only                      selected= 38 missed=[] extra=0
+shared script scripts/cost-check.py changed
+   precise                                selected= 22 missed=[] extra=7
+   strict                                 selected= 22 missed=[] extra=7
+   precise+drop_transitive                selected= 22 missed=[] extra=7
+   precise+unclassified_nothing           selected= 22 missed=[] extra=7
+   precise+head_only                      selected= 22 missed=[] extra=7
+shared script scripts/f32_results.rs changed
+   precise                                selected= 22 missed=[] extra=6
+   strict                                 selected= 22 missed=[] extra=6
+   precise+drop_transitive                selected= 22 missed=[] extra=6
+   precise+unclassified_nothing           selected= 22 missed=[] extra=6
+   precise+head_only                      selected= 22 missed=[] extra=6
+shared script scripts/check-generated.sh changed
+   precise                                selected= 26 missed=['ir-fuzz'] extra=3
+   strict                                 selected= 26 missed=['ir-fuzz'] extra=3
+   precise+drop_transitive                selected= 26 missed=['ir-fuzz'] extra=3
+   precise+unclassified_nothing           selected= 26 missed=['ir-fuzz'] extra=3
+   precise+head_only                      selected= 26 missed=['ir-fuzz'] extra=3
+shared script scripts/check-axioms.py changed
+   precise                                selected= 38 missed=[] extra=1
+   strict                                 selected= 38 missed=[] extra=1
+   precise+drop_transitive                selected= 38 missed=[] extra=1
+   precise+unclassified_nothing           selected= 38 missed=[] extra=1
+   precise+head_only                      selected= 38 missed=[] extra=1
+module renamed Evidentc/Ir/Rename.lean -> Evidentc/Ir/Rename2.lean (importers not updated)
+   precise                                selected= 36 missed=[] extra=4
+   strict                                 selected= 37 missed=[] extra=0
+   precise+drop_transitive                selected=  5 missed=['check:assumed-ops', 'check:binary32-real', 'check:bounded-u32', 'check:certifying-bfs', 'check:contract-shrinking', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:finite-graphs', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'reference-realization'] extra=0
+   precise+unclassified_nothing           selected= 36 missed=[] extra=4
+   precise+head_only                      selected= 36 missed=[] extra=4
+module deleted std/Evident/Verification/Contract.lean
+   precise                                selected= 34 missed=[] extra=2
+   strict                                 selected= 38 missed=[] extra=0
+   precise+drop_transitive                selected=  7 missed=['check:assumed-ops', 'check:bounded-u32', 'check:certifying-bfs', 'check:dimensioned-quantities', 'check:exp-f32', 'check:f32-transcendentals', 'check:finite-graphs', 'check:fixed-point', 'check:metamorphic-relations', 'check:overflow-policy', 'check:posterize-f32', 'check:prefix-xor', 'check:realization-relations', 'check:refined-values', 'check:scalar-params', 'check:semiring-graph', 'check:splitmix64', 'check:storage-lowering', 'check:two-sum', 'check:wave-grid', 'check:wgsl-reassociation', 'conformance-harness', 'generation', 'graph-generators', 'reference-realization'] extra=0
+   precise+unclassified_nothing           selected= 34 missed=[] extra=2
+   precise+head_only                      selected= 34 missed=[] extra=2
+library axiom shard edited
+   precise                                selected=  5 missed=[] extra=0
+   strict                                 selected=  5 missed=[] extra=0
+   precise+drop_transitive                selected=  5 missed=[] extra=0
+   precise+unclassified_nothing           selected=  5 missed=[] extra=0
+   precise+head_only                      selected=  5 missed=[] extra=0
+experiment-local script changed
+   precise                                selected=  9 missed=[] extra=0
+   strict                                 selected=  9 missed=[] extra=0
+   precise+drop_transitive                selected=  9 missed=[] extra=0
+   precise+unclassified_nothing           selected=  9 missed=[] extra=0
+   precise+head_only                      selected=  9 missed=[] extra=0

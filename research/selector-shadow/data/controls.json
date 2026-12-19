@@ -1,0 +1,2386 @@
+{
+ "base": "aea8c833ccef3bb48b0f43cd11ab8960267c26bd",
+ "universe": [
+  "check:assumed-ops",
+  "check:binary-format",
+  "check:binary32-real",
+  "check:bounded-u32",
+  "check:certifying-bfs",
+  "check:contract-shrinking",
+  "check:contract-vacuity",
+  "check:conversions",
+  "check:dimensioned-quantities",
+  "check:exp-f32",
+  "check:f32-transcendentals",
+  "check:failure-outcomes",
+  "check:finite-graphs",
+  "check:finite-graphs-mathlib",
+  "check:fixed-point",
+  "check:metamorphic-relations",
+  "check:overflow-policy",
+  "check:posterize-f32",
+  "check:prefix-xor",
+  "check:realization-relations",
+  "check:refined-values",
+  "check:scalar-params",
+  "check:semiring-graph",
+  "check:splitmix64",
+  "check:storage-lowering",
+  "check:two-sum",
+  "check:wave-grid",
+  "check:wgsl-reassociation",
+  "conformance-harness",
+  "discover",
+  "experiments",
+  "generation",
+  "governance",
+  "graph-generators",
+  "ir-fuzz",
+  "library",
+  "placement-report",
+  "reference-realization"
+ ],
+ "controls": [
+  {
+   "name": "axiom injected into Evidentc/Ir/Rename.lean",
+   "commit": "a797f96b4d3b010112a8ca358c910186e8739f66",
+   "edits": [
+    "Evidentc/Ir/Rename.lean"
+   ],
+   "note": "a new axiom and a theorem that depends on it; every job that compiles the module reports changed axioms",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:finite-graphs",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "graph-generators",
+     "library",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 36,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:binary-format",
+      "check:conversions",
+      "check:finite-graphs-mathlib",
+      "ir-fuzz"
+     ],
+     "seconds": 4.83
+    },
+    {
+     "selector": "strict",
+     "selected": 37,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.56
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 5,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary32-real",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:finite-graphs",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 3.95
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 36,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:binary-format",
+      "check:conversions",
+      "check:finite-graphs-mathlib",
+      "ir-fuzz"
+     ],
+     "seconds": 4.38
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 36,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:binary-format",
+      "check:conversions",
+      "check:finite-graphs-mathlib",
+      "ir-fuzz"
+     ],
+     "seconds": 2.48
+    }
+   ]
+  },
+  {
+   "name": "axiom injected into std/Evident/Verification/Assurance.lean",
+   "commit": "1a0de30be9fff22d6c1e6d348501022fed629210",
+   "edits": [
+    "std/Evident/Verification/Assurance.lean"
+   ],
+   "note": "a new axiom and a theorem that depends on it; every job that compiles the module reports changed axioms",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:finite-graphs",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "governance",
+     "graph-generators",
+     "library",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 35,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:finite-graphs-mathlib"
+     ],
+     "seconds": 4.85
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.53
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 6,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary-format",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:contract-vacuity",
+      "check:conversions",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:finite-graphs",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 4.12
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 35,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:finite-graphs-mathlib"
+     ],
+     "seconds": 4.58
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 35,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:finite-graphs-mathlib"
+     ],
+     "seconds": 2.48
+    }
+   ]
+  },
+  {
+   "name": "stale root lake-manifest.json",
+   "commit": "2514540ed8adc3a3daa981b29f8ecffd5f9ec1b4",
+   "edits": [
+    "lake-manifest.json"
+   ],
+   "note": "the root manifest names a package the lakefile does not",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.51
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.61
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.07
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.7
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.45
+    }
+   ]
+  },
+  {
+   "name": "stale experiment lake-manifest.json",
+   "commit": "e57799696cd8e2b6b67dd8242e3ff6909ea1cf64",
+   "edits": [
+    "experiments/two-sum/lake-manifest.json"
+   ],
+   "note": "two-sum's manifest points evidentc elsewhere; two-sum and every package requiring it read it",
+   "oracle": {
+    "precise": [
+     "check:metamorphic-relations",
+     "check:refined-values",
+     "check:two-sum",
+     "check:wgsl-reassociation"
+    ],
+    "strict": [
+     "check:metamorphic-relations",
+     "check:refined-values",
+     "check:two-sum",
+     "check:wgsl-reassociation"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "conformance-harness"
+     ],
+     "seconds": 4.52
+    },
+    {
+     "selector": "strict",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "conformance-harness"
+     ],
+     "seconds": 4.36
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "conformance-harness"
+     ],
+     "seconds": 4.02
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "conformance-harness"
+     ],
+     "seconds": 4.31
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "conformance-harness"
+     ],
+     "seconds": 1.98
+    }
+   ]
+  },
+  {
+   "name": "lean-toolchain bump",
+   "commit": "dae150fdfb955016c08a72b986c226d8833ce82d",
+   "edits": [
+    "lean-toolchain"
+   ],
+   "note": "the root toolchain",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.55
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.56
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.26
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.69
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.43
+    }
+   ]
+  },
+  {
+   "name": "experiment lean-toolchain bump",
+   "commit": "b78d5add4873cc8a40fa91b4aa7f33bfcdae9f93",
+   "edits": [
+    "experiments/fixed-point/lean-toolchain"
+   ],
+   "note": "fixed-point's toolchain; its dependents build it",
+   "oracle": {
+    "precise": [
+     "check:dimensioned-quantities",
+     "check:fixed-point",
+     "check:wgsl-reassociation"
+    ],
+    "strict": [
+     "check:dimensioned-quantities",
+     "check:fixed-point",
+     "check:wgsl-reassociation"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 11,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values"
+     ],
+     "seconds": 4.61
+    },
+    {
+     "selector": "strict",
+     "selected": 11,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values"
+     ],
+     "seconds": 4.65
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 11,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values"
+     ],
+     "seconds": 3.91
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 11,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values"
+     ],
+     "seconds": 4.5
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 11,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values"
+     ],
+     "seconds": 2.37
+    }
+   ]
+  },
+  {
+   "name": "new unclassified file weird/place/odd.cfg",
+   "commit": "b584cdde99192ac6738a1b7d2447590f9f434400",
+   "edits": [
+    "weird/place/odd.cfg"
+   ],
+   "note": "no rule classifies it: everything",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.28
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.37
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.09
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 4,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary-format",
+      "check:binary32-real",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:contract-vacuity",
+      "check:conversions",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:failure-outcomes",
+      "check:finite-graphs",
+      "check:finite-graphs-mathlib",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "ir-fuzz",
+      "library",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 4.33
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.45
+    }
+   ]
+  },
+  {
+   "name": "new unclassified file .agents/notes.txt",
+   "commit": "1eb38b4116a1f40521e960a5fa3cacece531c9a4",
+   "edits": [
+    ".agents/notes.txt"
+   ],
+   "note": "no rule classifies it: everything",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.36
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.21
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.47
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 4,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary-format",
+      "check:binary32-real",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:contract-vacuity",
+      "check:conversions",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:failure-outcomes",
+      "check:finite-graphs",
+      "check:finite-graphs-mathlib",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "ir-fuzz",
+      "library",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 5.08
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.43
+    }
+   ]
+  },
+  {
+   "name": "new unclassified file experiments/stray.txt",
+   "commit": "d374abef757b82ab65c268f516661bc59a9b592d",
+   "edits": [
+    "experiments/stray.txt"
+   ],
+   "note": "no rule classifies it: everything",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.58
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.81
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 5.1
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 4,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary-format",
+      "check:binary32-real",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:contract-vacuity",
+      "check:conversions",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:failure-outcomes",
+      "check:finite-graphs",
+      "check:finite-graphs-mathlib",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "ir-fuzz",
+      "library",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 4.52
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.78
+    }
+   ]
+  },
+  {
+   "name": "new unclassified file Evidentc/notes.txt",
+   "commit": "e8346fffea740757d26c161a27f56a65ca9a5c25",
+   "edits": [
+    "Evidentc/notes.txt"
+   ],
+   "note": "no rule classifies it: everything",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "discover",
+     "experiments",
+     "generation",
+     "governance",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "placement-report",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 5.94
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.1
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.4
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 4,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary-format",
+      "check:binary32-real",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:contract-vacuity",
+      "check:conversions",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:failure-outcomes",
+      "check:finite-graphs",
+      "check:finite-graphs-mathlib",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "ir-fuzz",
+      "library",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 4.58
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.79
+    }
+   ]
+  },
+  {
+   "name": "shared script scripts/cost-check.py changed",
+   "commit": "538197ec14be1cce98631ce5dc52f180ea10389a",
+   "edits": [
+    "scripts/cost-check.py"
+   ],
+   "note": "the jobs whose directory names the script",
+   "oracle": {
+    "precise": [
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:fixed-point",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:refined-values",
+     "check:splitmix64",
+     "check:two-sum",
+     "check:wave-grid"
+    ],
+    "strict": [
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:fixed-point",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:refined-values",
+     "check:splitmix64",
+     "check:two-sum",
+     "check:wave-grid"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:storage-lowering",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "reference-realization"
+     ],
+     "seconds": 4.74
+    },
+    {
+     "selector": "strict",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:storage-lowering",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "reference-realization"
+     ],
+     "seconds": 5.11
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:storage-lowering",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "reference-realization"
+     ],
+     "seconds": 4.84
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:storage-lowering",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "reference-realization"
+     ],
+     "seconds": 5.17
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:storage-lowering",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "reference-realization"
+     ],
+     "seconds": 3.07
+    }
+   ]
+  },
+  {
+   "name": "shared script scripts/f32_results.rs changed",
+   "commit": "8b0fcaced7ab31efc6fdfbc091afcdc01a6e89f9",
+   "edits": [
+    "scripts/f32_results.rs"
+   ],
+   "note": "the jobs whose directory names the script",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:fixed-point",
+     "check:posterize-f32",
+     "check:scalar-params",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "conformance-harness"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:fixed-point",
+     "check:posterize-f32",
+     "check:scalar-params",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "conformance-harness"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 5.67
+    },
+    {
+     "selector": "strict",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 6.15
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 5.46
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 5.86
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 22,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:metamorphic-relations",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 3.03
+    }
+   ]
+  },
+  {
+   "name": "shared script scripts/check-generated.sh changed",
+   "commit": "5bd5c236d65e8941cd097a25847c835456f48057",
+   "edits": [
+    "scripts/check-generated.sh"
+   ],
+   "note": "the jobs whose directory names the script",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:bounded-u32",
+     "check:contract-shrinking",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "conformance-harness",
+     "ir-fuzz"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:bounded-u32",
+     "check:contract-shrinking",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "conformance-harness",
+     "ir-fuzz"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 26,
+     "everything": false,
+     "missed": [
+      "ir-fuzz"
+     ],
+     "extra": [
+      "check:realization-relations",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 4.99
+    },
+    {
+     "selector": "strict",
+     "selected": 26,
+     "everything": false,
+     "missed": [
+      "ir-fuzz"
+     ],
+     "extra": [
+      "check:realization-relations",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 6.13
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 26,
+     "everything": false,
+     "missed": [
+      "ir-fuzz"
+     ],
+     "extra": [
+      "check:realization-relations",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 5.08
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 26,
+     "everything": false,
+     "missed": [
+      "ir-fuzz"
+     ],
+     "extra": [
+      "check:realization-relations",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 5.35
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 26,
+     "everything": false,
+     "missed": [
+      "ir-fuzz"
+     ],
+     "extra": [
+      "check:realization-relations",
+      "check:wgsl-reassociation",
+      "reference-realization"
+     ],
+     "seconds": 3.36
+    }
+   ]
+  },
+  {
+   "name": "shared script scripts/check-axioms.py changed",
+   "commit": "c7ad4e977a66695727a390eee616fe35dd83f144",
+   "edits": [
+    "scripts/check-axioms.py"
+   ],
+   "note": "the jobs whose directory names the script",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "governance",
+     "graph-generators",
+     "library",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "governance",
+     "graph-generators",
+     "library",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [
+      "ir-fuzz"
+     ],
+     "seconds": 5.98
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [
+      "ir-fuzz"
+     ],
+     "seconds": 6.03
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [
+      "ir-fuzz"
+     ],
+     "seconds": 4.77
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [
+      "ir-fuzz"
+     ],
+     "seconds": 5.99
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 38,
+     "everything": true,
+     "missed": [],
+     "extra": [
+      "ir-fuzz"
+     ],
+     "seconds": 2.77
+    }
+   ]
+  },
+  {
+   "name": "module renamed Evidentc/Ir/Rename.lean -> Evidentc/Ir/Rename2.lean (importers not updated)",
+   "commit": "8e5d344cefa0b9f31d0401f2de4b6e89e1c2e4d0",
+   "edits": [
+    "Evidentc/Ir/Rename.lean",
+    "Evidentc/Ir/Rename2.lean"
+   ],
+   "note": "every job that imports the old module fails to build",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:finite-graphs",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "graph-generators",
+     "library",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 36,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:binary-format",
+      "check:conversions",
+      "check:finite-graphs-mathlib",
+      "ir-fuzz"
+     ],
+     "seconds": 4.6
+    },
+    {
+     "selector": "strict",
+     "selected": 37,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.99
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 5,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:binary32-real",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:contract-shrinking",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:finite-graphs",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 4.48
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 36,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:binary-format",
+      "check:conversions",
+      "check:finite-graphs-mathlib",
+      "ir-fuzz"
+     ],
+     "seconds": 4.78
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 36,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:binary-format",
+      "check:conversions",
+      "check:finite-graphs-mathlib",
+      "ir-fuzz"
+     ],
+     "seconds": 2.46
+    }
+   ]
+  },
+  {
+   "name": "module deleted std/Evident/Verification/Contract.lean",
+   "commit": "0807cbce83cbbcda6b2f0faa79f7649730fdd7d3",
+   "edits": [
+    "std/Evident/Verification/Contract.lean"
+   ],
+   "note": "every job that imports it fails to build",
+   "oracle": {
+    "precise": [
+     "check:assumed-ops",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:finite-graphs",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "graph-generators",
+     "library",
+     "reference-realization"
+    ],
+    "strict": [
+     "check:assumed-ops",
+     "check:binary-format",
+     "check:binary32-real",
+     "check:bounded-u32",
+     "check:certifying-bfs",
+     "check:contract-shrinking",
+     "check:contract-vacuity",
+     "check:conversions",
+     "check:dimensioned-quantities",
+     "check:exp-f32",
+     "check:f32-transcendentals",
+     "check:failure-outcomes",
+     "check:finite-graphs",
+     "check:finite-graphs-mathlib",
+     "check:fixed-point",
+     "check:metamorphic-relations",
+     "check:overflow-policy",
+     "check:posterize-f32",
+     "check:prefix-xor",
+     "check:realization-relations",
+     "check:refined-values",
+     "check:scalar-params",
+     "check:semiring-graph",
+     "check:splitmix64",
+     "check:storage-lowering",
+     "check:two-sum",
+     "check:wave-grid",
+     "check:wgsl-reassociation",
+     "conformance-harness",
+     "generation",
+     "graph-generators",
+     "ir-fuzz",
+     "library",
+     "reference-realization"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 34,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:finite-graphs-mathlib"
+     ],
+     "seconds": 4.36
+    },
+    {
+     "selector": "strict",
+     "selected": 38,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.9
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 7,
+     "everything": false,
+     "missed": [
+      "check:assumed-ops",
+      "check:bounded-u32",
+      "check:certifying-bfs",
+      "check:dimensioned-quantities",
+      "check:exp-f32",
+      "check:f32-transcendentals",
+      "check:finite-graphs",
+      "check:fixed-point",
+      "check:metamorphic-relations",
+      "check:overflow-policy",
+      "check:posterize-f32",
+      "check:prefix-xor",
+      "check:realization-relations",
+      "check:refined-values",
+      "check:scalar-params",
+      "check:semiring-graph",
+      "check:splitmix64",
+      "check:storage-lowering",
+      "check:two-sum",
+      "check:wave-grid",
+      "check:wgsl-reassociation",
+      "conformance-harness",
+      "generation",
+      "graph-generators",
+      "reference-realization"
+     ],
+     "extra": [],
+     "seconds": 4.44
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 34,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:finite-graphs-mathlib"
+     ],
+     "seconds": 4.3
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 34,
+     "everything": false,
+     "missed": [],
+     "extra": [
+      "check:conversions",
+      "check:finite-graphs-mathlib"
+     ],
+     "seconds": 2.64
+    }
+   ]
+  },
+  {
+   "name": "library axiom shard edited",
+   "commit": "237549d8a5da3e81d7b7b9bad6dab114f65d7f56",
+   "edits": [
+    "tests/library/axioms/Evidentc.Claim.txt"
+   ],
+   "note": "only the library job reads its shards",
+   "oracle": {
+    "precise": [
+     "library"
+    ],
+    "strict": [
+     "library"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 5,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.72
+    },
+    {
+     "selector": "strict",
+     "selected": 5,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.83
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 5,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.19
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 5,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.92
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 5,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.46
+    }
+   ]
+  },
+  {
+   "name": "experiment-local script changed",
+   "commit": "da3e5c92f23e2e0d002f2be3584cd1808d113d16",
+   "edits": [
+    "experiments/two-sum/check_vectors.py"
+   ],
+   "note": "two-sum, and the experiments whose files name ../two-sum",
+   "oracle": {
+    "precise": [
+     "check:metamorphic-relations",
+     "check:refined-values",
+     "check:two-sum",
+     "check:wgsl-reassociation",
+     "conformance-harness"
+    ],
+    "strict": [
+     "check:metamorphic-relations",
+     "check:refined-values",
+     "check:two-sum",
+     "check:wgsl-reassociation",
+     "conformance-harness"
+    ]
+   },
+   "results": [
+    {
+     "selector": "precise",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.58
+    },
+    {
+     "selector": "strict",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.78
+    },
+    {
+     "selector": "precise+drop_transitive",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.24
+    },
+    {
+     "selector": "precise+unclassified_nothing",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 4.74
+    },
+    {
+     "selector": "precise+head_only",
+     "selected": 9,
+     "everything": false,
+     "missed": [],
+     "extra": [],
+     "seconds": 2.47
+    }
+   ]
+  }
+ ]
+}
