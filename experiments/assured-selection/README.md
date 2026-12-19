@@ -14,8 +14,9 @@ The path is a function of the shared library, not of this directory:
 - `Evidentc/Realization/AssuranceAdapter.lean`: the adapter. It puts the path's question in the
   types of `Evident.Verification.Assurance` and returns the model's answer
   (`checkAllowing`, `checkAllowingComplete`, `Requirement.refusals`). It defines no rule that
-  decides support, cover of a range, allowed assumptions, an applicable refutation or
-  completeness;
+  decides support, cover of a range, allowed assumptions or an applicable refutation. It has
+  two rules of its own: an inventory that is required and absent refuses, and the further
+  requirements of a profile are passed with nothing allowed;
 - `Evidentc/Realization/Assured.lean`: `run request candidates`, the record and its text, and
   the theorems about `run` for every request and every list of candidates;
 - `Evidentc/Realization/AssuredScenarios.lean`: the scenarios and the controls, each with its
@@ -55,7 +56,7 @@ Recorded run: Lean 4.36.0, rustc 1.97.1 (8bab26f4f 2026-07-14), Python 3, on Lin
 | | stated | computed, or owned by the compiler |
 |---|---|---|
 | request | the inputs of the use (a predicate), the guarantee, the level of evidence, the range asked of the evidence as data with a proof that the inputs are inside it, the allowed assumption names, the claims and an optional inventory, the objectives, the tie rule | the interface and the calling convention, from the name of a supported pair (`Calling`); the admissible site, from the generator |
-| environment | a code generator of the compiler (`Backend.Adapter`) and the target assumptions granted | whether a program is legal for it (`Backend.legalize`) |
+| environment | a code generator (`Backend.Adapter`: any value of that type, so not only one of the compiler's; see the review below) and the target assumptions granted | whether a program is legal for it (`Backend.legalize`) |
 | candidate | the realization with its proof, its lowering with the proof that it computes the realization, its fit with a proof either way, run costs with their measurement records | the subject of its claim (the site and the printed code); the operations it needs (`Backend.Program.ops`); its static costs (`staticCosts`); its accuracy (from the guarantee) |
 
 `Calling` has two entries. `word` is used by every scenario. `pair` has no realization here: it
@@ -75,17 +76,17 @@ outcome was changed.
 | | result | what excludes the wrong state |
 |---|---|---|
 | G1 subject | supported | type: a candidate has no field for a subject. Theorem `run_evidence`: a claim at hand has the chosen realization's claim id and is about the site and the printed code. Evaluated: S2, C1 |
-| G2 range | supported | theorem `run_evidence`: one claim reaches the level and states a range that contains the encoding of every input of the use. Evaluated: S3a, S3b (two ranges that cover only together) |
+| G2 range | supported, given a faithful encoding (review, 3) | theorem `run_evidence`: one claim reaches the level and states a range that contains the encoding of every input of the use. Evaluated: S3a, S3b (two ranges that cover only together) |
 | G3 assumptions not allowed | supported | theorem `run_supporting`. Evaluated: S4a, with S4b as the positive case |
 | G4 allowing does not raise the level | supported | theorem `run_supporting`: the level holds of every supporting claim whatever is allowed. Evaluated: S5 |
-| G5 refutation | supported, in the model's sense of "applies" | theorem `run_no_refutation`. Evaluated: S6a; S6b records that the model sets aside a refutation over a range it proves disjoint |
+| G5 refutation | supported for a level other than `refuted`, in the model's sense of "applies" (review, 2) | theorem `run_no_refutation`. Evaluated: S6a; S6b records that the model sets aside a refutation over a range it proves disjoint |
 | G6 inventory | supported | theorems `run_inventory`, `run_missing_inventory`, `missing_inventory_mem_reasons`, and `incomplete_mem_unmet` of the adapter. Evaluated: S7a, S7b, S7c |
 | G7 chosen is printed | supported | theorems `run_planned_candidate`, `run_code`, `run_admissible`, `run_perm` |
 | G8 no candidate | supported | theorems `run_no_admissible`, `run_entries`, `assurance_reason` (the reasons are the value of the model's `Requirement.refusals`). Evaluated: S8, S1-E |
-| P1 readings | supported | type: a request has no field for an interface, a reading or a convention (C2, pinned errors) |
+| P1 readings | partly supported: the generator is written by the request (review, 1) | type: a request has no field for an interface, a reading or a convention (C2, pinned errors) |
 | P2 capabilities derived | supported, for what the IR distinguishes | type: a candidate has no field for capabilities (C3a). Theorems `run_operations`, `unsupported_mem_reasons`, `entry_generated`. Evaluated: S1-E, C3c |
-| P3 costs separated | supported; the stated limit stands | types: `StaticCost` and `RunCost` are different, a run cost has a record, a candidate has no field for a static cost (C4a, C4b). Theorem `entry_generated`. Evaluated: C4c1 to C4c5 |
-| P4 no change after selection | supported | the code is `generator.print (generator.lower function p)` for the chosen candidate's own program `p` (`run_code`); `emit` takes the request and the candidate only |
+| P3 costs separated | supported for the types; the comparison key is not injective (review, 4) | types: `StaticCost` and `RunCost` are different, a run cost has a record, a candidate has no field for a static cost (C4a, C4b). Theorem `entry_generated`. Evaluated: C4c1 to C4c5 |
+| P4 no change after selection | partly supported: the generator is written by the request (review, 1) | the code is `generator.print (generator.lower function p)` for the chosen candidate's own program `p` (`run_code`); `emit` takes the request and the candidate only |
 
 P2 is limited to the IR: it distinguishes each operation of `Backend.Op` (division apart from
 remainder, a shift by a constant apart from a shift by an expression, `select` and `loop`). It
@@ -134,11 +135,43 @@ F change the evidence of R; C4 changes the objectives and the run costs.
 The run costs of C4 are fixtures written for the control. They are not measurements of
 anything. The ids of their records say so, and the record of each run prints them.
 
-Measured (`check.sh`, the versions above): S1-A agrees with the model exactly on the 1048584
-inputs `x < 2^20` and eight boundary values up to `2^32 - 1`; C1 i and C1 iii exactly on every
+Measured (`check.sh`, the versions above): S1-A agrees with the model exactly on 1048584
+inputs: every `x < 2^20` (1048576) and eight boundary values up to `2^32 - 1`; C1 i and C1 iii exactly on every
 `x < 65536`; the sixteen scenarios with a need within 2 on every `x < 65536`, with a largest
 difference of 1 where `fixed` is printed and 0 elsewhere. C7: S1-A with its first `7u32` changed
 to `8u32` is rejected (`scale(10) = 8, the model gives 7`).
+
+## Independent review
+
+An independent review, done after the results above were written, confirmed that the two files
+of the assurance model are those of the snapshot, that each amendment was committed alone
+before its evaluation, and that the oracle run reproduces. It found the following, none of
+which the first version of this document stated. They are recorded and not repaired here.
+
+1. The generator of a request is any `Backend.Adapter`. A request can copy the Rust adapter
+   with another `print`, for example one that prints the identity function, and supply a
+   proven claim about that text: the path then prints the identity as an exact realization of
+   `scale`. The capability table of the adapter is writable in the same way. So "the compiler
+   owns the convention and the printing" holds only if the generator is one of the compiler's.
+   P1 and P4 are partly supported. The repair is the one used for `Calling`: a request names a
+   generator from an enumeration and cannot write one.
+2. `run_no_refutation` assumes that the level asked is not `refuted`. A request whose level is
+   `refuted` or `unknown` is satisfied by a claim at that level, and the code is printed. The
+   level a request may ask should be restricted to proven, tested or assumed.
+3. `encode` need not be injective. With `encode := fun _ _ => 0` and a range of one point,
+   evidence about one input satisfies a need over every input, and the record says "within x
+   in [0, 0]". G2 holds only when the encoding is the intended one (item 5 of the list below).
+4. The metric of a run cost is one formatted string of the target, environment, method and
+   unit. It is not injective: environment `a, in b` with method `m` and environment `b` with
+   method `m, in a` give the same string, so records from different environments compare. The
+   key should be the structure and not its text.
+5. The adapter has the two rules of its own named under "What is here".
+6. Smaller: the record prints code on one line, so the subject text cannot be recovered from
+   the record; `Request.subject` is a free string, not tied to the model; a candidate with two
+   values for one metric drops out of the comparison and is still listed as admissible.
+
+G3 and G4 are statements about supporting claims (same id, same subject, a covering range);
+a claim outside that set is not constrained by them.
 
 ## Form A and form C of the range-aware check
 
