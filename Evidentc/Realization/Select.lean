@@ -64,6 +64,12 @@ Not proved here:
 * that the decision is the same for every permutation of `cs` and of a candidate's values.
   The `#guard`s below check some permutations of the examples only. For a candidate's claims
   the invariance of step 2 is proved, and it is not carried through to `select` as a theorem;
+* that a candidate's claims are complete. Step 2 calls `Assurance.check`, which reads the claims
+  it is given; a candidate from which a refuting claim was left out is not detected here.
+  Checking against an inventory of expected claims is the evaluator's `checkComplete`, which
+  this selection does not call;
+* that "not ambiguous" is the absence of a repeated metric as a `Nodup` statement.
+  `select_chosen_meets` states `ambiguities c = []`, and no lemma relates it to `Nodup`;
 * that every survivor other than the chosen one is strictly worse in the lexicographic order
   of the objectives consulted. Only the first objective is covered, and without strictness.
 
@@ -123,7 +129,9 @@ def best (m : Metric) (vs : List Nat) : Nat :=
 
 /-- Step 3: each objective keeps the candidates with its best value. It returns the steps
 taken and the decision. `decideSurvivors` calls it on two candidates or more; on no candidate
-it returns `tie []`, and on one candidate the tie of that candidate, or `undetermined`. -/
+it returns `tie []`; on one candidate it returns that candidate as chosen when an objective has
+a value for it, `undetermined` when a value is missing, and the tie of that candidate when
+there is no objective. -/
 def compareByObjectives : List Metric → List Facts → List Step × Decision
   | [], s => ([], .tie (s.map (·.name)))
   | m :: ms, s =>

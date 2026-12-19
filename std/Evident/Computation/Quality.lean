@@ -22,7 +22,9 @@ evaluation:
 
 A value that is absent is never read as passing a bound, and never as `0`. `Facts.value?`
 reads the first entry of a metric; a selection that must not depend on the order of the
-entries excludes a candidate that lists a metric twice (`Exclusion.ambiguousValue`).
+entries excludes a candidate that lists a metric twice (`Exclusion.ambiguousValue`). A metric
+is its name together with its direction: two metrics with one name and opposite directions are
+different metrics, and a candidate may list both.
 -/
 
 namespace Evident.Computation.Quality
