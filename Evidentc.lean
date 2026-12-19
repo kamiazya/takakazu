@@ -451,10 +451,15 @@ final public name is chosen). It holds what generators share regardless of their
   `Ir.Program.checked` accepts, composed with the Rust and WGSL lowerings
   (`Model.toChecked_lowerings`, `Model.toRust_eval`, `Model.toWgsl_eval`); the command
   `model_frontend M from f` that reads a Lean definition into a model and adds the theorem
-  `M.denote_eq`, checked by the kernel, so the reader is not trusted (`Reify`); and negative
-  controls for wrong bindings, scope and type mismatches, a silently narrowed domain,
-  unsupported Lean terms, and a failed command that leaves no model without its theorem
-  (`Negative`). Moved from experiments/model-frontend;
+  `M.denote_eq`, checked by the kernel, so the reader is not trusted (`Reify`), and that holds
+  each literal as the numeral of its value, obtained by reduction, not by compiled code; and
+  negative controls for wrong bindings, scope and type mismatches, a silently narrowed domain,
+  unsupported Lean terms, a failed command that leaves no model without its theorem, and
+  literals whose compiled value is not their value (`Negative`). Each refusal of
+  `model_frontend` has a kind of refusal (`Refusal.Kind`, the mapping in `Reify`), says what is
+  expected where that can be said exactly, and names where the definition is declared, not a
+  position inside it. Moved from
+  experiments/model-frontend;
 * `Evidentc.Backend` (namespace `Evidentc.Backend`): the check of the shared `u32` IR split
   per target. Every conjunct of `Ir.Program.checked` becomes an issue with a reason code that
   says whose restriction it is and whether a lowering theorem needs it, and the check is
