@@ -2,7 +2,8 @@
 
 The question, the hypotheses H1 to H9, the scenarios and the controls were written before the
 code, in [PREREGISTRATION.md](PREREGISTRATION.md). Its Amendment 1 fixes the details of the
-scenarios and was written before any scenario was evaluated. This file reports what was built
+scenarios and was written before any scenario was evaluated (it shares a commit with the first
+evaluation, see the gaps below). This file reports what was built
 and what was observed.
 
 ## What is here
@@ -50,7 +51,7 @@ observed by running the printed Rust.
 | H2 chosen is printed, and meets the need | supported | proved: `run_code` |
 | H3 hard requirements dominate | supported | proved: `run_admissible` |
 | H4 order independence | supported | proved: `run_perm`. The candidates are put in the order of their names first |
-| H5 ties decided openly | supported | proved: `run_chosen_of_no_tie_rule`, `run_tie_refused`; evaluated: N3 |
+| H5 ties decided openly | supported without a rule; with the rule evaluated only | proved: `run_chosen_of_no_tie_rule`, `run_tie_refused`; evaluated: N3 |
 | H6 wrong evidence not attached by a string | not fully supported, as expected | (a) duplicate names and (b) a shared claim id are refused, (c) the accuracy is computed from the guarantee: evaluated. The gap is shown below |
 | H7 no silent change at code generation | supported | by the types: a candidate's lowering is one for the request's convention; evaluated as a type error |
 | H8 missing capability refuses | supported | proved: `missingCapability_mem_reasons`, `run_planned_of_rust`, `run_entries`; evaluated: C1, C2, E |
@@ -94,6 +95,30 @@ the oracle at x = 10. N7: `undetermined` on `latency`, no code. N8: a type error
 - **Two metrics with one name and opposite directions are two metrics.** A request that names
   the one for which the candidates have no value gets `undetermined`; the record prints the
   name only (pinned in `Scenarios.lean`).
+- **A reading that computes makes the statement empty.** The need's interface and the request's
+  convention are data of the request. A request whose `readOut` is `fun w => 7 * w / 10`, with
+  the identity as implementation, gets `pub fn scale(x) { x }` printed as "exact, found proven"
+  (found by an independent review). `run_code` is a statement relative to the readings; it says
+  nothing about whether the readings are the intended ones.
+- **An empty set of inputs makes the statement empty.** A need whose `space` holds for no input,
+  with a description that says "x < 2^32", gets code printed under that description, and the
+  code is wrong when run. The description is not checked against the predicate.
+- **The reason label of a candidate that does not fit is not checked.** A candidate states why
+  it does not fit and proves that it does not; a label "guarantee" on a candidate that fails
+  for its domain is accepted and printed.
+- **Provenance is a label.** A cost marked "measured in" an environment nobody ran decides a
+  selection and is printed as measured. Not recording an unmeasured value as measured is kept
+  by convention only; nothing ties a measured fact to a run.
+- **The claims are data of the request.** "found proven" reports the status of a claim the
+  request supplied; the path does not look for the evidence behind it.
+- **The tie rule "least name" has no theorem.** The theorems cover the case without a rule; the
+  case with the rule is evaluated in N3 only. `run_chosen_of_no_tie_rule` does not relate the
+  name in the decision to the chosen candidate's name.
+- **A candidate with two values for a metric** is printed as admissible while the selection
+  line counts only the others as admissible (pinned).
+- **Order of the record.** Amendment 1 and the first evaluation of scenarios A, B and E are in
+  one commit; that the amendment was written first is the author's statement and cannot be
+  verified from the history. The amendment loosens no expected outcome.
 - **Scenario outcomes are evaluated, not kernel-checked**, for the reason given above.
 - **The run covers the inputs listed.** For A it is not exhaustive over 2^32 inputs; the
   statement for every input is the theorem `run_code`, about the printed AST's evaluation in
