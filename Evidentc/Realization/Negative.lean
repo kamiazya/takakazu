@@ -21,6 +21,16 @@ about the definitions, it is also a theorem (`¬ Fit …`, or the value of the c
    (`planSmall_unclaimed_refused`), when it is below the status the need requires
    (`planSmall_tested_refused`), and when only the claim of another realization has that
    status (`planSmall_other_claim_refused`: `split` proven does not stand for `direct`).
+   (c) What a claim is about, and over which inputs, is decided by the assurance model. The
+   requirement on the chosen realization's claim states no subject and no range, and a proven
+   claim with the right id about some subject (`planSmall_subject_refused`) or over some
+   range (`planSmall_ranged_refused`) does not stand for it. A further requirement of the
+   need's profile states its subject and its range (`needSmallBitExact`): the plan passes
+   with a claim about that subject over a range that covers (`planSmallBitExact_check`), and
+   is refused with the same claim about another subject
+   (`planSmallBitExact_other_subject_refused`), over a range that does not cover
+   (`planSmallBitExact_narrow_refused`), or over two ranges that cover only together
+   (`planSmallBitExact_two_ranges_refused`).
 4. **A target that does not match.** On the need's side, `direct` runs in Rust and does not fit
    a need that admits WGSL only (`direct_not_fit_wgsl`). On the environment's side,
    `Plan.check` refuses a plan whose site is not available with `siteUnavailable`, of kind
@@ -178,16 +188,80 @@ theorem planSmallSplit_check :
 theorem unmetAssurance_kind (r : Assurance.Requirement) :
     (Refusal.unmetAssurance r).kind = .evidence := rfl
 
+/-- A range of the input, as the claims and the requirements below state it. -/
+def inputs (lo hi : Int) : Assurance.Domain := ⟨[("x", ⟨lo, hi⟩)]⟩
+
+/-- (c, i) The claim has the id of the chosen realization's claim, is proven, and is about a
+subject. The plan's requirement names no subject, and reads the claims that name none. -/
+theorem planSmall_subject_refused :
+    Plan.check [{ proven "scale.direct.realizes" with subject := some "half" }] [.rust]
+        planSmall =
+      .error [.unmetAssurance { claim := "scale.direct.realizes", required := .proven }] := rfl
+
+/-- (c, ii) The claim has the id, is proven, and is over a range. The plan's requirement asks
+for no range, and a claim over a range does not cover it. -/
+theorem planSmall_ranged_refused :
+    Plan.check [{ proven "scale.direct.realizes" with domain := some (inputs 0 65535) }] [.rust]
+        planSmall =
+      .error [.unmetAssurance { claim := "scale.direct.realizes", required := .proven }] := rfl
+
+/-- What `needSmallBitExact` requires beside the chosen realization's claim: `bit_exact`
+proven, about `scale`, on the inputs from `0` to `65535`. -/
+def bitExact : Assurance.Requirement :=
+  { claim := "bit_exact", required := .proven, subject := some "scale",
+    domain := some (inputs 0 65535) }
+
+/-- `needSmall`, with a further requirement that states its subject and its range. -/
+def needSmallBitExact : Need Site Nat := { needSmall with profile := [bitExact] }
+
+def planSmallBitExact : Plan scale needSmallBitExact where
+  chosen := direct
+  fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
+           accuracy := rfl, site := rfl }
+
+/-- The claim `bit_exact`, proven, about `subject`, on the inputs from `lo` to `hi`. -/
+def bitExactClaim (subject : String) (lo hi : Int) : Assurance.Claim :=
+  { proven "bit_exact" with subject := some subject, domain := some (inputs lo hi) }
+
+/-- The positive case: a claim about `scale` over a range that covers the asked one. -/
+theorem planSmallBitExact_check :
+    Plan.check [proven "scale.direct.realizes", bitExactClaim "scale" 0 4294967295] [.rust]
+      planSmallBitExact = .ok () := rfl
+
+/-- (c, iii) The same claim about another subject is not read. -/
+theorem planSmallBitExact_other_subject_refused :
+    Plan.check [proven "scale.direct.realizes", bitExactClaim "half" 0 4294967295] [.rust]
+      planSmallBitExact = .error [.unmetAssurance bitExact] := rfl
+
+/-- (c, iv) A claim about `scale` over a range that does not cover the asked one does not
+support the requirement. -/
+theorem planSmallBitExact_narrow_refused :
+    Plan.check [proven "scale.direct.realizes", bitExactClaim "scale" 0 100] [.rust]
+      planSmallBitExact = .error [.unmetAssurance bitExact] := rfl
+
+/-- (c, v) Two claims whose ranges cover the asked one only together do not support it: the
+assurance model has no union of ranges. -/
+theorem planSmallBitExact_two_ranges_refused :
+    Plan.check [proven "scale.direct.realizes", bitExactClaim "scale" 0 40000,
+        bitExactClaim "scale" 40001 65535] [.rust]
+      planSmallBitExact = .error [.unmetAssurance bitExact] := rfl
+
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := none }]
+   { claim := "scale.direct.realizes",
+     required := Evident.Verification.Assurance.Status.proven,
+     subject := none,
+     domain := none }]
 -/
 #guard_msgs in
 #eval Plan.check [tested "scale.direct.realizes"] [.rust] planSmall
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := none }]
+   { claim := "scale.direct.realizes",
+     required := Evident.Verification.Assurance.Status.proven,
+     subject := none,
+     domain := none }]
 -/
 #guard_msgs in
 #eval Plan.check [proven "scale.split.realizes"] [.rust] planSmall
@@ -393,7 +467,10 @@ theorem planSmall_unchecked_no_code :
 
 /--
 info: Except.error [Evidentc.Realization.Refusal.unmetAssurance
-   { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := none }]
+   { claim := "scale.direct.realizes",
+     required := Evident.Verification.Assurance.Status.proven,
+     subject := none,
+     domain := none }]
 -/
 #guard_msgs in
 #eval (Plan.toRust? [] [.rust] planSmall directLowering "scale").map (·.print)

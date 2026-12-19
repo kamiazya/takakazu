@@ -8,10 +8,22 @@
 'Evidentc.Realization.Negative.impostor_not_fit_full' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Negative.planApprox_rust_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planImpostor_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Negative.planSmallBitExact_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Negative.planSmallBitExact_narrow_refused' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.Negative.planSmallBitExact_other_subject_refused' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.Negative.planSmallBitExact_two_ranges_refused' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evidentc.Realization.Negative.planSmallSplit_check' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planSmall_both_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planSmall_other_claim_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Negative.planSmall_ranged_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planSmall_site_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Negative.planSmall_subject_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planSmall_tested_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planSmall_unchecked_no_code' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.planSmall_unclaimed_refused' depends on axioms: [propext, Classical.choice, Quot.sound]

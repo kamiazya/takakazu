@@ -112,7 +112,11 @@ theorem Plan.serves (p : Plan m need) (a : α) (h : need.space a) :
   p.fit.serves a h
 
 /-- What a plan requires of the claims: the chosen realization's own claim at the status the
-need requires of the evidence, then the need's profile. -/
+need requires of the evidence, then the need's profile. The requirement on the chosen
+realization's claim states no subject and no input range, so the assurance model reads for it
+only the claims that state none: a claim with that id about a subject, or over a range, does
+not stand for it. The requirements of the need's profile are passed as they are written, each
+with its own subject and range. -/
 def Plan.requirements (p : Plan m need) : Assurance.Profile :=
   { claim := p.chosen.claim, required := need.evidence } :: need.profile
 
