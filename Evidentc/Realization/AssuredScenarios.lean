@@ -1709,6 +1709,139 @@ limits: "best" is over the candidates listed only; a claim is read by its id and
 #guard ambiguous C4c6.request == false
 #guard ambiguous C4c7.request == true
 
+/-! ## The inputs of Amendment 4
+
+Two inputs that the review of the repairs of Amendment 3 found the path to accept. They are
+pinned here as accepted, before the repair. -/
+
+/-- The run on a request, with its code, as text. -/
+def shown {req : Request Nat} (o : Outcome scale req) : String := codeOf o ++ "\n\n" ++ o.text
+
+/-- A function name that holds the text of the identity function and the head of a second
+function. -/
+def injectedName : String := "scale(x: u32) -> u32 {\n    x\n}\npub fn unused"
+
+/-- The text printed for `split` under `injectedName`, written out: the identity function
+under the name `scale`, then the body of `split` under the name `unused`. -/
+def injectedCode : String :=
+  "pub fn scale(x: u32) -> u32 {\n    x\n}\npub fn unused(x: u32) -> u32 {\n    " ++
+    "(x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}"
+
+/-- H2. As S1-A, with `injectedName` as the name of the function, and one claim of `split`
+about the whole printed text. -/
+def H2 : Request Nat :=
+  { S1A.request with
+    function := injectedName
+    evidence := { claims := [claimAbout "scale.split.realizes" injectedCode 0 4294967295] } }
+
+def H2candidates : List (Candidate scale H2) :=
+  [{ realization := split, lowering := splitLowering,
+     fit := .fits ⟨(split_full _).covers, (split_full _).guarantee, rfl⟩ }]
+
+/-- L4. As R, with a further requirement that asks `refuted` of the claim `bit_exact`, and a
+refuted claim with that id. -/
+def L4 : Request Nat :=
+  { R.request with
+    profile := [{ claim := "bit_exact", required := .refuted }]
+    evidence :=
+      { claims := baseline ++
+          [{ id := "bit_exact", status := .refuted, evidence := "", scope := "", premises := [],
+             assumptions := [] }] } }
+
+def L4candidates : List (Candidate scale L4) :=
+  [{ realization := direct, lowering := directLowering,
+     fit := .fits ⟨(direct_small (.within 2)).covers, (direct_small (.within 2)).guarantee,
+       rfl⟩ },
+   { realization := split, lowering := splitLowering,
+     fit := .fits ⟨(split_small (.within 2)).covers, (split_small (.within 2)).guarantee,
+       rfl⟩ },
+   { realization := fixedRust, lowering := fixedRustLowering,
+     fit := .fits ⟨fixed_small_within.covers, fixed_small_within.guarantee, rfl⟩ }]
+
+-- H2: accepted before the repair of Amendment 4. The first function printed is the identity
+-- under the name `scale`, and the record calls the chosen realization exact.
+/--
+info: pub fn scale(x: u32) -> u32 {
+    x
+}
+pub fn unused(x: u32) -> u32 {
+    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)
+}
+
+request: scale x = 7 * x / 10 as the function scale(x: u32) -> u32 {
+    x
+}
+pub fn unused, called and read as word
+need: exact on its inputs, whose arguments as called are within [0, 4294967295] (proved)
+evidence required: proven over those bounds on the parameters of the printed code, about the printed code; assumptions allowed: none; inventory: not required, not supplied; further requirements: none
+generator: rust, of the compiler, rustc 1.97.1, edition 2021, -Dwarnings; its target assumptions: rust_semantics_faithful, rust_printer_faithful; operations it does not support: none; target assumptions granted, not checked: rust_semantics_faithful, rust_printer_faithful
+objectives: maxError, divisions; tie rule: none
+candidates, in the order of their names:
+- split: exact; site rust; code: pub fn scale(x: u32) -> u32 { x } pub fn unused(x: u32) -> u32 { (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32) }
+    claim scale.split.realizes about this code, asked over x in [0, 4294967295]: proven over x in [0, 4294967295]
+    operations of its program: names, bindings, add, mul, div, div, mul, rem
+    accuracy, from the guarantee of the realization: maxError = 0
+    static costs, computed from the lowered program: operations = 6, divisions = 3, branches = 0
+    run costs, as their records state: none
+    admissible
+selection: split, the only admissible candidate
+chosen: split
+guarantee of the code: exact on the inputs of the need, called and read as word; nothing is stated for other inputs
+evidence: claim scale.split.realizes about this code, asked over x in [0, 4294967295]: proven over x in [0, 4294967295]
+limits: "best" is over the candidates listed only; a claim is read by its id and the printed code, and what it says of the guarantee is the issuer's statement; a static cost is a count, not a time; a measurement record is referred to, not read
+-/
+#guard_msgs in
+#eval IO.println (shown (run H2 H2candidates))
+
+-- L4: accepted before the repair of Amendment 4. A further requirement asks `refuted`, a
+-- refuted claim meets it, and code is printed.
+/--
+info: pub fn scale(x: u32) -> u32 {
+    x.wrapping_mul(7u32) / 10u32
+}
+
+request: scale x = 7 * x / 10 as the function scale, called and read as word
+need: within 2 on its inputs, whose arguments as called are within [0, 65535] (proved)
+evidence required: proven over those bounds on the parameters of the printed code, about the printed code; assumptions allowed: none; inventory: not required, not supplied; further requirements: bit_exact refuted
+generator: rust, of the compiler, rustc 1.97.1, edition 2021, -Dwarnings; its target assumptions: rust_semantics_faithful, rust_printer_faithful; operations it does not support: none; target assumptions granted, not checked: rust_semantics_faithful, rust_printer_faithful
+objectives: maxError, divisions; tie rule: none
+candidates, in the order of their names:
+- direct: exact; site rust; code: pub fn scale(x: u32) -> u32 { x.wrapping_mul(7u32) / 10u32 }
+    claim scale.direct.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 613566756]
+    operations of its program: names, bindings, div, mul
+    accuracy, from the guarantee of the realization: maxError = 0
+    static costs, computed from the lowered program: operations = 2, divisions = 1, branches = 0
+    run costs, as their records state: none
+    admissible
+- fixed: within 2; site rust; code: pub fn scale(x: u32) -> u32 { x.wrapping_mul(45875u32) >> 16u32 }
+    claim scale.fixed.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 65535]
+    operations of its program: names, bindings, shr, mul
+    accuracy, from the guarantee of the realization: maxError = 2
+    static costs, computed from the lowered program: operations = 2, divisions = 0, branches = 0
+    run costs, as their records state: none
+    admissible
+- split: exact; site rust; code: pub fn scale(x: u32) -> u32 { (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32) }
+    claim scale.split.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 4294967295]
+    operations of its program: names, bindings, add, mul, div, div, mul, rem
+    accuracy, from the guarantee of the realization: maxError = 0
+    static costs, computed from the lowered program: operations = 6, divisions = 3, branches = 0
+    run costs, as their records state: none
+    admissible
+comparison: maxError: best 0, kept direct, split
+comparison: divisions: best 1, kept direct
+selection: direct, decided by divisions
+chosen: direct
+guarantee of the code: within 2 on the inputs of the need, called and read as word; nothing is stated for other inputs
+evidence: claim scale.direct.realizes about this code, asked over x in [0, 65535]: proven over x in [0, 613566756]
+limits: "best" is over the candidates listed only; a claim is read by its id and the printed code, and what it says of the guarantee is the issuer's statement; a static cost is a count, not a time; a measurement record is referred to, not read
+-/
+#guard_msgs in
+#eval IO.println (shown (run L4 L4candidates))
+
+-- The code of each, as a value. H2 and L4: accepted before the repair of Amendment 4.
+#guard (run H2 H2candidates).code? == some injectedCode
+#guard (run L4 L4candidates).code? == some directCode
+
 /-! ## What cannot be written -/
 
 /-- `direct` fits the need of R. -/
