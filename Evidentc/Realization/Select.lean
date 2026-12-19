@@ -195,11 +195,14 @@ is that of a candidate without a reason to exclude it (`selectWith_tieBroken`,
 distinct names and subjects, when every candidate without an exclusion has a value for every
 objective and the objectives leave two of them or more (`bestCandidates`, by `keptBy`), the
 decision is `tie` with exactly their names (`selectWith_tie`), and they are equal on every
-objective (`bestCandidates_equal`, `mem_bestCandidates`); the decision is `refused` exactly when the
-names and the subjects are distinct and every candidate has a reason
-(`selectWith_refused_iff`), `duplicateNames` exactly when a name occurs twice
-(`selectWith_duplicateNames_iff`), and `duplicateSubjects` exactly when the names are
-distinct and a subject occurs twice (`selectWith_duplicateSubjects_iff`); the record lists
+objective (`bestCandidates_equal`, `mem_bestCandidates`); like `admitted`, `bestCandidates`
+gives none when a name or a subject occurs twice
+(`bestCandidates_eq_nil_of_duplicateNames`, `bestCandidates_eq_nil_of_duplicateSubjects`);
+the decision is `refused` exactly when the names and the subjects are distinct and every
+candidate has a reason (`selectWith_refused_iff`), `duplicateNames` exactly when a name
+occurs twice (`selectWith_duplicateNames_iff`), and `duplicateSubjects` exactly when the
+names are distinct and a subject occurs twice (`selectWith_duplicateSubjects_iff`); the
+record lists
 every candidate (`selectWith_considered`) and, for distinct names and subjects, exactly the
 candidates with a reason (`selectWith_excluded`); the record is the same for every
 permutation of the candidates (`selectWith_perm`) and for every order of the claims of each
@@ -335,7 +338,8 @@ passed to the assurance model as written:
   in statement;
 * new: `Selection.retarget` with its three theorems, `Candidate.profile`, `keptBy` with
   `keptBy_nil`, `mem_of_mem_keptBy` and `keptBy_equal`, `bestCandidates` with
-  `mem_bestCandidates` and `bestCandidates_equal`, `applyTie_refuse`, `applyTie_of_chosen`,
+  `mem_bestCandidates`, `bestCandidates_equal`, `bestCandidates_eq_nil_of_duplicateNames`
+  and `bestCandidates_eq_nil_of_duplicateSubjects`, `applyTie_refuse`, `applyTie_of_chosen`,
   `selectWith_chosen_unique`, `selectWith_tie`, `selectWith_chosen_of_only`,
   `Candidate.excluded_of_no_claim_about`, `selectWith_other_subject_not_chosen` and
   `selectWith_tieBroken_admitted`.
@@ -618,11 +622,17 @@ def selectWith (p : Assurance.Profile) (q : Quality.Requirement) (cs : List Cand
   else { select q (cs.map (Candidate.facts p)) with profile := some p }
 
 /-- The candidates without a reason to exclude them that the objectives leave, in the order
-of their names: those among which `selectWith` has to decide. -/
+of their names, when the names and the subjects of `ks` are distinct: those among which
+`selectWith` has to decide. None otherwise, in exactly the cases that `selectWith` refuses
+with `duplicateNames` or `duplicateSubjects` and evaluates nothing, as for `admitted`:
+candidates with one subject could hold one claim about it, and it would count for each of
+them. -/
 def bestCandidates (p : Assurance.Profile) (q : Quality.Requirement) (ks : List Candidate) :
     List Facts :=
-  keptBy q.objectives
-    ((sortByName (ks.map (Candidate.facts p))).filter fun c => (exclusions q c).isEmpty)
+  if (ks.map (·.name)).Nodup ∧ (ks.map (·.subject)).Nodup then
+    keptBy q.objectives
+      ((sortByName (ks.map (Candidate.facts p))).filter fun c => (exclusions q c).isEmpty)
+  else []
 
 /-! ## Theorems -/
 
@@ -1491,18 +1501,49 @@ theorem selectWith_chosen_unique {n : String} {d : Option Metric}
   exact eq_of_map_nodup (selectWith_nodup h fun _ => Decision.noConfusion) hc' hc
     (congrArg Facts.name hfacts)
 
-/-- The candidates among which `selectWith` has to decide are candidates that were given,
-without a reason to exclude them. -/
+/-- No candidate is in `bestCandidates` for a list in which a name is that of two
+candidates. -/
+theorem bestCandidates_eq_nil_of_duplicateNames (h : ¬ (ks.map (·.name)).Nodup) :
+    bestCandidates p q ks = [] := by
+  unfold bestCandidates
+  rw [ite_eq_right fun hc => h hc.1]
+
+/-- **No candidate is in `bestCandidates` for a list in which a subject is that of two
+candidates**, so one claim cannot make two of them best. -/
+theorem bestCandidates_eq_nil_of_duplicateSubjects (h : ¬ (ks.map (·.subject)).Nodup) :
+    bestCandidates p q ks = [] := by
+  unfold bestCandidates
+  rw [ite_eq_right fun hc => h hc.2]
+
+/-- For distinct names and subjects, `bestCandidates` is the list that the objectives leave
+of the candidates without a reason to exclude them, in the order of their names. -/
+private theorem bestCandidates_of_nodup (hn : (ks.map (·.name)).Nodup)
+    (hs : (ks.map (·.subject)).Nodup) :
+    bestCandidates p q ks =
+      keptBy q.objectives (survivors q (sortByName (ks.map (Candidate.facts p)))) := by
+  unfold bestCandidates
+  rw [ite_eq_left ⟨hn, hs⟩]
+  rfl
+
+/-- The candidates of `bestCandidates` are candidates that were given, without a reason to
+exclude them. -/
 theorem mem_bestCandidates {f : Facts} (h : f ∈ bestCandidates p q ks) :
     ∃ c ∈ ks, c.facts p = f ∧ exclusions q (c.facts p) = [] := by
-  obtain ⟨hm, he⟩ := List.mem_filter.1 (mem_of_mem_keptBy _ h)
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 (mem_sortByName.1 hm)
-  exact ⟨c, hc, rfl, List.isEmpty_iff.1 he⟩
+  unfold bestCandidates at h
+  split at h
+  · obtain ⟨hm, he⟩ := List.mem_filter.1 (mem_of_mem_keptBy _ h)
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 (mem_sortByName.1 hm)
+    exact ⟨c, hc, rfl, List.isEmpty_iff.1 he⟩
+  · simp at h
 
-/-- The candidates among which `selectWith` has to decide are equal on every objective. -/
+/-- The candidates of `bestCandidates` are equal on every objective. -/
 theorem bestCandidates_equal {f f' : Facts} (h : f ∈ bestCandidates p q ks)
-    (h' : f' ∈ bestCandidates p q ks) : ∀ m ∈ q.objectives, f.value? m = f'.value? m :=
-  keptBy_equal _ h h'
+    (h' : f' ∈ bestCandidates p q ks) : ∀ m ∈ q.objectives, f.value? m = f'.value? m := by
+  unfold bestCandidates at h h'
+  split at h
+  · rw [ite_eq_left ‹_›] at h'
+    exact keptBy_equal _ h h'
+  · simp at h
 
 /-- **A tie is the decision, by default.** Under the rule `refuse`, which a requirement has
 unless it states another, for distinct names and distinct subjects: when every candidate
@@ -1515,6 +1556,7 @@ theorem selectWith_tie (hn : (ks.map (·.name)).Nodup) (hs : (ks.map (·.subject
       ∀ m ∈ q.objectives, ((c.facts p).value? m).isSome)
     (hk : 2 ≤ (bestCandidates p q ks).length) :
     (selectWith p q ks).decision = .tie ((bestCandidates p q ks).map (·.name)) := by
+  rw [bestCandidates_of_nodup hn hs] at hk ⊢
   rw [selectWith_select fun hc => hc.2 hs]
   exact select_tie (cs := ks.map (Candidate.facts p)) (by rw [facts_names]; exact hn) ht
     (fun f hf m hm => by

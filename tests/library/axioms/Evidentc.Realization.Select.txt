@@ -18,6 +18,12 @@
 'Evidentc.Realization.applyTie_tieBroken' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.assuranceExclusions_check_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.assuranceExclusions_eq_nil_iff' depends on axioms: [propext]
+'Evidentc.Realization.bestCandidates_eq_nil_of_duplicateNames' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.bestCandidates_eq_nil_of_duplicateSubjects' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evidentc.Realization.bestCandidates_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.best_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.eq_of_map_nodup' depends on axioms: [propext, Quot.sound]
@@ -52,6 +58,9 @@
 'Evidentc.Realization.selectWith_tie_not_broken' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.sortByName_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.sortNames_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.bestCandidates_of_nodup' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.best_singleton' does not depend on any axioms
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_chosen_best_first' depends on axioms: [propext,
  Classical.choice,
