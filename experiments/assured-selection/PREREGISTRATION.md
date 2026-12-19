@@ -345,7 +345,7 @@ unsupported (P2); the static costs in the record of a candidate are the function
 lowered program (P3); the code is the generator's print of the lowering of that program (P4).
 P1 and the first halves of C3 and C4 are excluded by types.
 
-## Amendment 3: the four holes of the independent review
+### Amendment 3: the four holes of the independent review
 
 Committed alone, before the counterexamples are pinned and before the repairs are written.
 
