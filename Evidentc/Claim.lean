@@ -60,8 +60,10 @@ allowed (`unmetRequirementsWith_eq_nil_iff`). So:
   status, and a requirement that allows none is met only by claims that the table states to
   rest on no assumption (`unmetRequirementsWith_no_assumptions_of_allowed_nil`,
   `unmetRequirementsWith_no_assumptions`);
-* a manifest claim whose assumptions are not known has no reading as a claim of the assurance
-  model (`Claim.toStdWith_eq_none_iff`): no function here turns "not known" into "none".
+* `Claim.toStdWith` gives no claim of the assurance model for a manifest claim whose entry in
+  the table is "not known", and only for such a claim (`Claim.toStdWith_eq_none_iff`). This is
+  a statement about `Claim.toStdWith` alone: the path without a table, described next, reads
+  every manifest claim as naming no assumption.
 
 `runCheck` and `unmetRequirements` take no table. They are the check with the table that
 answers "no assumption" for every id. Their verdict is the one of
