@@ -1,0 +1,13 @@
+# assurance-reverify: the path of the assured-selection research (copied from d2e097d) connected
+# to the assurance model of main through a research adapter, with added cases. Depends on Lean
+# core, evident-std and evidentc only.
+name = "assurance-reverify"
+defaultTargets = ["AssuranceReverify"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "AssuranceReverify"
