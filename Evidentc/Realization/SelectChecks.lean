@@ -79,8 +79,9 @@ reason to exclude, and is stated by the decision `undetermined` of the record.
 
 By construction, not substantive: `selectWithDiagnostics_fst` (the record is
 `selectWith p q ks`, for all inputs: the diagnostics are a separate function, `diagnose`,
-which `selectWith` does not call, so they do not change the decision),
-`selectWithDiagnostics_snd`, and `diagnose_perm`.
+which `selectWith` does not call, so they do not change the decision) and
+`selectWithDiagnostics_snd`. `diagnose_perm` is substantive: it rests on the counts of names
+and subjects being unchanged by a permutation.
 
 The substantive links between the diagnostics and the decision:
 
@@ -914,8 +915,8 @@ theorem selectWithDiagnostics_excluded_iff (hn : (ks.map (·.name)).Nodup)
 /-! ### Order and cost -/
 
 /-- **The entries of the diagnostics.** Each is the name and the checks of a candidate of the
-list, and the checks are a function of that candidate, the profile and the requirement
-only. -/
+list, and the checks are a function of that candidate, the profile, the requirement, and how
+often its name and its subject occur in the list. -/
 theorem mem_diagnose {d : Diagnosis} :
     d ∈ diagnose p q ks ↔
       ∃ c ∈ ks,
