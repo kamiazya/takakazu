@@ -311,6 +311,19 @@ allows denotes the assumption that the reader has in mind. Removing a refuted pr
 the status of the conclusion, as for `derive`: a derivation reads the premises it is given.
 The limits that an example can show have a `#guard` at the end of the module.
 
+`Evident.Verification.Refutation` reads the same evidence on two axes, beside the assurance
+model and without changing it: a record has a level of support (proven, tested, assumed,
+unknown) and, separately, a flag that a counterexample is known. A requirement there (`Ask`)
+is met when the support reaches its level, no assumption outside its list is carried, and no
+refutation applies; a derivation combines the levels by the meet and the refutations by "some
+premise is refuted", so a conclusion keeps its support while a refutation acts. Under the
+translation of claims it gives the verdicts of `check` and `checkAllowing` for every level but
+refuted (`Ask.accepts_iff_satisfiedAllowing`, `satisfiedAllowing_iff_accepts`), and the
+conclusions of `derive` and `deriveUnder` (`deriveRec_ofClaim`, `deriveUnderRec_ofClaim`). A
+requirement of the assurance model for the level refuted is met by a refuted claim alone; no
+requirement of the two-axis model is (`refuted_level_diverges`), and there adding a refutation
+never turns an unmet requirement into a met one (`Ask.accepts_of_accepts_cons_refuted`).
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
