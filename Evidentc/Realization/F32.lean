@@ -51,10 +51,12 @@ is written for that encoding, so its accuracy is about the correctly rounded val
 result. Three kinds of statement are kept apart:
 
 * **Correctness over the reals.** That the exact model (`Exact`) is the mathematical function
-  the user means is the user's statement, written as a definition. That a result `0` units from
-  the nearest value is within half a unit in the last place of the real result, and one `n`
-  units from it within `n + 1/2`, is the meaning of round to nearest; it is **not proven in this
-  library**, which has no theorem on the error of `Binary32.roundMag`. The experiment
+  the user means is the user's statement, written as a definition. How far a result is from the
+  real result is **not proven in this library**, which has no theorem on the error of
+  `Binary32.roundMag`. For a finite real result that does not overflow, round to nearest is
+  within half a unit in the last place; a result `n` units from the nearest value is not
+  bounded by `n + 1/2` units of the real result in general (the unit changes across a power
+  of two, and a real result above the largest finite value rounds to infinity). The experiment
   binary-format proves the half unit for its generic rounding (`roundUnits_nearest`) and that
   its binary32 instance is `Binary32.ofRat` (`ofRat_agrees`); this module does not import it.
 * **Floating point error.** The accuracy of a realization (`exact`, or `within n`) on the

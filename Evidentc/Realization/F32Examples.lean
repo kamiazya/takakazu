@@ -60,23 +60,13 @@ theorem four_parts :
       Binary32.signBit four = false ∧ Binary32.units four = 4 * 2 ^ 149 := by
   decide
 
-theorem not_isNaN_of_isFinite {x : BitVec 32} (h : Binary32.isFinite x = true) :
-    Binary32.isNaN x = false := by
-  simp only [Binary32.isFinite, Binary32.isNaN, bne_iff_ne, ne_eq] at *
-  simp [h]
-
-theorem not_isInf_of_isFinite {x : BitVec 32} (h : Binary32.isFinite x = true) :
-    Binary32.isInf x = false := by
-  simp only [Binary32.isFinite, Binary32.isInf, bne_iff_ne, ne_eq] at *
-  simp [h]
-
 /-- **The division is the correctly rounded quotient** on every finite input, in
 `Binary32.rne`: the binary32 value nearest to `x / 4`, bit for bit. -/
 theorem divide_eq_nearest {x : BitVec 32} (h : Binary32.isFinite x = true) :
     divideImpl x = Binary32.ofRat (Binary32.signBit x) (Binary32.units x) 4 := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := four_parts
-  simp only [divideImpl, Binary32.div, Binary32.divWith, not_isNaN_of_isFinite h,
-    not_isInf_of_isFinite h, h1, h2, h3, h4, h5, Bool.or_false, Bool.false_eq_true,
+  simp only [divideImpl, Binary32.div, Binary32.divWith, Binary32.not_isNaN_of_isFinite h,
+    Binary32.not_isInf_of_isFinite h, h1, h2, h3, h4, h5, Bool.or_false, Bool.false_eq_true,
     ↓reduceIte]
   unfold Binary32.ofRat
   rw [Binary32.roundMag_mul_right _ _ _ (Nat.two_pow_pos 149)]
@@ -202,6 +192,12 @@ theorem planWgsl_meets {name : String} {code : F32Code}
 def rustCode : Except Refusal F32Code := planRust.f32Code? divideLowering "quarter"
 
 def wgslCode : Except Refusal F32Code := planWgsl.f32Code? multiplyLowering "quarter"
+
+/-- **Generation succeeds** for both plans, so `planRust_meets` and `planWgsl_meets` are not
+vacuous for the name `"quarter"`. -/
+theorem rustCode_ok : ∃ c, rustCode = .ok c := ⟨_, rfl⟩
+
+theorem wgslCode_ok : ∃ c, wgslCode = .ok c := ⟨_, rfl⟩
 
 def printed : Except Refusal F32Code → String
   | .ok c => c.print
