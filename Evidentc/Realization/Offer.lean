@@ -483,4 +483,26 @@ theorem Offer.select_error {offers : List (Offer m need conv)} {e : Selection.De
     | (unfold Offer.select at h; rw [hd] at h; cases h
        exact ⟨rfl, fun _ _ => Selection.Decision.noConfusion⟩)
 
+/-- **The evidence of a candidate chosen from offers, with allowed assumptions.** As
+`Offer.chosen_supported`, for `selectWithAllowing` under any allowing profile `ap`: the
+requirement on the realization's claim about the generated code is the candidate's own
+requirement, which allows no assumption, so a claim at hand supports it at the level asked and
+without an assumption, whatever `ap` allows. -/
+theorem Offer.chosen_supported_allowing {ap : Assurance.AllowingProfile}
+    {offers : List (Offer m need conv)} {n : String} {d : Option Metric}
+    (hd : (selectWithAllowing ap q
+      (offers.filterMap (Offer.toCandidate req b claims name))).record.decision = .chosen n d) :
+    ∃ o ∈ offers, ∃ (h : Fit need o.chosen) (code : Code),
+      o.chosen.name = n ∧ Plan.code? ⟨o.chosen, h⟩ o.lowering name = .ok code ∧
+      ∃ k ∈ claims, (Plan.claimRequirement req ⟨o.chosen, h⟩ o.lowering b code).Supports k ∧
+        req.evidence.toStatus ≤ k.status ∧ k.carried = [] := by
+  obtain ⟨c, hc, hn, he⟩ := selectRecordAllowing_chosen_mem hd
+  obtain ⟨o, ho, hoc⟩ := List.mem_filterMap.1 hc
+  obtain ⟨h, code, _, _, hcode, hname, _, _, hcl, hown⟩ := Offer.toCandidate_spec hoc
+  obtain ⟨⟨k, hk, hsup, ⟨hlevel, hcarried⟩, _⟩, _⟩ :=
+    Candidate.own_satisfied_of_factsAllowing_met (meets_of_exclusions_nil he).2.2 _
+      (by rw [hown]; exact List.mem_singleton.2 rfl)
+  rw [hcl] at hk
+  exact ⟨o, ho, h, code, hname.symm.trans hn, hcode, k, hk, hsup, hlevel, hcarried⟩
+
 end Evidentc.Realization
