@@ -2057,6 +2057,309 @@ theorem AssumptionTable.line_injective {id l : String} {e e' : Option (List Stri
     simp only [entryText, String.append_right_inj] at h'
     exact congrArg some (joinNames_injective p p' h'.symm)
 
+/-- A subject that a line of a printed subject table can hold: not empty, and without a tab or
+a line break. -/
+def SubjectTable.plain (s : String) : Bool :=
+  s != "" && s.toList.all fun c => c != '\t' && c != '\n' && c != '\r'
+
+/-- An entry of a subject table as text: `none` for `none`, and `subject<TAB>s` for `some s`. -/
+def SubjectTable.entryText : Option String → String
+  | none => "none"
+  | some s => "subject\t" ++ s
+
+/-- The line of a printed subject table for the claim id `id` with the subject `subject`:
+`<id><TAB><entry text>` and a line break. An error for an id that is empty or has a tab or a
+line break, and for a subject that is not `SubjectTable.plain`, as `AssumptionTable.line`. -/
+def SubjectTable.line (id : String) (subject : Option String) : Except String String :=
+  if id == "" || id.toList.any (fun c => c == '\t' || c == '\n' || c == '\r') then
+    .error s!"subject table: the claim id {id.quote} is empty or has a tab or a line break"
+  else if (subject.map plain).getD true then .ok (id ++ "\t" ++ entryText subject ++ "\n")
+  else .error s!"subject table: the subject of {id} is empty or has a tab or a line break"
+
+/-- The subject table `subjectOf` (the table that `runCheckWithAbout`, `requirementMetOver` and
+`unmetProfileOver` read) printed for the ids of `claims`, one line per id
+(`SubjectTable.line`), in the order of `claims`, an id that occurs more than once printed once.
+This is the format that `scripts/claims-pin.py verify --subjects` reads, so that a unit can pin
+the subjects that its check reads: the manifest has no field for them, and without this a
+subject changed in the table changes no file that a check compares. The line of an id
+determines its entry (`SubjectTable.line_injective`). As for `assumptionTableLines`, only the
+ids of `claims` are printed, and the script rejects more than this function refuses (a subject
+`-`). -/
+def subjectTableLines (subjectOf : String → Option String) (claims : List Claim) :
+    Except String String :=
+  String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => SubjectTable.line id (subjectOf id)
+
+/-- The line that is printed for an id determines the subject. -/
+theorem SubjectTable.line_injective {id l : String} {s s' : Option String}
+    (h : line id s = .ok l) (h' : line id s' = .ok l) : s = s' := by
+  unfold line at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  split at h
+  case isFalse => cases h
+  split at h'
+  case isFalse => cases h'
+  cases h
+  have h' := Except.ok.inj h'
+  rw [String.append_left_inj, String.append_right_inj] at h'
+  match s, s' with
+  | none, none => rfl
+  | some a, some b =>
+    simp only [entryText, String.append_right_inj] at h'
+    exact congrArg some h'.symm
+  | none, some _ | some _, none =>
+    have t := congrArg String.toList h'
+    simp [entryText] at t
+
+/-- A variable name that the JSON text of a range holds without an escape: not empty, and
+without `"`, `\` and a control character (below U+0020), which JSON would escape. -/
+def DomainTable.plainVar (s : String) : Bool :=
+  s != "" && s.toList.all fun c => c != '"' && c != '\\' && decide (0x20 ≤ c.toNat)
+
+/-- One constraint of a range as JSON, `{"hi":<hi>,"lo":<lo>,"var":"<name>"}`: the keys sorted,
+no space, the integers in decimal. For a name that is `DomainTable.plainVar` this is the
+canonical JSON that `scripts/claims-pin.py` writes for the same object. -/
+def DomainTable.constraintJson (p : String × Evident.Verification.Assurance.Interval) : String :=
+  "{\"hi\":" ++ toString p.2.hi ++ ",\"lo\":" ++ toString p.2.lo ++ ",\"var\":\"" ++ p.1 ++ "\"}"
+
+/-- The constraints as JSON, separated by `,`. -/
+def DomainTable.joinJson : List (String × Evident.Verification.Assurance.Interval) → String
+  | [] => ""
+  | [a] => constraintJson a
+  | a :: b :: r => constraintJson a ++ "," ++ joinJson (b :: r)
+
+/-- A range as a JSON array of its constraints, in their order: `[]` for the range of every
+input. -/
+def DomainTable.json (d : Evident.Verification.Assurance.Domain) : String :=
+  "[" ++ joinJson d.constraints ++ "]"
+
+/-- An entry of a range table as text: `none` for `none`, and `range<TAB><json>` for a range. -/
+def DomainTable.entryText : Option Evident.Verification.Assurance.Domain → String
+  | none => "none"
+  | some d => "range\t" ++ json d
+
+/-- The line of a printed range table for the claim id `id` with the range `domain`:
+`<id><TAB><entry text>` and a line break. An error for an id that is empty or has a tab or a
+line break, and for a range with a variable that is not `DomainTable.plainVar`. -/
+def DomainTable.line (id : String) (domain : Option Evident.Verification.Assurance.Domain) :
+    Except String String :=
+  if id == "" || id.toList.any (fun c => c == '\t' || c == '\n' || c == '\r') then
+    .error s!"range table: the claim id {id.quote} is empty or has a tab or a line break"
+  else if (domain.map fun d => d.constraints.all (plainVar ·.1)).getD true then
+    .ok (id ++ "\t" ++ entryText domain ++ "\n")
+  else .error s!"range table: a variable of the range of {id} is empty or has a \", a \\ or a control character"
+
+/-- The range table `domainOf` (`DomainTable`, which `requirementMetOver` and
+`unmetProfileOver` read) printed for the ids of `claims`, one line per id (`DomainTable.line`),
+in the order of `claims`, an id that occurs more than once printed once. This is the format
+that `scripts/claims-pin.py verify --domains` reads. The line of an id determines its range,
+the order of its constraints included (`DomainTable.line_injective`); two ranges that hold for
+the same inputs but list their constraints differently print different lines. Only the ids of
+`claims` are printed. -/
+def domainTableLines (domainOf : DomainTable) (claims : List Claim) : Except String String :=
+  String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => DomainTable.line id (domainOf id)
+
+private theorem int_chars (i : Int) : ∀ c ∈ (toString i).toList, c = '-' ∨ c.isDigit = true := by
+  intro c hc
+  change c ∈ i.repr.toList at hc
+  cases i with
+  | ofNat m =>
+    simp only [Int.repr, Nat.toList_repr] at hc
+    exact .inr (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc)
+  | negSucc m =>
+    simp only [Int.repr, String.toList_append, Nat.toList_repr, List.mem_append] at hc
+    rcases hc with hc | hc
+    · left; simpa using hc
+    · exact .inr (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc)
+
+private theorem nat_repr_injective {m n : Nat} (h : Nat.repr m = Nat.repr n) : m = n := by
+  have := congrArg String.toList h
+  rw [Nat.toList_repr, Nat.toList_repr] at this
+  have := congrArg (fun l => Nat.ofDigitChars 10 l 0) this
+  simpa using this
+
+/-- The decimal text of an integer determines it. -/
+private theorem int_toString_injective {i j : Int} (h : toString i = toString j) : i = j := by
+  change i.repr = j.repr at h
+  have hd : ∀ m : Nat, ∀ t, (Nat.repr m).toList ≠ '-' :: t := by
+    intro m t e
+    have : '-' ∈ (Nat.repr m).toList := by rw [e]; exact List.mem_cons_self
+    rw [Nat.toList_repr] at this
+    have := Nat.isDigit_of_mem_toDigits (by decide) (by decide) this
+    exact absurd this (by decide)
+  cases i <;> cases j <;> simp only [Int.repr] at h
+  · rw [nat_repr_injective h]
+  · have := congrArg String.toList h
+    simp only [String.toList_append] at this
+    exact absurd this (hd _ _)
+  · have := congrArg String.toList h
+    simp only [String.toList_append] at this
+    exact absurd this.symm (hd _ _)
+  · rw [String.append_right_inj] at h
+    have := nat_repr_injective h
+    simp only [Nat.succ.injEq] at this
+    rw [this]
+
+private theorem no_comma (i : Int) : ',' ∉ (toString i).toList := fun h => by
+  rcases int_chars i _ h with e | e <;> revert e <;> decide
+
+private theorem plainVar_no_quote {s : String} (h : DomainTable.plainVar s = true) :
+    '"' ∉ s.toList := fun m => by
+  simp only [DomainTable.plainVar, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.2 _ m
+  simp at this
+
+/-- The JSON text of a constraint, followed by anything, determines the constraint and what
+follows. -/
+private theorem constraintJson_append {p p' : String × Evident.Verification.Assurance.Interval}
+    {r r' : List Char} (hp : DomainTable.plainVar p.1 = true)
+    (hp' : DomainTable.plainVar p'.1 = true)
+    (h : (DomainTable.constraintJson p).toList ++ r =
+      (DomainTable.constraintJson p').toList ++ r') : p = p' ∧ r = r' := by
+  obtain ⟨v, ⟨lo, hi⟩⟩ := p
+  obtain ⟨v', ⟨lo', hi'⟩⟩ := p'
+  simp only [DomainTable.constraintJson, String.toList_append, List.append_assoc] at h
+  simp only [show ("{\"hi\":" : String).toList = ['{', '"', 'h', 'i', '"', ':'] by decide,
+    show (",\"lo\":" : String).toList = [',', '"', 'l', 'o', '"', ':'] by decide,
+    show (",\"var\":\"" : String).toList = [',', '"', 'v', 'a', 'r', '"', ':', '"'] by decide,
+    show ("\"}" : String).toList = ['"', '}'] by decide,
+    List.cons_append, List.nil_append, List.cons.injEq, true_and] at h
+  obtain ⟨e1, h⟩ := sep_unique (no_comma _) (no_comma _) h
+  simp only [List.cons.injEq, true_and] at h
+  obtain ⟨e2, h⟩ := sep_unique (no_comma _) (no_comma _) h
+  simp only [List.cons.injEq, true_and] at h
+  obtain ⟨e3, h⟩ := sep_unique (plainVar_no_quote hp) (plainVar_no_quote hp') h
+  simp only [List.cons.injEq, true_and] at h
+  refine ⟨?_, h⟩
+  have ev : v = v' := String.toList_inj.mp e3
+  rw [ev, int_toString_injective (String.toList_inj.mp e1),
+    int_toString_injective (String.toList_inj.mp e2)]
+
+private theorem joinJson_head (a : String × Evident.Verification.Assurance.Interval)
+    (l : List (String × Evident.Verification.Assurance.Interval)) :
+    ∃ t, (DomainTable.joinJson (a :: l)).toList = '{' :: t := by
+  have : ∃ t, (DomainTable.constraintJson a).toList = '{' :: t := by
+    simp only [DomainTable.constraintJson, String.toList_append, List.append_assoc,
+      show ("{\"hi\":" : String).toList = ['{', '"', 'h', 'i', '"', ':'] by decide,
+      List.cons_append]
+    exact ⟨_, rfl⟩
+  obtain ⟨t, ht⟩ := this
+  cases l with
+  | nil => exact ⟨t, ht⟩
+  | cons b r =>
+    simp only [DomainTable.joinJson, String.toList_append, ht, List.cons_append]
+    exact ⟨_, rfl⟩
+
+/-- Two lists of constraints whose variables are `DomainTable.plainVar` and whose JSON texts,
+each followed by `]`, are equal, are the same list. -/
+theorem DomainTable.joinJson_injective :
+    ∀ {l l' : List (String × Evident.Verification.Assurance.Interval)},
+    l.all (plainVar ·.1) = true → l'.all (plainVar ·.1) = true →
+    (joinJson l).toList ++ [']'] = (joinJson l').toList ++ [']'] → l = l'
+  | [], [], _, _, _ => rfl
+  | [], a :: l, _, _, h | a :: l, [], _, _, h => by
+    obtain ⟨t, ht⟩ := joinJson_head a l
+    simp [joinJson, ht] at h
+  | [a], [a'], h1, h1', h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h1 h1'
+    simp only [joinJson] at h
+    rw [(constraintJson_append h1 h1' h).1]
+  | [a], a' :: b' :: r', h1, h1', h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h1 h1'
+    simp only [joinJson, String.toList_append, List.append_assoc] at h
+    have := (constraintJson_append h1 h1'.1 h).2
+    simp at this
+  | a' :: b' :: r', [a], h1', h1, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h1 h1'
+    simp only [joinJson, String.toList_append, List.append_assoc] at h
+    have := (constraintJson_append h1'.1 h1 h).2
+    simp at this
+  | a :: b :: r, a' :: b' :: r', h1, h1', h => by
+    rw [List.all_cons, Bool.and_eq_true] at h1 h1'
+    simp only [joinJson, String.toList_append, List.append_assoc] at h
+    obtain ⟨e, h⟩ := constraintJson_append h1.1 h1'.1 h
+    simp only [show ("," : String).toList = [','] by decide, List.cons_append, List.nil_append,
+      List.cons.injEq, true_and] at h
+    rw [e, joinJson_injective h1.2 h1'.2 h]
+
+/-- The JSON text of a range whose variables are `DomainTable.plainVar` determines the range,
+the order of its constraints included. -/
+theorem DomainTable.json_injective {d d' : Evident.Verification.Assurance.Domain}
+    (hd : d.constraints.all (plainVar ·.1) = true) (hd' : d'.constraints.all (plainVar ·.1) = true)
+    (h : json d = json d') : d = d' := by
+  have t := congrArg String.toList h
+  simp only [json, String.toList_append,
+    show ("[" : String).toList = ['['] by decide, show ("]" : String).toList = [']'] by decide,
+    List.cons_append, List.nil_append, List.cons.injEq, true_and] at t
+  cases d
+  cases d'
+  exact congrArg _ (joinJson_injective hd hd' t)
+
+/-- The line that is printed for an id determines the range: two entries with the same line
+for the same id are equal, the order of the constraints included. -/
+theorem DomainTable.line_injective {id l : String}
+    {e e' : Option Evident.Verification.Assurance.Domain}
+    (h : line id e = .ok l) (h' : line id e' = .ok l) : e = e' := by
+  unfold line at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  split at h
+  case isFalse => cases h
+  split at h'
+  case isFalse => cases h'
+  rename_i p p'
+  cases h
+  have h' := Except.ok.inj h'
+  rw [String.append_left_inj, String.append_right_inj] at h'
+  match e, e' with
+  | none, none => rfl
+  | some d, some d' =>
+    simp only [entryText, String.append_right_inj] at h'
+    simp only [Option.map_some, Option.getD_some] at p p'
+    exact congrArg some (json_injective p' p h').symm
+  | none, some _ | some _, none =>
+    have t := congrArg String.toList h'
+    simp [entryText] at t
+
+/-- A requirement as one line, `claim=<id><TAB>required=<status><TAB>subject=<s><TAB>
+domain=<json><TAB>allowed=<a>+<b>` and a line break, with `-` for no subject, no range
+(`DomainTable.json` otherwise) and no allowed assumption; the names allowed in their order.
+This is the format that `scripts/claims-pin.py verify --requires` reads, so that a unit can pin
+the requirements its check asks: which claim id, subject and range each one reads, and what it
+allows. An error for an id, a subject or an allowed name that is empty, `-` or has a tab or a
+line break (a name also with a `+`), and for a range with a variable that is not
+`DomainTable.plainVar`: such a line could be read in two ways. -/
+def requirementLine (r : Evident.Verification.Assurance.AllowingRequirement) :
+    Except String String :=
+  let bad (s : String) : Bool :=
+    s == "" || s == "-" || s.toList.any fun c => c == '\t' || c == '\n' || c == '\r'
+  if bad r.claim then
+    .error s!"requirements: the claim id {r.claim.quote} is empty, - or has a tab or a line break"
+  else if (r.subject.map bad).getD false then
+    .error s!"requirements: the subject of a requirement on {r.claim} is empty, - or has a tab or a line break"
+  else if !(r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true then
+    .error s!"requirements: a variable of the range of a requirement on {r.claim} is empty or has a \", a \\ or a control character"
+  else if r.allowed.any fun a => !AssumptionTable.plainName a || a == "-" then
+    .error s!"requirements: an assumption allowed by a requirement on {r.claim} is empty, - or has a +, a tab or a line break"
+  else
+    .ok s!"claim={r.claim}\trequired={Status.text r.required}\tsubject={r.subject.getD "-"}\tdomain={(r.domain.map DomainTable.json).getD "-"}\tallowed={if r.allowed.isEmpty then "-" else AssumptionTable.joinNames r.allowed}\n"
+
+/-- The requirements of the profile `p`, one line each (`requirementLine`), in the order of `p`.
+A unit prints the profile that its check runs (`parseAllowingProfile` of the same spec). -/
+def requirementLines (p : Evident.Verification.Assurance.AllowingProfile) :
+    Except String String :=
+  String.join <$> p.mapM requirementLine
+
+/-! There is no printer for an inventory (`Evident.Verification.Assurance.Inventory`,
+`ClaimInventory`): an inventory is a function, with no list of the ids it counts, and the
+expected number of records of each id is meant to be a value that does not come from the code
+that issues the claims. A unit writes it by hand, as a committed file that
+`scripts/claims-pin.py verify --expect` reads. -/
+
 end Evidentc
 
 open Evidentc in
@@ -2565,6 +2868,47 @@ open Evidentc in
 open Evidentc in
 #guard ["", "a\tb", "a\nb"].all fun id =>
   assumptionTableLines (fun _ => some []) [⟨id, .proven, "", ""⟩] matches .error _
+-- The printed subject table: a subject and none, an id that occurs twice printed once, and the
+-- subjects and ids that are refused.
+open Evidentc in
+#guard subjectTableLines subjectOfExample
+    [⟨"stability", .proven, "", ""⟩, ⟨"a", .tested, "", ""⟩, ⟨"stability", .refuted, "", ""⟩]
+  matches .ok "stability\tsubject\tmodel\na\tnone\n"
+open Evidentc in
+#guard ["", "x\ty", "x\ny"].all fun s =>
+  subjectTableLines (fun _ => some s) [⟨"a", .proven, "", ""⟩] matches .error _
+open Evidentc in
+#guard ["", "a\tb", "a\nb"].all fun id =>
+  subjectTableLines (fun _ => none) [⟨id, .proven, "", ""⟩] matches .error _
+-- The printed range table: a range as canonical JSON (sorted keys, no space, negative bounds
+-- with `-`), no range, the range of every input, and the variables that are refused.
+open Evidentc in
+#guard domainTableLines domainOfExample (rangeClaimsExample .proven) matches
+  .ok "bound\trange\t[{\"hi\":10,\"lo\":0,\"var\":\"x\"}]\na\tnone\n"
+open Evidentc in
+#guard domainTableLines (fun _ => some ⟨[("x", ⟨-3, -1⟩), ("y", ⟨0, 0⟩)]⟩)
+    [⟨"a", .proven, "", ""⟩] matches
+  .ok "a\trange\t[{\"hi\":-1,\"lo\":-3,\"var\":\"x\"},{\"hi\":0,\"lo\":0,\"var\":\"y\"}]\n"
+open Evidentc in
+#guard domainTableLines (fun _ => some ⟨[]⟩) [⟨"a", .proven, "", ""⟩] matches .ok "a\trange\t[]\n"
+open Evidentc in
+#guard ["", "x\"y", "x\\y", "x\ty", "x\x01y"].all fun v =>
+  domainTableLines (fun _ => some ⟨[(v, ⟨0, 1⟩)]⟩) [⟨"a", .proven, "", ""⟩] matches .error _
+-- The printed requirements: an id, a subject, allowed names in their order, a range, and the
+-- values that are refused.
+open Evidentc in
+#guard (parseAllowingProfile "a@rust=proven/y+x,b=tested" >>= requirementLines) matches
+  .ok "claim=a\trequired=proven\tsubject=rust\tdomain=-\tallowed=y+x\nclaim=b\trequired=tested\tsubject=-\tdomain=-\tallowed=-\n"
+open Evidentc in
+#guard requirementLines [over "bound" 2 5 ["x"]] matches
+  .ok "claim=bound\trequired=proven\tsubject=-\tdomain=[{\"hi\":5,\"lo\":2,\"var\":\"x\"}]\tallowed=x\n"
+open Evidentc in
+#guard [{ claim := "-", required := .proven : Evident.Verification.Assurance.AllowingRequirement },
+    { claim := "a", required := .proven, subject := some "-" },
+    { claim := "a", required := .proven, allowed := ["-"] },
+    { claim := "a", required := .proven, allowed := ["x+y"] },
+    { claim := "a", required := .proven, domain := some ⟨[("x\"", ⟨0, 1⟩)]⟩ }].all fun r =>
+  requirementLines [r] matches .error _
 -- A proven claim that rests on a named assumption is written `unknown`, with the names in its
 -- scope, and meets no requirement read from the manifest; without the assumption it is written
 -- unchanged, and an `assumed` or `refuted` claim keeps its status.

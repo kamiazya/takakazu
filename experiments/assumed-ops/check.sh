@@ -14,10 +14,12 @@
 # module, with a negative control (control 3); the refusal of an assumed step by the requirement
 # check and its positive control (control 4); and the tested claims, against what these checks
 # observe and the committed records of run-rust-sweep.sh and run-gpu.sh, with a negative control.
-# After the generation, the claim records of the manifest and the assumption table of the
-# generator (generate assumptions) must equal the committed claims.pin (scripts/claims-pin.py),
-# with three negative controls on copies: an evidence replaced, the refuted record removed, and
-# an entry of the table changed.
+# After the generation, the claim records of the manifest and the assumption table, the subject
+# table, the range table and the requirements of the generator (generate assumptions, subjects,
+# domains, requires) must equal the committed claims.pin, and the number of records of each claim
+# id the committed claims.expect, which is written by hand (scripts/claims-pin.py), with four
+# negative controls on copies: an evidence replaced, the refuted record removed, an entry of the
+# table changed, and a record removed with its pin regenerated.
 #
 # The full sweep of H5 (run-rust-sweep.sh), the lavapipe run of H6 (run-gpu.sh) and the timing
 # (run-timing.sh) are run by hand; this script verifies the claims against their records. The
@@ -117,25 +119,33 @@ if grep -qF '.exp()' out/assumed_ops_poly.rs; then
   exit 1
 fi
 
-step "claims pin: the claim records and the assumption table equal the committed claims.pin (scripts/claims-pin.py); three negative controls"
+step "claims pin: the claim records, the assumption, subject and range tables and the requirements equal the committed claims.pin, the counts claims.expect (scripts/claims-pin.py); four negative controls"
 pin="$PWD/../../scripts/claims-pin.py"
+# The requirements that the step "generate check" below asks; their lines are pinned.
+met_spec=exp_polynomial_error_bound=proven
+unmet_spec=channel_error_bound_rust=proven
 # The script's own cases first (well under a second), so that a regression of it fails here.
 python3 -I "$pin" self-test > /dev/null
 lake exe generate assumptions > out/assumptions.txt
-python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json
+lake exe generate subjects > out/subjects.txt
+lake exe generate domains > out/domains.txt
+lake exe generate requires "$met_spec,$unmet_spec" > out/requires.txt
+pin_args=(--table out/assumptions.txt --subjects out/subjects.txt --domains out/domains.txt
+  --requires out/requires.txt --expect claims.expect out/manifest.json)
+python3 -I "$pin" verify claims.pin "${pin_args[@]}"
 # Teeth, on copies. The pin names a manifest by its path, so a control runs in out/claims-pin,
-# with a copy of the committed pin and the changed files under the same relative paths. The
-# unchanged copies must pass there, so that a control fails for its change only.
+# with a copy of the committed pin and expectation and the changed files under the same relative
+# paths. The unchanged copies must pass there, so that a control fails for its change only.
 pin_copies() {
   rm -rf out/claims-pin
   mkdir -p out/claims-pin/out
-  cp claims.pin out/claims-pin/claims.pin
-  cp out/manifest.json out/assumptions.txt out/claims-pin/out/
+  cp claims.pin claims.expect out/claims-pin/
+  cp out/manifest.json out/assumptions.txt out/subjects.txt out/domains.txt out/requires.txt out/claims-pin/out/
 }
 pin_control() {
   local name="$1" want="$2" rc
   set +e
-  (cd out/claims-pin && python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json) \
+  (cd out/claims-pin && python3 -I "$pin" verify claims.pin "${pin_args[@]}") \
     > "out/claims-pin-$name.log" 2>&1
   rc=$?
   set -e
@@ -147,26 +157,38 @@ pin_control() {
   echo "claims-pin.py rejects: $name"
 }
 pin_copies
-(cd out/claims-pin && python3 -I "$pin" verify claims.pin --table out/assumptions.txt out/manifest.json) > /dev/null
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin "${pin_args[@]}") > /dev/null
+# Without the claim $1, in the copies of the manifest and of the three tables.
+pin_drop() {
+  python3 -I - out/manifest.json out/claims-pin/out/manifest.json "$1" "$2" <<'PY'
+import json, sys
+source, copy, claim, status = sys.argv[1:]
+manifest = json.load(open(source))
+kept = [c for c in manifest["claims"] if c["claim"] != claim]
+removed = [c for c in manifest["claims"] if c["claim"] == claim]
+if [c["status"] for c in removed] != [status]:
+    sys.exit(f"{claim} is not exactly one {status} claim of {source}")
+manifest["claims"] = kept
+json.dump(manifest, open(copy, "w"))
+PY
+  for t in assumptions subjects domains; do
+    awk -F'\t' -v id="$1" '$1 != id' "out/$t.txt" > "out/claims-pin/out/$t.txt"
+  done
+}
 # The evidence of program_checked without its first theorem.
 sed 's/"evidence": "AssumedOps\.Channel\.program_checked, /"evidence": "/' out/manifest.json > out/claims-pin/out/manifest.json
 cmp -s out/manifest.json out/claims-pin/out/manifest.json && { echo "the negative control did not change the manifest" >&2; exit 1; }
 pin_control evidence-replaced $'claim=program_checked\tsubject=-\tdomain=-: evidence replaced'
-# The refuted claim removed, from the manifest and from the table.
+# The refuted claim removed, from the manifest and from the tables.
 pin_copies
-python3 -I - out/manifest.json out/claims-pin/out/manifest.json lavapipe_exp_within_wgsl_bound <<'PY'
-import json, sys
-source, copy, claim = sys.argv[1:]
-manifest = json.load(open(source))
-kept = [c for c in manifest["claims"] if c["claim"] != claim]
-removed = [c for c in manifest["claims"] if c["claim"] == claim]
-if [c["status"] for c in removed] != ["refuted"]:
-    sys.exit(f"{claim} is not exactly one refuted claim of {source}")
-manifest["claims"] = kept
-json.dump(manifest, open(copy, "w"))
-PY
-awk -F'\t' '$1 != "lavapipe_exp_within_wgsl_bound"' out/assumptions.txt > out/claims-pin/out/assumptions.txt
+pin_drop lavapipe_exp_within_wgsl_bound refuted
 pin_control refuted-removed $'!! refuted record removed: manifest=out/manifest.json\tclaim=lavapipe_exp_within_wgsl_bound'
+# A claim removed, from the manifest and the tables, and the pin regenerated without the
+# expectation: the hand-written claims.expect still fails it.
+pin_copies
+pin_drop other_platforms unknown
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin --update "${pin_args[@]:0:8}" out/manifest.json) > /dev/null
+pin_control removed-regenerated "claim other_platforms: 1 record(s) expected, 0 found"
 # The first entry "none" of the table changed to "unknown".
 pin_copies
 awk -F'\t' -v OFS='\t' '!done && $2 == "none" { $2 = "unknown"; done = 1 } { print }' out/assumptions.txt > out/claims-pin/out/assumptions.txt
@@ -271,9 +293,9 @@ grep -q '^mismatch: line 1000,' out/reference_teeth.log \
 echo "check_reference.py rejects a reference 2^-40 off"
 
 step "generate check: the native channel's bound is refused as proven; the polynomial's is met (control 4)"
-lake exe generate check exp_polynomial_error_bound=proven
+lake exe generate check "$met_spec"
 set +e
-lake exe generate check channel_error_bound_rust=proven > out/check_unmet.log 2>&1
+lake exe generate check "$unmet_spec" > out/check_unmet.log 2>&1
 rc=$?
 set -e
 cat out/check_unmet.log

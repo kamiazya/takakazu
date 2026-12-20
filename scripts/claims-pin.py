@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Pin the claims that a unit issues, and the assumption table of its generator, in a
-committed file that must match exactly.
+"""Pin the claims that a unit issues, and the tables and requirements that its check reads, in
+a committed file that must match exactly.
 
 A manifest is generated, and a check that only counts its claims, or only looks at their
 form, passes when one piece of evidence is replaced by another, when a record is dropped (in
@@ -9,7 +9,9 @@ rewritten. This script identifies every record: it writes one line per claim rec
 file, and fails unless the committed pin is exactly what the manifests and the table give. Any
 such change then changes a committed file, and is seen in review.
 
-Usage: claims-pin.py verify PIN [--update [--allow-refuted-removal]] [--table FILE] MANIFEST...
+Usage: claims-pin.py verify PIN [--update [--allow-refuted-removal]] [--table FILE]
+                                [--subjects FILE] [--domains FILE] [--requires FILE]
+                                [--expect FILE] MANIFEST...
        claims-pin.py retired --base BASEPIN --head HEADPIN [--retired FILE]
        claims-pin.py self-test
 
@@ -42,8 +44,47 @@ a line. Without `--table` every record gets `table=absent`: the generator has no
 its check reads every claim as naming no assumption. That is recorded as a fact of its own
 and is not the same as `none`.
 
-The pin. The first line is `# claims-pin v1`. Then one line per claim record, sorted, each
-ending with a newline, with these fields in this order, separated by tabs:
+The subject table and the range table. `--subjects FILE` is the table of subjects that the
+check reads (`subjectOf`), as `Evidentc.subjectTableLines` prints it, and `--domains FILE`
+the table of input ranges (`DomainTable`), as `Evidentc.domainTableLines` prints it:
+
+  <id><TAB>none                     the check reads no subject (no range) for this id
+  <id><TAB>subject<TAB><s>          it reads the subject <s>
+  <id><TAB>range<TAB><json>         it reads this range: a JSON array of objects with exactly
+                                    the integers `hi`, `lo` and the string `var`, in canonical
+                                    form (below), as `Evidentc.DomainTable.json` writes it
+
+As for `--table`, every id must be the id of a claim and every claim id must have a line; an
+id twice, a subject or a variable that is empty or `-`, and a range in any other form (a key
+order, a space, `1.0`, `-0`) are rejected. A manifest written by `Evidentc.Claim` has no field
+for a subject or a range, so its records have `subject=-` and `domain=-`, and the table is the
+only place where they are stated. When a record does state one, the table must give the same
+value for its id (the domain by its digest), or the input is rejected: the table and the
+manifest would describe two different claims.
+
+The requirements. `--requires FILE` is the profile that the unit's check asks, one line per
+requirement, as `Evidentc.requirementLines` prints it:
+
+  claim=<id><TAB>required=<status><TAB>subject=<s|-><TAB>domain=<json|-><TAB>allowed=<a>+<b>|-
+
+A requirement whose claim id is not the id of a record is rejected, and so is an allowed name
+given twice and a file with no requirement. The names allowed are compared as a set, and the
+order of the requirements is not compared.
+
+The expectation. `--expect FILE` is the number of records of each claim id, one line each,
+`<id><TAB><count>` with a count of at least 1. It is the one input meant not to come from the
+code that issues the claims: it is written by hand and committed, and reviewed as such.
+`verify` fails when a claim id has no line or another number of records, and when a line names
+an id with no record. It is never written to the pin, and `--update` neither writes nor
+changes it: when the records differ from it, `--update` writes nothing and fails, so that a
+removed record (a refuted one included) cannot be accepted by regenerating the pin alone. A
+path whose first component is `out` or `.lake`, the path of PIN and the path of a manifest are
+refused. Nothing else checks that the file was written by hand: a unit could still generate
+it before calling the script, which is seen only by reading its check.
+
+The pin. The first line is `# claims-pin v1`, or `# claims-pin v2` when the pin has a line of
+a kind (below). Then one line per claim record and one per line of a kind, all sorted, each
+ending with a newline. A record has these fields in this order, separated by tabs:
 
   manifest=<path>       the manifest, as given
   claim=<id>
@@ -63,6 +104,18 @@ and, only for a record with a refuted further support, one more field:
 
 The further supports themselves are among the remaining fields, so `extra` covers their
 texts; this field makes a refuted one visible to a reader that has the pin only.
+
+The lines of a kind, only with the options that give them:
+
+  kind=subject<TAB>claim=<id><TAB>subject=<s|->                one per id, --subjects
+  kind=domain<TAB>claim=<id><TAB>domain=sha256:<hex>|-         one per id, --domains; the
+                                                               digest of the range's JSON
+  kind=require<TAB>claim=<id><TAB>required=<status><TAB>subject=<s|-><TAB>domain=sha256:<hex>|-
+      <TAB>allowed=<a>+<b>|-                                   one per requirement, --requires,
+                                                               the names sorted
+
+A pin written without these options is a v1 pin, line for line as before, so a unit that does
+not give them verifies its committed v1 pin unchanged.
 
 Canonical JSON has sorted keys, no spaces, non-ASCII characters as themselves and every
 number exactly as the manifest writes it, so the order of the keys of an object does not
@@ -85,19 +138,26 @@ with one record on each side, the fields that changed (`evidence replaced`,
 `!! refuted record removed` for a key that has fewer refuted records now than in the
 committed pin, whether the record was dropped or its supports changed; and a separate line
 `!! refuted support removed` for a key that has as many refuted records and fewer refuted
-supports. Then a unified diff (- committed, + now) and the hint to rerun with --update. For a
+supports. For the lines of a kind it prints `subject of claim=<id>: <a> -> <b>`,
+`domain of claim=<id>: replaced`, `<kind> line added` or `removed`, and `requirement added` or
+`removed`. Then a unified diff (- committed, + now) and the hint to rerun with --update. For a
 PIN that is not in canonical form its records cannot be told, so there is no such summary and
-no `!!` line: only the reasons and the diff.
+no `!!` line: only the reasons and the diff. With `--expect`, a difference from the expectation
+is reported before all of this, `claim <id>: <n> record(s) expected, <m> found`, and fails
+`verify` whether or not PIN is equal.
 
 With `--update` it writes PIN instead of comparing (atomically: a temporary file in the same
 directory, then a rename), only after every check of the inputs has passed, and prints the
 same summary of the changes, `!!` lines included, on standard output. It writes nothing and
 exits with code 1, printing that summary on standard error instead, when the summary has a
-`!!` line, unless `--allow-refuted-removal` is given; and it writes nothing and exits with
-code 2 when PIN exists and is not in canonical form: restore the committed pin first.
-When PIN does not exist it is created. A creation has no earlier state to compare with: it
-reports no change, and no removal of a refuted record, whatever a deleted pin held. On
-success `verify` prints `claims-pin: <n> records, <m> refuted, table <absent|k entries>`.
+`!!` line, unless `--allow-refuted-removal` is given; it writes nothing and exits with code 1
+when the records differ from the expectation (`--expect`), with or without that option; and it
+writes nothing and exits with code 2 when PIN exists and is not in canonical form: restore the
+committed pin first. When PIN does not exist it is created. A creation has no earlier state to
+compare with: it reports no change, and no removal of a refuted record, whatever a deleted pin
+held. On success `verify` prints `claims-pin: <n> records, <m> refuted, table <absent|k
+entries>`, then, for each option given, `, <k> subject lines`, `, <k> domain lines`,
+`, <k> require lines` and `, <k> ids as expected`.
 
 `retired` compares two pin files and reads nothing else; it runs no code of the head
 revision. It fails unless every key of BASEPIN has at least as many refuted records and as
@@ -117,6 +177,32 @@ directory, and fails unless each case is accepted or rejected for the stated rea
 Exit code 0: the checks passed; 1: a check failed; 2: wrong usage, or `--update` of a pin
 that is not in canonical form.
 
+What the pin rests on. A digest is the identity of a text, not its adequacy: it shows that the
+evidence is the same text as when the pin was reviewed, never that the text is adequate
+evidence. Three things do different work. CI runs a unit's check, which regenerates the
+manifests and the tables and compares them with the committed pin: it detects a change of
+the source made without the pin, and of the pin made without the source. Review reads the
+diff of the pin, which is the only place where a change of both together shows, and judges
+whether it is right. The expectation (`--expect`) is a value written by hand: a deletion that
+the generator and a regenerated pin agree on still fails against it, until it is edited too,
+which is again a diff for review. For the eight changes a reader may fear:
+
+  1. a record deleted: `record removed` in the pin's diff; with `--expect`, the expectation
+     fails, also after `--update`, which refuses.
+  2. evidence replaced by other evidence, the count the same: `evidence replaced`; the
+     expectation does not see it. Review must read the new text.
+  3. only a refuted record deleted: `!! refuted record removed`, `--update` refuses without
+     `--allow-refuted-removal`, and with `--expect` the expectation fails too.
+  4. the assumption table changed: `table <a> -> <b>` (with `--table`).
+  5. only a subject changed: `subject of claim=<id>` (with `--subjects`); a table that
+     disagrees with a subject that a record states is rejected.
+  6. only an input range changed: `domain of claim=<id>: replaced` (with `--domains`); the
+     same cross-check with a record's domain.
+  7. the declarations and the evidence changed together, and the pin regenerated: `verify`
+     passes. Only review of the pin's diff (and of the expectation's, if it changed) sees it.
+  8. the pin edited alone: `verify` fails, since the pin differs from what the sources give;
+     the expectation edited alone fails as well.
+
 What this does not detect:
 
   * a member of a manifest other than `claims` (for example `assumed_operations`, `cost`,
@@ -130,20 +216,26 @@ What this does not detect:
     refuted: it compares counts only. `verify` reports such a change.
   * whether a unit pinned with `table=absent` has a table after all: without `--table` nothing
     is read, and nothing checks that the generator prints none.
-  * a generator's table of subjects or of input ranges (`subjectOf`, `DomainTable` in
-    `Evidentc/Claim.lean`): the manifest does not carry what they answer, and only the
-    assumption table is read (`--table`). Changing one of them alone can turn an unmet
-    requirement into a met one with every pin unchanged. No unit uses either table yet; a unit
-    that does needs them pinned first.
-  * whether the table that a generator prints is the one that its check reads. In the unit
-    that pins a table, both commands name the same function; that is known by reading its
-    source, and no check compares them.
+  * a subject table or a range table that a unit does not pass (`--subjects`, `--domains`):
+    without the option nothing is read, and a change of the table alone can turn an unmet
+    requirement into a met one with the pin unchanged. Likewise the requirements without
+    `--requires`.
+  * whether the table that a generator prints is the one that its check reads, and whether
+    the requirements it prints are the ones its check asks. In the unit that pins them, both
+    commands name the same function or the same spec; that is known by reading its source,
+    and no check compares them.
+  * whether an expectation was written by hand: the script refuses the obvious generated
+    paths only (above).
+  * two ranges that hold for the same inputs and are written differently (constraints in
+    another order, or a constraint given twice): their texts, and so their digests, differ,
+    and the pin reports a change. The script compares texts, not sets of inputs.
   * the order of the names of a table entry, and of a claim's `assumptions`: both are sorted
     before they are compared.
   * a regression of this script that its self-test would find, in a unit whose check does not
     run the self-test. One unit's check runs it (`experiments/assumed-ops/check.sh`).
-  * a generator and its pin changed together in one change. The pin makes the change
-    visible in the diff; it does not judge it. Only review does.
+  * a generator and its pin (and its expectation) changed together in one change (change 7
+    above). The pin makes the change visible in the diff; it does not judge it. Only review
+    does.
   * whether the evidence is true, or whether its text describes accurately what was done.
   * evidence whose text is unchanged while the thing it names changed. The digest is of the
     text; a file, theorem or record that the text names is not read.
@@ -167,7 +259,11 @@ import sys
 import tempfile
 
 HEADER = "# claims-pin v1"
-FIELDS = ("manifest", "claim", "subject", "domain", "status", "evidence", "scope", "carried",
+HEADER_V2 = "# claims-pin v2"  # a pin with a line of a kind below
+KIND_FIELDS = {"subject": ("kind", "claim", "subject"), "domain": ("kind", "claim", "domain"),
+               "require": ("kind", "claim", "required", "subject", "domain", "allowed")}
+INTEGER = re.compile(r"-?(0|[1-9][0-9]*)")
+FIELDS =("manifest", "claim", "subject", "domain", "status", "evidence", "scope", "carried",
           "premises", "table", "extra")
 SUPPORTS = "refuted_supports"  # a field of the line only when its value is not "0"
 KEY = 4  # the first four fields identify a record
@@ -339,6 +435,133 @@ def read_table(path):
     return table
 
 
+def lines_of(text):
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def range_digest(text, where):
+    """The digest of a range written as `Evidentc.DomainTable.json` writes it: a JSON array of
+    objects with exactly the keys `hi`, `lo` (integers) and `var` (a name), in canonical form."""
+    try:
+        value = json.loads(text, object_pairs_hook=no_duplicate_keys, parse_constant=no_constant,
+                           parse_int=Numeral, parse_float=Numeral)
+    except ValueError as error:
+        raise Rejected(f"{where}: the range is not accepted as JSON: {error}") from None
+    if not isinstance(value, list) or any(
+            not isinstance(c, dict) or set(c) != {"hi", "lo", "var"}
+            or not all(isinstance(c[k], Numeral) and INTEGER.fullmatch(c[k].text) and c[k].text != "-0"
+                       for k in ("hi", "lo"))
+            or not isinstance(c["var"], str) for c in value):
+        raise Rejected(f"{where}: the range is not an array of objects with the integers 'hi' and "
+                       f"'lo' and the string 'var': {text!r}")
+    for c in value:
+        plain(c["var"], "a variable of the range", where)
+    if canonical_json(value) != text:
+        raise Rejected(f"{where}: the range is not in canonical form {canonical_json(value)!r}: {text!r}")
+    return digest(text)
+
+
+def read_entries(path, what, kind):
+    """A subject table (`kind` "subject") or a range table ("range") at `path`, as {claim id:
+    subject or digest of the range, `-` for none}, as Evidentc.SubjectTable.line and
+    Evidentc.DomainTable.line print them."""
+    entries = {}
+    for number, line in enumerate(lines_of(read_text(path, what)), 1):
+        where = f"{what} {path}, line {number}"
+        fields = line.split("\t")
+        if len(fields) == 2 and fields[1] == "none":
+            entry = "-"
+        elif len(fields) == 3 and fields[1] == kind:
+            entry = (plain(fields[2], "the subject", where) if kind == "subject"
+                     else range_digest(fields[2], where))
+        else:
+            raise Rejected(f"{where}: malformed: expected <id><TAB>none or <id><TAB>{kind}<TAB><value>: "
+                           f"{line!r}")
+        ident = plain(fields[0], "the claim id", where)
+        if ident in entries:
+            raise Rejected(f"{where}: the id {ident} has a line already")
+        entries[ident] = entry
+    return entries
+
+
+def read_requires(path):
+    """The requirements at `path`, as Evidentc.requirementLine prints them, as pin lines."""
+    wanted = KIND_FIELDS["require"][1:]
+    found = []
+    for number, line in enumerate(lines_of(read_text(path, "requirements")), 1):
+        where = f"requirements {path}, line {number}"
+        fields = line.split("\t")
+        if len(fields) != len(wanted) or any(not f.startswith(k + "=") for f, k in zip(fields, wanted)):
+            raise Rejected(f"{where}: malformed: expected the fields {', '.join(wanted)}, separated by "
+                           f"tabs: {line!r}")
+        ident, required, subject, domain, allowed = (f[len(k) + 1:] for f, k in zip(fields, wanted))
+        plain(ident, "the claim id", where)
+        if required not in STATUSES:
+            raise Rejected(f"{where}: required {required!r} is not one of {', '.join(STATUSES)}")
+        if subject != "-":
+            plain(subject, "the subject", where)
+        domain = "-" if domain == "-" else range_digest(domain, where)
+        names = [] if allowed == "-" else [plain(n, "an allowed name", where, name=True)
+                                           for n in allowed.split("+")]
+        if len(set(names)) != len(names):
+            raise Rejected(f"{where}: an allowed name is given twice: {line!r}")
+        found.append(("require", ident, required, subject, domain, "+".join(sorted(names)) or "-"))
+    if not found:
+        raise Rejected(f"requirements {path} hold no requirement")
+    return found
+
+
+def read_expect(path, pin, manifests):
+    """The expected numbers of records at `path`, as {claim id: count}. The file is written by
+    hand and committed; a path that names generated output is refused."""
+    norm = posixpath.normpath(path.replace("\\", "/"))
+    if norm.split("/")[0] in ("out", ".lake") or norm in {posixpath.normpath(p) for p in manifests + [pin]}:
+        raise Rejected(f"expectation {path}: names the pin, a manifest or generated output (out/, "
+                       ".lake/); the expectation is a file written by hand and committed")
+    expect = {}
+    for number, line in enumerate(lines_of(read_text(path, "expectation")), 1):
+        where = f"expectation {path}, line {number}"
+        fields = line.split("\t")
+        if len(fields) != 2 or not COUNT.fullmatch(fields[1]):
+            raise Rejected(f"{where}: malformed: expected <id><TAB><count of records, at least 1>: {line!r}")
+        ident = plain(fields[0], "the claim id", where)
+        if ident in expect:
+            raise Rejected(f"{where}: the id {ident} has a line already")
+        expect[ident] = int(fields[1])
+    if not expect:
+        raise Rejected(f"expectation {path} holds no line")
+    return expect
+
+
+def expect_problems(path, expect, records):
+    """Where the number of records of a claim id differs from the expectation."""
+    found = collections.Counter(r[1] for r in records)
+    problems = [f"expectation {path}: claim {i}: {n} record(s) and no expected count"
+                for i, n in sorted(found.items()) if i not in expect]
+    problems += [f"expectation {path}: claim {i}: {n} record(s) expected, {found.get(i, 0)} found"
+                 for i, n in sorted(expect.items()) if found.get(i, 0) != n]
+    return problems
+
+
+def cross_checked(entries, path, what, field, records):
+    """The pin lines of a subject or range table, after checking that it has a line for each
+    claim id, no line for another id, and no entry that a record states otherwise."""
+    ids = {r[1] for r in records}
+    for ident in sorted(set(entries) - ids):
+        raise Rejected(f"{what} {path}: the id {ident} names no claim of the manifests given")
+    index = FIELDS.index(field)
+    for record in records:
+        if record[1] not in entries:
+            raise Rejected(f"{what} {path}: the claim {record[1]} has no line")
+        if record[index] != "-" and record[index] != entries[record[1]]:
+            raise Rejected(f"{what} {path}: claim {record[1]}: the table gives {field} "
+                           f"{entries[record[1]]}, and a record of {record[0]} states {record[index]}")
+    return [(field, ident, entry) for ident, entry in entries.items()]
+
+
 def check_paths(manifests):
     seen = set()
     for path in manifests:
@@ -356,8 +579,10 @@ def check_paths(manifests):
         seen.add(path)
 
 
-def collect(manifests, table_path):
-    """The records of the manifests, sorted, and the table (None without one)."""
+def collect(manifests, table_path, more=None):
+    """The records of the manifests, the table (None without one), and the lines of the other
+    kinds (`more`: the paths of the subject table, the range table and the requirements, each
+    None when not given)."""
     check_paths(manifests)
     table = read_table(table_path) if table_path is not None else None
     records, ids = [], set()
@@ -370,7 +595,21 @@ def collect(manifests, table_path):
             raise Rejected(f"table {table_path}: the id {ident} names no claim of the manifests given")
     if not records:
         raise Rejected("the manifests hold no claim: there is nothing to pin")
-    return records, table
+    subjects, domains, requires = more or (None, None, None)
+    extras = []
+    if subjects is not None:
+        extras += cross_checked(read_entries(subjects, "subject table", "subject"), subjects,
+                                "subject table", "subject", records)
+    if domains is not None:
+        extras += cross_checked(read_entries(domains, "range table", "range"), domains,
+                                "range table", "domain", records)
+    if requires is not None:
+        for line in read_requires(requires):
+            if line[1] not in ids:
+                raise Rejected(f"requirements {requires}: a requirement names the claim id {line[1]}, "
+                               "which has no record")
+            extras.append(line)
+    return records, table, extras
 
 
 def line_of(record):
@@ -378,10 +617,15 @@ def line_of(record):
     return "\t".join(f"{k}={v}" for k, v in (pairs if record[-1] != "0" else pairs[:-1]))
 
 
-def render(records):
+def extra_line(extra):
+    return "\t".join(f"{k}={v}" for k, v in zip(KIND_FIELDS[extra[0]], extra))
+
+
+def render(records, extras=()):
     # Sorted as lines, which is the order that parse_pin requires: as tuples, the id `a` comes
     # before `a\x01`, and as lines after it, since a tab follows the id.
-    return HEADER + "\n" + "".join(line + "\n" for line in sorted(map(line_of, records)))
+    lines = sorted(list(map(line_of, records)) + list(map(extra_line, extras)))
+    return (HEADER_V2 if extras else HEADER) + "\n" + "".join(line + "\n" for line in lines)
 
 
 def sorted_names(value, unique):
@@ -405,13 +649,19 @@ def well_formed(field, value):
         return value == "-" or ("" not in value.split("+") and "-" not in value.split("+"))
     if field == SUPPORTS:
         return bool(COUNT.fullmatch(value))
+    if field == "required":
+        return value in STATUSES
+    if field == "allowed":
+        return value == "-" or sorted_names(value, unique=True)
     return value in ("absent", "none", "unknown") or (
         value.startswith("names:") and sorted_names(value[len("names:"):], unique=True))
 
 
-def parse_pin(text, label):
-    """The records of a pin file, and the reasons why it is not in canonical form."""
+def parse_pin(text, label, extras=None):
+    """The records of a pin file, and the reasons why it is not in canonical form. The lines of
+    the other kinds are appended to `extras` when it is a list."""
     problems = []
+    found = []
 
     def fail(message):
         problems.append(f"pin {label} is not in canonical form: {message}")
@@ -421,13 +671,28 @@ def parse_pin(text, label):
     lines = text.split("\n")
     if lines[-1] == "":
         lines.pop()
-    if not lines or lines[0] != HEADER:
-        fail(f"the first line is not '{HEADER}'")
+    header = None
+    if not lines or lines[0] not in (HEADER, HEADER_V2):
+        fail(f"the first line is not '{HEADER}' or '{HEADER_V2}'")
     else:
-        lines.pop(0)
+        header = lines.pop(0)
     records = []
     for number, line in enumerate(lines, 2):
         fields = line.split("\t")
+        if line.startswith("kind="):
+            names = KIND_FIELDS.get(fields[0][len("kind="):])
+            if names is None or len(fields) != len(names) or any(
+                    not f.startswith(k + "=") for f, k in zip(fields, names)):
+                fail(f"line {number} is not a line of the kinds {', '.join(KIND_FIELDS)} with their "
+                     f"fields in order: {line!r}")
+                continue
+            extra = tuple(f[len(k) + 1:] for f, k in zip(fields, names))
+            bad = [k for k, v in zip(names[1:], extra[1:]) if not well_formed(k, v)]
+            if bad:
+                fail(f"line {number} has a malformed {', '.join(bad)}: {line!r}")
+                continue
+            found.append(extra)
+            continue
         names = FIELDS + (SUPPORTS,) if len(fields) == len(FIELDS) + 1 else FIELDS
         if len(fields) != len(names) or any(not f.startswith(k + "=") for f, k in zip(fields, names)):
             fail(f"line {number} does not have exactly the fields {', '.join(FIELDS)} in this "
@@ -439,8 +704,13 @@ def parse_pin(text, label):
             fail(f"line {number} has a malformed {', '.join(bad)}: {line!r}")
             continue
         records.append(record if len(names) > len(FIELDS) else record + ("0",))
+    if header is not None and header != (HEADER_V2 if found else HEADER):
+        fail(f"the first line is '{header}', and a pin {'with' if found else 'without'} a line "
+             f"of kind= starts with '{HEADER_V2 if found else HEADER}'")
     if not problems and lines != sorted(lines):
         fail("the lines are not sorted")
+    if extras is not None:
+        extras += found
     return records, problems
 
 
@@ -480,8 +750,9 @@ def refuted_removed(old, new):
     return records, supports
 
 
-def changes(old, new):
-    """What differs between two lists of records, one line per change, refuted first."""
+def changes(old, new, old_extras=(), new_extras=()):
+    """What differs between two lists of records, one line per change, refuted first, then
+    what differs between the lines of the other kinds."""
     records, supports = refuted_removed(old, new)
     lines = ([f"!! refuted record removed: {key_text(key)}" for key in records]
              + [f"!! refuted support removed: {key_text(key)}" for key in supports])
@@ -499,6 +770,23 @@ def changes(old, new):
             lines.append(f"record removed: {key_text(key)} (status {record[STATUS]})")
         for record in sorted((cn - co).elements()):
             lines.append(f"record added: {key_text(key)} (status {record[STATUS]})")
+    return lines + extra_changes(old_extras, new_extras)
+
+
+def extra_changes(old, new):
+    """What differs between the lines of the other kinds, one line per change."""
+    lines = []
+    tables = [{e[:2]: e[2] for e in side if e[0] != "require"} for side in (old, new)]
+    for kind, ident in sorted(set(tables[0]) | set(tables[1])):
+        a, b = tables[0].get((kind, ident)), tables[1].get((kind, ident))
+        if a is None or b is None:
+            lines.append(f"{kind} line {'added' if a is None else 'removed'}: claim={ident}")
+        elif a != b:
+            lines.append(f"{kind} of claim={ident}: "
+                         + ("replaced" if kind == "domain" else f"{a} -> {b}"))
+    co, cn = (collections.Counter(e for e in side if e[0] == "require") for side in (old, new))
+    lines += [f"requirement removed: {extra_line(e)}" for e in sorted((co - cn).elements())]
+    lines += [f"requirement added: {extra_line(e)}" for e in sorted((cn - co).elements())]
     return lines
 
 
@@ -519,22 +807,36 @@ def write_atomically(path, text):
         raise
 
 
-def verify(pin, manifests, table_path, update, allow_refuted_removal=False):
+def verify(pin, manifests, table_path, update, allow_refuted_removal=False, more=None, expect=None):
     """Returns the exit code, the problems (to standard error) and the lines for standard
     output."""
-    problems, lines, usage = verify_lines(pin, manifests, table_path, update, allow_refuted_removal)
+    problems, lines, usage = verify_lines(pin, manifests, table_path, update, allow_refuted_removal,
+                                          more, expect)
     return (2 if usage else 1 if problems else 0), problems, lines
 
 
-def verify_lines(pin, manifests, table_path, update, allow_refuted_removal):
+def verify_lines(pin, manifests, table_path, update, allow_refuted_removal, more=None, expect=None):
     """The problems, the lines for standard output, and whether the call is a wrong usage."""
     try:
-        records, table = collect(manifests, table_path)
+        records, table, extras = collect(manifests, table_path, more)
+        expected = read_expect(expect, pin, manifests) if expect is not None else None
     except Rejected as problem:
         return [str(problem)], [], False
-    text = render(records)
+    text = render(records, extras)
     done = (f"claims-pin: {len(records)} records, {refuted_count(records)} refuted, "
             f"table {'absent' if table is None else f'{len(table)} entries'}")
+    for kind in KIND_FIELDS:
+        count = sum(e[0] == kind for e in extras)
+        if count:
+            done += f", {count} {kind} lines"
+    unexpected = []
+    if expected is not None:
+        done += f", {len(expected)} ids as expected"
+        unexpected = expect_problems(expect, expected, records)
+        if update and unexpected:
+            return unexpected + [
+                f"pin {pin} is not updated: the records differ from the expectation {expect}, which "
+                "is written by hand and never by --update. If the change is intended, edit it first."], [], False
     committed = None
     with contextlib.suppress(Rejected):
         committed = read_text(pin, "pin")
@@ -544,12 +846,13 @@ def verify_lines(pin, manifests, table_path, update, allow_refuted_removal):
         if committed is None:
             out = [f"claims-pin: {pin} created"]
         else:
-            old, problems = parse_pin(committed, pin)
+            old_extras = []
+            old, problems = parse_pin(committed, pin, old_extras)
             if problems:
                 return problems + [
                     f"pin {pin} is not updated: --update reports what changes against the pin, and "
                     "the records of this one cannot be told. Restore the committed pin first."], [], True
-            out = changes(old, records)
+            out = changes(old, records, old_extras, extras)
             if any(refuted_removed(old, records)) and not allow_refuted_removal:
                 return out + [
                     f"pin {pin} is not updated: the update would remove a refuted record or support "
@@ -557,16 +860,18 @@ def verify_lines(pin, manifests, table_path, update, allow_refuted_removal):
         if committed != text:
             write_atomically(pin, text)
         return [], out + [done], False
-    return verify_only(pin, committed, text, records, done) + (False,)
+    problems, out = verify_only(pin, committed, text, records, extras, done)
+    return unexpected + problems, [] if unexpected else out, False
 
 
-def verify_only(pin, committed, text, records, done):
+def verify_only(pin, committed, text, records, extras, done):
     if committed is None:
         return [f"pin {pin} does not exist. Run with --update to create it, and commit it."], []
-    old, problems = parse_pin(committed, pin)
+    old_extras = []
+    old, problems = parse_pin(committed, pin, old_extras)
     if committed != text:
         if not problems:
-            problems += changes(old, records)
+            problems += changes(old, records, old_extras, extras)
         diff = "".join(difflib.unified_diff(committed.splitlines(keepends=True),
                                             text.splitlines(keepends=True),
                                             f"{pin} (committed)", f"{pin} (now)"))
@@ -978,6 +1283,165 @@ CASES = [
     ("usage: self-test with an argument", [run(["self-test", "x"], 2)]),
 ]
 
+# The subject table, the range table, the requirements and the expectation (v2), and the eight
+# changes that a pin is meant to make visible. Each case says what detects the change.
+SUBJ = "sum_exact\tsubject\tf32\nmatches_ref\tnone\nfast_path\tnone\nrel_release\tnone\n"
+RANGE = '[{"hi":10,"lo":0,"var":"x"}]'
+DOM = f"sum_exact\trange\t{RANGE}\nmatches_ref\tnone\nfast_path\tnone\nrel_release\tnone\n"
+REQ = ('claim=sum_exact\trequired=proven\tsubject=f32\tdomain=[{"hi":5,"lo":2,"var":"x"}]\tallowed=-\n'
+       "claim=rel_release\trequired=proven\tsubject=-\tdomain=-\tallowed=ieee+fma\n")
+EXP = "sum_exact\t1\nmatches_ref\t1\nfast_path\t1\nrel_release\t1\n"
+V2 = T + ["--subjects", "subjects.txt", "--domains", "domains.txt", "--requires", "requires.txt",
+          "--expect", "expect.txt"]
+V2UPDATE = run(PIN + ["--update"] + V2 + M, 0, "4 records, 1 refuted, table 4 entries, 4 subject lines, "
+               "4 domain lines, 2 require lines, 4 ids as expected")
+V2CHECK = PIN + V2 + M
+NOEXPECT = PIN + V2[:-2] + M
+
+
+def without(text, ident):
+    return "".join(line for line in text.splitlines(keepends=True) if not line.startswith(ident + "\t"))
+
+
+def w2(**files):
+    """`write` with the v2 files, `files` replacing some of them."""
+    return write(**{"table": TABLE, "subjects": SUBJ, "domains": DOM, "requires": REQ, "expect": EXP,
+                    **files})
+
+
+def dropped(ident, *kept, expect=EXP):
+    """The files of a generator that no longer issues the claim `ident` of out/a.json."""
+    return w2(a=kept, table=without(TABLE, ident), subjects=without(SUBJ, ident),
+              domains=without(DOM, ident), expect=expect)
+
+
+SUBJ_LINE = "kind=subject\tclaim=sum_exact\tsubject=f32"
+
+CASES += [
+    ("v2: round trip; update again changes nothing; the header is v2",
+     [w2(), V2UPDATE, run(V2CHECK, 0, "4 ids as expected"),
+      run(PIN + ["--update"] + V2 + M, 0, absent=["record changed", "record added", "record removed",
+                                                  "line added", "line removed", "requirement", "created"]),
+      edit("pin.txt", lambda t: t.replace(HEADER_V2, HEADER)),
+      run(V2CHECK, 1, NONCANON, f"a pin with a line of kind= starts with '{HEADER_V2}'")]),
+    ("v2: a v1 pin, verified with a subject table, shows the lines it lacks",
+     [w2(), TUPDATE, run(TCHECK, 0), run(PIN + T + ["--subjects", "subjects.txt"] + M, 1,
+                                         "subject line added: claim=sum_exact", DIFFERS)]),
+    ("change 1: a record deleted entirely: pin diff, and the expectation refuses it, also to --update",
+     [w2(), V2UPDATE, dropped("matches_ref", C1, C3),
+      run(V2CHECK, 1, "record removed: manifest=out/a.json\tclaim=matches_ref", "subject line removed: "
+          "claim=matches_ref", "claim matches_ref: 1 record(s) expected, 0 found", DIFFERS),
+      run(PIN + ["--update"] + V2 + M, 1, "is not updated: the records differ from the expectation"),
+      run(V2CHECK, 1, "1 record(s) expected, 0 found"),
+      # Without the expectation an update absorbs the deletion; with it, verify fails again.
+      run(PIN + ["--update"] + V2[:-2] + M, 0, "record removed"), run(NOEXPECT, 0),
+      run(V2CHECK, 1, "claim matches_ref: 1 record(s) expected, 0 found", absent=[DIFFERS])]),
+    ("change 2: other evidence, the same count: pin diff only; the expectation does not see it",
+     [w2(), V2UPDATE, w2(a=(C1, with_(C2, evidence="2000 inputs, 0 mismatches"), C3)),
+      run(V2CHECK, 1, "claim=matches_ref", "evidence replaced", DIFFERS, absent=["expected,", "record removed"]),
+      run(PIN + ["--update"] + V2 + M, 0, "evidence replaced"), run(V2CHECK, 0)]),
+    ("change 3: only the refuted record deleted: !! line, the expectation, and --update refuses",
+     [w2(), V2UPDATE, dropped("fast_path", C1, C2),
+      run(V2CHECK, 1, "!! refuted record removed: " + KEY3, "claim fast_path: 1 record(s) expected, 0 found"),
+      run(PIN + ["--update", "--allow-refuted-removal"] + V2 + M, 1, "differ from the expectation"),
+      dropped("fast_path", C1, C2, expect=without(EXP, "fast_path")),
+      run(PIN + ["--update"] + V2 + M, 1, "!! refuted record removed: " + KEY3, "--allow-refuted-removal"),
+      run(PIN + ["--update", "--allow-refuted-removal"] + V2 + M, 0), run(V2CHECK, 0)]),
+    ("change 4: the assumption table changed: pin diff",
+     [w2(), V2UPDATE, w2(table=TABLE.replace("ieee+fma", "ieee")),
+      run(V2CHECK, 1, "claim=rel_release", "table names:fma+ieee -> names:ieee", DIFFERS)]),
+    ("change 5: only the subject table changed: pin diff in v2; a v1 pin does not see it",
+     [w2(), V2UPDATE, run(["verify", "v1.pin", "--update"] + T + M, 0),
+      w2(subjects=SUBJ.replace("f32", "f64")),
+      run(V2CHECK, 1, "subject of claim=sum_exact: f32 -> f64", DIFFERS, absent=["record"]),
+      run(["verify", "v1.pin"] + T + M, 0)]),
+    ("change 5: a subject table that disagrees with the subject of a record is rejected",
+     [w2(a=(with_(C1, subject="f32"), C2, C3)), run(PIN + ["--update"] + V2 + M, 0),
+      w2(a=(with_(C1, subject="f32"), C2, C3), subjects=SUBJ.replace("f32", "f64")),
+      run(V2CHECK, 1, "claim sum_exact: the table gives subject f64, and a record of out/a.json states f32"),
+      run(PIN + ["--update"] + V2 + M, 1, "the table gives subject f64")]),
+    ("change 6: only the range table changed: pin diff in v2; a v1 pin does not see it",
+     [w2(), V2UPDATE, run(["verify", "v1.pin", "--update"] + T + M, 0),
+      w2(domains=DOM.replace('"hi":10', '"hi":20')),
+      run(V2CHECK, 1, "domain of claim=sum_exact: replaced", DIFFERS, absent=["record"]),
+      run(["verify", "v1.pin"] + T + M, 0)]),
+    ("change 6: a range table that disagrees with the domain of a record is rejected",
+     [w2(a=(with_(C1, domain=[{"hi": 10, "lo": 0, "var": "x"}]), C2, C3)), run(PIN + ["--update"] + V2 + M, 0),
+      w2(a=(with_(C1, domain=[{"hi": 10, "lo": 0, "var": "x"}]), C2, C3), domains=DOM.replace('"hi":10', '"hi":20')),
+      run(V2CHECK, 1, "claim sum_exact: the table gives domain sha256:")]),
+    ("change 7: declaration and evidence rewritten together, pin regenerated: verify passes (the limit)",
+     [w2(), V2UPDATE, w2(a=(C1, with_(C2, status="proven", evidence="theorem Other"), C3)),
+      run(V2CHECK, 1, "status tested -> proven", "evidence replaced"),
+      run(PIN + ["--update"] + V2 + M, 0, "status tested -> proven", "evidence replaced"),
+      run(V2CHECK, 0)]),
+    ("change 7: a deletion with the expectation edited too, pin regenerated: verify passes (the limit)",
+     [w2(), V2UPDATE, dropped("matches_ref", C1, C3, expect=without(EXP, "matches_ref")),
+      run(PIN + ["--update"] + V2 + M, 0, "record removed: manifest=out/a.json\tclaim=matches_ref"),
+      run(V2CHECK, 0)]),
+    ("change 8: the pin edited alone: a subject line",
+     [w2(), V2UPDATE, edit("pin.txt", lambda t: t.replace(SUBJ_LINE, SUBJ_LINE.replace("f32", "f64"))),
+      run(V2CHECK, 1, "subject of claim=sum_exact: f64 -> f32", DIFFERS)]),
+    ("change 8: the pin edited alone: a status, and a requirement line dropped",
+     [w2(), V2UPDATE, edit("pin.txt", lambda t: t.replace("status=refuted", "status=tested")),
+      run(V2CHECK, 1, "status tested -> refuted", DIFFERS),
+      w2(), V2UPDATE, edit("pin.txt", lambda t: "".join(
+          line for line in t.splitlines(keepends=True) if not line.startswith("kind=require\tclaim=rel_release"))),
+      run(V2CHECK, 1, "requirement added: kind=require\tclaim=rel_release", DIFFERS)]),
+    ("change 8: the expectation edited alone",
+     [w2(), V2UPDATE, w2(expect=EXP.replace("sum_exact\t1", "sum_exact\t2")),
+      run(V2CHECK, 1, "claim sum_exact: 2 record(s) expected, 1 found", absent=[DIFFERS])]),
+    ("v2: a requirement that names an id with no record",
+     [w2(requires=REQ + "claim=ghost\trequired=proven\tsubject=-\tdomain=-\tallowed=-\n"),
+      run(PIN + ["--update"] + V2 + M, 1, "names the claim id ghost, which has no record")]),
+    ("v2: the requirements in another order, their names in another order",
+     [w2(), V2UPDATE, w2(requires="".join(reversed(REQ.replace("ieee+fma", "fma+ieee").splitlines(keepends=True)))),
+      run(V2CHECK, 0)]),
+    ("v2: a requirement given twice is two lines",
+     [w2(), V2UPDATE, w2(requires=REQ + REQ.splitlines(keepends=True)[1]),
+      run(V2CHECK, 1, "requirement added: kind=require\tclaim=rel_release")]),
+    ("v2: a requirement's allowed names, its subject and its range changed",
+     [w2(), V2UPDATE, w2(requires=REQ.replace("ieee+fma", "ieee").replace("subject=f32", "subject=f64")
+                         .replace('"hi":5', '"hi":6')),
+      run(V2CHECK, 1, "requirement removed: kind=require\tclaim=rel_release", "allowed=ieee\n",
+          "requirement added: kind=require\tclaim=sum_exact\trequired=proven\tsubject=f64")]),
+    ("v2: malformed requirements",
+     [w2(requires=REQ.replace("required=proven", "required=assumed=x")), run(V2CHECK, 1, "is not one of"),
+      w2(requires=REQ.replace("ieee+fma", "ieee+ieee")), run(V2CHECK, 1, "given twice"),
+      w2(requires=REQ.replace("subject=-", "subject=")), run(V2CHECK, 1, "must not be empty"),
+      w2(requires=REQ.replace("\tallowed=-", "")), run(V2CHECK, 1, "malformed"),
+      w2(requires=""), run(V2CHECK, 1, "hold no requirement")]),
+    ("v2: a subject table with an id that is no claim, and one without a claim's line",
+     [w2(subjects=SUBJ + "ghost\tnone\n"), run(V2CHECK, 1, "the id ghost names no claim"),
+      w2(subjects=without(SUBJ, "fast_path")), run(V2CHECK, 1, "subject table subjects.txt: the claim fast_path has no line"),
+      w2(subjects=SUBJ + "fast_path\tnone\n"), run(V2CHECK, 1, "has a line already"),
+      w2(subjects=SUBJ.replace("subject\tf32", "subject\t-")), run(V2CHECK, 1, "must not be empty or '-'"),
+      w2(subjects=SUBJ.replace("subject\tf32", "f32")), run(V2CHECK, 1, "malformed")]),
+    ("v2: a range that is not canonical JSON of hi, lo and var",
+     [w2(domains=DOM.replace('{"hi":10,"lo":0', '{"lo":0,"hi":10')), run(V2CHECK, 1, "not in canonical form"),
+      w2(domains=DOM.replace('"lo":0,', '"lo": 0,')), run(V2CHECK, 1, "not in canonical form"),
+      w2(domains=DOM.replace('"hi":10', '"hi":10.0')), run(V2CHECK, 1, "the integers 'hi'"),
+      w2(domains=DOM.replace('"lo":0', '"lo":-0')), run(V2CHECK, 1, "the integers 'hi'"),
+      w2(domains=DOM.replace(',"var":"x"', "")), run(V2CHECK, 1, "the integers 'hi'"),
+      w2(domains=DOM.replace('"var":"x"', '"var":"-"')), run(V2CHECK, 1, "must not be empty or '-'"),
+      w2(domains=DOM.replace(RANGE, "[")), run(V2CHECK, 1, "not accepted as JSON"),
+      w2(domains=DOM.replace("range\t", "range ")), run(V2CHECK, 1, "malformed")]),
+    ("v2: the range of every input is not no range",
+     [w2(), V2UPDATE, w2(domains=DOM.replace("matches_ref\tnone", "matches_ref\trange\t[]")),
+      run(V2CHECK, 1, "domain of claim=matches_ref: replaced")]),
+    ("v2: an expectation that is generated output, the pin or a manifest is refused",
+     [w2(), run(PIN + V2[:-1] + ["out/expect.txt"] + M, 1, "generated output"),
+      run(PIN + V2[:-1] + ["pin.txt"] + M, 1, "generated output"),
+      run(PIN + V2[:-1] + ["./out/a.json"] + M, 1, "generated output")]),
+    ("v2: an expectation without a claim's id, malformed, or empty",
+     [w2(expect=without(EXP, "sum_exact")), run(V2CHECK, 1, "claim sum_exact: 1 record(s) and no expected count"),
+      w2(expect=EXP.replace("sum_exact\t1", "sum_exact\t0")), run(V2CHECK, 1, "malformed"),
+      w2(expect=EXP + "sum_exact\t1\n"), run(V2CHECK, 1, "has a line already"),
+      w2(expect=""), run(V2CHECK, 1, "holds no line")]),
+    ("v2: a pin with a line of an unknown kind, as an expectation would be",
+     [w2(), V2UPDATE, edit("pin.txt", lambda t: t + "kind=expect\tclaim=sum_exact\tcount=1\n"),
+      run(V2CHECK, 1, NONCANON, "is not a line of the kinds")]),
+]
+
 
 def call(argv):
     """The exit code and the output of this script run with `argv`."""
@@ -1045,6 +1509,10 @@ def main(argv):
     p.add_argument("--update", action="store_true")
     p.add_argument("--allow-refuted-removal", action="store_true")
     p.add_argument("--table", metavar="FILE")
+    p.add_argument("--subjects", metavar="FILE")
+    p.add_argument("--domains", metavar="FILE")
+    p.add_argument("--requires", metavar="FILE")
+    p.add_argument("--expect", metavar="FILE")
     p.add_argument("manifests", metavar="MANIFEST", nargs="+")
     p = commands.add_parser("retired")
     p.add_argument("--base", required=True, metavar="BASEPIN")
@@ -1058,7 +1526,8 @@ def main(argv):
         if args.allow_refuted_removal and not args.update:
             parser.error("--allow-refuted-removal is an option of --update")
         code, problems, lines = verify(args.pin, args.manifests, args.table, args.update,
-                                       args.allow_refuted_removal)
+                                       args.allow_refuted_removal,
+                                       (args.subjects, args.domains, args.requires), args.expect)
     else:
         problems, lines = retired(args.base, args.head, args.retired)
         code = 1 if problems else 0
