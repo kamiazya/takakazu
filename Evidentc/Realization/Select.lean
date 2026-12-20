@@ -7,7 +7,10 @@ import Evident.Verification.Assurance
 `selectWith p q cs` evaluates the quality requirement `q`
 (`Evident.Computation.Quality.Requirement`) on the candidates `cs`, with the evidence for
 each judged by the assurance model under the one profile `p`, and returns the record of the
-selection (`Selection.Record`). It is the one entry of this module that selects. The
+selection (`Selection.Record`). It is one of the two entries of this module that select;
+the other, `selectWithAllowing`, is the same selection with the evidence judged by
+`Assurance.checkAllowing` under a profile that names the assumptions it allows (the section
+"The selection with allowed assumptions"). The
 requirement is the target-independent statement of what is asked, and lives in
 Evident. What
 is known of a candidate, the run of the selection and its record are the compiler's, and live
@@ -331,6 +334,7 @@ width of the inputs served. The examples go through `selectWith` with one profil
 each negative control on evidence is shown from the claims to the record. The examples of `select` alone are marked as such: they are written here because
 `select` cannot be called from another module. The controls on what a claim is about, on
 its range, and on what another module can reach are in `Evidentc.Realization.SelectControls`.
+The examples of `selectWithAllowing` follow those of `selectWith`.
 
 Relative to the third version, where a candidate had no subject and every requirement was
 passed to the assurance model as written:
@@ -536,8 +540,11 @@ structure Record where
   /-- The assurance profile under which every candidate's verdict was computed, as it was
   given: `selectWith` states it (`selectWith_profile`), and asks each requirement without a
   subject about the candidate's own (`Candidate.profile`). It is `none` only in the value of
-  the private comparison `select`, which is given the verdicts, and in a record written by
-  hand. -/
+  the private comparison `select`, which is given the verdicts, in a record written by hand,
+  and in the record of `selectRecordAllowing` for a profile that allows an assumption: this
+  field has no place for an allowed list, so such a profile is not stated here, and a record
+  that states a profile is one in which no assumption was allowed
+  (`selectRecordAllowing_profile_eq_none_iff`). -/
   profile : Option Assurance.Profile
   considered : List String
   excluded : List (String × List Exclusion)
@@ -1927,6 +1934,648 @@ theorem selectWith_tieBroken_admitted {n : String} {names : List String}
   have hsd := selectWith_subjects_nodup h (fun _ => Decision.noConfusion) hnd
   exact ⟨⟨c, he⟩, (mem_admitted hnd hsd).2 hc, hname⟩
 
+/-! ## The selection with allowed assumptions
+
+`selectWith` judges the evidence by `Assurance.check`, which allows no assumption: a candidate
+whose claims carry one (`Assurance.Claim.carried`) is excluded, whatever its claims establish
+under that assumption. `selectWithAllowing` is the same selection with the evidence judged by
+`Assurance.checkAllowing` under an `Assurance.AllowingProfile`, in which each requirement
+names the assumptions that it allows (`Assurance.AllowingRequirement.allowed`, `[]` unless
+stated). Nothing else changes: the order of the steps, the comparison, the tie rule and the
+refusals of repeated names and subjects are those of `selectWith`, by the same private
+comparison `select`.
+
+* Where the allowed assumptions are stated: in the profile, with each requirement, and
+  nowhere else. A quality requirement (`Quality.Requirement`) holds no assurance requirement,
+  by its definition, and is unchanged.
+* The default allows nothing: with every `allowed` list empty, the record is that of
+  `selectWith` for the requirements as written (`selectRecordAllowing_nil`), and no
+  assumption is adopted (`Candidate.adopted_nil`).
+* What is recorded (`Selection.AllowingRecord`): the allowing profile as it was given; the
+  record of the selection (`Selection.Record`), whose `profile` field states the requirements
+  when no requirement allows an assumption, and is `none` otherwise, so that a `Record` read
+  on its own never shows a profile that allowed assumptions as one that allowed none
+  (`selectRecordAllowing_profile_eq_none_iff`); for each candidate that the record excludes
+  and whose claims do not meet the allowing profile, the failing requirements, each with its
+  allowed list and with the reasons of `Assurance.Requirement.refusals`, among which
+  `assumptions` names the assumptions that are carried and not allowed
+  (`selectWithAllowing_refusals`, and `selectWithAllowing_refusals_complete` for distinct
+  names and subjects); and, for the candidate that the decision names, the assumptions that it
+  rests on (`Candidate.adopted`).
+* An assumption-conditioned guarantee is never recorded as unconditional: when the decided
+  candidate is recorded with no adopted assumption, its claims meet the profile under the
+  plain `Assurance.check`, with no assumption at all
+  (`selectWithAllowing_unconditional`); every adopted assumption is one that a requirement of
+  the profile allows (`Candidate.mem_adopted`).
+
+`Candidate.adopted` is an over-approximation: it lists every allowed assumption that a claim
+read by a requirement carries, also a claim over another range than the one that serves the
+requirement. It may therefore list an assumption that the verdict does not need, and it is
+enough for the verdict: when the claims meet the allowing profile, they meet each of its
+requirements with the adopted assumptions as the allowed list
+(`Candidate.satisfiedAllowing_adopted`). It reads only the status and the assumptions that a
+claim states itself (`Assurance.Claim.carried`): the assumptions of the claim's premises are
+not followed, so a claim derived from an assumed premise that does not name that assumption
+is read as resting on none.
+
+What `checkAllowing` does not decide, and so neither does this selection: whether an allowed
+assumption holds (it is a name, read as text, and allowing it is the requirer's statement,
+not evidence for it); whether two names denote one assumption; whether the assumptions are
+consistent with each other, or with a refutation of one of them recorded under another id;
+cycles among claims and premises (a claim is read with the status that it states); and over
+which subject and range an allowed assumption holds. `checkAllowing` reads no record of the
+assumption itself, so a claim over `[0, 10]` that carries an allowed assumption meets a
+requirement over `[0, 10]` even when that assumption is only established over `[0, 5]`. That
+the assumption holds over the whole subject and range of each requirement that allows it is
+the caller's obligation, and a selection made here is conditional on it: allowing an
+assumption does not establish where it applies.
+
+The caller's contract. Before calling `selectWithAllowing`, the caller establishes, for each
+allowed name and each requirement, as asked of each candidate, that a claim carrying it could
+meet: that the assumption is meant for that requirement's subject; that it holds on every input
+of the requirement's range (on every input of the subject when no range is stated); the basis
+of both (a Lean proof of the assumption's proposition over that subject and range, a record of
+the assumption whose range covers the requirement's, or a decision written down with the
+selection naming the subject, the range and who decided, in that order of strength); and that
+the name denotes that proposition. A caller that cannot establish this does not allow the name.
+Allowing a name is an input of the selection; that the assumption holds where it is used is
+not, and no check here establishes it. A stricter check that also reads the records of the
+assumptions would still not decide whether an assumption is true, or which proposition a name
+denotes. A claim
+whose status is `refuted` and that the requirement reads still fails it, whatever is allowed,
+unless its range is provably elsewhere (`Assurance.Requirement.not_satisfiedAllowing_of_refuted`).
+The claims are checked as given, not against an inventory (`checkAllowingComplete`): a claim
+left out is not detected. A claim that names no assumption is read as resting on none: that
+the list of assumptions of a claim is complete is the statement of whoever wrote the claim.
+-/
+
+namespace Selection
+
+/-- The allowing profile `p` as it is asked of the candidate: each requirement that states no
+subject is about the candidate's own subject (`retarget`), with its allowed list unchanged. -/
+def Candidate.allowingProfile (p : Assurance.AllowingProfile) (c : Candidate) :
+    Assurance.AllowingProfile :=
+  p.map fun r => { r with toRequirement := retarget c.subject r.toRequirement }
+
+/-- The verdict of `Assurance.checkAllowing`: `met` when it reports nothing, and otherwise
+`unmet` with the requirements that it reports, without their allowed lists. -/
+def allowingVerdict (cs : List Assurance.Claim) (p : Assurance.AllowingProfile) :
+    Assurance.Verdict :=
+  match Assurance.checkAllowing cs p with
+  | [] => .met
+  | f@(_ :: _) => .unmet (f.map (·.toRequirement))
+
+/-- What is known of a candidate under the allowing profile `p`: its name, its values, and the
+verdict of `Assurance.checkAllowing` on its claims for `p` as it is asked of the candidate. -/
+def Candidate.factsAllowing (p : Assurance.AllowingProfile) (c : Candidate) : Facts :=
+  { name := c.name, values := c.values,
+    assurance := allowingVerdict c.claims (c.allowingProfile p) }
+
+/-- The assumptions that the candidate's verdict under `p` may rest on: each assumption that a
+claim of the candidate carries (`Assurance.Claim.carried`), that a requirement of `p`, as it is
+asked of the candidate, reads, and that this requirement allows; each once. It reads only the
+status and the assumptions that a claim states itself: the assumptions of its premises are not
+followed. -/
+def Candidate.adopted (p : Assurance.AllowingProfile) (c : Candidate) : List String :=
+  ((c.allowingProfile p).flatMap fun r =>
+    (c.claims.filter r.toRequirement.reads).flatMap fun k =>
+      k.carried.filter (r.allowed.contains ·)).eraseDups
+
+/-- The failing requirements of the candidate under `p`, as `Assurance.checkAllowing` reports
+them, each with its allowed list and with the reasons why the candidate's claims do not meet
+it (`Assurance.Requirement.refusals`). -/
+def Candidate.refusals (p : Assurance.AllowingProfile) (c : Candidate) :
+    List (Assurance.AllowingRequirement × List Assurance.Refusal) :=
+  (Assurance.checkAllowing c.claims (c.allowingProfile p)).map fun r =>
+    (r, r.toRequirement.refusals r.allowed c.claims)
+
+/-- The record of a selection with allowed assumptions. -/
+structure AllowingRecord where
+  /-- The allowing profile, as it was given. -/
+  profile : Assurance.AllowingProfile
+  /-- The record of the selection. Its `profile` is the requirements of `profile` without their
+  allowed lists. -/
+  record : Record
+  /-- For each candidate that `record` excludes and whose claims do not meet `profile`, in the
+  order of `record.excluded`: its name and `Candidate.refusals`. -/
+  refusals : List (String × List (Assurance.AllowingRequirement × List Assurance.Refusal))
+  /-- The candidate that the decision names (`chosen` or `tieBroken`), with the assumptions
+  that its verdict may rest on (`Candidate.adopted`); `none` when the decision names none. An
+  empty list means that the claims meet the profile under the plain `Assurance.check`
+  (`selectWithAllowing_unconditional`): no claim that a requirement reads states an assumption
+  that the verdict rests on. Assumptions that the premises of a claim rest on and that the
+  claim does not name are not seen. -/
+  adopted : Option (String × List String)
+  deriving DecidableEq, Repr
+
+/-- The name of the candidate that the decision names: the chosen one, or the one that a tie
+rule chose. -/
+def Decision.decided : Decision → Option String
+  | .chosen n _ => some n
+  | .tieBroken n _ => some n
+  | _ => none
+
+end Selection
+
+open Selection (AllowingRecord)
+
+/-- The candidate with the name `n`, when the names are distinct; `none` when no candidate has
+it or when a name is that of two candidates. -/
+def findByName (ks : List Candidate) (n : String) : Option Candidate :=
+  if (ks.map (·.name)).Nodup then ks.find? (·.name == n) else none
+
+/-- The profile that the record of `selectRecordAllowing` states: the requirements of `p`
+when none allows an assumption, and `none` otherwise, since `Record.profile` has no place for
+an allowed list. -/
+def recordProfile (p : Assurance.AllowingProfile) : Option Assurance.Profile :=
+  if p.all (·.allowed.isEmpty) then some (p.map (·.toRequirement)) else none
+
+/-- The record of `selectWithAllowing`: the selection of `selectWith`, with the verdicts
+computed by `Assurance.checkAllowing` (`Candidate.factsAllowing`). Its profile is
+`recordProfile p`. -/
+def selectRecordAllowing (p : Assurance.AllowingProfile) (q : Quality.Requirement)
+    (cs : List Candidate) : Record :=
+  if (cs.map (·.name)).Nodup ∧ ¬ (cs.map (·.subject)).Nodup then
+    { profile := recordProfile p, considered := sortNames (cs.map (·.name)),
+      excluded := [], comparison := [],
+      decision := .duplicateSubjects (repeated (sortNames (cs.map (·.subject)))) }
+  else
+    { select q (cs.map (Candidate.factsAllowing p)) with profile := recordProfile p }
+
+/-- **The selection, with the evidence judged under one profile with allowed assumptions.**
+It is `selectWith` with `Assurance.checkAllowing` in place of `Assurance.check`
+(`selectRecordAllowing`), together with the reasons of the failing requirements and the
+assumptions that the decided candidate rests on (`Selection.AllowingRecord`). -/
+def selectWithAllowing (p : Assurance.AllowingProfile) (q : Quality.Requirement)
+    (cs : List Candidate) : AllowingRecord :=
+  let r := selectRecordAllowing p q cs
+  { profile := p, record := r,
+    refusals := r.excluded.filterMap fun e =>
+      (findByName cs e.1).bind fun c =>
+        match c.refusals p with
+        | [] => none
+        | rs@(_ :: _) => some (e.1, rs),
+    adopted := r.decision.decided.bind fun n => (findByName cs n).map fun c => (n, c.adopted p) }
+
+/-! ### Theorems on the selection with allowed assumptions -/
+
+section Allowing
+
+variable {p : Assurance.AllowingProfile} {q : Quality.Requirement} {ks ks' : List Candidate}
+
+/-- The verdict is `met` exactly when `Assurance.checkAllowing` reports nothing. -/
+theorem allowingVerdict_eq_met_iff {cs : List Assurance.Claim} {p : Assurance.AllowingProfile} :
+    Selection.allowingVerdict cs p = .met ↔ Assurance.checkAllowing cs p = [] := by
+  unfold Selection.allowingVerdict
+  split <;> simp_all
+
+/-- The requirement `r` of `p`, as it is asked of the candidate, is in the allowing profile of
+the candidate, with the allowed list of `r`. -/
+theorem Candidate.mem_allowingProfile {c : Candidate} {r : Assurance.AllowingRequirement}
+    (hr : r ∈ p) :
+    ({ r with toRequirement := Selection.retarget c.subject r.toRequirement } :
+      Assurance.AllowingRequirement) ∈ c.allowingProfile p :=
+  List.mem_map_of_mem hr
+
+/-- With nothing allowed, the verdict is that of `Assurance.check`
+(`Assurance.checkAllowing_nil`). -/
+theorem Candidate.factsAllowing_nil (p : Assurance.Profile) (c : Candidate) :
+    c.factsAllowing (p.map fun r => { toRequirement := r }) = c.facts p := by
+  have hp : c.allowingProfile (p.map fun r => { toRequirement := r }) =
+      (c.profile p).map fun r => { toRequirement := r } := by
+    unfold Candidate.allowingProfile Candidate.profile
+    rw [List.map_map, List.map_map]
+    rfl
+  unfold Candidate.factsAllowing Candidate.facts Selection.allowingVerdict
+  rw [hp, Assurance.checkAllowing_nil]
+  congr 1
+  unfold Assurance.check
+  generalize Assurance.failing c.claims (c.profile p) = f
+  cases f <;> simp [List.map_map, Function.comp_def]
+
+/-- **With nothing allowed, the selection is that of `selectWith`.** For the profile `p` read
+with no allowed assumption, the record of `selectWithAllowing`, with its profile, exclusions,
+reasons, comparison and decision, is the record of `selectWith p`. -/
+theorem selectRecordAllowing_nil (p : Assurance.Profile) (q : Quality.Requirement)
+    (ks : List Candidate) :
+    selectRecordAllowing (p.map fun r => { toRequirement := r }) q ks = selectWith p q ks := by
+  have hf : Candidate.factsAllowing (p.map fun r => { toRequirement := r }) =
+      Candidate.facts p := funext (Candidate.factsAllowing_nil p)
+  have hp : recordProfile (p.map fun r => ({ toRequirement := r } :
+      Assurance.AllowingRequirement)) = some p := by
+    unfold recordProfile
+    rw [ite_eq_left (by simp), List.map_map]
+    exact congrArg some (List.map_id p)
+  unfold selectRecordAllowing selectWith
+  rw [hf, hp]
+
+/-- The adopted assumptions of a candidate: each is carried by a claim of the candidate that a
+requirement of `p`, as it is asked of the candidate, reads, and that requirement allows it. -/
+theorem Candidate.mem_adopted_iff {c : Candidate} {a : String} :
+    a ∈ c.adopted p ↔ ∃ r ∈ c.allowingProfile p, ∃ k ∈ c.claims,
+      r.toRequirement.reads k = true ∧ a ∈ k.carried ∧ a ∈ r.allowed := by
+  unfold Candidate.adopted
+  simp only [List.mem_eraseDups, List.mem_flatMap, List.mem_filter, List.elem_iff]
+  constructor
+  · rintro ⟨r, hr, k, ⟨hk, hrk⟩, ha, har⟩
+    exact ⟨r, hr, k, hk, hrk, ha, har⟩
+  · rintro ⟨r, hr, k, hk, hrk, ha, har⟩
+    exact ⟨r, hr, k, ⟨hk, hrk⟩, ha, har⟩
+
+/-- **Only what is allowed is adopted.** Every adopted assumption is allowed by a requirement
+of the profile, as the requirer wrote it. -/
+theorem Candidate.mem_adopted {c : Candidate} {a : String} (h : a ∈ c.adopted p) :
+    ∃ r ∈ p, a ∈ r.allowed := by
+  obtain ⟨r, hr, _, _, _, _, har⟩ := Candidate.mem_adopted_iff.1 h
+  obtain ⟨r', hr', rfl⟩ := List.mem_map.1 hr
+  exact ⟨r', hr', har⟩
+
+/-- **A record states a profile only when nothing was allowed.** The record of
+`selectRecordAllowing` states no profile exactly when a requirement allows an assumption. -/
+theorem selectRecordAllowing_profile_eq_none_iff :
+    (selectRecordAllowing p q ks).profile = none ↔ ∃ r ∈ p, r.allowed ≠ [] := by
+  have h : (selectRecordAllowing p q ks).profile = recordProfile p := by
+    unfold selectRecordAllowing
+    split <;> rfl
+  rw [h]
+  unfold recordProfile
+  by_cases ha : p.all (·.allowed.isEmpty) = true
+  · rw [ite_eq_left ha]
+    simp only [List.all_eq_true, List.isEmpty_iff] at ha
+    exact ⟨fun h => (by cases h), fun ⟨r, hr, hne⟩ => absurd (ha r hr) hne⟩
+  · rw [ite_eq_right ha]
+    simp only [List.all_eq_true, List.isEmpty_iff, Classical.not_forall] at ha
+    obtain ⟨r, hr, hne⟩ := ha
+    exact ⟨fun _ => ⟨r, hr, hne⟩, fun _ => rfl⟩
+
+/-- With nothing allowed, no assumption is adopted. -/
+theorem Candidate.adopted_nil (p : Assurance.Profile) (c : Candidate) :
+    c.adopted (p.map fun r => { toRequirement := r }) = [] :=
+  List.eq_nil_iff_forall_not_mem.2 fun _ ha => by
+    obtain ⟨r, hr, har⟩ := Candidate.mem_adopted ha
+    obtain ⟨_, _, rfl⟩ := List.mem_map.1 hr
+    cases har
+
+/-- **The adopted assumptions are enough.** When the claims of the candidate meet `p` under
+`Assurance.checkAllowing`, they meet each requirement of `p`, as it is asked of the candidate,
+with the adopted assumptions in place of its own allowed list. -/
+theorem Candidate.satisfiedAllowing_adopted {c : Candidate}
+    (hmet : (c.factsAllowing p).assurance = .met) :
+    ∀ r ∈ c.allowingProfile p, r.toRequirement.SatisfiedAllowing (c.adopted p) c.claims :=
+  fun r hr =>
+    Assurance.Requirement.SatisfiedWith.imp (fun k hk hrk hg => ⟨hg.1, fun a ha =>
+      Candidate.mem_adopted_iff.2 ⟨r, hr, k, hk, (Assurance.Requirement.reads_iff _ _).2 hrk,
+        ha, hg.2 a ha⟩⟩)
+      (Assurance.checkAllowing_eq_nil_iff.1 (allowingVerdict_eq_met_iff.1 hmet) r hr)
+
+/-- **A guarantee without an adopted assumption is unconditional.** When the claims of the
+candidate meet `p` under `Assurance.checkAllowing` and no assumption is adopted, they meet the
+requirements of `p`, without their allowed lists, under the plain `Assurance.check`, which
+allows no assumption. -/
+theorem Candidate.check_met_of_adopted_nil {c : Candidate}
+    (hmet : (c.factsAllowing p).assurance = .met) (hnil : c.adopted p = []) :
+    Assurance.check c.claims (c.profile (p.map (·.toRequirement))) = .met := by
+  have hall := Assurance.checkAllowing_eq_nil_iff.1 (allowingVerdict_eq_met_iff.1 hmet)
+  refine Assurance.check_met_iff.2 fun r' hr' => ?_
+  unfold Candidate.profile at hr'
+  rw [List.map_map] at hr'
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hr'
+  have hs := hall _ (Candidate.mem_allowingProfile (c := c) hr)
+  exact Assurance.Requirement.SatisfiedWith.imp (fun k hk hrk hg => ⟨hg.1,
+    List.eq_nil_iff_forall_not_mem.2 fun a ha => by
+      have hmem : a ∈ c.adopted p := Candidate.mem_adopted_iff.2
+        ⟨_, Candidate.mem_allowingProfile (c := c) hr, k, hk,
+          (Assurance.Requirement.reads_iff _ _).2 hrk, ha, hg.2 a ha⟩
+      rw [hnil] at hmem
+      cases hmem⟩) hs
+
+/-- A candidate whose claims do not meet a requirement of `p` under its allowed list, as it is
+asked of the candidate, has a reason to exclude it. -/
+theorem Candidate.excludedAllowing_of_unsatisfied {c : Candidate}
+    {r : Assurance.AllowingRequirement} (hr : r ∈ p)
+    (h : ¬ (Selection.retarget c.subject r.toRequirement).SatisfiedAllowing r.allowed c.claims) :
+    exclusions q (c.factsAllowing p) ≠ [] := fun he =>
+  h (Assurance.checkAllowing_eq_nil_iff.1
+    (allowingVerdict_eq_met_iff.1 (Evidentc.Realization.meets_of_exclusions_nil he).2.2) _
+    (Candidate.mem_allowingProfile hr))
+
+/-- Unless the names are distinct and a subject is repeated, the record is the comparison on
+the verdicts that it computes. -/
+private theorem selectRecordAllowing_select
+    (h : ¬ ((ks.map (·.name)).Nodup ∧ ¬ (ks.map (·.subject)).Nodup)) :
+    selectRecordAllowing p q ks =
+      { select q (ks.map (Candidate.factsAllowing p)) with profile := recordProfile p } := by
+  unfold selectRecordAllowing
+  rw [ite_eq_right h]
+
+private theorem factsAllowing_names (p : Assurance.AllowingProfile) (ks : List Candidate) :
+    (ks.map (Candidate.factsAllowing p)).map (·.name) = ks.map (·.name) := by
+  rw [List.map_map]
+  rfl
+
+/-- A decision other than `duplicateSubjects` is that of the comparison. -/
+private theorem selectRecordAllowing_decision_select {dec : Decision}
+    (hd : (selectRecordAllowing p q ks).decision = dec)
+    (hne : ∀ ss, dec ≠ .duplicateSubjects ss) :
+    (select q (ks.map (Candidate.factsAllowing p))).decision = dec := by
+  unfold selectRecordAllowing at hd
+  by_cases hc : (ks.map (·.name)).Nodup ∧ ¬ (ks.map (·.subject)).Nodup
+  · rw [ite_eq_left hc] at hd
+    exact absurd hd.symm (hne _)
+  · rw [ite_eq_right hc] at hd
+    exact hd
+
+/-- The names are distinct whenever the decision is neither `duplicateNames` nor
+`duplicateSubjects`. -/
+private theorem selectRecordAllowing_nodup {dec : Decision}
+    (hd : (selectRecordAllowing p q ks).decision = dec)
+    (hne : ∀ ns, dec ≠ .duplicateNames ns) (hne' : ∀ ss, dec ≠ .duplicateSubjects ss) :
+    (ks.map (·.name)).Nodup := by
+  have h := select_duplicateNames_iff (q := q) (cs := ks.map (Candidate.factsAllowing p))
+    (ns := repeated (sortNames (ks.map (·.name))))
+  rw [factsAllowing_names] at h
+  refine Classical.byContradiction fun hn => hne (repeated (sortNames (ks.map (·.name)))) ?_
+  rw [← selectRecordAllowing_decision_select hd hne']
+  exact h.2 ⟨hn, rfl⟩
+
+/-- A chosen name is the name of a candidate that was given, without a reason to exclude it
+under the allowing profile. -/
+theorem selectRecordAllowing_chosen_mem {n : String} {d : Option Metric}
+    (h : (selectRecordAllowing p q ks).decision = .chosen n d) :
+    ∃ c ∈ ks, c.name = n ∧ exclusions q (c.factsAllowing p) = [] := by
+  obtain ⟨f, hf, hn, he⟩ :=
+    select_chosen_mem (selectRecordAllowing_decision_select h fun _ => Decision.noConfusion)
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hf
+  exact ⟨c, hc, hn, he⟩
+
+/-- A broken tie occurs only under the rule `leastName`, and its name is that of a candidate
+without a reason to exclude it under the allowing profile. -/
+theorem selectRecordAllowing_tieBroken {n : String} {names : List String}
+    (h : (selectRecordAllowing p q ks).decision = .tieBroken n names) :
+    q.tie = .leastName ∧ ∃ c ∈ ks, c.name = n ∧ exclusions q (c.factsAllowing p) = [] := by
+  obtain ⟨ht, hmem, _, hall⟩ :=
+    select_tieBroken (selectRecordAllowing_decision_select h fun _ => Decision.noConfusion)
+  obtain ⟨f, hf, hname, he⟩ := hall n hmem
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hf
+  exact ⟨ht, c, hc, hname, he⟩
+
+/-- The decided name is that of a candidate that was given, without a reason to exclude it
+under the allowing profile, and the names are distinct. -/
+theorem selectRecordAllowing_decided {n : String}
+    (h : (selectRecordAllowing p q ks).decision.decided = some n) :
+    (ks.map (·.name)).Nodup ∧
+      ∃ c ∈ ks, c.name = n ∧ exclusions q (c.factsAllowing p) = [] := by
+  cases hd : (selectRecordAllowing p q ks).decision with
+  | chosen n' d =>
+    rw [hd] at h
+    cases h
+    exact ⟨selectRecordAllowing_nodup hd (fun _ => Decision.noConfusion)
+      (fun _ => Decision.noConfusion), selectRecordAllowing_chosen_mem hd⟩
+  | tieBroken n' names =>
+    rw [hd] at h
+    cases h
+    exact ⟨selectRecordAllowing_nodup hd (fun _ => Decision.noConfusion)
+      (fun _ => Decision.noConfusion), (selectRecordAllowing_tieBroken hd).2⟩
+  | _ => rw [hd] at h; cases h
+
+/-- **A candidate with a reason to exclude it is never selected**, whatever the other
+candidates are: its name is not chosen, and is not the name that a tie rule chose. -/
+theorem selectRecordAllowing_excluded_not_chosen {c : Candidate} (hc : c ∈ ks)
+    (he : exclusions q (c.factsAllowing p) ≠ []) :
+    (∀ d, (selectRecordAllowing p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectRecordAllowing p q ks).decision ≠ .tieBroken c.name names := by
+  have key : ∀ {dec : Decision}, (selectRecordAllowing p q ks).decision = dec →
+      dec.decided = some c.name → False := fun {dec} hd hdec => by
+    rw [← hd] at hdec
+    obtain ⟨hn, c', hc', hname, he'⟩ := selectRecordAllowing_decided hdec
+    exact he (eq_of_map_nodup hn hc' hc hname ▸ he')
+  exact ⟨fun d h => key h rfl, fun names h => key h rfl⟩
+
+/-- **A candidate that needs an assumption that is not allowed is never selected.** When a
+claim of the candidate that a requirement `r` of the profile reads, as it is asked of the
+candidate, carries an assumption that `r` does not allow, and every claim that supports `r` is
+over the range of that claim (as when no claim states a range), the candidate's name is
+neither chosen nor the name that a tie rule chose, whatever the other candidates are. -/
+theorem selectRecordAllowing_not_allowed_not_chosen {c : Candidate} (hc : c ∈ ks)
+    {r : Assurance.AllowingRequirement} (hr : r ∈ p) {k : Assurance.Claim} (hk : k ∈ c.claims)
+    (hid : (Selection.retarget c.subject r.toRequirement).Reads k) {a : String}
+    (ha : a ∈ k.carried) (hna : a ∉ r.allowed)
+    (hone : ∀ d ∈ c.claims,
+      (Selection.retarget c.subject r.toRequirement).Supports d → k.sameRange d = true) :
+    (∀ d, (selectRecordAllowing p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectRecordAllowing p q ks).decision ≠ .tieBroken c.name names :=
+  selectRecordAllowing_excluded_not_chosen hc (Candidate.excludedAllowing_of_unsatisfied hr
+    (Assurance.Requirement.not_satisfiedAllowing_of_not_allowed hk hid ha hna hone))
+
+/-- **Allowing assumptions does not make up for missing evidence.** When the claims of the
+candidate do not reach the level of a requirement `r` of the profile, as it is asked of the
+candidate, whatever they carry (`Assurance.Requirement.SatisfiedLevel`: no claim with the id
+and the subject, no range that covers, a status below the level, a refutation that applies, or
+a range that is not well-formed), the candidate is never selected, for every allowed list of
+every requirement. -/
+theorem selectRecordAllowing_level_not_chosen {c : Candidate} (hc : c ∈ ks)
+    {r : Assurance.AllowingRequirement} (hr : r ∈ p)
+    (hl : ¬ (Selection.retarget c.subject r.toRequirement).SatisfiedLevel c.claims) :
+    (∀ d, (selectRecordAllowing p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectRecordAllowing p q ks).decision ≠ .tieBroken c.name names :=
+  selectRecordAllowing_excluded_not_chosen hc
+    (Candidate.excludedAllowing_of_unsatisfied hr fun h => hl h.satisfiedLevel)
+
+/-- **A claim of unknown status is refused, whatever is allowed.** When a requirement of the
+profile asks for `proven` or `tested`, and a claim that it reads, as it is asked of the
+candidate, has the status `unknown`, the candidate is never selected, when every claim that
+supports the requirement is over the range of that claim. -/
+theorem selectRecordAllowing_unknown_not_chosen {c : Candidate} (hc : c ∈ ks)
+    {r : Assurance.AllowingRequirement} (hr : r ∈ p)
+    (hreq : r.required = .proven ∨ r.required = .tested) {k : Assurance.Claim}
+    (hk : k ∈ c.claims) (hid : (Selection.retarget c.subject r.toRequirement).Reads k)
+    (hs : k.status = .unknown)
+    (hone : ∀ d ∈ c.claims,
+      (Selection.retarget c.subject r.toRequirement).Supports d → k.sameRange d = true) :
+    (∀ d, (selectRecordAllowing p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectRecordAllowing p q ks).decision ≠ .tieBroken c.name names := by
+  refine selectRecordAllowing_level_not_chosen hc hr fun hlev => ?_
+  obtain ⟨⟨w, hw, hws, _, hall⟩, _⟩ := hlev
+  have hle := hall k hk hid (hone w hw hws)
+  rw [(Selection.retarget_same c.subject r.toRequirement).2.1, hs] at hle
+  rcases hreq with h | h <;> rw [h] at hle <;> exact absurd hle (by decide)
+
+/-- `selectRecordAllowing_not_allowed_not_chosen` for claims that state no range, with no
+hypothesis on the supporting claims. -/
+theorem selectRecordAllowing_not_allowed_not_chosen_of_no_domain {c : Candidate} (hc : c ∈ ks)
+    {r : Assurance.AllowingRequirement} (hr : r ∈ p)
+    (hcs : ∀ k ∈ c.claims, k.domain = none) {k : Assurance.Claim} (hk : k ∈ c.claims)
+    (hid : (Selection.retarget c.subject r.toRequirement).Reads k) {a : String}
+    (ha : a ∈ k.carried) (hna : a ∉ r.allowed) :
+    (∀ d, (selectRecordAllowing p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectRecordAllowing p q ks).decision ≠ .tieBroken c.name names :=
+  selectRecordAllowing_not_allowed_not_chosen hc hr hk hid ha hna fun d hd _ =>
+    Assurance.Claim.sameRange_of_no_domain (hcs k hk) (hcs d hd)
+
+/-- `selectRecordAllowing_unknown_not_chosen` for claims that state no range, with no
+hypothesis on the supporting claims. -/
+theorem selectRecordAllowing_unknown_not_chosen_of_no_domain {c : Candidate} (hc : c ∈ ks)
+    {r : Assurance.AllowingRequirement} (hr : r ∈ p)
+    (hreq : r.required = .proven ∨ r.required = .tested)
+    (hcs : ∀ k ∈ c.claims, k.domain = none) {k : Assurance.Claim} (hk : k ∈ c.claims)
+    (hid : (Selection.retarget c.subject r.toRequirement).Reads k)
+    (hs : k.status = .unknown) :
+    (∀ d, (selectRecordAllowing p q ks).decision ≠ .chosen c.name d) ∧
+      ∀ names, (selectRecordAllowing p q ks).decision ≠ .tieBroken c.name names :=
+  selectRecordAllowing_unknown_not_chosen hc hr hreq hk hid hs fun d hd _ =>
+    Assurance.Claim.sameRange_of_no_domain (hcs k hk) (hcs d hd)
+
+/-- The record does not depend on the order of the candidates. -/
+theorem selectRecordAllowing_perm (hp : ks.Perm ks') :
+    selectRecordAllowing p q ks = selectRecordAllowing p q ks' := by
+  have hn := (hp.map (·.name)).nodup_iff
+  have hs := (hp.map (·.subject)).nodup_iff
+  unfold selectRecordAllowing
+  by_cases hc : (ks.map (·.name)).Nodup ∧ ¬ (ks.map (·.subject)).Nodup
+  · have hc' : (ks'.map (·.name)).Nodup ∧ ¬ (ks'.map (·.subject)).Nodup :=
+      ⟨hn.1 hc.1, fun h => hc.2 (hs.2 h)⟩
+    rw [ite_eq_left hc, ite_eq_left hc', sortNames_perm (hp.map (·.name)),
+      sortNames_perm (hp.map (·.subject))]
+  · have hc' : ¬ ((ks'.map (·.name)).Nodup ∧ ¬ (ks'.map (·.subject)).Nodup) :=
+      fun h => hc ⟨hn.2 h.1, fun h' => h.2 (hs.1 h')⟩
+    rw [ite_eq_right hc, ite_eq_right hc', select_perm (hp.map _)]
+
+/-- `findByName` does not depend on the order of the candidates. -/
+theorem findByName_perm (hp : ks.Perm ks') (n : String) :
+    findByName ks n = findByName ks' n := by
+  have hn := (hp.map (·.name)).nodup_iff
+  unfold findByName
+  by_cases hnd : (ks.map (·.name)).Nodup
+  · rw [ite_eq_left hnd, ite_eq_left (hn.1 hnd)]
+    cases h1 : ks.find? (·.name == n) with
+    | none =>
+      cases h2 : ks'.find? (·.name == n) with
+      | none => rfl
+      | some c' =>
+        have hc' := hp.mem_iff.2 (List.mem_of_find?_eq_some h2)
+        exact absurd (List.find?_some h2) (List.find?_eq_none.1 h1 c' hc')
+    | some c =>
+      cases h2 : ks'.find? (·.name == n) with
+      | none =>
+        have hc := hp.mem_iff.1 (List.mem_of_find?_eq_some h1)
+        exact absurd (List.find?_some h1) (List.find?_eq_none.1 h2 c hc)
+      | some c' =>
+        have hc' := hp.mem_iff.2 (List.mem_of_find?_eq_some h2)
+        have e1 := List.find?_some h1
+        have e2 := List.find?_some h2
+        simp only [beq_iff_eq] at e1 e2
+        rw [eq_of_map_nodup hnd (List.mem_of_find?_eq_some h1) hc' (e1.trans e2.symm)]
+  · rw [ite_eq_right hnd, ite_eq_right fun h => hnd (hn.2 h)]
+
+/-- **The same request gives the same record, in every order of the candidates.** The whole
+record of `selectWithAllowing`, with its exclusions, reasons, decision and adopted assumptions,
+is the same for every permutation of the candidates. -/
+theorem selectWithAllowing_perm (hp : ks.Perm ks') :
+    selectWithAllowing p q ks = selectWithAllowing p q ks' := by
+  unfold selectWithAllowing
+  simp only [selectRecordAllowing_perm hp, findByName_perm hp]
+
+/-- The record of `selectWithAllowing` is `selectRecordAllowing`. -/
+theorem selectWithAllowing_record (p : Assurance.AllowingProfile) (q : Quality.Requirement)
+    (ks : List Candidate) : (selectWithAllowing p q ks).record = selectRecordAllowing p q ks :=
+  rfl
+
+/-- With names distinct, `findByName` finds the candidate with the name. -/
+theorem findByName_of_mem (hn : (ks.map (·.name)).Nodup) {c : Candidate} (hc : c ∈ ks) :
+    findByName ks c.name = some c := by
+  unfold findByName
+  rw [ite_eq_left hn]
+  cases h : ks.find? (·.name == c.name) with
+  | none => exact absurd (by simp) (List.find?_eq_none.1 h c hc)
+  | some c' =>
+    have e := List.find?_some h
+    simp only [beq_iff_eq] at e
+    rw [eq_of_map_nodup hn (List.mem_of_find?_eq_some h) hc e]
+
+/-- **The decided candidate and its assumptions are recorded.** When the decision names a
+candidate, the record states that candidate's name with its adopted assumptions, and the
+candidate has no reason to exclude it under the allowing profile. -/
+theorem selectWithAllowing_adopted {n : String}
+    (h : (selectWithAllowing p q ks).record.decision.decided = some n) :
+    ∃ c ∈ ks, c.name = n ∧ exclusions q (c.factsAllowing p) = [] ∧
+      (selectWithAllowing p q ks).adopted = some (n, c.adopted p) := by
+  change (selectRecordAllowing p q ks).decision.decided = some n at h
+  obtain ⟨hn, c, hc, rfl, he⟩ := selectRecordAllowing_decided h
+  refine ⟨c, hc, rfl, he, ?_⟩
+  show (selectRecordAllowing p q ks).decision.decided.bind _ = _
+  rw [h]
+  simp [findByName_of_mem hn hc]
+
+/-- **No assumption-conditioned guarantee is recorded as unconditional.** When the record
+states the decided candidate with no adopted assumption, that candidate's claims meet the
+requirements of the profile, without their allowed lists, under the plain `Assurance.check`. -/
+theorem selectWithAllowing_unconditional {n : String}
+    (h : (selectWithAllowing p q ks).adopted = some (n, [])) :
+    ∃ c ∈ ks, c.name = n ∧
+      Assurance.check c.claims (c.profile (p.map (·.toRequirement))) = .met := by
+  have hd : (selectRecordAllowing p q ks).decision.decided = some n := by
+    have h' : ((selectRecordAllowing p q ks).decision.decided.bind fun m =>
+        (findByName ks m).map fun c => (m, c.adopted p)) = some (n, []) := h
+    revert h'
+    cases (selectRecordAllowing p q ks).decision.decided with
+    | none => simp
+    | some m =>
+      simp only [Option.bind_some, Option.map_eq_some_iff, Prod.mk.injEq]
+      rintro ⟨_, _, rfl, _⟩
+      rfl
+  obtain ⟨c, hc, rfl, he, hrec⟩ := selectWithAllowing_adopted hd
+  rw [h] at hrec
+  have hnil : c.adopted p = [] := (Prod.mk.inj (Option.some.inj hrec)).2.symm
+  exact ⟨c, hc, rfl, Candidate.check_met_of_adopted_nil (meets_of_exclusions_nil he).2.2 hnil⟩
+
+/-- **The reasons name the assumptions that are not allowed** (soundness). Each entry of the
+refusals is that of a candidate that was given, and lists exactly the requirements that
+`Assurance.checkAllowing` reports for it, each with `Assurance.Requirement.refusals`. The
+converse, for distinct names and subjects, is `selectWithAllowing_refusals_complete`. -/
+theorem selectWithAllowing_refusals {e : String ×
+    List (Assurance.AllowingRequirement × List Assurance.Refusal)}
+    (h : e ∈ (selectWithAllowing p q ks).refusals) :
+    ∃ c ∈ ks, c.name = e.1 ∧ e.2 = c.refusals p ∧ e.2 ≠ [] := by
+  obtain ⟨x, _, hx⟩ := List.mem_filterMap.1 h
+  obtain ⟨c, hl, hc⟩ := Option.bind_eq_some_iff.1 hx
+  unfold findByName at hl
+  split at hl
+  · obtain hmem := List.mem_of_find?_eq_some hl
+    have hname := List.find?_some hl
+    simp only [beq_iff_eq] at hname
+    split at hc
+    · cases hc
+    · next rs hrs =>
+      cases hc
+      exact ⟨c, hmem, hname, hrs.symm, List.cons_ne_nil _ _⟩
+  · cases hl
+
+/-- **Every candidate refused on its evidence has its reasons recorded** (completeness). For
+distinct names and subjects, a candidate whose claims do not meet the allowing profile has an
+entry in the refusals, with its name and `Candidate.refusals`, which is not empty. -/
+theorem selectWithAllowing_refusals_complete (hn : (ks.map (·.name)).Nodup)
+    (hs : (ks.map (·.subject)).Nodup) {c : Candidate} (hc : c ∈ ks)
+    (hunmet : (c.factsAllowing p).assurance ≠ .met) :
+    (c.name, c.refusals p) ∈ (selectWithAllowing p q ks).refusals ∧ c.refusals p ≠ [] := by
+  have hne : c.refusals p ≠ [] := by
+    unfold Candidate.refusals
+    rw [Ne, List.map_eq_nil_iff]
+    exact fun h => hunmet (allowingVerdict_eq_met_iff.2 h)
+  have hex : exclusions q (c.factsAllowing p) ≠ [] := fun he =>
+    hunmet (Evidentc.Realization.meets_of_exclusions_nil he).2.2
+  have hmem : (c.name, exclusions q (c.factsAllowing p)) ∈
+      (selectRecordAllowing p q ks).excluded := by
+    rw [selectRecordAllowing_select fun h => h.2 hs]
+    exact (select_excluded (q := q) (cs := ks.map (Candidate.factsAllowing p))
+      (by rw [factsAllowing_names]; exact hn)).2 ⟨_, List.mem_map_of_mem hc, rfl, hex⟩
+  refine ⟨List.mem_filterMap.2 ⟨_, hmem, ?_⟩, hne⟩
+  show (findByName ks c.name).bind _ = _
+  rw [findByName_of_mem hn hc, Option.bind_some]
+  obtain ⟨x, xs, hx⟩ := List.exists_cons_of_ne_nil hne
+  rw [hx]
+
+end Allowing
+
 /-! ## Examples -/
 
 namespace Example
@@ -2175,6 +2824,111 @@ def twoClaims (first second : Assurance.Status) : Candidate :=
 -- Two claims with one id that both meet the requirement do not exclude the candidate.
 #guard (selectWith realizesProven accuracyFirst [twoClaims .proven .proven, split]).decision ==
   .chosen "direct" (some divisions)
+
+/-! ### Examples of the selection with allowed assumptions -/
+
+/-- The candidate `k` with one proven claim `realizes` about its own subject, that names the
+assumptions `as`. -/
+def withAssumptions (k : Candidate) (as : List String) : Candidate :=
+  { k with claims := [{ provenAbout k.subject "realizes" with assumptions := as }] }
+
+/-- `realizes`, proven, with the assumptions `allowed`. -/
+def realizesAllowing (allowed : List String) : Assurance.AllowingProfile :=
+  [{ claim := "realizes", required := .proven, allowed }]
+
+/-- What `realizesAllowing allowed` asks of the candidate with the name `name`. -/
+def askedAllowing (name : String) (allowed : List String) : Assurance.AllowingRequirement :=
+  { asked name with allowed }
+
+/-- `split`, whose proof rests on the named assumption `sqrtModel`. -/
+def splitSqrt : Candidate := withAssumptions split ["sqrtModel"]
+
+-- Nothing allowed, the default: the record is that of `selectWith` (`selectRecordAllowing_nil`
+-- is the theorem). `split` is excluded, and the reasons name the assumption that is carried and
+-- not allowed. `fixed` is chosen, and its guarantee rests on no assumption.
+#guard (selectWithAllowing (realizesAllowing []) accuracyFirst [splitSqrt, fixed]).record ==
+  selectWith realizesProven accuracyFirst [splitSqrt, fixed]
+#guard selectWithAllowing (realizesAllowing []) accuracyFirst [splitSqrt, fixed] ==
+  { profile := realizesAllowing [],
+    record :=
+      { profile := some realizesProven, considered := ["fixed", "split"],
+        excluded := [("split", [.unmetAssurance [asked "split"]])], comparison := [],
+        decision := .chosen "fixed" none },
+    refusals := [("split", [(askedAllowing "split" [], [.assumptions ["sqrtModel"]])])],
+    adopted := some ("fixed", []) }
+
+-- `sqrtModel` allowed: `split` is admitted and, better on the error, chosen. The record states
+-- that the guarantee rests on `sqrtModel`. The `Record` states no profile, since a profile
+-- that allows an assumption has no place there (`selectRecordAllowing_profile_eq_none_iff`).
+#guard selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst [splitSqrt, fixed] ==
+  { profile := realizesAllowing ["sqrtModel"],
+    record :=
+      { profile := none, considered := ["fixed", "split"],
+        excluded := [], comparison := [{ metric := maxError, best := 0, kept := ["split"] }],
+        decision := .chosen "split" (some maxError) },
+    refusals := [], adopted := some ("split", ["sqrtModel"]) }
+
+-- Negative control: another assumption allowed does not admit `split`, and the reasons name
+-- the one that is missing.
+#guard (selectWithAllowing (realizesAllowing ["other"]) accuracyFirst
+    [splitSqrt, fixed]).refusals ==
+  [("split", [(askedAllowing "split" ["other"], [.assumptions ["sqrtModel"]])])]
+#guard (selectWithAllowing (realizesAllowing ["other"]) accuracyFirst
+    [splitSqrt, fixed]).record.decision == .chosen "fixed" none
+
+-- Negative control: a claim that rests on two assumptions, of which one is allowed, is refused,
+-- with the other named.
+#guard (selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst
+    [withAssumptions split ["sqrtModel", "noOverflow"], fixed]).refusals ==
+  [("split", [(askedAllowing "split" ["sqrtModel"], [.assumptions ["noOverflow"]])])]
+
+-- Negative control: allowing does not make up for evidence. A tested claim that names only
+-- the allowed assumption is still below `proven`.
+#guard (selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst
+    [{ splitSqrt with
+        claims := [{ provenAbout (code "split") "realizes" with
+          status := .tested, assumptions := ["sqrtModel"] }] }, fixed]).refusals ==
+  [("split", [(askedAllowing "split" ["sqrtModel"], [.level .tested])])]
+
+-- Negative control: an `assumed` claim carries its own id, and allowing that id does not raise
+-- it to `proven`; a claim of status `unknown` is refused whatever is allowed.
+#guard (selectWithAllowing (realizesAllowing ["realizes"]) accuracyFirst
+    [{ split with claims := [{ provenAbout (code "split") "realizes" with status := .assumed }] },
+      fixed]).record.decision == .chosen "fixed" none
+#guard (selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst
+    [{ split with claims := [{ provenAbout (code "split") "realizes" with status := .unknown }] },
+      fixed]).record.decision == .chosen "fixed" none
+
+-- Negative control: an assumption allowed by one requirement is not allowed by another. The
+-- claim `bounded` of `split` names `sqrtModel`, which only the requirement on `realizes`
+-- allows; `fixed` has both claims without an assumption.
+#guard (selectWithAllowing
+    [{ claim := "realizes", required := .proven, allowed := ["sqrtModel"] },
+      { claim := "bounded", required := .proven }] accuracyFirst
+    [{ splitSqrt with claims := splitSqrt.claims ++
+      [{ provenAbout (code "split") "bounded" with assumptions := ["sqrtModel"] }] },
+      { fixed with claims := fixed.claims ++ [provenAbout (code "fixed") "bounded"] }]).record ==
+  { profile := none, considered := ["fixed", "split"],
+    excluded := [("split", [.unmetAssurance
+      [{ claim := "bounded", required := .proven, subject := some (code "split") }]])],
+    comparison := [], decision := .chosen "fixed" none }
+
+-- A candidate without an assumption beside one with an allowed assumption: the one chosen is
+-- recorded with no assumption, and the record is the same in every order of the candidates
+-- (`selectWithAllowing_perm` is the theorem).
+#guard (selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst
+    [direct, splitSqrt, fixed]).adopted == some ("direct", [])
+#guard selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst
+    [fixed, splitSqrt, direct] ==
+  selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyFirst [direct, splitSqrt, fixed]
+
+-- A tie broken by a stated rule records the assumptions of the name that the rule chose.
+#guard (selectWithAllowing (realizesAllowing ["sqrtModel"]) { accuracyOnly with tie := .leastName }
+    [splitSqrt, withAssumptions direct ["sqrtModel"]]).adopted == some ("direct", ["sqrtModel"])
+
+-- No decided candidate, no adopted assumption: the default tie rule refuses.
+#guard (selectWithAllowing (realizesAllowing ["sqrtModel"]) accuracyOnly
+    [splitSqrt, withAssumptions direct ["sqrtModel"]]).adopted == none
 
 end Example
 
