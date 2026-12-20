@@ -162,7 +162,9 @@ target-specific implementation of a new backend on `main`, which is part of the 
 applicability. Version 7 lets incubation be shown by a trial in an external research repository
 or on a branch with a draft pull request, with an incubation record and its independent review
 (process rules of the document, not of this data); it changes no criterion, requirement,
-applicability, kind or assurance. The digest is filled when the version is published. -/
+applicability, kind or assurance. Version 7 also lets a pull request that updates a placed unit
+change that unit's own file (`Lifecycle.PullRequest.changesUnits`, a process rule of the
+document, not of this data). The digest is filled when the version is published. -/
 def policy : Policy where
   version := { version := 7, digest := "unpublished" }
   criteria := criteria
