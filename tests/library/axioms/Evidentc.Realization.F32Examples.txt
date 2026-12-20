@@ -1,0 +1,10 @@
+'Evidentc.Realization.F32Examples.divideProgram_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.divide_eq_nearest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.divide_realizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.four_parts' does not depend on any axioms
+'Evidentc.Realization.F32Examples.multiply_eq_divide' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.multiply_realizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.planRust_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.planWgsl_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.rustCode_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.F32Examples.wgslCode_ok' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,7 @@
+'Evidentc.Realization.F32Lowering.agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.f32Code?_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.f32Code?_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.f32Code?_site' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Plan.f32Code?_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.bitsKey_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.holds_within_iff_ulpDist' depends on axioms: [propext, Classical.choice, Quot.sound]
