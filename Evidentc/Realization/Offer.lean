@@ -31,7 +31,15 @@ realization is written by hand:
   and none otherwise. Its name is the realization's, its subject is computed from the printed
   text of the generated code exactly as `Plan.claimRequirement` computes it, its values are
   `Offer.values`, and its own requirement (`Selection.Candidate.own`) is the plan's
-  requirement on the realization's claim (`Offer.toCandidate_spec`).
+  requirement on the realization's claim (`Offer.toCandidate_spec`);
+* `Offer.check`, `Plan.check` on the plan of an offer that fits, and none for one that does
+  not;
+* `Offer.select`: `selectWith` on the derived candidates, and the offer whose candidate is
+  chosen, not its name; any other decision as it is (`Offer.select_of_chosen`,
+  `Offer.select_error`). The chosen offer's plan passes `Plan.check` exactly when its site is
+  available and the claims meet the further requirements of the request: the claims that the
+  selection read already meet the plan's requirement on the realization's claim
+  (`Offer.select_ok`).
 
 **What a claim id does not give.** The own requirement of a derived candidate states the
 claim id of the realization, and a subject: the site with the printed text of the
@@ -56,11 +64,12 @@ whoever wrote the realization; these are the trust boundary of `Plan.check` as w
 static counts are those of the program before any rewrite: they count the same checked
 program that `Plan.code?` lowers, not the printed text, and a count is not a time. Offers are
 for `u32` lowerings only. Selection is still by `selectWith` on an explicit list; no target
-capability, environment or tie rule is added here. A chosen candidate is not yet shown to pass
-`Plan.check`: its own claim requirement is supported (`Offer.chosen_supported`), but the
-further requirements of the request and the availability of its site are not examined by the
-selection. A hand-written `Candidate` with an empty `own` can still be chosen on a claim about
-another realization; only derived candidates carry their own requirement.
+capability, environment or tie rule is added here. The further requirements of the request
+and the availability of the site are not examined by the selection: `Offer.select_ok` reduces
+`Plan.check` of the chosen offer to them, and does not show that they hold. A decision
+`tieBroken` gives no offer from `Offer.select`. A hand-written `Candidate` with an empty `own`
+can still be chosen on a claim about another realization; only derived candidates carry their
+own requirement.
 
 **Open point.** `selectWith` records, for an excluded candidate, the reasons of the first
 step that excludes it, in the order ambiguity, hard constraints, assurance. A derived
@@ -337,5 +346,136 @@ theorem Offer.chosen_supported {offers : List (Offer m need conv)} {n : String}
   obtain ⟨⟨k, hk, hsup, ⟨hlevel, hcarried⟩, _⟩, _⟩ := Assurance.check_met_iff.1 hmet _ hr
   rw [hcl] at hk
   exact ⟨o, ho, h, code, hname.symm.trans hn, hcode, k, hk, hsup, hlevel, hcarried⟩
+
+/-! ## From the decision to the plan -/
+
+/-- The check of the plan of an offer that fits (`Plan.check` on `Offer.plan?` and the offer's
+lowering), and none for an offer that does not fit: it has no plan. -/
+def Offer.check (req : Request) (claims : List Assurance.Claim) (available : List Site)
+    (b : Bounds need conv) (name : String) (o : Offer m need conv) :
+    Option (Except (List Refusal) Code) :=
+  match o.fit with
+  | .fits h => some (Plan.check req claims available ⟨o.chosen, h⟩ o.lowering b name)
+  | .unfit _ _ => none
+
+/-- **The offer that the selection chooses.** `selectWith` decides on the candidates derived
+from `offers`, with the claims `claims`; when it chooses the name `n`, the result is the offer
+whose derived candidate has that name, and otherwise it is the decision as it is. The names of
+the candidates are distinct whenever a name is chosen (`selectWith_duplicateNames_iff`), so the
+name says which offer is meant (`Offer.select_ok`); the `none` case of the lookup does not
+occur (`Offer.select_of_chosen`). A decision `tieBroken` is returned as it is. -/
+def Offer.select (req : Request) (b : Bounds need conv) (claims : List Assurance.Claim)
+    (name : String) (p : Assurance.Profile) (q : Quality.Requirement)
+    (offers : List (Offer m need conv)) : Except Selection.Decision (Offer m need conv) :=
+  match (selectWith p q (offers.filterMap (Offer.toCandidate req b claims name))).decision with
+  | .chosen n d =>
+    match offers.find? fun o => (o.toCandidate req b claims name).any (·.name == n) with
+    | some o => .ok o
+    | none => .error (.chosen n d)
+  | d => .error d
+
+/-- **A chosen offer passes `Plan.check` exactly when what the selection does not examine
+holds.** When `Offer.select` gives the offer `o`: `o` is one of `offers`; its derived candidate
+is the one whose name `selectWith` chose; `o` fits, its code is generated for its plan, and the
+claims satisfy the plan's requirement on its realization's claim about that code
+(`Plan.claimRequirement`, the first of `Plan.requirements`). So, for every list of available
+sites, the plan passes the check with that code exactly when its site is available and the
+claims satisfy every further requirement of the request, and `Offer.check` gives that result. -/
+theorem Offer.select_ok {offers : List (Offer m need conv)} {o : Offer m need conv}
+    (h : Offer.select req b claims name p q offers = .ok o) :
+    o ∈ offers ∧
+      ∃ (c : Candidate) (d : Option Metric), o.toCandidate req b claims name = some c ∧
+        (selectWith p q (offers.filterMap (Offer.toCandidate req b claims name))).decision =
+          .chosen c.name d ∧
+        ∃ (hf : Fit need o.chosen) (code : Code),
+          o.fit = .fits hf ∧ o.plan? = some ⟨o.chosen, hf⟩ ∧
+          Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .ok code ∧
+          (Plan.claimRequirement req ⟨o.chosen, hf⟩ o.lowering b code).Satisfied claims ∧
+          ∀ available : List Site,
+            (Plan.check req claims available ⟨o.chosen, hf⟩ o.lowering b name = .ok code ↔
+              o.chosen.site ∈ available ∧ ∀ f ∈ req.further, f.requirement.Satisfied claims) ∧
+            o.check req claims available b name =
+              some (Plan.check req claims available ⟨o.chosen, hf⟩ o.lowering b name) := by
+  unfold Offer.select at h
+  split at h
+  · next n d hd =>
+    split at h
+    · next o' hfind =>
+      cases h
+      have ho := List.mem_of_find?_eq_some hfind
+      have hpred := List.find?_some hfind
+      cases hc : o.toCandidate req b claims name with
+      | none => simp [hc] at hpred
+      | some c =>
+        simp only [hc, Option.any_some, beq_iff_eq] at hpred
+        have hcm : c ∈ offers.filterMap (Offer.toCandidate req b claims name) :=
+          List.mem_filterMap.2 ⟨o, ho, hc⟩
+        have hnd : ((offers.filterMap (Offer.toCandidate req b claims name)).map
+            (·.name)).Nodup := Classical.byContradiction fun hn =>
+          Selection.Decision.noConfusion
+            ((selectWith_duplicateNames_iff.2 ⟨hn, rfl⟩).symm.trans hd)
+        obtain ⟨c0, hc0, hn0, _, _, hmet⟩ := selectWith_chosen_meets hd
+        obtain rfl := eq_of_map_nodup hnd hc0 hcm (hn0.trans hpred.symm)
+        obtain ⟨hf, code, hfit, hplan, hcode, _, _, _, hcl, hown⟩ := Offer.toCandidate_spec hc
+        have hr : Plan.claimRequirement req ⟨o.chosen, hf⟩ o.lowering b code ∈ c0.profile p := by
+          unfold Candidate.profile
+          rw [hown]
+          exact List.mem_append_left _ (List.mem_singleton.2 rfl)
+        have hsat := Assurance.check_met_iff.1 hmet _ hr
+        rw [hcl] at hsat
+        refine ⟨ho, c0, d, rfl, hn0 ▸ hd, hf, code, hfit, hplan, hcode, hsat,
+          fun available => ⟨?_, by unfold Offer.check; rw [hfit]⟩⟩
+        rw [Plan.check_ok_iff]
+        constructor
+        · rintro ⟨_, hs, hm⟩
+          exact ⟨hs, fun f hfu => Assurance.check_met_iff.1 hm _
+            (List.mem_cons_of_mem _ (List.mem_map_of_mem hfu))⟩
+        · rintro ⟨hs, hfur⟩
+          refine ⟨hcode, hs, Assurance.check_met_iff.2 fun r hr' => ?_⟩
+          rcases List.mem_cons.1 hr' with rfl | hr'
+          · exact hsat
+          · obtain ⟨f, hfu, rfl⟩ := List.mem_map.1 hr'
+            exact hfur f hfu
+    · cases h
+  · cases h
+
+/-- **A chosen name always gives its offer.** When `selectWith` chooses the name `n` among the
+candidates derived from `offers`, `Offer.select` gives an offer, and its realization has that
+name. -/
+theorem Offer.select_of_chosen {offers : List (Offer m need conv)} {n : String}
+    {d : Option Metric}
+    (hd : (selectWith p q (offers.filterMap (Offer.toCandidate req b claims name))).decision =
+      .chosen n d) :
+    ∃ o, Offer.select req b claims name p q offers = .ok o ∧ o.chosen.name = n := by
+  obtain ⟨c, hc, hn, _⟩ := selectWith_chosen_mem hd
+  obtain ⟨o, ho, hoc⟩ := List.mem_filterMap.1 hc
+  have hpred : (o.toCandidate req b claims name).any (·.name == n) = true := by
+    simp [hoc, hn]
+  unfold Offer.select
+  rw [hd]
+  simp only
+  cases hfind : offers.find? (fun o => (o.toCandidate req b claims name).any (·.name == n)) with
+  | none => exact absurd hpred (by simpa using List.find?_eq_none.1 hfind o ho)
+  | some o' =>
+    refine ⟨o', rfl, ?_⟩
+    have hpred' := List.find?_some hfind
+    cases hc' : o'.toCandidate req b claims name with
+    | none => simp [hc'] at hpred'
+    | some c' =>
+      simp only [hc', Option.any_some, beq_iff_eq] at hpred'
+      obtain ⟨_, _, _, _, _, hname, _⟩ := Offer.toCandidate_spec hc'
+      exact hname.symm.trans hpred'
+
+/-- **Otherwise the decision, as it is.** `Offer.select` gives a decision only when that is the
+decision of `selectWith` on the derived candidates, and it is not `chosen`. -/
+theorem Offer.select_error {offers : List (Offer m need conv)} {e : Selection.Decision}
+    (h : Offer.select req b claims name p q offers = .error e) :
+    (selectWith p q (offers.filterMap (Offer.toCandidate req b claims name))).decision = e ∧
+      ∀ n d, e ≠ .chosen n d := by
+  cases hd : (selectWith p q (offers.filterMap (Offer.toCandidate req b claims name))).decision
+  all_goals first
+    | (obtain ⟨o, ho, _⟩ := Offer.select_of_chosen hd; rw [ho] at h; cases h)
+    | (unfold Offer.select at h; rw [hd] at h; cases h
+       exact ⟨rfl, fun _ _ => Selection.Decision.noConfusion⟩)
 
 end Evidentc.Realization
