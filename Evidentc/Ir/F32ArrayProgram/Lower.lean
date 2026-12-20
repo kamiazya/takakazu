@@ -62,23 +62,28 @@ theorem Ir.F32ArrayProgram.toRust_evalF32 {F : Type} (ops : Binary32Ops F) (name
       | some fenv => exact Ir.mapM_toRust_evalF32 ops hv fenv p.results hr
   · rfl
 
-/-- The checked lowering: refuses a program that is not `Ir.F32ArrayProgram.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.F32ArrayProgram.checked`. -/
 def Ir.F32ArrayProgram.toRust? (name : String) (p : Ir.F32ArrayProgram) :
     Except String Rust.F32ArrayFnDef :=
-  if p.checked then .ok (p.toRust name)
-  else .error (Ir.F32Program.uncheckedMessage ++ ", or there is no result")
+  Target.checkName name <|
+    if p.checked then .ok (p.toRust name)
+    else .error (Ir.F32Program.uncheckedMessage ++ ", or there is no result")
 
 theorem Ir.F32ArrayProgram.toRust?_eval {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32ArrayProgram) (f : Rust.F32ArrayFnDef) (hf : p.toRust? name = .ok f)
     (args : List (BitVec 32 ⊕ F)) : f.evalF32 ops args = p.evalWith ops args := by
   unfold Ir.F32ArrayProgram.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h => cases hf; exact p.toRust_evalF32 ops name h args
   · cases hf
 
 theorem Ir.F32ArrayProgram.toRust?_ok_iff (name : String) (p : Ir.F32ArrayProgram) :
-    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.F32ArrayProgram.toRust?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -147,15 +152,19 @@ theorem Ir.F32ArrayProgram.toWgsl_noConstArith (name : String) (p : Ir.F32ArrayP
   · rintro _ ⟨r, hm, rfl⟩
     exact r.toWgsl_noConstArith (hr r hm)
 
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.F32ArrayProgram.checked`. -/
 def Ir.F32ArrayProgram.toWgsl? (name : String) (p : Ir.F32ArrayProgram) :
     Except String Wgsl.F32ArrayFnDef :=
-  if p.checked then .ok (p.toWgsl name)
-  else .error (Ir.F32Program.uncheckedMessage ++ ", or there is no result")
+  Target.checkName name <|
+    if p.checked then .ok (p.toWgsl name)
+    else .error (Ir.F32Program.uncheckedMessage ++ ", or there is no result")
 
 theorem Ir.F32ArrayProgram.toWgsl?_eval {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32ArrayProgram) (f : Wgsl.F32ArrayFnDef) (hf : p.toWgsl? name = .ok f)
     (args : List (BitVec 32 ⊕ F)) : f.evalF32 ops args = p.evalWith ops args := by
   unfold Ir.F32ArrayProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h => cases hf; exact p.toWgsl_evalF32 ops name h args
   · cases hf
@@ -163,18 +172,49 @@ theorem Ir.F32ArrayProgram.toWgsl?_eval {F : Type} (ops : Binary32Ops F) (name :
 theorem Ir.F32ArrayProgram.toWgsl?_noConstArith (name : String) (p : Ir.F32ArrayProgram)
     (f : Wgsl.F32ArrayFnDef) (hf : p.toWgsl? name = .ok f) : f.noConstArith = true := by
   unfold Ir.F32ArrayProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h => cases hf; exact p.toWgsl_noConstArith name h
   · cases hf
 
 theorem Ir.F32ArrayProgram.toWgsl?_ok_iff (name : String) (p : Ir.F32ArrayProgram) :
-    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.F32ArrayProgram.toWgsl?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
     · assumption
     · cases hf
   · intro h; rw [if_pos h]; exact ⟨_, rfl⟩
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+namespace NameTest
+
+/-- `[x + 3.0, x]` in `f32`. -/
+private def addThree : Ir.F32ArrayProgram := ⟨[("x", .f32)], [], [], [.add (.var "x") (.lit 3 0), .var "x"]⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match addThree.toRust? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match addThree.toWgsl? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : addThree.toRust? "inc" = .ok (addThree.toRust "inc") := rfl
+example : addThree.toWgsl? "inc" = .ok (addThree.toWgsl "inc") := rfl
+
+end NameTest
 
 end Evidentc

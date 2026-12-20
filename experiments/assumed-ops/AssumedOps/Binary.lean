@@ -279,14 +279,18 @@ theorem toWgsl_noConstArith (name : String) (p : AProgram) (h : checked p = true
   | core n e => exact e.toWgsl_noConstArith (checked_core h n e hd)
   | call => rfl
 
-/-- The checked lowering to Rust: refuses a program that is not `checked`. -/
+/-- The checked lowering to Rust: refuses a name that is not `Target.validName`
+(`Target.checkName`) and a program that is not `checked`. -/
 def toRust? (name : String) (p : AProgram) : Except String Evidentc.Assumed.Rust.FnDef :=
+  Evidentc.Target.checkName name <|
   if checked p then .ok (p.toRust name)
   else .error ("not checked: " ++ F32Program.uncheckedMessage ++
     ", or a call does not have as many arguments as its operation's arity, 1 or 2")
 
-/-- The checked lowering to WGSL: refuses a program that is not `checked`. -/
+/-- The checked lowering to WGSL: refuses a name that is not `Target.validName`
+(`Target.checkName`) and a program that is not `checked`. -/
 def toWgsl? (name : String) (p : AProgram) : Except String Evidentc.Assumed.Wgsl.FnDef :=
+  Evidentc.Target.checkName name <|
   if checked p then .ok (p.toWgsl name)
   else .error ("not checked: " ++ F32Program.uncheckedMessage ++
     ", or a call does not have as many arguments as its operation's arity, 1 or 2")
@@ -329,5 +333,16 @@ theorem refuses_wrong_arity :
 #guard (shape (powWith powOp ["x"])).checked && (shape (powWith powOp ["x", "y", "x"])).checked &&
   (shape (powWith expOp ["x", "y"])).checked
 #guard (toRust? "pow_native" (powWith powOp ["x"])).toBool == false
+
+/-- **Negative control.** Both lowerings refuse a name that injects text, the empty name, a
+keyword, a reserved word and a name that is not snake case, with `Target.invalidNameMessage`,
+on the checked `powNative`. -/
+theorem refuses_invalid_names :
+    ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+      (match toRust? n powNative with
+        | .error m => m == Evidentc.Target.invalidNameMessage | .ok _ => false) &&
+      (match toWgsl? n powNative with
+        | .error m => m == Evidentc.Target.invalidNameMessage | .ok _ => false)) = true := by
+  decide +kernel
 
 end AssumedOps.Binary

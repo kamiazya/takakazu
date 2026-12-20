@@ -431,11 +431,13 @@ def notNativeMessage : String :=
     "variables, literals, ^, +, * and shifts by 1 to 31)"
 
 /-- The native lowering: the `u64` function read back from the program, accepted only when
-its pair program is the program and it is checked. -/
+its pair program is the program and it is checked, and when the function name is
+`Target.validName` (`Target.checkName`). -/
 def toNative? (name : String) (p : ArrayProgram) : Except String Rust.FnDef :=
-  match liftProgram name p with
-  | some f => if f.toPairProgram = p ∧ f.checked = true then .ok f else .error notNativeMessage
-  | none => .error notNativeMessage
+  Target.checkName name <|
+    match liftProgram name p with
+    | some f => if f.toPairProgram = p ∧ f.checked = true then .ok f else .error notNativeMessage
+    | none => .error notNativeMessage
 
 /-- Whenever the native lowering succeeds, the halves of the values the `u64` function
 returns are the words the program returns on the halves of the arguments, on every list of
@@ -444,6 +446,7 @@ theorem toNative?_eval (name : String) (p : ArrayProgram) (f : Rust.FnDef)
     (hf : toNative? name p = .ok f) (args : List (BitVec 64)) :
     (f.eval args).map halves = p.eval (halves args) := by
   unfold toNative? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · split at hf
     · next h =>
@@ -489,5 +492,34 @@ def rustText (repr : U64Repr) (name : String) (p : ArrayProgram) : Except String
   match repr with
   | .pairs => (p.rewrite.1.toRust? name).map (·.print)
   | .native => (toNative? name p).map (·.print)
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+namespace NameTest
+
+/-- The pair program of the identity on one `u64` parameter `x`. -/
+private def idPairs : ArrayProgram := (⟨"f", ["x"], [], [.var "x"]⟩ : Rust.FnDef).toPairProgram
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match toNative? n idPairs with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match rustText .pairs n idPairs with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match rustText .native n idPairs with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+
+end NameTest
 
 end Evidentc.Ir.U64Native

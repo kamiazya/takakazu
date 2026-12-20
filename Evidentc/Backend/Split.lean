@@ -379,6 +379,17 @@ theorem all_validName_iff (ns : List String) :
   · intro ⟨h₁, h₂, h₃⟩ n hn
     exact ⟨h₁ n hn, h₂ n hn, h₃ n hn⟩
 
+/-- The issues of a function name `name` that apply to `t`: those of `nameIssues [name]`. The
+per-target lowerings print the name verbatim and refuse it with these issues. -/
+def nameIssuesFor (t : Target) (name : String) : List Issue :=
+  (nameIssues [name]).filter (·.reason.appliesTo t)
+
+/-- A `Target.validName` name has no issue for any target. -/
+theorem nameIssuesFor_of_validName {t : Target} {name : String}
+    (h : Target.validName name = true) : nameIssuesFor t name = [] := by
+  have hn : nameIssues [name] = [] := (all_validName_iff [name]).1 (by simp [h])
+  simp only [nameIssuesFor, hn, List.filter_nil]
+
 /-- The issues of a program: of its statements and result, of its names, of the values its
 bindings write (Rust's lints), of its declarations (WGSL's redeclaration rule) and of its scope. -/
 def Program.issues (p : Ir.Program) : List Issue :=

@@ -39,7 +39,7 @@ theorem emptyResults_rust :
     ArrayProgram.rustLower? "empty_results" emptyResults =
         .ok (emptyResults.toRust "empty_results") ∧
       (emptyResults.toRust "empty_results").eval [] = some [] ∧ emptyResults.eval [] = some [] :=
-  ⟨if_pos (by decide), by decide, by decide⟩
+  ⟨by rw [ArrayProgram.rustLower?, if_pos (by decide), if_pos (by decide)], by decide, by decide⟩
 
 /-- **H8.** The WGSL lowering of the family rejects `emptyResults` with one issue: the empty
 array. -/
@@ -85,5 +85,28 @@ theorem shadowParamU32_wgsl_value :
       (shadowParamU32.toWgsl "shadow_param").eval [1] = some 2 ∧
       shadowParamU32.eval [1] = some 2 := by
   decide
+
+
+/-! ## Refused function names
+
+The per-target lowerings print the function name verbatim, and refuse a name with an issue for
+their target (`nameIssuesFor`). Checked by the kernel, on a program legal for both targets: a
+name that would end the function and start another, the empty name, two keywords and a name
+with upper case letters are refused with their issues, and with a valid name each lowering
+returns the shared lowering. -/
+
+/-- `[x + 8, y]`. -/
+private def pair : Ir.ArrayProgram := ⟨["x", "y"], [], [.add (.var "x") (.lit 8), .var "y"]⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match ArrayProgram.rustLower? n pair with
+      | .error is => is == nameIssuesFor .rust n && !is.isEmpty
+      | .ok _ => false) &&
+    (match ArrayProgram.wgslLower? n pair with
+      | .error is => is == nameIssuesFor .wgsl n && !is.isEmpty
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : ArrayProgram.rustLower? "inc" pair = .ok (pair.toRust "inc") := rfl
+example : ArrayProgram.wgslLower? "inc" pair = .ok (pair.toWgsl "inc") := rfl
 
 end Evidentc.Backend.ArrayDifference

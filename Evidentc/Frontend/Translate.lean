@@ -226,11 +226,13 @@ theorem Model.toWgsl_eval {m : Model} {p : Ir.Program} {f : Wgsl.U32FnDef} (name
     f.eval args = some (m.denote args) := by
   rw [p.toWgsl?_eval name f hf args, Model.toProgram_eval (Model.toChecked_toProgram h) args hl]
 
-/-- A checked program is accepted by both checked lowerings. -/
+/-- With a `Target.validName` function name, a checked program is accepted by both checked
+lowerings. -/
 theorem Model.toChecked_lowerings {m : Model} {p : Ir.Program} (name : String)
-    (h : m.toChecked = .ok p) :
+    (hn : Target.validName name = true) (h : m.toChecked = .ok p) :
     p.toRust? name = .ok (p.toRust name) ∧ p.toWgsl? name = .ok (p.toWgsl name) := by
   have hc := Model.toChecked_checked h
-  exact ⟨by simp [Ir.Program.toRust?, hc], by simp [Ir.Program.toWgsl?, hc]⟩
+  exact ⟨by simp [Ir.Program.toRust?, Target.checkName_of_valid _ hn, hc],
+    by simp [Ir.Program.toWgsl?, Target.checkName_of_valid _ hn, hc]⟩
 
 end Evidentc.Frontend

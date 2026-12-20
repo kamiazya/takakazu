@@ -172,4 +172,26 @@ def perCellMessage : String :=
 def toKernel? (name : String) (p : Ir.F32IndexedProgram) : Except String Kernel :=
   if perCellChecked p && entryNameOk name p then .ok (toKernel name p) else .error perCellMessage
 
+
+/-! ## Refused entry point names
+
+The name of the entry point is printed verbatim, and `entryNameOk` requires it to be
+`Target.validName`. Checked by the kernel, on a program that the lowering accepts with a valid
+name: a name that would end the function and start another, the empty name, two keywords and a
+name with upper case letters are refused. -/
+
+namespace NameTest
+
+/-- `b[i] = a[i] + a[i]` for `i < 3`. -/
+private def double : Ir.F32IndexedProgram :=
+  ⟨3, [("a", false), ("b", true)],
+    [.loop "i" 3 [.load "x" 0 (.var "i"), .store 1 (.var "i") (.add (.var "x") (.var "x"))]]⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    !(toKernel? n double).toBool) = true := by
+  decide +kernel
+example : (toKernel? "double" double).toBool = true := by decide +kernel
+
+end NameTest
+
 end Evidentc.Ir.Storage

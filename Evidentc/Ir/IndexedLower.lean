@@ -190,16 +190,19 @@ theorem Ir.IndexedProgram.toRust_run (name state : String) (p : Ir.IndexedProgra
   · rw [if_pos ⟨hs, hst⟩, if_pos hs, Ir.execIStmts_iStmtsToRust p.len [] [] p.body hb, Ir.execILet_words]
   · rw [if_neg (fun h' => hs h'.1), if_neg hs]
 
-/-- The checked lowering: refuses a program that is not `Ir.IndexedProgram.stateChecked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.IndexedProgram.stateChecked`. -/
 def Ir.IndexedProgram.toRust? (name state : String) (p : Ir.IndexedProgram) :
     Except String Rust.IndexedFnDef :=
-  if p.stateChecked state then .ok (p.toRust name state)
-  else .error Ir.IndexedProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.stateChecked state then .ok (p.toRust name state)
+    else .error Ir.IndexedProgram.uncheckedMessage
 
 theorem Ir.IndexedProgram.toRust?_run (name state : String) (p : Ir.IndexedProgram)
     (f : Rust.IndexedFnDef) (hf : p.toRust? name state = .ok f) (s : List (BitVec 32)) :
     f.run s = p.run s := by
   unfold Ir.IndexedProgram.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -207,8 +210,11 @@ theorem Ir.IndexedProgram.toRust?_run (name state : String) (p : Ir.IndexedProgr
   · cases hf
 
 theorem Ir.IndexedProgram.toRust?_ok_iff (name state : String) (p : Ir.IndexedProgram) :
-    (∃ f, p.toRust? name state = .ok f) ↔ p.stateChecked state = true := by
+    (∃ f, p.toRust? name state = .ok f) ↔ p.stateChecked state = true
+      ∧ Target.validName name = true := by
   unfold Ir.IndexedProgram.toRust?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -424,16 +430,19 @@ theorem Ir.IndexedProgram.toWgsl_noConstArith (name state : String) (p : Ir.Inde
   obtain ⟨-, -, hb, -⟩ := Ir.IndexedProgram.checked_parts h
   exact Ir.iStmtsToWgsl_noConstArith p.len [] [] p.body hb
 
-/-- The checked lowering: refuses a program that is not `Ir.IndexedProgram.stateChecked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.IndexedProgram.stateChecked`. -/
 def Ir.IndexedProgram.toWgsl? (name state : String) (p : Ir.IndexedProgram) :
     Except String Wgsl.IndexedFnDef :=
-  if p.stateChecked state then .ok (p.toWgsl name state)
-  else .error Ir.IndexedProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.stateChecked state then .ok (p.toWgsl name state)
+    else .error Ir.IndexedProgram.uncheckedMessage
 
 theorem Ir.IndexedProgram.toWgsl?_run (name state : String) (p : Ir.IndexedProgram)
     (f : Wgsl.IndexedFnDef) (hf : p.toWgsl? name state = .ok f) (o : Oob) (s : List (BitVec 32)) :
     f.run o s = p.run s := by
   unfold Ir.IndexedProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -443,6 +452,7 @@ theorem Ir.IndexedProgram.toWgsl?_run (name state : String) (p : Ir.IndexedProgr
 theorem Ir.IndexedProgram.toWgsl?_noConstArith (name state : String) (p : Ir.IndexedProgram)
     (f : Wgsl.IndexedFnDef) (hf : p.toWgsl? name state = .ok f) : f.noConstArith = true := by
   unfold Ir.IndexedProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -450,8 +460,11 @@ theorem Ir.IndexedProgram.toWgsl?_noConstArith (name state : String) (p : Ir.Ind
   · cases hf
 
 theorem Ir.IndexedProgram.toWgsl?_ok_iff (name state : String) (p : Ir.IndexedProgram) :
-    (∃ f, p.toWgsl? name state = .ok f) ↔ p.stateChecked state = true := by
+    (∃ f, p.toWgsl? name state = .ok f) ↔ p.stateChecked state = true
+      ∧ Target.validName name = true := by
   unfold Ir.IndexedProgram.toWgsl?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -460,5 +473,33 @@ theorem Ir.IndexedProgram.toWgsl?_ok_iff (name state : String) (p : Ir.IndexedPr
   · intro h
     rw [if_pos h]
     exact ⟨_, rfl⟩
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+namespace NameTest
+
+/-- Copy the word at index `2` of an array of three words to index `0`. -/
+private def copyWord : Ir.IndexedProgram := ⟨3, [.load "x" (.lit 2), .store (.lit 0) (.var "x")]⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match copyWord.toRust? n "s" with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match copyWord.toWgsl? n "s" with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : copyWord.toRust? "copy" "s" = .ok (copyWord.toRust "copy" "s") := rfl
+example : copyWord.toWgsl? "copy" "s" = .ok (copyWord.toWgsl "copy" "s") := rfl
+
+end NameTest
 
 end Evidentc

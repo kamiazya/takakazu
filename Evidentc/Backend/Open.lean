@@ -16,7 +16,9 @@ issue, and the proof obligation `sound` over that legality. Its definition names
 Rust and WGSL adapters in that form: their obligations are discharged by
 `Program.toRust_eval_of_legal` and `Program.toWgsl_eval_of_legal`. An open adapter emits every
 AST that the adapter emits (`Adapter.toOpen_emit`), and so the shared lowering of every checked
-program. The converse does not hold: the open form checks the target's legality only, and drops
+program with a `Target.validName` function name. An open adapter also brings the issues of a
+function name (`nameIssues`; `nameIssuesFor` of the target for `Adapter.toOpen`), since `emit`
+prints the name verbatim. The converse does not hold: the open form checks the target's legality only, and drops
 what `legalize` checks besides (the declaration check, unsupported operations, assumptions and
 requests), so it accepts more. `Difference.toOpen_accepts_more`: the WGSL adapter over the
 backend without rotation rejects `rotl(x, 7) + x` as unsupported, and its open form emits it.
@@ -82,6 +84,9 @@ structure OpenAdapter where
   legal : Ir.Program → Bool
   /-- A program is legal exactly when it has no issue. -/
   legal_iff : ∀ p, legal p = true ↔ issues p = []
+  /-- The issues of a function name for this adapter's target: `emit` prints the name
+  verbatim, and refuses one with an issue. -/
+  nameIssues : String → List Issue
   Ast : Type
   lower : String → Ir.Program → Ast
   eval : Ast → List (BitVec 32) → Option (BitVec 32)
@@ -93,10 +98,13 @@ structure OpenAdapter where
   offers_sound : ∀ name p, legal p = true → ∀ args,
     offers.relates (p.eval args) (eval (lower name p) args) = true
 
-/-- The lowering of a legal program, or its issues. -/
+/-- The lowering of a legal program with a function name without issue, or the issues: the
+program's, else the name's. -/
 def OpenAdapter.emit (a : OpenAdapter) (name : String) (p : Ir.Program) :
     Except (List a.Issue) a.Ast :=
-  if a.legal p then .ok (a.lower name p) else .error (a.issues p)
+  if a.legal p then
+    if a.nameIssues name = [] then .ok (a.lower name p) else .error (a.nameIssues name)
+  else .error (a.issues p)
 
 /-- What an open adapter emits is the lowering of the program itself, which is legal. -/
 theorem OpenAdapter.emit_eq_lower {a : OpenAdapter} {name : String} {p : Ir.Program}
@@ -104,8 +112,10 @@ theorem OpenAdapter.emit_eq_lower {a : OpenAdapter} {name : String} {p : Ir.Prog
   unfold OpenAdapter.emit at h
   split at h
   · next hl =>
-    cases h
-    exact ⟨rfl, hl⟩
+    split at h
+    · cases h
+      exact ⟨rfl, hl⟩
+    · cases h
   · cases h
 
 /-- What an open adapter emits returns what the program returns, on every list of arguments. -/
@@ -119,16 +129,20 @@ theorem OpenAdapter.emit_error_ne_nil {a : OpenAdapter} {name : String} {p : Ir.
     {ds : List a.Issue} (h : a.emit name p = .error ds) : ds ≠ [] := by
   unfold OpenAdapter.emit at h
   split at h
-  · cases h
+  · split at h
+    · cases h
+    · next hn =>
+      cases h
+      exact hn
   · next hl =>
     cases h
     intro hn
     exact hl ((a.legal_iff p).mpr hn)
 
-/-- A legal program is emitted as its lowering. -/
+/-- A legal program is emitted as its lowering, with a function name without issue. -/
 theorem OpenAdapter.emit_of_legal (a : OpenAdapter) (name : String) {p : Ir.Program}
-    (h : a.legal p = true) : a.emit name p = .ok (a.lower name p) := by
-  simp [OpenAdapter.emit, h]
+    (h : a.legal p = true) (hn : a.nameIssues name = []) : a.emit name p = .ok (a.lower name p) := by
+  simp [OpenAdapter.emit, h, hn]
 
 /-! ## Matching a required relation -/
 
@@ -223,6 +237,7 @@ def Adapter.toOpen (a : Adapter) : OpenAdapter where
   issues := Program.issuesFor a.backend.target
   legal := Program.legalFor a.backend.target
   legal_iff := Program.legalFor_iff_issuesFor a.backend.target
+  nameIssues := nameIssuesFor a.backend.target
   Ast := a.Ast
   lower := a.lower
   eval := a.eval
@@ -239,7 +254,7 @@ theorem Adapter.toOpen_emit {a : Adapter} {env : List String} {reqs : List Reque
     {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emit env reqs name p = .ok f) :
     a.toOpen.emit name p = .ok f := by
   obtain ⟨rfl, hl⟩ := Adapter.emit_eq_lower h
-  exact OpenAdapter.emit_of_legal a.toOpen name hl
+  exact OpenAdapter.emit_of_legal a.toOpen name hl (Adapter.emit_name h)
 
 /-- The Rust adapter as an open adapter: `sound` is `Program.toRust_eval_of_legal`. -/
 def rustOpenAdapter : OpenAdapter := rustAdapter.toOpen
@@ -255,15 +270,19 @@ theorem openAdapters_legal :
       wgslOpenAdapter.issues = Program.issuesFor .wgsl :=
   ⟨rfl, rfl, rfl, rfl⟩
 
-/-- The open Rust adapter emits the shared lowering of every checked program. -/
-theorem rustOpenAdapter_emit_checked (name : String) {p : Ir.Program} (h : p.checked = true) :
+/-- The open Rust adapter emits the shared lowering of every checked program, with a
+`Target.validName` function name. -/
+theorem rustOpenAdapter_emit_checked (name : String) (hn : Target.validName name = true)
+    {p : Ir.Program} (h : p.checked = true) :
     rustOpenAdapter.emit name p = .ok (p.toRust name) :=
-  Adapter.toOpen_emit (rustAdapter_emit_checked name h)
+  Adapter.toOpen_emit (rustAdapter_emit_checked name hn h)
 
-/-- The open WGSL adapter emits the shared lowering of every checked program. -/
-theorem wgslOpenAdapter_emit_checked (name : String) {p : Ir.Program} (h : p.checked = true) :
+/-- The open WGSL adapter emits the shared lowering of every checked program, with a
+`Target.validName` function name. -/
+theorem wgslOpenAdapter_emit_checked (name : String) (hn : Target.validName name = true)
+    {p : Ir.Program} (h : p.checked = true) :
     wgslOpenAdapter.emit name p = .ok (p.toWgsl name) :=
-  Adapter.toOpen_emit (wgslAdapter_emit_checked name h)
+  Adapter.toOpen_emit (wgslAdapter_emit_checked name hn h)
 
 /-- What the open WGSL adapter emits has no const-expression `+`, `-`, `*` or `/`. -/
 theorem wgslOpenAdapter_noConstArith {name : String} {p : Ir.Program} {f : Wgsl.U32FnDef}
@@ -281,14 +300,15 @@ theorem openAdapters_offer : rustOpenAdapter.offers = .exact ∧ wgslOpenAdapter
   ⟨rfl, rfl⟩
 
 /-- Under a required relation that `exact` satisfies (`exact` or `upToNaN`), the open Rust and
-WGSL adapters emit the shared lowering of every checked program. -/
+WGSL adapters emit the shared lowering of every checked program, with a `Target.validName`
+function name. -/
 theorem openAdapters_emitFor_checked {required : Relation}
-    (hr : Relation.exact.satisfies required = true) (name : String) {p : Ir.Program}
-    (h : p.checked = true) :
+    (hr : Relation.exact.satisfies required = true) (name : String)
+    (hn : Target.validName name = true) {p : Ir.Program} (h : p.checked = true) :
     rustOpenAdapter.emitFor required name p = .ok (p.toRust name) ∧
       wgslOpenAdapter.emitFor required name p = .ok (p.toWgsl name) := by
   rw [OpenAdapter.emitFor_of_satisfies _ hr, OpenAdapter.emitFor_of_satisfies _ hr,
-    rustOpenAdapter_emit_checked name h, wgslOpenAdapter_emit_checked name h]
+    rustOpenAdapter_emit_checked name hn h, wgslOpenAdapter_emit_checked name hn h]
   exact ⟨rfl, rfl⟩
 
 /-- Under a required `boundedUlps n`, which `exact` does not satisfy (two equal NaN patterns,
@@ -324,7 +344,7 @@ theorem weak_offer_rejected :
     rustUpToNaN.emitFor .exact "rot_add" rotAdd = .error (.relationTooWeak .exact .upToNaN) ∧
       rustOpenAdapter.emitFor .exact "rot_add" rotAdd = .ok (rotAdd.toRust "rot_add") :=
   ⟨OpenAdapter.emitFor_of_not_satisfies rustUpToNaN rfl _ _,
-    (openAdapters_emitFor_checked rfl "rot_add" rotAdd_checked).1⟩
+    (openAdapters_emitFor_checked rfl "rot_add" (by decide) rotAdd_checked).1⟩
 
 /-- `x`, the identity on one parameter. -/
 def ident : Program where
@@ -371,7 +391,7 @@ the single issue of the rotation's emulation. -/
 theorem rotlZero_open :
     rustOpenAdapter.emit "rotl_zero" rotlZero = .ok (rotlZero.toRust "rotl_zero") ∧
       wgslOpenAdapter.emit "rotl_zero" rotlZero = .error [⟨.rotl, .wgslRotationEmulation⟩] := by
-  refine ⟨OpenAdapter.emit_of_legal rustOpenAdapter _ (by decide), ?_⟩
+  refine ⟨OpenAdapter.emit_of_legal rustOpenAdapter _ (by decide) (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
   exact congrArg Except.error (show Program.issuesFor .wgsl rotlZero =
     ([⟨.rotl, .wgslRotationEmulation⟩] : List Evidentc.Backend.Issue) by decide)
@@ -383,7 +403,7 @@ theorem uselessComparison_open :
         .ok (uselessComparison.toWgsl "useless_comparison") ∧
       rustOpenAdapter.emit "useless_comparison" uselessComparison =
         .error [⟨.select, .rustUselessComparison⟩] := by
-  refine ⟨OpenAdapter.emit_of_legal wgslOpenAdapter _ (by decide), ?_⟩
+  refine ⟨OpenAdapter.emit_of_legal wgslOpenAdapter _ (by decide) (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
   exact congrArg Except.error (show Program.issuesFor .rust uselessComparison =
     ([⟨.select, .rustUselessComparison⟩] : List Evidentc.Backend.Issue) by decide)
@@ -410,11 +430,49 @@ theorem toOpen_accepts_more :
     (∃ ds, wgslNoRotationAdapter.emit wgslAssumptions [] "rot_add" rotAdd = .error ds ∧
         Diagnostic.unsupported .wgsl .rotl ∈ ds) ∧
       wgslNoRotationAdapter.toOpen.emit "rot_add" rotAdd = .ok (rotAdd.toWgsl "rot_add") := by
-  refine ⟨?_, OpenAdapter.emit_of_legal _ _ (by decide)⟩
+  refine ⟨?_, OpenAdapter.emit_of_legal _ _ (by decide) (by decide)⟩
   obtain ⟨ds, h, hm⟩ := legalize_without_rejects wgslBackend .rotl wgslAssumptions [] rotAdd
     (by decide)
-  exact ⟨ds, Adapter.emit_error.mpr h, hm⟩
+  exact ⟨ds, (Adapter.emit_error (by decide)).mpr h, hm⟩
 
 end Difference
+
+
+/-! ## Refused function names
+
+The adapters print the function name verbatim. `Adapter.emit` refuses a name with an issue for
+its target with `nameDiagnostics`, and the open adapters with their `nameIssues`
+(`nameIssuesFor` for `Adapter.toOpen`). Checked by the kernel, on a checked program: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused, and with a valid name the shared lowering is emitted. -/
+
+namespace NameTest
+
+/-- `x + 8`. -/
+private def incr8 : Ir.Program := ⟨["x"], [], .add (.var "x") (.lit 8)⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match rustAdapter.emit rustAssumptions [] n incr8 with
+      | .error ds => ds == nameDiagnostics .rust n && !ds.isEmpty
+      | .ok _ => false) &&
+    (match wgslAdapter.emit wgslAssumptions [] n incr8 with
+      | .error ds => ds == nameDiagnostics .wgsl n && !ds.isEmpty
+      | .ok _ => false) &&
+    (match rustOpenAdapter.emit n incr8 with
+      | .error is => @BEq.beq (List Issue) _ is (nameIssuesFor .rust n) && !is.isEmpty
+      | .ok _ => false) &&
+    (match wgslOpenAdapter.emit n incr8 with
+      | .error is => @BEq.beq (List Issue) _ is (nameIssuesFor .wgsl n) && !is.isEmpty
+      | .ok _ => false) &&
+    (match rustOpenAdapter.emitFor .exact n incr8 with
+      | .error (.issues is) => @BEq.beq (List Issue) _ is (nameIssuesFor .rust n) && !is.isEmpty
+      | _ => false)) = true := by
+  decide +kernel
+example : rustAdapter.emit rustAssumptions [] "inc" incr8 = .ok (incr8.toRust "inc") := rfl
+example : wgslAdapter.emit wgslAssumptions [] "inc" incr8 = .ok (incr8.toWgsl "inc") := rfl
+example : rustOpenAdapter.emit "inc" incr8 = .ok (incr8.toRust "inc") := rfl
+example : wgslOpenAdapter.emitFor .exact "inc" incr8 = .ok (incr8.toWgsl "inc") := rfl
+
+end NameTest
 
 end Evidentc.Backend

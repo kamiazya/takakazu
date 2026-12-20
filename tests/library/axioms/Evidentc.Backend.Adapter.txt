@@ -1,6 +1,7 @@
 'Evidentc.Backend.Adapter.emit_eq_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.Adapter.emit_error' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.Adapter.emit_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.Adapter.emit_name' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.Adapter.emit_of_illegal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.Adapter.emit_of_legal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.Adapter.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
