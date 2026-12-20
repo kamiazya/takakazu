@@ -1,0 +1,18 @@
+# RealizationProductPath: a trial of the product path from a need to code (preregistered in
+# PREREGISTRATION.md). It imports only Evident and Evidentc, at the commit under trial, and
+# goes through Need, Fit, Plan, selectWith with a quality requirement, Plan.check with a
+# request, and Plan.toRust? / Plan.toWgsl?, with every refusal that those modules state.
+name = "realization-product-path"
+defaultTargets = ["ProductPath", "generate"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "ProductPath"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"
