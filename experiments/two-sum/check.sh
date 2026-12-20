@@ -10,7 +10,9 @@
 # mutated programs, FastTwoSum with z = s - b, TwoSum with da = a - bp, Dekker's TwoProd with the
 # last term al * bh and with the split constant 2049 in place of 4097, must pass the IR check and
 # be refuted on known pairs by evaluation in the kernel), axioms of the theorems (none may trust
-# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the static cost of the
+# Lean.ofReduceBool), code generation (rust, wesl, vectors, manifest), the claim records of the
+# manifest against the committed claims.pin (scripts/claims-pin.py; a copy without the refuted
+# claim must fail), the static cost of the
 # emitted functions against the committed cost.json (scripts/cost-check.py, with its negative
 # control), rustc on the emitted Rust and naga on the emitted WESL (through the shared checker),
 # the vectors against a Python implementation with exact rational arithmetic (and a changed
@@ -170,6 +172,40 @@ grep -qF 'let z: f32 = (s) - (a);' out/two_sum.rs || { echo "out/two_sum.rs: no 
 grep -qF 'let bp: f32 = (s) - (ap);' out/two_sum.rs || { echo "out/two_sum.rs: no bp = s - ap" >&2; exit 1; }
 grep -qF 'return (da) + (db);' out/two_sum.wesl || { echo "out/two_sum.wesl: no da + db" >&2; exit 1; }
 grep -qF 'let ca: f32 = (4097.) * (a);' out/two_sum.wesl || { echo "out/two_sum.wesl: no split by 4097" >&2; exit 1; }
+
+step "claims pin: the claim records of the manifest equal the committed claims.pin (scripts/claims-pin.py); a negative control"
+pin="$PWD/../../scripts/claims-pin.py"
+python3 -I "$pin" verify claims.pin out/manifest.json
+# Teeth, on copies. The pin names a manifest by its path, so the control runs in out/claims-pin,
+# with a copy of the committed pin and the changed manifest under the same relative path. The
+# unchanged copy must pass there, so that the control fails for its change only.
+rm -rf out/claims-pin
+mkdir -p out/claims-pin/out
+cp claims.pin out/claims-pin/claims.pin
+cp out/manifest.json out/claims-pin/out/manifest.json
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin out/manifest.json) > /dev/null
+# The refuted claim removed from the manifest.
+python3 -I - out/manifest.json out/claims-pin/out/manifest.json gpu_sum_relation_lavapipe <<'PY'
+import json, sys
+source, copy, claim = sys.argv[1:]
+manifest = json.load(open(source))
+kept = [c for c in manifest["claims"] if c["claim"] != claim]
+removed = [c for c in manifest["claims"] if c["claim"] == claim]
+if [c["status"] for c in removed] != ["refuted"]:
+    sys.exit(f"{claim} is not exactly one refuted claim of {source}")
+manifest["claims"] = kept
+json.dump(manifest, open(copy, "w"))
+PY
+set +e
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin out/manifest.json) > out/claims-pin-refuted-removed.log 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -qF $'!! refuted record removed: manifest=out/manifest.json\tclaim=gpu_sum_relation_lavapipe' out/claims-pin-refuted-removed.log; then
+  cat out/claims-pin-refuted-removed.log >&2
+  echo "claims-pin.py did not report the removed refuted record with exit code 1 (exit code $rc)" >&2
+  exit 1
+fi
+echo "claims-pin.py rejects a manifest without the refuted claim"
 
 step "static cost: the committed cost.json equals the generator's (scripts/cost-check.py)"
 lake exe generate cost > out/cost.json

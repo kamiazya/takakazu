@@ -12,6 +12,8 @@
 # mathlib, every Lean process under a bound of 3 GiB of resident memory); no native_decide;
 # axioms of the theorems (none may trust Lean.ofReduceBool), and every theorem that a proven
 # claim of the manifest names must be among them; code generation (rust, vectors, manifest);
+# the claim records of the manifest against the committed claims.pin (scripts/claims-pin.py; a
+# copy without a refuted claim must fail);
 # the vectors against Python's int (check_vectors.py), and six vectors with a wrong outcome,
 # which must each fail it with exactly one mismatch, at the added line; rustc on the emitted
 # Rust (through the shared checker); the requirement checker (the proven claims met;
@@ -153,6 +155,40 @@ exact 6 5 11 1 = shrunk 2 2 3 local-minimum 1 1 1
 checked 5 0 5 1 = outside-domain
 checked 4 5 9 1 = not-reproduced
 LINES
+
+step "claims pin: the claim records of the manifest equal the committed claims.pin (scripts/claims-pin.py); a negative control"
+pin="$PWD/../../scripts/claims-pin.py"
+python3 -I "$pin" verify claims.pin out/manifest.json
+# Teeth, on copies. The pin names a manifest by its path, so the control runs in out/claims-pin,
+# with a copy of the committed pin and the changed manifest under the same relative path. The
+# unchanged copy must pass there, so that the control fails for its change only.
+rm -rf out/claims-pin
+mkdir -p out/claims-pin/out
+cp claims.pin out/claims-pin/claims.pin
+cp out/manifest.json out/claims-pin/out/manifest.json
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin out/manifest.json) > /dev/null
+# One of the refuted claims removed from the manifest.
+python3 -I - out/manifest.json out/claims-pin/out/manifest.json shrunk_is_globally_minimal <<'PY'
+import json, sys
+source, copy, claim = sys.argv[1:]
+manifest = json.load(open(source))
+kept = [c for c in manifest["claims"] if c["claim"] != claim]
+removed = [c for c in manifest["claims"] if c["claim"] == claim]
+if [c["status"] for c in removed] != ["refuted"]:
+    sys.exit(f"{claim} is not exactly one refuted claim of {source}")
+manifest["claims"] = kept
+json.dump(manifest, open(copy, "w"))
+PY
+set +e
+(cd out/claims-pin && python3 -I "$pin" verify claims.pin out/manifest.json) > out/claims-pin-refuted-removed.log 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ] || ! grep -qF $'!! refuted record removed: manifest=out/manifest.json\tclaim=shrunk_is_globally_minimal' out/claims-pin-refuted-removed.log; then
+  cat out/claims-pin-refuted-removed.log >&2
+  echo "claims-pin.py did not report the removed refuted record with exit code 1 (exit code $rc)" >&2
+  exit 1
+fi
+echo "claims-pin.py rejects a manifest without a refuted claim"
 
 step "every theorem named by a proven or refuted claim is listed in Axioms.lean"
 python3 - out/manifest.json Axioms.lean <<'PY'
