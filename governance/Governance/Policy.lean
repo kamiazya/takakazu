@@ -1,7 +1,7 @@
 import Governance.Model
 
 /-!
-# The placement policy, version 6, as data
+# The placement policy, version 7, as data
 
 This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
 and, for every destination, which criteria are mandatory requirements (with the evidence
@@ -18,7 +18,7 @@ namespace Governance
 
 open Evident.Verification.Assurance (Status)
 
-namespace V6
+namespace V7
 
 private def c (name : String) : CriterionId := ⟨name⟩
 
@@ -144,7 +144,7 @@ def retain : DestinationPolicy where
     , "common.reproducible", "common.ownership" ].map (na · why)
       ++ others ["retain.record"]
 
-/-- Version 6 of the policy. Version 1 allowed the destination's own package in the closures of
+/-- Version 7 of the policy. Version 1 allowed the destination's own package in the closures of
 `evidentc-core` and `evident-std-core` (`Closure.allowedFor`). Version 2 added the delegation of
 approval to agents before the first release 0.1, which is part of the lifecycle
 (`Lifecycle.step`, `Lifecycle.World.beforeFirstRelease`), not of this data. Version 3 rewords
@@ -159,15 +159,18 @@ collector, not used by the assessment); it changes no requirement and no applica
 narrows the delegation before the first release 0.1: it does not cover a pull request that puts
 target-specific implementation of a new backend on `main`, which is part of the lifecycle
 (`Lifecycle.PullRequest.newTargetCode`), not of this data; it changes no requirement and no
-applicability. The digest is filled when the version is published. -/
+applicability. Version 7 lets incubation be shown by a trial in an external research repository
+or on a branch with a draft pull request, with an incubation record and its independent review
+(process rules of the document, not of this data); it changes no criterion, requirement,
+applicability, kind or assurance. The digest is filled when the version is published. -/
 def policy : Policy where
-  version := { version := 6, digest := "unpublished" }
+  version := { version := 7, digest := "unpublished" }
   criteria := criteria
   destinations :=
     [evidentcCore, evidentStdCore, sharedMath, modelKernel, testInfrastructure,
       externalIntegration, retain]
 
-end V6
+end V7
 
 /-! ## Well-formedness -/
 
@@ -194,6 +197,6 @@ def Policy.wellFormed (p : Policy) : Bool :=
         nodup d.classified && d.classified.length == ids.length &&
         ids.all (d.classified.contains ·)
 
-theorem V6.policy_wellFormed : V6.policy.wellFormed = true := by decide
+theorem V7.policy_wellFormed : V7.policy.wellFormed = true := by decide
 
 end Governance

@@ -95,6 +95,21 @@ profile as it was given (`Record.profile`), and an exclusion lists the failing r
 as they were asked of the candidate, with the candidate's subject where the requirement
 stated none.
 
+**A weaker record over the same range excludes.** The assurance model compares the records of
+one range: a claim serves a requirement only when every claim that the requirement reads over
+the same range also meets its level without an assumption (`Assurance.Requirement.Serves`,
+`Assurance.Requirement.not_serves_of_not_good`). So a correct but weaker claim of a candidate,
+at a lower level or with an assumption, with the id and the subject that the requirement reads
+and over the same range as a claim that meets the requirement, makes the requirement unmet,
+unless a claim over another range serves it, and the candidate is then excluded with
+`unmetAssurance`, although that claim alone meets the requirement. The example `twoClaims .proven .tested` below pins this, in either order
+of the claims. A record over another range is not compared
+(`Assurance.Requirement.Serves.cons_of_other_range`): a weaker claim over a range that no
+supporting claim states leaves a met requirement met, when it is not a refutation that applies
+and its range is well-formed (`Assurance.Requirement.SatisfiedWith.cons_of_other_range`). The
+selection does not decide which records a caller meant to count, so a caller should not attach
+to a candidate a weaker record over the same range that it does not mean to count.
+
 **The comparison on given verdicts is internal.** The comparison that `selectWith` runs
 (`select`, with `selectSorted`, `survivors`, `decideSurvivors` and `compareByObjectives`)
 takes `Selection.Facts`, whose verdict is a field: called directly, a hand-written `met`
@@ -168,6 +183,11 @@ The decision is `chosen` only when the comparison leaves exactly one survivor, a
 and a survivor still compared has no value for it, the decision is `undetermined`: the absent
 value is not read as the best or the worst. An objective that is not consulted, because one
 survivor was already left, needs no value.
+
+The comparison on an objective is stated with Quality's order `Metric.NoWorse`, lifted to two
+candidates that both have a value (`AtLeastAsGood`), and `best_spec` states that the best value is no
+worse than every value: Quality owns the order and the meaning of a bound, and this module
+owns evaluating the candidates, choosing, breaking ties and the record.
 
 A metric that occurs twice in the requirement does not change its meaning. A hard constraint
 is applied for each of its occurrences, and a candidate must be within all of them. An
@@ -364,9 +384,11 @@ neither stronger nor weaker than the reading by the requirement as written:
 5. a refuted claim that states the candidate's subject had no effect before and now excludes
    the candidate, unless its range is provably elsewhere;
 6. a claim about the candidate's subject that carries an assumption, or is below the level
-   asked, had no effect before and now counts: when its range supports the requirement, the
-   requirement is unmet, also beside a claim that meets it, as for such a claim that states
-   no subject before.
+   asked, had no effect before and now counts, as such a claim that states no subject counted
+   before: over the same range as a claim that meets the requirement, it makes the requirement
+   unmet, unless a claim over another range serves it; over a range that no supporting claim
+   states, it leaves a met requirement met, when its range is well-formed and it is not a
+   refutation that applies (item 5).
 
 The list is not exhaustive. The rule is this: for a requirement that states no subject, a
 claim of the candidate counts exactly when its subject is the candidate's own, where before
@@ -660,8 +682,7 @@ theorem assuranceExclusions_check_perm {claims claims' : List Assurance.Claim}
 
 /-- `c` is at least as good as `c'` on `m`, both with a value. -/
 def AtLeastAsGood (m : Metric) (c c' : Facts) : Prop :=
-  ∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧
-    if m.lowerIsBetter then v ≤ v' else v' ≤ v
+  ∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧ m.NoWorse v v'
 
 private theorem compareByObjectives_chosen_mem :
     ∀ (ms : List Metric) (s : List Facts) {n : String} {d : Option Metric},
@@ -703,8 +724,8 @@ private theorem compareByObjectives_ne_duplicateNames :
 
 /-- The best value is at least as good as every value. -/
 theorem best_spec (m : Metric) {vs : List Nat} {v : Nat} (hv : v ∈ vs) :
-    if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs := by
-  unfold best
+    m.NoWorse (best m vs) v := by
+  unfold Metric.NoWorse best
   cases hm : m.lowerIsBetter with
   | true =>
     simp only [ite_true]

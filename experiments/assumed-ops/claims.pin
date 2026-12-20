@@ -1,4 +1,60 @@
-# claims-pin v1
+# claims-pin v2
+kind=domain	claim=channel_bound_under_rust_contract	domain=-
+kind=domain	claim=channel_bound_under_wgsl_contract	domain=-
+kind=domain	claim=channel_error_bound_rust	domain=-
+kind=domain	claim=conservative_extension	domain=-
+kind=domain	claim=contract_instances	domain=-
+kind=domain	claim=cpu_controls	domain=-
+kind=domain	claim=cpu_matches_vectors	domain=-
+kind=domain	claim=exp_polynomial_error_bound	domain=-
+kind=domain	claim=gpu_control	domain=-
+kind=domain	claim=lavapipe_exp_within_relative_reading	domain=-
+kind=domain	claim=lavapipe_exp_within_wgsl_bound	domain=-
+kind=domain	claim=other_platforms	domain=-
+kind=domain	claim=program_checked	domain=-
+kind=domain	claim=reference_matches_python	domain=-
+kind=domain	claim=reference_within_margin	domain=-
+kind=domain	claim=rust_exp_exhaustive	domain=-
+kind=domain	claim=rust_exp_sample	domain=-
+kind=domain	claim=rust_exp_within_bound	domain=-
+kind=domain	claim=rust_f32_is_ieee_binary32	domain=-
+kind=domain	claim=rust_lowering_relative	domain=-
+kind=domain	claim=rust_output_parses	domain=-
+kind=domain	claim=target_semantics_faithful	domain=-
+kind=domain	claim=time_measurements	domain=-
+kind=domain	claim=wesl_output_validates	domain=-
+kind=domain	claim=wgsl_channel_tolerance	domain=-
+kind=domain	claim=wgsl_exp_within_bound	domain=-
+kind=domain	claim=wgsl_lowering_relative	domain=-
+kind=require	claim=channel_error_bound_rust	required=proven	subject=-	domain=-	allowed=-
+kind=require	claim=exp_polynomial_error_bound	required=proven	subject=-	domain=-	allowed=-
+kind=subject	claim=channel_bound_under_rust_contract	subject=-
+kind=subject	claim=channel_bound_under_wgsl_contract	subject=-
+kind=subject	claim=channel_error_bound_rust	subject=-
+kind=subject	claim=conservative_extension	subject=-
+kind=subject	claim=contract_instances	subject=-
+kind=subject	claim=cpu_controls	subject=-
+kind=subject	claim=cpu_matches_vectors	subject=-
+kind=subject	claim=exp_polynomial_error_bound	subject=-
+kind=subject	claim=gpu_control	subject=-
+kind=subject	claim=lavapipe_exp_within_relative_reading	subject=-
+kind=subject	claim=lavapipe_exp_within_wgsl_bound	subject=-
+kind=subject	claim=other_platforms	subject=-
+kind=subject	claim=program_checked	subject=-
+kind=subject	claim=reference_matches_python	subject=-
+kind=subject	claim=reference_within_margin	subject=-
+kind=subject	claim=rust_exp_exhaustive	subject=-
+kind=subject	claim=rust_exp_sample	subject=-
+kind=subject	claim=rust_exp_within_bound	subject=-
+kind=subject	claim=rust_f32_is_ieee_binary32	subject=-
+kind=subject	claim=rust_lowering_relative	subject=-
+kind=subject	claim=rust_output_parses	subject=-
+kind=subject	claim=target_semantics_faithful	subject=-
+kind=subject	claim=time_measurements	subject=-
+kind=subject	claim=wesl_output_validates	subject=-
+kind=subject	claim=wgsl_channel_tolerance	subject=-
+kind=subject	claim=wgsl_exp_within_bound	subject=-
+kind=subject	claim=wgsl_lowering_relative	subject=-
 manifest=out/manifest.json	claim=channel_bound_under_rust_contract	subject=-	domain=-	status=proven	evidence=sha256:a4849fb277e35203f8773abdcfd013f2baf0afd4b91ac1b4b0ada19933d664f8	scope=sha256:801499afb0e24e2c1e242f5a55b33345cd503a0352121adbde09032b1ba8bb00	carried=-	premises=-	table=unknown	extra=-
 manifest=out/manifest.json	claim=channel_bound_under_wgsl_contract	subject=-	domain=-	status=proven	evidence=sha256:d338e8e3576e7ccc0c34ebdb0d89a03750819bcfab3306e0dafe29fb224b11cd	scope=sha256:72d438f2222271cba22996332df19ae37d0d7f5f18bbfd7ff3be28c630d6ddd8	carried=-	premises=-	table=unknown	extra=-
 manifest=out/manifest.json	claim=channel_error_bound_rust	subject=-	domain=-	status=assumed	evidence=sha256:a231957a648a8f8108d15ad29dbc90918d806c0ba029a9efade6076e723aa21d	scope=sha256:34828310b2f6fe874b319c89a0b281e1cfcd19d406293ff7e50842dc5562a4b5	carried=rust_exp_within_bound+rust_f32_is_ieee_binary32+target_semantics_faithful	premises=channel_bound_under_rust_contract+rust_lowering_relative+rust_exp_within_bound+rust_f32_is_ieee_binary32+target_semantics_faithful	table=unknown	extra=-
