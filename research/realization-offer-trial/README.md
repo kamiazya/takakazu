@@ -12,7 +12,7 @@ after the run (see "Run" below); nothing here is a result.
 | Path | What it is |
 | --- | --- |
 | `oracle/` | Oracle A (`select_oracle.py`) and tool E (`stmtdiff/`), fixed first; pinned in `oracle/SHA256SUMS` |
-| `lakefile.toml`, `lake-manifest.json`, `lean-toolchain` | The Lake package `realization-offer-trial`, which requires the library by path (`../..`) |
+| `lakefile.toml.in`, `lake-manifest.json.in`, `lean-toolchain` | The templates of the Lake package `realization-offer-trial`, which requires the library by path (`../..`); `tools/modules.py` copies them, as `lakefile.toml` and `lake-manifest.json`, into the directory of each combination |
 | `OfferTrial/Base.lean` | Literals, claims K1 to K8, claim subsets, metrics, quality requirements, JSON helpers |
 | `OfferTrial/Twins.lean` | P2(c): candidates without own requirements, and their records under `selectWith` |
 | `OfferTrial/Fixture.lean` | The offers, lists L1 to L5, unfit offers, requests, profiles, and trial 2's candidates |

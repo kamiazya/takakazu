@@ -3,7 +3,8 @@
 
 Usage: python3 -I tools/modules.py COMBINATION TRIALDIR DESTDIR
 
-Copies the package files (lakefile.toml, lake-manifest.json, lean-toolchain), the modules of
+Copies the package files (lakefile.toml and lake-manifest.json from their templates
+`lakefile.toml.in` and `lake-manifest.json.in`, and lean-toolchain), the modules of
 OfferTrial/ and the files of mains/ that the combination builds (the table below, fixed with
 the trial code) from TRIALDIR to DESTDIR. For a combination without `Feasible`, the lines from
 `-- BEGIN feasible` to `-- END feasible` are removed from the copies. Prints what it copied.
@@ -60,8 +61,12 @@ def main():
     modules, mains, feasible = TABLE[comb]
     (dst / "OfferTrial").mkdir(parents=True, exist_ok=True)
     (dst / "mains").mkdir(parents=True, exist_ok=True)
-    for f in ["lakefile.toml", "lake-manifest.json", "lean-toolchain"]:
-        shutil.copy(src / f, dst / f)
+    # The package files are kept as templates (`.in`), so that the directory of the trial,
+    # whose modules import product modules that only some combinations have, is not itself
+    # a Lake package; the copies are byte for byte the templates.
+    for f in ["lakefile.toml", "lake-manifest.json"]:
+        shutil.copy(src / f"{f}.in", dst / f)
+    shutil.copy(src / "lean-toolchain", dst / "lean-toolchain")
     for m in modules:
         text = (src / "OfferTrial" / f"{m}.lean").read_text()
         (dst / "OfferTrial" / f"{m}.lean").write_text(text if feasible else strip(text))

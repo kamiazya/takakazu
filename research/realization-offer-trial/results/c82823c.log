@@ -1764,6 +1764,13 @@ D9. mains/Grid.lean, check.sh: the grid executable takes an optional chunk `K N`
     on names), over an hour per grid on one core. The C2 run with D6 to D8 was stopped
     after 18 minutes in its plain grid (no line printed, the list being built first) and is
     rerun.
+D10. lakefile.toml, lake-manifest.json, tools/modules.py, README.md: after the run, the two
+    package files are kept as the templates lakefile.toml.in and lake-manifest.json.in, and
+    tools/modules.py copies them under their names into each combination. The research
+    directory is then no Lake package, which the placement collector requires: its modules
+    import product modules that only some combinations have. Not a built input: for every
+    combination of the table, the files that tools/modules.py writes are byte for byte those
+    of the version that ran (compared with diff -r over all eleven).
 
 ######## MUTATION JUDGEMENTS (Amendment 2)
 # Mutation judgements (Amendment 2)

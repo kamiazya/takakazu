@@ -175,7 +175,9 @@ RUSTUP_TOOLCHAIN=1.97.1 LEAN_NUM_THREADS=1 ./check.sh
 
 - **Lean:** `leanprover/lean4:v4.36.0`, in `lean-toolchain` at every combination and in the
   research directory.
-- **Lake packages:** `lake-manifest.json` of the root, of `std/` and of the research directory;
+- **Lake packages:** `lake-manifest.json` of the root and of `std/`, and the template
+  `lake-manifest.json.in` of the research directory (copied as `lake-manifest.json` into each
+  combination);
   path packages only, no mathlib and no git dependency.
 - **Rust:** `rustc` 1.97.1, called directly, with no Cargo and no `Cargo.lock`.
 - **Other tools:** naga-cli 30.0.2; Python 3 run as `python3 -I`.
