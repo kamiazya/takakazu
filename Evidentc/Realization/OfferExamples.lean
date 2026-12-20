@@ -184,8 +184,9 @@ def namedSplitOffer : Offer scale needBoth wordConvention where
   .duplicateNames ["split"]
 
 /-- **The impostor is chosen only on a claim about its own text.** For every list of claims,
-profile and quality requirement: when the impostor's derived candidate is chosen, a claim at
-hand with the claim id of `split` is about the site with the text generated for the
+profile and quality requirement, with the impostor as the only offer (the general form for any
+list of offers is `Offer.chosen_supported`): when the impostor's derived candidate is chosen,
+a claim at hand with the claim id of `split` is about the site with the text generated for the
 impostor, over a range that covers the bounds, at the level asked and without an
 assumption. -/
 theorem impostor_evidence {cs : List Assurance.Claim} {p : Assurance.Profile}

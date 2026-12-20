@@ -53,10 +53,14 @@ and are not kernel-checked facts.
 What this does not establish: that the claim id means the same guarantee to the issuer as to
 the realization, that the issuer examined the text, and that the fit decision was given by
 whoever wrote the realization; these are the trust boundary of `Plan.check` as well. The
-static counts are those of the program before any rewrite: `Plan.code?` lowers that program,
-so the two agree, and a count is not a time. Offers are for `u32` lowerings only. Selection
-is still by `selectWith` on an explicit list; no target capability, environment or tie rule
-is added here.
+static counts are those of the program before any rewrite: they count the same checked
+program that `Plan.code?` lowers, not the printed text, and a count is not a time. Offers are
+for `u32` lowerings only. Selection is still by `selectWith` on an explicit list; no target
+capability, environment or tie rule is added here. A chosen candidate is not yet shown to pass
+`Plan.check`: its own claim requirement is supported (`Offer.chosen_supported`), but the
+further requirements of the request and the availability of its site are not examined by the
+selection. A hand-written `Candidate` with an empty `own` can still be chosen on a claim about
+another realization; only derived candidates carry their own requirement.
 
 **Open point.** `selectWith` records, for an excluded candidate, the reasons of the first
 step that excludes it, in the order ambiguity, hard constraints, assurance. A derived
