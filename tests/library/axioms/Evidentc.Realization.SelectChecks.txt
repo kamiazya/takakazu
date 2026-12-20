@@ -1,0 +1,65 @@
+'Evidentc.Realization.Selection.Candidate.blocked_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.blocked_prerequisite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.Selection.Candidate.checks_claims_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.checks_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.exclusion_matched' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.flagged_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.mem_checks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.notApplicable_only' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.own_flagged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Selection.Candidate.requirement_flagged_of_unmet' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.ambiguities_ne_nil_of_count' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.assuranceStatus_conforms' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.assuranceStatus_flagged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.assuranceStatus_nonconforming' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.boundStatus_conforms' depends on axioms: [propext]
+'Evidentc.Realization.boundStatus_flagged' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.boundStatus_nonconforming' depends on axioms: [propext]
+'Evidentc.Realization.boundStatus_of_ambiguous' depends on axioms: [propext]
+'Evidentc.Realization.boundStatus_undecidable' does not depend on any axioms
+'Evidentc.Realization.diagnose_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.diagnose_count_of_own_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.diagnose_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.diagnose_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.entryChecks_blocked_prerequisite' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.entryChecks_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.entryChecks_notApplicable_only' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.entryChecks_of_name_repeated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.entryChecks_of_subject_repeated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.entryChecks_of_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.exclusions_eq_nil_iff' depends on axioms: [propext]
+'Evidentc.Realization.gate_item' depends on axioms: [propext]
+'Evidentc.Realization.hardExclusions_eq_nil_iff' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.mem_diagnose' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.mem_entryChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.refutedFor_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.requirementStatus_conforms_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.requirementStatus_flagged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.requirementStatus_nonconforming' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectWithDiagnostics_duplicateNames' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectWithDiagnostics_duplicateSubjects' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.selectWithDiagnostics_excluded_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectWithDiagnostics_fst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectWithDiagnostics_snd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.valuesStatus_flagged' depends on axioms: [propext]
+'_private.Evidentc.Realization.SelectChecks.0.Evidentc.Realization.check_ne_met_of_mem' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.SelectChecks.0.Evidentc.Realization.check_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.SelectChecks.0.Evidentc.Realization.exists_count_of_not_nodup' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.SelectChecks.0.Evidentc.Realization.mem_exclusions' depends on axioms: [propext]
+'_private.Evidentc.Realization.SelectChecks.0.Evidentc.Realization.repeated_ne_nil' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.SelectChecks.0.Evidentc.Realization.requirementStatus_perm' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
