@@ -19,12 +19,11 @@ every control that serves them is caught (N1, N2, N4, N5, N6, N7); the reuse con
 hold; H5 holds. The non-critical H7 and H12 hold too, and so does the non-critical part of H13
 (no further kind of glue).
 
-The run log is [results/e66623c-uncommitted.log](results/e66623c-uncommitted.log). It ran on
-the files of this directory before they were committed, so it names `e66623c` as `HEAD` and
-reports "working tree: changes ... (not committed)". The verdict is to be confirmed by the run
-at the trial commit, whose log will be `results/<commit>.log`; until then it rests on this run.
-The public independent review that the preregistration asks for after the run has not taken
-place yet.
+The run log is [results/6ac5be0.log](results/6ac5be0.log), the run at the trial commit
+`6ac5be0` with a clean working tree for this directory and its unit. An earlier run on HEAD
+`e66623c` with these files uncommitted gave the same output except for its header line on the
+working tree, the commit that R4 names, and one lint warning (no README yet). The public
+independent review that the preregistration asks for after the run is in progress.
 
 ## Commits and versions
 

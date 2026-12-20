@@ -1,7 +1,7 @@
 ==> versions
-commit: e66623c76177878f29c148bf459751e50cbcddad
+commit: 6ac5be0e01de2f668e592d000d6604d402938c31
 preregistration commit: e66623c76177878f29c148bf459751e50cbcddad
-working tree: changes under experiments/realization-plan-check or its unit (not committed)
+working tree: clean for experiments/realization-plan-check and its unit
 Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
 rustc 1.97.1 (8bab26f4f 2026-07-14)
 30.0.2
@@ -69,7 +69,7 @@ results/f685c4d.log:3312:accepted: 'ProductPath.pD_invalidName': propext, Classi
 ==> R4: the second trial's check.sh, unchanged, at the run commit (outputs in its ignored out/ and .lake/)
 exit code: 0 (full output in out/r4.log, 5703 lines)
   r4: ==> versions
-  r4: commit: e66623c76177878f29c148bf459751e50cbcddad
+  r4: commit: 6ac5be0e01de2f668e592d000d6604d402938c31
   r4: ==> lake build of evident-std alone (std/, Lean core only)
   r4: Build completed successfully (25 jobs).
   r4: ==> lake build of the shared evidentc library alone (repository root, no mathlib), every process under 3 GiB of resident memory
@@ -3347,7 +3347,6 @@ Hint: Replace the deprecated name:
 Build completed successfully (84 jobs).
 ==> scan of the Lean sources, and lint-experiments.py
 no forbidden word in: PlanCheck PlanCheck.lean Main.lean Axioms.lean controls
-W-readme realization-plan-check: no README.md
 W-shared-build realization-plan-check: check.sh has no step that builds a shared package before its own, so a failure there is not told apart: `(cd ../.. && lake build)`
 lint-experiments.py: no finding of code E for realization-plan-check
 ==> axioms of the registered theorems
