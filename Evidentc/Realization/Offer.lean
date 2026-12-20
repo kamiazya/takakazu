@@ -423,7 +423,7 @@ theorem Offer.select_ok {offers : List (Offer m need conv)} {o : Offer m need co
         obtain rfl := eq_of_map_nodup hnd hc0 hcm (hn0.trans hpred.symm)
         obtain ⟨hf, code, hfit, hplan, hcode, _, _, _, hcl, hown⟩ := Offer.toCandidate_spec hc
         have hr : Plan.claimRequirement req ⟨o.chosen, hf⟩ o.lowering b code ∈ c0.profile p := by
-          unfold Candidate.profile
+          rw [Candidate.profile_eq]
           rw [hown]
           exact List.mem_append_left _ (List.mem_singleton.2 rfl)
         have hsat := Assurance.check_met_iff.1 hmet _ hr
