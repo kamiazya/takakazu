@@ -1,5 +1,6 @@
 import Evident.Computation.Quality
 import Evident.Verification.Assurance
+import Evidentc.Realization.Metrics
 
 /-!
 # Selecting a candidate by a quality requirement, with the record of the selection
@@ -322,7 +323,8 @@ Relative to the second version, where `select` was a public entry beside `select
 
 ## The examples
 
-The examples at the end use three metrics. `maxError` is a proved bound of the error, the
+The examples at the end use three metrics. `maxError` (`Metrics.maxError`, defined with
+`divisions` in `Evidentc.Realization.Metrics`) is a proved bound of the error, the
 accuracy of a candidate as a metric. `divisions` is a static count of division and remainder
 operations in the implementation's text: it is not a measurement of speed, and "fewest
 divisions first" below is not "fastest first". `inputBits`, where more is better, is the
@@ -1931,11 +1933,7 @@ theorem selectWith_tieBroken_admitted {n : String} {names : List String}
 
 namespace Example
 
-/-- A proved bound of the error: the accuracy of a candidate, as a metric. -/
-def maxError : Metric := { name := "maxError", lowerIsBetter := true }
-
-/-- A static count of division and remainder operations, not a measurement of speed. -/
-def divisions : Metric := { name := "divisions", lowerIsBetter := true }
+open Metrics (maxError divisions)
 
 /-- The width of the inputs served: more is better. -/
 def inputBits : Metric := { name := "inputBits", lowerIsBetter := false }

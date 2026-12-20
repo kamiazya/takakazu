@@ -83,6 +83,7 @@ namespace Evidentc.Realization.SelectControls
 
 open Evident.Computation Evident.Verification
 open Evidentc.Realization Evidentc.Realization.Selection Evidentc.Realization.Example
+open Evidentc.Realization.Metrics (maxError divisions)
 
 /-! ## 1. The comparison on given verdicts is not reachable -/
 

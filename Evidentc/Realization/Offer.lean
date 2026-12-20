@@ -1,4 +1,5 @@
 import Evidentc.Backend.Count
+import Evidentc.Realization.Metrics
 import Evidentc.Realization.Plan
 import Evidentc.Realization.Select
 
@@ -105,11 +106,7 @@ structure Offer (m : α → Nat) (need : Need Site α) (conv : Convention need.i
 
 namespace Metrics
 
-/-- The bound of the error that the realization's accuracy states. Lower is better. -/
-def maxError : Metric := { name := "maxError", lowerIsBetter := true }
-
-/-- The static count of division and remainder operations (`StaticCost.divisions`). -/
-def divisions : Metric := { name := "divisions", lowerIsBetter := true }
+-- `Metrics.maxError` and `Metrics.divisions` are defined in `Evidentc.Realization.Metrics`.
 
 /-- The static count of selections (`StaticCost.selections`). -/
 def selections : Metric := { name := "selections", lowerIsBetter := true }
