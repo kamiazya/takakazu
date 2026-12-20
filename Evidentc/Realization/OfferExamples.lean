@@ -246,8 +246,8 @@ too.** As `impostor_evidence`, for `selectWithAllowing` under every allowing pro
 theorem impostor_evidence_allowing {cs : List Assurance.Claim}
     {p : Assurance.AllowingProfile} {q : Quality.Requirement} {n : String} {d : Option Metric}
     (h : (selectWithAllowing p q
-      ([impostorOffer].filterMap (Offer.toCandidate askProven boundsBoth cs "scale"))).record.decision =
-        .chosen n d) :
+      ([impostorOffer].filterMap (Offer.toCandidate askProven boundsBoth cs "scale"))
+        ).record.decision = .chosen n d) :
     ∃ code, impostorOffer.code? "scale" = some (.ok code) ∧
       ∃ k ∈ cs, k.id = "scale.split.realizes" ∧ k.subject = some (subject .rust code.print) ∧
         k.status = .proven ∧ k.carried = [] := by

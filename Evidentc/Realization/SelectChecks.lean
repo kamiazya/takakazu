@@ -11,9 +11,10 @@ not select: the decision is `selectWith`'s, and is not computed again.
 * `Selection.CheckItem`, what is checked: two conditions on the list, that no other candidate
   has the candidate's name (`distinctNames`) or its subject (`distinctSubjects`); that the
   candidate lists each metric once (`distinctValues`); a hard constraint of the quality
-  requirement (`bound b`); a requirement of the assurance profile as it is asked of the
-  candidate (`requirement r`, with `r` after `Selection.retarget`); and the verdict of
-  `Assurance.check` on the whole profile (`assurance`);
+  requirement (`bound b`); a requirement asked of the candidate (`requirement r`): each of its
+  own requirements (`Candidate.own`) as written, then each requirement of the assurance
+  profile after `Selection.retarget`, the requirements of `Candidate.profile` that the
+  selection reads; and the verdict of `Assurance.check` on all of them (`assurance`);
 * `Selection.CheckStatus`, the outcome of one check, one of exactly five:
   1. `conforms`;
   2. `nonconforming reasons`, the check is decided against the candidate;
@@ -49,8 +50,8 @@ not select: the decision is `selectWith`'s, and is not computed again.
   for the metric, `conforms` when its value is within the bound, and `nonconforming
   [violates b v]` otherwise. A bound on a metric that is listed once is evaluated also when
   another metric is listed twice: it does not depend on that one.
-* `requirement r`, for each requirement of the profile in its order, as it is asked of the
-  candidate: `conforms` exactly when `Assurance.Requirement.holds` (the requirement is
+* `requirement r`, for each requirement asked of the candidate (`Candidate.profile`: its own
+  requirements, then those of the profile, in their order): `conforms` exactly when `Assurance.Requirement.holds` (the requirement is
   satisfied by the candidate's claims, `Assurance.Requirement.Satisfied`);
   `nonconforming [unmetAssurance [r]]` when it is not, `r` does not ask for `refuted`, and a
   claim of the candidate decides against it (`decidesAgainst`, `refutedFor_iff`): the claim
@@ -62,7 +63,8 @@ not select: the decision is `selectWith`'s, and is not computed again.
   inside the asked one or not well-formed, a claim over a range that does not cover the asked
   one, and two claims over one range that disagree: in each of them the evidence at hand does
   not decide that the candidate lacks the property.
-* `assurance`: `notApplicable` for the empty profile, which asks nothing; otherwise
+* `assurance`: `notApplicable` when the candidate is asked nothing (no own requirement and the
+  empty profile); otherwise
   `conforms` when `Assurance.check` gives `met`, and for `unmet failing`, `nonconforming
   [unmetAssurance failing]` when a claim decides against one of the failing requirements, as
   above, and `undecidable [unmetAssurance failing]` otherwise. This item carries the reason of
@@ -107,21 +109,28 @@ Also proved:
   is only by `distinctValues` (`Selection.Candidate.blocked_eq`).
 * **What each status needs.** `conforms`: `boundStatus_conforms` (a value present and within
   the bound), `requirementStatus_conforms_iff` (the requirement is satisfied),
-  `assuranceStatus_conforms` (the profile is not empty and the verdict is `met`).
+  `assuranceStatus_conforms` (the candidate is asked something and the verdict is `met`).
   `nonconforming`: `valuesStatus_flagged` (a repeated metric), `boundStatus_nonconforming` (a
   value outside the bound), `requirementStatus_nonconforming` and
   `assuranceStatus_nonconforming` (a claim that decides against a failing requirement,
   `refutedFor_iff`). `undecidable` for a bound: `boundStatus_undecidable` (no value).
   `notApplicable`: only for `assurance` under the empty profile
-  (`Selection.Candidate.notApplicable_only`, `entryChecks_notApplicable_only`).
+  (`Selection.Candidate.notApplicable_only`, `entryChecks_notApplicable_only`), and only for a
+  candidate without own requirements.
+* **Own requirements.** An own requirement that the claims do not satisfy has its check
+  `requirement r` flagged, and `assurance` flagged, under every profile, the empty one included
+  (`Selection.Candidate.own_flagged`).
 * **Order.** `mem_diagnose`: each entry is `⟨c.name, entryChecks (ks.map (·.name))
   (ks.map (·.subject)) p q c⟩` for a candidate `c` of the list. The checks of a candidate read
   the other candidates only through how often its name and its subject occur among them, so
   they do not depend on the order of the candidates (`diagnose_perm`). They do not depend on
-  the order of a candidate's claims (`Selection.Candidate.checks_claims_perm`).
-* **Number of checks.** `Selection.Candidate.checks_length` (`q.hard.length + p.length + 2`),
-  `entryChecks_length` (`+ 4`), `diagnose_length`, and `diagnose_count`:
-  `ks.length * (q.hard.length + p.length + 4)` checks in all.
+  the order of a candidate's claims, when its own requirements are kept
+  (`Selection.Candidate.checks_claims_perm`).
+* **Number of checks.** `Selection.Candidate.checks_length`
+  (`q.hard.length + c.own.length + p.length + 2`), `entryChecks_length` (`+ 4`),
+  `diagnose_length`, and `diagnose_count`: the sum of the candidates' own requirements and
+  `ks.length * (q.hard.length + p.length + 4)` checks in all; `diagnose_count_of_own_nil`
+  without own requirements.
 
 **What depends on order.** The list of diagnostics is in the order in which the candidates
 are given, unlike the record, whose lists are in the order of the names: reordering the
@@ -154,6 +163,22 @@ is called only by the examples of this module), so the extra cost at generation 
   therefore stated for distinct names and subjects only. The equivalence with `exclusions`
   (`flagged_iff`) is about the checks of a candidate on its own, for every input.
 * No relaxation of the requirement and no alternative candidate is proposed.
+* The diagnostics are those of `selectWith`. There are none for `selectWithAllowing`, whose
+  record states its refusals itself (`Selection.AllowingRecord.refusals`).
+
+## With the own requirements of a candidate
+
+A candidate may ask requirements of its own evidence (`Candidate.own`), which `selectWith`
+checks before the profile (`Candidate.profile`). The checks read the same requirements, so
+an own requirement that is not met is reported as the record reports it. Relative to the
+version written before candidates had own requirements: `assurance` is `notApplicable` when
+the candidate is asked nothing, not whenever the profile is empty;
+`assuranceStatus_conforms` and `assuranceStatus_nonconforming` state that the candidate is
+asked something (`c.profile p ≠ []`) in place of `p ≠ []`, which no longer holds for a
+candidate with own requirements under the empty profile; `Selection.Candidate.checks_claims_perm`
+also asks that the own requirements are kept, as `Candidate.facts_claims_perm` does; and
+the counts of checks add the own requirements. For a candidate without own requirements every
+status and count is as before.
 -/
 
 namespace Evidentc.Realization
@@ -274,9 +299,10 @@ def requirementStatus (claims : List Assurance.Claim) (r : Assurance.Requirement
   else .undecidable [.unmetAssurance [r]]
 
 /-- The status of the item `assurance`: the verdict of `Assurance.check` on the profile `p` as
-it is asked of the candidate. -/
+it is asked of the candidate (`Candidate.profile`, its own requirements included). It does not
+apply when the candidate is asked nothing: no own requirement and the empty profile. -/
 def assuranceStatus (p : Assurance.Profile) (c : Candidate) : CheckStatus :=
-  if p.isEmpty then .notApplicable
+  if (c.profile p).isEmpty then .notApplicable
   else
     match Assurance.check c.claims (c.profile p) with
     | .met => .conforms
@@ -285,8 +311,9 @@ def assuranceStatus (p : Assurance.Profile) (c : Candidate) : CheckStatus :=
       else .undecidable [.unmetAssurance failing]
 
 /-- **The checks of one candidate** under the profile `p` and the requirement `q`:
-`distinctValues`, each hard constraint, each requirement of the profile as it is asked of the
-candidate, and `assurance`. -/
+`distinctValues`, each hard constraint, each requirement asked of the candidate
+(`Candidate.profile`: its own requirements, then those of the profile), and `assurance`. These
+are the requirements whose verdict the selection reads (`Candidate.facts`). -/
 def Selection.Candidate.checks (p : Assurance.Profile) (q : Quality.Requirement)
     (c : Candidate) : List Check :=
   ⟨.distinctValues, valuesStatus (c.facts p)⟩ ::
@@ -474,9 +501,10 @@ theorem requirementStatus_flagged {claims : List Assurance.Claim} {r : Assurance
 private theorem check_nil (claims : List Assurance.Claim) : Assurance.check claims [] = .met :=
   Assurance.check_met_iff.2 fun _ h => by cases h
 
-/-- `assurance` is `conforms` only when the profile is not empty and its verdict is `met`. -/
+/-- `assurance` is `conforms` only when the candidate is asked something (an own requirement
+or a requirement of the profile) and the verdict is `met`. -/
 theorem assuranceStatus_conforms {c : Candidate} (h : assuranceStatus p c = .conforms) :
-    p ≠ [] ∧ Assurance.check c.claims (c.profile p) = .met := by
+    c.profile p ≠ [] ∧ Assurance.check c.claims (c.profile p) = .met := by
   unfold assuranceStatus at h
   split at h
   · cases h
@@ -491,19 +519,18 @@ theorem assuranceStatus_flagged {c : Candidate} :
   unfold assuranceStatus
   split
   · next hp =>
-    have : p = [] := by simpa using hp
-    subst this
-    simp [CheckStatus.flagged, Candidate.profile, check_nil]
+    have : c.profile p = [] := by simpa using hp
+    simp [CheckStatus.flagged, this, check_nil]
   · split
     · next hm => simp [CheckStatus.flagged, hm]
     · next hm => split <;> simp [CheckStatus.flagged, hm]
 
-/-- `assurance` is `nonconforming` only when the profile is not empty, the verdict is
+/-- `assurance` is `nonconforming` only when the candidate is asked something, the verdict is
 `unmet failing`, and a claim decides against one of the failing requirements
 (`refutedFor_iff`). -/
 theorem assuranceStatus_nonconforming {c : Candidate} {rs : List Exclusion}
     (h : assuranceStatus p c = .nonconforming rs) :
-    p ≠ [] ∧ ∃ failing, Assurance.check c.claims (c.profile p) = .unmet failing ∧
+    c.profile p ≠ [] ∧ ∃ failing, Assurance.check c.claims (c.profile p) = .unmet failing ∧
       rs = [.unmetAssurance failing] ∧ ∃ r ∈ failing, refutedFor c.claims r = true := by
   unfold assuranceStatus at h
   split at h
@@ -648,9 +675,9 @@ theorem Selection.Candidate.exclusion_matched {c : Candidate} {e : Exclusion}
       subst h
       refine ⟨_, Selection.Candidate.mem_checks.2 (.inr (.inr (.inr rfl))), rfl, ?_⟩
       have hm : Assurance.check c.claims (c.profile p) = .unmet failing := hm
-      have hp : p.isEmpty = false := by
-        cases p with
-        | nil => simp [Candidate.profile, check_nil] at hm
+      have hp : (c.profile p).isEmpty = false := by
+        cases hcp : c.profile p with
+        | nil => rw [hcp, check_nil] at hm; cases hm
         | cons _ _ => rfl
       simp only [assuranceStatus, hp, hm, Bool.false_eq_true, ↓reduceIte]
       split
@@ -668,6 +695,22 @@ theorem Selection.Candidate.requirement_flagged_of_unmet {c : Candidate}
   obtain ⟨hrp, hs⟩ := (Assurance.check_unmet_mem hm r).1 hr
   exact ⟨_, Selection.Candidate.mem_checks.2 (.inr (.inr (.inl ⟨r, hrp, rfl⟩))), rfl,
     requirementStatus_flagged.2 hs⟩
+
+/-- **An own requirement that is not met is reported.** When a requirement among the
+candidate's own (`Candidate.own`) is not satisfied by its claims, the diagnostics of the
+candidate on its own have its check `requirement r` flagged, and `assurance` flagged, whatever
+the profile is, the empty one included. -/
+theorem Selection.Candidate.own_flagged {c : Candidate} {r : Assurance.Requirement}
+    (hr : r ∈ c.own) (hs : ¬ r.Satisfied c.claims) :
+    (∃ k ∈ c.checks p q, k.item = .requirement r ∧ k.status.flagged = true) ∧
+      ∃ k ∈ c.checks p q, k.item = .assurance ∧ k.status.flagged = true := by
+  have hrp : r ∈ c.profile p := by
+    rw [Candidate.profile_eq]
+    exact List.mem_append_left _ hr
+  exact ⟨⟨_, Selection.Candidate.mem_checks.2 (.inr (.inr (.inl ⟨r, hrp, rfl⟩))), rfl,
+      requirementStatus_flagged.2 hs⟩,
+    ⟨_, Selection.Candidate.mem_checks.2 (.inr (.inr (.inr rfl))), rfl,
+      assuranceStatus_flagged.2 (check_ne_met_of_mem hrp hs)⟩⟩
 
 /-- **Every `blocked` check names a failed check.** A check is `blocked` only by an item of the
 same candidate that is `nonconforming` or `undecidable`. -/
@@ -741,7 +784,10 @@ theorem Selection.Candidate.notApplicable_only {c : Candidate} {k : Check}
   · refine ⟨rfl, ?_⟩
     simp only [assuranceStatus] at hn
     split at hn
-    · next hp => simpa using hp
+    · next hp =>
+      have h : c.profile p = [] := by simpa using hp
+      rw [Candidate.profile_eq, List.append_eq_nil_iff, List.map_eq_nil_iff] at h
+      exact h.2
     · split at hn
       · cases hn
       · split at hn <;> cases hn
@@ -951,15 +997,15 @@ private theorem requirementStatus_perm {claims claims' : List Assurance.Claim}
   rw [hh, hr]
 
 /-- **The order of a candidate's claims does not matter.** Two candidates with one name,
-one subject, the same values and claims that are a permutation of each other have the same
-checks. -/
+one subject, the same values, the same own requirements and claims that are a permutation of
+each other have the same checks. -/
 theorem Selection.Candidate.checks_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
-    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (hc : c.claims.Perm c'.claims) :
+    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (ho : c.own = c'.own)
+    (hc : c.claims.Perm c'.claims) :
     c.checks p q = c'.checks p q := by
-  have hf : c.facts p = c'.facts p := Candidate.facts_claims_perm hn hs hv hc
+  have hf : c.facts p = c'.facts p := Candidate.facts_claims_perm hn hs hv ho hc
   have hprof : c.profile p = c'.profile p := by
-    unfold Candidate.profile
-    rw [hs]
+    rw [Candidate.profile_eq, Candidate.profile_eq, hs, ho]
   have hreq : ∀ r, requirementStatus c.claims r = requirementStatus c'.claims r :=
     requirementStatus_perm hc
   have hrf : refutedFor c.claims = refutedFor c'.claims := by
@@ -974,30 +1020,44 @@ theorem Selection.Candidate.checks_claims_perm {c c' : Candidate} (hn : c.name =
   simp only [hreq]
 
 /-- **The number of checks of a candidate.** One for `distinctValues`, one for each hard
-constraint, one for each requirement of the profile, and one for `assurance`. -/
+constraint, one for each own requirement of the candidate and each requirement of the profile,
+and one for `assurance`. -/
 theorem Selection.Candidate.checks_length (c : Candidate) :
-    (c.checks p q).length = q.hard.length + p.length + 2 := by
-  simp [Selection.Candidate.checks, Candidate.profile]
+    (c.checks p q).length = q.hard.length + c.own.length + p.length + 2 := by
+  simp [Selection.Candidate.checks, Candidate.profile_eq]
   omega
 
 /-- The checks of a candidate in a list: two more, for the conditions on the list. -/
 theorem entryChecks_length :
-    (entryChecks names subjects p q c).length = q.hard.length + p.length + 4 := by
+    (entryChecks names subjects p q c).length = q.hard.length + c.own.length + p.length + 4 := by
   simp only [entryChecks, List.length_cons, List.length_map, Selection.Candidate.checks_length]
 
 /-- One entry for each candidate. -/
 theorem diagnose_length : (diagnose p q ks).length = ks.length := by
   simp [diagnose]
 
-/-- **The number of checks in all.** -/
+/-- **The number of checks in all**: for each candidate, those of `entryChecks_length`. -/
 theorem diagnose_count :
     ((diagnose p q ks).map (·.checks.length)).sum =
-      ks.length * (q.hard.length + p.length + 4) := by
+      (ks.map (·.own.length)).sum + ks.length * (q.hard.length + p.length + 4) := by
   have h : (diagnose p q ks).map (·.checks.length) =
-      ks.map fun _ => q.hard.length + p.length + 4 := by
+      ks.map fun c => q.hard.length + c.own.length + p.length + 4 := by
     simp only [diagnose, List.map_map]
     exact List.map_congr_left fun _ _ => entryChecks_length
-  rw [h, List.map_const', List.sum_replicate_nat]
+  rw [h]
+  clear h
+  induction ks with
+  | nil => simp
+  | cons c ks ih =>
+    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
+    omega
+
+/-- Without own requirements, `ks.length * (q.hard.length + p.length + 4)` checks in all. -/
+theorem diagnose_count_of_own_nil (h : ∀ c ∈ ks, c.own = []) :
+    ((diagnose p q ks).map (·.checks.length)).sum =
+      ks.length * (q.hard.length + p.length + 4) := by
+  rw [diagnose_count, List.map_congr_left (fun c hc => by rw [h c hc]; rfl : ∀ c ∈ ks,
+    c.own.length = 0), List.map_const', List.sum_replicate_nat, Nat.mul_zero, Nat.zero_add]
 
 /-! ## Examples
 
@@ -1126,6 +1186,18 @@ private def splitRefutedAssuming : Candidate :=
 #guard Selection.Candidate.checks [] exactOnly bare ==
   [⟨.distinctValues, .conforms⟩, ⟨.bound bound0, .undecidable [.missing maxError]⟩,
     ⟨.assurance, .notApplicable⟩]
+
+/-- `split` with no claim, asking of its own evidence the requirement on its own subject. -/
+private def splitOwnUnmet : Candidate := { split with claims := [], own := [asked "split"] }
+
+-- An own requirement is checked under the empty profile too: its check and `assurance` are
+-- flagged, as the record excludes the candidate on it.
+#guard Selection.Candidate.checks [] exactOnly splitOwnUnmet ==
+  [⟨.distinctValues, .conforms⟩, ⟨.bound bound0, .conforms⟩,
+    ⟨.requirement (asked "split"), .undecidable [.unmetAssurance [asked "split"]]⟩,
+    ⟨.assurance, .undecidable [.unmetAssurance [asked "split"]]⟩]
+#guard (selectWith [] exactOnly [splitOwnUnmet]).excluded ==
+  [("split", [.unmetAssurance [asked "split"]])]
 
 -- The combined entry: the record is that of `selectWith`, and the diagnostics are in the
 -- order the candidates are given.
