@@ -323,12 +323,15 @@ written in the type by the caller; no instance chooses it.
 
 A value is made from a string only by `Ident.ofString?`, which checks the rule, or by the
 literal `ident!"..."`, which proves it at elaboration time with `decide +kernel` and fails to
-elaborate otherwise. `ident!` takes the rule from the expected type, which must therefore be
-known (`(ident!"x" : Ident validName)`). There is no coercion from `String`; the string is the
-field `name`.
+elaborate otherwise (an accepted name can also fail on a resource limit such as
+`maxRecDepth` or heartbeats). `ident!` takes the rule from the expected type, which must
+therefore be known (`(ident!"x" : Ident validName)`). There is no coercion from `String`; the string is the
+field `name`. The core `Lean.Ident` (syntax) has the same short name: a file that opens both
+`Lean` and `Evidentc.Target` writes `Evidentc.Target.Ident`.
 
-`ident!` with the rule `validName` costs the kernel about 7 s for a name that is accepted
-(measured with Lean v4.36.0, one thread, on `"a"` and `"wavelength_nm"`): `validName` computes
+`ident!` with the rule `validName` costs the kernel roughly 7 s for a name that is accepted
+(an approximate figure from local runs with Lean v4.36.0 and one thread, on `"a"`,
+`"wavelength_nm"`, `"rayleigh"` and `"state"`; not a recorded benchmark): `validName` computes
 `nameCode` of each of its 497 words, and the kernel decodes each string literal. A name that
 fails on a word of an earlier list (a keyword) or on `isLowerSnake` is refused faster. -/
 
@@ -424,7 +427,8 @@ error: Expected type must not contain metavariables
 -/
 #guard_msgs in example := ident!"x"
 
--- `Ident.ofString?` agrees with the rule, and keeps the string.
+-- `Ident.ofString?` agrees with the rule, and keeps the string: compiled evaluation on these
+-- nine inputs (tested, not proven; the theorems above are the proof).
 #guard ["", "fn", "loop", "CamelCase", "a b", "f()\npub fn g", "u32", "a", "wavelength_nm"].all
   fun s => (Ident.ofString? validName s).isSome == validName s &&
     ((Ident.ofString? validName s).map (·.name)).all (· == s)
