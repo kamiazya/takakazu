@@ -26,8 +26,11 @@ the issues that `Reason.arraySemFor` selects for the target; the corollaries `_o
 `ArrayProgram.legalFor`, the IR validity and the target's own legality.
 
 `ArrayProgram.rustLower?` and `ArrayProgram.wgslLower?` are per-target checked lowerings of
-the family: they accept what is legal for their target, with the issues that apply to it
-otherwise. They are not `legalize`, which stays typed on `Ir.Program`.
+the family: they accept what is legal for their target, under a function name without issue
+for it (`nameIssuesFor`, since they print the name verbatim), and otherwise report the issues
+that apply to it: the program's, followed by the name's. What they emit has a lower snake case
+name (`ArrayProgram.rustLower?_isLowerSnake`). They are not `legalize`, which stays typed on
+`Ir.Program`.
 -/
 
 namespace Evidentc.Backend
@@ -362,17 +365,53 @@ theorem ArrayProgram.inPlaceIssues_table (p : Ir.ArrayProgram) (state : String) 
 def ArrayProgram.issuesFor (t : Target) (p : Ir.ArrayProgram) : List Issue :=
   (ArrayProgram.issues p).filter (·.reason.appliesTo t)
 
-/-- The Rust lowering of a program legal for Rust, or the issues that apply to Rust. -/
+/-- The Rust lowering of a program legal for Rust with a function name without issue for
+Rust, or the issues that apply to Rust: the program's, followed by the name's. -/
 def ArrayProgram.rustLower? (name : String) (p : Ir.ArrayProgram) :
     Except (List Issue) Rust.ArrayFnDef :=
-  if ArrayProgram.legalFor .rust p then .ok (p.toRust name)
-  else .error (ArrayProgram.issuesFor .rust p)
+  if ArrayProgram.legalFor .rust p then
+    if nameIssuesFor .rust name = [] then .ok (p.toRust name) else .error (nameIssuesFor .rust name)
+  else .error (ArrayProgram.issuesFor .rust p ++ nameIssuesFor .rust name)
 
-/-- The WGSL lowering of a program legal for WGSL, or the issues that apply to WGSL. -/
+/-- The WGSL lowering of a program legal for WGSL with a function name without issue for
+WGSL, or the issues that apply to WGSL: the program's, followed by the name's. -/
 def ArrayProgram.wgslLower? (name : String) (p : Ir.ArrayProgram) :
     Except (List Issue) Wgsl.ArrayFnDef :=
-  if ArrayProgram.legalFor .wgsl p then .ok (p.toWgsl name)
-  else .error (ArrayProgram.issuesFor .wgsl p)
+  if ArrayProgram.legalFor .wgsl p then
+    if nameIssuesFor .wgsl name = [] then .ok (p.toWgsl name) else .error (nameIssuesFor .wgsl name)
+  else .error (ArrayProgram.issuesFor .wgsl p ++ nameIssuesFor .wgsl name)
+
+/-- What the Rust lowering emits has a function name without issue for Rust. -/
+theorem ArrayProgram.rustLower?_name {name : String} {p : Ir.ArrayProgram} {f : Rust.ArrayFnDef}
+    (hf : ArrayProgram.rustLower? name p = .ok f) : nameIssuesFor .rust name = [] := by
+  unfold ArrayProgram.rustLower? at hf
+  split at hf
+  · split at hf
+    · assumption
+    · cases hf
+  · cases hf
+
+/-- What the WGSL lowering emits has a function name without issue for WGSL. -/
+theorem ArrayProgram.wgslLower?_name {name : String} {p : Ir.ArrayProgram} {f : Wgsl.ArrayFnDef}
+    (hf : ArrayProgram.wgslLower? name p = .ok f) : nameIssuesFor .wgsl name = [] := by
+  unfold ArrayProgram.wgslLower? at hf
+  split at hf
+  · split at hf
+    · assumption
+    · cases hf
+  · cases hf
+
+/-- What the Rust lowering emits has a lower snake case ASCII function name. -/
+theorem ArrayProgram.rustLower?_isLowerSnake {name : String} {p : Ir.ArrayProgram}
+    {f : Rust.ArrayFnDef} (hf : ArrayProgram.rustLower? name p = .ok f) :
+    Target.isLowerSnake name = true :=
+  isLowerSnake_of_nameIssuesFor (ArrayProgram.rustLower?_name hf)
+
+/-- What the WGSL lowering emits has a lower snake case ASCII function name. -/
+theorem ArrayProgram.wgslLower?_isLowerSnake {name : String} {p : Ir.ArrayProgram}
+    {f : Wgsl.ArrayFnDef} (hf : ArrayProgram.wgslLower? name p = .ok f) :
+    Target.isLowerSnake name = true :=
+  isLowerSnake_of_nameIssuesFor (ArrayProgram.wgslLower?_name hf)
 
 theorem ArrayProgram.rustLower?_eval {name : String} {p : Ir.ArrayProgram} {f : Rust.ArrayFnDef}
     (hf : ArrayProgram.rustLower? name p = .ok f) (args : List (BitVec 32)) :
@@ -380,8 +419,10 @@ theorem ArrayProgram.rustLower?_eval {name : String} {p : Ir.ArrayProgram} {f : 
   unfold ArrayProgram.rustLower? at hf
   split at hf
   · next h =>
-    cases hf
-    exact ArrayProgram.toRust_eval_of_legal name p h args
+    split at hf
+    · cases hf
+      exact ArrayProgram.toRust_eval_of_legal name p h args
+    · cases hf
   · cases hf
 
 theorem ArrayProgram.wgslLower?_eval {name : String} {p : Ir.ArrayProgram} {f : Wgsl.ArrayFnDef}
@@ -390,8 +431,10 @@ theorem ArrayProgram.wgslLower?_eval {name : String} {p : Ir.ArrayProgram} {f : 
   unfold ArrayProgram.wgslLower? at hf
   split at hf
   · next h =>
-    cases hf
-    exact ArrayProgram.toWgsl_eval_of_legal name p h args
+    split at hf
+    · cases hf
+      exact ArrayProgram.toWgsl_eval_of_legal name p h args
+    · cases hf
   · cases hf
 
 /-- Every issue that a per-target lowering names applies to its target. -/
@@ -415,12 +458,14 @@ theorem ArrayProgram.issuesFor_ne_nil {t : Target} {p : Ir.ArrayProgram}
   rw [h] at this
   cases this
 
-/-- A checked program is accepted by both per-target lowerings, as the shared lowering. -/
+/-- With a `Target.validName` function name, a checked program is accepted by both per-target
+lowerings, as the shared lowering. -/
 theorem ArrayProgram.lower?_of_checked (name : String) {p : Ir.ArrayProgram}
-    (h : p.checked = true) :
+    (hn : Target.validName name = true) (h : p.checked = true) :
     ArrayProgram.rustLower? name p = .ok (p.toRust name) ∧
       ArrayProgram.wgslLower? name p = .ok (p.toWgsl name) := by
   rw [ArrayProgram.checked_iff_issues] at h
-  simp [ArrayProgram.rustLower?, ArrayProgram.wgslLower?, ArrayProgram.legalFor, h]
+  simp [ArrayProgram.rustLower?, ArrayProgram.wgslLower?, ArrayProgram.legalFor, h,
+    nameIssuesFor_of_validName hn]
 
 end Evidentc.Backend

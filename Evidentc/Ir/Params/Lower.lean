@@ -33,7 +33,8 @@ open Evidentc Evidentc.Ir
 /-! ## Rust -/
 
 /-- A program with parameters as a Rust function: the library's lowering of the core program,
-with the parameters after the arrays. -/
+with the parameters after the arrays.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def ParamProgram.toRust (name : String) (p : ParamProgram) : Rust.PFnDef where
   fn := p.core.toRust name
   params := p.params.map fun (n, t) => (n, t.toRust)
@@ -73,14 +74,22 @@ theorem ParamProgram.toRust_run (name : String) (p : ParamProgram) (h : p.checke
     (p.toRust name).run Binary32.rne args arrs = p.run args arrs :=
   p.toRust_runWith Binary32.rne name h args arrs
 
-/-- The checked lowering: refuses a program that is not `ParamProgram.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `ParamProgram.checked`. -/
 def ParamProgram.toRust? (name : String) (p : ParamProgram) : Except String Rust.PFnDef :=
-  if p.checked then .ok (p.toRust name) else .error ParamProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toRust name) else .error ParamProgram.uncheckedMessage
+
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem ParamProgram.toRust?_validName {name : String} {p} {f}
+    (h : ParamProgram.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold ParamProgram.toRust? at h; exact h)
 
 theorem ParamProgram.toRust?_runWith {F : Type} (ops : Binary32Ops F) (name : String)
     (p : ParamProgram) (f : Rust.PFnDef) (hf : p.toRust? name = .ok f) (args : List (BitVec 32 ⊕ F))
     (arrs : List (List F)) : f.run ops args arrs = p.runWith ops OobOf.trap args arrs := by
   unfold ParamProgram.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -90,7 +99,8 @@ theorem ParamProgram.toRust?_runWith {F : Type} (ops : Binary32Ops F) (name : St
 /-! ## WGSL -/
 
 /-- A program with parameters as a WGSL function: the library's lowering of the core program,
-with the parameters after the array pointers. -/
+with the parameters after the array pointers.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def ParamProgram.toWgsl (name : String) (p : ParamProgram) : Wgsl.PFnDef where
   fn := p.core.toWgsl name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
@@ -130,15 +140,23 @@ theorem ParamProgram.toWgsl_noConstArith (name : String) (p : ParamProgram) (h :
   obtain ⟨-, hb, -⟩ := ParamProgram.checked_parts h
   exact fStmts_toWgsl_noConstArith p.core.len _ [] p.core.body hb
 
-/-- The checked lowering: refuses a program that is not `ParamProgram.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `ParamProgram.checked`. -/
 def ParamProgram.toWgsl? (name : String) (p : ParamProgram) : Except String Wgsl.PFnDef :=
-  if p.checked then .ok (p.toWgsl name) else .error ParamProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toWgsl name) else .error ParamProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem ParamProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : ParamProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold ParamProgram.toWgsl? at h; exact h)
 
 theorem ParamProgram.toWgsl?_runWith {F : Type} (ops : Binary32Ops F) (name : String)
     (p : ParamProgram) (f : Wgsl.PFnDef) (hf : p.toWgsl? name = .ok f) (o : OobOf F)
     (args : List (BitVec 32 ⊕ F)) (arrs : List (List F)) :
     f.run ops o args arrs = p.runWith ops OobOf.trap args arrs := by
   unfold ParamProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -148,6 +166,7 @@ theorem ParamProgram.toWgsl?_runWith {F : Type} (ops : Binary32Ops F) (name : St
 theorem ParamProgram.toWgsl?_noConstArith (name : String) (p : ParamProgram) (f : Wgsl.PFnDef)
     (hf : p.toWgsl? name = .ok f) : f.noConstArith = true := by
   unfold ParamProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -192,5 +211,26 @@ private def scaleShift : ParamProgram :=
   .store 0 (.lit 0) (.var "x")]⟩).checked = false
 -- An `f32` parameter that is not declared as one is not in scope.
 #guard (ParamProgram.mk [("s", .u32), ("k", .u32)] scaleShift.core).checked = false
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match scaleShift.toRust? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match scaleShift.toWgsl? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : scaleShift.toRust? "scale_shift" = .ok (scaleShift.toRust "scale_shift") := rfl
+example : scaleShift.toWgsl? "scale_shift" = .ok (scaleShift.toWgsl "scale_shift") := rfl
 
 end Evidentc.Ir

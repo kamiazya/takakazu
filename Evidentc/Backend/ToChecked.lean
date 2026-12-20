@@ -33,8 +33,8 @@ observations of the target AST, not here.
 `CheckedE` from the shared `u32` IR (`irU32`) to the adapter's AST, with the list of diagnostics
 as its error, equality of inputs and of observations, and its soundness from
 `Adapter.emit_eval`. A backend that passes the declaration check, realizes every operation and
-whose assumptions the environment grants accepts every checked program
-(`Adapter.toCheckedE_accepts`, from `emit_of_checked`); in particular the bundled Rust and WGSL
+whose assumptions the environment grants accepts every checked program with a
+`Target.validName` function name (`Adapter.toCheckedE_accepts`, from `emit_of_checked`); in particular the bundled Rust and WGSL
 adapters (`rustAdapter_toCheckedE_accepts`, `wgslAdapter_toCheckedE_accepts`).
 
 This module depends on Lean core and evident.
@@ -159,30 +159,31 @@ def Adapter.toCheckedE (a : Adapter) (env : List String) (reqs : List Request) (
 the environment grants accepts every checked program without requests. -/
 theorem Adapter.toCheckedE_accepts (a : Adapter) (env : List String)
     (hb : a.backend.declarationDiagnostics = [])
-    (hops : ∀ op, opDiagnostics a.backend env op = []) (name : String) :
+    (hops : ∀ op, opDiagnostics a.backend env op = []) (name : String)
+    (hn : Target.validName name = true) :
     (a.toCheckedE env [] name).Accepts Checked32 :=
-  fun _ h => ⟨_, emit_of_checked a env hb hops name h⟩
+  fun _ h => ⟨_, emit_of_checked a env hb hops name hn h⟩
 
 /-- The Rust adapter, in an environment that grants its assumptions, accepts every checked
-program. -/
-theorem rustAdapter_toCheckedE_accepts (name : String) :
+program, with a `Target.validName` function name. -/
+theorem rustAdapter_toCheckedE_accepts (name : String) (hn : Target.validName name = true) :
     (rustAdapter.toCheckedE rustAssumptions [] name).Accepts Checked32 :=
-  Adapter.toCheckedE_accepts _ _ rustBackend_consistent rust_opDiagnostics name
+  Adapter.toCheckedE_accepts _ _ rustBackend_consistent rust_opDiagnostics name hn
 
 /-- The WGSL adapter, in an environment that grants its assumptions, accepts every checked
-program. -/
-theorem wgslAdapter_toCheckedE_accepts (name : String) :
+program, with a `Target.validName` function name. -/
+theorem wgslAdapter_toCheckedE_accepts (name : String) (hn : Target.validName name = true) :
     (wgslAdapter.toCheckedE wgslAssumptions [] name).Accepts Checked32 :=
-  Adapter.toCheckedE_accepts _ _ wgslBackend_consistent wgsl_opDiagnostics name
+  Adapter.toCheckedE_accepts _ _ wgslBackend_consistent wgsl_opDiagnostics name hn
 
 /-- The Rust adapter accepts some program: `rotAdd`. -/
-theorem rustAdapter_toCheckedE_acceptsSome (name : String) :
+theorem rustAdapter_toCheckedE_acceptsSome (name : String) (hn : Target.validName name = true) :
     (rustAdapter.toCheckedE rustAssumptions [] name).AcceptsSome :=
-  (rustAdapter_toCheckedE_accepts name).acceptsSome Difference.rotAdd_checked
+  (rustAdapter_toCheckedE_accepts name hn).acceptsSome Difference.rotAdd_checked
 
 /-- The WGSL adapter accepts some program: `rotAdd`. -/
-theorem wgslAdapter_toCheckedE_acceptsSome (name : String) :
+theorem wgslAdapter_toCheckedE_acceptsSome (name : String) (hn : Target.validName name = true) :
     (wgslAdapter.toCheckedE wgslAssumptions [] name).AcceptsSome :=
-  (wgslAdapter_toCheckedE_accepts name).acceptsSome Difference.rotAdd_checked
+  (wgslAdapter_toCheckedE_accepts name hn).acceptsSome Difference.rotAdd_checked
 
 end Evidentc.Backend
