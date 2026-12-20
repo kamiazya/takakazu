@@ -325,9 +325,9 @@ A value is made from a string only by `Ident.ofString?`, which checks the rule, 
 literal `ident!"..."`, which proves it at elaboration time with `decide +kernel` and fails to
 elaborate otherwise (an accepted name can also fail on a resource limit such as
 `maxRecDepth` or heartbeats). `ident!` takes the rule from the expected type, which must
-therefore be known (`(ident!"x" : Ident validName)`). There is no coercion from `String`; the string is the
-field `name`. The core `Lean.Ident` (syntax) has the same short name: a file that opens both
-`Lean` and `Evidentc.Target` writes `Evidentc.Target.Ident`.
+therefore be known (`(ident!"x" : Ident validName)`). There is no coercion from `String`;
+the string is the field `name`. The core `Lean.Ident` (syntax) has the same short name: a
+file that opens both `Lean` and `Evidentc.Target` writes `Evidentc.Target.Ident`.
 
 `ident!` with the rule `validName` costs the kernel roughly 7 s for a name that is accepted
 (an approximate figure from local runs with Lean v4.36.0 and one thread, on `"a"`,
