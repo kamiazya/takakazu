@@ -26,14 +26,16 @@ Each unit is placed by its own pull request.
 | # | Unit | Destination | Owner | Modules | Responsibility (one sentence) | Depends on | Placed by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `computation-realization/relation` | `evident-std-core` | `Evident.Computation.Realization` | `Evident.Computation.Realization` | The relation between a model and an implementation on representations, the accuracy a use requires, needs, and the fit of a realization to a need, with no evidence, no choice and no code generation. | Lean core | #836 |
-| 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with no evaluation. | Lean core | not yet placed |
+| 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with no evaluation. | Lean core | the pull request that places unit 2 |
 | 3 | `realization-plan/check` | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples`, `Evidentc.Realization.Negative` | The compiler's side of a realization: a plan for a need at the compiler's sites, its lowering through the u32 frontend, and `Plan.check`, which binds the claim it checks to the printed generated code and its input range. | unit 1; `Evident.Verification.Assurance`; `Evidentc.Frontend` | not yet placed |
 | 4 | `realization-selection/select` (proposed name) | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Select`, `Evidentc.Realization.SelectControls` | `selectWith`: selecting one candidate by a quality requirement, with each candidate's evidence judged only by `Assurance.check` under one profile, and the record of the selection. | unit 2; `Evident.Verification.Assurance` | not yet placed |
 
-Units 2 to 4 are listed for the order only. This record does not yet hold their mapping, and
+Units 3 and 4 are listed for the order only. This record does not yet hold their mapping, and
 it does not say that their incubation holds. The pull request that places each of them adds its
-mapping and states which trial backs it. Whether trial 2, whose verdict is "refuted as
-registered" because of a clause about a plan of unit 3, can back unit 3 is not decided here.
+mapping and states which trial backs it. The mapping of unit 2 was added by the pull request
+that places unit 2 ([Mapping of unit 2](#mapping-of-unit-2)). Whether trial 2, whose verdict
+is "refuted as registered" because of a clause about a plan of unit 3, can back unit 3 is not
+decided here.
 
 ## Trial 1: `evidence-basis`
 
@@ -84,15 +86,26 @@ trial 2.
 5. `tested` does not say whether a test was exhaustive or sampled.
 6. The registered assumption `inputsBelow65536` is false, so E3 is vacuous.
 
-None of these is about unit 1. Findings 1, 2 and 4 concern unit 4, findings 3 and 5 concern
-`Evident.Verification.Assurance`, which is outside this feature, and finding 6 concerns the
-adapter.
+None of these is about unit 1 or unit 2. Findings 1, 2 and 4 concern unit 4, findings 3 and 5
+concern `Evident.Verification.Assurance`, which is outside this feature, and finding 6
+concerns the adapter.
 
 **What it tried of unit 1.** Only `Fit.meets` at exact accuracy, through `Plan.meets` and
 `Lowering.meets`, on the result's own fixture. `Realizes` and `Fit.serves` were pinned as text,
 not used, and the trial built no `Need`, `Realization` or `Fit` of its own. The independent
 review judged this coverage of unit 1 thin and called for a further trial that builds its own
 needs and fits and uses `Accuracy.within` and `Fit.serves`. Trial 2 is that trial.
+
+**What it tried of unit 2.** One `Quality.Requirement`, `q` (`EvidenceBasis/Cases.lean:149`
+at `daaefe5`): no hard bound, the one objective `Example.divisions`, and the default tie rule.
+The metric `Example.divisions` is not the trial's: it is defined in the examples of
+`Evidentc.Realization.Select` (unit 4, `Select.lean:1855` at `daaefe5` and `1771018`). The
+trial wrote the values `[(Example.divisions, 1)]` and `[(Example.divisions, 3)]` of its two
+methods (`Cases.lean:102`, `:105`). It held `q` fixed and varied the evidence; no prediction of
+trial 1 is about the quality requirement. Its independent review called this coverage of unit 2
+"barely": `Bound`, `Bound.admits`, `TieRule.leastName`, `lowerIsBetter = false` and several
+objectives were not exercised, and the default tie rule was never reached. Trial 1 does not
+back unit 2.
 
 ### Reproduction
 
@@ -129,12 +142,14 @@ did not run the Lean build.
 
 ### Mapping
 
-See [Mapping of unit 1](#mapping-of-unit-1). The module file of unit 1 at `daaefe5` is
-byte-identical to the file placed.
+See [Mapping of unit 1](#mapping-of-unit-1) and [Mapping of unit 2](#mapping-of-unit-2). The
+module files of unit 1 and unit 2 at `daaefe5` are byte-identical to the files placed; trial 1
+does not back unit 2.
 
 ### Licence and provenance
 
-See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1). The trial's files
+See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1) and of
+[unit 2](#licence-and-provenance-of-unit-2). The trial's files
 `EvidenceBasis/Basis.lean`, `Cases.lean`, `Controls.lean`, `Emit.lean`, `main.rs` and
 `oracle.py` carry `MIT OR Apache-2.0`; its other files carry no SPDX line and are under the
 repository licence. None of them is placed.
@@ -171,9 +186,10 @@ critical prediction, and every control serving one, holds as reported.
 
 The trial's verdict rule is for the whole trial; only "incomplete" is defined per unit. The
 mapping of predictions to units is preregistered (`PREREGISTRATION.md` at `a033987`, which
-maps P1 to unit 1), and the per-unit table below is in the trial's README at `b29f55d`, added
-after the result in answer to the review. Reading the verdict per unit is therefore a reading
-made after the result, not a preregistered verdict per unit.
+maps P1 to unit 1, and P2 to P7 and P11 to unit 2 and to unit 4), and the per-unit table
+below is in the trial's README at `b29f55d`, added after the result in answer to the review.
+Reading the verdict per unit is therefore a reading made after the result, not a
+preregistered verdict per unit.
 
 | Unit | Predictions | Result |
 | --- | --- | --- |
@@ -203,17 +219,82 @@ code built an `Interface` or a `Realization`: those values come from that fixtur
 placed is the module that defines them, whose `Need`, `Fit`, `Accuracy` and theorems the trial
 used with values it built.
 
+**P2 to P7 and P11, the predictions that back unit 2** (P4 and P6 critical). The
+preregistration marks each of them `[quality, select]`: each backs unit 2 and unit 4 together,
+and none is about unit 2 alone. The trial wrote its own metrics, values and requirements
+(`ProductPath/Fixture.lean` at `13ee239`): the metrics `maxError` and `divisions`, lower is
+better, and `inputBits`, higher is better (`:67-69`); the values of each candidate, written by
+hand and marked as glue G1 (`vD`, `vS`, `vF`, `:72-76`); and six requirements (`:153-161`):
+
+| Requirement | Hard bounds | Objectives, in order | Tie rule |
+| --- | --- | --- | --- |
+| `Q1` | none | `maxError`, `divisions` | default (`refuse`) |
+| `Q2` | `maxError` at most 2 | `divisions`, `maxError` | default |
+| `Q3` | `maxError` at most 0 | `divisions`, `maxError` | default |
+| `Q4` | `inputBits` at least 30 | `divisions` | default |
+| `Q5` | none | `maxError` | default |
+| `Q6` | none | `maxError` | `leastName` |
+
+It also wrote `{ Q1 with tie := .leastName }` (`ProductPath/Selection.lean:107`) and the
+`Bound` values of its expected records (`Selection.lean:55`, `:73-74`, `:82-83`).
+
+No trial code evaluates a requirement or calls `Bound.admits`. Every requirement is passed to
+`selectWith` of `Evidentc.Realization.Select` (unit 4; the same blob at `1771018`, `daaefe5` and
+`13ee239`), which reads `hard` and calls `Bound.admits` in `hardExclusions` (`Select.lean:509-513`),
+reads `objectives` and `Metric.lowerIsBetter` in `best` (`:539`) and `compareByObjectives`
+(`:547`), applies `tie` in `applyTie` (`:574`, called at `:593`), and finds a metric's value by the
+metric's derived equality (`Facts.value?`, `:392-393`). Each outcome below is therefore the
+outcome of unit 4's code on data of unit 2. Evaluated by compiled code (`#guard` with
+`pinned`, `ProductPath/Selection.lean`) or proven (Lean kernel, where a theorem is named):
+
+- P2 (`:42`): `Q1` keeps `direct` and `split` on `maxError`, then `direct` on `divisions`;
+  `chosen "direct" (some divisions)`.
+- P3 (`:46`): under `Q2`, `fixed`, whose `maxError` equals the limit 2, is admitted and chosen
+  on `divisions`.
+- P4 (`:53`): under `Q3`, `fixed` is excluded with `violates ⟨maxError, 0⟩ 2` and `direct` is
+  chosen. Theorems `cF_excluded_Q3` (`:60`) and `fixed_never_chosen_Q3` (`:64`, an instance of
+  `selectWith_excluded_not_chosen`): `fixed` is neither chosen nor named by a tie rule under
+  `Q3`, in any list that contains it.
+- P5 (`:71`, `:80`): under `Q4`, `direct` and `fixed` are excluded with `violates` 29 and 16
+  and `split` is chosen; `split` without an `inputBits` value gives `missing inputBits` and
+  `refused`.
+- P6 (`:89`): under `Q5`, the default rule gives `tie ["direct", "split"]`. Theorem
+  `Q5_never_tieBroken` (`:96`, from `selectWith_tie_not_broken`): no profile and no list gives
+  `tieBroken` under `Q5`.
+- P7 (`:102`, `:107`): `Q6` gives `tieBroken "direct" ["direct", "split"]`; `Q1` with
+  `leastName`, where the objectives separate, gives the record of P2.
+- P11 (`:162`, `:171`): a candidate listing `maxError` twice is excluded with
+  `ambiguousValue maxError` under `Q1` (a property of the candidate, unit 4); under `Q2`, a
+  candidate without a `divisions` value makes the comparison `undetermined` on `divisions`.
+
+The trial's README at `13ee239` reports each as holding (`README.md:90-95`, `:99`). The log of
+the run (`results/f685c4d.log` at `13ee239`) shows the build of the trial completed (`:3251`),
+the three theorems above on `propext`, `Classical.choice` and `Quot.sound` only (`:3268-3270`,
+accepted at `:3298-3300`), the control that a guard with a changed record fails the build
+(`:3315-3316`), and the final line that every check passed. The log does not say whether the
+guards were evaluated afresh or replayed from the build cache; the trial's review did not
+verify it either. Unit 2 states no theorem, so the trial proves nothing that unit 2 states:
+what it shows is that its requirements can be written with unit 2's types, and what unit 4's
+code does with them. Reading this as backing unit 2 is a reading made after the result, as
+for unit 1.
+
 **Negative results.** The trial records that the function name is passed twice, to
 `Plan.code?` and to `Plan.check`, and nothing ties them together (unit 3); that an empty profile
 admits candidates without claims (unit 4); that `notLowerable` was not exercised (unit 3); and
 that the oracle's author had read the Lean development, so the registered method condition of
-P19 is not met. None of these is about unit 1.
+P19 is not met. None of these is about unit 1 or unit 2.
 
 **Not incubated by this trial.** Features that the trial did not try are not incubated by it:
 `notLowerable`, the theorems and modules that its correspondence table does not list, and the
 features of newer drafts (`Offer`, a use's own requirements, allowed assumptions, `StaticCost`,
-`f32` realizations, `Environment`, capability preselection). None of them is placed by this
-pull request.
+`f32` realizations, `Environment`, capability preselection). None of them is placed by #836 or
+by the pull request that places unit 2. Of unit 2, the trial did not try: a requirement with
+more than one hard bound; a value equal to the limit of a bound on a higher-is-better metric
+(the values against `inputBits` at least 30 are 29, 16 and 32); an objective on a
+higher-is-better metric (every objective of `Q1` to `Q6` is lower-is-better); a requirement
+with no objective; two metrics with one name and opposite directions; any call of
+`Bound.admits`, or any reading of a requirement, by code outside unit 4; and the `Repr`
+instances. These parts are not incubated by the trial.
 
 ### Reproduction
 
@@ -250,12 +331,13 @@ Lean build.
 
 ### Mapping
 
-See [Mapping of unit 1](#mapping-of-unit-1). The module file of unit 1 at `13ee239` is
-byte-identical to the file placed.
+See [Mapping of unit 1](#mapping-of-unit-1) and [Mapping of unit 2](#mapping-of-unit-2). The
+module files of unit 1 and unit 2 at `13ee239` are byte-identical to the files placed.
 
 ### Licence and provenance
 
-See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1). The files of
+See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1) and of
+[unit 2](#licence-and-provenance-of-unit-2). The files of
 `experiments/realization-product-path/` carry no SPDX line and are under the repository licence.
 None of them is placed.
 
@@ -309,11 +391,55 @@ Earlier research on the same question is the experiment `realization-relations` 
 (another formulation: a relation between a representation and a domain) and the draft pull
 requests #779, #794 and #805. No file of them is copied into unit 1.
 
+## Mapping of unit 2
+
+Unit 2 is the module `Evident.Computation.Quality`, the file
+`std/Evident/Computation/Quality.lean`. The file placed is byte-identical to the file at both
+trial commits (blob `c73e54cf33dffb48ef882cab4ab0c1a0df611fee`, the same at `daaefe5`,
+`17710181`, `a033987`, `f685c4d`, `13ee239` and `b29f55d`), so every declaration has the same
+full name and the same statement. It imports nothing. It declares no theorem: the library
+suite reports none for it, so it has no axiom shard in `tests/library/axioms/`.
+
+| Declaration placed (in `Evident.Computation.Quality`) | Trial declaration | Statement | Used by trial 1 (`daaefe5`) | Used by trial 2 (`13ee239`) |
+| --- | --- | --- | --- | --- |
+| `Metric` (`name`, `lowerIsBetter`) | the same name | same | `Example.divisions` of unit 4, in `q` and the method values | `maxError`, `divisions` (lower is better) and `inputBits` (higher is better), written by the trial |
+| `Bound` (`metric`, `limit`) | the same name | same | no | in `Q2`, `Q3`, `Q4` and in expected records, written by the trial |
+| `Bound.admits` | the same name | same | no | only inside `selectWith` (`hardExclusions`, unit 4), on `Q2`, `Q3`, `Q4` (P3, P4, P5) |
+| `TieRule.refuse` | the same name | same | the default of `q`; never reached | the default of `Q1` to `Q5`; reached by `Q5` (P6) |
+| `TieRule.leastName` | the same name | same | no | `Q6` and `{ Q1 with tie := .leastName }` (P7) |
+| `Requirement` (`hard`, `objectives`, `tie := .refuse`) | the same name | same | `q`: no bound, one objective | `Q1` to `Q6`, passed to `selectWith` (P2 to P7, P11) |
+| derived `DecidableEq` of `Metric`, `Bound`, `TieRule`, `Requirement` | the same | same | inside `selectWith` | inside `selectWith` (`Facts.value?`) and the derived equality of `Selection.Record`, which `pinned` compares |
+| derived `Repr` of the same | the same | same | no | no |
+
+No theorem is changed or new, and the module has none, so the check of [When incubation
+holds](../placement-policy.md#incubation) that a changed or new theorem stays within a tried
+responsibility does not arise for unit 2. What the trials did with each declaration, and what
+they did not try, is under trial 1 ("What it tried of unit 2") and trial 2 ("P2 to P7 and
+P11" and "Not incubated by this trial").
+
+**What the trials tried that is not placed by the pull request that places unit 2, and why.**
+
+| Tried | Not placed because |
+| --- | --- |
+| `Evidentc.Realization.Select` (`selectWith`, which evaluates the requirements, and its examples, among them `Example.divisions`), `Evidentc.Realization.{Plan,Examples,Negative,SelectControls}` | Units 3 and 4, each placed by its own pull request, if at all. |
+| All files under `experiments/evidence-basis/` and `experiments/realization-product-path/` | Code that uses the result in a trial; the policy does not place it. |
+
+## Licence and provenance of unit 2
+
+| | |
+| --- | --- |
+| Licence of the placed file | `MIT OR Apache-2.0` (its SPDX line), the licence of `std/` |
+| Licence of the destination | `MIT OR Apache-2.0` (`std/`) |
+| Copied, adapted or written anew | Copied unchanged: the file is the result itself, written at its destination path on #787 and carried unchanged by both trial commits. No code of either trial is copied or adapted. |
+| Authors | The commits that wrote the file (`8da1497` to `eb6bf32` on #787) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. |
+| Third-party code | None. |
+| Relicensing | None needed: the file was written under the destination's licence and keeps it. |
+
 ## Placements
 
 | Unit | Pull request | Record at its placing commit |
 | --- | --- | --- |
 | 1 `computation-realization/relation` | #836 | this file, at the commit that merges #836 |
-| 2 `computation-quality/requirement` | not yet placed | |
+| 2 `computation-quality/requirement` | the pull request that places unit 2 | this file, at the commit that merges that pull request |
 | 3 `realization-plan/check` | not yet placed | |
 | 4 `realization-selection/select` | not yet placed | |
