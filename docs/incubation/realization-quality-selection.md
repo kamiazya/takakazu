@@ -404,7 +404,8 @@ literal texts `L_direct`, `L_split`, `L_fixed` as an anchor independent of the p
 (`:185-195`); the sites `A` (`:197`). Evaluated by compiled code (`#guard`; 58 guards for
 the predictions of this unit, each with a control that changes its expected value and must fail,
 N4, `results/6ac5be0.log:3409-3418`) or proven (Lean kernel; 21 theorems on `propext`,
-`Classical.choice` and `Quot.sound` only, `log:3354-3396`):
+`Classical.choice` and `Quot.sound` only, `log:3354-3396`; 20 of them back this unit, and the
+other, `p0_profile`, is H12's, about `selectWith` of unit 4, and backs no unit):
 
 | H | What, of unit 3 | Kind | Evidence at `a1ab60d` |
 | --- | --- | --- | --- |
@@ -625,7 +626,9 @@ trial `1771018` and at every commit of trial 3 (blobs `a418474b667c`, `35389fd74
 `a9c191573793`; see [Trial 3](#trial-3-realization-plan-check), Location), so every declaration
 has the same full name and the same statement. They are built by the globs of the library
 `Evidentc` and are not imported by the root module `Evidentc`, as at `1771018`, where
-`Evidentc.lean` is the same blob as on the base of #838. Their theorems, as the library suite
+`Evidentc.lean` is the same blob as on the base of #838. One module that `Plan` reaches by import
+differs between `1771018` and the base of #838: `Evidentc/Claim.lean`, with 720 lines added and none
+removed; the other modules it reaches are the same, and so are the three axiom shards. Their theorems, as the library suite
 reports them (`tests/library/axioms/Evidentc.Realization.Plan.txt`, `...Examples.txt`,
 `...Negative.txt`, the same blobs as at `1771018` and `a1ab60d`), are 81: 31, 13 and 37. Nine of
 them are proof fields of structures or theorems that the frontend's `model_frontend` generates,
@@ -638,7 +641,8 @@ reused under R1 to R4.
 | `Plan.toRust?_meets`, `Plan.toWgsl?_meets` | the same names | same | yes: H3 (`pD_rust_meets`, `pS_rust_meets`, `pF_wgsl_meets`) and H4 (`pDexact_rust_meets`, `pSexact_rust_meets`), each the single term |
 | `Plan.check_refused` | the same name | same | yes: H9 (`pS_*`, `pF_*`); reused (`pD_no_claim`, `pD_tested`, `pD_narrow`) |
 | `Plan.check_refused_further`, `Plan.check_refused_site`, `Plan.check_invalidName` | the same names | same | reused only (`pD_further_missing`, `pD_further_narrow`, `pD_site_unavailable`, `pD_invalidName`); the outcomes are also evaluated by guards (H10, H11) |
-| `Plan.toRust?_checked`, `Plan.toWgsl?_checked`, `Plan.check_ok_iff`, `Plan.code?_checked`, `Lowering.meets`, `Plan.meets` | the same names | same | only inside the proofs of `Plan.toRust?_meets` and `Plan.toWgsl?_meets` (`Plan.meets` through `Lowering.meets`), not in the trial's statements |
+| `Plan.toRust?_checked`, `Plan.toWgsl?_checked`, `Lowering.meets`, `Plan.meets` | the same names | same | only inside the proofs of `Plan.toRust?_meets` and `Plan.toWgsl?_meets` (`Plan.meets` through `Lowering.meets`), not in the trial's statements |
+| `Plan.check_ok_iff`, `Plan.code?_checked` | the same names | same | only inside proofs, not in the trial's statements: of `Plan.check_evidence` (`Plan.lean:510`, `:514`), which `Plan.check_admits` and so `Plan.check_refused` use, and H9 uses `Plan.check_refused` directly; `Plan.check_ok_iff` also in `Plan.check_further` and `Plan.check_refused_site` (`:582`, `:601`); both in `Plan.toRust?_meets`, `Plan.toWgsl?_meets`, `Plan.toRust?_name` and `Plan.toWgsl?_name` (`:668-704`) |
 | `Plan.check_admits`, `Plan.check_evidence`, `checked_params_nodup`, `assignment_holds`, `aboutSite_subject` | the same names | same | only inside the proof of `Plan.check_refused` |
 | `Plan.check_further` | the same name | same | only inside the proof of `Plan.check_refused_further`, which only the reused theorems use |
 | `Plan.fit`, `Bounds.inside` (proof fields) | the same names | same | given in the trial's plans and bounds (`pD` to `pSexact`, `bT`, `bExact`) |
