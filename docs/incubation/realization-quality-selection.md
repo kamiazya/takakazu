@@ -617,8 +617,11 @@ of this record tries them.
 ### The documentation of `Select`
 
 The file placed differs from the file at `1771018` and at the commits of trials 1 to 3 (blob
-`c6171476d985`) in its module documentation (`/-! ... -/`) only: no declaration, statement,
-proof, docstring of a declaration or example changed. Two places:
+`c6171476d985`) in its module documentation (`/-! ... -/`), in three places, and in two
+declarations restated through unit 2's order, with definitionally equal statements (below,
+[The comparison restated through `Metric.NoWorse`](#the-comparison-restated-through-metricnoworse)):
+no other declaration, statement, proof, docstring of a declaration or example changed. The
+places of the module documentation:
 
 - a paragraph added among the boundaries, after "What this does not establish":
 
@@ -656,6 +659,15 @@ proof, docstring of a declaration or example changed. Two places:
   >    supporting claim states, it leaves a met requirement met, when its range is well-formed
   >    and it is not a refutation that applies (item 5).
 
+- a paragraph added after the decisions, stating that the comparison on an objective is
+  Quality's order `Metric.NoWorse` lifted to candidates, which part is Quality's and which the
+  selection's:
+
+  > The comparison on an objective is Quality's order `Metric.NoWorse`, lifted to two
+  > candidates that both have a value (`AtLeastAsGood`), and `best_spec` states that the best
+  > value is no worse than every value: Quality owns the order and the meaning of a bound, and
+  > this module owns evaluating the candidates, choosing, breaking ties and the record.
+
 The earlier item 6 overstated the effect. Evaluated with `selectWith` on the branch of #839 (a
 scratch file, not kept): under the profile `realizes` proven over `x` in `[0, 65535]`, stating
 no subject, the candidate `direct` with a proven claim about its subject over `[0, 100000]` and
@@ -663,9 +675,39 @@ a tested one over `[0, 70000]`, both covering the asked range, is chosen; with t
 over `[0, 100000]`, the same range, it is excluded with `unmetAssurance`, and `split` is chosen.
 The cited names are declared in `Evident.Verification.Assurance` on this base.
 
-No theorem is changed or new, so the check of [When incubation
-holds](../placement-policy.md#incubation) that a changed or new theorem stays within a tried
-responsibility does not arise for unit 4.
+### The comparison restated through `Metric.NoWorse`
+
+At the maintainer's request, the comparison of the selection is stated with unit 2's order
+where the two mean the same. Two declarations of `Select.lean` are restated, with the same
+names:
+
+- the definition `AtLeastAsGood m c c'`, before
+  `∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧ if m.lowerIsBetter then v ≤ v' else v' ≤ v`,
+  after `∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧ m.NoWorse v v'`;
+- the theorem `best_spec`, before
+  `if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs`, after
+  `m.NoWorse (best m vs) v`; its proof gains `unfold Metric.NoWorse` before the same steps.
+
+`Metric.NoWorse v w` is defined as `if m.lowerIsBetter then v ≤ w else w ≤ v`, so each new
+statement is the old one with that definition unfolded. Checked by the Lean kernel in a scratch
+file on the branch of #839 (not kept): each old form follows from the new one, by `Iff.rfl` for
+`AtLeastAsGood` and directly for `best_spec`. The function `best`, which chooses a value
+(`if m.lowerIsBetter then vs.min? else vs.max?`), is unchanged, as is every other declaration;
+the axiom shards of unit 4 are unchanged.
+
+The responsibilities correspond as follows. `Metric.NoWorse` (unit 2) is the order a metric's
+direction gives on values; `AtLeastAsGood` (unit 4) is that order lifted to two candidates that
+both have a value; `best_spec` states that `best` gives a value no worse than every value.
+Unit 2 owns the order and the meaning of a bound; unit 4 owns evaluating candidates, choosing,
+tie-breaking and the record. The trials tried the comparison through `selectWith` (trial 2, on
+lower-is-better objectives only, P2 to P7 and P11), and its meaning is unchanged by the
+restatement.
+
+So one theorem, `best_spec`, is changed in statement and none is new. Its new statement is
+definitionally equal to the old one, so the check of [When incubation
+holds](../placement-policy.md#incubation) that a changed theorem stays within a tried
+responsibility is met by the old statement's: the comparison on objectives, tried by trial 2
+through `selectWith` as above. Neither trial names `best_spec` or `AtLeastAsGood` in its code.
 
 ## Mapping of unit 1
 
@@ -870,17 +912,21 @@ Unit 4 is the modules `Evidentc.Realization.Select` and `Evidentc.Realization.Se
 the files `Evidentc/Realization/Select.lean` and `SelectControls.lean`.
 `SelectControls.lean` is byte-identical to the file at the result under trial `1771018` and at
 every commit of trials 1 to 3 (blob `a698571d16d7`). `Select.lean` is the file at those commits
-(blob `c6171476d985`) with its module documentation changed, and nothing else
+(blob `c6171476d985`) with its module documentation changed and two declarations,
+`AtLeastAsGood` and `best_spec`, restated through `Metric.NoWorse` with definitionally equal
+statements, and nothing else
 ([The documentation of `Select`](#the-documentation-of-select)); the file placed is blob
-`3275eef6c297`. Every declaration therefore has the same full name and the same statement. They
+`ce85e68134ef`. Every declaration therefore has the same full name, and the same statement up to
+unfolding `Metric.NoWorse`. They
 are built by the globs of the library `Evidentc` and are not imported by the root module
 `Evidentc`, as at `1771018`, where `Evidentc.lean` is the same blob as on the base of #839.
 `Select` imports `Evident.Computation.Quality` (unit 2) and `Evident.Verification.Assurance`,
 and `SelectControls` imports `Lean.Elab.Command` and `Select`. Every file under `std/` is the
 same at `1771018` and on the base of #839 except `std/Evident/Computation/Quality.lean`, which
 unit 2 adapts by adding `Metric.NoWorse`, its instance and five theorems, with every
-declaration of the trial file unchanged (see [Mapping of unit 2](#mapping-of-unit-2)); `Select`
-names none of the added declarations, and its axiom shards are unchanged. Their theorems, as the library suite reports them
+declaration of the trial file unchanged (see [Mapping of unit 2](#mapping-of-unit-2)); of the
+added declarations `Select` names `Metric.NoWorse` only, in the two restated declarations, and
+its axiom shards are unchanged. Their theorems, as the library suite reports them
 (`tests/library/axioms/Evidentc.Realization.Select.txt`, `...SelectControls.txt`, the same blobs
 as at `1771018`, `daaefe5` and `b29f55d`), are 136: 99 and 37. One of them,
 `Selection.Admitted.admitted`, is the proof field of a structure; the other 135 are declared
@@ -888,7 +934,8 @@ with `theorem`, 43 of them `private` (reported under the prefix
 `_private.Evidentc.Realization.Select.0.`). "Used" below means named by the trial's own code;
 "inside proofs" means reached only through the proofs of the theorems that the trial names,
 transitively, as the environment on this branch records the constants each proof uses (the
-module file's proofs are those of the trial commits).
+module file's proofs are those of the trial commits, except that the proof of `best_spec` gains
+`unfold Metric.NoWorse`).
 
 | Theorems placed (in `Evidentc.Realization`) | Trial declaration | Statement | Module file | Used by trial 1 (`daaefe5`) | Used by trial 2 (`b29f55d`) |
 | --- | --- | --- | --- | --- | --- |
@@ -902,7 +949,8 @@ module file's proofs are those of the trial commits).
 | `assuranceExclusions_eq_nil_iff`, `meets_of_exclusions_nil`, `Candidate.meets_of_exclusions_nil` | the same names | same | docstring changed | inside proofs only (of `Candidate.excluded_of_unmet`) | no |
 | `applyTie_duplicateSubjects`; private: `compareByObjectives_ne_duplicateSubjects`, `decideSurvivors_ne_duplicateSubjects`, `select_tie_not_broken`, `select_ne_duplicateSubjects` | the same names | same | docstring changed | no | inside proofs only |
 | `Selection.Admitted.admitted` (proof field) | the same name | same | docstring changed | no | given only inside `admitted`, which P10 evaluates (`Selection.lean:153-155`) |
-| `assuranceExclusions_check_perm`, `best_spec`, `keptBy_nil`, `mem_of_mem_keptBy`, `keptBy_equal`, `applyTie_refuse`, `applyTie_of_chosen`, `applyTie_refused_iff`, `sortByName_perm`, `sortNames_perm`, `selectWith_profile`, `Selection.retarget_of_none`, `Selection.retarget_of_some`, `selectWith_chosen_meets`, `selectWith_tieBroken`, `selectWith_perm`, `Candidate.facts_claims_perm`, `selectWith_claims_perm`, `selectWith_chosen_best_first`, `selectWith_chosen_unique`, `bestCandidates_eq_nil_of_duplicateNames`, `bestCandidates_eq_nil_of_duplicateSubjects`, `mem_bestCandidates`, `bestCandidates_equal`, `selectWith_tie`, `selectWith_chosen_of_only`, `selectWith_refused_iff`, `selectWith_considered`, `selectWith_excluded`, `Candidate.excluded_of_no_claim_about`, `selectWith_other_subject_not_chosen`, `selectWith_chosen_supported`, `Selection.Admitted.meets`, `admitted_eq_nil_of_duplicateNames`, `admitted_eq_nil_of_duplicateSubjects`, `mem_admitted`, `exists_mem_admitted_iff`, `selectWith_chosen_admitted`, `selectWith_tieBroken_admitted` | the same names | same | docstring changed | no | no (`selectWith_profile` is named in the README's P12 row only; trial 3's `p0_profile` uses it and backs no unit) |
+| `best_spec` | the same name | restated: `m.NoWorse (best m vs) v` for `if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs`, definitionally equal (checked by the kernel: the old form follows from the new one directly) | docstring changed; statement restated | no | no |
+| `assuranceExclusions_check_perm`, `keptBy_nil`, `mem_of_mem_keptBy`, `keptBy_equal`, `applyTie_refuse`, `applyTie_of_chosen`, `applyTie_refused_iff`, `sortByName_perm`, `sortNames_perm`, `selectWith_profile`, `Selection.retarget_of_none`, `Selection.retarget_of_some`, `selectWith_chosen_meets`, `selectWith_tieBroken`, `selectWith_perm`, `Candidate.facts_claims_perm`, `selectWith_claims_perm`, `selectWith_chosen_best_first`, `selectWith_chosen_unique`, `bestCandidates_eq_nil_of_duplicateNames`, `bestCandidates_eq_nil_of_duplicateSubjects`, `mem_bestCandidates`, `bestCandidates_equal`, `selectWith_tie`, `selectWith_chosen_of_only`, `selectWith_refused_iff`, `selectWith_considered`, `selectWith_excluded`, `Candidate.excluded_of_no_claim_about`, `selectWith_other_subject_not_chosen`, `selectWith_chosen_supported`, `Selection.Admitted.meets`, `admitted_eq_nil_of_duplicateNames`, `admitted_eq_nil_of_duplicateSubjects`, `mem_admitted`, `exists_mem_admitted_iff`, `selectWith_chosen_admitted`, `selectWith_tieBroken_admitted` | the same names | same | docstring changed | no | no (`selectWith_profile` is named in the README's P12 row only; trial 3's `p0_profile` uses it and backs no unit) |
 | private: `compareByObjectives_ne_refused`, `compareByObjectives_chosen_best_first`, `compareByObjectives_tie_of_kept`, `compareByObjectives_chosen_unique`, `decideSurvivors_refused_iff`, `best_singleton`, `keptBy_singleton`, `eq_singleton_of_nodup`, `select_perm`, `select_chosen_meets`, `select_chosen_best_first`, `select_chosen_unique`, `select_tie`, `select_chosen_of_only`, `select_refused_iff`, `select_considered`, `select_excluded`, `select_profile`, `mem_survivors_facts`, `bestCandidates_of_nodup`, `selectWith_subjects_nodup` | the same names | same | docstring changed | no | no |
 | `SelectControls.never_chosen`, `chosen_of_pair`, `unclaimed_never_chosen`, `tested_never_chosen`, `realizesAbout_as_written`, `scale_admitted`, `scale_other_subject`, `scale_own_subject`, `scale_no_subject`, `scale_narrow`, `scale_no_range`, `scale_two_ranges`, `other_subject_never_chosen`, `narrow_range_never_chosen`, `split_chosen_direct_other_subject`, `realizesOver_about_own`, `own_admitted`, `own_no_subject`, `own_narrow`, `own_no_range`, `own_two_ranges`, `own_borrowed`, `direct_chosen_split_unclaimed`, `split_chosen_direct_unclaimed`, `direct_chosen_split_borrowing`, `split_chosen_direct_borrowing`, `borrowing_never_chosen`, `tie_refused_by_default`, `tie_is_the_decision`, `tied_best`, `tied_decision`, `shared_claim_admits_both`, `shared_subject_refused`, `shared_subject_never_chosen`, `unclaimed_not_admitted`, `shared_subject_not_admitted`, `shared_subject_no_best` | the same names | same | same | no: no trial imports `SelectControls` | no: no trial imports `SelectControls` |
 
@@ -914,7 +962,9 @@ The definitions used by the trials' code are `selectWith`, `Selection.Candidate`
 definitions (among them `select` and the private functions, `Candidate.profile`, `keptBy`,
 `applyTie`, `Selection.Admitted` as a type a function takes, and every definition of
 `SelectControls`) are the same and were not used by the trials' code, except inside the
-functions above.
+functions above. One of them is restated: `AtLeastAsGood`, through `Metric.NoWorse`, with a
+definitionally equal body
+([The comparison restated through `Metric.NoWorse`](#the-comparison-restated-through-metricnoworse)).
 
 **Not incubated by a trial.** Checked by search at `daaefe5`, `b29f55d` and `a1ab60d`:
 
@@ -955,8 +1005,8 @@ trial code states anything with them, and the ones marked "no" are not incubated
 | --- | --- |
 | Licence of the placed files | neither carries an SPDX line; they are under the repository licence, `AGPL-3.0-only` with the takakazu Output Exception, as the other files of `Evidentc/` |
 | Licence of the destination | the same (`Evidentc/`, the repository licence) |
-| Copied, adapted or written anew | Adapted (documentation only). `SelectControls.lean` is copied unchanged. `Select.lean` is the result written at its destination path on #787, carried unchanged by the commits of trials 1 to 3, with its module documentation changed by #839 in two places (a paragraph added, item 6 corrected); no declaration, statement or proof is changed. No code of a trial is copied or adapted. |
-| Authors | The commits that wrote the files (`8da1497` to `37f3d92` on #787) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. The change of the module documentation is made by #839. |
+| Copied, adapted or written anew | Adapted (documentation and two restated declarations). `SelectControls.lean` is copied unchanged. `Select.lean` is the result written at its destination path on #787, carried unchanged by the commits of trials 1 to 3 (blob `c6171476d985`), with its module documentation changed by #839 in three places (two paragraphs added, item 6 corrected) and, at the maintainer's request, `AtLeastAsGood` and `best_spec` restated through `Metric.NoWorse` with definitionally equal statements and the same names (the proof of `best_spec` gains `unfold Metric.NoWorse`); no other declaration, statement or proof is changed (blob `ce85e68134efb08b99d4c9503b8fcd452a3691f7`). No code of a trial is copied or adapted. |
+| Authors | The commits that wrote the files (`8da1497` to `37f3d92` on #787) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. The change of the module documentation and the restatement of the two declarations are made by #839. |
 | Third-party code | None. |
 | Relicensing | None needed: the files were written under the destination's licence and keep it. |
 

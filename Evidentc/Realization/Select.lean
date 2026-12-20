@@ -181,6 +181,11 @@ and a survivor still compared has no value for it, the decision is `undetermined
 value is not read as the best or the worst. An objective that is not consulted, because one
 survivor was already left, needs no value.
 
+The comparison on an objective is Quality's order `Metric.NoWorse`, lifted to two candidates
+that both have a value (`AtLeastAsGood`), and `best_spec` states that the best value is no
+worse than every value: Quality owns the order and the meaning of a bound, and this module
+owns evaluating the candidates, choosing, breaking ties and the record.
+
 A metric that occurs twice in the requirement does not change its meaning. A hard constraint
 is applied for each of its occurrences, and a candidate must be within all of them. An
 objective consulted a second time keeps every candidate still compared, as they are equal on
@@ -670,8 +675,7 @@ theorem assuranceExclusions_check_perm {claims claims' : List Assurance.Claim}
 
 /-- `c` is at least as good as `c'` on `m`, both with a value. -/
 def AtLeastAsGood (m : Metric) (c c' : Facts) : Prop :=
-  ∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧
-    if m.lowerIsBetter then v ≤ v' else v' ≤ v
+  ∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧ m.NoWorse v v'
 
 private theorem compareByObjectives_chosen_mem :
     ∀ (ms : List Metric) (s : List Facts) {n : String} {d : Option Metric},
@@ -713,8 +717,8 @@ private theorem compareByObjectives_ne_duplicateNames :
 
 /-- The best value is at least as good as every value. -/
 theorem best_spec (m : Metric) {vs : List Nat} {v : Nat} (hv : v ∈ vs) :
-    if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs := by
-  unfold best
+    m.NoWorse (best m vs) v := by
+  unfold Metric.NoWorse best
   cases hm : m.lowerIsBetter with
   | true =>
     simp only [ite_true]
