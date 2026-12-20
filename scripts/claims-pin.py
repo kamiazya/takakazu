@@ -204,6 +204,8 @@ which is again a diff for review. For the eight changes a reader may fear:
      same cross-check with a record's domain.
   7. the declarations and the evidence changed together, and the pin regenerated: `verify`
      passes. Only review of the pin's diff (and of the expectation's, if it changed) sees it.
+     This is the trust boundary of the design: an independent review is relied on for it,
+     and no check of this script replaces that review.
   8. the pin edited alone: `verify` fails, since the pin differs from what the sources give;
      the expectation edited alone fails as well.
 
