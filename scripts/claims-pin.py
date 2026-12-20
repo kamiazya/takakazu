@@ -77,7 +77,10 @@ code that issues the claims: it is written by hand and committed, and reviewed a
 `verify` fails when a claim id has no line or another number of records, and when a line names
 an id with no record. It is never written to the pin, and `--update` neither writes nor
 changes it: when the records differ from it, `--update` writes nothing and fails, so that a
-removed record (a refuted one included) cannot be accepted by regenerating the pin alone. The
+removed record (a refuted one included) cannot be accepted by regenerating the pin alone. It
+counts records per id and does not read their status: a refuted record whose status is changed
+in place, or that is replaced by a record of another status with the same id, keeps the count,
+and only the `!!` line of the pin's diff and review see it. The
 path is resolved against the directory the script runs in (the unit's, which the manifest paths
 are relative to), symbolic links of its directories included, and refused when it is itself a
 symbolic link, when it resolves outside that directory or under a directory named `out` or
@@ -196,7 +199,10 @@ which is again a diff for review. For the eight changes a reader may fear:
   2. evidence replaced by other evidence, the count the same: `evidence replaced`; the
      expectation does not see it. Review must read the new text.
   3. only a refuted record deleted: `!! refuted record removed`, `--update` refuses without
-     `--allow-refuted-removal`, and with `--expect` the expectation fails too.
+     `--allow-refuted-removal`, and with `--expect` the expectation fails too. A refuted record
+     whose status is changed in place, or replaced by a record of another status with the same
+     id, keeps the count of its id: the expectation passes, and only the `!!` line and review
+     see it.
   4. the assumption table changed: `table <a> -> <b>` (with `--table`).
   5. only a subject changed: `subject of claim=<id>` (with `--subjects`); a table that
      disagrees with a subject that a record states is rejected.
@@ -269,7 +275,7 @@ HEADER_V2 = "# claims-pin v2"  # a pin with a line of a kind below
 KIND_FIELDS = {"subject": ("kind", "claim", "subject"), "domain": ("kind", "claim", "domain"),
                "require": ("kind", "claim", "required", "subject", "domain", "allowed")}
 INTEGER = re.compile(r"-?(0|[1-9][0-9]*)")
-FIELDS =("manifest", "claim", "subject", "domain", "status", "evidence", "scope", "carried",
+FIELDS = ("manifest", "claim", "subject", "domain", "status", "evidence", "scope", "carried",
           "premises", "table", "extra")
 SUPPORTS = "refuted_supports"  # a field of the line only when its value is not "0"
 KEY = 4  # the first four fields identify a record
