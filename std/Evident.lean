@@ -3,6 +3,7 @@ import Evident.Contract
 import Evident.Assurance
 import Evident.Verification.Contract
 import Evident.Verification.Assurance
+import Evident.Verification.Refutation
 import Evident.Numerics.Binary32
 
 /-!
@@ -17,7 +18,9 @@ Modules are organized in two levels:
   of short names: `Evident.Contract` and `Evident.Assurance`.
 * **Implementation modules** (`Evident.<Area>.<...>`), which hold the canonical definitions
   and their proofs, named after the module: `Evident.Verification.Contract` (the contract
-  language), `Evident.Verification.Assurance` (claims, statuses and requirement checks) and
+  language), `Evident.Verification.Assurance` (claims, statuses and requirement checks),
+  `Evident.Verification.Refutation` (the same evidence read on two axes, support and
+  refutation, related to the checks of `Evident.Verification.Assurance` by translation) and
   `Evident.Numerics.Binary32` (an interface to binary32 operations and a finite model of IEEE 754
   binary32 with round-to-nearest-even on bit patterns).
 

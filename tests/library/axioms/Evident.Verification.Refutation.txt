@@ -1,0 +1,110 @@
+'Evident.Verification.Refutation.Ask.acceptsAt_cons_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_congr' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_cons_of_disjoint' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_cons_of_mem' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_iff_satisfied' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_iff_satisfiedAllowing' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_of_accepts_append_refuted' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_of_accepts_cons_refuted' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.accepts_perm' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.good_iff_of_not_refuted' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.hasConflict_ask' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.hasConflict_congr' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.hasConflict_cons_positive' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.hasConflict_iff_nonempty' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.hasConflict_mono' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.hasConflict_of_sameRange' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.hasConflict_self' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.not_acceptsAt_of_refutes' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Refutation.Ask.not_accepts_iff_hasConflict' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Refutation.Ask.not_accepts_of_all_refuted' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.not_accepts_of_hasConflict' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.not_accepts_of_refutes' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.not_accepts_of_refutes_of_subset' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.not_covers_not_refutes_of_disjoint' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.not_good_of_refuted' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.not_positive_roundTrip' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.positive_assumptions' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.positive_level' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.positives_ne' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.refutations_ne' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.refutes_assumptions' does not depend on any axioms
+'Evident.Verification.Refutation.Ask.refutes_of_overlap' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.refutes_of_sameRange' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.refutes_of_supports' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.Ask.refuting_not_mem_of_accepts' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.toRequirement_ofRequirement' depends on axioms: [propext]
+'Evident.Verification.Refutation.Ask.verdict_adopted_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.Ask.verdict_conflict_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.Ask.verdict_conflict_lists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.Conflict.isPositive' does not depend on any axioms
+'Evident.Verification.Refutation.Conflict.positive_mem' does not depend on any axioms
+'Evident.Verification.Refutation.Conflict.refutes' does not depend on any axioms
+'Evident.Verification.Refutation.Conflict.refuting_mem' does not depend on any axioms
+'Evident.Verification.Refutation.Level.le_antisymm' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.le_iff_toStatus_le' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.le_meet' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.le_meetAll_iff' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.le_proven' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.le_refl' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.le_trans' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.meetAll_congr' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.meet_le_left' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.meet_le_right' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.ofStatus_eq_assumed' does not depend on any axioms
+'Evident.Verification.Refutation.Level.ofStatus_toStatus' does not depend on any axioms
+'Evident.Verification.Refutation.Level.toStatus_eq_assumed' does not depend on any axioms
+'Evident.Verification.Refutation.Level.toStatus_meet' depends on axioms: [propext]
+'Evident.Verification.Refutation.Level.toStatus_ne_refuted' does not depend on any axioms
+'Evident.Verification.Refutation.Level.toStatus_ofStatus' does not depend on any axioms
+'Evident.Verification.Refutation.Level.unknown_le' depends on axioms: [propext]
+'Evident.Verification.Refutation.Record.carried_ofClaim' depends on axioms: [propext]
+'Evident.Verification.Refutation.Record.carried_toClaim' depends on axioms: [propext]
+'Evident.Verification.Refutation.Record.ofClaim_refuted' depends on axioms: [propext]
+'Evident.Verification.Refutation.Record.ofClaim_toClaim_iff' depends on axioms: [propext]
+'Evident.Verification.Refutation.Record.toClaim_level_lost' depends on axioms: [propext]
+'Evident.Verification.Refutation.Record.toClaim_ofClaim' does not depend on any axioms
+'Evident.Verification.Refutation.Record.toClaim_status_refuted' depends on axioms: [propext]
+'Evident.Verification.Refutation.atVersion_cons_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.checkAllowing_toClaim' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.check_toClaim_met_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.conflict_lost_roundTrip' does not depend on any axioms
+'Evident.Verification.Refutation.deriveRec_congr' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.deriveRec_level_le' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.deriveRec_level_withdraw' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.deriveRec_ofClaim' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.deriveRec_refuted_iff' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.deriveRec_toClaim_status' depends on axioms: [propext]
+'Evident.Verification.Refutation.deriveUnderRec_ofClaim' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.deriveUnderRec_refuted_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.elsewhere_eq_false_of_covers' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.key_collision' depends on axioms: [propext]
+'Evident.Verification.Refutation.meetAll_toClaim' depends on axioms: [propext]
+'Evident.Verification.Refutation.not_accepts_iff_hasConflict_applies' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Refutation.not_accepts_without_conflict' depends on axioms: [propext]
+'Evident.Verification.Refutation.not_accepts_without_conflict_illRanged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Refutation.not_accepts_without_conflict_unknown' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Refutation.refutation_added_meets' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.refuted_level_diverges' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.satisfiedAllowing_iff_accepts' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.satisfiedAllowing_of_accepts' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.satisfiedWith_congr' depends on axioms: [propext, Quot.sound]
+'Evident.Verification.Refutation.satisfied_iff_accepts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_assumption' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_deletion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_overlap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_sameRange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_version' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Refutation.scenario_weaker' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evident.Verification.Refutation.0.Evident.Verification.Refutation.isEmpty_filter_eq_false' depends on axioms: [propext]
