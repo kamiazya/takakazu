@@ -34,6 +34,12 @@ and for every list of claims, when the impostor is chosen, a claim at hand with 
 `split` is about the text generated for the impostor, not about another text
 (`impostor_evidence`, from `Offer.chosen_supported`). That this text is not the text of
 `split` depends on the printer and is evaluated.
+
+From the offers to the generated text (`pipeline`, evaluated): `Offer.select` and
+`Offer.check` with one list of claims give the Rust text of `direct`, the WGSL text of
+`fixed` and, beside the impostor, the Rust text of `split`; the impostor alone is refused by
+the selection; and a chosen offer is refused by the check on what the selection does not
+examine, the site (`siteUnavailable`) and a further requirement of the request (`reviewed`).
 -/
 
 namespace Evidentc.Realization.OfferExamples
@@ -204,5 +210,74 @@ theorem impostor_evidence {cs : List Assurance.Claim} {p : Assurance.Profile}
   revert hlevel
   generalize k.status = st
   cases st <;> decide
+
+/-! ## From the offers to the generated text
+
+`Offer.select` gives the chosen offer, not a name, and `Offer.check` checks its plan: one list
+of claims serves the selection and the check, and nothing here matches a name to a
+realization. -/
+
+/-- The selection among `offers`, then the check of the chosen offer's plan, with one list of
+claims `cs`, under the request `req`, for the sites `available`. -/
+def pipeline (req : Request) (cs : List Assurance.Claim) (available : List Site)
+    (offers : List (Offer scale needBoth wordConvention)) :
+    Except Selection.Decision (Option (Except (List Refusal) Code)) :=
+  (Offer.select req boundsBoth cs "scale" further accuracyFirst offers).map
+    (·.check req cs available boundsBoth "scale")
+
+-- With the claims of `Examples`: `direct` is chosen, and its plan passes with the Rust text of
+-- `direct`.
+#guard match pipeline askProven claims [.rust, .wgsl] [splitOffer, fixedOffer, directOffer] with
+  | .ok (some (.ok (.rust f))) => f.print == directRust
+  | _ => false
+
+-- `fixed` alone: its plan passes with the WGSL text of `fixed`.
+#guard match pipeline askProven claims [.rust, .wgsl] [fixedOffer] with
+  | .ok (some (.ok (.wgsl f))) => f.print == fixedWgsl
+  | _ => false
+
+-- Beside `split`, with only the claim of `split`: `split` is chosen and passes with its text.
+#guard match pipeline askProven [splitClaim] [.rust] [impostorOffer, splitOffer] with
+  | .ok (some (.ok (.rust f))) => f.print == splitRust
+  | _ => false
+
+-- A claim about another offer's code: with only the claim of `split`, the impostor is refused
+-- by the selection, and no plan is checked.
+#guard match pipeline askProven [splitClaim] [.rust] [impostorOffer] with
+  | .error .refused => true
+  | _ => false
+
+/-- The name of the offer that the selection chooses among `offers`, under the request `req`. -/
+def chosenName (req : Request) (cs : List Assurance.Claim)
+    (offers : List (Offer scale needBoth wordConvention)) : Except Selection.Decision String :=
+  (Offer.select req boundsBoth cs "scale" further accuracyFirst offers).map (·.chosen.name)
+
+-- The choice below does not depend on the sites or on the further requirements of the request.
+#guard match chosenName askProven claims [splitOffer, fixedOffer, directOffer] with
+  | .ok n => n == "direct"
+  | .error _ => false
+
+-- What the selection does not examine. The site: `direct` is chosen, and its plan is refused
+-- when Rust is not available.
+#guard match pipeline askProven claims [.wgsl] [splitOffer, fixedOffer, directOffer] with
+  | .ok (some (.error rs)) => rs == [.siteUnavailable .rust]
+  | _ => false
+
+/-- A further requirement that no claim at hand meets. -/
+def reviewed : Further := { requirement := { claim := "scale.reviewed", required := .proven },
+                            level := .proven }
+
+/-- The request `askProven` with the further requirement `reviewed`. -/
+def askReviewed : Request := { evidence := .proven, further := [reviewed] }
+
+-- The further requirements of the request: the selection, under the profile `further` of
+-- `askProven`, chooses `direct`, and its plan is refused on `reviewed` alone.
+#guard match chosenName askReviewed claims [splitOffer, fixedOffer, directOffer] with
+  | .ok n => n == "direct"
+  | .error _ => false
+
+#guard match pipeline askReviewed claims [.rust, .wgsl] [splitOffer, fixedOffer, directOffer] with
+  | .ok (some (.error rs)) => rs == [.unmetAssurance reviewed.requirement]
+  | _ => false
 
 end Evidentc.Realization.OfferExamples

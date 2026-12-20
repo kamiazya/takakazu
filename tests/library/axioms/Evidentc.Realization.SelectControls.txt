@@ -48,16 +48,6 @@
 'Evidentc.Realization.SelectControls.split_chosen_direct_unclaimed' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'Evidentc.Realization.SelectControls.sqrt_allowed_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.SelectControls.sqrt_not_allowed_excluded' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'Evidentc.Realization.SelectControls.sqrt_not_allowed_never_chosen' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'Evidentc.Realization.SelectControls.sqrt_tested_never_chosen' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
 'Evidentc.Realization.SelectControls.tested_never_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.tie_is_the_decision' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.tie_refused_by_default' depends on axioms: [propext, Classical.choice, Quot.sound]

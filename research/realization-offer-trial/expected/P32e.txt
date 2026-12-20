@@ -1,0 +1,46 @@
+# P32(e): the declarations named in the table "What the integration fix changes in S and O"
+# (PREREGISTRATION.md); a difference between C6b-fix and C6c on a constant present at both must
+# be one of these (or an auxiliary constant of one).
+Candidate.asked
+Candidate.profile
+Candidate.profile_eq
+own_prefix_profile
+profile_domains
+profile_required
+Candidate.profile_of_own_nil
+Candidate.facts_claims_perm
+Candidate.excluded_of_no_own_claim_about
+realizesAbout_as_written
+Selection.retargetAllowing
+Candidate.allowingProfile
+allowingProfile_requirements
+mem_allowingProfile_own
+mem_allowingProfile_of_mem_profile
+allowingProfile_domains
+allowingProfile_required
+allowingProfile_nil
+satisfiedLevel_of_factsAllowing_met
+own_satisfied_of_factsAllowing_met
+excludedAllowing_of_own_unsatisfied
+excludedAllowing_of_no_own_claim_about
+Candidate.factsAllowing_nil
+Candidate.check_met_of_adopted_nil
+Offer.chosen_supported_allowing
+Offer.chosen_supported
+Offer.select_ok
+impostor_evidence_allowing
+furtherAllowing
+reviewedAbout
+askReviewedAbout
+reviewAssumed
+allowingOf
+Offer.check_of_admitted
+assuranceStatus
+assuranceStatus_conforms
+assuranceStatus_nonconforming
+Selection.Candidate.checks_claims_perm
+Selection.Candidate.checks_length
+entryChecks_length
+diagnose_count
+Selection.Candidate.own_flagged
+diagnose_count_of_own_nil
