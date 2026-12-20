@@ -3188,14 +3188,25 @@ Five roles are kept apart:
 The pin of claim records (`scripts/claims-pin.py`, a unit's `claims.pin`) serves roles 1, 3 and 5
 for the manifests of a unit. It writes one line per record (its id and subject, digests of its
 range, evidence and scope, its status, its own assumptions sorted, its premises, and its entry in
-the assumption table) and compares the lines as a multiset, so it is a content inventory whose key
-pins every field the judgement reads, up to the collision resistance of the digest and the order
-of the assumptions, over every record of the manifests rather than the ids that a profile reads.
-It does not judge (role 4): the unit's own check does, on the records as generated. Its report
-names the kind of change (a record added or removed, a field replaced, a refuted record removed),
-which the content check does not: an unmet requirement is all it reports. A count of records per
-id written by hand is the counterpart of `ClaimInventory` for role 1, with its limit
-(`checkComplete_accepts_replaced_refutation`). The pin and the content inventory rest on the same
+the assumption table) and compares the lines as a multiset, over every record of the manifests
+rather than the ids that a profile reads. A manifest may state no subject and no range (a
+manifest written by `Evidentc.Claim` has no field for them, and the pin writes `-`): then the
+assumptions, the subject and the range that the check reads are pinned only by the lines of the
+assumption table, the subject table and the range table (`--table`, `--subjects`, `--domains`),
+and the requirements only by `--requires`. In a unit that passes those options, the pin is a
+content inventory whose key pins every field the judgement reads, up to the order of the
+assumptions; without them a change of a table alone can turn "unmet" into "met" with the pin
+unchanged. Of the fields the judgement reads only the range is pinned by a digest (SHA-256 of its
+normalised JSON); the evidence and the scope are digests too, but the judgement does not read
+them. Against an issuer that does not seek collisions, second-preimage resistance of the digest
+suffices. The pin does not judge (role 4): the unit's own check does, on the records as
+generated. Its report names the kind of change (a record added or removed, a field replaced, a
+refuted record removed), which the content check does not: an unmet requirement is all it
+reports. The pin's expectation (`--expect`), written by hand, counts the records of each id, not
+of each id and subject, and is the counterpart of `ClaimInventory` for role 1, with its limit
+(`checkComplete_accepts_replaced_refutation`). Unlike an inventory here it covers every id: an id
+with records and no line fails, so it records which ids exist. The pin and the content inventory
+rest on the same
 boundary: either one changed together with the records passes, and role 5 is what remains.
 
 What a key that collides loses. A key need not be injective, and what holds depends on it:
@@ -3243,8 +3254,9 @@ smallest type that tells the two apart lists an option, with `none` refused by t
     String → Option String → Option (List κ)
 
 A missing inventory as a whole is the use of `check` instead of `checkContent`, a choice of the
-caller that the model does not see. Nor does an inventory list which ids exist: a record of an id
-that no requirement reads is checked against nothing.
+caller that the model does not see. Nor does a `ContentInventory` list which ids exist: a record
+of an id that no requirement reads is checked against nothing. The pin's expectation, which has a
+line for every id, is what records the ids that exist.
 -/
 
 /-- A content inventory: for each id and subject, the keys of the claims with that id and that
