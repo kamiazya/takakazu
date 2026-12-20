@@ -38,6 +38,11 @@ defines:
   "Requirements with allowed assumptions" below, with its own list of theorems), and
   `Requirement.refusals`, the reasons why a requirement is not met, which tell a level that is
   not reached from an assumption that is not allowed;
+* `Requirement.SatisfiedAllowingStrict` and `checkAllowingStrict`, a stricter check that a user
+  opts into: as `checkAllowing`, and every name that a requirement rests on, through the names
+  that the records of a name name, is allowed, has no refuted record, has a record about the
+  subject of the requirement over a range that covers the asked one, and does not rest on
+  itself (the section "A stricter check of the allowed assumptions" below);
 * `combineStatusUnder`, `deriveUnder`, `deriveFromUnder` and `Claim.flatStatus`, the conclusion
   of a step whose `assumed` premises are read as names and not as a level (the section
   "Derivation under named assumptions" below, with its own list of theorems and limits).
@@ -88,11 +93,14 @@ enforces that. A premise with the id of the conclusion is refused: it makes `der
 most `unknown`, and `deriveFromUnder` gives no conclusion when that id is among the ids named
 (`deriveFromUnder_eq_none_of_self`). Only the ids of the premises are compared: a premise with
 another id that names the id of the conclusion among its assumptions is not seen, in one step
-or more, and the caller has to derive in an order without one. Allowing a name
-is the decision of the requirement: no check looks up the status of the assumption named, so a
+or more, and the caller has to derive in an order without one; `checkAllowingStrict` reports a
+requirement that rests on such a cycle. Allowing a name
+is the decision of the requirement: `checkAllowing` does not look up the status of the
+assumption named, so a
 refuted record of it in the same list does not make the check fail, unless the conclusion was
 derived with `deriveFromUnder` from that list (`deriveFromUnder_refuted`) or a requirement for
-a level above `refuted` is put on the assumption. The conclusion names no subject and states no range, and a premise that
+a level above `refuted` is put on the assumption; `checkAllowingStrict` looks it up. The
+conclusion names no subject and states no range, and a premise that
 names a subject or states a range makes it at most `unknown`; a derivation under named assumptions
 whose conclusion is about a subject or over a range is not defined. `deriveFromUnder` reads
 every claim with a named id, whatever its subject and its range, so a refuted record of a
@@ -4482,6 +4490,552 @@ theorem check_met_iff_checkAllowing_nil {cs : List Claim} {p : Profile} :
   rw [checkAllowing_nil, List.map_eq_nil_iff, check_eq]
   by_cases hf : failing cs p = [] <;> simp [hf]
 
+/-! ## A stricter check of the allowed assumptions
+
+`checkAllowing` takes an allowed name on the word of the requirement: it does not look up the
+records of the name, so a refuted record of an allowed assumption, a name that rests on itself
+through other names, or a name with no record at all do not make it fail (the section
+"Derivation under named assumptions" below, and `#guard`s at the end of this file).
+`checkAllowingStrict` is an additional entry that a user opts into; `checkAllowing` and the other
+checks are unchanged. It reports a requirement that `checkAllowing` reports, and also one for
+which a name that the requirement rests on is not grounded in the list of claims.
+
+The names that a requirement `r` rests on in `cs` are read as a graph on names. The name `a`
+names `b` when some claim of `cs` with the id `a`, whatever its subject and its range, names `b`
+among its assumptions (`Claim.assumptions`; `namesAssumption`). `RestsOn cs a b` is the
+reflexive and transitive closure of that relation, and `OnCycle cs b` says that `b` rests on
+itself in one step or more. The names that `r` rests on are those that some name carried
+(`Claim.carried`) by a claim that `r` reads (`Requirement.Reads`, over any range) rests on.
+Each such name `b` must:
+
+1. be allowed by `r`, which `checkAllowing` asks only of the names carried by the claims over
+   the range that serves `r`;
+2. have no refuted record: no claim of `cs` with the id `b` is `refuted`, whatever its subject
+   and its range;
+3. have a record that states it for what `r` asks: a claim of `cs` with the id `b`, the subject
+   of `r`, and a range that covers the asked one (`Requirement.covers`). "Missing information"
+   in this model is exactly the absence of such a record: a name with no record at all, or with
+   records about another subject or over another range only;
+4. not lie on a cycle (`OnCycle`): a claim that names its own id among its assumptions, a chain
+   `x` names `y` and `y` names `x`, longer chains, and the cycles that `deriveUnder` and
+   `deriveFromUnder` build, which `checkAllowing` accepts.
+
+The search is a bounded iteration with fuel: each step adds the names that the names found so
+far name (`reachStep`), and the fuel is one more than the number of names that the claims name
+among their assumptions (`reachFrom`). The check fails closed, since it asks that the set found
+be closed under the relation (`closedUnder`), and that is always reached within the fuel
+(`closedUnder_reachFrom`).
+
+What is proven, by theorem:
+
+* the meaning of the check: `Requirement.satisfiedAllowingStrict_iff` states it with the
+  four conditions on every name that `r` rests on, and `checkAllowingStrict_eq_nil_iff`,
+  `mem_checkAllowingStrict` state the check of a profile;
+* it is stricter than `checkAllowing`: what `checkAllowing` reports it reports
+  (`mem_checkAllowingStrict_of_mem_checkAllowing`), and when it reports nothing `checkAllowing`
+  reports nothing (`checkAllowing_eq_nil_of_checkAllowingStrict`); "reports nothing" is the
+  success of both, as `checkAllowing_eq_nil_iff` states;
+* no guarantee from a name that is not allowed, in one step or more, and with no hypothesis on
+  the ranges (`Requirement.not_satisfiedAllowingStrict_of_not_allowed`);
+* a refutation is not ignored: a refuted record of a name that `r` rests on
+  (`Requirement.not_satisfiedAllowingStrict_of_refuted_assumption`) and a refutation that
+  applies to `r` itself (`Requirement.not_satisfiedAllowingStrict_of_refutes`) fail it;
+* missing information fails it (`Requirement.not_satisfiedAllowingStrict_of_undischarged`), and
+  a cycle does (`Requirement.not_satisfiedAllowingStrict_of_onCycle`,
+  `Requirement.not_satisfiedAllowingStrict_of_self`);
+* removing a record that `r` does not read, that is not refuted and that names no assumption
+  never turns "not satisfied" into "satisfied" (`Requirement.SatisfiedAllowingStrict.cons_of_leaf`,
+  with `Requirement.satisfiedAllowingStrict_perm` for a record at any position);
+* the result does not depend on the order of the claims
+  (`Requirement.satisfiedAllowingStrict_perm`, `checkAllowingStrict_perm`).
+
+Limits:
+
+* removing a refuted record, a record that names an assumption, a name from the assumptions of a
+  claim, or a record that `r` reads can turn "not satisfied" into "satisfied" (`#guard`s at the
+  end of this file). A list of claims cannot show that a record was removed; an inventory issued
+  apart from the claims can, as `checkAllowingComplete` does for the records that a requirement
+  reads, and no inventory of the records of assumptions is defined here;
+* names are compared, not propositions. Two claims that use one name for two different
+  statements, or a record of `h` whose statement (`Claim.scope`) is not the one that a claim
+  naming `h` relied on, are not told apart: the check accepts them (a `#guard` at the end of this
+  file). Telling them apart needs an identity of the statement recorded with each use of a name
+  and with each record of it, for example the name of the Lean declaration with a hash of its
+  type, and a check that compares them;
+* the relation is on ids, whatever the subject and the range. A refuted record, or a record
+  that names an assumption, about another subject counts, so the check can refuse more than
+  needed when one id is used for unrelated claims about different subjects;
+* only `Claim.assumptions` is followed. The keys in `Claim.premises` are not: a cycle made by
+  premises alone, without a name carried, is not seen. Every derivation of this module carries
+  the names of its premises into its assumptions, so a cycle through a derivation is seen once
+  a name takes part in it;
+* a name that `r` rests on is looked up whatever range it was used over, so a claim over a
+  range other than the one that serves `r` can make `r` fail; that is refusing more, never
+  accepting more.
+-/
+
+/-- The name `a` names `b` in `cs`: some claim of `cs` with the id `a`, whatever its subject and
+its range, names `b` among its assumptions. -/
+def namesAssumption (cs : List Claim) (a b : String) : Bool :=
+  cs.any fun d => d.id == a && decide (b ∈ d.assumptions)
+
+/-- The names that the claims of `cs` name among their assumptions, with repetitions. -/
+def assumptionNames (cs : List Claim) : List String :=
+  cs.flatMap (·.assumptions)
+
+/-- `RestsOn cs a b`: the name `a` rests on the name `b` in `cs`, in zero steps or more, each
+step from a name to a name that a claim with that id names among its assumptions. -/
+inductive RestsOn (cs : List Claim) : String → String → Prop
+  | refl (a : String) : RestsOn cs a a
+  | tail {a b c : String} : RestsOn cs a b → (∃ d ∈ cs, d.id = b ∧ c ∈ d.assumptions) →
+      RestsOn cs a c
+
+/-- The name `b` rests on itself in `cs`, in one step or more. -/
+def OnCycle (cs : List Claim) (b : String) : Prop :=
+  ∃ d ∈ cs, d.id = b ∧ ∃ e ∈ d.assumptions, RestsOn cs e b
+
+/-- One step of the search: the names `S`, then each name of `assumptionNames cs` that is not in
+`S` and that a name of `S` names. -/
+def reachStep (cs : List Claim) (S : List String) : List String :=
+  S ++ (assumptionNames cs).filter fun b =>
+    !decide (b ∈ S) && S.any fun a => namesAssumption cs a b
+
+/-- `n` steps of the search from `S`. -/
+def reachIter (cs : List Claim) : Nat → List String → List String
+  | 0, S => S
+  | n + 1, S => reachIter cs n (reachStep cs S)
+
+/-- The search from `S`, with as many steps as `cs` names assumptions, and one more. It ends with
+a set closed under the relation (`closedUnder_reachFrom`), so it holds every name that a name of
+`S` rests on, and only those (`rests_of_mem_reachIter`). -/
+def reachFrom (cs : List Claim) (S : List String) : List String :=
+  reachIter cs ((assumptionNames cs).length + 1) S
+
+/-- `S` holds every name that a name of `S` names in `cs`. -/
+def closedUnder (cs : List Claim) (S : List String) : Bool :=
+  S.all fun a => (assumptionNames cs).all fun b => !namesAssumption cs a b || decide (b ∈ S)
+
+/-- The computable form of `OnCycle` (`onCycle_iff`). It answers `true` when the search does not
+close, which `closedUnder_reachFrom` shows never happens. -/
+def onCycle (cs : List Claim) (b : String) : Bool :=
+  let T := reachFrom cs ((assumptionNames cs).filter (namesAssumption cs b))
+  !closedUnder cs T || decide (b ∈ T)
+
+/-- The names that the claims of `cs` that `r` reads carry (`Claim.carried`), over any range. -/
+def Requirement.carriedRead (cs : List Claim) (r : Requirement) : List String :=
+  (cs.filter r.reads).flatMap Claim.carried
+
+/-- The claim `d` states the name `b` for what `r` asks: its id is `b`, its subject is the
+subject of `r`, and its range covers the range that `r` asks for. -/
+def Requirement.discharges (r : Requirement) (b : String) (d : Claim) : Bool :=
+  d.id == b && d.subject == r.subject && r.covers d
+
+/-- The name `b` is grounded for `r` in `cs`: allowed, with no refuted record, with a record that
+states it for what `r` asks, and not on a cycle. -/
+def Requirement.groundedName (allowed : List String) (cs : List Claim) (r : Requirement)
+    (b : String) : Bool :=
+  decide (b ∈ allowed) && !(cs.any fun d => d.id == b && d.status == .refuted) &&
+    cs.any (r.discharges b) && !onCycle cs b
+
+/-- Every name that `r` rests on in `cs` is grounded (`Requirement.groundedName`), and the search
+for those names closed. -/
+def Requirement.assumptionsGrounded (allowed : List String) (cs : List Claim)
+    (r : Requirement) : Bool :=
+  closedUnder cs (reachFrom cs (r.carriedRead cs)) &&
+    (reachFrom cs (r.carriedRead cs)).all (r.groundedName allowed cs)
+
+/-- `r` is satisfied by `cs` under `allowed` (`Requirement.SatisfiedAllowing`), and every name
+that it rests on is grounded (`Requirement.assumptionsGrounded`;
+`Requirement.satisfiedAllowingStrict_iff` states it without the search). -/
+def Requirement.SatisfiedAllowingStrict (allowed : List String) (cs : List Claim)
+    (r : Requirement) : Prop :=
+  r.SatisfiedAllowing allowed cs ∧ r.assumptionsGrounded allowed cs = true
+
+/-- The computable form of `Requirement.SatisfiedAllowingStrict`. -/
+def Requirement.holdsAllowingStrict (allowed : List String) (cs : List Claim)
+    (r : Requirement) : Bool :=
+  r.holdsAllowing allowed cs && r.assumptionsGrounded allowed cs
+
+theorem Requirement.holdsAllowingStrict_iff (allowed : List String) (cs : List Claim)
+    (r : Requirement) :
+    r.holdsAllowingStrict allowed cs = true ↔ r.SatisfiedAllowingStrict allowed cs := by
+  simp [holdsAllowingStrict, SatisfiedAllowingStrict, holdsAllowing_iff]
+
+instance (allowed : List String) (cs : List Claim) (r : Requirement) :
+    Decidable (r.SatisfiedAllowingStrict allowed cs) :=
+  decidable_of_iff _ (r.holdsAllowingStrict_iff allowed cs)
+
+/-- Check the claims `cs` against the profile `p`, strictly: the requirements of `p` that `cs`
+does not satisfy under their own allowed assumptions with every name that they rest on grounded
+(`Requirement.SatisfiedAllowingStrict`), in the order of `p`. -/
+def checkAllowingStrict (cs : List Claim) (p : AllowingProfile) : List AllowingRequirement :=
+  p.filter fun r => !r.toRequirement.holdsAllowingStrict r.allowed cs
+
+theorem mem_checkAllowingStrict {cs : List Claim} {p : AllowingProfile}
+    {r : AllowingRequirement} :
+    r ∈ checkAllowingStrict cs p ↔
+      r ∈ p ∧ ¬ r.toRequirement.SatisfiedAllowingStrict r.allowed cs := by
+  simp [checkAllowingStrict, ← Requirement.holdsAllowingStrict_iff]
+
+/-- Soundness and completeness: nothing is reported exactly when every requirement of the
+profile is satisfied strictly. -/
+theorem checkAllowingStrict_eq_nil_iff {cs : List Claim} {p : AllowingProfile} :
+    checkAllowingStrict cs p = [] ↔
+      ∀ r ∈ p, r.toRequirement.SatisfiedAllowingStrict r.allowed cs := by
+  simp [checkAllowingStrict, List.filter_eq_nil_iff, Requirement.holdsAllowingStrict_iff]
+
+/-- A requirement satisfied strictly is satisfied under its allowed assumptions. -/
+theorem Requirement.SatisfiedAllowingStrict.satisfiedAllowing {allowed : List String}
+    {cs : List Claim} {r : Requirement} (h : r.SatisfiedAllowingStrict allowed cs) :
+    r.SatisfiedAllowing allowed cs :=
+  h.1
+
+/-- Stricter than `checkAllowing`: every requirement that `checkAllowing` reports is reported. -/
+theorem mem_checkAllowingStrict_of_mem_checkAllowing {cs : List Claim} {p : AllowingProfile}
+    {r : AllowingRequirement} (h : r ∈ checkAllowing cs p) : r ∈ checkAllowingStrict cs p :=
+  mem_checkAllowingStrict.2 ⟨(mem_checkAllowing.1 h).1, fun hs => (mem_checkAllowing.1 h).2 hs.1⟩
+
+/-- Success of the strict check implies success of `checkAllowing` for the same profile. -/
+theorem checkAllowing_eq_nil_of_checkAllowingStrict {cs : List Claim} {p : AllowingProfile}
+    (h : checkAllowingStrict cs p = []) : checkAllowing cs p = [] :=
+  checkAllowing_eq_nil_iff.2 fun r hr => (checkAllowingStrict_eq_nil_iff.1 h r hr).1
+
+theorem namesAssumption_iff {cs : List Claim} {a b : String} :
+    namesAssumption cs a b = true ↔ ∃ d ∈ cs, d.id = a ∧ b ∈ d.assumptions := by
+  simp [namesAssumption]
+
+theorem mem_assumptionNames {cs : List Claim} {b : String} :
+    b ∈ assumptionNames cs ↔ ∃ d ∈ cs, b ∈ d.assumptions := by
+  simp [assumptionNames]
+
+theorem RestsOn.trans {cs : List Claim} {a b c : String} (h1 : RestsOn cs a b)
+    (h2 : RestsOn cs b c) : RestsOn cs a c := by
+  induction h2 with
+  | refl => exact h1
+  | tail _ hd ih => exact .tail ih hd
+
+theorem mem_reachStep {cs : List Claim} {S : List String} {x : String} :
+    x ∈ reachStep cs S ↔ x ∈ S ∨ (x ∈ assumptionNames cs ∧ x ∉ S ∧
+      ∃ a ∈ S, namesAssumption cs a x = true) := by
+  simp [reachStep]
+
+theorem subset_reachIter {cs : List Claim} : ∀ (n : Nat) {S : List String} {x : String},
+    x ∈ S → x ∈ reachIter cs n S
+  | 0, _, _, h => h
+  | n + 1, _, _, h => subset_reachIter n (mem_reachStep.2 (.inl h))
+
+/-- The search finds only names that a name of `S` rests on. -/
+theorem rests_of_mem_reachIter {cs : List Claim} : ∀ (n : Nat) {S : List String} {x : String},
+    x ∈ reachIter cs n S → ∃ a ∈ S, RestsOn cs a x
+  | 0, _, x, h => ⟨x, h, .refl x⟩
+  | n + 1, S, _, h => by
+    obtain ⟨a', ha', hax⟩ := rests_of_mem_reachIter n h
+    rcases mem_reachStep.1 ha' with ha' | ⟨_, _, a, ha, hn⟩
+    · exact ⟨a', ha', hax⟩
+    · exact ⟨a, ha, RestsOn.trans (.tail (.refl a) (namesAssumption_iff.1 hn)) hax⟩
+
+/-- A set closed under the relation holds every name that one of its names rests on. -/
+theorem mem_of_closedUnder {cs : List Claim} {S : List String} (hS : closedUnder cs S = true)
+    {a b : String} (ha : a ∈ S) (hab : RestsOn cs a b) : b ∈ S := by
+  induction hab with
+  | refl => exact ha
+  | tail _ hd ih =>
+    obtain ⟨d, hd, hid, hc⟩ := hd
+    simp only [closedUnder, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+      decide_eq_true_eq] at hS
+    rcases hS _ ih _ (mem_assumptionNames.2 ⟨d, hd, hc⟩) with h | h
+    · exact absurd (namesAssumption_iff.2 ⟨d, hd, hid, hc⟩) (by simp [h])
+    · exact h
+
+theorem countP_lt_countP_of_imp {α : Type} {p q : α → Bool} : ∀ {l : List α},
+    (∀ x ∈ l, q x = true → p x = true) → (∃ x ∈ l, p x = true ∧ q x = false) →
+      l.countP q < l.countP p
+  | [], _, ⟨_, hx, _⟩ => absurd hx List.not_mem_nil
+  | y :: l, himp, ⟨x, hx, hpx, hqx⟩ => by
+    rw [List.countP_cons, List.countP_cons]
+    have hy := himp y List.mem_cons_self
+    rcases List.mem_cons.1 hx with rfl | hx
+    · have := List.countP_mono_left (l := l) fun z hz => himp z (List.mem_cons_of_mem _ hz)
+      simp [hpx, hqx]; omega
+    · have := countP_lt_countP_of_imp (fun z hz => himp z (List.mem_cons_of_mem _ hz))
+        ⟨x, hx, hpx, hqx⟩
+      cases hq : q y <;> cases hp : p y <;> simp_all <;> omega
+
+theorem reachStep_of_closedUnder {cs : List Claim} {S : List String}
+    (h : closedUnder cs S = true) : reachStep cs S = S := by
+  have hf : (assumptionNames cs).filter (fun b =>
+      !decide (b ∈ S) && S.any fun a => namesAssumption cs a b) = [] := by
+    refine List.filter_eq_nil_iff.2 fun b hb hp => ?_
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      List.any_eq_true] at hp
+    obtain ⟨hbS, a, ha, hn⟩ := hp
+    simp only [closedUnder, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+      decide_eq_true_eq] at h
+    rcases h a ha b hb with h | h
+    · simp [h] at hn
+    · exact hbS h
+  simp [reachStep, hf]
+
+theorem reachIter_of_closedUnder {cs : List Claim} {S : List String}
+    (h : closedUnder cs S = true) : ∀ n, reachIter cs n S = S
+  | 0 => rfl
+  | n + 1 => by rw [reachIter, reachStep_of_closedUnder h, reachIter_of_closedUnder h n]
+
+/-- Each step of the search either has closed or adds a name of `assumptionNames cs` that was
+missing. -/
+theorem closedUnder_reachIter_or {cs : List Claim} : ∀ (n : Nat) (S : List String),
+    closedUnder cs (reachIter cs n S) = true ∨
+      (assumptionNames cs).countP (fun b => decide (b ∉ reachIter cs n S)) + n ≤
+        (assumptionNames cs).countP (fun b => decide (b ∉ S))
+  | 0, _ => .inr (Nat.le_refl _)
+  | n + 1, S => by
+    by_cases hc : closedUnder cs S = true
+    · exact .inl (by rw [reachIter_of_closedUnder hc]; exact hc)
+    · have hlt : (assumptionNames cs).countP (fun b => decide (b ∉ reachStep cs S)) <
+          (assumptionNames cs).countP (fun b => decide (b ∉ S)) := by
+        refine countP_lt_countP_of_imp (fun x _ hx => ?_) ?_
+        · simp only [decide_eq_true_eq] at hx ⊢
+          exact fun h => hx (mem_reachStep.2 (.inl h))
+        · refine Classical.byContradiction fun hne => hc ?_
+          simp only [closedUnder, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+            decide_eq_true_eq]
+          intro a ha b hb
+          cases hn : namesAssumption cs a b
+          · exact .inl rfl
+          · refine .inr (Classical.byContradiction fun hbS => hne ⟨b, hb, by simpa using hbS, ?_⟩)
+            simpa using mem_reachStep.2 (.inr ⟨hb, hbS, a, ha, hn⟩)
+      rcases closedUnder_reachIter_or n (reachStep cs S) with h | h
+      · exact .inl h
+      · exact .inr (Nat.lt_of_le_of_lt h hlt)
+
+/-- The fuel is enough: the search always closes, so the check never fails for want of steps. -/
+theorem closedUnder_reachFrom (cs : List Claim) (S : List String) :
+    closedUnder cs (reachFrom cs S) = true := by
+  rcases closedUnder_reachIter_or ((assumptionNames cs).length + 1) S with h | h
+  · exact h
+  · have := List.countP_le_length (p := fun b => decide (b ∉ S)) (l := assumptionNames cs)
+    omega
+
+theorem not_onCycle {cs : List Claim} {b : String} (h : onCycle cs b = false) :
+    ¬ OnCycle cs b := by
+  rintro ⟨d, hd, hid, e, he, heb⟩
+  simp only [onCycle, Bool.or_eq_false_iff, Bool.not_eq_false', decide_eq_false_iff_not] at h
+  exact h.2 (mem_of_closedUnder h.1 (subset_reachIter _ (List.mem_filter.2
+    ⟨mem_assumptionNames.2 ⟨d, hd, he⟩, namesAssumption_iff.2 ⟨d, hd, hid, he⟩⟩)) heb)
+
+theorem onCycle_iff {cs : List Claim} {b : String} : onCycle cs b = true ↔ OnCycle cs b := by
+  constructor
+  · intro h
+    simp only [onCycle, closedUnder_reachFrom, Bool.not_true, Bool.false_or,
+      decide_eq_true_eq] at h
+    obtain ⟨e, he, heb⟩ := rests_of_mem_reachIter _ h
+    obtain ⟨_, hn⟩ := List.mem_filter.1 he
+    obtain ⟨d, hd, hid, he'⟩ := namesAssumption_iff.1 hn
+    exact ⟨d, hd, hid, e, he', heb⟩
+  · intro h
+    cases hc : onCycle cs b
+    · exact absurd h (not_onCycle hc)
+    · rfl
+
+/-- What the strict check asks of every name that `r` rests on: a claim `c` of `cs` that `r`
+reads carries `a`, and `a` rests on `b`. Then `b` is allowed, no record of `b` is refuted, some
+record of `b` is about the subject of `r` with a range that covers the asked one, and `b` does not
+rest on itself. -/
+theorem Requirement.SatisfiedAllowingStrict.grounded {allowed : List String} {cs : List Claim}
+    {r : Requirement} (h : r.SatisfiedAllowingStrict allowed cs) {c : Claim} (hc : c ∈ cs)
+    (hr : r.Reads c) {a b : String} (ha : a ∈ c.carried) (hab : RestsOn cs a b) :
+    b ∈ allowed ∧ (∀ d ∈ cs, d.id = b → d.status ≠ .refuted) ∧
+      (∃ d ∈ cs, d.id = b ∧ d.subject = r.subject ∧ r.covers d = true) ∧ ¬ OnCycle cs b := by
+  have h2 := h.2
+  simp only [assumptionsGrounded, Bool.and_eq_true, List.all_eq_true] at h2
+  have hb := mem_of_closedUnder h2.1 (subset_reachIter _ (by
+    simp only [carriedRead, List.mem_flatMap, List.mem_filter]
+    exact ⟨c, ⟨hc, (r.reads_iff c).2 hr⟩, ha⟩)) hab
+  have hg := h2.2 b hb
+  simp only [groundedName, discharges, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true',
+    List.any_eq_false, List.any_eq_true, beq_iff_eq] at hg
+  obtain ⟨⟨⟨hal, hrf⟩, ⟨d, hd, ⟨hdi, hds⟩, hdc⟩⟩, hcy⟩ := hg
+  refine ⟨hal, fun d hd hid hs => ?_, ⟨d, hd, hdi, hds, hdc⟩, not_onCycle hcy⟩
+  have := hrf d hd
+  simp_all
+
+/-- The meaning of the strict check, without the search: `r` is satisfied under `allowed`, and
+every name that a name carried by a claim that `r` reads rests on is allowed, has no refuted
+record, has a record about the subject of `r` whose range covers the asked one, and does not rest
+on itself. -/
+theorem Requirement.satisfiedAllowingStrict_iff {allowed : List String} {cs : List Claim}
+    {r : Requirement} :
+    r.SatisfiedAllowingStrict allowed cs ↔ r.SatisfiedAllowing allowed cs ∧
+      ∀ c ∈ cs, r.Reads c → ∀ a ∈ c.carried, ∀ b, RestsOn cs a b →
+        b ∈ allowed ∧ (∀ d ∈ cs, d.id = b → d.status ≠ .refuted) ∧
+          (∃ d ∈ cs, d.id = b ∧ d.subject = r.subject ∧ r.covers d = true) ∧
+          ¬ OnCycle cs b := by
+  refine ⟨fun h => ⟨h.1, fun c hc hr a ha b hab => h.grounded hc hr ha hab⟩,
+    fun ⟨h1, h2⟩ => ⟨h1, ?_⟩⟩
+  simp only [assumptionsGrounded, closedUnder_reachFrom, Bool.true_and, List.all_eq_true]
+  intro b hb
+  obtain ⟨a, ha, hab⟩ := rests_of_mem_reachIter _ hb
+  simp only [carriedRead, List.mem_flatMap, List.mem_filter] at ha
+  obtain ⟨c, ⟨hc, hr⟩, ha⟩ := ha
+  obtain ⟨hal, hrf, ⟨d, hd, hdi, hds, hdc⟩, hcy⟩ := h2 c hc ((r.reads_iff c).1 hr) a ha b hab
+  have hcy' : onCycle cs b = false := Bool.eq_false_iff.2 fun h => hcy (onCycle_iff.1 h)
+  simp only [groundedName, discharges, hcy', Bool.not_false, Bool.and_true, Bool.and_eq_true,
+    decide_eq_true_eq, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, beq_iff_eq]
+  refine ⟨⟨hal, fun e he hx => ?_⟩, d, hd, ⟨hdi, hds⟩, hdc⟩
+  exact hrf e he hx.1 hx.2
+
+/-- Security, no guarantee from a name that is not allowed: when a claim that `r` reads carries
+a name that rests on a name outside `allowed`, in zero steps or more, `r` is not satisfied
+strictly, whatever the ranges. -/
+theorem Requirement.not_satisfiedAllowingStrict_of_not_allowed {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hc : c ∈ cs) (hr : r.Reads c)
+    {a b : String} (ha : a ∈ c.carried) (hab : RestsOn cs a b) (hb : b ∉ allowed) :
+    ¬ r.SatisfiedAllowingStrict allowed cs := fun h => hb (h.grounded hc hr ha hab).1
+
+/-- Security, a refutation of an assumption is not ignored: a refuted record `d`, whatever its
+subject and its range, of a name that a claim that `r` reads rests on fails `r`. -/
+theorem Requirement.not_satisfiedAllowingStrict_of_refuted_assumption {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hc : c ∈ cs) (hr : r.Reads c)
+    {a : String} (ha : a ∈ c.carried) {d : Claim} (hd : d ∈ cs) (hab : RestsOn cs a d.id)
+    (hs : d.status = .refuted) :
+    ¬ r.SatisfiedAllowingStrict allowed cs := fun h =>
+  (h.grounded hc hr ha hab).2.1 d hd rfl hs
+
+/-- A refutation that applies to `r` itself fails it, as for `checkAllowing`. -/
+theorem Requirement.not_satisfiedAllowingStrict_of_refutes {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hc : c ∈ cs) (hrf : r.Refutes c)
+    (hreq : r.required ≠ .refuted) : ¬ r.SatisfiedAllowingStrict allowed cs := fun h =>
+  hreq (h.1.2.1 c hc hrf)
+
+/-- Missing information fails the strict check: a name that `r` rests on and that has no record
+about the subject of `r` whose range covers the asked one (no record at all, or records about
+another subject or over another range only). -/
+theorem Requirement.not_satisfiedAllowingStrict_of_undischarged {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hc : c ∈ cs) (hr : r.Reads c)
+    {a b : String} (ha : a ∈ c.carried) (hab : RestsOn cs a b)
+    (hb : ∀ d ∈ cs, d.id = b → d.subject = r.subject → r.covers d = false) :
+    ¬ r.SatisfiedAllowingStrict allowed cs := fun h => by
+  obtain ⟨d, hd, hid, hs, hcv⟩ := (h.grounded hc hr ha hab).2.2.1
+  rw [hb d hd hid hs] at hcv
+  exact Bool.false_ne_true hcv
+
+/-- A cycle fails the strict check: a name that `r` rests on and that rests on itself. -/
+theorem Requirement.not_satisfiedAllowingStrict_of_onCycle {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hc : c ∈ cs) (hr : r.Reads c)
+    {a b : String} (ha : a ∈ c.carried) (hab : RestsOn cs a b) (hcy : OnCycle cs b) :
+    ¬ r.SatisfiedAllowingStrict allowed cs := fun h => (h.grounded hc hr ha hab).2.2.2 hcy
+
+/-- The direct cycle: a claim that `r` reads and that names its own id among its assumptions
+fails the strict check, for every `allowed`. -/
+theorem Requirement.not_satisfiedAllowingStrict_of_self {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (hc : c ∈ cs) (hr : r.Reads c)
+    (hself : c.id ∈ c.assumptions) : ¬ r.SatisfiedAllowingStrict allowed cs :=
+  not_satisfiedAllowingStrict_of_onCycle hc hr (List.mem_append_right _ hself) (.refl _)
+    ⟨c, hc, rfl, c.id, hself, .refl _⟩
+
+theorem namesAssumption_perm {cs cs' : List Claim} (hp : cs.Perm cs') :
+    namesAssumption cs = namesAssumption cs' := by
+  funext a b
+  exact Bool.eq_iff_iff.2 (by simp only [namesAssumption_iff, hp.mem_iff])
+
+theorem mem_assumptionNames_perm {cs cs' : List Claim} (hp : cs.Perm cs') {b : String} :
+    b ∈ assumptionNames cs ↔ b ∈ assumptionNames cs' := by
+  simp only [mem_assumptionNames, hp.mem_iff]
+
+theorem reachIter_perm {cs cs' : List Claim} (hp : cs.Perm cs') : ∀ (n : Nat)
+    {S S' : List String}, (∀ x, x ∈ S ↔ x ∈ S') →
+      ∀ x, x ∈ reachIter cs n S ↔ x ∈ reachIter cs' n S'
+  | 0, _, _, h => h
+  | n + 1, S, S', h => reachIter_perm hp n fun x => by
+    simp only [mem_reachStep, h, mem_assumptionNames_perm hp, namesAssumption_perm hp]
+
+theorem closedUnder_perm {cs cs' : List Claim} (hp : cs.Perm cs') {S S' : List String}
+    (h : ∀ x, x ∈ S ↔ x ∈ S') : closedUnder cs S = closedUnder cs' S' :=
+  Bool.eq_iff_iff.2 (by
+    simp only [closedUnder, List.all_eq_true, h, mem_assumptionNames_perm hp,
+      namesAssumption_perm hp])
+
+theorem reachFrom_perm {cs cs' : List Claim} (hp : cs.Perm cs') {S S' : List String}
+    (h : ∀ x, x ∈ S ↔ x ∈ S') : ∀ x, x ∈ reachFrom cs S ↔ x ∈ reachFrom cs' S' := by
+  unfold reachFrom
+  rw [show (assumptionNames cs).length = (assumptionNames cs').length from
+    (hp.flatMap_right _).length_eq]
+  exact reachIter_perm hp _ h
+
+theorem onCycle_perm {cs cs' : List Claim} (hp : cs.Perm cs') (b : String) :
+    onCycle cs b = onCycle cs' b := by
+  have h : ∀ x, x ∈ (assumptionNames cs).filter (namesAssumption cs b) ↔
+      x ∈ (assumptionNames cs').filter (namesAssumption cs' b) := fun x => by
+    simp only [List.mem_filter, mem_assumptionNames_perm hp, namesAssumption_perm hp]
+  simp only [onCycle, closedUnder_perm hp (reachFrom_perm hp h),
+    decide_eq_decide.2 (reachFrom_perm hp h b)]
+
+theorem Requirement.assumptionsGrounded_perm {allowed : List String} {cs cs' : List Claim}
+    {r : Requirement} (hp : cs.Perm cs') :
+    r.assumptionsGrounded allowed cs = r.assumptionsGrounded allowed cs' := by
+  have hR := reachFrom_perm hp (S := r.carriedRead cs) (S' := r.carriedRead cs') fun x => by
+    simp only [carriedRead, List.mem_flatMap, List.mem_filter, hp.mem_iff]
+  have hg : r.groundedName allowed cs = r.groundedName allowed cs' := by
+    funext b
+    simp only [groundedName, onCycle_perm hp, hp.any_eq]
+  simp only [assumptionsGrounded, closedUnder_perm hp hR, hg]
+  congr 1
+  exact Bool.eq_iff_iff.2 (by simp only [List.all_eq_true, hR])
+
+/-- A requirement is satisfied strictly by a list of claims exactly when it is by any reordering
+of it. -/
+theorem Requirement.satisfiedAllowingStrict_perm {allowed : List String} {cs cs' : List Claim}
+    {r : Requirement} (hp : cs.Perm cs') :
+    r.SatisfiedAllowingStrict allowed cs ↔ r.SatisfiedAllowingStrict allowed cs' := by
+  rw [SatisfiedAllowingStrict, SatisfiedAllowingStrict, satisfiedAllowing_perm hp,
+    assumptionsGrounded_perm hp]
+
+/-- The requirements reported do not depend on the order of the claims. -/
+theorem checkAllowingStrict_perm {cs cs' : List Claim} (hp : cs.Perm cs') (p : AllowingProfile) :
+    checkAllowingStrict cs p = checkAllowingStrict cs' p :=
+  List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+    rw [Requirement.holdsAllowingStrict_iff, Requirement.holdsAllowingStrict_iff]
+    exact Requirement.satisfiedAllowingStrict_perm hp))
+
+/-- The form in which missing information never strengthens the verdict: removing a record that
+`r` does not read, that is not refuted and that names no assumption never turns "not satisfied
+strictly" into "satisfied strictly" (adding it back keeps "satisfied"). With
+`Requirement.satisfiedAllowingStrict_perm`, the record may stand anywhere in the list. Removing
+any other record can strengthen the verdict (`#guard`s at the end of this file). -/
+theorem Requirement.SatisfiedAllowingStrict.cons_of_leaf {allowed : List String}
+    {cs : List Claim} {r : Requirement} {c : Claim} (h : r.SatisfiedAllowingStrict allowed cs)
+    (hr : ¬ r.Reads c) (hs : c.status ≠ .refuted) (ha : c.assumptions = []) :
+    r.SatisfiedAllowingStrict allowed (c :: cs) := by
+  refine ⟨(satisfiedWith_cons_of_not_reads hr).2 h.1, ?_⟩
+  have hn : namesAssumption (c :: cs) = namesAssumption cs := by
+    funext a b; simp [namesAssumption, ha]
+  have hu : assumptionNames (c :: cs) = assumptionNames cs := by
+    simp [assumptionNames, ha]
+  have hcr : r.carriedRead (c :: cs) = r.carriedRead cs := by
+    have : r.reads c = false := Bool.eq_false_iff.2 fun h' => hr ((r.reads_iff c).1 h')
+    simp [carriedRead, this]
+  have hR : ∀ S, reachFrom (c :: cs) S = reachFrom cs S := by
+    intro S
+    unfold reachFrom
+    rw [hu]
+    generalize (assumptionNames cs).length + 1 = n
+    induction n generalizing S with
+    | zero => rfl
+    | succ n ih => simp only [reachIter, reachStep, hu, hn, ih]
+  have hcl : ∀ S, closedUnder (c :: cs) S = closedUnder cs S := by
+    intro S; simp only [closedUnder, hu, hn]
+  have hcy : ∀ b, onCycle (c :: cs) b = onCycle cs b := by
+    intro b; simp only [onCycle, hu, hn, hR, hcl]
+  have h2 := h.2
+  simp only [assumptionsGrounded, Bool.and_eq_true, List.all_eq_true] at h2 ⊢
+  rw [hcr, hR, hcl]
+  refine ⟨h2.1, fun b hb => ?_⟩
+  have hg := h2.2 b hb
+  simp only [groundedName, Bool.and_eq_true, Bool.not_eq_true', List.any_cons, hcy,
+    Bool.or_eq_false_iff, Bool.or_eq_true] at hg ⊢
+  refine ⟨⟨⟨hg.1.1.1, ?_, hg.1.1.2⟩, .inr hg.1.2⟩, hg.2⟩
+  simp [hs]
+
 /-! ## Reasons of refusal -/
 
 /-- Why a requirement is not met: it reads no claim (none has its id and its subject); it reads
@@ -5039,28 +5593,31 @@ What this section does not contain:
   the id of its conclusion, and `deriveFromUnder` sees that id among the ids named. A premise
   with another id that names the id of the conclusion among its assumptions is not seen, in
   one step or more: from a `proven` premise `p` that names `x`, the conclusion `x` is `proven`
-  under `x`. No check of a list of claims for cycles exists in this
-  module: from the assumption `y`, the conclusion `x` is `proven` under `y`, and from that `x`
+  under `x`. `checkAllowing` does not check a list of claims for cycles: from the assumption
+  `y`, the conclusion `x` is `proven` under `y`, and from that `x`
   the conclusion `y` is `proven` under `y`, which the requirement "`y`, `proven`, allowing `y`"
-  accepts (a `#guard` at the end of this file). Either step of such a cycle can be `derive`:
-  `derive` of `y` from that `x` is `proven` under `y` too. With `derive` at both steps the two
-  conclusions are `assumed`, since `derive` lowers the status by an `assumed` premise. The
-  caller has to ensure that the steps have
-  an order in which every conclusion is derived only from claims that do not rest on it,
+  accepts (a `#guard` at the end of this file). `checkAllowingStrict` reports a requirement
+  that rests on such a cycle (`Requirement.not_satisfiedAllowingStrict_of_onCycle`). Either
+  step of such a cycle can be `derive`: `derive` of `y` from that `x` is `proven` under `y`
+  too. With `derive` at both steps the two conclusions are `assumed`, since `derive` lowers
+  the status by an `assumed` premise. The caller of `checkAllowing` has to ensure that the
+  steps have an order in which every conclusion is derived only from claims that do not rest on it,
   directly or through other steps: for example that the id of every conclusion is new, the id
   of no claim built before it and no name that such a claim carries. The plain `check` refuses
   every conclusion that carries its own id, because it carries a name; only a requirement that
   itself allows that name accepts it;
-* a check does not look up the status of an assumption that it allows. Allowing a name is the
-  decision of the requirement, and the check of a requirement on `x` reads the claims with the
-  id `x` only. So with a refuted record of `h` in the same list, the conclusion `x` built by
-  `deriveUnder` from the `assumed` premise `h` given by hand still meets "`x`, `proven`,
-  allowing `h`" (a `#guard` at the end of this file). A caller that wants "allowed and not
-  refuted" derives the conclusion with `deriveFromUnder` from the full list, which reads every
-  record with the id `h`, whatever it is about, and gives `refuted`
-  (`deriveFromUnder_refuted`). A requirement added on `h` itself is narrower: it reads only
-  the records with the id `h` and the subject of that requirement, and it has to ask for a
-  level above `refuted`, since a requirement for `refuted` is met by a refuted claim;
+* `checkAllowing` does not look up the status of an assumption that it allows (the stricter
+  `checkAllowingStrict` does: `Requirement.not_satisfiedAllowingStrict_of_refuted_assumption`).
+  Allowing a name is the decision of the requirement, and the check of a requirement on `x`
+  reads the claims with the id `x` only. So with a refuted record of `h` in the same list, the
+  conclusion `x` built by `deriveUnder` from the `assumed` premise `h` given by hand still
+  meets "`x`, `proven`, allowing `h`" (a `#guard` at the end of this file). A caller that
+  wants "allowed and not refuted" from `checkAllowing` derives the conclusion with
+  `deriveFromUnder` from the full list, which reads every record with the id `h`, whatever it
+  is about, and gives `refuted` (`deriveFromUnder_refuted`). A requirement added on `h` itself
+  is narrower: it reads only the records with the id `h` and the subject of that requirement,
+  and it has to ask for a level above `refuted`, since a requirement for `refuted` is met by a
+  refuted claim;
 * generated output has no field for the names: a manifest of evidentc records a claim with a
   status and without assumptions. No generator may therefore emit a claim built with
   `deriveUnder` that carries a name: its status alone would read as a guarantee without
@@ -5106,11 +5663,12 @@ reading `Claim.carried` (`Requirement.SatisfiedLevel`, `Requirement.holdsLevel`,
 `Requirement.SatisfiedById`) accepts it at `proven`, and an output with no field for the names
 must not record it by its status: the single status to record is `Claim.flatStatus`.
 
-The premises are the claims given. A check of a requirement that allows the name of an
-`assumed` premise does not look up the other records of that name: a refuted record of it
+The premises are the claims given. `checkAllowing`, for a requirement that allows the name of an
+`assumed` premise, does not look up the other records of that name: a refuted record of it
 elsewhere is read only by `deriveFromUnder` over a list that holds it
-(`deriveFromUnder_refuted`), or by a requirement on the assumption itself for a level above
-`refuted`, which reads the records with the subject of that requirement only. -/
+(`deriveFromUnder_refuted`), by a requirement on the assumption itself for a level above
+`refuted`, which reads the records with the subject of that requirement only, or by
+`checkAllowingStrict`. -/
 def deriveUnder (id evidence scope : String) (ps : List Claim) : Claim where
   id := id
   status :=
@@ -6847,7 +7405,8 @@ private def underSelf : Claim := deriveUnder "x" "" "" [testClaim "x" .assumed]
 -- From the assumption `y`, the conclusion `x`
 -- is `proven` under `y`; from that `x`, the conclusion `y` is `proven` under `y`, a claim under
 -- itself, and the requirement "`y`, `proven`, allowing `y`" is met by the two conclusions. The
--- same with `deriveFromUnder`. The conclusion carries its own id here; nothing reads that.
+-- same with `deriveFromUnder`. The conclusion carries its own id here; `checkAllowing` does not
+-- read that, and `checkAllowingStrict` reports both requirements (below).
 private def cycleX : Claim := deriveUnder "x" "" "" [testClaim "y" .assumed]
 private def cycleY : Claim := deriveUnder "y" "" "" [cycleX]
 #guard cycleX.status = .proven && cycleX.assumptions = ["y"] &&
@@ -6858,9 +7417,10 @@ private def cycleY : Claim := deriveUnder "y" "" "" [cycleX]
     fun d => (d.status, d.assumptions)) = some (.proven, ["y"]) &&
   ((deriveFromUnder [cycleX] "y" "" "" ["x"]).map
     fun d => (d.status, d.assumptions)) = some (.proven, ["y"])
--- The limit: a check does not look up the status of an allowed assumption. With a refuted
--- record of `h` in the list, the requirement on `x` that allows `h` is still met by the
--- conclusion built by hand from the `assumed` premise `h`.
+-- The limit: `checkAllowing` does not look up the status of an allowed assumption. With a
+-- refuted record of `h` in the list, the requirement on `x` that allows `h` is still met by the
+-- conclusion built by hand from the `assumed` premise `h`. `checkAllowingStrict` reports it
+-- (below).
 #guard checkAllowing [underAssumed, testClaim "h" .refuted]
   [{ claim := "x", required := .proven, allowed := ["h"] }] = []
 -- Two ways to ask for "allowed and not refuted". `deriveFromUnder` over the same list reads
@@ -6891,5 +7451,132 @@ private def cycleY : Claim := deriveUnder "y" "" "" [cycleX]
   check [underTested] [⟨"x", .unknown, none, none⟩] ≠ .met &&
   check [⟨"x", underTested.flatStatus, "", "", [], [], none, none⟩]
     [⟨"x", .assumed, none, none⟩] ≠ .met
+
+-- The strict check (`checkAllowingStrict`). `strictNaming x as` is the proven claim `x` that
+-- names the assumptions `as`; `strictReq x allowed` asks for `x` proven, allowing `allowed`.
+private def strictNaming (x : String) (as : List String) : Claim :=
+  ⟨x, .proven, "", "", [], as, none, none⟩
+private def strictReq (x : String) (allowed : List String) : AllowingRequirement :=
+  { claim := x, required := .proven, allowed := allowed }
+-- The baseline: `x` names `h`, and `h` has an `assumed` record. Both checks accept it, in either
+-- order of the claims.
+#guard checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" .assumed]
+    [strictReq "x" ["h"]] = [] &&
+  checkAllowingStrict [testClaim "h" .assumed, strictNaming "x" ["h"]] [strictReq "x" ["h"]] = []
+-- 1. An allowed assumption with a refuted record. `checkAllowing` accepts it; the strict check
+-- reports it, whichever record of `h` comes first, and when the refuted record is about another
+-- subject or over a range. The `deriveUnder` conclusion `underAssumed` beside a refuted `h` is
+-- the same case.
+#guard [[strictNaming "x" ["h"], testClaim "h" .assumed, testClaim "h" .refuted],
+    [testClaim "h" .refuted, testClaim "h" .assumed, strictNaming "x" ["h"]],
+    [strictNaming "x" ["h"], testClaim "h" .assumed, testClaimAbout "h" "gpu" .refuted],
+    [strictNaming "x" ["h"], testClaim "h" .assumed,
+      { testClaim "h" .refuted with domain := some (testRange 0 1) }],
+    [underAssumed, testClaim "h" .assumed, testClaim "h" .refuted]].all fun cs =>
+  checkAllowing cs [strictReq "x" ["h"]] = [] &&
+    checkAllowingStrict cs [strictReq "x" ["h"]] = [strictReq "x" ["h"]]
+-- 2. A direct cycle: `x` names its own id. `checkAllowing` accepts it under the allowed name
+-- `x`; the strict check reports it, while the record of `x` states the name, so the cycle alone
+-- decides.
+#guard checkAllowing [strictNaming "x" ["x"]] [strictReq "x" ["x"]] = [] &&
+  checkAllowingStrict [strictNaming "x" ["x"]] [strictReq "x" ["x"]] = [strictReq "x" ["x"]]
+-- 3. Indirect cycles: `x` names `y` and `y` names `x`; and `x`, `y`, `z`, `x`. A chain without a
+-- cycle that ends in an `assumed` record is accepted.
+#guard checkAllowing [strictNaming "x" ["y"], strictNaming "y" ["x"]] [strictReq "x" ["x", "y"]] =
+    [] &&
+  checkAllowingStrict [strictNaming "x" ["y"], strictNaming "y" ["x"]]
+    [strictReq "x" ["x", "y"]] = [strictReq "x" ["x", "y"]] &&
+  checkAllowing [strictNaming "x" ["y"], strictNaming "y" ["z"], strictNaming "z" ["x"]]
+    [strictReq "x" ["x", "y", "z"]] = [] &&
+  checkAllowingStrict [strictNaming "x" ["y"], strictNaming "y" ["z"], strictNaming "z" ["x"]]
+    [strictReq "x" ["x", "y", "z"]] = [strictReq "x" ["x", "y", "z"]] &&
+  checkAllowingStrict [strictNaming "x" ["y"], strictNaming "y" ["z"], testClaim "z" .assumed]
+    [strictReq "x" ["y", "z"]] = []
+-- A name reached in more than one step must be allowed too: `x` names `y`, which names `g`.
+-- `checkAllowing` reads only the names that `x` carries.
+#guard checkAllowing [strictNaming "x" ["y"], strictNaming "y" ["g"], testClaim "g" .assumed]
+    [strictReq "x" ["y"]] = [] &&
+  checkAllowingStrict [strictNaming "x" ["y"], strictNaming "y" ["g"], testClaim "g" .assumed]
+    [strictReq "x" ["y"]] = [strictReq "x" ["y"]] &&
+  checkAllowingStrict [strictNaming "x" ["y"], strictNaming "y" ["g"], testClaim "g" .assumed]
+    [strictReq "x" ["y", "g"]] = []
+-- A longer chain, which a search with too few steps would not close: `a` to `e`.
+#guard checkAllowingStrict [strictNaming "a" ["b"], strictNaming "b" ["c"], strictNaming "c" ["d"],
+    strictNaming "d" ["e"], testClaim "e" .assumed] [strictReq "a" ["b", "c", "d", "e"]] = [] &&
+  checkAllowingStrict [strictNaming "a" ["b"], strictNaming "b" ["c"], strictNaming "c" ["d"],
+    strictNaming "d" ["e"], strictNaming "e" ["b"]] [strictReq "a" ["b", "c", "d", "e"]] =
+    [strictReq "a" ["b", "c", "d", "e"]]
+-- 4. The cycle built by `deriveUnder` (`cycleX`, `cycleY`), and the same with `deriveFromUnder`:
+-- `checkAllowing` accepts both requirements (the `#guard` on `cycleX` above), the strict check
+-- reports both. `cycleX` beside the `assumed` record of `y` has no cycle and is accepted.
+#guard checkAllowingStrict [cycleX, cycleY] [strictReq "y" ["y"], strictReq "x" ["y"]] =
+    [strictReq "y" ["y"], strictReq "x" ["y"]] &&
+  ((deriveFromUnder [cycleX] "y" "" "" ["x"]).map fun d =>
+    (checkAllowing [cycleX, d] [strictReq "y" ["y"], strictReq "x" ["y"]],
+      checkAllowingStrict [cycleX, d] [strictReq "y" ["y"], strictReq "x" ["y"]])) =
+    some ([], [strictReq "y" ["y"], strictReq "x" ["y"]]) &&
+  checkAllowingStrict [cycleX, testClaim "y" .assumed] [strictReq "x" ["y"]] = []
+-- 5. Missing information: an allowed name with no record at all. `checkAllowing` accepts it, the
+-- strict check reports it; a record of `h` with any status but `refuted` states it.
+#guard checkAllowing [strictNaming "x" ["h"]] [strictReq "x" ["h"]] = [] &&
+  checkAllowingStrict [strictNaming "x" ["h"]] [strictReq "x" ["h"]] = [strictReq "x" ["h"]] &&
+  [Status.proven, .tested, .assumed, .unknown].all fun s =>
+    checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" s] [strictReq "x" ["h"]] = []
+-- Every claim that the requirement reads is looked at, not the first: a second claim `x` names
+-- `g`, which has no record.
+#guard checkAllowing [strictNaming "x" ["h"], strictNaming "x" ["g"], testClaim "h" .assumed]
+    [strictReq "x" ["h", "g"]] = [] &&
+  checkAllowingStrict [strictNaming "x" ["h"], strictNaming "x" ["g"], testClaim "h" .assumed]
+    [strictReq "x" ["h", "g"]] = [strictReq "x" ["h", "g"]]
+-- 6. The same id, another subject or range. A record of `h` about another subject, or about none
+-- for a requirement about `m`, does not state it; one about `m` does. Over ranges: a record of `h`
+-- over a range that does not cover the asked one, or with no range, does not state it; one that
+-- covers it does. `checkAllowing` accepts each of these.
+#guard checkAllowingStrict [strictNaming "x" ["h"], testClaimAbout "h" "gpu" .assumed]
+    [strictReq "x" ["h"]] = [strictReq "x" ["h"]] &&
+  checkAllowing [testClaimAboutNaming, testClaim "h" .assumed]
+    [{ strictReq "x" ["h"] with subject := some "m" }] = [] &&
+  checkAllowingStrict [testClaimAboutNaming, testClaim "h" .assumed]
+    [{ strictReq "x" ["h"] with subject := some "m" }] =
+    [{ strictReq "x" ["h"] with subject := some "m" }] &&
+  checkAllowingStrict [testClaimAboutNaming, testClaimAbout "h" "m" .assumed]
+    [{ strictReq "x" ["h"] with subject := some "m" }] = []
+#guard [none, some (testRange 20 30)].all (fun d =>
+    checkAllowing
+      [testClaimOverNaming 0 10 .proven "h", { testClaim "h" .assumed with domain := d }]
+      [{ toRequirement := testRequirementOver 2 5, allowed := ["h"] }] = [] &&
+    checkAllowingStrict
+      [testClaimOverNaming 0 10 .proven "h", { testClaim "h" .assumed with domain := d }]
+      [{ toRequirement := testRequirementOver 2 5, allowed := ["h"] }] =
+      [{ toRequirement := testRequirementOver 2 5, allowed := ["h"] }]) &&
+  checkAllowingStrict [testClaimOverNaming 0 10 .proven "h",
+      { testClaim "h" .assumed with domain := some (testRange 0 10) }]
+    [{ toRequirement := testRequirementOver 2 5, allowed := ["h"] }] = []
+-- 7. The limit: names match and the statements differ. The claim `x` relied on `h` as `a ≤ b`,
+-- and the record of `h` states `a < b`; nothing records which statement a use of a name meant,
+-- so the strict check accepts it.
+#guard checkAllowingStrict [⟨"x", .proven, "", "relies on h: a ≤ b", [], ["h"], none, none⟩,
+    ⟨"h", .assumed, "", "a < b", [], [], none, none⟩] [strictReq "x" ["h"]] = []
+-- A refutation of `x` itself is reported, as by `checkAllowing`.
+#guard checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" .assumed, testClaim "x" .refuted]
+    [strictReq "x" ["h"]] = [strictReq "x" ["h"]]
+-- The limits of removal. Removing a record that the requirement does not read, that is not
+-- refuted and that names no assumption never strengthens the verdict
+-- (`Requirement.SatisfiedAllowingStrict.cons_of_leaf`): removing the record of `h` weakens it.
+-- Removing any other kind of record, or a name from the assumptions of a claim, can strengthen
+-- it: a refuted record of `h`; a record of `h` that names `h`; the name `g`, which has no record,
+-- from the claim `x`; and a claim `x` that names `g`, which is not allowed.
+#guard checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" .assumed] [strictReq "x" ["h"]] =
+    [] &&
+  checkAllowingStrict [strictNaming "x" ["h"]] [strictReq "x" ["h"]] = [strictReq "x" ["h"]]
+#guard [testClaim "h" .refuted, ⟨"h", .assumed, "", "", [], ["h"], none, none⟩,
+    strictNaming "x" ["g"]].all fun c =>
+  checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" .assumed, c] [strictReq "x" ["h"]] =
+      [strictReq "x" ["h"]] &&
+    checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" .assumed] [strictReq "x" ["h"]] = []
+#guard checkAllowingStrict [strictNaming "x" ["h", "g"], testClaim "h" .assumed]
+    [strictReq "x" ["h", "g"]] = [strictReq "x" ["h", "g"]] &&
+  checkAllowingStrict [strictNaming "x" ["h"], testClaim "h" .assumed]
+    [strictReq "x" ["h", "g"]] = []
 
 end
