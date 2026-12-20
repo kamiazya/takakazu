@@ -219,7 +219,11 @@ selection with allowed assumptions with the own requirements of derived candidat
 the allowing path asked the own requirements, the impostor was chosen on the claim of
 `split` alone. -/
 
-/-- The profile of the request, each further requirement allowing `allowed`. -/
+/-- The profile of the request, each further requirement allowing `allowed`. `askProven` has
+no further requirement, so this profile is empty whatever `allowed` is: the guards below run
+the allowing path with an empty profile, where only the own requirements are asked. That an
+own requirement allows no assumption under every allowing profile is a theorem
+(`impostor_evidence_allowing` below, and `Candidate.excludedAllowing_of_own_unsatisfied`). -/
 def furtherAllowing (allowed : List String) : Assurance.AllowingProfile :=
   further.map fun r => { toRequirement := r, allowed }
 
@@ -228,7 +232,7 @@ def furtherAllowing (allowed : List String) : Assurance.AllowingProfile :=
     (derive [splitClaim] [impostorOffer])).record ==
   selectWith further accuracyFirst (derive [splitClaim] [impostorOffer])
 
--- Alone, with only the claim of `split`: refused, also with an assumption allowed.
+-- Alone, with only the claim of `split`: refused on the allowing path (empty profile).
 #guard (selectWithAllowing (furtherAllowing ["sqrtModel"]) accuracyFirst
     (derive [splitClaim] [impostorOffer])).record.decision == .refused
 
