@@ -8,7 +8,8 @@ import Evidentc.Frontend.Translate
 
 `Evidentc.Backend.Count` derives `Program.staticCost` from the operations of a program. This
 module relates it to the one pass of the shared `u32` IR that removes operations, constant
-folding (`Ir.Expr.fold`, `Ir.foldStmts`, the first step of `Ir.Program.rewrite`), and checks it
+folding (`Ir.Expr.fold`, `Ir.foldStmts`; by reading, the same folding that
+`Ir.Program.rewrite` starts with, which no lemma here states), and checks it
 against counts written by hand.
 
 **Folding.** `Program.ops_fold_sublist`: the operations of the folded program are a sublist of
@@ -126,8 +127,8 @@ theorem stmtsOps_foldStmts_sublist :
   | s :: ss => (Stmt.ops_fold_sublist s).append (stmtsOps_foldStmts_sublist ss)
 end
 
-/-- The operations of the folded program (its body and its result folded, as the first step of
-`Ir.Program.rewrite` folds them) are a sublist of those of the program. -/
+/-- The operations of the folded program (its body and its result folded with `Ir.foldStmts` and
+`Ir.Expr.fold`) are a sublist of those of the program. -/
 theorem Program.ops_fold_sublist (p : Ir.Program) :
     (Program.ops ⟨p.params, Ir.foldStmts p.body, p.result.fold⟩).Sublist (Program.ops p) :=
   (((stmtsOps_foldStmts_sublist p.body).append (Expr.ops_fold_sublist p.result)).cons_cons
