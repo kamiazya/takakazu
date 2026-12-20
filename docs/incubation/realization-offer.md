@@ -64,7 +64,7 @@ modules. Both are units of `Evidentc`. The changed unit is placed first, since `
 | Route | 3: a branch of this repository with a draft pull request |
 | Repository | `kamiazya/takakazu` |
 | Commit | «PENDING: full SHA of the trial and its recorded run». The preregistration and the oracles were committed alone, before any trial code, at `5511130e6a4169244aadc24919516f8c227b21dd`; Amendment 1 (before any run) names the ported heads and the moved heads of the stack. The run log was committed at «PENDING». |
-| Kept reachable by | draft pull request #850 (branch `claude/realization-trial-offer`), whose head is «PENDING». C1, C2, C6a and C6b-fix are heads of draft pull requests #828, #844, #847 and #848, and C3-fix and C4-fix are heads of #829 and #834 after the port; all six are also tagged as they were at the run. The commits the trial created carry tags `trial/realization-offer/<combination>`: «PENDING: C3-raw, C3-min, C4-raw, C4-min, C5-raw, C5-fix, C6b-raw, C6c, each with its full SHA» |
+| Kept reachable by | draft pull request #850 (branch `claude/realization-trial-offer`), whose head is «PENDING». C1, C2, C6a and C6b-fix are heads of draft pull requests #828, #844, #847 and #848, and C3-fix and C4-fix are heads of #829 and #834 after the port; all six are also tagged as they were at the run. The commits the trial created carry tags `trial/realization-offer/<combination>`: C3-raw `218547cf242c0ade4b985b8ffa23f8a22035d216`, C3-min `b10ffe49a605efe08a039bf4a5c60864fab0c314`, C4-raw `c39095a6e218fb962d4ec2eb8d99386b54278755`, C4-min `3335e58764f04b118096ee3bf6e9d7f0d9215d60`, C5-raw `f5d74c57aa8331dad73735bfd71e0bf0d4098a69`, C5-fix `ac8e5566a101af09cf9f02b0a94dc5bda18bf51f`, C6b-raw `1276bc2f8e993b51c18ae3f421803bc02a1e7b33`, C6c `8bf4668711cde444c1d3140f56c8faf3408b15a8` (tags local at the run) |
 | Path | `research/realization-offer-trial/` |
 | Result at that commit | Under trial, by combination (preregistration, Combinations): C1 `140d63b9212e8b6d8ec798c681d7fd10f7749b9a` (#828), C2 `5033e8012ef3e1d66ef24fbc33b1fa04e2b94c2f` (#844), C6a `c97b816dae44866d933214413355db09cd3775d0` (#847), C6b-fix `04d801f334831c7663f617e4ee985643ba126793` (#848, the earlier integration reference, I rows only); C3-fix `ff60cbd27b3f0cfc63a8ab00f7f423b4d1f7b7ba` (head of #829 after the port), C4-fix `41917da6a5acc49d2d92be35bc8259d4600de179` (head of #834 after the port), both re-stacked by merge on `eb2b02f`, the head of #828 after the preregistration (Amendment 1). `Evidentc/Realization/Select.lean` blob `901c1f1973cc2792de2551173937caea0b6a23bd` and `SelectControls.lean` blob `1feca24f7ec2e26beabf265ed1c664eec2dbad0e` at C1, C2 and C6a; at C2 and C6a `Offer.lean` `5a78d7ea0ad0d8c8049a6ed57e39864464a708d2`, `OfferExamples.lean` `c0c26935cdf1efbe3c3e64c2d7bf2fd6fa3b5eac`; at C6a `Feasible.lean` `cafd815948eb936e26efbc5e24858cf168252e55`, `FeasibleExamples.lean` `7b5a70162ad952f7df7394792e5945ba25fc8860`. «PENDING: confirmed by `check.sh` at the run; compared with the files placed by each placing pull request» |
 
@@ -85,74 +85,84 @@ preregistration, so these are not readings after the result.
 
 | Unit | Critical predictions | Verdict |
 | --- | --- | --- |
-| 4 (changed) `realization-selection/select` (S) | P1, P2, P3, P4, P5, P7, P8, P10 at C1 | «PENDING» |
-| 5 `realization-offer/select` (O), at C2, without the feasible path | P11, P12, P13, P15, P16, P18-O, P23-O, P24-O; P14 as the control of P13 | «PENDING» |
-| 5 `realization-offer/select` (O), at C6a | the same, at C6a | «PENDING» |
-| 5, the feasible path (F), at C6a | P18-F, P19, P20, P21, P22, P23-F, P24-F, with O holding at C6a | «PENDING» |
-| none (integration with #829 and #834) | P26 to P32, none critical; P26, P27, P29, P30 confirm defects already observed | «PENDING: confirmed or not, each» |
-| none (context: unit 3) | P25 | «PENDING» |
+| 4 (changed) `realization-selection/select` (S) | P1, P2, P3, P4, P5, P7, P8, P10 at C1 | **Refuted as registered** by the controls: M7 and M8 do not build, and under Amendment 2 (strict reading: no failing theorem states the property P4, P3(c) names) they count as not caught. Every S prediction that was checked holds; P1 is incomplete (tool E's self-test). If the review accepts the literal reading of Amendment 2 for M7 and M8, the verdict is incomplete (P1). |
+| 5 `realization-offer/select` (O), at C2, without the feasible path | P11, P12, P13, P15, P16, P18-O, P23-O, P24-O; P14 as the control of P13 | **Holds** at C2 (M1, M2 caught by proof; extra-axiom controls flagged; oracle A and `compare.py` pass) |
+| 5 `realization-offer/select` (O), at C6a | the same, at C6a | **Holds** at C6a |
+| 5, the feasible path (F), at C6a | P18-F, P19, P20, P21, P22, P23-F, P24-F, with O holding at C6a | **Holds** (M3, M4, M5 caught by proof) |
+| none (integration with #829 and #834) | P26 to P32, none critical; P26, P27, P29, P30 confirm defects already observed | P26 to P31 confirmed; P32 (a), (c), (e) confirmed; P32(b) confirmed at C6c, not as worded at C6b-fix; P32(d) not as worded |
+| none (context: unit 3) | P25 | Holds (context) |
 
 S, O and F are judged at C1, C2 and C6a, which contain neither #829, #834 nor the fixes of #848.
 What those fixes change in the modules of S and O is listed under
 [Integration findings](#integration-findings-with-829-and-834) and backs neither unit.
 
-| Prediction | Tag | Kind of evidence | Status | Evidence at «PENDING» |
+| Prediction | Tag | Kind of evidence | Status | Evidence at `c82823c` (log `research/realization-offer-trial/results/c82823c.log`) |
 | --- | --- | --- | --- | --- |
-| P1 the changed declarations are exactly the listed ones | S | statement diff (tool E) | «PENDING» | «PENDING» |
-| P2 conservativity for `own = []` | S | proof; single cases; exhaustive check | «PENDING» | «PENDING» |
-| P3 an own requirement is asked as written | S | single cases; proof | «PENDING» | «PENDING» |
-| P4 own requirements beside a profile of two | S | single cases | «PENDING» | «PENDING» |
-| P5 the first excluding step alone is recorded | S | single cases | «PENDING» | «PENDING» |
-| P6 the record states `p`, not the own requirements | S | single case; proof | «PENDING» | «PENDING» |
-| P7 reordering claims needs `own` kept | S | proof; single case | «PENDING» | «PENDING» |
-| P8 "the profile" includes own requirements | S | proof | «PENDING» | «PENDING» |
-| P9 `realizesAbout_as_written` needs its hypothesis | S | single case | «PENDING» | «PENDING» |
-| P10 build, theorems, axioms at C1 | S | build; shards | «PENDING» | «PENDING» |
-| P11 every field of a derived candidate is computed | O | single cases; proof | «PENDING» | «PENDING» |
-| P12 an unfit offer gives nothing | O | proof or single cases | «PENDING» | «PENDING» |
-| P13 another realization's claim is never counted | O | single cases; proof | «PENDING» | «PENDING» |
-| P14 the id is a convention (control) | O | single case | «PENDING» | «PENDING» |
-| P15 the protection comes from derivation (ablation) | O | single case | «PENDING» | «PENDING» |
-| P16 `Offer.select` then `Offer.check`, against the brute force | O | exhaustive check (102,400 lines, 51,200 per mode); single cases | «PENDING» | «PENDING» |
-| P17 decisions other than `chosen` | O | proof; exhaustive check | «PENDING» | «PENDING» |
-| P18-O a chosen impostor has its own evidence | O | exhaustive check; proof | «PENDING» | «PENDING» |
-| P23-O the use path writes nothing by hand | O | mechanical scan | «PENDING» | «PENDING» |
-| P24-O build, theorems, axioms, imports | O | build; shards; import walk | «PENDING» | «PENDING» |
-| P18-F a returned impostor has its own evidence | F | exhaustive check | «PENDING» | «PENDING» |
-| P19 `selectFeasible` equals the brute force | F | exhaustive check | «PENDING» | «PENDING» |
-| P20 a returned offer passes `Plan.check` | F | (a) proof for all inputs (library theorem, instantiated); (b) exhaustive check | «PENDING» | «PENDING» |
-| P21 metamorphic relations | F | exhaustive check | «PENDING» | «PENDING» |
-| P22 named cases (ties, GPU only, unavailable site, further requirement, own guarantee, mixed evidence, mix-up, repeated name, none applicable, empty list) | F | single cases | «PENDING» | «PENDING» |
-| P23-F the feasible use path writes nothing by hand | F | mechanical scan | «PENDING» | «PENDING» |
-| P24-F build, theorems, axioms, imports | F | build; shards; import walk | «PENDING» | «PENDING» |
-| P25 generated code | none (context: unit 3) | Rust run; validation only (WGSL) | «PENDING» | «PENDING» |
-| P26 to P32 integration | I (none) | build; single cases; exhaustive check; tool E | «PENDING» | «PENDING» |
+| P1 the changed declarations are exactly the listed ones | S | statement diff (tool E) | incomplete | tool E at 7a527f6 and C1: 18 differing constants, every one listed or generated for `Selection.Candidate` (after deviation D3, `mk._flat_ctor`); tool E's self-test failed at step 4 (the expected text predicted `Eq a b`, the tool prints `a = b`; the difference found is exactly the scratch change), so the row is incomplete |
+| P2 conservativity for `own = []` | S | proof; single cases; exhaustive check | holds | (a) 12 theorem instances (`OfferTrial/S.lean`); (b) trial 2's guards with literal subjects (24 guards, 24 twins caught); (c) twins' records at 7a527f6 and C1 byte-equal (30,720 lines) |
+| P3 an own requirement is asked as written | S | single cases; proof | holds | guards P3.a, P3.b, P3.c (twins caught); `Candidate.excluded_of_no_own_claim_about` instantiated (`P3b_excluded`) |
+| P4 own requirements beside a profile of two | S | single cases | holds | 8 guards, 8 twins caught |
+| P5 the first excluding step alone is recorded | S | single cases | holds | 2 guards, twins caught |
+| P6 the record states `p`, not the own requirements | S | single case; proof | holds | guard and theorem `P6_profile` |
+| P7 reordering claims needs `own` kept | S | proof; single case | holds | `P7_perm` (theorem) and the necessity guard |
+| P8 "the profile" includes own requirements | S | proof | holds | `P8_chosen_meets`, `P8_admitted_meets`, `P8_supported` |
+| P9 `realizesAbout_as_written` needs its hypothesis | S | single case | holds | guard, twin caught |
+| P10 build, theorems, axioms at C1 | S | build; shards | holds | C1 builds; `tests/library/check.sh` passes; shards `Select` 102, `SelectControls` 37, each on the three axioms; imports as predicted |
+| P11 every field of a derived candidate is computed | O | single cases; proof | holds | 20 guards (twins caught) at C1, C2, C6a; the spec and values theorems instantiated |
+| P12 an unfit offer gives nothing | O | proof or single cases | holds | rfl theorems on `toCandidate` (C1+) and on `Offer.check` (C2+) |
+| P13 another realization's claim is never counted | O | single cases; proof | holds | 4 guards (twins caught); `P13c_foreign` (`Offer.foreign_claim_unused`) |
+| P14 the id is a convention (control) | O | single case | holds | guard, twin caught |
+| P15 the protection comes from derivation (ablation) | O | single case | holds | guard, twin caught |
+| P16 `Offer.select` then `Offer.check`, against the brute force | O | exhaustive check (102,400 lines, 51,200 per mode); single cases | holds | plain grid equal to oracle A at C2 and C6a (51,200 cells, 0 differ); check and `Plan.check` on 21,504 chosen cells; 8 guards, twins caught |
+| P17 decisions other than `chosen` | O | proof; exhaustive check | holds | `P17_of_chosen`, `P17_error`; 51,200 cells |
+| P18-O a chosen impostor has its own evidence | O | exhaustive check; proof | holds | 4,096 impostor cells, each with `K5`; `P18_chosen_supported` |
+| P23-O the use path writes nothing by hand | O | mechanical scan | holds | scan of `OfferTrial/Path.lean`: nothing found; glue `plainUse` (5 lines) |
+| P24-O build, theorems, axioms, imports | O | build; shards; import walk | holds | C2 and C6a build; shards `Offer` 13, `OfferExamples` 2 (10 and 2 at C1); imports as predicted |
+| P18-F a returned impostor has its own evidence | F | exhaustive check | holds | feasible grid at C6a: every returned impostor with `K5` |
+| P19 `selectFeasible` equals the brute force | F | exhaustive check | holds | feasible grid equal to oracle A at C6a (51,200 cells, 0 differ) |
+| P20 a returned offer passes `Plan.check` | F | (a) proof for all inputs (library theorem, instantiated); (b) exhaustive check | holds | (a) five library theorems instantiated for `L1`; (b) every returned offer passes the check on the grid |
+| P21 metamorphic relations | F | exhaustive check | holds | (a) L1 and L2 agree; (b) a plain choice that passes is the feasible offer; (c) R1 without K7 gives no offer |
+| P22 named cases (ties, GPU only, unavailable site, further requirement, own guarantee, mixed evidence, mix-up, repeated name, none applicable, empty list) | F | single cases | holds | guards at C6a, twins caught |
+| P23-F the feasible use path writes nothing by hand | F | mechanical scan | holds | scan: nothing found; glue `feasibleUse` (5 lines) |
+| P24-F build, theorems, axioms, imports | F | build; shards; import walk | holds | shard `Feasible` 19; imports as predicted |
+| P25 generated code | none (context: unit 3) | Rust run; validation only (WGSL) | holds (context) | at C2 and C6a: texts equal the pinned SHA-256; oracle B accepts `direct` and `split` at `within:2`; naga validates the WGSL of `fixed` (validation only) |
+| P26 to P32 integration | I (none) | build; single cases; exhaustive check; tool E | see Integration findings | P26 to P31 confirmed; P32 (a), (c), (e) confirmed, (b) confirmed at C6c and not as worded at C6b-fix, (d) not as worded |
 
 **Combinations.** For each: build, existing theorems, axiom records, selection result, refusal
 reasons, generated code.
 
 | # | Commit | Build | Existing theorems | Axiom records | Selection and refusals | Generated code |
 | --- | --- | --- | --- | --- | --- | --- |
-| C1 #828 | `140d63b` | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
-| C2 #828 + #844 | `5033e80` | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
-| C3-raw, C3-min #828 + #829; C3-fix #829 after the port | «PENDING: tags and SHAs» | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
-| C4-raw, C4-min #828 + #834; C4-fix #834 after the port | «PENDING: tags and SHAs» | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
-| C5-raw #828 + #829 + #834 + #844; C5-fix C2 + the ported heads (plain lines only) | «PENDING: tags» | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
-| C6a feasible path (#847) | `c97b816` | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
-| C6b-raw (C6a + #829 + #834, merged in the trial) and C6b-fix (#848, the earlier integration reference) | «PENDING: tag of C6b-raw»; `04d801f` |
-| C6c (C6a + the ported #829 and #834, merged in the trial; compared with C6b-fix) | «PENDING: tag» | «PENDING» | «PENDING» | «PENDING» | «PENDING» | «PENDING» |
+| C1 #828 | `140d63b` | builds | `tests/library/check.sh` passes | 102 / 37 / 10 / 2, three axioms | guards of S, O | not run at C1 |
+| C2 #828 + #844 | `5033e80` | builds | passes | `Offer` 13, `OfferExamples` 2 | plain grid = oracle A | P25 holds |
+| C3-raw, C3-min #828 + #829; C3-fix #829 after the port | C3-raw `218547cf242c0ade4b985b8ffa23f8a22035d216`; C3-min `b10ffe49a605efe08a039bf4a5c60864fab0c314`; C3-fix `ff60cbd` | C3-raw: error set {`Candidate.factsAllowing_nil`, `Candidate.check_met_of_adopted_nil`}; C3-min builds with the least change (`selectRecordAllowing_nil`, `selectWithAllowing_unconditional` take the hypothesis); C3-fix builds | C3-fix passes | C3-fix: three axioms | C3-fix: allowing record = `selectWith` on every cell | not built (raw) / not run |
+| C4-raw, C4-min #828 + #834; C4-fix #834 after the port | C4-raw `c39095a6e218fb962d4ec2eb8d99386b54278755`; C4-min `3335e58764f04b118096ee3bf6e9d7f0d9215d60`; C4-fix `41917da` | C4-raw: error set of P29 exactly; C4-min builds with the least change (`checks_claims_perm` takes `ho`; six theorems take `c.own = []`); C4-fix builds | C4-fix passes | C4-fix: three axioms | C4-fix: flagged exactly when the check is not met | not built (raw) / not run |
+| C5-raw #828 + #829 + #834 + #844; C5-fix C2 + the ported heads (plain lines only) | C5-raw `f5d74c57aa8331dad73735bfd71e0bf0d4098a69`; C5-fix `ac8e5566a101af09cf9f02b0a94dc5bda18bf51f` | C5-raw: error set of P26 only (`SelectChecks` not elaborated: its import failed); C5-fix builds | C5-fix passes (shard regenerated) | three axioms | C5-fix plain grid = C2 and oracle A | not run |
+| C6a feasible path (#847) | `c97b816` | builds | passes | `Offer` 13, `OfferExamples` 2, `Feasible` 19 | plain and feasible grids = oracle A | P25 holds |
+| C6b-raw (C6a + #829 + #834, merged in the trial) and C6b-fix (#848, the earlier integration reference) | C6b-raw `1276bc2f8e993b51c18ae3f421803bc02a1e7b33`; `04d801f` | C6b-raw: error set of P26 only (as C5-raw); C6b-fix builds | C6b-fix passes | 149 / 41 / 14 / 3 / 19 / 50 | grids = C6a | not run |
+| C6c (C6a + the ported #829 and #834, merged in the trial; compared with C6b-fix) | `8bf4668711cde444c1d3140f56c8faf3408b15a8` | builds | passes (shard regenerated) | three axioms (counts recorded) | grids = C6a and C6b-fix | not run |
 
 For a combination that does not build, "build" is the set of declarations that report an
 error, and the other columns read "not built".
 
-**Negative results.** «PENDING: numbered, each with the unit it concerns or "none". Known
-before the trial, observed and fixed on #848, and preregistered as confirmations, not blind
-predictions: #829's allowing path ignores `own` (P26, P27); #834's call of
-`Candidate.facts_claims_perm` with the hypotheses before #828 (P29), and its assurance item
-`notApplicable` under the empty profile (P30). Already stated in the result's documentation:
-an unmet own requirement is recorded only when no earlier step excludes the candidate; the
-record's `profile` states `p`, not the own requirements; a hand-written candidate with an
-empty `own` can still be chosen on another realization's claim.»
+**Negative results.**
+
+1. (S) M7 and M8 do not let the library build: the theorems that stop it stay true under each
+   mutation, so the trial's guards of P4 and P3(c) were never run against them. Under
+   Amendment 2's strict reading they count as not caught, which refutes S as registered by its
+   controls, not by a failing S prediction. Left for the review: the literal reading.
+2. (S) Tool E's self-test failed: the expected text predicted Lean's `Eq a b`, the tool prints
+   `a = b`; the difference it found is exactly the scratch change. P1 is therefore incomplete.
+3. (none) P32(d): when `Select` fails, Lake does not elaborate `SelectChecks`, so a merge of
+   both raw pull requests shows only #829's errors.
+4. (none) P32(b) at C6b-fix: renumbered private matcher constants count as differences under
+   the registered wording.
+5. (none) The union resolution of the axiom shard dropped the continuation lines of a wrapped
+   report (C5-fix, C6c); the merge rule's regeneration restored them.
+
+Known before the trial and confirmed: #829's merge errors (P26); #834's merge errors (P29). The defects of P27 (#829's allowing path) and P30 (#834's assurance item) are confirmed. Already stated in the result's documentation and not
+re-observed here as defects: an unmet own requirement is recorded only when no earlier step
+excludes the candidate (P5 holds); the record's `profile` states `p` (P6 holds).
 
 ### Reproduction
 
@@ -204,14 +214,14 @@ unit 4 is the preregistered one.
 
 | Theorem of unit 4 | Mark | Tried before (earlier record) | Tried by trial 4 |
 | --- | --- | --- | --- |
-| `Candidate.profile_of_own_nil` | new | — | «PENDING: P2(a)» |
-| `Candidate.facts_of_own_nil` | new | — | «PENDING: P2(a)» |
-| `Candidate.excluded_of_no_own_claim_about` | new | — | «PENDING: P3(b)» |
-| `Candidate.facts_claims_perm` | changed: added `ho : c.own = c'.own` | no | «PENDING: inside P7» |
-| `selectWith_claims_perm` | changed: `(f c).own = c.own` added to the hypothesis | no | «PENDING: P7» |
-| `SelectControls.realizesAbout_as_written` | changed: added `h : c.own = []` | no (no trial imports `SelectControls`) | «PENDING: P9, an instance of the hypothesis' need only» |
+| `Candidate.profile_of_own_nil` | new | — | P2(a), holds |
+| `Candidate.facts_of_own_nil` | new | — | P2(a), holds |
+| `Candidate.excluded_of_no_own_claim_about` | new | — | P3(b), holds |
+| `Candidate.facts_claims_perm` | changed: added `ho : c.own = c'.own` | no | inside P7, holds |
+| `selectWith_claims_perm` | changed: `(f c).own = c.own` added to the hypothesis | no | P7, holds |
+| `SelectControls.realizesAbout_as_written` | changed: added `h : c.own = []` | no (no trial imports `SelectControls`) | P9, holds (an instance of the hypothesis' need only) |
 | `Candidate.excluded_of_unmet`, `Candidate.meets_of_exclusions_nil`, `selectWith_chosen_meets`, `Selection.Admitted.meets` | same statement; the profile they state includes own requirements | the first by trial 1; the others no or inside proofs | «PENDING: P8» |
-| `Candidate.excluded_of_no_claim_about`, `selectWith_chosen_supported` | same statement, proof changed; the second covers the requirements of `p` only | inside proofs; no | «PENDING: P8» |
+| `Candidate.excluded_of_no_claim_about`, `selectWith_chosen_supported` | same statement, proof changed; the second covers the requirements of `p` only | inside proofs; no | P8, holds |
 | every other theorem of unit 4 | same (trial 4, P1) | as in the earlier record | not a target |
 
 ## Mapping of the change to unit 4
@@ -287,11 +297,11 @@ heads, with #848 as the reference (tag I).
 
 | Finding | Draft | Combination | Prediction | Status | Fix on #848 (ported into the draft) |
 | --- | --- | --- | --- | --- | --- |
-| Merged as is, `Candidate.factsAllowing_nil` and `Candidate.check_met_of_adopted_nil` do not elaborate | #829 | C3-raw | P26 | «PENDING» | `f78a004` |
-| `Candidate.allowingProfile` is `p.map …` without `c.own`, so the allowing path does not check a derived candidate's own requirement | #829 | C3-min | P27 | «PENDING» | `f78a004`, `5e8fae0` (P28) |
-| Merged as is, `checks_claims_perm`, `assuranceStatus_flagged`, `exclusion_matched` and `checks_length` do not elaborate (`facts_claims_perm` called with the hypotheses before #828) | #834 | C4-raw | P29 | «PENDING» | `c76bf91` |
-| `assuranceStatus` is `notApplicable` when `p` is empty, whatever the own requirements | #834 | C4-min | P30 | «PENDING» | `c76bf91` (P31) |
-| The fixed integrations change nothing else in the grid, and the ported heads agree with #848 | #829, #834 | C5-fix, C6b-fix, C6c | P32 | «PENDING» | — |
+| Merged as is, `Candidate.factsAllowing_nil` and `Candidate.check_met_of_adopted_nil` do not elaborate | #829 | C3-raw | P26 | confirmed: the error set is exactly the two declarations | `f78a004` |
+| `Candidate.allowingProfile` is `p.map …` without `c.own`, so the allowing path does not check a derived candidate's own requirement | #829 | C3-min | P27 | confirmed: on all 51,200 plain cells the allowing path admits every candidate whose own requirement is unmet (26,624 cells where `selectWith` excludes one); single case of `[oI]` with `K2` | `f78a004`, `5e8fae0` (P28) |
+| Merged as is, `checks_claims_perm`, `assuranceStatus_flagged`, `exclusion_matched` and `checks_length` do not elaborate (`facts_claims_perm` called with the hypotheses before #828) | #834 | C4-raw | P29 | confirmed: the error set is exactly the four declarations | `c76bf91` |
+| `assuranceStatus` is `notApplicable` when `p` is empty, whatever the own requirements | #834 | C4-min | P30 | confirmed: on 44,032 cells a derived candidate excluded with `unmetAssurance` has `assurance` `notApplicable`; 2 single cases | `c76bf91` (P31) |
+| The fixed integrations change nothing else in the grid, and the ported heads agree with #848 | #829, #834 | C5-fix, C6b-fix, C6c | P32 | (a) confirmed: C5-fix plain = C2, C6b-fix and C6c = C6a in both modes, C6c = C6b-fix; (b) confirmed at C6c; at C6b-fix not as worded: besides `Candidate.profile`, 11 private matcher constants of `OfferExamples` present at C6a (`match_N`, `_sparseCasesOn_N`) are absent, renumbered by the inserted examples (reading them as generated is post hoc); (c) confirmed (149, 41, 14, 3, 19, 50; C6c recorded); (d) not as worded: at C5-raw and C6b-raw the error set is that of P26 only, since `SelectChecks` imports the failing `Select` and was not elaborated; (e) confirmed | — |
 
 **What the fixes change in the modules of S and O** (from `git diff c97b816 04d801f`; these
 back neither unit, and the placing pull request maps them if they are placed):

@@ -23,7 +23,10 @@ LABEL = {"direct": "TD", "split": "TS", "fixed": "TF", "impostor": "TD"}
 
 def read(path):
     with open(path) as f:
-        return [json.loads(l) for l in f if l.strip()]
+        rows = [json.loads(l) for l in f if l.strip()]
+    if not rows:  # deviation D8: an empty grid passed every property vacuously
+        raise ValueError(f"{path}: no line")
+    return rows
 
 
 def key(o, *extra):

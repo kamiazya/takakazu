@@ -15,7 +15,7 @@ quality requirements `QA` to `QL`, and the axes of the grid in oracle A's order.
 
 namespace OfferTrial
 
-open Evident.Verification Evidentc.Realization
+open Evident.Computation Evident.Verification Evidentc.Realization
 open Evident.Computation.Quality (Metric)
 
 /-! ## The literal texts (section C) -/

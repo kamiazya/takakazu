@@ -1,5 +1,9 @@
 import OfferTrial.Cells
 
+-- The grid is computed when the executable runs, not when it starts: a compiled program
+-- evaluates closed terms at start-up (deviation D7).
+set_option compiler.extract_closed false
+
 /-!
 # I: the allowing path of #829 on the grid (P27, P28)
 
@@ -37,6 +41,6 @@ def allowingLine (c : Cell) : String :=
      ("plainExcludedAssurance", jarr (assuranceExcluded plain)),
      ("same", if allowing == plain then "true" else "false")])
 
-def allowingLines : List String := cells.map allowingLine
+def allowingLines (_ : Unit) : List String := cells.map allowingLine
 
 end OfferTrial

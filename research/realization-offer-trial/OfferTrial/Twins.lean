@@ -1,6 +1,10 @@
 import OfferTrial.Base
 import Evidentc.Realization.Select
 
+-- The grid is computed when the executable runs, not when it starts: a compiled program
+-- evaluates closed terms at start-up (deviation D7).
+set_option compiler.extract_closed false
+
 /-!
 # The hand-written twins (P2(c), and the twins of P2(a))
 
@@ -31,7 +35,7 @@ def twinLists : List (String × List Candidate) :=
   [("L1", [hS, hF, hD]), ("L2", [hD, hF, hS]), ("L5", [hD, hS, hD])]
 
 /-- One line per cell: the keys, a tab, and the record on one line. -/
-def twinLines : List String := Id.run do
+def twinLines (_ : Unit) : List String := Id.run do
   let mut out := #[]
   for (ln, ks) in twinLists do
     for (sn, _) in siteSets do

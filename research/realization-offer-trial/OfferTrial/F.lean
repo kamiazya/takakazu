@@ -19,7 +19,7 @@ open Evidentc.Realization.Selection (Candidate Record Decision)
 
 theorem P20a_ok {req : Request} {cs : List Assurance.Claim} {av : List Site}
     {p : Assurance.Profile} {q : Quality.Requirement}
-    {s : Offer.Selected scale needTrial wordConvention}
+    {s : Offer.Selected Examples.scale needTrial wordConvention}
     (h : Offer.selectFeasible req bT cs av "scale" p q L1 = .ok s) :
     s.offer ∈ L1 ∧
       s.record = selectWith p q (Offer.feasibleCandidates req bT cs av "scale" L1) ∧
@@ -40,7 +40,7 @@ theorem P20a_ok {req : Request} {cs : List Assurance.Claim} {av : List Site}
 
 theorem P20a_code {req : Request} {cs : List Assurance.Claim} {av : List Site}
     {p : Assurance.Profile} {q : Quality.Requirement}
-    {s : Offer.Selected scale needTrial wordConvention}
+    {s : Offer.Selected Examples.scale needTrial wordConvention}
     (h : Offer.selectFeasible req bT cs av "scale" p q L1 = .ok s) :
     ∃ (hf : Fit needTrial s.offer.chosen) (code : Code),
       s.offer.code? "scale" = some (.ok code) ∧
@@ -53,7 +53,7 @@ theorem P20a_code {req : Request} {cs : List Assurance.Claim} {av : List Site}
 theorem P20a_further {req : Request} {cs : List Assurance.Claim} {av : List Site}
     {p : Assurance.Profile} {q : Quality.Requirement} {f : Further}
     (hf : f ∈ req.further) (hn : ¬ f.requirement.Satisfied cs)
-    (s : Offer.Selected scale needTrial wordConvention) :
+    (s : Offer.Selected Examples.scale needTrial wordConvention) :
     Offer.selectFeasible req bT cs av "scale" p q L1 ≠ .ok s :=
   Offer.selectFeasible_further hf hn s
 

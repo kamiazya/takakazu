@@ -72,6 +72,10 @@ def main():
     # Build exactly the copied modules.
     lakefile = lakefile.replace('name = "OfferTrial"\n',
                                 'name = "OfferTrial"\nglobs = ["OfferTrial.+"]\n', 1)
+    # Each executable is compiled (deviation D6: the interpreter of `lean --run` took about
+    # 70 ms per grid cell); the Lean code it runs is the same.
+    for m in mains:
+        lakefile += f'\n[[lean_exe]]\nname = "{m.lower()}"\nroot = "mains.{m}"\n'
     (dst / "lakefile.toml").write_text(lakefile)
     print(f"{comb}: modules {' '.join(modules)}; mains {' '.join(mains)}; feasible {feasible}")
     return 0

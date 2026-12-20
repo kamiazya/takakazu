@@ -1,6 +1,10 @@
 import OfferTrial.Cells
 import Evidentc.Realization.SelectChecks
 
+-- The grid is computed when the executable runs, not when it starts: a compiled program
+-- evaluates closed terms at start-up (deviation D7).
+set_option compiler.extract_closed false
+
 /-!
 # I: the diagnostics of #834 on the grid (P30, P31)
 
@@ -58,6 +62,6 @@ def checksLines (c : Cell) : List String :=
        ("ownFlagged", if flaggedOf own then "true" else "false"),
        ("ownInItems", if k.own.all (requirementItems own).contains then "true" else "false")])
 
-def allChecksLines : List String := cells.flatMap checksLines
+def allChecksLines (_ : Unit) : List String := cells.flatMap checksLines
 
 end OfferTrial

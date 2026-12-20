@@ -3,6 +3,10 @@ import OfferTrial.Harness
 import OfferTrial.Path
 import OfferTrial.Cells
 
+-- The grid is computed when the executable runs, not when it starts: a compiled program
+-- evaluates closed terms at start-up (deviation D7).
+set_option compiler.extract_closed false
+
 /-!
 # The grid of oracle A, as the product decides it (P16 to P21, P32(a))
 
@@ -63,8 +67,8 @@ def auxPlainLine (c : Cell) : Option String :=
        ("offerCheck", jarr (resultStrs res)), ("planCheck", jarr (resultStrs (planCheckOf c o)))]))
   | .error _ => none
 
-def plainLines : List String := cells.map plainLine
-def auxPlainLines : List String := cells.filterMap auxPlainLine
+def plainLines (_ : Unit) : List String := cells.map plainLine
+def auxPlainLines (_ : Unit) : List String := cells.filterMap auxPlainLine
 
 -- BEGIN feasible
 /-! ## Mode "feasible" -/
@@ -93,8 +97,9 @@ def auxFeasibleLine (c : Cell) : Option String :=
        ("planCheck", jarr (resultStrs (planCheckOf c s.offer)))]))
   | .error _ => none
 
-def feasibleLines : List String := cells.map feasibleLine
-def auxFeasibleLines : List String := cells.filterMap auxFeasibleLine
+def feasibleLines (_ : Unit) : List String := cells.map feasibleLine
+def auxFeasibleLines (_ : Unit) : List String := cells.filterMap auxFeasibleLine
 -- END feasible
+
 
 end OfferTrial

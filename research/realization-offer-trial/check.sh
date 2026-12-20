@@ -162,6 +162,7 @@ integrity() {
   python3 -I oracle/select_oracle.py > out/oracleA.jsonl
   echo "oracle A: $(wc -l < out/oracleA.jsonl) lines, sha256 $(sha256sum out/oracleA.jsonl | cut -d' ' -f1)"
   [ "$(wc -l < out/oracleA.jsonl)" -eq 102400 ] && pass "oracle A: 102400 lines" || fail "oracle A line count"
+  gzip -f out/oracleA.jsonl  # disk; read back with zcat
 
   echo "== oracle B (trial 3), extracted from e66623c, its hashes and its self-test"
   mkdir -p out/oracleB
@@ -269,6 +270,29 @@ BLOBS
   [ -z "$outside" ] && pass "no file outside the trial is changed" || { echo "$outside"; fail "files outside the trial changed"; }
 }
 
+# run_main <Main> args...: run in the trial package's directory; builds and runs the compiled
+# executable of mains/<Main>.lean (deviation D6). Logs the build to $o/exe-build.log.
+run_main() {
+  local exe
+  exe=$(echo "$1" | tr '[:upper:]' '[:lower:]'); shift
+  lake build "$exe" >> "$o/exe-build.log" 2>&1 || { tail -n 20 "$o/exe-build.log" >&2; return 1; }
+  ".lake/build/bin/$exe" "$@"
+}
+
+# run_grid MODE: the grid executable on GRID_JOBS (default 4) contiguous chunks of the cells in
+# parallel, joined in order (deviation D9); fails if any chunk fails.
+run_grid() {
+  local mode=$1 n=${GRID_JOBS:-4} k pids=() rc=0
+  lake build grid >> "$o/exe-build.log" 2>&1 || { tail -n 20 "$o/exe-build.log" >&2; return 1; }
+  for ((k = 0; k < n; k++)); do
+    .lake/build/bin/grid "$mode" "$k" "$n" > "$o/.chunk$k" 2> "$o/.chunk$k.err" &
+    pids+=($!)
+  done
+  for k in "${!pids[@]}"; do wait "${pids[$k]}" || { rc=1; cat "$o/.chunk$k.err" >&2; }; done
+  for ((k = 0; k < n; k++)); do cat "$o/.chunk$k"; rm -f "$o/.chunk$k" "$o/.chunk$k.err"; done
+  return $rc
+}
+
 # --- One combination -------------------------------------------------------------------------
 
 # Modules of S, O and F present in a worktree.
@@ -307,6 +331,15 @@ comb() {
     echo "blob $c Evidentc/Realization/$f.lean $b"
   done
 
+  case "$c" in
+    C3-raw|C5-raw|C6b-raw|C5-fix|C6c)
+      echo "== $c: the merge rule's regeneration of the axiom shards (tests/library/check.sh --update; not committed)"
+      (cd "$w" && bash tests/library/check.sh --update) > "$o/regen.log" 2>&1
+      echo "regeneration exit: $?"; tail -n 5 "$o/regen.log"
+      git -C "$w" diff -- tests/library/axioms > "$o/shard-regen.diff"
+      echo "shard diff after regeneration ($(wc -l < "$o/shard-regen.diff") lines):"
+      cat "$o/shard-regen.diff" ;;
+  esac
   echo "== $c: lake build of the library"
   (cd "$w/std" && lake build) > "$o/build-std.log" 2>&1
   (cd "$w" && lake build) > "$o/build.log" 2>&1
@@ -419,18 +452,17 @@ comb() {
     && pass "$c: the trial's theorems on the three axioms" || fail "$c: the trial's theorems' axioms"
 
   echo "== $c: runs"
-  local run="lake env lean --run"
   case "$c" in
     main|C1)
-      (cd "$t" && $run mains/Twins.lean) > "$o/twins-records.txt" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "P2(c): the twins' run at $c"; }
+      (cd "$t" && run_main Twins) > "$o/twins-records.txt" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "P2(c): the twins' run at $c"; }
       echo "twins' records at $c: $(wc -l < "$o/twins-records.txt") lines, sha256 $(sha256sum "$o/twins-records.txt" | cut -d' ' -f1)" ;;
   esac
   case "$c" in
     C2|C6a|C5-fix|C6b-fix|C6c)
-      (cd "$t" && $run mains/Grid.lean plain) > "$o/plain.jsonl" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "$c: the plain grid"; }
-      (cd "$t" && $run mains/Grid.lean aux-plain) > "$o/aux-plain.jsonl" 2>> "$o/run.err" || incomplete "$c: the auxiliary plain grid"
+      (cd "$t" && run_grid plain) > "$o/plain.jsonl" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "$c: the plain grid"; }
+      (cd "$t" && run_grid aux-plain) > "$o/aux-plain.jsonl" 2>> "$o/run.err" || incomplete "$c: the auxiliary plain grid"
       echo "plain: $(wc -l < "$o/plain.jsonl") lines, sha256 $(sha256sum "$o/plain.jsonl" | cut -d' ' -f1)"
-      python3 -I compare.py out/oracleA.jsonl "$o/plain.jsonl" --mode plain > "$o/compare-plain.txt"
+      python3 -I compare.py <(zcat out/oracleA.jsonl.gz) "$o/plain.jsonl" --mode plain > "$o/compare-plain.txt"
       local cp=$?
       tail -n 1 "$o/compare-plain.txt"; head -n 20 "$o/compare-plain.txt"
       [ "$cp" -eq 0 ] && pass "$c: plain grid equals oracle A (P16 at C2/C6a)" || fail "$c: plain grid differs from oracle A"
@@ -438,10 +470,10 @@ comb() {
   esac
   case "$c" in
     C6a|C6b-fix|C6c)
-      (cd "$t" && $run mains/Grid.lean feasible) > "$o/feasible.jsonl" 2>> "$o/run.err" || incomplete "$c: the feasible grid"
-      (cd "$t" && $run mains/Grid.lean aux-feasible) > "$o/aux-feasible.jsonl" 2>> "$o/run.err" || incomplete "$c: the auxiliary feasible grid"
+      (cd "$t" && run_grid feasible) > "$o/feasible.jsonl" 2>> "$o/run.err" || incomplete "$c: the feasible grid"
+      (cd "$t" && run_grid aux-feasible) > "$o/aux-feasible.jsonl" 2>> "$o/run.err" || incomplete "$c: the auxiliary feasible grid"
       echo "feasible: $(wc -l < "$o/feasible.jsonl") lines, sha256 $(sha256sum "$o/feasible.jsonl" | cut -d' ' -f1)"
-      python3 -I compare.py out/oracleA.jsonl "$o/feasible.jsonl" --mode feasible > "$o/compare-feasible.txt"
+      python3 -I compare.py <(zcat out/oracleA.jsonl.gz) "$o/feasible.jsonl" --mode feasible > "$o/compare-feasible.txt"
       local cf=$?
       tail -n 1 "$o/compare-feasible.txt"; head -n 20 "$o/compare-feasible.txt"
       [ "$cf" -eq 0 ] && pass "$c: feasible grid equals oracle A (P19 at C6a)" || fail "$c: feasible grid differs from oracle A"
@@ -449,10 +481,10 @@ comb() {
   esac
   case "$c" in
     C3-min|C3-fix)
-      (cd "$t" && $run mains/Allowing.lean) > "$o/allowing.jsonl" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "$c: the allowing grid"; }
+      (cd "$t" && run_main Allowing) > "$o/allowing.jsonl" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "$c: the allowing grid"; }
       python3 -I tools/grid_checks.py allowing "$o/allowing.jsonl" "$([ "$c" = C3-min ] && echo p27 || echo p28)" ;;
     C4-min|C4-fix)
-      (cd "$t" && $run mains/Checks.lean) > "$o/checks.jsonl" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "$c: the checks grid"; }
+      (cd "$t" && run_main Checks) > "$o/checks.jsonl" 2> "$o/run.err" || { cat "$o/run.err"; incomplete "$c: the checks grid"; }
       python3 -I tools/grid_checks.py checks "$o/checks.jsonl" "$([ "$c" = C4-min ] && echo p30 || echo p31)" ;;
   esac
   case "$c" in
@@ -462,8 +494,8 @@ comb() {
       [ "$c" = C6a ] && { python3 -I tools/scan_path.py OfferTrial/Path.lean feasible && pass "P23-F scan" || fail "P23-F scan"; }
       echo "== $c: the literal texts and the texts of the use path (section C, P25)"
       for x in direct split fixed; do
-        (cd "$t" && $run mains/Texts.lean literal "$x") > "$o/L_$x.txt"
-        (cd "$t" && $run mains/Texts.lean path "$x") > "$o/path_$x.txt"
+        (cd "$t" && run_main Texts literal "$x") > "$o/L_$x.txt"
+        (cd "$t" && run_main Texts path "$x") > "$o/path_$x.txt"
       done
       if (cd "$o" && sha256sum -c - <<'SUMS'
 f1a53c952cd3e61fcfea6bb5c5edaa633ea2eb2d958b130d587151f63b35e43b  L_direct.txt
@@ -476,6 +508,7 @@ SUMS
       ); then pass "$c: literal and generated texts equal the pinned SHA-256"; else fail "$c: a text differs from its pinned SHA-256"; fi
       p25 "$c" "$o" ;;
   esac
+  gzip -f "$o"/*.jsonl 2>/dev/null  # disk; read back with zcat
   wt_remove "$c"
 }
 
@@ -524,34 +557,42 @@ p1() {
 }
 
 tool_e_selftest() {
+  # ENV_A and ENV_B must both be built at once: ENV_A holds the build cache, ENV_B gets a copy
+  # of the root build (the scratch change rebuilds part of it) and a link to the unchanged std
+  # build. The copy is deleted at the end.
   local a b
   a=$(wt_add main "${PINNED[main]}" | tail -n 1)
   (cd "$a" && lake build Evidentc.Realization.Select) > out/selftest-main-build.log 2>&1 || { incomplete "tool E self-test: main does not build"; return 0; }
-  b=$(wt_add main-scratch "${PINNED[main]}" | tail -n 1)
+  b="$here/.work/main-scratch"
+  git worktree add --detach "$b" "${PINNED[main]}" >/dev/null 2>&1 || die "cannot create $b"
+  cp -a "$a/.lake" "$b/.lake"
+  ln -s "$a/std/.lake" "$b/std/.lake"
   local f="$b/Evidentc/Realization/Select.lean"
   sed -i 's/^    (ks : List Candidate) : (selectWith p q ks).profile = some p := by$/    (ks : List Candidate) : some p = (selectWith p q ks).profile := by/' "$f"
   git -C "$b" diff --stat
-  git -C "$b" diff --quiet && { incomplete "tool E self-test: the scratch change did not apply"; return 0; }
+  git -C "$b" diff --quiet && { incomplete "tool E self-test: the scratch change did not apply"; }
   (cd "$b" && lake build Evidentc.Realization.Select) > out/selftest-scratch-build.log 2>&1 || { tail out/selftest-scratch-build.log; incomplete "tool E self-test: the scratch change does not build"; }
   if bash oracle/stmtdiff/selftest.sh "$a" "$b" expected/stmtdiff_selftest.diff Evidentc.Realization.Select; then
     pass "tool E self-test"
   else
     fail "tool E self-test (P1 incomplete)"
   fi
-  wt_remove main-scratch
+  rm -rf "$b/.lake" "$b/std/.lake"
+  git worktree remove --force "$b" >/dev/null 2>&1 || rm -rf "$b"
+  git worktree prune
   wt_remove main
 }
 
 p32() {
-  python3 -I tools/grid_checks.py same out/C2/plain.jsonl out/C5-fix/plain.jsonl
+  python3 -I tools/grid_checks.py same <(zcat out/C2/plain.jsonl.gz) <(zcat out/C5-fix/plain.jsonl.gz)
   for c in C6b-fix C6c; do
-    python3 -I tools/grid_checks.py same out/C6a/plain.jsonl "out/$c/plain.jsonl"
-    python3 -I tools/grid_checks.py same out/C6a/feasible.jsonl "out/$c/feasible.jsonl"
+    python3 -I tools/grid_checks.py same <(zcat out/C6a/plain.jsonl.gz) <(zcat "out/$c/plain.jsonl.gz")
+    python3 -I tools/grid_checks.py same <(zcat out/C6a/feasible.jsonl.gz) <(zcat "out/$c/feasible.jsonl.gz")
     python3 -I tools/stmtdiff_classify.py p32b out/C6a/stmtdiff.txt "out/$c/stmtdiff.txt" \
       && pass "P32(b) at $c" || fail "P32(b) at $c"
   done
-  python3 -I tools/grid_checks.py same out/C6b-fix/plain.jsonl out/C6c/plain.jsonl
-  python3 -I tools/grid_checks.py same out/C6b-fix/feasible.jsonl out/C6c/feasible.jsonl
+  python3 -I tools/grid_checks.py same <(zcat out/C6b-fix/plain.jsonl.gz) <(zcat out/C6c/plain.jsonl.gz)
+  python3 -I tools/grid_checks.py same <(zcat out/C6b-fix/feasible.jsonl.gz) <(zcat out/C6c/feasible.jsonl.gz)
   python3 -I tools/stmtdiff_classify.py p32e out/C6b-fix/stmtdiff.txt out/C6c/stmtdiff.txt \
     && pass "P32(e) tool E" || fail "P32(e) tool E"
 }
@@ -568,9 +609,10 @@ mutation() {
   git -C "$w" diff
   (cd "$w" && lake build) > "$o/build.log" 2>&1
   if [ $? -ne 0 ]; then
-    python3 -I tools/errset.py "$o/build.log" "$w"
-    echo "$m: not built (does not count as caught)"
-    fail "$m: not built"
+    python3 -I tools/errset.py "$o/build.log" "$w" --quote
+    echo "$m: the library does not build. Amendment 2: caught by proof only if the set above holds a"
+    echo "$m: theorem named by a Must-fail prediction or a library theorem about the mutated definition"
+    echo "$m: (quoted above); otherwise not built. The judgement is written in the run log."
     wt_remove "$m"; return 0
   fi
   t="$w/research/realization-offer-trial"; mkdir -p "$t"
@@ -579,15 +621,15 @@ mutation() {
   echo "$m: the trial's guards and theorems that fail under the mutation:"
   python3 -I tools/errset.py "$o/trial-build.log" "$t"
   if [ -f "$t/mains/Grid.lean" ] && grep -q 'OfferTrial.Grid' "$t/mains/Grid.lean"; then
-    (cd "$t" && lake env lean --run mains/Grid.lean plain) > "$o/plain.jsonl" 2>/dev/null \
-      && python3 -I compare.py out/oracleA.jsonl "$o/plain.jsonl" --mode plain | tail -n 1
+    (cd "$t" && run_grid plain) > "$o/plain.jsonl" 2>/dev/null \
+      && python3 -I compare.py <(zcat out/oracleA.jsonl.gz) "$o/plain.jsonl" --mode plain | tail -n 1
     if [ "$c" = C6a ]; then
-      (cd "$t" && lake env lean --run mains/Grid.lean feasible) > "$o/feasible.jsonl" 2>/dev/null \
-        && python3 -I compare.py out/oracleA.jsonl "$o/feasible.jsonl" --mode feasible | tail -n 1
-      (cd "$t" && lake env lean --run mains/Grid.lean aux-feasible) > "$o/aux-feasible.jsonl" 2>/dev/null
+      (cd "$t" && run_grid feasible) > "$o/feasible.jsonl" 2>/dev/null \
+        && python3 -I compare.py <(zcat out/oracleA.jsonl.gz) "$o/feasible.jsonl" --mode feasible | tail -n 1
+      (cd "$t" && run_grid aux-feasible) > "$o/aux-feasible.jsonl" 2>/dev/null
       [ -s "$o/plain.jsonl" ] && python3 -I tools/grid_checks.py feasible "$o/feasible.jsonl" "$o/aux-feasible.jsonl" "$o/plain.jsonl"
     else
-      (cd "$t" && lake env lean --run mains/Grid.lean aux-plain) > "$o/aux-plain.jsonl" 2>/dev/null
+      (cd "$t" && run_grid aux-plain) > "$o/aux-plain.jsonl" 2>/dev/null
       python3 -I tools/grid_checks.py plain "$o/plain.jsonl" "$o/aux-plain.jsonl"
     fi
   fi

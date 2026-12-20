@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent.parent
 GEN_PREFIX = "Evidentc.Realization.Selection.Candidate."
 GEN_LAST = {"mk", "rec", "recOn", "casesOn", "noConfusion", "noConfusionType", "injEq", "inj",
             "sizeOf_spec", "_sizeOf_inst", "_sizeOf_1", "ctorIdx", "mk.injEq", "mk.inj",
-            "mk.sizeOf_spec", "mk.noConfusion", "ext", "ext_iff"}
+            "mk.sizeOf_spec", "mk.noConfusion", "ext", "ext_iff", "mk._flat_ctor"}
 
 
 def parse(path):

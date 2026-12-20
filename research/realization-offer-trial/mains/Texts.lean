@@ -1,5 +1,9 @@
 import OfferTrial.Grid
 
+-- The grid is computed when the executable runs, not when it starts: a compiled program
+-- evaluates closed terms at start-up (deviation D7).
+set_option compiler.extract_closed false
+
 /-! The literal texts (section C) and the texts that the use path returns (P25): `literal
 direct|split|fixed`, or `path direct|split|fixed` (`plainUse` with `K1`, `K2`, `K3`, both
 sites, `QA`, the one offer). Each is printed with one final newline. -/
