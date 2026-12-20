@@ -37,6 +37,11 @@ open Evidentc.Realization.OfferExamples
 open Evident.Computation.Quality (Metric TieRule)
 open Selection (Candidate Decision Record)
 
+/- The profile passed to the selection below is `further` of `OfferExamples`, the further
+requirements of `askProven` read as a profile. `askProven` has no further requirement, so that
+profile is `[]`: the selection asks only each candidate's own requirements. -/
+#guard further.isEmpty
+
 /-- The three offers. -/
 def offers : List (Offer scale needBoth wordConvention) := [splitOffer, fixedOffer, directOffer]
 
@@ -190,5 +195,16 @@ def withoutDirect : List Assurance.Claim := claims.filter (·.id != direct.claim
 #guard match chosen askProven [] [.rust, .wgsl] accuracyFirst offers with
   | .error .refused => true
   | _ => false
+
+-- Without offers, nothing is considered and nothing is excluded.
+#guard (selectWith further accuracyFirst
+    (Offer.feasibleCandidates askProven boundsBoth claims [.rust, .wgsl] "scale"
+      ([] : List (Offer scale needBoth wordConvention)))).considered.isEmpty
+
+-- An offer whose site is not available is neither considered nor excluded: only `fixed`
+-- (WGSL) is left when only WGSL is available.
+#guard (selectWith further accuracyFirst
+    (Offer.feasibleCandidates askProven boundsBoth claims [.wgsl] "scale" offers)).considered
+    == ["fixed"]
 
 end Evidentc.Realization.FeasibleExamples

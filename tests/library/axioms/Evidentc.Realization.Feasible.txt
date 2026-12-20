@@ -10,6 +10,8 @@
 'Evidentc.Realization.Offer.findFeasible_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_code' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_further' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.selectFeasible_of_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.selectFeasible_of_tieBroken' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_refuse' depends on axioms: [propext, Classical.choice, Quot.sound]
