@@ -331,7 +331,7 @@ theorem Offer.chosen_supported {offers : List (Offer m need conv)} {n : String}
   obtain ⟨o, ho, hoc⟩ := List.mem_filterMap.1 hc
   obtain ⟨h, code, _, _, hcode, hname, _, _, hcl, hown⟩ := Offer.toCandidate_spec hoc
   have hr : Plan.claimRequirement req ⟨o.chosen, h⟩ o.lowering b code ∈ c.profile p := by
-    unfold Candidate.profile
+    rw [Candidate.profile_eq]
     rw [hown]
     exact List.mem_append_left _ (List.mem_singleton.2 rfl)
   obtain ⟨⟨k, hk, hsup, ⟨hlevel, hcarried⟩, _⟩, _⟩ := Assurance.check_met_iff.1 hmet _ hr

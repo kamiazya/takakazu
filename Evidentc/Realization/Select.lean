@@ -520,11 +520,23 @@ def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirem
   | none => { r with subject := some subject }
   | some _ => r
 
-/-- The profile `p` as it is asked of the candidate: the candidate's own requirements
-(`Candidate.own`), as written, then the requirements of `p`, each that states no subject about
-the candidate's own subject, and the others as written. -/
+/-- **The requirements asked of a candidate**, in a form `α` of a requirement: the candidate's
+own requirements (`Candidate.own`), each as written and put in that form by `ofOwn`, then the
+requirements of the profile `p`, each passed through `onSubject` with the candidate's subject.
+It is the one construction of what a candidate is asked: `Candidate.profile` is it for plain
+requirements, and `Candidate.allowingProfile` for requirements with allowed assumptions, so
+the paths that evaluate them (the verdict of `selectWith`, of `selectWithAllowing`, and the
+checks of the diagnostics) read the same requirements. -/
+def Candidate.asked {α : Type} (ofOwn : Assurance.Requirement → α)
+    (onSubject : String → α → α) (p : List α) (c : Candidate) : List α :=
+  c.own.map ofOwn ++ p.map (onSubject c.subject)
+
+/-- The profile `p` as it is asked of the candidate (`Candidate.asked`): the candidate's own
+requirements (`Candidate.own`), as written, then the requirements of `p`, each that states no
+subject about the candidate's own subject, and the others as written
+(`Candidate.profile_eq`). -/
 def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
-  c.own ++ p.map (retarget c.subject)
+  c.asked id retarget p
 
 /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
 of `Assurance.check` on its claims for `p` as it is asked of the candidate
@@ -1407,14 +1419,20 @@ theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
   unfold Selection.retarget
   split <;> exact ⟨rfl, rfl, rfl⟩
 
+/-- The profile as it is asked of the candidate: its own requirements as written, then the
+requirements of `p`, each through `retarget` with the candidate's subject. -/
+theorem Candidate.profile_eq (p : Assurance.Profile) (c : Candidate) :
+    c.profile p = c.own ++ p.map (Selection.retarget c.subject) := by
+  unfold Candidate.profile Candidate.asked
+  rw [List.map_id]
+
 /-- **Without own requirements, the profile alone.** A candidate whose `own` is empty, as for
 every candidate written without the field, is asked the profile `p` alone, each requirement
 that states no subject about the candidate's own subject: the profile of the version before
 the field. -/
 theorem Candidate.profile_of_own_nil {c : Candidate} (h : c.own = []) :
     c.profile p = p.map (Selection.retarget c.subject) := by
-  unfold Candidate.profile
-  rw [h, List.nil_append]
+  rw [Candidate.profile_eq, h, List.nil_append]
 
 /-- Without own requirements, what is known of a candidate is what the version before the
 field computed: its name, its values and the verdict of `Assurance.check` on its claims for
@@ -1493,8 +1511,8 @@ theorem Candidate.facts_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
     (hs : c.subject = c'.subject) (hv : c.values = c'.values) (ho : c.own = c'.own)
     (hc : c.claims.Perm c'.claims) :
     c.facts p = c'.facts p := by
-  unfold Candidate.facts Candidate.profile
-  rw [hn, hs, hv, ho, Assurance.check_perm hc]
+  unfold Candidate.facts
+  rw [Candidate.profile_eq, Candidate.profile_eq, hn, hs, hv, ho, Assurance.check_perm hc]
 
 /-- **The order of a candidate's claims does not matter.** Reordering the claims of each
 candidate, by any `f` that keeps the name, the subject, the values and the own requirements of
@@ -1771,7 +1789,8 @@ theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.
     exclusions q (c.facts p) ≠ [] :=
   Candidate.excluded_of_unmet fun hmet =>
     Assurance.Requirement.not_satisfied_of_no_claim_about hs h
-      (Assurance.check_met_iff.1 hmet _ (List.mem_append_left _ hr))
+      (Assurance.check_met_iff.1 hmet _
+        (by rw [Candidate.profile_eq]; exact List.mem_append_left _ hr))
 
 /-- **A candidate with a reason to exclude it is never selected**, whatever the other
 candidates are: its name is not chosen, and is not the name that a tie rule chose. -/
@@ -2011,11 +2030,23 @@ the list of assumptions of a claim is complete is the statement of whoever wrote
 
 namespace Selection
 
-/-- The allowing profile `p` as it is asked of the candidate: each requirement that states no
-subject is about the candidate's own subject (`retarget`), with its allowed list unchanged. -/
+/-- The requirement `r` with allowed assumptions, asked about `subject` when it states no
+subject (`retarget`), with its allowed list unchanged. -/
+def retargetAllowing (subject : String) (r : Assurance.AllowingRequirement) :
+    Assurance.AllowingRequirement :=
+  { r with toRequirement := retarget subject r.toRequirement }
+
+/-- The allowing profile `p` as it is asked of the candidate (`Candidate.asked`, as for
+`Candidate.profile`): the candidate's own requirements (`Candidate.own`), each as written and
+with no assumption allowed, then the requirements of `p`, each that states no subject about the
+candidate's own subject (`retargetAllowing`), with its allowed list unchanged. Without their
+allowed lists, these are the requirements of `Candidate.profile`
+(`Candidate.allowingProfile_requirements`). An own requirement allows nothing because
+`Plan.check`, which checks the same requirement on the same claims, checks it with
+`Assurance.check`, which allows no assumption. -/
 def Candidate.allowingProfile (p : Assurance.AllowingProfile) (c : Candidate) :
     Assurance.AllowingProfile :=
-  p.map fun r => { r with toRequirement := retarget c.subject r.toRequirement }
+  c.asked (fun r => { toRequirement := r }) retargetAllowing p
 
 /-- The verdict of `Assurance.checkAllowing`: `met` when it reports nothing, and otherwise
 `unmet` with the requirements that it reports, without their allowed lists. -/
@@ -2135,7 +2166,15 @@ theorem Candidate.mem_allowingProfile {c : Candidate} {r : Assurance.AllowingReq
     (hr : r ∈ p) :
     ({ r with toRequirement := Selection.retarget c.subject r.toRequirement } :
       Assurance.AllowingRequirement) ∈ c.allowingProfile p :=
-  List.mem_map_of_mem hr
+  List.mem_append_right _ (List.mem_map_of_mem hr)
+
+/-- **An own requirement is asked as written, with nothing allowed.** Each requirement of
+`Candidate.own` is in the allowing profile of the candidate, with its subject as written and
+an empty allowed list, whatever the profile `p` allows. -/
+theorem Candidate.mem_allowingProfile_own {c : Candidate} {r : Assurance.Requirement}
+    (hr : r ∈ c.own) :
+    ({ toRequirement := r } : Assurance.AllowingRequirement) ∈ c.allowingProfile p :=
+  List.mem_append_left _ (List.mem_map_of_mem hr)
 
 /-- With nothing allowed, the verdict is that of `Assurance.check`
 (`Assurance.checkAllowing_nil`). -/
@@ -2143,8 +2182,8 @@ theorem Candidate.factsAllowing_nil (p : Assurance.Profile) (c : Candidate) :
     c.factsAllowing (p.map fun r => { toRequirement := r }) = c.facts p := by
   have hp : c.allowingProfile (p.map fun r => { toRequirement := r }) =
       (c.profile p).map fun r => { toRequirement := r } := by
-    unfold Candidate.allowingProfile Candidate.profile
-    rw [List.map_map, List.map_map]
+    unfold Candidate.allowingProfile Candidate.asked
+    rw [Candidate.profile_eq, List.map_append, List.map_map, List.map_map]
     rfl
   unfold Candidate.factsAllowing Candidate.facts Selection.allowingVerdict
   rw [hp, Assurance.checkAllowing_nil]
@@ -2187,6 +2226,9 @@ of the profile, as the requirer wrote it. -/
 theorem Candidate.mem_adopted {c : Candidate} {a : String} (h : a ∈ c.adopted p) :
     ∃ r ∈ p, a ∈ r.allowed := by
   obtain ⟨r, hr, _, _, _, _, har⟩ := Candidate.mem_adopted_iff.1 h
+  rcases List.mem_append.1 hr with hown | hr
+  · obtain ⟨_, _, rfl⟩ := List.mem_map.1 hown
+    cases har
   obtain ⟨r', hr', rfl⟩ := List.mem_map.1 hr
   exact ⟨r', hr', har⟩
 
@@ -2237,8 +2279,10 @@ theorem Candidate.check_met_of_adopted_nil {c : Candidate}
     Assurance.check c.claims (c.profile (p.map (·.toRequirement))) = .met := by
   have hall := Assurance.checkAllowing_eq_nil_iff.1 (allowingVerdict_eq_met_iff.1 hmet)
   refine Assurance.check_met_iff.2 fun r' hr' => ?_
-  unfold Candidate.profile at hr'
-  rw [List.map_map] at hr'
+  rw [Candidate.profile_eq, List.map_map] at hr'
+  rcases List.mem_append.1 hr' with hown | hr'
+  · exact Assurance.Requirement.satisfied_iff_satisfiedAllowing_nil.2
+      (hall _ (Candidate.mem_allowingProfile_own hown))
   obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hr'
   have hs := hall _ (Candidate.mem_allowingProfile (c := c) hr)
   exact Assurance.Requirement.SatisfiedWith.imp (fun k hk hrk hg => ⟨hg.1,
@@ -2573,6 +2617,118 @@ theorem selectWithAllowing_refusals_complete (hn : (ks.map (·.name)).Nodup)
   rw [findByName_of_mem hn hc, Option.bind_some]
   obtain ⟨x, xs, hx⟩ := List.exists_cons_of_ne_nil hne
   rw [hx]
+
+/-! ### One construction of what a candidate is asked -/
+
+/-- **The same requirements on both paths.** Without their allowed lists, the requirements of
+the allowing profile as it is asked of the candidate are those of the plain profile as it is
+asked of the candidate (`Candidate.profile`), in the same order: the own requirements, then
+the requirements of `p` with the candidate's subject put in. Allowing assumptions changes
+only the allowed lists. -/
+theorem Candidate.allowingProfile_requirements (p : Assurance.AllowingProfile) (c : Candidate) :
+    (c.allowingProfile p).map (·.toRequirement) = c.profile (p.map (·.toRequirement)) := by
+  unfold Candidate.allowingProfile Candidate.asked
+  rw [Candidate.profile_eq, List.map_append, List.map_map, List.map_map, List.map_map]
+  exact congrArg (· ++ _) (List.map_id' _)
+
+/-- **Allowing assumptions removes no requirement.** Each requirement of the plain profile as
+it is asked of the candidate, its own requirements included, is in the allowing profile as it
+is asked of the candidate, with some allowed list. -/
+theorem Candidate.mem_allowingProfile_of_mem_profile {c : Candidate}
+    {r : Assurance.Requirement} (hr : r ∈ c.profile (p.map (·.toRequirement))) :
+    ∃ a ∈ c.allowingProfile p, a.toRequirement = r := by
+  rw [← Candidate.allowingProfile_requirements] at hr
+  exact List.mem_map.1 hr
+
+/-- **The own requirements come first, as written.** On the plain path, the own requirements
+of the candidate are the beginning of its profile, whatever the profile `p` is: retargeting
+the requirements of `p` does not reach them, so their subject is never replaced. -/
+theorem Candidate.own_prefix_profile (p : Assurance.Profile) (c : Candidate) :
+    c.own <+: c.profile p := by
+  rw [Candidate.profile_eq]
+  exact List.prefix_append _ _
+
+/-- **The ranges asked are the ranges written.** The range of each requirement asked of the
+candidate is the range of its own requirement or of the requirement of `p` it comes from:
+putting in the subject does not widen it. -/
+theorem Candidate.profile_domains (p : Assurance.Profile) (c : Candidate) :
+    (c.profile p).map (·.domain) = c.own.map (·.domain) ++ p.map (·.domain) := by
+  rw [Candidate.profile_eq, List.map_append, List.map_map]
+  exact congrArg _ (List.map_congr_left fun r _ => (Selection.retarget_same c.subject r).2.2)
+
+/-- **The levels asked are the levels written.** The level of each requirement asked of the
+candidate is the level of its own requirement or of the requirement of `p` it comes from. -/
+theorem Candidate.profile_required (p : Assurance.Profile) (c : Candidate) :
+    (c.profile p).map (·.required) = c.own.map (·.required) ++ p.map (·.required) := by
+  rw [Candidate.profile_eq, List.map_append, List.map_map]
+  exact congrArg _ (List.map_congr_left fun r _ => (Selection.retarget_same c.subject r).2.1)
+
+/-- The ranges asked on the allowing path are those written, whatever is allowed. -/
+theorem Candidate.allowingProfile_domains (p : Assurance.AllowingProfile) (c : Candidate) :
+    (c.allowingProfile p).map (·.domain) = c.own.map (·.domain) ++ p.map (·.domain) := by
+  have h := congrArg (List.map (·.domain)) (Candidate.allowingProfile_requirements p c)
+  simp only [List.map_map] at h
+  rw [show (fun r : Assurance.AllowingRequirement => r.domain) =
+      (fun r : Assurance.Requirement => r.domain) ∘ (·.toRequirement) from rfl, h,
+    Candidate.profile_domains, List.map_map]
+
+/-- **Allowing more assumptions does not lower a level.** The levels asked on the allowing
+path are those written, whatever the allowed lists are. -/
+theorem Candidate.allowingProfile_required (p : Assurance.AllowingProfile) (c : Candidate) :
+    (c.allowingProfile p).map (·.required) = c.own.map (·.required) ++ p.map (·.required) := by
+  have h := congrArg (List.map (·.required)) (Candidate.allowingProfile_requirements p c)
+  simp only [List.map_map] at h
+  rw [show (fun r : Assurance.AllowingRequirement => r.required) =
+      (fun r : Assurance.Requirement => r.required) ∘ (·.toRequirement) from rfl, h,
+    Candidate.profile_required, List.map_map]
+
+/-- **Allowing does not make up for a level.** When the claims of the candidate meet the
+allowing profile, every requirement of the plain profile as it is asked of the candidate, its
+own requirements included, reaches its level on those claims
+(`Assurance.Requirement.SatisfiedLevel`), whatever is allowed. -/
+theorem Candidate.satisfiedLevel_of_factsAllowing_met {c : Candidate}
+    (hmet : (c.factsAllowing p).assurance = .met) :
+    ∀ r ∈ c.profile (p.map (·.toRequirement)), r.SatisfiedLevel c.claims := fun r hr => by
+  obtain ⟨a, ha, rfl⟩ := Candidate.mem_allowingProfile_of_mem_profile hr
+  exact (Assurance.checkAllowing_eq_nil_iff.1 (allowingVerdict_eq_met_iff.1 hmet) a ha
+    ).satisfiedLevel
+
+/-- **An own requirement is met with no assumption.** When the claims of the candidate meet
+the allowing profile, they satisfy each own requirement under the plain check, whatever `p`
+allows: the requirement that `Plan.check` puts on the same claims. -/
+theorem Candidate.own_satisfied_of_factsAllowing_met {c : Candidate}
+    (hmet : (c.factsAllowing p).assurance = .met) :
+    ∀ r ∈ c.own, r.Satisfied c.claims := fun _ hr =>
+  Assurance.Requirement.satisfied_iff_satisfiedAllowing_nil.2
+    (Assurance.checkAllowing_eq_nil_iff.1 (allowingVerdict_eq_met_iff.1 hmet) _
+      (Candidate.mem_allowingProfile_own hr))
+
+/-- **An own requirement that is not met excludes, on the allowing path too.** A candidate
+whose claims do not satisfy one of its own requirements under the plain check has a reason to
+exclude it under every allowing profile, the empty one included. -/
+theorem Candidate.excludedAllowing_of_own_unsatisfied {c : Candidate}
+    {r : Assurance.Requirement} (hr : r ∈ c.own) (h : ¬ r.Satisfied c.claims) :
+    exclusions q (c.factsAllowing p) ≠ [] := fun he =>
+  h (Candidate.own_satisfied_of_factsAllowing_met
+    (Evidentc.Realization.meets_of_exclusions_nil he).2.2 r hr)
+
+/-- **Another subject's evidence does not serve, on the allowing path too.** When a requirement
+among the candidate's own states the subject `s`, and no claim of the candidate with the id
+of that requirement is about `s`, the candidate has a reason to exclude it, whatever the
+allowing profile is and whatever it allows. -/
+theorem Candidate.excludedAllowing_of_no_own_claim_about {c : Candidate}
+    {r : Assurance.Requirement} (hr : r ∈ c.own) {s : String} (hs : r.subject = some s)
+    (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some s) :
+    exclusions q (c.factsAllowing p) ≠ [] :=
+  Candidate.excludedAllowing_of_own_unsatisfied hr
+    (Assurance.Requirement.not_satisfied_of_no_claim_about hs h)
+
+/-- With the empty allowing profile, a candidate is asked its own requirements, with nothing
+allowed. -/
+theorem Candidate.allowingProfile_nil (c : Candidate) :
+    c.allowingProfile [] = c.own.map fun r => { toRequirement := r } := by
+  unfold Candidate.allowingProfile Candidate.asked
+  rw [List.map_nil, List.append_nil]
 
 end Allowing
 
