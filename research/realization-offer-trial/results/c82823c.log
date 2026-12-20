@@ -1778,6 +1778,8 @@ D11. check.sh (found by the review, not listed before): in `mutation`, a mutatio
     `return 0` when the scratch change did not apply was removed. Neither changed a result
     of this run: every mutation's judgement is written below, and the scratch change applied
     (the self-test failed at step 4, not there). Both edits belong with D1.
+    One word of D1's text in this log, naming who keeps the merge record, was removed when
+    the log was committed; the change is in the history of this file.
 
 ######## MUTATION JUDGEMENTS (Amendment 2)
 # Mutation judgements (Amendment 2)
