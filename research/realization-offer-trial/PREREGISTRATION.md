@@ -942,4 +942,105 @@ them makes the affected rows incomplete.
 
 ## Amendments
 
-(none)
+### Amendment 1 (2026-12-20, before any trial code or run)
+
+Reason: to name the trial's draft pull request and the ported heads, and to record that the
+heads of the stack moved after the preregistration commit. Nothing above is changed; no
+prediction, falsifier, control or verdict rule is relaxed. Each fact below was checked with
+`git fetch origin` and `git log` / `git show` / `git diff` on 2026-12-20.
+
+1. **The trial's draft pull request** is #850, branch `claude/realization-trial-offer`. The
+   preregistration commit is `5511130e6a4169244aadc24919516f8c227b21dd` (first parent C6a
+   `c97b816`).
+
+2. **The ported heads.**
+   - **C3-fix** = `ff60cbd27b3f0cfc63a8ab00f7f423b4d1f7b7ba`, head of #829
+     (`claude/selection-allowed-assumptions`) after the port. It is a merge whose second parent
+     is `eb2b02f` (the new head of #828, item 3); the fix commits on that branch are `b4e79b0`
+     (own requirements on the allowing path, from `Candidate.asked`), `1d366fd` (regressions:
+     the impostor offer with allowed assumptions), `bdb44f3` (documentation) and `f720ee5`
+     (shards). Blobs: `Select.lean` `f083be5bbd859ea758c08a8d7099e4c7e4ce0ef0`,
+     `SelectControls.lean` `c308eecba0c0d71d87449b273067ef819945864e`, `Offer.lean`
+     `778f42cfdb731ed901b5a232cfb10e861237c581`, `OfferExamples.lean`
+     `ca643b2c41683c15dbbe7a945e67999043a31489`. Shard counts: `Select` 149, `SelectControls`
+     41, `Offer` 11, `OfferExamples` 3.
+   - **C4-fix** = `41917da6a5acc49d2d92be35bc8259d4600de179`, head of #834
+     (`claude/selection-exclusion-checks`) after the port, a merge whose second parent is
+     `eb2b02f`; the fix commits are `661f37d` (`Candidate.profile` from `Candidate.asked`),
+     `f095b8c` (the diagnostics read the own requirements) and `62d1104` (shards). Blobs:
+     `Select.lean` `48532fb65840642af7e6f803a599404e14478360`, `SelectChecks.lean`
+     `94ccf508a0af67b1359575fefd796ef891db6ed1`, `SelectControls.lean`
+     `1feca24f7ec2e26beabf265ed1c664eec2dbad0e`, `Offer.lean`
+     `65cb679ae7a50417bb09fdf3ca8debe1acc4fb53`, `OfferExamples.lean`
+     `2d35b4cbeb8ea844f5ceb83a30c9d8ce417d03c7`. Shard counts: `Select` 103, `SelectControls`
+     37, `SelectChecks` 50, `Offer` 10, `OfferExamples` 2.
+   - In both, `Candidate.profile` is defined as `c.asked id retarget p` and
+     `Candidate.profile_eq` is proved by `unfold Candidate.profile Candidate.asked` and
+     `rw [List.map_id]`.
+
+3. **The heads of the stack moved after the preregistration commit**, so that the drafts
+   compose without proof edits. Each old head is an ancestor of its new head
+   (`git merge-base --is-ancestor`):
+   - **#828** `140d63b` → `eb2b02f8156515ef665b7b2bde70d38dd0d526eb`: commits `f6c21f5` and
+     `eb2b02f`. `git diff 140d63b eb2b02f` touches three files. In `Select.lean`: the new
+     theorem `Candidate.profile_eq (p) (c) : c.profile p = c.own ++ p.map (Selection.retarget
+     c.subject) := rfl` (full name `Evidentc.Realization.Candidate.profile_eq`); the proofs of
+     `Candidate.profile_of_own_nil` and `Candidate.facts_claims_perm` use
+     `rw [Candidate.profile_eq …]` for `unfold Candidate.profile`. In `Offer.lean`: the same
+     replacement in the proof of `Offer.chosen_supported`. The shard of `Select` gains one line,
+     `Candidate.profile_eq` "does not depend on any axioms" (103 theorems). No definition and no
+     other statement changes; `Candidate.profile` is still `c.own ++ p.map (retarget
+     c.subject)`. Blobs: `Select.lean` `eef01c020130270207bcb00c6cea703484f4af9f`, `Offer.lean`
+     `65cb679ae7a50417bb09fdf3ca8debe1acc4fb53`; `SelectControls.lean` and `OfferExamples.lean`
+     unchanged.
+   - **#844** `5033e80` → `2ae12ed8f98ef34e114afcee6dc6f12dff10e013`: the merge `e1d7145` of
+     `eb2b02f`, then `2ae12ed`, which makes the same replacement in the proof of
+     `Offer.select_ok`. `git diff 5033e80 2ae12ed` is the change of #828 above plus that one
+     line. Blobs: `Select.lean` `eef01c0…`, `Offer.lean`
+     `56a8a2a1aadd9872db3d9b9ec7499d0d05554132`, `OfferExamples.lean` `c0c2693…` (unchanged).
+     Shard counts: `Select` 103, `SelectControls` 37, `Offer` 13, `OfferExamples` 2.
+   - **#847** `c97b816` → `3cfcbcb5f058f7cc3421fc404466fe61053a1e3d`: the merge `0395925` of
+     `2ae12ed`, then `3cfcbcb`, which makes the same replacement in the proof of
+     `Offer.check_of_admitted` (`Feasible.lean`). `git diff c97b816 3cfcbcb` is the change of
+     #844 above plus that one line. Blobs: `Feasible.lean`
+     `8c993189609038abbc97092b16b540efae257080` (the same blob as at C6b-fix),
+     `FeasibleExamples.lean` `7b5a701…` (unchanged), `Offer.lean` `56a8a2a…`, `Select.lean`
+     `eef01c0…`. Shard counts: `Select` 103, `SelectControls` 37, `Offer` 13, `OfferExamples`
+     2, `Feasible` 19.
+
+4. **Decision, fixed now, before any run.**
+   - S, O and F stay judged at the preregistered C1 = `140d63b`, C2 = `5033e80` and C6a =
+     `c97b816`, with the blobs and counts above the amendments. They are ancestors of the new
+     heads; the trial tags them as registered. The new heads `eb2b02f`, `2ae12ed` and
+     `3cfcbcb` back no verdict of S, O or F.
+   - C3-raw, C3-min, C4-raw, C4-min, C5-raw and C6b-raw are built as registered, on C1, C2 and
+     C6a.
+   - The fix rows use the ported heads C3-fix and C4-fix of item 2, which sit on `eb2b02f`.
+   - **C5-fix** is built by the merge rule on the new head of #844: C3-fix, then C4-fix, merged
+     into `2ae12ed`. **C6c** is built by the merge rule on the new head of #847: C3-fix, then
+     C4-fix, merged into `3cfcbcb`. P32's comparisons with C2 and C6a stand as registered.
+   - **Expected tool E differences from `Candidate.profile_eq`.** Between C2 and C5-fix, and
+     between C6a and C6c (and C6b-fix, which also declares it), tool E reports the new
+     constant `Evidentc.Realization.Candidate.profile_eq` (one added theorem). The replaced
+     proofs (`Candidate.profile_of_own_nil`, `Candidate.facts_claims_perm`,
+     `Offer.chosen_supported`, `Offer.select_ok`, `Offer.check_of_admitted`) are proof-only and
+     not visible to tool E. These differences are expected now, in addition to those listed
+     under "What the integration fix changes in S and O"; P32(b) is read with them. The
+     restriction of P32(b) to constants present at C6a leaves `profile_eq` out of its
+     comparison; it is reported as an addition.
+   - **Pins for C5-fix and C6c.** Their inputs are pinned by the SHAs above. The blobs and
+     shard counts of C5-fix and C6c themselves exist only after the merges; they are recorded
+     at the run, not predicted, except as P32(c) states.
+
+5. **A merge conflict observed before the run** (with `git merge-tree --write-tree`, which
+   changes no branch). Merging C3-fix into `2ae12ed` or into `3cfcbcb` gives textual conflicts
+   in `Evidentc/Realization/Offer.lean` and `Evidentc/Realization/OfferExamples.lean`. Both
+   sides append declarations at the same place: #844's `Offer.check` and `Offer.select`, and
+   #829's allowing-path theorem and fixtures. Merging C4-fix into those heads gives no conflict.
+   Merging C3-fix and C4-fix with each other conflicts only in the axiom shard of `Select`. As
+   registered, a conflict outside `tests/library/axioms/` stops the merge. Unless a further
+   amendment before results names other inputs, C5-fix and C6c are therefore recorded as "not
+   merged", with these files, and their rows (P32(a), (b), (c) and (e) for C5-fix and C6c) are
+   incomplete. This amendment adds no rule to resolve the conflict.
+
+**Amendment 1, added rule for merges (fixed before any run).** Besides the axiom shards, the merge rule now resolves one more kind of conflict: both sides add declarations or examples in the same region of the same file (in practice `Offer.lean` and `OfferExamples.lean`), and neither side changes or removes a line the other has. Such a conflict is resolved by keeping both sides, the side being merged into first, then the merged side, and then building. Any other conflict still stops the merge, and the combination is recorded as not merged. Each file resolved this way is listed in the run log, with the conflict as git printed it. With this rule, C5-fix and C6c are built as Amendment 1 states. If the build fails after such a resolution, the combination is recorded as not built, with the first errors, and is not edited further.
