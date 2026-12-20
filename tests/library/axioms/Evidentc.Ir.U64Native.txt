@@ -17,4 +17,5 @@
 'Evidentc.Ir.U64Native.nodup_of_halfNames' depends on axioms: [propext, Quot.sound]
 'Evidentc.Ir.U64Native.toNative?_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.U64Native.toNative?_eval_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Ir.U64Native.toNative?_namesValid' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Ir.U64Native.toNative?_validName' depends on axioms: [propext, Classical.choice, Quot.sound]

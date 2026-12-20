@@ -14,7 +14,7 @@ namespace Lifecycle
 /-! ## Concrete traces
 
 Non-vacuity: the guards can be met. A result for `model-kernel` with one piece of mechanical,
-proven evidence for each requirement is eligible under `V6.policy`; it goes from researching
+proven evidence for each requirement is eligible under `V7.policy`; it goes from researching
 to admitted by incubation, and is placed by direct admission when it does not exist yet. With
 the same kind of evidence for the requirements of `shared-math`, its request for `shared-math`
 is eligible too (`sharedMath_eligible`), and placing it directly into `shared-math` is rejected
@@ -32,18 +32,18 @@ def revision2 : Revision := ⟨"89abcdef0123456789abcdef0123456789abcdef", none�
 def authorized (actor : String) : Bool := actor == "owner"
 
 /-- A world after the first release 0.1, where the full rules apply. -/
-def world : World := ⟨V6.policy, revision, "snapshot-1", false⟩
+def world : World := ⟨V7.policy, revision, "snapshot-1", false⟩
 /-- The evidence changed: a new snapshot. -/
-def changed : World := ⟨V6.policy, revision, "snapshot-2", false⟩
+def changed : World := ⟨V7.policy, revision, "snapshot-2", false⟩
 /-- The result changed: a new revision, with its evidence on a new snapshot. -/
-def moved : World := ⟨V6.policy, revision2, "snapshot-2", false⟩
+def moved : World := ⟨V7.policy, revision2, "snapshot-2", false⟩
 /-- The same world before the first release 0.1, where the delegation is in force. -/
 def early : World := { world with beforeFirstRelease := true }
 
 /-- A request of the result at `rev` for the destination of `dp`, with one piece of mechanical,
 proven evidence for each requirement of `dp`. -/
 def request (snapshot : String) (rev : Revision := revision)
-    (dp : DestinationPolicy := V6.modelKernel) : Request where
+    (dp : DestinationPolicy := V7.modelKernel) : Request where
   result := result
   revision := rev
   destination := dp.destination
@@ -58,8 +58,8 @@ def record (actor : String) (snapshot : String) : AdmissionRecord where
   result := result
   revision := revision
   destination := .modelKernel
-  policyVersion := V6.policy.version.version
-  policyDigest := V6.policy.version.digest
+  policyVersion := V7.policy.version.version
+  policyDigest := V7.policy.version.digest
   evidenceSnapshot := snapshot
   actor := actor
   decision := .approve
@@ -90,16 +90,16 @@ theorem direct_admits : (run authorized absent
 /-- The request for `shared-math` is eligible, so the rejection below is the guard on the
 admission mode, not the outcome. -/
 theorem sharedMath_eligible :
-    (request "snapshot-1" (dp := V6.sharedMath)).outcome V6.policy = .eligible := by
+    (request "snapshot-1" (dp := V7.sharedMath)).outcome V7.policy = .eligible := by
   decide
 
 /-- Direct admission into `shared-math`, which admits by incubation only, is rejected, with an
 eligible assessment, an authorized approval current for it and a clean pull request. -/
 theorem sharedMath_direct_rejected :
     ({ record "owner" "snapshot-1" with destination := .sharedMath }).currentFor
-      ((request "snapshot-1" (dp := V6.sharedMath)).assess V6.policy) authorized ∧
+      ((request "snapshot-1" (dp := V7.sharedMath)).assess V7.policy) authorized ∧
     (step authorized world absent
-      (.admitDirectly (request "snapshot-1" (dp := V6.sharedMath))
+      (.admitDirectly (request "snapshot-1" (dp := V7.sharedMath))
         { record "owner" "snapshot-1" with destination := .sharedMath }
         { pullRequest with destination := .sharedMath })).isNone := by
   decide
@@ -142,7 +142,7 @@ with the reviewer the author, and with the gaps not stated. -/
 def judgedOpen : Request :=
   { request "snapshot-1" with
     evidence := (request "snapshot-1").evidence.filter fun ev =>
-      !(V6.modelKernel.requirements.filter (·.meetsWith.contains .assumed)).any
+      !(V7.modelKernel.requirements.filter (·.meetsWith.contains .assumed)).any
         (·.criterion.name == ev.id) }
 
 /-- A pull request by an agent, reviewed by another, with green CI and the gaps stated. -/
@@ -150,14 +150,14 @@ def delegatedPullRequest : PullRequest :=
   { pullRequest with
     author := "agent", reviewer := "reviewer", reviewedAt := some revision, ciGreen := true
     ciAssessedAt := some revision
-    statedGaps := (judgedOpen.assess V6.policy).gaps.map fun g => (g.criterion, g.reason) }
+    statedGaps := (judgedOpen.assess V7.policy).gaps.map fun g => (g.criterion, g.reason) }
 
 def delegated (w : World) (pr : PullRequest) : List (World × Event) :=
   [(w, .assess judgedOpen), (w, .approve (record "agent" "snapshot-1") pr), (w, .admit pr)]
 
 /-- The request has gaps: the judged criteria are unknown. -/
-theorem delegated_insufficient : judgedOpen.outcome V6.policy = .insufficient ∧
-    (judgedOpen.assess V6.policy).gaps.length = 6 := by
+theorem delegated_insufficient : judgedOpen.outcome V7.policy = .insufficient ∧
+    (judgedOpen.assess V7.policy).gaps.length = 6 := by
   decide
 
 /-- Before the first release, the delegation approves and admits it. -/

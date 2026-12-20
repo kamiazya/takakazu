@@ -23,9 +23,15 @@ prints is a lowering option, `U64Repr`; WGSL has no 64-bit integer and keeps the
 shapes of `Pair.xor`, `Pair.add`, `Pair.mul`, of `Pair.shr` and `Pair.shl` by `0 < k < 32`,
 of `Pair.var` and of `Pair.lit` (`liftExpr`). The reading is not trusted: the lowering
 accepts the function `f` only where the pair program built back from it,
-`f.toPairProgram`, is the given program (a decidable equality of ASTs), and `f.checked`
-holds. Every other program is refused, among them a program with a shift by `32` or more,
-whose pair does not keep the half that it shifts out.
+`f.toPairProgram`, is the given program (a decidable equality of ASTs), `f.checked`
+holds, and every parameter and binding name of `f` is `Target.validName` (`namesValid`): the
+names `n` are the names of the halves without `_hi` and `_lo`, so halves `self_hi` and
+`self_lo`, valid names of the IR, would give a Rust parameter `self`, and a half `_hi` the empty
+name (`toNative?_namesValid`). `toNative?` does not call `ArrayProgram.checked`, so the names
+are checked for every input, including a program that never passed that check (halves such as
+`X_hi`, or with a newline or parentheses in the name, were printed verbatim before this check).
+Every other program is refused, among them a program with a shift by `32` or more, whose pair
+does not keep the half that it shifts out.
 
 ## The theorem
 
@@ -426,23 +432,56 @@ def liftResults : List Ir.Expr → Option (List Rust.Expr)
 def liftProgram (name : String) (p : ArrayProgram) : Option Rust.FnDef := do
   pure ⟨name, ← liftParams p.params, ← liftBody p.body, ← liftResults p.results⟩
 
+/-- Every parameter and binding name is `Target.validName`, as the function name is: they are
+printed verbatim. -/
+def Rust.FnDef.namesValid (f : Rust.FnDef) : Bool :=
+  f.params.all Target.validName && f.lets.all (fun (n, _) => Target.validName n)
+
+/-- The diagnostic of a program whose `u64` function has a name that `namesValid` refuses. -/
+def invalidLiftedNameMessage : String :=
+  "a u64 parameter or binding name (the name of the halves without _hi and _lo) is not a " ++
+    "lower snake case ASCII name, or is a keyword or reserved word of Rust or WGSL, or a " ++
+    "predeclared identifier of WGSL (Evidentc.Target.validName)"
+
 def notNativeMessage : String :=
   "the program is not the pair program of a checked u64 function (Evidentc.Ir.U64.Pair of " ++
     "variables, literals, ^, +, * and shifts by 1 to 31)"
 
 /-- The native lowering: the `u64` function read back from the program, accepted only when
-its pair program is the program and it is checked, and when the function name is
+its pair program is the program, it is checked and its parameter and binding names are
+`Target.validName` (`Rust.FnDef.namesValid`), and when the function name is
 `Target.validName` (`Target.checkName`). -/
 def toNative? (name : String) (p : ArrayProgram) : Except String Rust.FnDef :=
   Target.checkName name <|
     match liftProgram name p with
-    | some f => if f.toPairProgram = p ∧ f.checked = true then .ok f else .error notNativeMessage
+    | some f =>
+      if f.toPairProgram = p ∧ f.checked = true then
+        if f.namesValid then .ok f else .error invalidLiftedNameMessage
+      else .error notNativeMessage
     | none => .error notNativeMessage
 
 /-- What `toNative?` emits has a `Target.validName` function name. -/
 theorem toNative?_validName {name : String} {p} {f}
     (h : toNative? name p = .ok f) : Target.validName name = true :=
   Target.checkName_validName (by unfold toNative? at h; exact h)
+
+/-- What `toNative?` emits has `Target.validName` parameter and binding names. -/
+theorem toNative?_namesValid {name : String} {p} {f}
+    (h : toNative? name p = .ok f) :
+    (∀ n ∈ f.params, Target.validName n = true) ∧
+      ∀ b ∈ f.lets, Target.validName b.1 = true := by
+  unfold toNative? at h
+  replace h := (Target.checkName_eq_ok.1 h).2
+  split at h
+  · split at h
+    · split at h
+      · next hn =>
+        cases h
+        simp only [Rust.FnDef.namesValid, Bool.and_eq_true, List.all_eq_true] at hn
+        exact ⟨hn.1, fun b hb => hn.2 b hb⟩
+      · cases h
+    · cases h
+  · cases h
 
 /-- Whenever the native lowering succeeds, the halves of the values the `u64` function
 returns are the words the program returns on the halves of the arguments, on every list of
@@ -455,9 +494,11 @@ theorem toNative?_eval (name : String) (p : ArrayProgram) (f : Rust.FnDef)
   split at hf
   · split at hf
     · next h =>
-      cases hf
-      rw [← h.1]
-      exact f.toPairProgram_eval h.2 args
+      split at hf
+      · cases hf
+        rw [← h.1]
+        exact f.toPairProgram_eval h.2 args
+      · cases hf
     · cases hf
   · cases hf
 
@@ -523,6 +564,44 @@ example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].al
     (match rustText .native n idPairs with
       | .error m => m == Target.invalidNameMessage
       | .ok _ => false)) = true := by
+  decide +kernel
+
+/-! The parameter and binding names: halves `self_hi`, `self_lo` and `type_hi`, `type_lo` are
+valid names of the IR (the pair program is `ArrayProgram.checked`), but they would give a Rust
+parameter `self` and a binding `type`; a parameter of halves `_hi`, `_lo` would be empty, and its
+pair program is `ArrayProgram.checked` too. Both programs are refused with
+`invalidLiftedNameMessage`, and so is the program with the valid parameter `x` and only the
+binding `type`; the same program with `x` and `y` is accepted. -/
+
+/-- `self ^ 1` bound to `type`, as a pair program. -/
+private def keywordPairs : ArrayProgram :=
+  (⟨"f", ["self"], [("type", .xor (.var "self") (.lit 1))], [.var "type"]⟩ :
+    Rust.FnDef).toPairProgram
+
+/-- `type = x ^ 1`: the parameter is valid, the binding is a keyword. -/
+private def keywordLetPairs : ArrayProgram :=
+  (⟨"f", ["x"], [("type", .xor (.var "x") (.lit 1))], [.var "type"]⟩ :
+    Rust.FnDef).toPairProgram
+
+/-- The identity on one `u64` parameter of the empty name, as a pair program. -/
+private def emptyPairs : ArrayProgram := (⟨"f", [""], [], [.var ""]⟩ : Rust.FnDef).toPairProgram
+
+/-- `y = x ^ 1`. -/
+private def validFn : Rust.FnDef := ⟨"f", ["x"], [("y", .xor (.var "x") (.lit 1))], [.var "y"]⟩
+
+example : keywordPairs.checked = true ∧ emptyPairs.checked = true ∧
+    keywordLetPairs.checked = true ∧ idPairs.checked = true := by
+  decide +kernel
+
+example : [keywordPairs, emptyPairs, keywordLetPairs].all (fun p =>
+    match toNative? "f" p with
+    | .error m => m == invalidLiftedNameMessage
+    | .ok _ => false) = true := by
+  decide +kernel
+
+example : (match toNative? "f" validFn.toPairProgram with
+    | .ok f => f == validFn
+    | .error _ => false) = true := by
   decide +kernel
 
 end NameTest
