@@ -414,7 +414,9 @@ Relative to the fourth version, where a candidate was asked the profile alone:
   profile they state includes the own requirements; `selectWith_chosen_supported` is
   unchanged in statement and covers the requirements of `p` only;
 * new: `Candidate.profile_of_own_nil`, `Candidate.facts_of_own_nil` and
-  `Candidate.excluded_of_no_own_claim_about`.
+  `Candidate.excluded_of_no_own_claim_about`;
+* `Candidate.profile` is defined by `Candidate.asked`, the construction that the selection
+  with allowed assumptions shares; `Candidate.profile_eq` states it as above.
 
 The order of the exclusion steps and the rule that an excluded candidate is recorded with the
 reasons of the first step that excludes it are unchanged. An own requirement that is unmet is
@@ -1967,6 +1969,23 @@ comparison `select`.
 * Where the allowed assumptions are stated: in the profile, with each requirement, and
   nowhere else. A quality requirement (`Quality.Requirement`) holds no assurance requirement,
   by its definition, and is unchanged.
+* What a candidate is asked: its own requirements (`Candidate.own`), as written and with no
+  assumption allowed, then the requirements of the profile with the candidate's subject put
+  in, each with its allowed list (`Candidate.allowingProfile`). Both paths build what they ask
+  by one function, `Candidate.asked`: without the allowed lists, the allowing path asks exactly
+  the requirements of `selectWith` (`Candidate.allowingProfile_requirements`), with the same
+  levels and ranges (`Candidate.allowingProfile_required`, `Candidate.allowingProfile_domains`).
+  An own requirement unmet under the plain check excludes the candidate, whatever is allowed
+  (`Candidate.excludedAllowing_of_own_unsatisfied`), so a candidate derived from a realization
+  is not admitted on another realization's claim on this path either.
+* Selection time and plan time: an own requirement allows nothing, as `Plan.check`, which
+  checks the same requirement with `Assurance.check`. A requirement of the profile may allow an
+  assumption here, and `Plan.check` checks the further requirements of the request with
+  `Assurance.check` as well, which allows none: a candidate chosen on an allowed assumption in
+  such a requirement can have its plan refused by `Plan.check` (one example in
+  `Evidentc.Realization.OfferExamples`; no theorem states it, and an adopted assumption does
+  not by itself mean that the requirement could not be met without it). This selection does
+  not hide that difference, and does not decide which of the two the caller follows.
 * The default allows nothing: with every `allowed` list empty, the record is that of
   `selectWith` for the requirements as written (`selectRecordAllowing_nil`), and no
   assumption is adopted (`Candidate.adopted_nil`).
