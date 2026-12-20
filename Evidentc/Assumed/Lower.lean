@@ -38,6 +38,7 @@ def Decl.toRust : Decl → Rust.Let
   | .core n e => .core n e.toRust
   | .call n op args => .call n op args
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def AProgram.toRust (name : String) (p : AProgram) : Rust.FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toRust)
@@ -133,6 +134,7 @@ def Decl.toWgsl : Decl → Wgsl.Let
   | .core n e => .core n e.toWgsl
   | .call n op args => .call n op args
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def AProgram.toWgsl (name : String) (p : AProgram) : Wgsl.FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
@@ -255,14 +257,56 @@ theorem AProgram.print_toWgsl_ofCore (name : String) (q : F32Program) :
     ((AProgram.ofCore q).toWgsl name).print = (q.toWgsl name).print := by
   rw [AProgram.toWgsl_ofCore, Wgsl.FnDef.print_ofCore]
 
-/-- The checked lowering to Rust: refuses a program that is not `AProgram.checked`. -/
+/-- The checked lowering to Rust: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `AProgram.checked`. -/
 def AProgram.toRust? (name : String) (p : AProgram) : Except String Rust.FnDef :=
-  if p.checked then .ok (p.toRust name)
-  else .error ("not checked: " ++ F32Program.uncheckedMessage ++ ", or a call is not unary")
+  Target.checkName name <|
+    if p.checked then .ok (p.toRust name)
+    else .error ("not checked: " ++ F32Program.uncheckedMessage ++ ", or a call is not unary")
 
-/-- The checked lowering to WGSL: refuses a program that is not `AProgram.checked`. -/
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem AProgram.toRust?_validName {name : String} {p} {f}
+    (h : AProgram.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold AProgram.toRust? at h; exact h)
+
+/-- The checked lowering to WGSL: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `AProgram.checked`. -/
 def AProgram.toWgsl? (name : String) (p : AProgram) : Except String Wgsl.FnDef :=
-  if p.checked then .ok (p.toWgsl name)
-  else .error ("not checked: " ++ F32Program.uncheckedMessage ++ ", or a call is not unary")
+  Target.checkName name <|
+    if p.checked then .ok (p.toWgsl name)
+    else .error ("not checked: " ++ F32Program.uncheckedMessage ++ ", or a call is not unary")
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem AProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : AProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold AProgram.toWgsl? at h; exact h)
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+namespace NameTest
+
+/-- `x + 3.0` in `f32`, without calls. -/
+private def addThree : AProgram := AProgram.ofCore ⟨[("x", .f32)], [], [], .add (.var "x") (.lit 3 0)⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match addThree.toRust? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match addThree.toWgsl? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : addThree.toRust? "inc" = .ok (addThree.toRust "inc") := rfl
+example : addThree.toWgsl? "inc" = .ok (addThree.toWgsl "inc") := rfl
+
+end NameTest
 
 end Evidentc.Assumed

@@ -196,6 +196,7 @@ theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
     show Wgsl.Stmt.declNames (Ir.Stmt.toWgsl (.loop i c body)) ++ _ = _
     rw [Ir.Stmt.declNames_toWgsl, Ir.declNames_toWgsl ss]
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.Program.toWgsl (name : String) (p : Ir.Program) : Wgsl.U32FnDef where
   name := name
   params := p.params
@@ -532,18 +533,26 @@ theorem Ir.Program.toWgsl_noConstArith (name : String) (p : Ir.Program) (h : p.c
   simp only [Wgsl.U32FnDef.noConstArith, Ir.Program.toWgsl, Ir.stmtsToWgsl_noConstArith _ h.1,
     p.result.toWgsl_noConstArith h.2, Bool.and_self]
 
-/-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.Program.checked`: one with a
 shift of 32 or more, a rotation by 0 or by 32 or more, or a shift, rotation, `+` or `*`
 whose left operand reads no variable. -/
 def Ir.Program.toWgsl? (name : String) (p : Ir.Program) : Except String Wgsl.U32FnDef :=
-  if p.checked then .ok (p.toWgsl name)
-  else .error Ir.Program.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toWgsl name)
+    else .error Ir.Program.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.Program.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.Program.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.Program.toWgsl? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the WGSL AST returns what the IR program
 returns, on every list of arguments. -/
 theorem Ir.Program.toWgsl?_eval (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
     (hf : p.toWgsl? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args := by
   unfold Ir.Program.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -555,16 +564,20 @@ const-expression. -/
 theorem Ir.Program.toWgsl?_noConstArith (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
     (hf : p.toWgsl? name = .ok f) : f.noConstArith = true := by
   unfold Ir.Program.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
     exact p.toWgsl_noConstArith name h
   · cases hf
 
-/-- The checked lowering succeeds exactly on checked programs. -/
+/-- The checked lowering succeeds exactly on checked programs with a `Target.validName`
+function name. -/
 theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
-    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.Program.toWgsl?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -576,7 +589,8 @@ theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
 
 /-! ## Several result words -/
 
-/-- An `Ir.ArrayProgram` as a WGSL function that returns `array<u32, N>`. -/
+/-- An `Ir.ArrayProgram` as a WGSL function that returns `array<u32, N>`.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.ArrayProgram.toWgsl (name : String) (p : Ir.ArrayProgram) : Wgsl.ArrayFnDef where
   name := name
   params := p.params
@@ -585,7 +599,8 @@ def Ir.ArrayProgram.toWgsl (name : String) (p : Ir.ArrayProgram) : Wgsl.ArrayFnD
 
 /-- An `Ir.ArrayProgram` as a WGSL function that updates the array behind
 `state: ptr<function, array<u32, N>>`: the parameters are bound to the words of the array,
-and the results are stored back. -/
+and the results are stored back.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgslInPlace?`. -/
 def Ir.ArrayProgram.toWgslInPlace (name state : String) (p : Ir.ArrayProgram) :
     Wgsl.InPlaceFnDef where
   name := name
@@ -640,16 +655,24 @@ theorem Ir.ArrayProgram.toWgsl_noConstArith (name : String) (p : Ir.ArrayProgram
   simp only [Wgsl.ArrayFnDef.noConstArith, Ir.ArrayProgram.toWgsl,
     Ir.stmtsToWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
 
-/-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.ArrayProgram.checked`. -/
 def Ir.ArrayProgram.toWgsl? (name : String) (p : Ir.ArrayProgram) : Except String Wgsl.ArrayFnDef :=
-  if p.checked then .ok (p.toWgsl name)
-  else .error Ir.ArrayProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toWgsl name)
+    else .error Ir.ArrayProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.ArrayProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.ArrayProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.ArrayProgram.toWgsl? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the WGSL AST returns the words the IR program
 returns, on every list of arguments. -/
 theorem Ir.ArrayProgram.toWgsl?_eval (name : String) (p : Ir.ArrayProgram) (f : Wgsl.ArrayFnDef)
     (hf : p.toWgsl? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args := by
   unfold Ir.ArrayProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -661,16 +684,20 @@ const-expression. -/
 theorem Ir.ArrayProgram.toWgsl?_noConstArith (name : String) (p : Ir.ArrayProgram)
     (f : Wgsl.ArrayFnDef) (hf : p.toWgsl? name = .ok f) : f.noConstArith = true := by
   unfold Ir.ArrayProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
     exact p.toWgsl_noConstArith name h
   · cases hf
 
-/-- The checked lowering succeeds exactly on checked programs. -/
+/-- The checked lowering succeeds exactly on checked programs with a `Target.validName`
+function name. -/
 theorem Ir.ArrayProgram.toWgsl?_ok_iff (name : String) (p : Ir.ArrayProgram) :
-    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.ArrayProgram.toWgsl?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -708,12 +735,19 @@ theorem Ir.ArrayProgram.toWgslInPlace_noConstArith (name state : String) (p : Ir
   simp only [Wgsl.InPlaceFnDef.noConstArith, Ir.ArrayProgram.toWgslInPlace,
     Ir.stmtsToWgsl_noConstArith _ hb, Ir.exprs_toWgsl_noConstArith _ hr, Bool.and_self]
 
-/-- The checked in-place lowering: refuses a program that is not
+/-- The checked in-place lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not
 `Ir.ArrayProgram.inPlaceChecked` for the state name. -/
 def Ir.ArrayProgram.toWgslInPlace? (name state : String) (p : Ir.ArrayProgram) :
     Except String Wgsl.InPlaceFnDef :=
-  if p.inPlaceChecked state then .ok (p.toWgslInPlace name state)
-  else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+  Target.checkName name <|
+    if p.inPlaceChecked state then .ok (p.toWgslInPlace name state)
+    else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+
+/-- What `toWgslInPlace?` emits has a `Target.validName` function name. -/
+theorem Ir.ArrayProgram.toWgslInPlace?_validName {name state : String} {p} {f}
+    (h : Ir.ArrayProgram.toWgslInPlace? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.ArrayProgram.toWgslInPlace? at h; exact h)
 
 /-- Whenever the checked in-place lowering succeeds, the WGSL function leaves in every array
 the words the IR program returns on its words. -/
@@ -721,6 +755,7 @@ theorem Ir.ArrayProgram.toWgslInPlace?_run (name state : String) (p : Ir.ArrayPr
     (f : Wgsl.InPlaceFnDef) (hf : p.toWgslInPlace? name state = .ok f) (s : List (BitVec 32)) :
     f.run s = p.eval s := by
   unfold Ir.ArrayProgram.toWgslInPlace? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -732,6 +767,7 @@ const-expression. -/
 theorem Ir.ArrayProgram.toWgslInPlace?_noConstArith (name state : String) (p : Ir.ArrayProgram)
     (f : Wgsl.InPlaceFnDef) (hf : p.toWgslInPlace? name state = .ok f) : f.noConstArith = true := by
   unfold Ir.ArrayProgram.toWgslInPlace? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -739,10 +775,13 @@ theorem Ir.ArrayProgram.toWgslInPlace?_noConstArith (name state : String) (p : I
   · cases hf
 
 /-- The checked in-place lowering succeeds exactly on the programs that pass the in-place
-check. -/
+check, with a `Target.validName` function name. -/
 theorem Ir.ArrayProgram.toWgslInPlace?_ok_iff (name state : String) (p : Ir.ArrayProgram) :
-    (∃ f, p.toWgslInPlace? name state = .ok f) ↔ p.inPlaceChecked state = true := by
+    (∃ f, p.toWgslInPlace? name state = .ok f) ↔ p.inPlaceChecked state = true
+      ∧ Target.validName name = true := by
   unfold Ir.ArrayProgram.toWgslInPlace?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -844,6 +883,7 @@ theorem Ir.FExpr.toWgsl_pow (x : String) (n : Nat) :
     (fun _ _ _ _ => rfl) n]
   rfl
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
@@ -1034,10 +1074,17 @@ theorem Ir.F32Program.toWgsl_noConstArith (name : String) (p : Ir.F32Program)
   · rintro _ ⟨⟨n, e⟩, hd, rfl⟩
     exact e.toWgsl_noConstArith (Ir.F32Program.checked_decls h _ hd)
 
-/-- The checked lowering: refuses a program that is not `Ir.F32Program.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.F32Program.checked`. -/
 def Ir.F32Program.toWgsl? (name : String) (p : Ir.F32Program) : Except String Wgsl.F32FnDef :=
-  if p.checked then .ok (p.toWgsl name)
-  else .error Ir.F32Program.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toWgsl name)
+    else .error Ir.F32Program.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.F32Program.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.F32Program.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32Program.toWgsl? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the WGSL AST returns what the IR program
 returns, over every binary32 interface and on every list of arguments. -/
@@ -1045,6 +1092,7 @@ theorem Ir.F32Program.toWgsl?_eval {F : Type} (ops : Binary32Ops F) (name : Stri
     (p : Ir.F32Program) (f : Wgsl.F32FnDef) (hf : p.toWgsl? name = .ok f)
     (args : List (BitVec 32 ⊕ F)) : f.evalF32 ops args = p.evalWith ops args := by
   unfold Ir.F32Program.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -1056,16 +1104,20 @@ const-expression. -/
 theorem Ir.F32Program.toWgsl?_noConstArith (name : String) (p : Ir.F32Program)
     (f : Wgsl.F32FnDef) (hf : p.toWgsl? name = .ok f) : f.noConstArith = true := by
   unfold Ir.F32Program.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
     exact p.toWgsl_noConstArith name h
   · cases hf
 
-/-- The checked lowering succeeds exactly on checked programs. -/
+/-- The checked lowering succeeds exactly on checked programs with a `Target.validName`
+function name. -/
 theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
-    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toWgsl? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.F32Program.toWgsl?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -1147,5 +1199,45 @@ theorem Ir.F32Program.toWgsl?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard ((Ir.Program.mk ["a", "b"] []
   (.or (.and (.var "a") (.var "b")) (.not (.or (.var "a") (.lit 255))))).toWgsl "f").eval
   [0xF0F0F0F0, 0x0FF00FF0] = some 0x0FFF0FF0
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+namespace NameTest
+
+/-- `x + 8`. -/
+private def incr8 : Ir.Program := ⟨["x"], [], .add (.var "x") (.lit 8)⟩
+/-- `[x + 8, y]`. -/
+private def pair : Ir.ArrayProgram := ⟨["x", "y"], [], [.add (.var "x") (.lit 8), .var "y"]⟩
+/-- `x + 3.0` in `f32`. -/
+private def addThree : Ir.F32Program := ⟨[("x", .f32)], [], [], .add (.var "x") (.lit 3 0)⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match incr8.toWgsl? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match pair.toWgsl? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match pair.toWgslInPlace? n "state" with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match addThree.toWgsl? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : incr8.toWgsl? "inc" = .ok (incr8.toWgsl "inc") := rfl
+example : pair.toWgsl? "inc" = .ok (pair.toWgsl "inc") := rfl
+example : pair.toWgslInPlace? "inc" "state" = .ok (pair.toWgslInPlace "inc" "state") := rfl
+example : addThree.toWgsl? "inc" = .ok (addThree.toWgsl "inc") := rfl
+
+end NameTest
 
 end Evidentc
