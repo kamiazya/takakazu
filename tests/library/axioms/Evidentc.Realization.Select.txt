@@ -37,8 +37,6 @@
 'Evidentc.Realization.Candidate.profile_required' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Candidate.satisfiedAllowing_adopted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.satisfiedLevel_of_factsAllowing_met' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
 'Evidentc.Realization.Selection.Admitted.admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.Admitted.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.retarget_of_none' does not depend on any axioms
