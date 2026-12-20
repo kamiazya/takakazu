@@ -223,7 +223,7 @@ theorem Offer.check_of_admitted {o : Offer m need conv} {c : Candidate}
       Plan.check req claims available ⟨o.chosen, hf⟩ o.lowering b name = .ok code := by
   have hmet := Assurance.check_met_iff.1 (Candidate.meets_of_exclusions_nil he).2.2
   exact Offer.check_of_feasible hc fun r hr =>
-    hmet r (by unfold Candidate.profile; exact List.mem_append_left _ hr)
+    hmet r (by rw [Candidate.profile_eq]; exact List.mem_append_left _ hr)
 
 /-! ## The offer of a name -/
 
