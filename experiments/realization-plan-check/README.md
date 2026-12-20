@@ -13,17 +13,22 @@ here changes its verdict or re-judges one of its predictions.
 
 ## Overall result
 
-**Holds, on the recorded run of the working tree at `e66623c` (uncommitted):** every critical
+**Holds, on the recorded run at the trial commit `6ac5be0`, with a clean working tree:** every critical
 prediction (H1-H6, H8-H11, the critical clause of H13) holds as worded, for every case it names;
 every control that serves them is caught (N1, N2, N4, N5, N6, N7); the reuse conditions R1-R4
 hold; H5 holds. The non-critical H7 and H12 hold too, and so does the non-critical part of H13
 (no further kind of glue).
 
 The run log is [results/6ac5be0.log](results/6ac5be0.log), the run at the trial commit
-`6ac5be0` with a clean working tree for this directory and its unit. An earlier run on HEAD
-`e66623c` with these files uncommitted gave the same output except for its header line on the
-working tree, the commit that R4 names, and one lint warning (no README yet). The public
-independent review that the preregistration asks for after the run is in progress.
+`6ac5be0` with a clean working tree for this directory and its unit. The three runs of
+`check.sh`, in order (see "Deviations ..." below): the first stopped at the lint step; the
+second ran on `HEAD` `e66623c` with these files uncommitted and passed; the third, at
+`6ac5be0`, is the recorded one. The second and the third differ only in the header line on the
+working tree, the commit that R4 names, and one `W-readme` lint warning (no README yet in the
+second). The public independent review that the preregistration asks for after the run accepted it
+with fixes and found the verdict supported
+([review](https://github.com/kamiazya/takakazu/pull/835#issuecomment-7884627938)); its
+findings, all on this README, are applied.
 
 ## Commits and versions
 
@@ -31,7 +36,7 @@ independent review that the preregistration asks for after the run is in progres
 |---|---|
 | Result under trial | `17710181a6e677fce05ec6b1340d617db38817f1`; the seven blobs equal at `HEAD` and at `1771018` (log lines 9-16) |
 | Preregistration and oracle | `e66623c` (`git log --diff-filter=A -- PREREGISTRATION.md`) |
-| Run | working tree on `e66623c`, uncommitted |
+| Run (recorded) | `6ac5be0`, clean working tree for this directory and its unit (log lines 2-4) |
 | Lean | `leanprover/lean4:v4.36.0` (no mathlib, no git dependency) |
 | rustc | 1.97.1 (`RUSTUP_TOOLCHAIN=1.97.1`, `--edition=2021 -Dwarnings -O`) |
 | naga-cli | 30.0.2 |
@@ -74,7 +79,7 @@ proof of this trial.
 
 - **Proved (kernel), this trial: 21 theorems**, all printed by `Axioms.lean` and accepted by
   `scripts/check-axioms.py check --count 21` with only `propext`, `Classical.choice`,
-  `Quot.sound` (log lines 3355-3397; `fitD`, `fitS`, `fitDexact`, `fitSexact` use `propext` and
+  `Quot.sound` (log lines 3354-3396; `fitD`, `fitS`, `fitDexact`, `fitSexact` use `propext` and
   `Quot.sound` only). `check.sh` also checks that the theorems declared in `PlanCheck/*.lean`
   are exactly those printed. Registered (17): `fitD`, `fitS`, `fitF`, `fitDexact`, `fitSexact`,
   `pD_rust_meets`, `pS_rust_meets`, `pF_wgsl_meets`, `pDexact_rust_meets`,
@@ -97,12 +102,12 @@ proof of this trial.
 
 | H | Result | Kind | Evidence |
 |---|---|---|---|
-| H1 (C) | holds | evaluated | 15 guards, `Plans.lean` 63-96: for `pD`, `pS`, `pF` the requirement that `Plan.claimRequirement Rp p l bT c` gives equals, field by field (`claim`, `required`, `subject`, `domain`), the literal form with `"rust: " ++ L_direct`, `"rust: " ++ L_split`, `"wgsl: " ++ L_fixed`; and its subject equals that of `cD`, `cS`, `cF`. The SHA-256 of the three literals as the emitter prints them from the source equals the pinned values (log 3421-3423). N4: 15 of 15 caught |
-| H2 (C) | holds | evaluated, measured | 20 guards, `Plans.lean` 98-143: `Plan.check Rp K A` is `.ok` for `pD`, `pS`, `pF`, `pDexact`, `pSexact`; the texts equal `L_direct` (`pD`, `pDexact`), `L_split` (`pS`, `pSexact`), `L_fixed` (`pF`); the literals equal `directRust`, `splitRust`, `fixedWgsl`; `Q1`, `Q4`, `Q2` choose `direct`, `split`, `fixed` and lead to those texts; a `tested` claim passes under `Rt`. `sha256sum -c` of the five emitted texts: OK (log 3424-3428). N4: 20 of 20 caught |
-| H3 (C) | holds | proved | `pD_rust_meets`, `pS_rust_meets`, `pF_wgsl_meets` (`Plans.lean` 149-168), each the single term `Plan.toRust?_meets h x hx` / `Plan.toWgsl?_meets h x hx`, at the statement `∃ w, f.eval [x] = some w ∧ w.toNat ≤ scale x.toNat + 2 ∧ scale x.toNat ≤ w.toNat + 2`. N5 caught: the same term at the exact statement for `pD` fails with one type mismatch (log 3399-3409) |
+| H1 (C) | holds | evaluated | 15 guards, `Plans.lean` 63-96: for `pD`, `pS`, `pF` the requirement that `Plan.claimRequirement Rp p l bT c` gives equals, field by field (`claim`, `required`, `subject`, `domain`), the literal form with `"rust: " ++ L_direct`, `"rust: " ++ L_split`, `"wgsl: " ++ L_fixed`; and its subject equals that of `cD`, `cS`, `cF`. The SHA-256 of the three literals as the emitter prints them from the source equals the pinned values (log 3420-3422). N4: 15 of 15 caught |
+| H2 (C) | holds | evaluated, measured | 20 guards, `Plans.lean` 98-143: `Plan.check Rp K A` is `.ok` for `pD`, `pS`, `pF`, `pDexact`, `pSexact`; the texts equal `L_direct` (`pD`, `pDexact`), `L_split` (`pS`, `pSexact`), `L_fixed` (`pF`); the literals equal `directRust`, `splitRust`, `fixedWgsl`; `Q1`, `Q4`, `Q2` choose `direct`, `split`, `fixed` and lead to those texts; a `tested` claim passes under `Rt`. `sha256sum -c` of the five emitted texts: OK (log 3423-3427). N4: 20 of 20 caught |
+| H3 (C) | holds | proved | `pD_rust_meets`, `pS_rust_meets`, `pF_wgsl_meets` (`Plans.lean` 149-168), each the single term `Plan.toRust?_meets h x hx` / `Plan.toWgsl?_meets h x hx`, at the statement `∃ w, f.eval [x] = some w ∧ w.toNat ≤ scale x.toNat + 2 ∧ scale x.toNat ≤ w.toNat + 2`. N5 caught: the same term at the exact statement for `pD` fails with one type mismatch (log 3398-3408) |
 | H4 (C) | holds | proved (+ reused premise) | `fitDexact`, `fitSexact` (`Fixture.lean` 70-77), plans `pDexact`, `pSexact`; `pDexact_rust_meets`, `pSexact_rust_meets` (`Plans.lean` 174-187), each the single term `Plan.toRust?_meets h x hx`, at `∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat`. No plan of `fixed` over `needExact`: reused `fixed_not_fit_exact` |
 | H5 (C) | holds | measured | the three SHA-256 equal the pinned values; `git diff --quiet e66623c HEAD -- oracle/ PREREGISTRATION.md` and the same against the working tree hold; `oracle/` holds exactly the three files; `oracle/selftest.sh`, unchanged: 12 cases, `SELFTEST OK` (log 17-48). N7 caught (log 49-50) |
-| H6 (C) | holds | measured | the four emitted Rust texts, compiled with `driver.rs`, run on `0..=65536`, judged by the oracle at the need's accuracy: `pD` and `pS` with `within:2`, `pDexact` and `pSexact` with `exact`; each `65536 of 65536 inputs of the need meet` its accuracy, exit 0, last line `PASS` (log 3429-3453). At `65536`, outside the need, each gives `45875`, reported `equal`, not judged. N1 (10 cases, log 3454-3530) and N2 (4 cases, log 3531-3583) give the verdicts expected |
+| H6 (C) | holds | measured | the four emitted Rust texts, compiled with `driver.rs`, run on `0..=65536`, judged by the oracle at the need's accuracy: `pD` and `pS` with `within:2`, `pDexact` and `pSexact` with `exact`; each `65536 of 65536 inputs of the need meet` its accuracy, exit 0, last line `PASS` (log 3428-3452). At `65536`, outside the need, each gives `45875`, reported `equal`, not judged. N1 (10 cases, log 3453-3529) and N2 (4 cases, log 3530-3582) give the verdicts expected |
 | H7 | holds | measured | naga-cli 30.0.2 on the WGSL text of `pF`: `Validation successful`. **Validated, not executed**: no GPU or software run; the oracle was not run on WGSL. The only statement about its values is `pF_wgsl_meets`, about the syntax tree. N6 caught: `45875.0` rejected (exit code 1) |
 | H8 (C) | holds | evaluated | 5 guards, `Plans.lean` 189-205: the id of `direct` about `L_split`; the id of `split` about `L_direct`; `L_direct` with a trailing space; on `pF` the prefix `rust: `; the text generated under `scale2`: each refused with exactly `[unmetAssurance (claimRequirement ...)]`. N4: 5 of 5 caught |
 | H9 (C) | holds | proved, evaluated, reused | new theorems `pS_no_claim`, `pS_tested`, `pS_narrow`, `pF_no_claim`, `pF_tested`, `pF_narrow` (`Plans.lean` 216-234); reused `pD_no_claim`, `pD_tested`, `pD_narrow`; 9 guards on the refusal lists (`Plans.lean` 236-259). N4: 9 of 9 caught |
@@ -159,7 +164,7 @@ value than the registered one.
 | N1 | H6 | the 8 cases that must be rejected are rejected (exit 1, last line `FAIL`): line 32768 missing, line 100 duplicated, lines 10 and 11 swapped, an extra line `65537 45875`, the line of 65536 removed, +3 at 1000 under `within:2`, +1 at 1000 under `exact`; the value at 65536 set to 0 is accepted and reported `differs`; the positive controls +2 and +1 at 1000 under `within:2` are accepted |
 | N2 | H6 | `L_direct` with `6u32`: rejected under `within:2` and `exact`; the formula of `fixed` in Rust: accepted under `within:2` (65,536 of 65,536), rejected under `exact` (55,706 of 65,536) |
 | N3 | H8-H11 | the wrong subject, id, site, level, range, further and name cases are the guards of H8-H11 themselves; all refused as stated |
-| N4 | H1, H2, H8-H11 | 58 guards, 58 controls, one file each, each elaborated alone; each fails with exactly one error, the failed guard (log 3410-3419). Per prediction: H1 15/15, H2 20/20, H8 5/5, H9 9/9, H10 4/4, H11 5/5. `controls/n4.py` also checks that each control keeps the value under test (left of `==`) and changes the expected value |
+| N4 | H1, H2, H8-H11 | 58 guards, 58 controls, one file each, each elaborated alone; each fails with exactly one error, the failed guard (log 3409-3418). Per prediction: H1 15/15, H2 20/20, H8 5/5, H9 9/9, H10 4/4, H11 5/5. `controls/n4.py` also checks that each control keeps the value under test (left of `==`) and changes the expected value |
 | N5 | H3 | fails to elaborate with one `Type mismatch` |
 | N6 | H7 | naga rejects `45875.0` (exit 1) |
 | N7 | H5 | a copy of `oracle.py` with one byte changed fails the hash check |
@@ -193,11 +198,32 @@ and `rustPath` / `wgslPath`, which compose `selectWith` with G4 as in the second
   ("`Plan.admits` decided by the kernel"); it adds no axiom (`check-axioms` above).
 - Only `Q1`, `Q2`, `Q4` of the second trial's quality requirements are declared, the ones that
   lead to a plan (H2) and the one of H12; they have the second trial's values.
-- A first run stopped at the lint step on a finding of `check.sh` itself (`E-reach`: in the R1 step a path
-  to the repository root built from a variable); `check.sh` was changed to change directory
-  to the root first there, and the recorded
-  run is the second. No prediction, control or expected value was changed between the runs,
-  and every step the first run reached had passed.
+- Three runs, in order. (1) On `e66623c` with the files uncommitted, it stopped at the lint step
+  on a finding of `check.sh` itself (`E-reach`: in the R1 step a path to the repository root
+  built from a variable); `check.sh` was changed to change directory to the root first there.
+  Every step this run reached had passed. (2) On `e66623c` with the files uncommitted: passed.
+  (3) At `6ac5be0`, clean working tree: passed; this is the recorded run
+  (`results/6ac5be0.log`). Runs (2) and (3) differ only in the header line on the working tree,
+  the commit that R4 names, and one `W-readme` lint warning. No prediction, control or
+  expected value was changed between the runs.
+
+## Method notes
+
+- `check.sh` requires `PREREGISTRATION.md` to be byte-identical to `e66623c` (`git diff --quiet`
+  against that commit and against the working tree). An amendment appended under "Amendments",
+  which the preregistration permits, would therefore stop the run as "H5 incomplete". No
+  amendment was made.
+- R2 does not list the second trial's `check.sh`, which R4 runs. It was checked by hand:
+  `git diff --name-status f685c4d HEAD -- experiments/realization-product-path` lists only
+  `M README.md` and the rename `results/a033987-uncommitted.log` to `results/f685c4d.log`
+  (similarity 99%); `git diff --quiet f685c4d HEAD -- experiments/realization-product-path/check.sh`
+  succeeds, and the working tree of that directory equals `HEAD`.
+- Of the declarations of the preregistered correspondence table, `Plan.check_ok_iff` is used
+  only inside the proof of `Plan.toRust?_meets` / `Plan.toWgsl?_meets` (and of the theorems those
+  rest on), not by this trial's own statements; `Plan.check_refused_further`,
+  `Plan.check_refused_site` and `Plan.check_invalidName` are reached only through the reused
+  theorems of the second trial (`pD_further_missing`, `pD_further_narrow`,
+  `pD_site_unavailable`, `pD_invalidName`).
 
 ## Not established
 
@@ -218,4 +244,4 @@ and `rustPath` / `wgslPath`, which compose `selectWith` with G4 as in the second
   `computation-quality/requirement` or `realization-selection/select`; H12 backs no unit.
 - **Runtime cost or speed**, targets other than Rust and WGSL, and the features of newer draft
   pull requests are out of scope.
-- **The run at the trial commit and the public independent review** have not taken place yet.
+- **The public independent review** did not rebuild or rerun the trial: it took the log as recorded, and the oracle's blind authorship cannot be checked from the repository.
