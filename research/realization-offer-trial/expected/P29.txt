@@ -1,0 +1,4 @@
+Selection.Candidate.checks_claims_perm
+assuranceStatus_flagged
+Selection.Candidate.exclusion_matched
+Selection.Candidate.checks_length

@@ -1,0 +1,17 @@
+# The trial of `realization-offer/select` and of the change to `realization-selection/select`
+# (PREREGISTRATION.md). A research package: it requires the shared evidentc library at the
+# commit under trial by its path, and imports only `Evident` and `Evidentc`.
+name = "realization-offer-trial"
+defaultTargets = ["OfferTrial"]
+
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# The modules that `check.sh` copies for a combination (see `tools/modules.py`): each module
+# is built only where the combination has the product modules it imports.
+[[lean_lib]]
+name = "OfferTrial"
+
+# The grid and the texts are printed by the files of `mains/`, run with
+# `lake env lean --run mains/<file>.lean` (no executable is linked).

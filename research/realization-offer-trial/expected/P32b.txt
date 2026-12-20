@@ -1,0 +1,6 @@
+# P32(b): restricted to the constants present at C6a, on Select, SelectControls, Offer,
+# OfferExamples and Feasible, the differences that the S and O rows of "What the integration fix
+# changes in S and O" predict for C6b-fix and C6c: types and listed values (proof-only changes
+# are not visible to tool E). Of those rows, only the value of Candidate.profile concerns a
+# constant present at C6a with a visible change.
+Evidentc.Realization.Selection.Candidate.profile

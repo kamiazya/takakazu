@@ -1,0 +1,15 @@
+# P1: the constants that tool E must report as differing between 7a527f6 and C1, on
+# Evidentc.Realization.Select and Evidentc.Realization.SelectControls (PREREGISTRATION.md, P1).
+# The declarations Lean generates for the structure Selection.Candidate (constructor,
+# recursors, noConfusion, projections, injEq, sizeOf lemmas, the Repr instance) are accepted by
+# name in tools/stmtdiff_classify.py; the entry `Selection.Candidate` is read as the structure with
+# those declarations, and counts as differing when one of them differs (its own type, `Type`,
+# does not change).
+Evidentc.Realization.Selection.Candidate.own
+Evidentc.Realization.Selection.Candidate.profile
+Evidentc.Realization.Candidate.facts_claims_perm
+Evidentc.Realization.selectWith_claims_perm
+Evidentc.Realization.SelectControls.realizesAbout_as_written
+Evidentc.Realization.Candidate.profile_of_own_nil
+Evidentc.Realization.Candidate.facts_of_own_nil
+Evidentc.Realization.Candidate.excluded_of_no_own_claim_about

@@ -1,0 +1,2 @@
+Candidate.factsAllowing_nil
+Candidate.check_met_of_adopted_nil
