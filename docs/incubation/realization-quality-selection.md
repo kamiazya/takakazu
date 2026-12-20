@@ -26,7 +26,7 @@ Each unit is placed by its own pull request.
 | # | Unit | Destination | Owner | Modules | Responsibility (one sentence) | Depends on | Placed by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `computation-realization/relation` | `evident-std-core` | `Evident.Computation.Realization` | `Evident.Computation.Realization` | The relation between a model and an implementation on representations, the accuracy a use requires, needs, and the fit of a realization to a need, with no evidence, no choice and no code generation. | Lean core | #836 |
-| 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with no evaluation. | Lean core | #837 |
+| 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with the order a metric's direction gives on values and the meaning of a bound, and no evaluation of candidates. | Lean core | #837 |
 | 3 | `realization-plan/check` | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples`, `Evidentc.Realization.Negative` | The compiler's side of a realization: a plan for a need at the compiler's sites, its lowering through the u32 frontend, and `Plan.check`, which binds the claim it checks to the printed generated code and its input range. | unit 1; `Evident.Verification.Assurance`; `Evidentc.Frontend` | not yet placed |
 | 4 | `realization-selection/select` (proposed name) | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Select`, `Evidentc.Realization.SelectControls` | `selectWith`: selecting one candidate by a quality requirement, with each candidate's evidence judged only by `Assurance.check` under one profile, and the record of the selection. | unit 2; `Evident.Verification.Assurance` | not yet placed |
 
@@ -143,8 +143,8 @@ did not run the Lean build.
 ### Mapping
 
 See [Mapping of unit 1](#mapping-of-unit-1) and [Mapping of unit 2](#mapping-of-unit-2). The
-module files of unit 1 and unit 2 at `daaefe5` are byte-identical to the files placed; trial 1
-does not back unit 2.
+module file of unit 1 at `daaefe5` is byte-identical to the file placed, and the file of unit 2
+placed is adapted from the one at `daaefe5`; trial 1 does not back unit 2.
 
 ### Licence and provenance
 
@@ -273,9 +273,9 @@ the three theorems above on `propext`, `Classical.choice` and `Quot.sound` only 
 accepted at `:3298-3300`), the control that a guard with a changed record fails the build
 (`:3315-3316`), and the final line that every check passed. The log does not say whether the
 guards were evaluated afresh or replayed from the build cache; the trial's review did not
-verify it either. Unit 2 states no theorem, so the trial proves nothing that unit 2 states:
-what it shows is that its requirements can be written with unit 2's types, and what unit 4's
-code does with them. Reading this as backing unit 2 is a reading made after the result, as
+verify it either. The theorems of unit 2 are new (see [Mapping of unit 2](#mapping-of-unit-2)),
+so the trial proves none of them: what it shows is that its requirements can be written with
+unit 2's types, and what unit 4's code does with them. Reading this as backing unit 2 is a reading made after the result, as
 for unit 1.
 
 **Negative results.** The trial records that the function name is passed twice, to
@@ -290,13 +290,14 @@ features of newer drafts (`Offer`, a use's own requirements, allowed assumptions
 `f32` realizations, `Environment`, capability preselection). None of them is placed by #836 or
 by #837. Of unit 2, the trial did not try: a requirement with
 more than one hard bound; a value equal to the limit of a bound on a higher-is-better metric
-(the values against `inputBits` at least 30 are 29, 16 and 32); an objective on a
+(the values against `inputBits` at least 30 are 29, 16 and 32; that such a value is admitted is
+now proven, by `Bound.admits_iff` with `Metric.NoWorse.refl`, but still not tried); an objective on a
 higher-is-better metric (every objective of `Q1` to `Q6` is lower-is-better); a requirement
 with no objective; two metrics with one name and opposite directions; any call of
 `Bound.admits`, or any reading of a requirement, by code outside unit 4; and the `Repr`
 instances. These parts are not incubated by the trial.
 
-The module documentation, kept byte-identical to the trial commits, names
+The module documentation, as at the trial commits, names
 `Evidentc.Realization.Selection` (unit 4), which is not on `main` until unit 4 is placed. If
 unit 4 is never placed, item 5 of [A feature with several units](../placement-policy.md)
 applies: the maintainer decides whether this unit stays as assessed, and this record says which.
@@ -337,7 +338,8 @@ Lean build.
 ### Mapping
 
 See [Mapping of unit 1](#mapping-of-unit-1) and [Mapping of unit 2](#mapping-of-unit-2). The
-module files of unit 1 and unit 2 at `13ee239` are byte-identical to the files placed.
+module file of unit 1 at `13ee239` is byte-identical to the file placed, and the file of unit 2
+placed is adapted from the one at `13ee239`.
 
 ### Licence and provenance
 
@@ -399,11 +401,16 @@ requests #779, #794 and #805. No file of them is copied into unit 1.
 ## Mapping of unit 2
 
 Unit 2 is the module `Evident.Computation.Quality`, the file
-`std/Evident/Computation/Quality.lean`. The file placed is byte-identical to the file at both
-trial commits (blob `c73e54cf33dffb48ef882cab4ab0c1a0df611fee`, the same at `daaefe5`,
-`17710181`, `a033987`, `f685c4d`, `13ee239` and `b29f55d`), so every declaration has the same
-full name and the same statement. It imports nothing. It declares no theorem: the library
-suite reports none for it, so it has no axiom shard in `tests/library/axioms/`.
+`std/Evident/Computation/Quality.lean`. The file placed (blob
+`5923a7e798ec90831469b64a2dc4971b4c344df0`) is adapted from the file at both trial commits (blob
+`c73e54cf33dffb48ef882cab4ab0c1a0df611fee`, the same at `daaefe5`, `17710181`, `a033987`,
+`f685c4d`, `13ee239` and `b29f55d`). The trial file declares no theorem; the maintainer decided
+that unit 2 is placed with theorems rather than without, so that `common.semantic-assurance`
+can be assessed for it. The definition `Metric.NoWorse`, its `Decidable` instance, five theorems
+and lines of the module documentation were added; every declaration of the trial file is kept
+with the same full name and the same statement. It imports nothing. Its theorems, as the
+library suite reports them (`tests/library/axioms/Evident.Computation.Quality.txt`), are the five
+new ones, on `propext` and `Quot.sound` at most.
 
 | Declaration placed (in `Evident.Computation.Quality`) | Trial declaration | Statement | Used by trial 1 (`daaefe5`) | Used by trial 2 (`13ee239`) |
 | --- | --- | --- | --- | --- |
@@ -415,12 +422,38 @@ suite reports none for it, so it has no axiom shard in `tests/library/axioms/`.
 | `Requirement` (`hard`, `objectives`, `tie := .refuse`) | the same name | same | `q`: no bound, one objective | `Q1` to `Q6`, passed to `selectWith` (P2 to P7, P11) |
 | derived `DecidableEq` of `Metric`, `Bound`, `TieRule`, `Requirement` | the same | same | inside `selectWith` | inside `selectWith` (`Facts.value?`) and the derived equality of `Selection.Record`, which `pinned` compares |
 | derived `Repr` of the same | the same | same | no | no |
+| `Metric.NoWorse` and its `Decidable` instance (new) | none | new | no | no |
+| theorem `Metric.NoWorse.refl` (new) | none | new | no | no |
+| theorem `Metric.NoWorse.trans` (new) | none | new | no | no |
+| theorem `Metric.noWorse_total` (new) | none | new | no | no |
+| theorem `Bound.admits_iff` (new) | none | new | no | no |
+| theorem `Bound.admits_of_noWorse` (new) | none | new | no | no |
 
-No theorem is changed or new, and the module has none, so the check of [When incubation
-holds](../placement-policy.md#incubation) that a changed or new theorem stays within a tried
-responsibility does not arise for unit 2. What the trials did with each declaration, and what
-they did not try, is under trial 1 ("What it tried of unit 2") and trial 2 ("P2 to P7 and
-P11" and "Not incubated by this trial").
+**New declarations and the responsibilities tried.** No trial ran `Metric.NoWorse`, its
+instance or any of the five theorems: they are new, added for the placement. This record reads
+each as falling under a responsibility that trial 2 tried:
+
+- `Metric.NoWorse`, its instance, `Metric.NoWorse.refl`, `Metric.NoWorse.trans` and
+  `Metric.noWorse_total`: the order a metric's direction gives on values. It is the order that
+  `selectWith` uses for objectives: `best` (`Select.lean:539-540` at `13ee239`, unit 4) takes the
+  least value when lower is better and the greatest otherwise, and `best_spec` (`:698-699`) and
+  `AtLeastAsGood` (`:655-657`) state it with the same condition as `Metric.NoWorse`. Trial 2
+  exercised it through `selectWith`, on lower-is-better objectives only (P2 to P7, P11). Unit 4
+  keeps its own statement of the condition and is not changed by #837.
+- `Bound.admits_iff` and `Bound.admits_of_noWorse`: the meaning of `Bound.admits`, which
+  trial 2 tried with bounds in both directions through `selectWith` (`hardExclusions`): `Q2`
+  and `Q3` lower is better, `Q4` higher is better (P3 to P5), with a value equal to the limit on
+  a lower-is-better metric (P3).
+
+Under [When incubation holds](../placement-policy.md#incubation), each theorem marked changed
+or new stays within a responsibility that a trial tried, and a further trial is due only where
+it does not. This record reads the five new theorems as within the responsibilities above, so
+that no further trial is due; that is the record's reading, and the independent reviewer of
+#837 confirms or refutes it. The theorems state nothing about candidates: evaluating them,
+choosing the best, executing the tie rule and the correctness of a selection stay unit 4's.
+What the trials did with each declaration of the trial file, and what they did not try, is
+under trial 1 ("What it tried of unit 2") and trial 2 ("P2 to P7 and P11" and "Not incubated
+by this trial").
 
 **What the trials tried that is not placed by #837, and why.**
 
@@ -435,10 +468,10 @@ P11" and "Not incubated by this trial").
 | --- | --- |
 | Licence of the placed file | `MIT OR Apache-2.0` (its SPDX line), the licence of `std/` |
 | Licence of the destination | `MIT OR Apache-2.0` (`std/`) |
-| Copied, adapted or written anew | Copied unchanged: the file is the result itself, written at its destination path on #787 and carried unchanged by both trial commits. No code of either trial is copied or adapted. |
-| Authors | The commits that wrote the file (`8da1497` to `eb6bf32` on #787) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. |
+| Copied, adapted or written anew | Adapted (theorems and documentation added): the file at both trial commits (blob `c73e54cf33dffb48ef882cab4ab0c1a0df611fee`) is the result itself, written at its destination path on #787 and carried unchanged by both trial commits; #837 adds `Metric.NoWorse`, its `Decidable` instance, five theorems and lines of the module documentation (blob `5923a7e798ec90831469b64a2dc4971b4c344df0`). No code of either trial is copied or adapted. |
+| Authors | The commits that wrote the trial file (`8da1497` to `eb6bf32` on #787) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. |
 | Third-party code | None. |
-| Relicensing | None needed: the file was written under the destination's licence and keeps it. |
+| Relicensing | None needed: the file was written and adapted under the destination's licence and keeps it. |
 
 ## Placements
 
