@@ -1905,9 +1905,20 @@ assumption itself, so a claim over `[0, 10]` that carries an allowed assumption 
 requirement over `[0, 10]` even when that assumption is only established over `[0, 5]`. That
 the assumption holds over the whole subject and range of each requirement that allows it is
 the caller's obligation, and a selection made here is conditional on it: allowing an
-assumption does not establish where it applies. A stricter check that also reads the records
-of the assumptions would still not decide whether an assumption is true, or which proposition
-a name denotes. A claim
+assumption does not establish where it applies.
+
+The caller's contract. Before calling `selectWithAllowing`, the caller establishes, for each
+allowed name and each requirement, as asked of each candidate, that a claim carrying it could
+meet: that the assumption is meant for that requirement's subject; that it holds on every input
+of the requirement's range (on every input of the subject when no range is stated); the basis
+of both (a Lean proof of the assumption's proposition over that subject and range, a record of
+the assumption whose range covers the requirement's, or a decision written down with the
+selection naming the subject, the range and who decided, in that order of strength); and that
+the name denotes that proposition. A caller that cannot establish this does not allow the name.
+Allowing a name is an input of the selection; that the assumption holds where it is used is
+not, and no check here establishes it. A stricter check that also reads the records of the
+assumptions would still not decide whether an assumption is true, or which proposition a name
+denotes. A claim
 whose status is `refuted` and that the requirement reads still fails it, whatever is allowed,
 unless its range is provably elsewhere (`Assurance.Requirement.not_satisfiedAllowing_of_refuted`).
 The claims are checked as given, not against an inventory (`checkAllowingComplete`): a claim
