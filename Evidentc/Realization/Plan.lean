@@ -688,6 +688,7 @@ theorem Plan.toRust?_name {f : Rust.U32FnDef}
   obtain ⟨program, _, hf⟩ := Plan.code?_checked hcode
   have hname : f.name = name := by
     unfold Ir.Program.toRust? at hf
+    replace hf := (Target.checkName_eq_ok.1 hf).2
     by_cases hchk : program.checked = true
     · simp only [hchk, ↓reduceIte, Except.ok.injEq] at hf
       rw [← hf]
@@ -703,6 +704,7 @@ theorem Plan.toWgsl?_name {f : Wgsl.U32FnDef}
   obtain ⟨program, _, hf⟩ := Plan.code?_checked hcode
   have hname : f.name = name := by
     unfold Ir.Program.toWgsl? at hf
+    replace hf := (Target.checkName_eq_ok.1 hf).2
     by_cases hchk : program.checked = true
     · simp only [hchk, ↓reduceIte, Except.ok.injEq] at hf
       rw [← hf]
