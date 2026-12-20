@@ -293,12 +293,12 @@ the assumption `y`, the conclusion `x` is proven under `y`, and from that `x` th
 `y` is proven under `y`, which the requirement "`y`, proven, allowing `y`" accepts. Either
 step of such a cycle can be `derive`: `derive` of `y` from that `x` is proven under `y` too.
 With `derive` at both steps the two conclusions are assumed, since `derive` lowers the status
-by an assumed premise. No check
-of a list of claims for cycles exists; the caller has to derive in an order in which no
+by an assumed premise. `checkAllowing` does not check a list
+of claims for cycles; with it the caller has to derive in an order in which no
 conclusion rests on itself, for example by giving every conclusion an id that no earlier claim
 has or carries. The plain `check` refuses every conclusion that carries its own id, because it
-carries a name; only a requirement that itself allows that name accepts it. A check does not
-look up the status of an assumption that it allows: allowing
+carries a name; only a requirement that itself allows that name accepts it. `checkAllowing` does
+not look up the status of an assumption that it allows: allowing
 a name is the decision of the requirement, and with a refuted record of `h` in the same list
 the conclusion built by `deriveUnder` from the assumed premise `h` still meets "proven,
 allowing `h`". A caller that wants "allowed and not refuted" derives with `deriveFromUnder`
@@ -310,6 +310,15 @@ is a string, and nothing checks that a name a requirement
 allows denotes the assumption that the reader has in mind. Removing a refuted premise raises
 the status of the conclusion, as for `derive`: a derivation reads the premises it is given.
 The limits that an example can show have a `#guard` at the end of the module.
+
+`checkAllowingStrict` is the stricter entry for a user who opts in, beside `checkAllowing`,
+which keeps its meaning. It follows the assumption names that the records a requirement reads
+carry, through the records that name them, and fails the requirement when a reached name is
+not allowed, has a refuted record, has no record about the requirement's subject that covers
+its range, or lies on a cycle. It goes by names only: two assumptions with the same name and
+different propositions are not told apart, and premises that carry no name are not followed.
+Deleting a record can still make it accept, which is what an inventory of the expected records
+has to catch.
 
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
