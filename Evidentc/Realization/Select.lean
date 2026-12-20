@@ -1899,7 +1899,15 @@ What `checkAllowing` does not decide, and so neither does this selection: whethe
 assumption holds (it is a name, read as text, and allowing it is the requirer's statement,
 not evidence for it); whether two names denote one assumption; whether the assumptions are
 consistent with each other, or with a refutation of one of them recorded under another id;
-cycles among claims and premises (a claim is read with the status that it states). A claim
+cycles among claims and premises (a claim is read with the status that it states); and over
+which subject and range an allowed assumption holds. `checkAllowing` reads no record of the
+assumption itself, so a claim over `[0, 10]` that carries an allowed assumption meets a
+requirement over `[0, 10]` even when that assumption is only established over `[0, 5]`. That
+the assumption holds over the whole subject and range of each requirement that allows it is
+the caller's obligation, and a selection made here is conditional on it: allowing an
+assumption does not establish where it applies. A stricter check that also reads the records
+of the assumptions would still not decide whether an assumption is true, or which proposition
+a name denotes. A claim
 whose status is `refuted` and that the requirement reads still fails it, whatever is allowed,
 unless its range is provably elsewhere (`Assurance.Requirement.not_satisfiedAllowing_of_refuted`).
 The claims are checked as given, not against an inventory (`checkAllowingComplete`): a claim
