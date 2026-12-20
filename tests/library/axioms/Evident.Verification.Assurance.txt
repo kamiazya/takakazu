@@ -1,3 +1,4 @@
+'Evident.Verification.Assurance.AssumptionUnrefutedAcyclic.no_applicable_refutation' does not depend on any axioms
 'Evident.Verification.Assurance.Claim.carried_eq_nil_iff' depends on axioms: [propext]
 'Evident.Verification.Assurance.Claim.carried_of_ne_assumed' depends on axioms: [propext]
 'Evident.Verification.Assurance.Claim.flatStatus_le' depends on axioms: [propext]
@@ -46,6 +47,9 @@
 'Evident.Verification.Assurance.Interval.sub_refl' depends on axioms: [propext]
 'Evident.Verification.Assurance.Interval.sub_sound' depends on axioms: [propext]
 'Evident.Verification.Assurance.Interval.sub_trans' depends on axioms: [propext]
+'Evident.Verification.Assurance.Requirement.AssumptionCovered.recorded' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Requirement.Satisfied.mono' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.Satisfied.mono_plain' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.Satisfied.narrow' depends on axioms: [propext, Quot.sound]
@@ -56,6 +60,7 @@
  Classical.choice,
  Quot.sound]
 'Evident.Verification.Assurance.Requirement.Satisfied.satisfiedLevel' depends on axioms: [propext]
+'Evident.Verification.Assurance.Requirement.SatisfiedAllowing.exists_allowed' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.SatisfiedAllowing.le_premise_of_deriveUnder' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -97,6 +102,9 @@
  Quot.sound]
 'Evident.Verification.Assurance.Requirement.SatisfiedWith.wellRanged' does not depend on any axioms
 'Evident.Verification.Assurance.Requirement.Serves.cons_of_other_range' depends on axioms: [propext]
+'Evident.Verification.Assurance.Requirement.assumptionCovered_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Requirement.assumptionsGrounded_perm' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -115,6 +123,7 @@
 'Evident.Verification.Assurance.Requirement.elsewhere_congr' does not depend on any axioms
 'Evident.Verification.Assurance.Requirement.elsewhere_of_claim_no_domain' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.elsewhere_of_no_domain' depends on axioms: [propext]
+'Evident.Verification.Assurance.Requirement.groundedName_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.Requirement.holdsAllowingStrict_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -231,11 +240,19 @@
 'Evident.Verification.Assurance.Requirement.satisfiedAllowingStrict_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evident.Verification.Assurance.Requirement.satisfiedAllowingStrict_iff_responsibilities' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Requirement.satisfiedAllowingStrict_nil_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.Requirement.satisfiedAllowingStrict_of_unknown_record' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evident.Verification.Assurance.Requirement.satisfiedAllowingStrict_perm' depends on axioms: [propext,
  Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.Requirement.satisfiedAllowing_append_of_not_reads' depends on axioms: [propext,
  Quot.sound]
 'Evident.Verification.Assurance.Requirement.satisfiedAllowing_deriveUnder_iff' depends on axioms: [propext,
  Classical.choice,

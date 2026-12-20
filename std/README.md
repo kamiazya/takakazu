@@ -320,6 +320,25 @@ different propositions are not told apart, and premises that carry no name are n
 Deleting a record can still make it accept, which is what an inventory of the expected records
 has to catch.
 
+Relying on a named assumption `b` involves five responsibilities: (a) the requirement allows
+`b`; (b) a record of `b` exists; (c) a record of `b` is about the requirement's subject over a
+range that covers the asked one; (d) no record of `b` is refuted and `b` is on no cycle; (e)
+the proposition that `b` stands for holds. The module states (a) to (d) as predicates and proves
+which entry checks which ("entry"); the rest the caller guarantees ("caller"):
+
+| | (a) name allowed | (b) record exists | (c) record covers subject and range | (d) no refutation, no cycle | (e) proposition holds |
+| --- | --- | --- | --- | --- | --- |
+| `checkAllowing` | entry, for the names that the claims read over the serving range carry | caller | caller | caller | caller |
+| `checkAllowingStrict` | entry, for every name reached | entry, any status | entry, any status | entry, refutation by id only | caller |
+
+`check` allows no name. No entry checks (e): a claim holds a name, a status and a statement as
+text, not a proposition, and the strict entry accepts a record of the status `unknown` whose
+statement is false; (b) and (c) do not read the status, so a record of any status but `refuted`
+can ground a name, if it covers the subject and range. Its refutation test reads the id and the status of a record, not its subject
+or range, so it can refuse more than needed, and accepts only when no refuted record of the name
+is in the list. `Requirement.refusals` explains `checkAllowing` only: a requirement that fails
+only the strict entry has no reason in it.
+
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
 exactness predicates, comparison and their theorems (`Evident.Numerics.Binary32`). The
