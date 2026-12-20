@@ -33,7 +33,14 @@ of requirements below.)
 The statuses, their order, how claims combine and the requirement check are the
 assurance model of evident (`Evident.Verification.Assurance`). `Status` is its type. A
 manifest claim has no premises, no assumptions and no range of inputs; `Claim.toStd` reads it
-as a claim of that model.
+as a claim of that model. The other direction, `Claim.ofStd`, never writes a claim with a status
+that a reader of the status alone would take for more than the claim states: a `proven` or
+`tested` claim that rests on named assumptions, is about a subject or is over a range is written
+`unknown` (`Claim.ofStd_established`), an `assumed` claim about a subject or over a range is
+written `unknown` too (`Claim.ofStd_status_of_narrowed`), and no claim is written above
+`Claim.flatStatus` (`Claim.ofStd_status_le_flatStatus`). Every other `assumed` claim, and every
+`refuted` claim, keeps its status, and the names of its assumptions are lost; a check that needs
+them reads the generator's table of assumptions (`AssumptionTable`, `runCheckWith`).
 
 A requirement asks that a claim reach a level (`Level`): proven, or at least tested, and that
 the claim carry no assumption that the requirement does not allow. `runCheck` reads
@@ -158,7 +165,9 @@ What the check does not contain:
   establishes it: a generator whose claims rest on assumptions must use the form with a table
   (`runCheckWith`, or `runCheckWithAbout` when its claims also have subjects);
 * whether the table is true. A table may state "no assumption" for a claim that rests on one,
-  and the check then reads the claim as resting on none. A table is not pinned and has no
+  and the check then reads the claim as resting on none. The check pins no table: a unit can
+  pin its assumption table with `scripts/claims-pin.py --table`, and nothing pins a table of
+  subjects or of ranges, whose answers the manifest does not carry. A table has no
   inventory, as claims have one (`Evident.Verification.Assurance.checkComplete`): an entry
   replaced by another entry that knows more or names less is not detected;
 * an assumption name is a string, compared exactly. Names have no canonical form: `a=proven/ x`
@@ -214,6 +223,232 @@ def Claim.toStdAbout (subjectOf : String → Option String) (c : Claim) :
 
 /-- `Claim.toStd` is `Claim.toStdAbout` with the table that maps every id to `none`. -/
 theorem Claim.toStdAbout_none (c : Claim) : c.toStdAbout (fun _ => none) = c.toStd := rfl
+
+/-- Whether a claim of `status` about the subject `subject` and over the range `domain` would read
+as a claim about more than it states once written without them: a `proven`, `tested` or
+`assumed` claim that has a subject or a range. -/
+def Claim.ofStdNarrowed (status : Status) (subject : Option String)
+    (domain : Option Evident.Verification.Assurance.Domain) : Bool :=
+  (status == .proven || status == .tested || status == .assumed) &&
+    (subject.isSome || domain.isSome)
+
+/-- A claim of the assurance model as a manifest claim. A manifest claim has no field for
+assumptions, premises, a subject or a range, so none of them is written, and a status written
+without them must not read as more than the claim states.
+
+* A `proven` or `tested` claim that names an assumption is written `unknown`
+  (`Claim.ofStd_status_of_assumptions`): written with its status, a statement that holds under
+  those assumptions would read as an unconditional one to every reader of the status. Its scope
+  says which assumptions it rested on and why it is not written with its status. `unknown` and
+  not `assumed` is written because `assumed`, read back, names the claim itself as the
+  assumption, which is not what the claim rests on; `unknown` is at most the single status that
+  evident reads from a claim with assumptions (`Claim.flatStatus`), so nothing is written above
+  it (`Claim.ofStd_status_le_flatStatus`). A `refuted` claim that names assumptions stays
+  `refuted`, as `Claim.flatStatus` keeps it (`Claim.ofStd_refuted`): `unknown` would raise it.
+* A `proven`, `tested` or `assumed` claim about a subject, or over a range of inputs, is written
+  `unknown` (`Claim.ofStd_status_of_narrowed`): without them it would read as a claim about
+  every subject and every input, and could meet a requirement that it does not support (for an
+  `assumed` claim, a requirement at level `assumed` about no subject or no range that allows the
+  claim's own id). Its scope says so. A `refuted` claim keeps its status, as a refutation read
+  more widely refuses more, not less.
+* An `assumed` claim with no subject and no range keeps its status, which already reads as not
+  established to every reader of the status, but the names of the assumptions it rests on are
+  lost: read back (`Claim.toStd`), it carries its own id only. A check that needs those names
+  must read the generator's table of assumptions (`AssumptionTable`, `runCheckWith`), not the
+  manifest.
+
+Every other claim is written with its id, status, evidence and scope
+(`Claim.ofStd_of_assumptions_eq_nil`, `Claim.ofStd_toStd`); a claim written `proven` or `tested`
+had that status and no assumption, subject or range (`Claim.ofStd_established`); a claim written
+`assumed` was `assumed` and had no subject or range (`Claim.ofStd_assumed`); and no claim is
+written above its own status (`Claim.ofStd_status_le`).
+
+What a claim written `unknown` loses still widens what it meets at the two lowest levels: read
+back, it carries no subject, no range and no name, so it meets a requirement for `unknown` or
+`refuted` about no subject, allowing no name, which the claim itself may not meet. Evidentc's
+requirement levels (`proven`, at least `tested`) are above both, so no check of a manifest
+reaches this. -/
+def Claim.ofStd (c : Evident.Verification.Assurance.Claim) : Claim :=
+  if (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ [] then
+    ⟨c.id, .unknown, c.evidence,
+      c.scope ++ s!" [written as unknown, not {Status.text c.status}: " ++
+        "it rests on the assumptions " ++ ", ".intercalate c.assumptions ++
+        ", and a manifest claim has no field for assumptions]"⟩
+  else if Claim.ofStdNarrowed c.status c.subject c.domain then
+    ⟨c.id, .unknown, c.evidence,
+      c.scope ++ s!" [written as unknown, not {Status.text c.status}: it is " ++
+        (match c.subject with | some s => s!"about the subject {s}" | none => "") ++
+        (if c.subject.isSome && c.domain.isSome then " and " else "") ++
+        (if c.domain.isSome then "over a range of inputs" else "") ++
+        ", and a manifest claim has no field for a subject or a range]"⟩
+  else
+    ⟨c.id, c.status, c.evidence, c.scope⟩
+
+/-- A `proven`, `tested` or `assumed` claim about a subject or over a range is written
+`unknown`. -/
+theorem Claim.ofStd_status_of_narrowed {c : Evident.Verification.Assurance.Claim}
+    (hs : c.status = .proven ∨ c.status = .tested ∨ c.status = .assumed)
+    (h : c.subject ≠ none ∨ c.domain ≠ none) :
+    (Claim.ofStd c).status = .unknown := by
+  have hn : Claim.ofStdNarrowed c.status c.subject c.domain = true := by
+    rcases hs with hs | hs | hs <;> rcases h with h | h <;>
+      simp [Claim.ofStdNarrowed, hs, Option.isSome_iff_ne_none.2 h]
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)]
+  · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+      ite_eq_left_of_eq_true _ _ (eq_true hn)]
+
+/-- A claim written `proven` or `tested` had that status, names no assumption, and has no
+subject and no range. -/
+theorem Claim.ofStd_established {c : Evident.Verification.Assurance.Claim}
+    (h : (Claim.ofStd c).status = .proven ∨ (Claim.ofStd c).status = .tested) :
+    c.status = (Claim.ofStd c).status ∧ c.assumptions = [] ∧ c.subject = none ∧
+      c.domain = none := by
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)] at h
+    simp at h
+  · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_left_of_eq_true _ _ (eq_true hn)] at h
+      simp at h
+    · have he : Claim.ofStd c = ⟨c.id, c.status, c.evidence, c.scope⟩ := by
+        rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+          ite_eq_right_of_eq_false _ _ (eq_false hn)]
+      rw [he] at h ⊢
+      have hs : c.status = .proven ∨ c.status = .tested := h
+      refine ⟨rfl, ?_, ?_⟩
+      · rcases hs with hs | hs <;> simpa [hs] using ha
+      · rcases hs with hs | hs <;> simpa [Claim.ofStdNarrowed, hs] using hn
+
+/-- A claim written `assumed` was `assumed`, and has no subject and no range. -/
+theorem Claim.ofStd_assumed {c : Evident.Verification.Assurance.Claim}
+    (h : (Claim.ofStd c).status = .assumed) :
+    c.status = .assumed ∧ c.subject = none ∧ c.domain = none := by
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)] at h
+    simp at h
+  · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_left_of_eq_true _ _ (eq_true hn)] at h
+      simp at h
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_right_of_eq_false _ _ (eq_false hn)] at h
+      have hs : c.status = .assumed := h
+      refine ⟨hs, ?_⟩
+      simpa [Claim.ofStdNarrowed, hs] using hn
+
+/-- A claim that carries an assumption (`Claim.carried`: it is `assumed`, or names an
+assumption) is written neither `proven` nor `tested`: never with a status that a reader of the
+status alone takes for an unconditional guarantee. -/
+theorem Claim.ofStd_status_ne_of_carried {c : Evident.Verification.Assurance.Claim}
+    (h : c.carried ≠ []) :
+    (Claim.ofStd c).status ≠ .proven ∧ (Claim.ofStd c).status ≠ .tested := by
+  have key : ¬ ((Claim.ofStd c).status = .proven ∨ (Claim.ofStd c).status = .tested) :=
+    fun ho => by
+      obtain ⟨hs, ha, -, -⟩ := Claim.ofStd_established ho
+      refine h (Evident.Verification.Assurance.Claim.carried_eq_nil_iff.2 ⟨?_, ha⟩)
+      rw [hs]
+      rcases ho with ho | ho <;> rw [ho] <;> decide
+  exact ⟨fun e => key (.inl e), fun e => key (.inr e)⟩
+
+/-- A `proven` or `tested` claim that names an assumption is written `unknown`. -/
+theorem Claim.ofStd_status_of_assumptions {c : Evident.Verification.Assurance.Claim}
+    (hs : c.status = .proven ∨ c.status = .tested) (ha : c.assumptions ≠ []) :
+    (Claim.ofStd c).status = .unknown := by
+  rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ⟨hs, ha⟩)]
+
+/-- A claim that is not `proven` or `tested`, or that names no assumption, and that is not
+`proven`, `tested` or `assumed`, or has no subject and no range, is written with its id, status,
+evidence and scope, as the conversion that dropped the assumptions, the subject and the range
+wrote it. -/
+theorem Claim.ofStd_of_assumptions_eq_nil {c : Evident.Verification.Assurance.Claim}
+    (h : (c.status ≠ .proven ∧ c.status ≠ .tested) ∨ c.assumptions = [])
+    (hn : (c.status ≠ .proven ∧ c.status ≠ .tested ∧ c.status ≠ .assumed) ∨
+      (c.subject = none ∧ c.domain = none)) :
+    Claim.ofStd c = ⟨c.id, c.status, c.evidence, c.scope⟩ := by
+  have : ¬ ((c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []) := by
+    rcases h with ⟨hp, ht⟩ | h
+    · simp [hp, ht]
+    · simp [h]
+  have hn' : Claim.ofStdNarrowed c.status c.subject c.domain = false := by
+    rcases hn with ⟨hp, ht, hm⟩ | ⟨hs, hd⟩
+    · simp [Claim.ofStdNarrowed, hp, ht, hm]
+    · simp [Claim.ofStdNarrowed, hs, hd]
+  simp only [Claim.ofStd, this, ite_false, hn', Bool.false_eq_true]
+
+/-- In particular a claim that carries nothing and has no subject and no range is written
+unchanged. -/
+theorem Claim.ofStd_of_carried_eq_nil {c : Evident.Verification.Assurance.Claim}
+    (h : c.carried = []) (hs : c.subject = none) (hd : c.domain = none) :
+    Claim.ofStd c = ⟨c.id, c.status, c.evidence, c.scope⟩ :=
+  Claim.ofStd_of_assumptions_eq_nil
+    (.inr (Evident.Verification.Assurance.Claim.carried_eq_nil_iff.1 h).2) (.inr ⟨hs, hd⟩)
+
+/-- A `refuted` claim is written `refuted`, whatever it rests on and whatever its subject and
+range: written wider, a refutation refuses more, not less. -/
+theorem Claim.ofStd_refuted {c : Evident.Verification.Assurance.Claim}
+    (h : c.status = .refuted) : Claim.ofStd c = ⟨c.id, .refuted, c.evidence, c.scope⟩ := by
+  have hn : c.status ≠ .proven ∧ c.status ≠ .tested ∧ c.status ≠ .assumed := by rw [h]; decide
+  rw [Claim.ofStd_of_assumptions_eq_nil (.inl ⟨hn.1, hn.2.1⟩) (.inl hn), h]
+
+/-- `Claim.ofStd` writes no claim above its own status: it keeps the status or writes
+`unknown` for a `proven`, `tested` or `assumed` claim. -/
+theorem Claim.ofStd_status_le (c : Evident.Verification.Assurance.Claim) :
+    (Claim.ofStd c).status ≤ c.status := by
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)]
+    show Evident.Verification.Assurance.Status.unknown ≤ _
+    rcases ha.1 with hs | hs <;> rw [hs] <;> decide
+  · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_left_of_eq_true _ _ (eq_true hn)]
+      have hs : (c.status = .proven ∨ c.status = .tested) ∨ c.status = .assumed := by
+        simp only [Claim.ofStdNarrowed, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hn
+        exact hn.1
+      show Evident.Verification.Assurance.Status.unknown ≤ _
+      rcases hs with (hs | hs) | hs <;> rw [hs] <;> decide
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_right_of_eq_false _ _ (eq_false hn)]
+      show c.status ≤ c.status
+      cases c.status <;> decide
+
+/-- `Claim.ofStd` writes no claim above the single status that evident reads from it
+(`Claim.flatStatus`, the status met with `assumed` when the claim carries an assumption). -/
+theorem Claim.ofStd_status_le_flatStatus (c : Evident.Verification.Assurance.Claim) :
+    (Claim.ofStd c).status ≤ c.flatStatus := by
+  unfold Evident.Verification.Assurance.Claim.flatStatus
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)]
+    show Evident.Verification.Assurance.Status.unknown ≤ _
+    split
+    · rcases ha.1 with hs | hs <;> rw [hs] <;> decide
+    · rcases ha.1 with hs | hs <;> rw [hs] <;> decide
+  · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_left_of_eq_true _ _ (eq_true hn)]
+      have hs : (c.status = .proven ∨ c.status = .tested) ∨ c.status = .assumed := by
+        simp only [Claim.ofStdNarrowed, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hn
+        exact hn.1
+      show Evident.Verification.Assurance.Status.unknown ≤ _
+      split
+      · rcases hs with (hs | hs) | hs <;> rw [hs] <;> decide
+      · rcases hs with (hs | hs) | hs <;> rw [hs] <;> decide
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_right_of_eq_false _ _ (eq_false hn)]
+      show c.status ≤ _
+      split
+      · cases c.status <;> decide
+      · rename_i hc
+        have hs : ¬ (c.status = .proven ∨ c.status = .tested) := fun hs =>
+          ha ⟨hs, fun hnil => hc
+            (Evident.Verification.Assurance.Claim.carried_eq_nil_iff.2
+              ⟨by rcases hs with hs | hs <;> rw [hs] <;> decide, hnil⟩)⟩
+        revert hs
+        cases c.status <;> decide
+
+/-- A manifest claim read as a claim of the assurance model and written back is itself. -/
+theorem Claim.ofStd_toStd (c : Claim) : Claim.ofStd c.toStd = c :=
+  Claim.ofStd_of_assumptions_eq_nil (.inr rfl) (.inr ⟨rfl, rfl⟩)
 
 /-- What a generator states about the assumptions of the claims, by claim id:
 
@@ -1754,6 +1989,797 @@ theorem runCheckAbout_eq (subjectOf : String → Option String) (claims : List C
 theorem runCheckAbout_none (claims : List Claim) (spec : String) :
     runCheckAbout (fun _ => none) claims spec = runCheck claims spec := rfl
 
+/-- A name that a line of a printed assumption table can hold: not empty, and without `+`
+(which separates the names), a tab (which separates the fields) and a line break. -/
+def AssumptionTable.plainName (s : String) : Bool :=
+  s != "" && s.toList.all fun c => c != '+' && c != '\t' && c != '\n' && c != '\r'
+
+/-- The names of an entry, separated by `+`. -/
+def AssumptionTable.joinNames : List String → String
+  | [] => ""
+  | [a] => a
+  | a :: b :: r => a ++ "+" ++ joinNames (b :: r)
+
+/-- An entry of an assumption table as text: `unknown` for `none`, `none` for `some []`, and
+`names<TAB>a+b` for `some ["a", "b"]`, in the order of the list. -/
+def AssumptionTable.entryText : Option (List String) → String
+  | none => "unknown"
+  | some [] => "none"
+  | some (a :: as) => "names\t" ++ joinNames (a :: as)
+
+/-- The line of a printed assumption table for the claim id `id` with the entry `entry`:
+`<id><TAB><entry text>` and a line break. An error for an id that is empty or has a tab or a
+line break, and for an entry with a name that is not `AssumptionTable.plainName`: such a line
+could be read in two ways. -/
+def AssumptionTable.line (id : String) (entry : Option (List String)) : Except String String :=
+  if id == "" || id.toList.any (fun c => c == '\t' || c == '\n' || c == '\r') then
+    .error s!"assumption table: the claim id {id.quote} is empty or has a tab or a line break"
+  else if (entry.getD []).all plainName then .ok (id ++ "\t" ++ entryText entry ++ "\n")
+  else .error s!"assumption table: an assumption of {id} is empty or has a +, a tab or a line break"
+
+/-- The assumption table `assume` printed for the ids of `claims`, one line per id
+(`AssumptionTable.line`), in the order of `claims`; an id that occurs more than once is printed
+once, at its first occurrence. This is the format that `scripts/claims-pin.py verify --table`
+reads, so that a unit can pin the entries of its table in a committed file. Without it a table
+is a function that nothing prints: an entry rewritten from "not known" to "no assumption"
+changes no file that a check compares. The line of an id determines its entry
+(`AssumptionTable.line_injective`). Only the entries for the ids of `claims` are printed;
+nothing is said about the answer of the table for another id. The script rejects more lines
+than this function refuses: an id or a name that is `-`, and a name that occurs twice in one
+entry, are printed as they are, and the script rejects such a line. The script compares the
+names of an entry as a set: it sorts them before it writes them to the pin, so the order in
+which an entry lists its names is not compared. -/
+def assumptionTableLines (assume : AssumptionTable) (claims : List Claim) : Except String String :=
+  String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => AssumptionTable.line id (assume id)
+
+private theorem sep_unique {c : Char} : ∀ {a a' r r' : List Char}, c ∉ a → c ∉ a' →
+    a ++ c :: r = a' ++ c :: r' → a = a' ∧ r = r'
+  | [], [], _, _, _, _, h => by simpa using h
+  | [], x :: a', _, _, _, h', h => by
+    simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
+    exact absurd (h.1 ▸ List.mem_cons_self) h'
+  | x :: a, [], _, _, h', _, h => by
+    simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
+    exact absurd (h.1 ▸ List.mem_cons_self) h'
+  | x :: a, y :: a', _, _, ha, ha', h => by
+    simp only [List.cons_append, List.cons.injEq] at h
+    have := sep_unique (fun m => ha (List.mem_cons_of_mem _ m))
+      (fun m => ha' (List.mem_cons_of_mem _ m)) h.2
+    exact ⟨by rw [h.1, this.1], this.2⟩
+
+private theorem plainName_ne {s : String} (h : AssumptionTable.plainName s = true) :
+    s.toList ≠ [] ∧ '+' ∉ s.toList := by
+  simp only [AssumptionTable.plainName, Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true] at h
+  exact ⟨fun e => h.1 (String.toList_eq_nil_iff.mp e), fun m => (h.2 _ m).1.1.1 rfl⟩
+
+/-- Two lists of plain names with the same joined text are the same list. -/
+theorem AssumptionTable.joinNames_injective : ∀ {l l' : List String},
+    l.all plainName = true → l'.all plainName = true → joinNames l = joinNames l' → l = l'
+  | [], [], _, _, _ => rfl
+  | [], [a], _, h', h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h'
+    exact absurd (String.toList_eq_nil_iff.mpr h.symm) (plainName_ne h').1
+  | [a], [], h', _, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h'
+    exact absurd (String.toList_eq_nil_iff.mpr h) (plainName_ne h').1
+  | [], a :: b :: r, _, _, h | a :: b :: r, [], _, _, h => by
+    have := congrArg String.toList h
+    simp [joinNames] at this
+  | [a], [a'], _, _, h => by simpa [joinNames] using h
+  | [a], a' :: b :: r, h1, _, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h1
+    have := congrArg String.toList h
+    simp only [joinNames, String.toList_append] at this
+    exact absurd (this ▸ by simp) (plainName_ne h1).2
+  | a' :: b :: r, [a], _, h1, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h1
+    have := congrArg String.toList h
+    simp only [joinNames, String.toList_append] at this
+    exact absurd (this ▸ by simp) (plainName_ne h1).2
+  | a :: b :: r, a' :: b' :: r', h1, h1', h => by
+    rw [List.all_cons, Bool.and_eq_true] at h1 h1'
+    have := congrArg String.toList h
+    simp only [joinNames, String.toList_append, List.append_assoc] at this
+    have := sep_unique (plainName_ne h1.1).2 (plainName_ne h1'.1).2 this
+    rw [String.toList_inj.mp this.1, joinNames_injective h1.2 h1'.2 (String.toList_inj.mp this.2)]
+
+/-- The line that is printed for an id determines the entry: two entries with the same line
+for the same id are equal, as lists (the order of the names included). So no two different
+entries of a table print the same line. -/
+theorem AssumptionTable.line_injective {id l : String} {e e' : Option (List String)}
+    (h : line id e = .ok l) (h' : line id e' = .ok l) : e = e' := by
+  unfold line at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  split at h
+  case isFalse => cases h
+  split at h'
+  case isFalse => cases h'
+  rename_i p p'
+  cases h
+  have h' := Except.ok.inj h'
+  rw [String.append_left_inj, String.append_right_inj] at h'
+  have t := congrArg String.toList h'
+  match e, e' with
+  | none, none => rfl
+  | some [], some [] => rfl
+  | none, some [] | some [], none => simp [entryText] at h'
+  | none, some (_ :: _) | some (_ :: _), none | some [], some (_ :: _) | some (_ :: _), some [] =>
+    simp [entryText] at t
+  | some (a :: as), some (b :: bs) =>
+    simp only [entryText, String.append_right_inj] at h'
+    exact congrArg some (joinNames_injective p p' h'.symm)
+
+/-- A claim id or a subject that a printed subject table, range table or line of requirements
+can hold: not empty, not `-` (which stands for none), and without a tab or a line break. This is
+what `scripts/claims-pin.py` accepts, so that the printers refuse every value it rejects. -/
+def SubjectTable.plain (s : String) : Bool :=
+  s != "" && s != "-" && s.toList.all fun c => c != '\t' && c != '\n' && c != '\r'
+
+/-- An entry of a subject table as text: `none` for `none`, and `subject<TAB>s` for `some s`. -/
+def SubjectTable.entryText : Option String → String
+  | none => "none"
+  | some s => "subject\t" ++ s
+
+/-- The line of a printed subject table for the claim id `id` with the subject `subject`:
+`<id><TAB><entry text>` and a line break. An error for an id or a subject that is not
+`SubjectTable.plain`. -/
+def SubjectTable.line (id : String) (subject : Option String) : Except String String :=
+  if !plain id then
+    .error s!"subject table: the claim id {id.quote} is empty, - or has a tab or a line break"
+  else if (subject.map plain).getD true then .ok (id ++ "\t" ++ entryText subject ++ "\n")
+  else .error s!"subject table: the subject of {id} is empty, - or has a tab or a line break"
+
+/-- The subject table `subjectOf` (the table that `runCheckWithAbout`, `requirementMetOver` and
+`unmetProfileOver` read) printed for the ids of `claims`, one line per id
+(`SubjectTable.line`), in the order of `claims`, an id that occurs more than once printed once.
+This is the format that `scripts/claims-pin.py verify --subjects` reads, so that a unit can pin
+the subjects that its check reads: the manifest has no field for them, and without this a
+subject changed in the table changes no file that a check compares. The line of an id
+determines its entry (`SubjectTable.line_injective`). As for `assumptionTableLines`, only the
+ids of `claims` are printed; unlike `assumptionTableLines`, this function refuses every id and
+subject that the script rejects. -/
+def subjectTableLines (subjectOf : String → Option String) (claims : List Claim) :
+    Except String String :=
+  String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => SubjectTable.line id (subjectOf id)
+
+/-- The line that is printed for an id determines the subject. -/
+theorem SubjectTable.line_injective {id l : String} {s s' : Option String}
+    (h : line id s = .ok l) (h' : line id s' = .ok l) : s = s' := by
+  unfold line at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  split at h
+  case isFalse => cases h
+  split at h'
+  case isFalse => cases h'
+  cases h
+  have h' := Except.ok.inj h'
+  rw [String.append_left_inj, String.append_right_inj] at h'
+  match s, s' with
+  | none, none => rfl
+  | some a, some b =>
+    simp only [entryText, String.append_right_inj] at h'
+    exact congrArg some h'.symm
+  | none, some _ | some _, none =>
+    have t := congrArg String.toList h'
+    simp [entryText] at t
+
+/-- A variable name that the JSON text of a range holds without an escape: not empty, not `-`
+(which `scripts/claims-pin.py` rejects), and without `"`, `\` and a control character (below
+U+0020), which JSON would escape. -/
+def DomainTable.plainVar (s : String) : Bool :=
+  s != "" && s != "-" && s.toList.all fun c => c != '"' && c != '\\' && decide (0x20 ≤ c.toNat)
+
+/-- One constraint of a range as JSON, `{"hi":<hi>,"lo":<lo>,"var":"<name>"}`: the keys sorted,
+no space, the integers in decimal. For a name that is `DomainTable.plainVar` this is the
+canonical JSON that `scripts/claims-pin.py` writes for the same object. -/
+def DomainTable.constraintJson (p : String × Evident.Verification.Assurance.Interval) : String :=
+  "{\"hi\":" ++ toString p.2.hi ++ ",\"lo\":" ++ toString p.2.lo ++ ",\"var\":\"" ++ p.1 ++ "\"}"
+
+/-- The constraints as JSON, separated by `,`. -/
+def DomainTable.joinJson : List (String × Evident.Verification.Assurance.Interval) → String
+  | [] => ""
+  | [a] => constraintJson a
+  | a :: b :: r => constraintJson a ++ "," ++ joinJson (b :: r)
+
+/-- A range as a JSON array of its constraints, in their order: `[]` for the range of every
+input. -/
+def DomainTable.json (d : Evident.Verification.Assurance.Domain) : String :=
+  "[" ++ joinJson d.constraints ++ "]"
+
+/-- An entry of a range table as text: `none` for `none`, and `range<TAB><json>` for a range. -/
+def DomainTable.entryText : Option Evident.Verification.Assurance.Domain → String
+  | none => "none"
+  | some d => "range\t" ++ json d
+
+/-- The line of a printed range table for the claim id `id` with the range `domain`:
+`<id><TAB><entry text>` and a line break. An error for an id that is not `SubjectTable.plain`,
+and for a range with a variable that is not `DomainTable.plainVar`. -/
+def DomainTable.line (id : String) (domain : Option Evident.Verification.Assurance.Domain) :
+    Except String String :=
+  if !SubjectTable.plain id then
+    .error s!"range table: the claim id {id.quote} is empty, - or has a tab or a line break"
+  else if (domain.map fun d => d.constraints.all (plainVar ·.1)).getD true then
+    .ok (id ++ "\t" ++ entryText domain ++ "\n")
+  else .error s!"range table: a variable of the range of {id} is empty or has a \", a \\ or a control character"
+
+/-- The range table `domainOf` (`DomainTable`, which `requirementMetOver` and
+`unmetProfileOver` read) printed for the ids of `claims`, one line per id (`DomainTable.line`),
+in the order of `claims`, an id that occurs more than once printed once. This is the format
+that `scripts/claims-pin.py verify --domains` reads. The line of an id determines its range,
+the order of its constraints included (`DomainTable.line_injective`); two ranges that hold for
+the same inputs but list their constraints differently print different lines. Only the ids of
+`claims` are printed. -/
+def domainTableLines (domainOf : DomainTable) (claims : List Claim) : Except String String :=
+  String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => DomainTable.line id (domainOf id)
+
+private theorem int_chars (i : Int) : ∀ c ∈ (toString i).toList, c = '-' ∨ c.isDigit = true := by
+  intro c hc
+  change c ∈ i.repr.toList at hc
+  cases i with
+  | ofNat m =>
+    simp only [Int.repr, Nat.toList_repr] at hc
+    exact .inr (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc)
+  | negSucc m =>
+    simp only [Int.repr, String.toList_append, Nat.toList_repr, List.mem_append] at hc
+    rcases hc with hc | hc
+    · left; simpa using hc
+    · exact .inr (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc)
+
+private theorem nat_repr_injective {m n : Nat} (h : Nat.repr m = Nat.repr n) : m = n := by
+  have := congrArg String.toList h
+  rw [Nat.toList_repr, Nat.toList_repr] at this
+  have := congrArg (fun l => Nat.ofDigitChars 10 l 0) this
+  simpa using this
+
+/-- The decimal text of an integer determines it. -/
+private theorem int_toString_injective {i j : Int} (h : toString i = toString j) : i = j := by
+  change i.repr = j.repr at h
+  have hd : ∀ m : Nat, ∀ t, (Nat.repr m).toList ≠ '-' :: t := by
+    intro m t e
+    have : '-' ∈ (Nat.repr m).toList := by rw [e]; exact List.mem_cons_self
+    rw [Nat.toList_repr] at this
+    have := Nat.isDigit_of_mem_toDigits (by decide) (by decide) this
+    exact absurd this (by decide)
+  cases i <;> cases j <;> simp only [Int.repr] at h
+  · rw [nat_repr_injective h]
+  · have := congrArg String.toList h
+    simp only [String.toList_append] at this
+    exact absurd this (hd _ _)
+  · have := congrArg String.toList h
+    simp only [String.toList_append] at this
+    exact absurd this.symm (hd _ _)
+  · rw [String.append_right_inj] at h
+    have := nat_repr_injective h
+    simp only [Nat.succ.injEq] at this
+    rw [this]
+
+private theorem no_comma (i : Int) : ',' ∉ (toString i).toList := fun h => by
+  rcases int_chars i _ h with e | e <;> revert e <;> decide
+
+private theorem plainVar_no_quote {s : String} (h : DomainTable.plainVar s = true) :
+    '"' ∉ s.toList := fun m => by
+  simp only [DomainTable.plainVar, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.2 _ m
+  simp at this
+
+/-- The JSON text of a constraint, followed by anything, determines the constraint and what
+follows. -/
+private theorem constraintJson_append {p p' : String × Evident.Verification.Assurance.Interval}
+    {r r' : List Char} (hp : DomainTable.plainVar p.1 = true)
+    (hp' : DomainTable.plainVar p'.1 = true)
+    (h : (DomainTable.constraintJson p).toList ++ r =
+      (DomainTable.constraintJson p').toList ++ r') : p = p' ∧ r = r' := by
+  obtain ⟨v, ⟨lo, hi⟩⟩ := p
+  obtain ⟨v', ⟨lo', hi'⟩⟩ := p'
+  simp only [DomainTable.constraintJson, String.toList_append, List.append_assoc] at h
+  simp only [show ("{\"hi\":" : String).toList = ['{', '"', 'h', 'i', '"', ':'] by decide,
+    show (",\"lo\":" : String).toList = [',', '"', 'l', 'o', '"', ':'] by decide,
+    show (",\"var\":\"" : String).toList = [',', '"', 'v', 'a', 'r', '"', ':', '"'] by decide,
+    show ("\"}" : String).toList = ['"', '}'] by decide,
+    List.cons_append, List.nil_append, List.cons.injEq, true_and] at h
+  obtain ⟨e1, h⟩ := sep_unique (no_comma _) (no_comma _) h
+  simp only [List.cons.injEq, true_and] at h
+  obtain ⟨e2, h⟩ := sep_unique (no_comma _) (no_comma _) h
+  simp only [List.cons.injEq, true_and] at h
+  obtain ⟨e3, h⟩ := sep_unique (plainVar_no_quote hp) (plainVar_no_quote hp') h
+  simp only [List.cons.injEq, true_and] at h
+  refine ⟨?_, h⟩
+  have ev : v = v' := String.toList_inj.mp e3
+  rw [ev, int_toString_injective (String.toList_inj.mp e1),
+    int_toString_injective (String.toList_inj.mp e2)]
+
+private theorem joinJson_head (a : String × Evident.Verification.Assurance.Interval)
+    (l : List (String × Evident.Verification.Assurance.Interval)) :
+    ∃ t, (DomainTable.joinJson (a :: l)).toList = '{' :: t := by
+  have : ∃ t, (DomainTable.constraintJson a).toList = '{' :: t := by
+    simp only [DomainTable.constraintJson, String.toList_append, List.append_assoc,
+      show ("{\"hi\":" : String).toList = ['{', '"', 'h', 'i', '"', ':'] by decide,
+      List.cons_append]
+    exact ⟨_, rfl⟩
+  obtain ⟨t, ht⟩ := this
+  cases l with
+  | nil => exact ⟨t, ht⟩
+  | cons b r =>
+    simp only [DomainTable.joinJson, String.toList_append, ht, List.cons_append]
+    exact ⟨_, rfl⟩
+
+/-- Two lists of constraints whose variables are `DomainTable.plainVar` and whose JSON texts,
+each followed by `]`, are equal, are the same list. -/
+theorem DomainTable.joinJson_injective :
+    ∀ {l l' : List (String × Evident.Verification.Assurance.Interval)},
+    l.all (plainVar ·.1) = true → l'.all (plainVar ·.1) = true →
+    (joinJson l).toList ++ [']'] = (joinJson l').toList ++ [']'] → l = l'
+  | [], [], _, _, _ => rfl
+  | [], a :: l, _, _, h | a :: l, [], _, _, h => by
+    obtain ⟨t, ht⟩ := joinJson_head a l
+    simp [joinJson, ht] at h
+  | [a], [a'], h1, h1', h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h1 h1'
+    simp only [joinJson] at h
+    rw [(constraintJson_append h1 h1' h).1]
+  | [a], a' :: b' :: r', h1, h1', h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h1 h1'
+    simp only [joinJson, String.toList_append, List.append_assoc] at h
+    have := (constraintJson_append h1 h1'.1 h).2
+    simp at this
+  | a' :: b' :: r', [a], h1', h1, h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h1 h1'
+    simp only [joinJson, String.toList_append, List.append_assoc] at h
+    have := (constraintJson_append h1'.1 h1 h).2
+    simp at this
+  | a :: b :: r, a' :: b' :: r', h1, h1', h => by
+    rw [List.all_cons, Bool.and_eq_true] at h1 h1'
+    simp only [joinJson, String.toList_append, List.append_assoc] at h
+    obtain ⟨e, h⟩ := constraintJson_append h1.1 h1'.1 h
+    simp only [show ("," : String).toList = [','] by decide, List.cons_append, List.nil_append,
+      List.cons.injEq, true_and] at h
+    rw [e, joinJson_injective h1.2 h1'.2 h]
+
+/-- The JSON text of a range whose variables are `DomainTable.plainVar` determines the range,
+the order of its constraints included. -/
+theorem DomainTable.json_injective {d d' : Evident.Verification.Assurance.Domain}
+    (hd : d.constraints.all (plainVar ·.1) = true) (hd' : d'.constraints.all (plainVar ·.1) = true)
+    (h : json d = json d') : d = d' := by
+  have t := congrArg String.toList h
+  simp only [json, String.toList_append,
+    show ("[" : String).toList = ['['] by decide, show ("]" : String).toList = [']'] by decide,
+    List.cons_append, List.nil_append, List.cons.injEq, true_and] at t
+  cases d
+  cases d'
+  exact congrArg _ (joinJson_injective hd hd' t)
+
+/-- The line that is printed for an id determines the range: two entries with the same line
+for the same id are equal, the order of the constraints included. -/
+theorem DomainTable.line_injective {id l : String}
+    {e e' : Option Evident.Verification.Assurance.Domain}
+    (h : line id e = .ok l) (h' : line id e' = .ok l) : e = e' := by
+  unfold line at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  split at h
+  case isFalse => cases h
+  split at h'
+  case isFalse => cases h'
+  rename_i p p'
+  cases h
+  have h' := Except.ok.inj h'
+  rw [String.append_left_inj, String.append_right_inj] at h'
+  match e, e' with
+  | none, none => rfl
+  | some d, some d' =>
+    simp only [entryText, String.append_right_inj] at h'
+    simp only [Option.map_some, Option.getD_some] at p p'
+    exact congrArg some (json_injective p' p h').symm
+  | none, some _ | some _, none =>
+    have t := congrArg String.toList h'
+    simp [entryText] at t
+
+/-- The subject of a requirement in its line: `-` for none. -/
+def RequirementLine.subjectText : Option String → String
+  | none => "-"
+  | some s => s
+
+/-- The range of a requirement in its line: `-` for none, `DomainTable.json` otherwise. -/
+def RequirementLine.domainText : Option Evident.Verification.Assurance.Domain → String
+  | none => "-"
+  | some d => DomainTable.json d
+
+/-- The assumptions a requirement allows in its line: `-` for none, the names joined by `+` in
+their order otherwise. -/
+def RequirementLine.allowedText : List String → String
+  | [] => "-"
+  | a :: l => AssumptionTable.joinNames (a :: l)
+
+/-- A requirement's line without its line break. -/
+def RequirementLine.body (r : Evident.Verification.Assurance.AllowingRequirement) : String :=
+  "claim=" ++ r.claim ++ "\trequired=" ++ Status.text r.required ++ "\tsubject=" ++
+    subjectText r.subject ++ "\tdomain=" ++ domainText r.domain ++ "\tallowed=" ++
+    allowedText r.allowed
+
+/-- The requirements that `requirementLine` prints: an id and a subject that are
+`SubjectTable.plain`, a range whose variables are `DomainTable.plainVar`, and allowed names that
+are `AssumptionTable.plainName`, not `-`, and each given once. This is what
+`scripts/claims-pin.py` accepts. -/
+def RequirementLine.wellFormed (r : Evident.Verification.Assurance.AllowingRequirement) : Bool :=
+  SubjectTable.plain r.claim && (r.subject.map SubjectTable.plain).getD true &&
+    (r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true &&
+    r.allowed.all (fun a => AssumptionTable.plainName a && a != "-") && decide r.allowed.Nodup
+
+/-- A requirement as one line, `claim=<id><TAB>required=<status><TAB>subject=<s><TAB>
+domain=<json><TAB>allowed=<a>+<b>` and a line break (`RequirementLine.body`), with `-` for no
+subject, no range (`DomainTable.json` otherwise) and no allowed assumption; the names allowed in
+their order. This is the format that `scripts/claims-pin.py verify --requires` reads, so that a
+unit can pin the requirements its check asks: which claim id, subject and range each one reads,
+and what it allows. An error for a requirement that is not `RequirementLine.wellFormed`, which
+is every requirement whose line the script rejects; the line of a requirement that is
+determines it (`requirementLine_injective`). -/
+def requirementLine (r : Evident.Verification.Assurance.AllowingRequirement) :
+    Except String String :=
+  if !SubjectTable.plain r.claim then
+    .error s!"requirements: the claim id {r.claim.quote} is empty, - or has a tab or a line break"
+  else if !(r.subject.map SubjectTable.plain).getD true then
+    .error s!"requirements: the subject of a requirement on {r.claim} is empty, - or has a tab or a line break"
+  else if !(r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true then
+    .error s!"requirements: a variable of the range of a requirement on {r.claim} is empty, - or has a \", a \\ or a control character"
+  else if !r.allowed.all (fun a => AssumptionTable.plainName a && a != "-") then
+    .error s!"requirements: an assumption allowed by a requirement on {r.claim} is empty, - or has a +, a tab or a line break"
+  else if !decide r.allowed.Nodup then
+    .error s!"requirements: an assumption allowed by a requirement on {r.claim} is given twice"
+  else .ok (RequirementLine.body r ++ "\n")
+
+/-- The requirements of the profile `p`, one line each (`requirementLine`), in the order of `p`.
+A unit prints the profile that its check runs (`parseAllowingProfile` of the same spec). An
+error for the empty profile, whose text the script rejects, and for the first requirement that
+`requirementLine` refuses. The text determines the profile (`requirementLines_injective`). -/
+def requirementLines (p : Evident.Verification.Assurance.AllowingProfile) :
+    Except String String :=
+  if p.isEmpty then .error "requirements: the profile has no requirement"
+  else String.join <$> p.mapM requirementLine
+
+/-- A text without a tab and without a line break. -/
+private def sepFree (s : String) : Bool := s.toList.all fun c => c != '\t' && c != '\n'
+
+private theorem sepFree_append (a b : String) : sepFree (a ++ b) = (sepFree a && sepFree b) := by
+  simp only [sepFree, String.toList_append, List.all_append]
+
+private theorem not_mem_of_sepFree {s : String} (h : sepFree s = true) :
+    '\t' ∉ s.toList ∧ '\n' ∉ s.toList := by
+  simp only [sepFree, List.all_eq_true] at h
+  exact ⟨fun m => by simpa using h _ m, fun m => by simpa using h _ m⟩
+
+private theorem sepFree_plain {s : String} (h : SubjectTable.plain s = true) : sepFree s = true := by
+  simp only [SubjectTable.plain, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  have := h.2 c hc
+  simp only [bne_iff_ne, ne_eq, Bool.and_eq_true] at this ⊢
+  exact ⟨this.1.1, this.1.2⟩
+
+private theorem sepFree_plainName {s : String} (h : AssumptionTable.plainName s = true) :
+    sepFree s = true := by
+  simp only [AssumptionTable.plainName, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  have := h.2 c hc
+  simp only [bne_iff_ne, ne_eq, Bool.and_eq_true] at this ⊢
+  exact ⟨this.1.1.2, this.1.2⟩
+
+private theorem sepFree_int (i : Int) : sepFree (toString i) = true := by
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  rcases int_chars i c hc with e | e
+  · subst e; decide
+  · simp only [bne_iff_ne, ne_eq, Bool.and_eq_true]
+    exact ⟨fun h => by subst h; revert e; decide, fun h => by subst h; revert e; decide⟩
+
+private theorem sepFree_plainVar {s : String} (h : DomainTable.plainVar s = true) :
+    sepFree s = true := by
+  simp only [DomainTable.plainVar, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  have := (h.2 c hc).2
+  simp only [bne_iff_ne, ne_eq, Bool.and_eq_true]
+  exact ⟨fun e => by subst e; revert this; decide, fun e => by subst e; revert this; decide⟩
+
+private theorem sepFree_joinJson :
+    ∀ {l : List (String × Evident.Verification.Assurance.Interval)},
+    l.all (DomainTable.plainVar ·.1) = true → sepFree (DomainTable.joinJson l) = true
+  | [], _ => by decide
+  | [a], h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h
+    simp only [DomainTable.joinJson, DomainTable.constraintJson, sepFree_append, sepFree_int,
+      sepFree_plainVar h]
+    decide
+  | a :: b :: r, h => by
+    rw [List.all_cons, Bool.and_eq_true] at h
+    simp only [DomainTable.joinJson, DomainTable.constraintJson, sepFree_append, sepFree_int,
+      sepFree_plainVar h.1, sepFree_joinJson h.2]
+    decide
+
+private theorem sepFree_joinNames : ∀ {l : List String},
+    l.all AssumptionTable.plainName = true → sepFree (AssumptionTable.joinNames l) = true
+  | [], _ => by decide
+  | [a], h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h
+    exact sepFree_plainName h
+  | a :: b :: r, h => by
+    rw [List.all_cons, Bool.and_eq_true] at h
+    simp only [AssumptionTable.joinNames, sepFree_append, sepFree_plainName h.1,
+      sepFree_joinNames h.2]
+    decide
+
+private theorem status_text_injective {s s' : Status} (h : Status.text s = Status.text s') :
+    s = s' := by
+  cases s <;> cases s' <;> first | rfl | exact absurd h (by decide)
+
+private theorem sepFree_status (s : Status) : sepFree (Status.text s) = true := by
+  cases s <;> decide
+
+/-- What `RequirementLine.wellFormed` gives, field by field. -/
+private theorem wellFormed_parts {r : Evident.Verification.Assurance.AllowingRequirement}
+    (h : RequirementLine.wellFormed r = true) :
+    SubjectTable.plain r.claim = true ∧ (r.subject.map SubjectTable.plain).getD true = true ∧
+      (r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true ∧
+      r.allowed.all (fun a => AssumptionTable.plainName a && a != "-") = true ∧
+      r.allowed.Nodup := by
+  simp only [RequirementLine.wellFormed, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+
+private theorem sepFree_subjectText {s : Option String}
+    (h : (s.map SubjectTable.plain).getD true = true) :
+    sepFree (RequirementLine.subjectText s) = true := by
+  cases s with
+  | none => decide
+  | some s => exact sepFree_plain h
+
+private theorem sepFree_domainText {d : Option Evident.Verification.Assurance.Domain}
+    (h : (d.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true) :
+    sepFree (RequirementLine.domainText d) = true := by
+  cases d with
+  | none => decide
+  | some d =>
+    simp only [RequirementLine.domainText, DomainTable.json, sepFree_append,
+      sepFree_joinJson h]
+    decide
+
+private theorem allowed_plainName {l : List String}
+    (h : l.all (fun a => AssumptionTable.plainName a && a != "-") = true) :
+    l.all AssumptionTable.plainName = true :=
+  List.all_eq_true.2 fun x m => by
+    have := List.all_eq_true.1 h x m
+    simp only [Bool.and_eq_true] at this
+    exact this.1
+
+private theorem sepFree_allowedText {l : List String}
+    (h : l.all (fun a => AssumptionTable.plainName a && a != "-") = true) :
+    sepFree (RequirementLine.allowedText l) = true := by
+  cases l with
+  | nil => decide
+  | cons a l => exact sepFree_joinNames (allowed_plainName h)
+
+private theorem subjectText_injective {s s' : Option String}
+    (h : (s.map SubjectTable.plain).getD true = true)
+    (h' : (s'.map SubjectTable.plain).getD true = true)
+    (e : RequirementLine.subjectText s = RequirementLine.subjectText s') : s = s' := by
+  match s, s' with
+  | none, none => rfl
+  | some a, some b => exact congrArg some e
+  | none, some b =>
+    simp only [RequirementLine.subjectText] at e
+    subst e
+    revert h'
+    decide
+  | some a, none =>
+    simp only [RequirementLine.subjectText] at e
+    subst e
+    revert h
+    decide
+
+private theorem domainText_injective {d d' : Option Evident.Verification.Assurance.Domain}
+    (h : (d.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true)
+    (h' : (d'.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true)
+    (e : RequirementLine.domainText d = RequirementLine.domainText d') : d = d' := by
+  match d, d' with
+  | none, none => rfl
+  | some a, some b => exact congrArg some (DomainTable.json_injective h h' e)
+  | none, some _ | some _, none =>
+    have t := congrArg String.toList e
+    simp [RequirementLine.domainText, DomainTable.json] at t
+
+private theorem joinNames_ne_dash {a : String} {l : List String}
+    (h : (a :: l).all (fun a => AssumptionTable.plainName a && a != "-") = true) :
+    AssumptionTable.joinNames (a :: l) ≠ "-" := by
+  intro e
+  rw [List.all_cons, Bool.and_eq_true, Bool.and_eq_true] at h
+  cases l with
+  | nil =>
+    simp only [AssumptionTable.joinNames] at e
+    subst e
+    exact absurd h.1.2 (by decide)
+  | cons b r =>
+    have t := congrArg (fun s => s.toList.length) e
+    have hp := (plainName_ne h.1.1).1
+    simp only [AssumptionTable.joinNames, String.toList_append, List.length_append] at t
+    have := List.length_pos_iff.2 hp
+    simp at t
+    omega
+
+private theorem allowedText_injective {l l' : List String}
+    (h : l.all (fun a => AssumptionTable.plainName a && a != "-") = true)
+    (h' : l'.all (fun a => AssumptionTable.plainName a && a != "-") = true)
+    (e : RequirementLine.allowedText l = RequirementLine.allowedText l') : l = l' := by
+  match l, l' with
+  | [], [] => rfl
+  | [], a :: l => exact absurd e.symm (joinNames_ne_dash h')
+  | a :: l, [] => exact absurd e (joinNames_ne_dash h)
+  | a :: l, a' :: l' =>
+    exact AssumptionTable.joinNames_injective (allowed_plainName h) (allowed_plainName h') e
+
+/-- The body of the line of a well-formed requirement determines the requirement. -/
+theorem RequirementLine.body_injective {r r' : Evident.Verification.Assurance.AllowingRequirement}
+    (h : wellFormed r = true) (h' : wellFormed r' = true) (e : body r = body r') : r = r' := by
+  obtain ⟨hc, hs, hd, ha, -⟩ := wellFormed_parts h
+  obtain ⟨hc', hs', hd', ha', -⟩ := wellFormed_parts h'
+  obtain ⟨⟨c, q, s, d⟩, a⟩ := r
+  obtain ⟨⟨c', q', s', d'⟩, a'⟩ := r'
+  have t := congrArg String.toList e
+  simp only [body, String.toList_append, List.append_assoc,
+    show ("claim=" : String).toList = ['c', 'l', 'a', 'i', 'm', '='] by decide,
+    show ("\trequired=" : String).toList =
+      ['\t', 'r', 'e', 'q', 'u', 'i', 'r', 'e', 'd', '='] by decide,
+    show ("\tsubject=" : String).toList = ['\t', 's', 'u', 'b', 'j', 'e', 'c', 't', '='] by decide,
+    show ("\tdomain=" : String).toList = ['\t', 'd', 'o', 'm', 'a', 'i', 'n', '='] by decide,
+    show ("\tallowed=" : String).toList =
+      ['\t', 'a', 'l', 'l', 'o', 'w', 'e', 'd', '='] by decide,
+    List.cons_append, List.nil_append, List.cons.injEq, true_and] at t
+  obtain ⟨e1, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_plain hc)).1
+    (not_mem_of_sepFree (sepFree_plain hc')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  obtain ⟨e2, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_status q)).1
+    (not_mem_of_sepFree (sepFree_status q')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  obtain ⟨e3, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_subjectText hs)).1
+    (not_mem_of_sepFree (sepFree_subjectText hs')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  obtain ⟨e4, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_domainText hd)).1
+    (not_mem_of_sepFree (sepFree_domainText hd')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  have ec : c = c' := String.toList_inj.mp e1
+  have eq : q = q' := status_text_injective (String.toList_inj.mp e2)
+  have es : s = s' := subjectText_injective hs hs' (String.toList_inj.mp e3)
+  have ed : d = d' := domainText_injective hd hd' (String.toList_inj.mp e4)
+  have ea : a = a' := allowedText_injective ha ha' (String.toList_inj.mp t)
+  subst ec eq es ed ea
+  rfl
+
+private theorem requirementLine_ok {r : Evident.Verification.Assurance.AllowingRequirement}
+    {l : String} (h : requirementLine r = .ok l) :
+    RequirementLine.wellFormed r = true ∧ l = RequirementLine.body r ++ "\n" := by
+  unfold requirementLine at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  cases h
+  refine ⟨?_, rfl⟩
+  simp_all [RequirementLine.wellFormed]
+
+/-- The line of a requirement determines it. -/
+theorem requirementLine_injective {r r' : Evident.Verification.Assurance.AllowingRequirement}
+    {l : String} (h : requirementLine r = .ok l) (h' : requirementLine r' = .ok l) : r = r' := by
+  obtain ⟨w, rfl⟩ := requirementLine_ok h
+  obtain ⟨w', e⟩ := requirementLine_ok h'
+  rw [String.append_left_inj] at e
+  exact RequirementLine.body_injective w w' e
+
+private theorem not_mem_of_sepFree_body {r : Evident.Verification.Assurance.AllowingRequirement}
+    (w : RequirementLine.wellFormed r = true) : '\n' ∉ (RequirementLine.body r).toList := by
+  obtain ⟨hc, hs, hd, ha, -⟩ := wellFormed_parts w
+  intro m
+  simp only [RequirementLine.body, String.toList_append, List.mem_append] at m
+  rcases m with ((((((((m | m) | m) | m) | m) | m) | m) | m) | m) | m
+  all_goals first
+    | exact (not_mem_of_sepFree (sepFree_plain hc)).2 m
+    | exact (not_mem_of_sepFree (sepFree_status _)).2 m
+    | exact (not_mem_of_sepFree (sepFree_subjectText hs)).2 m
+    | exact (not_mem_of_sepFree (sepFree_domainText hd)).2 m
+    | exact (not_mem_of_sepFree (sepFree_allowedText ha)).2 m
+    | (revert m; decide)
+
+private theorem lines_append_injective {r r' : Evident.Verification.Assurance.AllowingRequirement}
+    {x x' : String} (w : RequirementLine.wellFormed r = true)
+    (w' : RequirementLine.wellFormed r' = true)
+    (e : RequirementLine.body r ++ "\n" ++ x = RequirementLine.body r' ++ "\n" ++ x') :
+    r = r' ∧ x = x' := by
+  have t := congrArg String.toList e
+  simp only [String.toList_append, List.append_assoc,
+    show ("\n" : String).toList = ['\n'] by decide, List.cons_append, List.nil_append] at t
+  obtain ⟨e1, e2⟩ := sep_unique (not_mem_of_sepFree_body w) (not_mem_of_sepFree_body w') t
+  exact ⟨RequirementLine.body_injective w w' (String.toList_inj.mp e1), String.toList_inj.mp e2⟩
+
+private theorem mapM_requirementLine :
+    ∀ {p : Evident.Verification.Assurance.AllowingProfile} {ls : List String},
+    p.mapM requirementLine = .ok ls →
+      ls = p.map (fun r => RequirementLine.body r ++ "\n") ∧
+        ∀ r ∈ p, RequirementLine.wellFormed r = true
+  | [], ls, h => by
+    simp only [List.mapM_nil, pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    simp
+  | x :: xs, ls, h => by
+    rw [List.mapM_cons] at h
+    cases hx : requirementLine x with
+    | error e => simp [hx, bind, Except.bind] at h
+    | ok b =>
+      cases hxs : xs.mapM requirementLine with
+      | error e => simp [hx, hxs, bind, Except.bind] at h
+      | ok bs =>
+        simp only [hx, hxs, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        obtain ⟨w, rfl⟩ := requirementLine_ok hx
+        obtain ⟨e, ws⟩ := mapM_requirementLine hxs
+        refine ⟨by simp [e], fun r hr => ?_⟩
+        rcases List.mem_cons.1 hr with rfl | hr
+        · exact w
+        · exact ws r hr
+
+private theorem joinLines_injective :
+    ∀ {p p' : Evident.Verification.Assurance.AllowingProfile},
+    (∀ r ∈ p, RequirementLine.wellFormed r = true) →
+    (∀ r ∈ p', RequirementLine.wellFormed r = true) →
+    (String.join (p.map fun r => RequirementLine.body r ++ "\n")).toList =
+      (String.join (p'.map fun r => RequirementLine.body r ++ "\n")).toList → p = p'
+  | [], [], _, _, _ => rfl
+  | [], r :: p, _, _, e | r :: p, [], _, _, e => by
+    simp [String.join_cons, String.toList_append] at e
+  | r :: p, r' :: p', w, w', e => by
+    have e := String.toList_inj.mp e
+    rw [List.map_cons, List.map_cons, String.join_cons, String.join_cons] at e
+    have := lines_append_injective (w r List.mem_cons_self) (w' r' List.mem_cons_self) e
+    rw [this.1, joinLines_injective (fun x m => w x (List.mem_cons_of_mem _ m))
+      (fun x m => w' x (List.mem_cons_of_mem _ m)) (congrArg String.toList this.2)]
+
+/-- The text of a profile determines the profile, the order of its requirements included. -/
+theorem requirementLines_injective {p p' : Evident.Verification.Assurance.AllowingProfile}
+    {l : String} (h : requirementLines p = .ok l) (h' : requirementLines p' = .ok l) : p = p' := by
+  unfold requirementLines at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  cases hm : p.mapM requirementLine with
+  | error e => simp [hm, Functor.map, Except.map] at h
+  | ok ls =>
+    cases hm' : p'.mapM requirementLine with
+    | error e => simp [hm', Functor.map, Except.map] at h'
+    | ok ls' =>
+      simp only [hm, hm', Functor.map, Except.map, Except.ok.injEq] at h h'
+      obtain ⟨e, w⟩ := mapM_requirementLine hm
+      obtain ⟨e', w'⟩ := mapM_requirementLine hm'
+      subst e e'
+      exact joinLines_injective w w' (congrArg String.toList (h.trans h'.symm))
+
+
+/-! There is no printer for an inventory (`Evident.Verification.Assurance.Inventory`,
+`ClaimInventory`): an inventory is a function, with no list of the ids it counts, and the
+expected number of records of each id is meant to be a value that does not come from the code
+that issues the claims. A unit writes it by hand, as a committed file that
+`scripts/claims-pin.py verify --expect` reads. -/
+
 end Evidentc
 
 open Evidentc in
@@ -2248,3 +3274,155 @@ open Evidentc in
 #guard ((rangeClaimsExample .proven).filterMap
   (Claim.toStdWithAboutOver assumeBound (fun _ => none) domainOfTwice)).map (·.domain) =
   [some ⟨[("x", ⟨0, 10⟩), ("x", ⟨0, 20⟩)]⟩, none]
+-- The printed assumption table: the three entries, an id that occurs twice printed once, and
+-- the names and ids that are refused.
+open Evidentc in
+#guard assumptionTableLines
+    (fun id => if id == "a" then some [] else if id == "b" then none else some ["x", "y"])
+    [⟨"a", .proven, "", ""⟩, ⟨"b", .tested, "", ""⟩, ⟨"c", .assumed, "", ""⟩,
+      ⟨"a", .refuted, "", ""⟩] matches
+  .ok "a\tnone\nb\tunknown\nc\tnames\tx+y\n"
+open Evidentc in
+#guard ["x+y", "", "x\ty", "x\ny"].all fun name =>
+  assumptionTableLines (fun _ => some ["x", name]) [⟨"a", .proven, "", ""⟩] matches .error _
+open Evidentc in
+#guard ["", "a\tb", "a\nb"].all fun id =>
+  assumptionTableLines (fun _ => some []) [⟨id, .proven, "", ""⟩] matches .error _
+-- The printed subject table: a subject and none, an id that occurs twice printed once, and the
+-- subjects and ids that are refused.
+open Evidentc in
+#guard subjectTableLines subjectOfExample
+    [⟨"stability", .proven, "", ""⟩, ⟨"a", .tested, "", ""⟩, ⟨"stability", .refuted, "", ""⟩]
+  matches .ok "stability\tsubject\tmodel\na\tnone\n"
+open Evidentc in
+#guard ["", "-", "x\ty", "x\ny", "x\ry"].all fun s =>
+  subjectTableLines (fun _ => some s) [⟨"a", .proven, "", ""⟩] matches .error _
+open Evidentc in
+#guard ["", "-", "a\tb", "a\nb", "a\rb"].all fun id =>
+  (subjectTableLines (fun _ => none) [⟨id, .proven, "", ""⟩] matches .error _) &&
+  (domainTableLines (fun _ => none) [⟨id, .proven, "", ""⟩] matches .error _)
+-- The printed range table: a range as canonical JSON (sorted keys, no space, negative bounds
+-- with `-`), no range, the range of every input, and the variables that are refused.
+open Evidentc in
+#guard domainTableLines domainOfExample (rangeClaimsExample .proven) matches
+  .ok "bound\trange\t[{\"hi\":10,\"lo\":0,\"var\":\"x\"}]\na\tnone\n"
+open Evidentc in
+#guard domainTableLines (fun _ => some ⟨[("x", ⟨-3, -1⟩), ("y", ⟨0, 0⟩)]⟩)
+    [⟨"a", .proven, "", ""⟩] matches
+  .ok "a\trange\t[{\"hi\":-1,\"lo\":-3,\"var\":\"x\"},{\"hi\":0,\"lo\":0,\"var\":\"y\"}]\n"
+open Evidentc in
+#guard domainTableLines (fun _ => some ⟨[]⟩) [⟨"a", .proven, "", ""⟩] matches .ok "a\trange\t[]\n"
+open Evidentc in
+#guard ["", "-", "x\"y", "x\\y", "x\ty", "x\x01y"].all fun v =>
+  domainTableLines (fun _ => some ⟨[(v, ⟨0, 1⟩)]⟩) [⟨"a", .proven, "", ""⟩] matches .error _
+-- The printed requirements: an id, a subject, allowed names in their order, a range, and the
+-- values that are refused.
+open Evidentc in
+#guard (parseAllowingProfile "a@rust=proven/y+x,b=tested" >>= requirementLines) matches
+  .ok "claim=a\trequired=proven\tsubject=rust\tdomain=-\tallowed=y+x\nclaim=b\trequired=tested\tsubject=-\tdomain=-\tallowed=-\n"
+open Evidentc in
+#guard requirementLines [over "bound" 2 5 ["x"]] matches
+  .ok "claim=bound\trequired=proven\tsubject=-\tdomain=[{\"hi\":5,\"lo\":2,\"var\":\"x\"}]\tallowed=x\n"
+open Evidentc in
+#guard [{ claim := "-", required := .proven : Evident.Verification.Assurance.AllowingRequirement },
+    { claim := "a", required := .proven, subject := some "-" },
+    { claim := "a", required := .proven, allowed := ["-"] },
+    { claim := "a", required := .proven, allowed := ["x+y"] },
+    { claim := "a", required := .proven, allowed := ["x", "y", "x"] },
+    { claim := "a\rb", required := .proven },
+    { claim := "a", required := .proven, subject := some "s\rt" },
+    { claim := "a", required := .proven, domain := some ⟨[("-", ⟨0, 1⟩)]⟩ },
+    { claim := "a", required := .proven, domain := some ⟨[("x\"", ⟨0, 1⟩)]⟩ }].all fun r =>
+  requirementLines [r] matches .error _
+-- The empty profile is refused, as the script rejects a file with no requirement.
+open Evidentc in
+#guard requirementLines [] matches .error _
+-- A spec with an assumption allowed twice parses, and its line is refused.
+open Evidentc in
+#guard (parseAllowingProfile "a=proven/x+x" >>= requirementLines) matches .error _
+-- A proven claim that rests on a named assumption is written `unknown`, with the names in its
+-- scope, and meets no requirement read from the manifest; without the assumption it is written
+-- unchanged, and an `assumed` or `refuted` claim keeps its status.
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .refuted, "T", "s", [], ["x"], none, none⟩) =
+  Claim.json ⟨"b", .refuted, "T", "s"⟩
+-- A conclusion derived under assumptions from a refuted premise and an assumed one is refuted
+-- and carries the name of the assumed premise; it is written `refuted`.
+open Evidentc in
+#guard ((Evident.Verification.Assurance.deriveFromUnder
+    [⟨"p", .refuted, "e", "s", [], [], none, none⟩, ⟨"a", .assumed, "e", "s", [], [], none, none⟩]
+    "c" "e" "s" ["p", "a"]).map fun c => (c.assumptions, (Claim.ofStd c).status)) =
+  some (["a"], .refuted)
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .proven, "T", "s", [], ["x", "y"], none, none⟩) =
+  "{\"claim\": \"b\", \"status\": \"unknown\", \"evidence\": \"T\", \"scope\": \"s [written as " ++
+    "unknown, not proven: it rests on the assumptions x, y, and a manifest claim has no field " ++
+    "for assumptions]\"}"
+open Evidentc in
+#guard (Claim.ofStd ⟨"b", .tested, "T", "s", [], ["x"], none, none⟩).status == .unknown
+open Evidentc in
+#guard unmetRequirements [Claim.ofStd ⟨"b", .proven, "T", "s", [], ["x"], none, none⟩]
+    "b=tested" matches .ok [_]
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .proven, "T", "s", ["p"], [], none, none⟩) =
+  Claim.json ⟨"b", .proven, "T", "s"⟩
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .assumed, "T", "s", [], ["x"], none, none⟩) =
+  Claim.json ⟨"b", .assumed, "T", "s"⟩
+-- A proven, tested or assumed claim about a subject or over a range is written `unknown`, and
+-- meets no requirement read from the manifest; a refuted one keeps its status.
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .proven, "T", "s", [], [], some "m", none⟩) =
+  "{\"claim\": \"b\", \"status\": \"unknown\", \"evidence\": \"T\", \"scope\": \"s [written as " ++
+    "unknown, not proven: it is about the subject m, and a manifest claim has no field for a " ++
+    "subject or a range]\"}"
+open Evidentc in
+#guard (Claim.ofStd ⟨"b", .tested, "T", "s", [], [], none, some ⟨[("x", ⟨0, 10⟩)]⟩⟩).scope =
+  "s [written as unknown, not tested: it is over a range of inputs, and a manifest claim has " ++
+    "no field for a subject or a range]"
+open Evidentc in
+#guard (Claim.ofStd ⟨"b", .proven, "T", "s", [], [], some "m", some ⟨[("x", ⟨0, 10⟩)]⟩⟩).scope =
+  "s [written as unknown, not proven: it is about the subject m and over a range of inputs, " ++
+    "and a manifest claim has no field for a subject or a range]"
+open Evidentc in
+#guard unmetRequirements [Claim.ofStd ⟨"b", .proven, "T", "s", [], [], some "m", none⟩]
+    "b=tested" matches .ok [_]
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .refuted, "T", "s", [], [], some "m", some ⟨[]⟩⟩) =
+  Claim.json ⟨"b", .refuted, "T", "s"⟩
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .assumed, "T", "s", [], [], some "m", some ⟨[]⟩⟩) =
+  "{\"claim\": \"b\", \"status\": \"unknown\", \"evidence\": \"T\", \"scope\": \"s [written as " ++
+    "unknown, not assumed: it is about the subject m and over a range of inputs, and a manifest " ++
+    "claim has no field for a subject or a range]\"}"
+-- Read back, an assumed claim about a subject or over a range meets no requirement at level
+-- `assumed` about no subject and no range that it does not meet itself; with neither it is
+-- written unchanged, and a refuted one stays refuted.
+open Evidentc in
+#guard
+  let r : Evident.Verification.Assurance.Requirement := ⟨"x", .assumed, none, none⟩
+  [(⟨"x", .assumed, "e", "sc", [], [], some "s", none⟩ : Evident.Verification.Assurance.Claim),
+    ⟨"x", .assumed, "e", "sc", [], [], none, some ⟨[("v", ⟨0, 1⟩)]⟩⟩,
+    ⟨"x", .assumed, "e", "sc", [], ["h"], some "s", none⟩,
+    ⟨"x", .assumed, "e", "sc", [], [], some "s", some ⟨[("v", ⟨0, 1⟩)]⟩⟩,
+    ⟨"x", .proven, "e", "sc", [], [], some "s", none⟩].all fun c =>
+      !r.holdsAllowing ["x"] [c] && !r.holdsAllowing ["x"] [(Claim.ofStd c).toStd] &&
+        (Claim.ofStd c).status == .unknown
+-- The case that stays: an assumed claim with neither a subject nor a range loses the names of
+-- its assumptions, so read back it meets a requirement that allows its own id and not them.
+open Evidentc in
+#guard
+  let r : Evident.Verification.Assurance.Requirement := ⟨"x", .assumed, none, none⟩
+  let c : Evident.Verification.Assurance.Claim := ⟨"x", .assumed, "e", "sc", [], ["h"], none, none⟩
+  !r.holdsAllowing ["x"] [c] && r.holdsAllowing ["x"] [(Claim.ofStd c).toStd]
+open Evidentc in
+#guard [(⟨"x", .refuted, "e", "sc", [], [], some "s", none⟩ :
+      Evident.Verification.Assurance.Claim),
+    ⟨"x", .refuted, "e", "sc", [], [], none, some ⟨[("v", ⟨0, 1⟩)]⟩⟩].all fun c =>
+  (Claim.ofStd c).status == .refuted
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .assumed, "T", "s", [], [], none, none⟩) =
+  Claim.json ⟨"b", .assumed, "T", "s"⟩
+open Evidentc in
+#guard (Evident.Verification.Assurance.Requirement.mk "x" .assumed none none).holdsAllowing ["x"]
+  [(Claim.ofStd ⟨"x", .assumed, "e", "sc", [], [], none, none⟩).toStd]

@@ -1,0 +1,84 @@
+# claims-pin v2
+kind=domain	claim=channel_bound_under_rust_contract	domain=-
+kind=domain	claim=channel_bound_under_wgsl_contract	domain=-
+kind=domain	claim=channel_error_bound_rust	domain=-
+kind=domain	claim=conservative_extension	domain=-
+kind=domain	claim=contract_instances	domain=-
+kind=domain	claim=cpu_controls	domain=-
+kind=domain	claim=cpu_matches_vectors	domain=-
+kind=domain	claim=exp_polynomial_error_bound	domain=-
+kind=domain	claim=gpu_control	domain=-
+kind=domain	claim=lavapipe_exp_within_relative_reading	domain=-
+kind=domain	claim=lavapipe_exp_within_wgsl_bound	domain=-
+kind=domain	claim=other_platforms	domain=-
+kind=domain	claim=program_checked	domain=-
+kind=domain	claim=reference_matches_python	domain=-
+kind=domain	claim=reference_within_margin	domain=-
+kind=domain	claim=rust_exp_exhaustive	domain=-
+kind=domain	claim=rust_exp_sample	domain=-
+kind=domain	claim=rust_exp_within_bound	domain=-
+kind=domain	claim=rust_f32_is_ieee_binary32	domain=-
+kind=domain	claim=rust_lowering_relative	domain=-
+kind=domain	claim=rust_output_parses	domain=-
+kind=domain	claim=target_semantics_faithful	domain=-
+kind=domain	claim=time_measurements	domain=-
+kind=domain	claim=wesl_output_validates	domain=-
+kind=domain	claim=wgsl_channel_tolerance	domain=-
+kind=domain	claim=wgsl_exp_within_bound	domain=-
+kind=domain	claim=wgsl_lowering_relative	domain=-
+kind=require	claim=channel_error_bound_rust	required=proven	subject=-	domain=-	allowed=-
+kind=require	claim=exp_polynomial_error_bound	required=proven	subject=-	domain=-	allowed=-
+kind=subject	claim=channel_bound_under_rust_contract	subject=-
+kind=subject	claim=channel_bound_under_wgsl_contract	subject=-
+kind=subject	claim=channel_error_bound_rust	subject=-
+kind=subject	claim=conservative_extension	subject=-
+kind=subject	claim=contract_instances	subject=-
+kind=subject	claim=cpu_controls	subject=-
+kind=subject	claim=cpu_matches_vectors	subject=-
+kind=subject	claim=exp_polynomial_error_bound	subject=-
+kind=subject	claim=gpu_control	subject=-
+kind=subject	claim=lavapipe_exp_within_relative_reading	subject=-
+kind=subject	claim=lavapipe_exp_within_wgsl_bound	subject=-
+kind=subject	claim=other_platforms	subject=-
+kind=subject	claim=program_checked	subject=-
+kind=subject	claim=reference_matches_python	subject=-
+kind=subject	claim=reference_within_margin	subject=-
+kind=subject	claim=rust_exp_exhaustive	subject=-
+kind=subject	claim=rust_exp_sample	subject=-
+kind=subject	claim=rust_exp_within_bound	subject=-
+kind=subject	claim=rust_f32_is_ieee_binary32	subject=-
+kind=subject	claim=rust_lowering_relative	subject=-
+kind=subject	claim=rust_output_parses	subject=-
+kind=subject	claim=target_semantics_faithful	subject=-
+kind=subject	claim=time_measurements	subject=-
+kind=subject	claim=wesl_output_validates	subject=-
+kind=subject	claim=wgsl_channel_tolerance	subject=-
+kind=subject	claim=wgsl_exp_within_bound	subject=-
+kind=subject	claim=wgsl_lowering_relative	subject=-
+manifest=out/manifest.json	claim=channel_bound_under_rust_contract	subject=-	domain=-	status=proven	evidence=sha256:a4849fb277e35203f8773abdcfd013f2baf0afd4b91ac1b4b0ada19933d664f8	scope=sha256:801499afb0e24e2c1e242f5a55b33345cd503a0352121adbde09032b1ba8bb00	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=channel_bound_under_wgsl_contract	subject=-	domain=-	status=proven	evidence=sha256:d338e8e3576e7ccc0c34ebdb0d89a03750819bcfab3306e0dafe29fb224b11cd	scope=sha256:72d438f2222271cba22996332df19ae37d0d7f5f18bbfd7ff3be28c630d6ddd8	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=channel_error_bound_rust	subject=-	domain=-	status=assumed	evidence=sha256:a231957a648a8f8108d15ad29dbc90918d806c0ba029a9efade6076e723aa21d	scope=sha256:34828310b2f6fe874b319c89a0b281e1cfcd19d406293ff7e50842dc5562a4b5	carried=rust_exp_within_bound+rust_f32_is_ieee_binary32+target_semantics_faithful	premises=channel_bound_under_rust_contract+rust_lowering_relative+rust_exp_within_bound+rust_f32_is_ieee_binary32+target_semantics_faithful	table=unknown	extra=-
+manifest=out/manifest.json	claim=conservative_extension	subject=-	domain=-	status=proven	evidence=sha256:15b045928b4f84024bc317f6b48e2d5a893aab0c4534b2cdd5301eccc077d90f	scope=sha256:4e28147875ac2fa03082abb6a64ad52d2c46d92fd35d2a262f31fef7bbb7f5fb	carried=-	premises=-	table=none	extra=-
+manifest=out/manifest.json	claim=contract_instances	subject=-	domain=-	status=proven	evidence=sha256:13c9d188826a25d7012f55a9c9fc667d21e1a95bb6d739bb21c710241f2a4da4	scope=sha256:ba2fcf66ff8af6463024bb38a5c944892e828d074a535dcbf5513299813dafe3	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=cpu_controls	subject=-	domain=-	status=tested	evidence=sha256:fe9f7b16cb1a0b12ec8dcce867681dc737f923687c0637b21081811b96e9fdf1	scope=sha256:6d3359201bbbb36a91014005a2fa5e21a8a6bec32555e7c7588676d7ff24c123	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=cpu_matches_vectors	subject=-	domain=-	status=tested	evidence=sha256:e284279ce01dfe2f1bf606ea04c890a82228cb7f7ded23e9177f079f5d775e05	scope=sha256:3e1f412ff354a231ce39fe7845ec3f7260bce798a0d6b55e2fa6811dd155a9fc	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=exp_polynomial_error_bound	subject=-	domain=-	status=proven	evidence=sha256:72d8109855779a71d153a0ba2fb5e0ef177d536ef97a1006bd06ba72c62e569b	scope=sha256:bca5a3e84472c1f40ec120ce2b83396da42a61d6ecd0efb5c1fb774c68c0e49b	carried=-	premises=-	table=none	extra=-
+manifest=out/manifest.json	claim=gpu_control	subject=-	domain=-	status=tested	evidence=sha256:728928ca5334586c6e75bdf63f6e55bfe82ac3a78f4995369a9ece3520510c94	scope=sha256:036471a7e4c408e4515665d9b2b9a143d3b9544e41434f54b790b7ac42f4f250	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=lavapipe_exp_within_relative_reading	subject=-	domain=-	status=tested	evidence=sha256:78bf80e0a8ce28ba6bb9d0c805058dcad9aa0c17217985c6d66f7ef73b1274d9	scope=sha256:3086bd30d19e4fad06a7231b9d44f4e8ce37650c979dd2bff4c8e0511039e68b	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=lavapipe_exp_within_wgsl_bound	subject=-	domain=-	status=refuted	evidence=sha256:c774677c971f0fb44edc52ef95f153c59f6f11c6664d857bec8cec8e09586011	scope=sha256:378996e4b5d77571ab530e7bd7642a4f6a0e6046c4b36d7b941e1420b84a8ebb	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=other_platforms	subject=-	domain=-	status=unknown	evidence=sha256:140bedbf9c3f6d56a9846d2ba7088798683f4da0c248231336e6a05679e4fdfe	scope=sha256:215f7b06732440e161df675e7e88a69e83f8de4078e2017164bdead285132a50	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=program_checked	subject=-	domain=-	status=proven	evidence=sha256:ea7c31d334b12a71c28185010a4c00ab1d74b4c991aab057f2ae32a71fee9f4b	scope=sha256:2515ff065e740d2007f3e4082ab874a5d902e488e51530baef7507f70a80a41d	carried=-	premises=-	table=none	extra=-
+manifest=out/manifest.json	claim=reference_matches_python	subject=-	domain=-	status=tested	evidence=sha256:423119fb36b91484559c6903bc378bebc3ded6001d62001aea5796817ba0cf70	scope=sha256:ab3409bc6268161f19b14f7e1230d5c3c4faa05dc21a133cf087bb9dedecac03	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=reference_within_margin	subject=-	domain=-	status=tested	evidence=sha256:429f8c6b82a18119bc006f4fc5a37a007e7faf07b16612d4d9bde062a1bb6342	scope=sha256:6b3a2c4a0ac0c6e66eb7d9cb2c4f9fa6ef5feee79ee5dbde183d04c3153527f0	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=rust_exp_exhaustive	subject=-	domain=-	status=tested	evidence=sha256:d62de64d62369c483819d18f9235bc5d5659d9c77fec48753321912cadcadd87	scope=sha256:763ba519f37f425fa6cdc8f0ee9db052ae971f5b6badee687954b11589c833be	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=rust_exp_sample	subject=-	domain=-	status=tested	evidence=sha256:c40c87e43d793455f0756be24c683c6d3c0755bfe84c173e7931fabc88d407f9	scope=sha256:2b7996bdf3076a0d56050e0b42725ff1ed216387323495918fba07b1d4671506	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=rust_exp_within_bound	subject=-	domain=-	status=assumed	evidence=sha256:8c27515728953b245e178f93c00e5eabf1647cdd0fc4ed729b773aacc5d87d86	scope=sha256:f0b4adb9d891a7e58c1a144e97b49c140e4241b188ae2f365fc8fb6e2396513e	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=rust_f32_is_ieee_binary32	subject=-	domain=-	status=assumed	evidence=sha256:73dce8e2cf1478e98b5a37e826dd79df1c5a4c71a6f7eabcb1421825743d0a71	scope=sha256:b052b7f50eb3a1e61b5f420b74f3fdee15a6aed88fffb2986c272f38a257db37	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=rust_lowering_relative	subject=-	domain=-	status=proven	evidence=sha256:6378774d501b2ca6b63ac568e7f78a3686169e276853c5f50c6d1c70aba64323	scope=sha256:d0c15225bd7bfdd06e601bf8f992c59d1b4f02a3078ab7a838cfa4e598ab1d13	carried=-	premises=-	table=none	extra=-
+manifest=out/manifest.json	claim=rust_output_parses	subject=-	domain=-	status=tested	evidence=sha256:138f48410064db5fd35e52b376dd173afaba6a053511aca6f336f1b4bedc90e4	scope=sha256:c2c9e49389ce2cb8b2c69cdf210d6dcd6e7fd91f6bcb2dc618323eee7168b028	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=target_semantics_faithful	subject=-	domain=-	status=assumed	evidence=sha256:cd9e10acce358cc5855edc6c4751868da75557b011abb9c6ce448ee9973c8204	scope=sha256:e56e63381f18f06beb10e10ebc66832f9ec9fc417929c8ca673a69bcc6921ae9	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=time_measurements	subject=-	domain=-	status=unknown	evidence=sha256:8662d4a87fd0e741a43e6c86212b7ff5ab2598bc6e51de2df13c5396ec145441	scope=sha256:aad58cbe5fbde963ad75cbff81bdfd9272a34eacc0d48c47872eb99f31805375	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=wesl_output_validates	subject=-	domain=-	status=tested	evidence=sha256:9649263a5750e9268f63dfff727da4465b9ad31ff35bd3f2e09daa1f5f3549d1	scope=sha256:b8dd7e95d23870891bbeb1bb7e88f77c75da17fea4e92d97df34f51bce69fed4	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=wgsl_channel_tolerance	subject=-	domain=-	status=unknown	evidence=sha256:6f0d5f975f5e60e21f34ea55a271d25ae46085c59f442bf1624d7ab11b38ee5e	scope=sha256:a90e9327b14dac340445d0e42a20762a73e7692710bb193d5abbd2ceb611dfce	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=wgsl_exp_within_bound	subject=-	domain=-	status=assumed	evidence=sha256:a23c7b458101e5f5086e0e30cfdf0f9b1b434490c34bc39fca9ec71da02e5717	scope=sha256:7f620bd4c4bf13641ff8051b49811229d3dd854a2399e00a30ae112c3d0edba7	carried=-	premises=-	table=unknown	extra=-
+manifest=out/manifest.json	claim=wgsl_lowering_relative	subject=-	domain=-	status=proven	evidence=sha256:4f7490b8f9dbc815114a4e8a88f84e07712fb2531f2d5a644d401587e59f1313	scope=sha256:60840ea098a5853a34390d43b9d388474033f8b6c5736697609d91e858b09a39	carried=-	premises=-	table=none	extra=-

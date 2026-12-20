@@ -15,6 +15,14 @@ on:
       - "tests/generation/expected/**"
       - "Evidentc/**"
       - "std/**"
+      # Read by the runs: the equality on f32 results that the GPU programs compare with, the
+      # script that writes a run's record and compares it with the committed one, and the files
+      # that fix the Lean toolchain and packages that generate the WGSL.
+      - "scripts/f32_results.rs"
+      - "scripts/tested-claims.py"
+      - "lean-toolchain"
+      - "lakefile.toml"
+      - "lake-manifest.json"
   push:
     branches: [main]
     paths:
@@ -26,6 +34,14 @@ on:
       - "tests/generation/expected/**"
       - "Evidentc/**"
       - "std/**"
+      # Read by the runs: the equality on f32 results that the GPU programs compare with, the
+      # script that writes a run's record and compares it with the committed one, and the files
+      # that fix the Lean toolchain and packages that generate the WGSL.
+      - "scripts/f32_results.rs"
+      - "scripts/tested-claims.py"
+      - "lean-toolchain"
+      - "lakefile.toml"
+      - "lake-manifest.json"
   workflow_dispatch:
 
 permissions:

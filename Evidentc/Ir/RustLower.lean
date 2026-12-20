@@ -144,6 +144,7 @@ def Ir.stmtsToRust : List Ir.Stmt → List Rust.Stmt
   | .loop i c body :: ss => (Ir.Stmt.loop i c body).toRust :: Ir.stmtsToRust ss
 end
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def Ir.Program.toRust (name : String) (p : Ir.Program) : Rust.U32FnDef where
   name := name
   params := p.params
@@ -361,28 +362,39 @@ theorem Ir.Program.toRust_eval (name : String) (p : Ir.Program) (h : p.checked =
   · simp only [hc, and_self, ↓reduceIte]; exact Ir.execStmts_stmtsToRust_eval p.body h.1 _ p.result h.2
   · simp only [hc, ↓reduceIte]
 
-/-- The checked lowering: refuses a program that is not `Ir.Program.checked`: one with a
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.Program.checked`: one with a
 shift of 32 or more, a rotation by 0 or by 32 or more, or a shift, rotation, `+` or `*`
 whose left operand reads no variable. -/
 def Ir.Program.toRust? (name : String) (p : Ir.Program) : Except String Rust.U32FnDef :=
-  if p.checked then .ok (p.toRust name)
-  else .error Ir.Program.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toRust name)
+    else .error Ir.Program.uncheckedMessage
+
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem Ir.Program.toRust?_validName {name : String} {p} {f}
+    (h : Ir.Program.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.Program.toRust? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the Rust AST returns what the IR program
 returns, on every list of arguments. -/
 theorem Ir.Program.toRust?_eval (name : String) (p : Ir.Program) (f : Rust.U32FnDef)
     (hf : p.toRust? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args := by
   unfold Ir.Program.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
     exact p.toRust_eval name h args
   · cases hf
 
-/-- The checked lowering succeeds exactly on checked programs. -/
+/-- The checked lowering succeeds exactly on checked programs with a `Target.validName`
+function name. -/
 theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
-    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.Program.toRust?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -394,7 +406,8 @@ theorem Ir.Program.toRust?_ok_iff (name : String) (p : Ir.Program) :
 
 /-! ## Several result words -/
 
-/-- An `Ir.ArrayProgram` as a Rust function that returns `[u32; N]`. -/
+/-- An `Ir.ArrayProgram` as a Rust function that returns `[u32; N]`.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def Ir.ArrayProgram.toRust (name : String) (p : Ir.ArrayProgram) : Rust.ArrayFnDef where
   name := name
   params := p.params
@@ -402,7 +415,8 @@ def Ir.ArrayProgram.toRust (name : String) (p : Ir.ArrayProgram) : Rust.ArrayFnD
   results := p.results.map Ir.Expr.toRust
 
 /-- An `Ir.ArrayProgram` as a Rust function that updates the array `state: &mut [u32; N]` in
-place: the parameters are bound to the words of the array, and the results are stored back. -/
+place: the parameters are bound to the words of the array, and the results are stored back.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRustInPlace?`. -/
 def Ir.ArrayProgram.toRustInPlace (name state : String) (p : Ir.ArrayProgram) :
     Rust.InPlaceFnDef where
   name := name
@@ -471,26 +485,37 @@ theorem Ir.ArrayProgram.toRust_eval (name : String) (p : Ir.ArrayProgram) (h : p
   · simp only [hc, and_self, ↓reduceIte]; exact Ir.execStmts_stmtsToRust_mapM p.body hb _ p.results hr
   · simp only [hc, ↓reduceIte]
 
-/-- The checked lowering: refuses a program that is not `Ir.ArrayProgram.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.ArrayProgram.checked`. -/
 def Ir.ArrayProgram.toRust? (name : String) (p : Ir.ArrayProgram) : Except String Rust.ArrayFnDef :=
-  if p.checked then .ok (p.toRust name)
-  else .error Ir.ArrayProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toRust name)
+    else .error Ir.ArrayProgram.uncheckedMessage
+
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem Ir.ArrayProgram.toRust?_validName {name : String} {p} {f}
+    (h : Ir.ArrayProgram.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.ArrayProgram.toRust? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the Rust AST returns the words the IR program
 returns, on every list of arguments. -/
 theorem Ir.ArrayProgram.toRust?_eval (name : String) (p : Ir.ArrayProgram) (f : Rust.ArrayFnDef)
     (hf : p.toRust? name = .ok f) (args : List (BitVec 32)) : f.eval args = p.eval args := by
   unfold Ir.ArrayProgram.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
     exact p.toRust_eval name h args
   · cases hf
 
-/-- The checked lowering succeeds exactly on checked programs. -/
+/-- The checked lowering succeeds exactly on checked programs with a `Target.validName`
+function name. -/
 theorem Ir.ArrayProgram.toRust?_ok_iff (name : String) (p : Ir.ArrayProgram) :
-    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.ArrayProgram.toRust?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -517,12 +542,19 @@ theorem Ir.ArrayProgram.toRustInPlace_run (name state : String) (p : Ir.ArrayPro
     exact Ir.execStmts_stmtsToRust_mapM p.body hb _ p.results hr
   · rw [if_neg (fun h' => hp ⟨h'.1, h'.2.1⟩), if_neg hp]
 
-/-- The checked in-place lowering: refuses a program that is not
+/-- The checked in-place lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not
 `Ir.ArrayProgram.inPlaceChecked` for the state name. -/
 def Ir.ArrayProgram.toRustInPlace? (name state : String) (p : Ir.ArrayProgram) :
     Except String Rust.InPlaceFnDef :=
-  if p.inPlaceChecked state then .ok (p.toRustInPlace name state)
-  else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+  Target.checkName name <|
+    if p.inPlaceChecked state then .ok (p.toRustInPlace name state)
+    else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+
+/-- What `toRustInPlace?` emits has a `Target.validName` function name. -/
+theorem Ir.ArrayProgram.toRustInPlace?_validName {name state : String} {p} {f}
+    (h : Ir.ArrayProgram.toRustInPlace? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.ArrayProgram.toRustInPlace? at h; exact h)
 
 /-- Whenever the checked in-place lowering succeeds, the Rust function leaves in every array
 the words the IR program returns on its words. -/
@@ -530,6 +562,7 @@ theorem Ir.ArrayProgram.toRustInPlace?_run (name state : String) (p : Ir.ArrayPr
     (f : Rust.InPlaceFnDef) (hf : p.toRustInPlace? name state = .ok f) (s : List (BitVec 32)) :
     f.run s = p.eval s := by
   unfold Ir.ArrayProgram.toRustInPlace? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -537,10 +570,13 @@ theorem Ir.ArrayProgram.toRustInPlace?_run (name state : String) (p : Ir.ArrayPr
   · cases hf
 
 /-- The checked in-place lowering succeeds exactly on the programs that pass the in-place
-check. -/
+check, with a `Target.validName` function name. -/
 theorem Ir.ArrayProgram.toRustInPlace?_ok_iff (name state : String) (p : Ir.ArrayProgram) :
-    (∃ f, p.toRustInPlace? name state = .ok f) ↔ p.inPlaceChecked state = true := by
+    (∃ f, p.toRustInPlace? name state = .ok f) ↔ p.inPlaceChecked state = true
+      ∧ Target.validName name = true := by
   unfold Ir.ArrayProgram.toRustInPlace?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -659,6 +695,7 @@ theorem Ir.FExpr.hasVar_toRust : ∀ e : Ir.FExpr, e.hasVar = true → e.toRust.
     | zero => simp [Ir.FExpr.hasVar] at h
     | succ n => exact Ir.FExpr.powToRust_hasVar x (n + 1) (by omega)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def Ir.F32Program.toRust (name : String) (p : Ir.F32Program) : Rust.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toRust)
@@ -773,10 +810,17 @@ theorem Ir.F32Program.toRust_eval (name : String) (p : Ir.F32Program) (h : p.che
     (p.toRust name).evalF32 Binary32.rne args = p.eval args :=
   p.toRust_evalF32 Binary32.rne name h args
 
-/-- The checked lowering: refuses a program that is not `Ir.F32Program.checked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that is not `Ir.F32Program.checked`. -/
 def Ir.F32Program.toRust? (name : String) (p : Ir.F32Program) : Except String Rust.F32FnDef :=
-  if p.checked then .ok (p.toRust name)
-  else .error Ir.F32Program.uncheckedMessage
+  Target.checkName name <|
+    if p.checked then .ok (p.toRust name)
+    else .error Ir.F32Program.uncheckedMessage
+
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem Ir.F32Program.toRust?_validName {name : String} {p} {f}
+    (h : Ir.F32Program.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32Program.toRust? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the Rust AST returns what the IR program
 returns, over every binary32 interface and on every list of arguments. -/
@@ -784,16 +828,20 @@ theorem Ir.F32Program.toRust?_eval {F : Type} (ops : Binary32Ops F) (name : Stri
     (p : Ir.F32Program) (f : Rust.F32FnDef) (hf : p.toRust? name = .ok f)
     (args : List (BitVec 32 ⊕ F)) : f.evalF32 ops args = p.evalWith ops args := by
   unfold Ir.F32Program.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
     exact p.toRust_evalF32 ops name h args
   · cases hf
 
-/-- The checked lowering succeeds exactly on checked programs. -/
+/-- The checked lowering succeeds exactly on checked programs with a `Target.validName`
+function name. -/
 theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
-    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true := by
+    (∃ f, p.toRust? name = .ok f) ↔ p.checked = true ∧ Target.validName name = true := by
   unfold Ir.F32Program.toRust?
+  rw [Target.exists_checkName_ok, and_comm]
+  refine and_congr_left fun _ => ?_
   constructor
   · intro ⟨f, hf⟩
     split at hf
@@ -889,5 +937,45 @@ theorem Ir.F32Program.toRust?_ok_iff (name : String) (p : Ir.F32Program) :
 #guard ((Ir.Program.mk ["a", "b"] []
   (.or (.and (.var "a") (.var "b")) (.not (.or (.var "a") (.lit 255))))).toRust "f").eval
   [0xF0F0F0F0, 0x0FF00FF0] = some 0x0FFF0FF0
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+namespace NameTest
+
+/-- `x + 8`. -/
+private def incr8 : Ir.Program := ⟨["x"], [], .add (.var "x") (.lit 8)⟩
+/-- `[x + 8, y]`. -/
+private def pair : Ir.ArrayProgram := ⟨["x", "y"], [], [.add (.var "x") (.lit 8), .var "y"]⟩
+/-- `x + 3.0` in `f32`. -/
+private def addThree : Ir.F32Program := ⟨[("x", .f32)], [], [], .add (.var "x") (.lit 3 0)⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match incr8.toRust? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match pair.toRust? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match pair.toRustInPlace? n "state" with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match addThree.toRust? n with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : incr8.toRust? "inc" = .ok (incr8.toRust "inc") := rfl
+example : pair.toRust? "inc" = .ok (pair.toRust "inc") := rfl
+example : pair.toRustInPlace? "inc" "state" = .ok (pair.toRustInPlace "inc" "state") := rfl
+example : addThree.toRust? "inc" = .ok (addThree.toRust "inc") := rfl
+
+end NameTest
 
 end Evidentc

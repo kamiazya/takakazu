@@ -9,7 +9,10 @@ An `Adapter` is a backend (its capability declarations) together with the target
 lowering, the AST's semantics, the printer, and the proof obligation `sound`: for every program
 legal for the backend's target, the lowered AST returns what the program returns. The
 obligation is a field, so an adapter cannot be built without the proof. `Adapter.emit` lowers
-only what `legalize` accepts; there is no other path to an AST.
+only what `legalize` accepts, under a function name without issue for the target
+(`nameIssuesFor`, since the name is printed verbatim), and reports the diagnostics of both
+otherwise (`legalize`'s, followed by the name's); there is no other path to an AST. What it
+emits has a lower snake case name (`Adapter.emit_isLowerSnake`).
 
 `rustAdapter` and `wgslAdapter` reuse the shared lowerings `Ir.Program.toRust` and
 `Ir.Program.toWgsl` unchanged; their `sound` fields are `Program.toRust_eval_of_legal` and
@@ -39,12 +42,16 @@ structure Adapter where
   sound : ∀ name p, Program.legalFor backend.target p = true →
     ∀ args, eval (lower name p) args = p.eval args
 
-/-- The AST of the program, if `legalize` accepts it, or the diagnostics. -/
+/-- The AST of the program, if `legalize` accepts it and the function name, which is printed
+verbatim, has no issue for the target (`nameIssuesFor`); otherwise the diagnostics of
+`legalize`, followed by those of the name (`nameDiagnostics`). -/
 def Adapter.emit (a : Adapter) (env : List String) (reqs : List Request) (name : String)
     (p : Ir.Program) : Except (List Diagnostic) a.Ast :=
   match legalize a.backend env reqs p with
-  | .ok q => .ok (a.lower name q.1)
-  | .error ds => .error ds
+  | .ok q =>
+    if nameIssuesFor a.backend.target name = [] then .ok (a.lower name q.1)
+    else .error (nameDiagnostics a.backend.target name)
+  | .error ds => .error (ds ++ nameDiagnostics a.backend.target name)
 
 /-- What an adapter emits is the lowering of the program itself, which is legal. -/
 theorem Adapter.emit_eq_lower {a : Adapter} {env : List String} {reqs : List Request}
@@ -53,10 +60,29 @@ theorem Adapter.emit_eq_lower {a : Adapter} {env : List String} {reqs : List Req
   unfold Adapter.emit at h
   split at h
   · next q hq =>
-    cases h
-    obtain ⟨h1, h2, _⟩ := legalize_ok hq
-    exact ⟨by rw [h1], h2⟩
+    split at h
+    · cases h
+      obtain ⟨h1, h2, _⟩ := legalize_ok hq
+      exact ⟨by rw [h1], h2⟩
+    · cases h
   · cases h
+
+/-- What an adapter emits has a function name without issue for the target. -/
+theorem Adapter.emit_name {a : Adapter} {env : List String} {reqs : List Request}
+    {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emit env reqs name p = .ok f) :
+    nameIssuesFor a.backend.target name = [] := by
+  unfold Adapter.emit at h
+  split at h
+  · split at h
+    · assumption
+    · cases h
+  · cases h
+
+/-- What an adapter emits has a lower snake case ASCII function name. -/
+theorem Adapter.emit_isLowerSnake {a : Adapter} {env : List String} {reqs : List Request}
+    {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emit env reqs name p = .ok f) :
+    Target.isLowerSnake name = true :=
+  isLowerSnake_of_nameIssuesFor (Adapter.emit_name h)
 
 /-- What an adapter emits returns what the program returns, on every list of arguments. -/
 theorem Adapter.emit_eval {a : Adapter} {env : List String} {reqs : List Request}
@@ -65,24 +91,36 @@ theorem Adapter.emit_eval {a : Adapter} {env : List String} {reqs : List Request
   obtain ⟨rfl, hl⟩ := Adapter.emit_eq_lower h
   exact a.sound name p hl args
 
-/-- The adapter emits exactly when `legalize` accepts, with the same diagnostics otherwise. -/
+/-- With a `Target.validName` function name, the adapter emits exactly when `legalize`
+accepts, with the same diagnostics otherwise. -/
 theorem Adapter.emit_error {a : Adapter} {env : List String} {reqs : List Request}
-    {name : String} {p : Ir.Program} {ds : List Diagnostic} :
+    {name : String} {p : Ir.Program} {ds : List Diagnostic} (hn : Target.validName name = true) :
     a.emit env reqs name p = .error ds ↔ legalize a.backend env reqs p = .error ds := by
   unfold Adapter.emit
-  split <;> simp_all
+  split <;> simp_all [nameDiagnostics, nameIssuesFor_of_validName hn]
 
-/-- A legal program without diagnostics is emitted as its lowering. -/
+/-- A program that `legalize` rejects is rejected with its diagnostics, followed by those of the
+function name, whatever the name. -/
+theorem Adapter.emit_of_legalize_error {a : Adapter} {env : List String} {reqs : List Request}
+    {name : String} {p : Ir.Program} {ds : List Diagnostic}
+    (h : legalize a.backend env reqs p = .error ds) :
+    a.emit env reqs name p = .error (ds ++ nameDiagnostics a.backend.target name) := by
+  simp [Adapter.emit, h]
+
+/-- A legal program without diagnostics is emitted as its lowering, with a `Target.validName`
+function name. -/
 theorem Adapter.emit_of_legal (a : Adapter) (env : List String) (reqs : List Request)
     (name : String) {p : Ir.Program} (hl : Program.legalFor a.backend.target p = true)
-    (hd : diagnostics a.backend env reqs p = []) :
+    (hd : diagnostics a.backend env reqs p = []) (hn : Target.validName name = true) :
     a.emit env reqs name p = .ok (a.lower name p) := by
-  simp [Adapter.emit, legalize, hl, hd]
+  simp [Adapter.emit, legalize, hl, hd, nameIssuesFor_of_validName hn]
 
-/-- A program that is not legal for the target is rejected with every diagnostic. -/
+/-- A program that is not legal for the target is rejected with every diagnostic, followed by
+those of the function name. -/
 theorem Adapter.emit_of_illegal (a : Adapter) (env : List String) (reqs : List Request)
     (name : String) {p : Ir.Program} (hl : Program.legalFor a.backend.target p = false) :
-    a.emit env reqs name p = .error (diagnostics a.backend env reqs p) := by
+    a.emit env reqs name p =
+      .error (diagnostics a.backend env reqs p ++ nameDiagnostics a.backend.target name) := by
   simp [Adapter.emit, legalize, hl]
 
 /-! ## The Rust backend -/
@@ -186,10 +224,12 @@ theorem legalFor_of_checked (t : Target) {p : Ir.Program} (h : p.checked = true)
   simp [Program.legalFor, h]
 
 /-- A backend that passes the declaration check, realizes every operation and whose
-assumptions the environment grants accepts every checked program without requests. -/
+assumptions the environment grants accepts every checked program without requests, with a
+`Target.validName` function name. -/
 theorem emit_of_checked (a : Adapter) (env : List String)
     (hb : a.backend.declarationDiagnostics = [])
-    (hops : ∀ op, opDiagnostics a.backend env op = []) (name : String) {p : Ir.Program}
+    (hops : ∀ op, opDiagnostics a.backend env op = []) (name : String)
+    (hn : Target.validName name = true) {p : Ir.Program}
     (h : p.checked = true) : a.emit env [] name p = .ok (a.lower name p) := by
   have hl := legalFor_of_checked a.backend.target h
   have hi : issueDiagnostics a.backend.target p = [] := by
@@ -197,7 +237,7 @@ theorem emit_of_checked (a : Adapter) (env : List String)
     simp [issueDiagnostics, h]
   have hd : diagnostics a.backend env [] p = [] := by
     simp [diagnostics, hb, hi, List.flatMap_eq_nil_iff, hops]
-  simp [Adapter.emit, legalize, hl, hd]
+  simp [Adapter.emit, legalize, hl, hd, nameIssuesFor_of_validName hn]
 
 theorem rust_opDiagnostics (op : Op) : opDiagnostics rustBackend rustAssumptions op = [] := by
   cases op <;> decide
@@ -206,15 +246,17 @@ theorem wgsl_opDiagnostics (op : Op) : opDiagnostics wgslBackend wgslAssumptions
   cases op <;> decide
 
 /-- The Rust adapter, in an environment that grants its assumptions, emits the shared lowering
-of every checked program. -/
-theorem rustAdapter_emit_checked (name : String) {p : Ir.Program} (h : p.checked = true) :
+of every checked program, with a `Target.validName` function name. -/
+theorem rustAdapter_emit_checked (name : String) (hn : Target.validName name = true)
+    {p : Ir.Program} (h : p.checked = true) :
     rustAdapter.emit rustAssumptions [] name p = .ok (p.toRust name) :=
-  emit_of_checked rustAdapter _ rustBackend_consistent rust_opDiagnostics name h
+  emit_of_checked rustAdapter _ rustBackend_consistent rust_opDiagnostics name hn h
 
 /-- The WGSL adapter, in an environment that grants its assumptions, emits the shared lowering
-of every checked program. -/
-theorem wgslAdapter_emit_checked (name : String) {p : Ir.Program} (h : p.checked = true) :
+of every checked program, with a `Target.validName` function name. -/
+theorem wgslAdapter_emit_checked (name : String) (hn : Target.validName name = true)
+    {p : Ir.Program} (h : p.checked = true) :
     wgslAdapter.emit wgslAssumptions [] name p = .ok (p.toWgsl name) :=
-  emit_of_checked wgslAdapter _ wgslBackend_consistent wgsl_opDiagnostics name h
+  emit_of_checked wgslAdapter _ wgslBackend_consistent wgsl_opDiagnostics name hn h
 
 end Evidentc.Backend

@@ -264,6 +264,27 @@ The two run scripts fail unless their fresh record equals the committed one, the
 a tool, driver or count changes, the claims are stale: if the new run is the one to claim, copy
 the fresh record into `records/`, update the claims in `AssumedOps/Claims.lean`, and regenerate.
 
+`claims.pin` is one line per claim record of the manifest (id, status, digests of the evidence
+and scope texts, the assumptions and premises it carries) with the entry of the generator's
+assumption table for that id, as `lake exe generate assumptions` prints it, and one line per
+claim id for the subject table and the range table that the check reads (`generate subjects`,
+`generate domains`: none for every id, since `runCheckWith` reads neither) and one per
+requirement that `check.sh` asks (`generate requires`). `claims.expect` is written by hand: the
+number of records of each claim id. `check.sh` fails unless the committed pin equals what the
+generator gives and the counts equal `claims.expect` (`scripts/claims-pin.py verify`), so a
+replaced evidence, a dropped record, a changed status, a rewritten table entry or requirement
+changes a committed file, and a dropped record fails even after the pin is regenerated. After an
+intended change of the claims, the tables or the requirements, in this directory, edit
+`claims.expect` by hand if the claims changed, then run
+`python3 -I ../../scripts/claims-pin.py verify claims.pin --update --table out/assumptions.txt --subjects out/subjects.txt --domains out/domains.txt --requires out/requires.txt --expect claims.expect out/manifest.json`,
+and review the diff of `claims.pin`. The manifest is a deterministic function of the committed
+source, so the pin changes only when that source does. A digest fixes a text, not its adequacy.
+It does not detect a generator, a pin and the expectation changed together (the diff shows the
+change; only review judges it), nor evidence whose text is unchanged while what it names changed
+(the digest is of the text). It does not pin the manifest's `assumed_operations`, and that the
+generator prints the tables and the requirements that the check reads is known by reading the
+source only.
+
 ## After the move to the library
 
 2026-12-07. The general part of this experiment moved to the evidentc library at the repository
