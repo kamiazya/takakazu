@@ -1,7 +1,7 @@
 import Governance.Model
 
 /-!
-# The placement policy, version 6, as data
+# The placement policy, version 7, as data
 
 This is the data of `docs/placement-policy.md`: the criteria with their stable identifiers,
 and, for every destination, which criteria are mandatory requirements (with the evidence
@@ -18,7 +18,7 @@ namespace Governance
 
 open Evident.Verification.Assurance (Status)
 
-namespace V6
+namespace V7
 
 private def c (name : String) : CriterionId := ⟨name⟩
 
@@ -161,13 +161,13 @@ target-specific implementation of a new backend on `main`, which is part of the 
 (`Lifecycle.PullRequest.newTargetCode`), not of this data; it changes no requirement and no
 applicability. The digest is filled when the version is published. -/
 def policy : Policy where
-  version := { version := 6, digest := "unpublished" }
+  version := { version := 7, digest := "unpublished" }
   criteria := criteria
   destinations :=
     [evidentcCore, evidentStdCore, sharedMath, modelKernel, testInfrastructure,
       externalIntegration, retain]
 
-end V6
+end V7
 
 /-! ## Well-formedness -/
 
@@ -194,6 +194,6 @@ def Policy.wellFormed (p : Policy) : Bool :=
         nodup d.classified && d.classified.length == ids.length &&
         ids.all (d.classified.contains ·)
 
-theorem V6.policy_wellFormed : V6.policy.wellFormed = true := by decide
+theorem V7.policy_wellFormed : V7.policy.wellFormed = true := by decide
 
 end Governance
