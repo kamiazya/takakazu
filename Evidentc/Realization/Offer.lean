@@ -66,8 +66,12 @@ program that `Plan.code?` lowers, not the printed text, and a count is not a tim
 for `u32` lowerings only. Selection is still by `selectWith` on an explicit list; no target
 capability, environment or tie rule is added here. The further requirements of the request
 and the availability of the site are not examined by the selection: `Offer.select_ok` reduces
-`Plan.check` of the chosen offer to them, and does not show that they hold. A decision
-`tieBroken` gives no offer from `Offer.select`. A hand-written `Candidate` with an empty `own`
+`Plan.check` of the chosen offer to them, and does not show that they hold. The profile `p` given
+to `Offer.select` is the caller's and is not derived from the request's further requirements:
+a requirement of `p` that states no subject is asked about each candidate's own subject, so `p`
+and `req.further` are not the same requirements even when written alike. A decision
+`tieBroken` gives no offer from `Offer.select`: `Offer.select_ok` rests on the decision
+`chosen`, and the offer a tie rule picks is left to a later step with its own theorem. A hand-written `Candidate` with an empty `own`
 can still be chosen on a claim about another realization; only derived candidates carry their
 own requirement.
 
@@ -363,7 +367,8 @@ from `offers`, with the claims `claims`; when it chooses the name `n`, the resul
 whose derived candidate has that name, and otherwise it is the decision as it is. The names of
 the candidates are distinct whenever a name is chosen (`selectWith_duplicateNames_iff`), so the
 name says which offer is meant (`Offer.select_ok`); the `none` case of the lookup does not
-occur (`Offer.select_of_chosen`). A decision `tieBroken` is returned as it is. -/
+occur (`Offer.select_of_chosen`). A decision `tieBroken` is returned as it is, so that every offer returned is one that
+`Offer.select_ok` covers. -/
 def Offer.select (req : Request) (b : Bounds need conv) (claims : List Assurance.Claim)
     (name : String) (p : Assurance.Profile) (q : Quality.Requirement)
     (offers : List (Offer m need conv)) : Except Selection.Decision (Offer m need conv) :=

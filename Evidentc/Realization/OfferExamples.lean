@@ -247,6 +247,16 @@ def pipeline (req : Request) (cs : List Assurance.Claim) (available : List Site)
   | .error .refused => true
   | _ => false
 
+/-- The name of the offer that the selection chooses among `offers`, under the request `req`. -/
+def chosenName (req : Request) (cs : List Assurance.Claim)
+    (offers : List (Offer scale needBoth wordConvention)) : Except Selection.Decision String :=
+  (Offer.select req boundsBoth cs "scale" further accuracyFirst offers).map (·.chosen.name)
+
+-- The choice below does not depend on the sites or on the further requirements of the request.
+#guard match chosenName askProven claims [splitOffer, fixedOffer, directOffer] with
+  | .ok n => n == "direct"
+  | .error _ => false
+
 -- What the selection does not examine. The site: `direct` is chosen, and its plan is refused
 -- when Rust is not available.
 #guard match pipeline askProven claims [.wgsl] [splitOffer, fixedOffer, directOffer] with
@@ -262,6 +272,10 @@ def askReviewed : Request := { evidence := .proven, further := [reviewed] }
 
 -- The further requirements of the request: the selection, under the profile `further` of
 -- `askProven`, chooses `direct`, and its plan is refused on `reviewed` alone.
+#guard match chosenName askReviewed claims [splitOffer, fixedOffer, directOffer] with
+  | .ok n => n == "direct"
+  | .error _ => false
+
 #guard match pipeline askReviewed claims [.rust, .wgsl] [splitOffer, fixedOffer, directOffer] with
   | .ok (some (.error rs)) => rs == [.unmetAssurance reviewed.requirement]
   | _ => false
