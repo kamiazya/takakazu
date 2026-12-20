@@ -15,6 +15,8 @@ import AssumedOps.Claims
   where `y = 0.0 - v * k` and `pw = paper * wash` are the values of the channel's declarations
   in the IR's semantics (`Binary32.rne`); the result is `pw * e` for the result `e` of the call.
 * `manifest`, `check SPEC`: the claims (`AssumedOps.Claims`) and the requirement check.
+* `assumptions`: the table of assumptions that `check` reads (`Claims.assumptionsOf`), one line
+  per claim id (`Evidentc.assumptionTableLines`), which `check.sh` pins in `claims.pin`.
 
 It imports the core modules only, so it does not link mathlib.
 -/
@@ -93,7 +95,8 @@ def main (args : List String) : IO UInt32 := do
       | _, _ => throw (IO.userError "the channel's declarations have no value")
     pure 0
   | ["manifest"] => IO.println Claims.manifest; pure 0
+  | ["assumptions"] => IO.print (← orFail (assumptionTableLines Claims.assumptionsOf Claims.all)); pure 0
   | ["check", spec] => runCheckWith Claims.assumptionsOf Claims.all spec
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | rust-poly | vectors | manifest | check SPEC)"
+    IO.eprintln "usage: generate (rust | wesl | rust-poly | vectors | manifest | assumptions | check SPEC)"
     pure 2
