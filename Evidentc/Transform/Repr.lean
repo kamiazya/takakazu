@@ -113,6 +113,7 @@ def u64Native (name : String) : Checked irArray rustU64 where
 theorem AProgram.toRust?_ok {name : String} {p : Assumed.AProgram} {f : Assumed.Rust.FnDef}
     (h : p.toRust? name = .ok f) : p.checked = true ∧ p.toRust name = f := by
   unfold Assumed.AProgram.toRust? at h
+  replace h := (Target.checkName_eq_ok.1 h).2
   by_cases hc : p.checked = true
   · simp only [hc, ite_true, Except.ok.injEq] at h; exact ⟨hc, h⟩
   · simp only [hc] at h; exact nomatch h
@@ -120,6 +121,7 @@ theorem AProgram.toRust?_ok {name : String} {p : Assumed.AProgram} {f : Assumed.
 theorem AProgram.toWgsl?_ok {name : String} {p : Assumed.AProgram} {f : Assumed.Wgsl.FnDef}
     (h : p.toWgsl? name = .ok f) : p.checked = true ∧ p.toWgsl name = f := by
   unfold Assumed.AProgram.toWgsl? at h
+  replace h := (Target.checkName_eq_ok.1 h).2
   by_cases hc : p.checked = true
   · simp only [hc, ite_true, Except.ok.injEq] at h; exact ⟨hc, h⟩
   · simp only [hc] at h; exact nomatch h
@@ -188,8 +190,13 @@ theorem AProgram.toRust_sound' {F : Type} (ops : Binary32Ops F) (B : Assumed.Con
     {C : Assumed.Contract F} (hBC : B.Sub C) (name : String) (p : Assumed.AProgram)
     (h : p.checked = true) (args : List (BitVec 32 ⊕ F)) (z : F) :
     (p.toRust name).Results ops B args z → p.Permits ops C args z :=
-  (assumedRust ops B C hBC name).sound p _
-    (show p.toRust? name = _ by simp only [Assumed.AProgram.toRust?, h, ite_true]) args args rfl z
+  -- Through the name `f`, which the checked lowering accepts: the results of the function do
+  -- not depend on its name (`Results` does not read it, and the two types are the same).
+  (assumedRust ops B C hBC "f").sound p (p.toRust "f")
+    (show p.toRust? "f" = _ by
+      simp only [Assumed.AProgram.toRust?, Target.checkName_of_valid (name := "f") _ (by decide), h,
+        ite_true])
+    args args rfl z
 
 example : type_of% @Assumed.AProgram.toRust_sound = type_of% @AProgram.toRust_sound' := by
   with_reducible rfl
@@ -199,8 +206,13 @@ theorem AProgram.toWgsl_sound' {F : Type} (ops : Binary32Ops F) (B : Assumed.Con
     {C : Assumed.Contract F} (hBC : B.Sub C) (name : String) (p : Assumed.AProgram)
     (h : p.checked = true) (args : List (BitVec 32 ⊕ F)) (z : F) :
     (p.toWgsl name).Results ops B args z → p.Permits ops C args z :=
-  (assumedWgsl ops B C hBC name).sound p _
-    (show p.toWgsl? name = _ by simp only [Assumed.AProgram.toWgsl?, h, ite_true]) args args rfl z
+  -- Through the name `f`, which the checked lowering accepts: the results of the function do
+  -- not depend on its name (`Results` does not read it, and the two types are the same).
+  (assumedWgsl ops B C hBC "f").sound p (p.toWgsl "f")
+    (show p.toWgsl? "f" = _ by
+      simp only [Assumed.AProgram.toWgsl?, Target.checkName_of_valid (name := "f") _ (by decide), h,
+        ite_true])
+    args args rfl z
 
 example : type_of% @Assumed.AProgram.toWgsl_sound = type_of% @AProgram.toWgsl_sound' := by
   with_reducible rfl
@@ -241,7 +253,8 @@ theorem toNative?_idU64 : Ir.U64Native.toNative? "f" idU64.toPairProgram = .ok i
   have hl : Ir.U64Native.liftProgram "f" idU64.toPairProgram = some idU64 := by
     decide +kernel
   have hc : idU64.checked = true := by decide
-  simp only [Ir.U64Native.toNative?, hl, hc, and_self, ite_true]
+  simp only [Ir.U64Native.toNative?, Target.checkName_of_valid (name := "f") _ (by decide), hl, hc,
+    and_self, ite_true]
 
 /-- The soundness of `u64Native "f"` with the output read lower half first is false: on the
 identity at `x = 0x0000000100000002`, the source returns `[1, 2]` and the wrong reading of the
@@ -283,7 +296,8 @@ theorem assumedRust_without_sub_refuted :
   refine ⟨not_anyContract_sub, fun h => ?_⟩
   have hc : expId.checked = true := by decide
   have hq : expId.toRust? "f" = .ok (expId.toRust "f") := by
-    simp only [Assumed.AProgram.toRust?, hc, ite_true]
+    simp only [Assumed.AProgram.toRust?, Target.checkName_of_valid (name := "f") _ (by decide), hc,
+      ite_true]
   have hB : expId.Permits Binary32.rne anyContract [.inr 0] 1 :=
     ⟨by decide, [], [("x", 0)], [], [("y", 1), ("x", 0)], rfl, rfl, .call rfl trivial (.nil _),
       rfl⟩

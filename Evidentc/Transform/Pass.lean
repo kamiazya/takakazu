@@ -199,6 +199,33 @@ theorem ofTotal_accepts {S T : Lang I O} (run : S.Prog → T.Prog)
     (ofTotal run sound).Accepts P :=
   fun p _ => ⟨run p, rfl⟩
 
+/-- `f` when `c` holds, and otherwise the pass that refuses every program with `msg`: a check
+of a parameter of the pass rather than of the program (the name of the function that the
+checked lowerings print, `Evidentc.Target.checkName`). -/
+def guard (c : Bool) (msg : String) (f : Checked S T) : Checked S T where
+  run p := if c then f.run p else .error msg
+  inRel := f.inRel
+  outRel := f.outRel
+  sound p q hq := by
+    cases c with
+    | false => exact nomatch hq
+    | true => exact f.sound p q hq
+
+theorem Exact.guard {S T : Lang I O} {f : Checked S T} (h : f.Exact) (c : Bool) (msg : String) :
+    (f.guard c msg).Exact := h
+
+theorem Ensures.guard {f : Checked S T} {P : S.Prog → Prop} {Q : T.Prog → Prop}
+    (h : f.Ensures P Q) (c : Bool) (msg : String) : (f.guard c msg).Ensures P Q := by
+  intro p q hp hq
+  cases c with
+  | false => exact nomatch hq
+  | true => exact h p q hp hq
+
+theorem Accepts.guard {f : Checked S T} {P : S.Prog → Prop} (h : f.Accepts P) {c : Bool}
+    (hc : c = true) (msg : String) : (f.guard c msg).Accepts P := by
+  subst hc
+  exact h
+
 end Checked
 
 namespace Pass
