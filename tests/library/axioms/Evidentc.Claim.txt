@@ -1,8 +1,10 @@
 'Evidentc.AssumptionTable.Forgets.weakens' does not depend on any axioms
+'Evidentc.Claim.ofStd_assumed' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_established' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_of_assumptions_eq_nil' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_of_carried_eq_nil' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_refuted' depends on axioms: [propext]
+'Evidentc.Claim.ofStd_status_le' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_status_le_flatStatus' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_status_ne_of_carried' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_status_of_assumptions' depends on axioms: [propext]
