@@ -22,8 +22,11 @@
 # removed section must each be caught); the assessment command (`lake exe assess`) against
 # the hand assessments of governance/records/ and its negative controls (assess_checks.py);
 # the collector of placement facts (scripts/placement-collect.py) on the repository and its
-# negative controls on small built repositories (collect_checks.py); and the references to
-# the document from AGENTS.md and experiments/README.md.
+# negative controls on small built repositories (collect_checks.py); that every module of the
+# libraries is listed by a unit or is in governance/unlisted-modules.txt
+# (scripts/unit-coverage.py state; its self-test, and that the list only shrinks, run in the
+# job `discover` of the workflow, which has the history); and the references to the document
+# from AGENTS.md and experiments/README.md.
 #
 # Usage: bash governance/check.sh
 set -euo pipefail
@@ -385,6 +388,9 @@ python3 -I checks/assess_checks.py "$governance/.lake/build/bin/assess" \
 step "the collector reads the repository completely and catches its controls"
 python3 -I checks/collect_checks.py "$root/scripts/placement-collect.py" \
   "$governance/.lake/build/bin/assess" "$root"
+
+step "every module of the libraries is listed by a unit or is in governance/unlisted-modules.txt"
+python3 -I "$root/scripts/unit-coverage.py" state "$root"
 
 step "references: AGENTS.md and experiments/README.md point to the policy"
 for file in "$root/AGENTS.md" "$root/experiments/README.md"; do
