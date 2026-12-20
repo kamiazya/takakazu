@@ -4,5 +4,5 @@
  "destinations": [
   "retain"
  ],
- "scope": "a preregistered trial of the product path from a need to code with Evident and Evidentc only, at the commit under trial: Need, Fit, Plan, selectWith with quality requirements, Plan.check with requests, Plan.toRust? and Plan.toWgsl?, with each refusal those modules state, on the model scale x = 7 * x / 10 and its realizations direct, split and fixed; the Rust compiled by rustc and run on every input below 65536 against a Python oracle, the WGSL validated by naga and not executed, Lean v4.36.0"
+ "scope": "a preregistered trial of the product path from a need to code with Evident and Evidentc only, at the commit under trial: Need, Fit, Plan, selectWith with quality requirements, Plan.check with requests, Plan.toRust? and Plan.toWgsl?, with each refusal those modules state except notLowerable, which was not exercised, on the model scale x = 7 * x / 10 and its realizations direct, split and fixed; the Rust compiled by rustc and run on every input below 65536 against a Python oracle, the WGSL validated by naga and not executed, Lean v4.36.0"
 }

@@ -24,7 +24,10 @@ prediction, not in the product. For a plan `pDexact : Plan scale needExact` that
 `pDexact_rust_meets`). The check of that plan with the claims `K` returns the same text (a
 guard). Read this way, every other critical prediction holds, and so does every control that
 serves one (P1, P4, P6, P8, P9, the critical clause of P12, P13, the other clauses of P14,
-P15-P19, and the critical clause of P21). This reading was formed after the results.
+P15-P19, and the critical clause of P21). For P19 this holds for its outcome only: the
+registered method condition, an oracle written without reading the Lean development
+(PREREGISTRATION.md, P19), was not met (see "Not established"). This reading was formed
+after the results.
 
 ## Commits and versions
 
@@ -67,17 +70,22 @@ RUSTUP_TOOLCHAIN=1.97.1 LEAN_NUM_THREADS=1 ./check.sh
 
 These three kinds are kept apart. A guard and a measurement are not proofs.
 
-- **Proved (kernel).** There are 30 theorems in `Axioms.lean`. Each depends only on `propext`,
+- **Proved (kernel).** There are 30 theorems in `Axioms.lean`: 29 for the registered
+  predictions and 1 post hoc (`pDexact_rust_meets`). Each depends only on `propext`,
   `Classical.choice` and `Quot.sound` (two of them on none), and `scripts/check-axioms.py check
-  --count 30` checks this. There is no `sorry`, `native_decide`, `bv_decide`,
-  `debug.skipKernelTC` or new axiom (`check.sh` greps the sources for these, and
-  `scripts/lint-experiments.py` scans them).
+  --count 30` checks this. That check rejects `sorryAx` only for the 30 theorems it prints.
+  `check.sh` greps the sources for `native_decide` and `bv_decide` only. It does not call
+  `scripts/lint-experiments.py`. That script, run separately with `--strict`, scans the Lean
+  sources for `sorry`, `debug.skipKernelTC` and declared axioms, and reported none here.
 - **Evaluated (`#guard`, compiled code).** 25 guards in `ProductPath/Selection.lean` and 40 in
-  `ProductPath/Plans.lean`. A failing guard fails the build. `check.sh` shows this with a guard
-  whose expected record has a changed decision, and that guard must fail (NC5). Each pinned
-  record is compared with `pinned`. `pinned` also checks that the record is not equal to any
-  of five copies, each with one field changed (NC5). Refusal lists are compared with
-  `refuses`, which also checks that the list is not equal to the list with one more element.
+  `ProductPath/Plans.lean`: 64 for the registered predictions, and 1 post hoc (`Plans.lean:249`,
+  the text of `pDexact`). A failing guard fails the build. `check.sh` shows this with one
+  control: one pinned record (that of P2) with one field (its decision) changed, which must
+  fail the elaboration (NC5). Each pinned record is compared with `pinned`. `pinned` also
+  checks that the record is not equal to any of five copies, each with one field changed.
+  Refusal lists are compared with `refuses`, which also checks that the list is not equal to
+  the list with one more element. These in-guard copies only rule out a degenerate `BEq` that
+  would call different values equal. They are not independent controls of the expected values.
 - **Measured.** These come from `results/f685c4d.log`: the SHA-256 of the three
   texts, the run of the Rust on 65,537 inputs against the oracle, NC1, NC2, naga on the WGSL,
   and NC7.
@@ -97,14 +105,14 @@ These three kinds are kept apart. A guard and a measurement are not proofs.
 | P9 (C) | holds | `Selection.lean:129`: under each of `Q1`-`Q6`, `duplicateSubjects [cD.subject]`, excluded and comparison empty. Theorem `list9_duplicateSubjects` (from `selectWith_duplicateSubjects_iff`) holds for every quality requirement. Which subjects repeat depends on the printed text, so it is evaluated by the guard. |
 | P10 | holds | `Selection.lean:148-155`. |
 | P11 | holds | `Selection.lean:162`: `cD` listing `maxError` twice is excluded with `ambiguousValue maxError`. The rest of the record is pinned as observed: `chosen "split" (some maxError)`. `Selection.lean:171`: `undetermined ["direct", "fixed", "split"] divisions`. |
-| P12 (C, missing evidence) | holds; one non-critical clause differs in one field | `Selection.lean:182`: `split` with no claim is excluded with `unmetAssurance` (the requirement asked about its own subject), and `direct` is chosen (`some maxError`). `:189`: every candidate unclaimed gives `refused`. `:202`: `Pown "scale.direct.realizes"` with `K` excludes `split` and `fixed` and gives `chosen "direct" none`. `:209`: `P0` with no claims gives the record of P2 in every field except `profile`, which is `some []`, where P2 has `some Pcommon` (`selectWith_profile`). `:211` guards that the record is not equal to P2's. This is the documented behaviour of an empty profile, and a finding. |
-| P13 (C) | holds | `Plans.lean:95-99`: for each of `pD`/`cD`, `pS`/`cS`, `pF`/`cF`, `Plan.claimRequirement Rp p l bT c` (with `c` from `Plan.code?`) equals `{claim := <id>, required := .proven, subject := some cD.subject (resp. `cS`, `cF`), domain := some ⟨[("x", ⟨0, 65535⟩)]⟩}`, and four copies of it with one field changed are not equal (NC5). |
+| P12 (C, missing evidence) | critical clause holds; the `P0` clause is **falsified (non-critical clause); finding** | `Selection.lean:182`: `split` with no claim is excluded with `unmetAssurance` (the requirement asked about its own subject), and `direct` is chosen (`some maxError`). `:189`: every candidate unclaimed gives `refused`. `:202`: `Pown "scale.direct.realizes"` with `K` excludes `split` and `fixed` and gives `chosen "direct" none`. `:209`: `P0` with no claims gives the record of P2 in every field except `profile`, which is `some []`, where P2 has `some Pcommon` (`selectWith_profile`). `:211` guards that the record is not equal to P2's. Judged as worded, as P14 is, the clause "gives the record of P2" is falsified. The difference is the documented behaviour of an empty profile (`selectWith_profile`), and a finding. |
+| P13 (C) | holds | `Plans.lean:95-99`: for each of `pD`/`cD`, `pS`/`cS`, `pF`/`cF`, `Plan.claimRequirement Rp p l bT c` (with `c` from `Plan.code?`) equals `{claim := <id>, required := .proven, subject := some cD.subject (resp. `cS`, `cF`), domain := some ⟨[("x", ⟨0, 65535⟩)]⟩}`, and four copies of it with one field changed are not equal (NC5). The expected subject, `cD.subject` (resp. `cS`, `cF`), is computed by the same product calls (`Plan.code?`, `subject`) as the requirement, so this comparison only shows that the selection and the check read the same subject. The independent anchor is P14: the claims there state the texts as literals, and the emitted texts match pinned SHA-256. |
 | P14 (C) | **refuted as worded (theorem clause)**; the other clauses hold | `Plans.lean:104-128`: the check passes with `K` for each plan. The selection chooses `direct` (`Q1`), `split` (`Q4`) and `fixed` (`Q2`). `Plan.toRust?` / `Plan.toWgsl?` return texts byte-equal to the trial's literals and to `directRust`, `splitRust` and `fixedWgsl`, also through the whole path (`rustPath`, `wgslPath`). A tested claim passes under `Rt`. The theorem `pD_rust_meets` (`Plan.toRust?_meets` at `pD`) gives `.within 2`, not exactness (see Overall result). |
 | P15 (C) | holds | `Plans.lean:154-162`: each of the five claims is refused with exactly `[unmetAssurance (claimRequirement …)]` (NC3). `:152` guards that the subject under `scale2` differs. |
 | P16 (C) | holds | Theorems `pD_no_claim`, `pD_tested`, `pD_narrow` (from `Plan.check_refused`, with `Plan.admits` decided by the kernel), for every list of sites and every name. The refusal lists are evaluated at `Plans.lean:182-184`. These are on `pD` only. |
 | P17 (C) | holds | `Plans.lean:193`: refused with exactly `[unmetAssurance nowrap.requirement]`, the requirement of `Rf.further` (`:195`). `:196`: passes with a proven `scale.nowrap` over `[0, 65535]`. `:197`: refused over `[0, 100]`. Theorems `pD_further_missing` and `pD_further_narrow` (from `Plan.check_refused_further`). |
 | P18 (C) | holds; `notLowerable` not exercised, as registered | `Plans.lean:210-218`: `[siteUnavailable .rust]`, `[siteUnavailable .wgsl]`, `[siteMismatch .rust .wgsl]`, `[siteMismatch .wgsl .rust]` and `[invalidName "sc-ale"]`. Theorems `pD_invalidName` (from `Plan.check_invalidName`) and `pD_site_unavailable` (from `Plan.check_refused_site`). |
-| P19 (C) | holds | Log: `direct` and `split` each equal the oracle on 65,536 of 65,536 inputs. Both give `45875` at `65536`, equal to `floor(7*65536/10)`. The SHA-256 of the three emitted texts match the pinned ones (`sha256sum -c`). NC1 and NC2 are rejected (below). |
+| P19 (C) | outcome holds; method condition not met | Log: `direct` and `split` each equal the oracle on 65,536 of 65,536 inputs. Both give `45875` at `65536`, equal to `floor(7*65536/10)`. The SHA-256 of the three emitted texts match the pinned ones (`sha256sum -c`). NC1 and NC2 are rejected (below). The registered method condition, that the oracle is written without reading the Lean development (PREREGISTRATION.md, P19), was **not met** (see "Not established"). The oracle is still independent in substance: it computes `7*x//10` on Python integers, imports only `sys`, and NC1 shows that it tells wrong values apart. |
 | P20 | holds: validated, not executed | `naga out/fixed.wgsl` reports `Validation successful` (naga-cli 30.0.2). NC7 is rejected. No GPU or software rasterizer was run. The only statement about its values is the theorem `pF_wgsl_meets` (`Plan.toWgsl?_meets`, about the syntax tree, not the text). |
 | P21 (C, last clause) | holds | The glue is exactly G1-G4 (below). No parsing of printed text, no restated product formula and no private name was needed. The only file changed outside this directory is `governance/units/realization-product-path/package.json`. |
 
@@ -144,13 +152,29 @@ This table says nothing about which requirements or refusals were tried.
 
 | Control | Serves | Result |
 |---|---|---|
-| NC1: oracle `8*x//10`; oracle `+1` at `65535`; a run one line short | P19 | each rejected, exit 1 (log) |
+| NC1: oracle `8*x//10`; oracle `+1` at `65535`; a run one line short | P19 | each rejected, exit 1 (log). The short run drops only the last line, that of `65536`, which is outside the need. A missing or reordered line inside the need is caught by the oracle's check of the order of the inputs, but no control exercises that check. |
 | NC2: `direct` with `7u32` changed to `6u32`, compiled and run | P19 | rejected: 6 of 65,536 equal, only `direct` reported (log) |
 | NC3: wrong subject, id, site, level, range, further | P15-P17 | each refused (guards and theorems above) |
 | NC4: `Q5` with the default rule | P6 | `tie` (guard), `Q5_never_tieBroken` (theorem) |
-| NC5: one field changed, per pinned record | all guards | `pinned`, `reqPinned` and `refuses` guard each changed copy unequal. A changed guard fails the build (log) |
+| NC5: one field changed, per pinned record | all guards | `pinned`, `reqPinned` and `refuses` guard each changed copy unequal. This only rules out a degenerate `BEq`. The control that a failing guard fails the build is one record (that of P2) with one field (the decision) changed (log). |
 | NC6: `fixed` for `needExact` and `needRustOnly` | P1 | no `Fit` (theorems) |
 | NC7: WGSL with `45875u` changed to `45875.0` | P20 | rejected by naga, exit 1 (log) |
+
+## What this result means per unit
+
+The trial is evidence only for the rows of the correspondence table in PREREGISTRATION.md.
+
+| Unit | Predictions that back it | Result for the unit |
+|---|---|---|
+| `computation-realization/relation` | P1 | P1 holds. |
+| `computation-quality/requirement` | P2-P7, P11 | All hold. |
+| `realization-selection/select` | P2-P12 | All hold, except the non-critical `P0` clause of P12 (falsified; finding). |
+| `realization-plan/check` | P13-P20 | **P14 is refuted as registered** (its theorem clause). The others hold. P19 holds in outcome, but its method condition on the oracle was not met. P20 is validated, not executed. |
+
+Features not tried here are not incubated by this trial. These include `notLowerable` (not
+reachable with these lowerings), the theorems and modules that the correspondence table does
+not list, and the features of newer drafts (`Offer`, a use's own requirements, allowed
+assumptions, `StaticCost`, `f32` realizations, `Environment`, capability preselection).
 
 ## Glue (P21)
 
