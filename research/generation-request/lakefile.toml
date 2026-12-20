@@ -1,0 +1,11 @@
+# The trial of Evidentc.GenerationRequest: code outside the module that uses it. Not placed.
+name = "generation-request-trial"
+defaultTargets = ["Trial"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "Trial"
