@@ -1,2 +1,5 @@
 'Evidentc.Realization.OfferExamples.directFull_no_candidate' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.OfferExamples.impostor_evidence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.OfferExamples.impostor_evidence_allowing' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
