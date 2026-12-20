@@ -516,11 +516,23 @@ def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirem
   | none => { r with subject := some subject }
   | some _ => r
 
-/-- The profile `p` as it is asked of the candidate: the candidate's own requirements
-(`Candidate.own`), as written, then the requirements of `p`, each that states no subject about
-the candidate's own subject, and the others as written. -/
+/-- **The requirements asked of a candidate**, in a form `α` of a requirement: the candidate's
+own requirements (`Candidate.own`), each as written and put in that form by `ofOwn`, then the
+requirements of the profile `p`, each passed through `onSubject` with the candidate's subject.
+It is the one construction of what a candidate is asked: `Candidate.profile` is it for plain
+requirements, and `Candidate.allowingProfile` for requirements with allowed assumptions, so
+the paths that evaluate them (the verdict of `selectWith`, of `selectWithAllowing`, and the
+checks of the diagnostics) read the same requirements. -/
+def Candidate.asked {α : Type} (ofOwn : Assurance.Requirement → α)
+    (onSubject : String → α → α) (p : List α) (c : Candidate) : List α :=
+  c.own.map ofOwn ++ p.map (onSubject c.subject)
+
+/-- The profile `p` as it is asked of the candidate (`Candidate.asked`): the candidate's own
+requirements (`Candidate.own`), as written, then the requirements of `p`, each that states no
+subject about the candidate's own subject, and the others as written
+(`Candidate.profile_eq`). -/
 def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
-  c.own ++ p.map (retarget c.subject)
+  c.asked id retarget p
 
 /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
 of `Assurance.check` on its claims for `p` as it is asked of the candidate
@@ -1400,14 +1412,20 @@ theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
   unfold Selection.retarget
   split <;> exact ⟨rfl, rfl, rfl⟩
 
+/-- The profile as it is asked of the candidate: its own requirements as written, then the
+requirements of `p`, each through `retarget` with the candidate's subject. -/
+theorem Candidate.profile_eq (p : Assurance.Profile) (c : Candidate) :
+    c.profile p = c.own ++ p.map (Selection.retarget c.subject) := by
+  unfold Candidate.profile Candidate.asked
+  rw [List.map_id]
+
 /-- **Without own requirements, the profile alone.** A candidate whose `own` is empty, as for
 every candidate written without the field, is asked the profile `p` alone, each requirement
 that states no subject about the candidate's own subject: the profile of the version before
 the field. -/
 theorem Candidate.profile_of_own_nil {c : Candidate} (h : c.own = []) :
     c.profile p = p.map (Selection.retarget c.subject) := by
-  unfold Candidate.profile
-  rw [h, List.nil_append]
+  rw [Candidate.profile_eq, h, List.nil_append]
 
 /-- Without own requirements, what is known of a candidate is what the version before the
 field computed: its name, its values and the verdict of `Assurance.check` on its claims for
@@ -1486,8 +1504,8 @@ theorem Candidate.facts_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
     (hs : c.subject = c'.subject) (hv : c.values = c'.values) (ho : c.own = c'.own)
     (hc : c.claims.Perm c'.claims) :
     c.facts p = c'.facts p := by
-  unfold Candidate.facts Candidate.profile
-  rw [hn, hs, hv, ho, Assurance.check_perm hc]
+  unfold Candidate.facts
+  rw [Candidate.profile_eq, Candidate.profile_eq, hn, hs, hv, ho, Assurance.check_perm hc]
 
 /-- **The order of a candidate's claims does not matter.** Reordering the claims of each
 candidate, by any `f` that keeps the name, the subject, the values and the own requirements of
@@ -1764,7 +1782,8 @@ theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.
     exclusions q (c.facts p) ≠ [] :=
   Candidate.excluded_of_unmet fun hmet =>
     Assurance.Requirement.not_satisfied_of_no_claim_about hs h
-      (Assurance.check_met_iff.1 hmet _ (List.mem_append_left _ hr))
+      (Assurance.check_met_iff.1 hmet _
+        (by rw [Candidate.profile_eq]; exact List.mem_append_left _ hr))
 
 /-- **A candidate with a reason to exclude it is never selected**, whatever the other
 candidates are: its name is not chosen, and is not the name that a tie rule chose. -/
