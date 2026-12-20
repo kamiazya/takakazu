@@ -259,7 +259,13 @@ Every other claim is written with its id, status, evidence and scope
 (`Claim.ofStd_of_assumptions_eq_nil`, `Claim.ofStd_toStd`); a claim written `proven` or `tested`
 had that status and no assumption, subject or range (`Claim.ofStd_established`); a claim written
 `assumed` was `assumed` and had no subject or range (`Claim.ofStd_assumed`); and no claim is
-written above its own status (`Claim.ofStd_status_le`). -/
+written above its own status (`Claim.ofStd_status_le`).
+
+What a claim written `unknown` loses still widens what it meets at the two lowest levels: read
+back, it carries no subject, no range and no name, so it meets a requirement for `unknown` or
+`refuted` about no subject, allowing no name, which the claim itself may not meet. Evidentc's
+requirement levels (`proven`, at least `tested`) are above both, so no check of a manifest
+reaches this. -/
 def Claim.ofStd (c : Evident.Verification.Assurance.Claim) : Claim :=
   if (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ [] then
     ⟨c.id, .unknown, c.evidence,
