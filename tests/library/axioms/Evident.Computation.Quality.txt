@@ -1,0 +1,5 @@
+'Evident.Computation.Quality.Bound.admits_iff' depends on axioms: [propext]
+'Evident.Computation.Quality.Bound.admits_of_noWorse' depends on axioms: [propext, Quot.sound]
+'Evident.Computation.Quality.Metric.NoWorse.refl' does not depend on any axioms
+'Evident.Computation.Quality.Metric.NoWorse.trans' depends on axioms: [propext, Quot.sound]
+'Evident.Computation.Quality.Metric.noWorse_total' depends on axioms: [propext, Quot.sound]

@@ -253,8 +253,9 @@ theorem toNative?_idU64 : Ir.U64Native.toNative? "f" idU64.toPairProgram = .ok i
   have hl : Ir.U64Native.liftProgram "f" idU64.toPairProgram = some idU64 := by
     decide +kernel
   have hc : idU64.checked = true := by decide
+  have hn : idU64.namesValid = true := by decide +kernel
   simp only [Ir.U64Native.toNative?, Target.checkName_of_valid (name := "f") _ (by decide), hl, hc,
-    and_self, ite_true]
+    hn, and_self, ite_true]
 
 /-- The soundness of `u64Native "f"` with the output read lower half first is false: on the
 identity at `x = 0x0000000100000002`, the source returns `[1, 2]` and the wrong reading of the
