@@ -291,18 +291,20 @@ def rustOf (name : String) (p : Program) : Rust.U32FnDef := p.toRust name
 def wgslOf (name : String) (p : Program) : Wgsl.U32FnDef := p.toWgsl name
 
 /-- For a checked program, the Rust AST returns what the program returns on every list of
-arguments (`Ir.Program.toRust?_eval`). -/
+arguments (`Ir.Program.toRust?_eval`). The checked lowerings refuse a name that is not
+`Target.validName`, so these theorems, for every name, apply them to the name `f`: the value of
+a lowered function does not depend on its name, and the two ASTs differ only in it. -/
 theorem rust_eval (name : String) (p : Program) (h : p.checked = true) (args : List (BitVec 32)) :
     (rustOf name p).eval args = p.eval args :=
-  p.toRust?_eval name _ (by unfold Program.toRust?; rw [if_pos h]; rfl) args
+  p.toRust?_eval "f" (p.toRust "f") (by unfold Program.toRust?; rw [if_pos h]; rfl) args
 
 theorem wgsl_eval (name : String) (p : Program) (h : p.checked = true) (args : List (BitVec 32)) :
     (wgslOf name p).eval args = p.eval args :=
-  p.toWgsl?_eval name _ (by unfold Program.toWgsl?; rw [if_pos h]; rfl) args
+  p.toWgsl?_eval "f" (p.toWgsl "f") (by unfold Program.toWgsl?; rw [if_pos h]; rfl) args
 
 theorem wgsl_noConstArith (name : String) (p : Program) (h : p.checked = true) :
     (wgslOf name p).noConstArith = true :=
-  p.toWgsl?_noConstArith name _ (by unfold Program.toWgsl?; rw [if_pos h]; rfl)
+  p.toWgsl?_noConstArith "f" (p.toWgsl "f") (by unfold Program.toWgsl?; rw [if_pos h]; rfl)
 
 /-! ## The binary32 baseline
 

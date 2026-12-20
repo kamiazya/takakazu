@@ -360,6 +360,11 @@ def issueDiagnostics (t : Target) (p : Ir.Program) : List Diagnostic :=
     if i.reason.scope.is .ir then some (.invalidIr i)
     else if i.reason.appliesTo t then some (.illegal t i) else none
 
+/-- The issues of a function name for `t` (`nameIssuesFor`), sorted as `issueDiagnostics` sorts
+those of a program. -/
+def nameDiagnostics (t : Target) (name : String) : List Diagnostic :=
+  (nameIssuesFor t name).map fun i => if i.reason.scope.is .ir then .invalidIr i else .illegal t i
+
 /-- For an operation that the program uses: unsupported, or a missing assumption. -/
 def opDiagnostics (b : Backend) (env : List String) (op : Op) : List Diagnostic :=
   (if (b.support op).level = .unsupported then [.unsupported b.target op] else []) ++
