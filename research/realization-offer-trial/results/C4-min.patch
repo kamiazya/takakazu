@@ -1,0 +1,135 @@
+diff --git a/Evidentc/Realization/SelectChecks.lean b/Evidentc/Realization/SelectChecks.lean
+index f50c68b..e000a21 100644
+--- a/Evidentc/Realization/SelectChecks.lean
++++ b/Evidentc/Realization/SelectChecks.lean
+@@ -486,14 +486,14 @@ theorem assuranceStatus_conforms {c : Candidate} (h : assuranceStatus p c = .con
+     · assumption
+     · split at h <;> cases h
+ 
+-theorem assuranceStatus_flagged {c : Candidate} :
++theorem assuranceStatus_flagged {c : Candidate} (hown : c.own = []) :
+     (assuranceStatus p c).flagged = true ↔ Assurance.check c.claims (c.profile p) ≠ .met := by
+   unfold assuranceStatus
+   split
+   · next hp =>
+     have : p = [] := by simpa using hp
+     subst this
+-    simp [CheckStatus.flagged, Candidate.profile, check_nil]
++    simp [CheckStatus.flagged, Candidate.profile_of_own_nil hown, check_nil]
+   · split
+     · next hm => simp [CheckStatus.flagged, hm]
+     · next hm => split <;> simp [CheckStatus.flagged, hm]
+@@ -569,7 +569,7 @@ private theorem check_ne_met_of_mem {c : Candidate} {r : Assurance.Requirement}
+ 
+ /-- **Consistency with the exclusions.** Some check of a candidate is `nonconforming` or
+ `undecidable` exactly when the candidate has a reason to exclude it. -/
+-theorem Selection.Candidate.flagged_iff {c : Candidate} :
++theorem Selection.Candidate.flagged_iff {c : Candidate} (hown : c.own = []) :
+     (∃ k ∈ c.checks p q, k.status.flagged = true) ↔ exclusions q (c.facts p) ≠ [] := by
+   rw [Ne, exclusions_eq_nil_iff, hardExclusions_eq_nil_iff]
+   constructor
+@@ -581,13 +581,13 @@ theorem Selection.Candidate.flagged_iff {c : Candidate} :
+         cases hf
+       · exact (boundStatus_flagged hc).1 hf (hh b hb)
+     · exact check_ne_met_of_mem hr (requirementStatus_flagged.1 hf) hm
+-    · exact assuranceStatus_flagged.1 hf hm
++    · exact (assuranceStatus_flagged hown).1 hf hm
+   · intro h
+     by_cases ha : ambiguities (c.facts p) = []
+     · by_cases hh : ∀ b ∈ q.hard, (c.facts p).Meets b
+       · have hm : Assurance.check c.claims (c.profile p) ≠ .met := fun hm => h ⟨ha, hh, hm⟩
+         exact ⟨_, Selection.Candidate.mem_checks.2 (.inr (.inr (.inr rfl))),
+-          assuranceStatus_flagged.2 hm⟩
++          (assuranceStatus_flagged hown).2 hm⟩
+       · obtain ⟨b, hbx⟩ := Classical.not_forall.1 hh
+         obtain ⟨hb, hnm⟩ := Classical.not_imp.1 hbx
+         have hc : ¬ ((c.facts p).values.map (·.1)).count b.metric > 1 :=
+@@ -611,7 +611,7 @@ private theorem mem_exclusions {f : Facts} {e : Exclusion} (h : e ∈ exclusions
+ by a check of the candidate, of the matching item and with the matching status
+ (`Selection.Matches`). -/
+ theorem Selection.Candidate.exclusion_matched {c : Candidate} {e : Exclusion}
+-    (he : e ∈ exclusions q (c.facts p)) : ∃ k ∈ c.checks p q, Selection.Matches e k := by
++    (he : e ∈ exclusions q (c.facts p)) (hown : c.own = []) : ∃ k ∈ c.checks p q, Selection.Matches e k := by
+   rcases mem_exclusions he with h | ⟨ha, h⟩ | ⟨ha, hh, h⟩
+   · have hne : ambiguities (c.facts p) ≠ [] := List.ne_nil_of_mem h
+     refine ⟨_, Selection.Candidate.mem_checks.2 (.inl rfl), ?_⟩
+@@ -650,7 +650,7 @@ theorem Selection.Candidate.exclusion_matched {c : Candidate} {e : Exclusion}
+       have hm : Assurance.check c.claims (c.profile p) = .unmet failing := hm
+       have hp : p.isEmpty = false := by
+         cases p with
+-        | nil => simp [Candidate.profile, check_nil] at hm
++        | nil => simp [Candidate.profile_of_own_nil hown, check_nil] at hm
+         | cons _ _ => rfl
+       simp only [assuranceStatus, hp, hm, Bool.false_eq_true, ↓reduceIte]
+       split
+@@ -892,7 +892,7 @@ theorem selectWithDiagnostics_duplicateSubjects {ss : List String}
+ in the exclusions of the record exactly when one of its checks in the diagnostics is
+ `nonconforming` or `undecidable`. -/
+ theorem selectWithDiagnostics_excluded_iff (hn : (ks.map (·.name)).Nodup)
+-    (hs : (ks.map (·.subject)).Nodup) {c : Candidate} (hc : c ∈ ks) :
++    (hs : (ks.map (·.subject)).Nodup) {c : Candidate} (hc : c ∈ ks) (hown : c.own = []) :
+     (∃ rs, (c.name, rs) ∈ (selectWithDiagnostics p q ks).1.excluded) ↔
+       ∃ k ∈ entryChecks (ks.map (·.name)) (ks.map (·.subject)) p q c,
+         k.status.flagged = true := by
+@@ -902,7 +902,7 @@ theorem selectWithDiagnostics_excluded_iff (hn : (ks.map (·.name)).Nodup)
+       ⟨.distinctSubjects, .conforms⟩ :: c.checks p q, k.status.flagged = true) ↔
+       ∃ k ∈ c.checks p q, k.status.flagged = true := by
+     simp [CheckStatus.flagged]
+-  rw [hpre, Selection.Candidate.flagged_iff, selectWithDiagnostics_fst]
++  rw [hpre, Selection.Candidate.flagged_iff hown, selectWithDiagnostics_fst]
+   constructor
+   · rintro ⟨rs, h⟩
+     obtain ⟨c', hc', he, hne⟩ := (selectWith_excluded hn hs).1 h
+@@ -954,12 +954,13 @@ private theorem requirementStatus_perm {claims claims' : List Assurance.Claim}
+ one subject, the same values and claims that are a permutation of each other have the same
+ checks. -/
+ theorem Selection.Candidate.checks_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
+-    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (hc : c.claims.Perm c'.claims) :
++    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (ho : c.own = c'.own)
++    (hc : c.claims.Perm c'.claims) :
+     c.checks p q = c'.checks p q := by
+-  have hf : c.facts p = c'.facts p := Candidate.facts_claims_perm hn hs hv hc
++  have hf : c.facts p = c'.facts p := Candidate.facts_claims_perm hn hs hv ho hc
+   have hprof : c.profile p = c'.profile p := by
+     unfold Candidate.profile
+-    rw [hs]
++    rw [hs, ho]
+   have hreq : ∀ r, requirementStatus c.claims r = requirementStatus c'.claims r :=
+     requirementStatus_perm hc
+   have hrf : refutedFor c.claims = refutedFor c'.claims := by
+@@ -975,28 +976,29 @@ theorem Selection.Candidate.checks_claims_perm {c c' : Candidate} (hn : c.name =
+ 
+ /-- **The number of checks of a candidate.** One for `distinctValues`, one for each hard
+ constraint, one for each requirement of the profile, and one for `assurance`. -/
+-theorem Selection.Candidate.checks_length (c : Candidate) :
++theorem Selection.Candidate.checks_length (c : Candidate) (hown : c.own = []) :
+     (c.checks p q).length = q.hard.length + p.length + 2 := by
+-  simp [Selection.Candidate.checks, Candidate.profile]
++  simp [Selection.Candidate.checks, Candidate.profile_of_own_nil hown]
+   omega
+ 
+ /-- The checks of a candidate in a list: two more, for the conditions on the list. -/
+-theorem entryChecks_length :
++theorem entryChecks_length (hown : c.own = []) :
+     (entryChecks names subjects p q c).length = q.hard.length + p.length + 4 := by
+-  simp only [entryChecks, List.length_cons, List.length_map, Selection.Candidate.checks_length]
++  simp only [entryChecks, List.length_cons, List.length_map,
++    Selection.Candidate.checks_length c hown]
+ 
+ /-- One entry for each candidate. -/
+ theorem diagnose_length : (diagnose p q ks).length = ks.length := by
+   simp [diagnose]
+ 
+ /-- **The number of checks in all.** -/
+-theorem diagnose_count :
++theorem diagnose_count (hown : ∀ c ∈ ks, c.own = []) :
+     ((diagnose p q ks).map (·.checks.length)).sum =
+       ks.length * (q.hard.length + p.length + 4) := by
+   have h : (diagnose p q ks).map (·.checks.length) =
+       ks.map fun _ => q.hard.length + p.length + 4 := by
+     simp only [diagnose, List.map_map]
+-    exact List.map_congr_left fun _ _ => entryChecks_length
++    exact List.map_congr_left fun c hc => entryChecks_length (hown c hc)
+   rw [h, List.map_const', List.sum_replicate_nat]
+ 
+ /-! ## Examples

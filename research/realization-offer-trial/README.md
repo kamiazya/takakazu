@@ -73,8 +73,12 @@ moves it back.
 
 ## Run
 
-«PENDING: the commit of the reported run, its log under `results/`, deviations.»
+The run is `3c92aab91aacaa7c5588ee7308b4cb34a3349289`: the trial code of `c82823c` with deviations D1 to D9, and its log
+`results/c82823c.log`, whose DEVIATIONS section lists D1 to D11 with their reasons. The
+edits of C3-min and C4-min are `results/C3-min.patch` and `results/C4-min.patch`. The
+verdicts are in `docs/incubation/realization-offer.md`.
 
 ## Findings
 
-«PENDING: after the run and the review.»
+The verdicts per unit, the negative results and the integration findings are in
+`docs/incubation/realization-offer.md` (Results), after the independent review.

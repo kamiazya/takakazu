@@ -63,15 +63,15 @@ modules. Both are units of `Evidentc`. The changed unit is placed first, since `
 | --- | --- |
 | Route | 3: a branch of this repository with a draft pull request |
 | Repository | `kamiazya/takakazu` |
-| Commit | «PENDING: full SHA of the trial and its recorded run». The preregistration and the oracles were committed alone, before any trial code, at `5511130e6a4169244aadc24919516f8c227b21dd`; Amendment 1 (before any run) names the ported heads and the moved heads of the stack. The run log was committed at «PENDING». |
-| Kept reachable by | draft pull request #850 (branch `claude/realization-trial-offer`), whose head is «PENDING». C1, C2, C6a and C6b-fix are heads of draft pull requests #828, #844, #847 and #848, and C3-fix and C4-fix are heads of #829 and #834 after the port; all six are also tagged as they were at the run. The commits the trial created carry tags `trial/realization-offer/<combination>`: C3-raw `218547cf242c0ade4b985b8ffa23f8a22035d216`, C3-min `b10ffe49a605efe08a039bf4a5c60864fab0c314`, C4-raw `c39095a6e218fb962d4ec2eb8d99386b54278755`, C4-min `3335e58764f04b118096ee3bf6e9d7f0d9215d60`, C5-raw `f5d74c57aa8331dad73735bfd71e0bf0d4098a69`, C5-fix `ac8e5566a101af09cf9f02b0a94dc5bda18bf51f`, C6b-raw `1276bc2f8e993b51c18ae3f421803bc02a1e7b33`, C6c `8bf4668711cde444c1d3140f56c8faf3408b15a8` (tags local at the run) |
+| Commit | `3c92aab91aacaa7c5588ee7308b4cb34a3349289`: the trial code of `c82823c746c072d26f4f9ed0d23c1548d5c2fd02` with deviations D1 to D9 as run, and the run log; `25be6a01331baff46295e528f4cbb4e5d36c5b33` keeps the package files as templates (D10, no built input changed). The preregistration and the oracles were committed alone, before any trial code, at `5511130e6a4169244aadc24919516f8c227b21dd`; Amendment 1 (before any run) names the ported heads and the moved heads of the stack. The run log was committed at `3c92aab91aacaa7c5588ee7308b4cb34a3349289`. |
+| Kept reachable by | draft pull request #850 (branch `claude/realization-trial-offer`), whose head is `25be6a01331baff46295e528f4cbb4e5d36c5b33` when the results were committed. C1, C2, C6a and C6b-fix are heads of draft pull requests #828, #844, #847 and #848, and C3-fix and C4-fix are heads of #829 and #834 after the port; all six are also tagged as they were at the run. The commits the trial created carry tags `trial/realization-offer/<combination>`: C3-raw `218547cf242c0ade4b985b8ffa23f8a22035d216`, C3-min `b10ffe49a605efe08a039bf4a5c60864fab0c314`, C4-raw `c39095a6e218fb962d4ec2eb8d99386b54278755`, C4-min `3335e58764f04b118096ee3bf6e9d7f0d9215d60`, C5-raw `f5d74c57aa8331dad73735bfd71e0bf0d4098a69`, C5-fix `ac8e5566a101af09cf9f02b0a94dc5bda18bf51f`, C6b-raw `1276bc2f8e993b51c18ae3f421803bc02a1e7b33`, C6c `8bf4668711cde444c1d3140f56c8faf3408b15a8`. These eight are reachable from no branch of this repository: the push of their tags was refused (HTTP 403), so the tags are local. Each can be rebuilt from the pull-request heads above by the merge rule of Amendment 1, and C3-min and C4-min by applying `results/C3-min.patch` and `results/C4-min.patch` to C3-raw and C4-raw; a rebuilt commit is checked by its tree: C3-raw `c08be318dd7600189b59c6c603a25474a7836958`, C3-min `eb0759cc5bd702b4ba20c2409f32fa63d489a770`, C4-raw `7f4cc003877c5ddf873c997d5a83e6ba5f216351`, C4-min `ea7d8c554b90135dd7e9612ce68e2a90404b28c0`, C5-raw `188aa3268003c7405a62fed95c896d6a681f322a`, C5-fix `23e1e654f04e6f2f6bc850d8312c497fe6d6ba64`, C6b-raw `fdda05c9d6318a94d11f98f4fd81bb7e819aad07`, C6c `5a881627486db80f3fbb8e1614d4d8bb6d8ef1b9`. For C3-raw, C5-raw, C6b-raw, C5-fix and C6c the trial regenerated the axiom shard of `Select` in its worktree before building (deviation D1) and did not commit it, so the tree that was built differs from the tagged tree in that shard. Whether the eight commits are kept on a branch is left to the maintainer. |
 | Path | `research/realization-offer-trial/` |
-| Result at that commit | Under trial, by combination (preregistration, Combinations): C1 `140d63b9212e8b6d8ec798c681d7fd10f7749b9a` (#828), C2 `5033e8012ef3e1d66ef24fbc33b1fa04e2b94c2f` (#844), C6a `c97b816dae44866d933214413355db09cd3775d0` (#847), C6b-fix `04d801f334831c7663f617e4ee985643ba126793` (#848, the earlier integration reference, I rows only); C3-fix `ff60cbd27b3f0cfc63a8ab00f7f423b4d1f7b7ba` (head of #829 after the port), C4-fix `41917da6a5acc49d2d92be35bc8259d4600de179` (head of #834 after the port), both re-stacked by merge on `eb2b02f`, the head of #828 after the preregistration (Amendment 1). `Evidentc/Realization/Select.lean` blob `901c1f1973cc2792de2551173937caea0b6a23bd` and `SelectControls.lean` blob `1feca24f7ec2e26beabf265ed1c664eec2dbad0e` at C1, C2 and C6a; at C2 and C6a `Offer.lean` `5a78d7ea0ad0d8c8049a6ed57e39864464a708d2`, `OfferExamples.lean` `c0c26935cdf1efbe3c3e64c2d7bf2fd6fa3b5eac`; at C6a `Feasible.lean` `cafd815948eb936e26efbc5e24858cf168252e55`, `FeasibleExamples.lean` `7b5a70162ad952f7df7394792e5945ba25fc8860`. «PENDING: confirmed by `check.sh` at the run; compared with the files placed by each placing pull request» |
+| Result at that commit | Under trial, by combination (preregistration, Combinations): C1 `140d63b9212e8b6d8ec798c681d7fd10f7749b9a` (#828), C2 `5033e8012ef3e1d66ef24fbc33b1fa04e2b94c2f` (#844), C6a `c97b816dae44866d933214413355db09cd3775d0` (#847), C6b-fix `04d801f334831c7663f617e4ee985643ba126793` (#848, the earlier integration reference, I rows only); C3-fix `ff60cbd27b3f0cfc63a8ab00f7f423b4d1f7b7ba` (head of #829 after the port), C4-fix `41917da6a5acc49d2d92be35bc8259d4600de179` (head of #834 after the port), both re-stacked by merge on `eb2b02f`, the head of #828 after the preregistration (Amendment 1). `Evidentc/Realization/Select.lean` blob `901c1f1973cc2792de2551173937caea0b6a23bd` and `SelectControls.lean` blob `1feca24f7ec2e26beabf265ed1c664eec2dbad0e` at C1, C2 and C6a; at C2 and C6a `Offer.lean` `5a78d7ea0ad0d8c8049a6ed57e39864464a708d2`, `OfferExamples.lean` `c0c26935cdf1efbe3c3e64c2d7bf2fd6fa3b5eac`; at C6a `Feasible.lean` `cafd815948eb936e26efbc5e24858cf168252e55`, `FeasibleExamples.lean` `7b5a70162ad952f7df7394792e5945ba25fc8860`. Confirmed by `check.sh` at the run (the `blob` lines of the log); the comparison with the files placed by each placing pull request is made by those pull requests. |
 
 ### Results
 
 **Question** (preregistered in `research/realization-offer-trial/PREREGISTRATION.md` at
-«PENDING»). (S) Does the own requirement act as `Select`'s documentation says, changing nothing
+`5511130e6a4169244aadc24919516f8c227b21dd`, amended before any run at `3ad4706` and `db4f1d8`). (S) Does the own requirement act as `Select`'s documentation says, changing nothing
 for a candidate without one? (O) From offers, does a use reach generated code with the
 candidate's fields computed by the product, a use path that writes none of them, and a claim
 about another realization's code never counted? (F) Does the selection among feasible offers
@@ -85,7 +85,7 @@ preregistration, so these are not readings after the result.
 
 | Unit | Critical predictions | Verdict |
 | --- | --- | --- |
-| 4 (changed) `realization-selection/select` (S) | P1, P2, P3, P4, P5, P7, P8, P10 at C1 | **Refuted as registered** by the controls: M7 and M8 do not build, and under Amendment 2 (strict reading: no failing theorem states the property P4, P3(c) names) they count as not caught. Every S prediction that was checked holds; P1 is incomplete (tool E's self-test). If the review accepts the literal reading of Amendment 2 for M7 and M8, the verdict is incomplete (P1). |
+| 4 (changed) `realization-selection/select` (S) | P1, P2, P3, P4, P5, P7, P8, P10 at C1 | **Refuted as registered** by the controls: M7 and M8 do not build, and under Amendment 2 (strict reading: no failing theorem states the property P4, P3(c) names) they count as not caught. Under the rule that a control not caught falsifies the prediction it serves, P4 (M7) and P3(c) (M8) are falsified; every guard of the S predictions holds; P1 is incomplete (tool E's self-test). If the review accepts the literal reading of Amendment 2 for M7 and M8, the verdict is incomplete (P1). |
 | 5 `realization-offer/select` (O), at C2, without the feasible path | P11, P12, P13, P15, P16, P18-O, P23-O, P24-O; P14 as the control of P13 | **Holds** at C2 (M1, M2 caught by proof; extra-axiom controls flagged; oracle A and `compare.py` pass) |
 | 5 `realization-offer/select` (O), at C6a | the same, at C6a | **Holds** at C6a |
 | 5, the feasible path (F), at C6a | P18-F, P19, P20, P21, P22, P23-F, P24-F, with O holding at C6a | **Holds** (M3, M4, M5 caught by proof) |
@@ -96,12 +96,12 @@ S, O and F are judged at C1, C2 and C6a, which contain neither #829, #834 nor th
 What those fixes change in the modules of S and O is listed under
 [Integration findings](#integration-findings-with-829-and-834) and backs neither unit.
 
-| Prediction | Tag | Kind of evidence | Status | Evidence at `c82823c` (log `research/realization-offer-trial/results/c82823c.log`) |
+| Prediction | Tag | Kind of evidence | Status | Evidence at `3c92aab` (the trial code of `c82823c` with deviations D1 to D9; log `research/realization-offer-trial/results/c82823c.log`) |
 | --- | --- | --- | --- | --- |
-| P1 the changed declarations are exactly the listed ones | S | statement diff (tool E) | incomplete | tool E at 7a527f6 and C1: 18 differing constants, every one listed or generated for `Selection.Candidate` (after deviation D3, `mk._flat_ctor`); tool E's self-test failed at step 4 (the expected text predicted `Eq a b`, the tool prints `a = b`; the difference found is exactly the scratch change), so the row is incomplete |
+| P1 the changed declarations are exactly the listed ones | S | statement diff (tool E) | incomplete | tool E at 7a527f6 and C1: 18 differing constants, every one listed or generated for `Selection.Candidate` (after deviation D3, `mk._flat_ctor`); tool E's self-test failed at step 4 (the expected text predicted `Eq a b`, the tool prints `a = b`; the difference found is exactly the scratch change), so the row is incomplete. Reading P1 as passing needs deviation D3, a change to the classifier made after its output was seen (post hoc); with the committed classifier P1 fails on `mk._flat_ctor` |
 | P2 conservativity for `own = []` | S | proof; single cases; exhaustive check | holds | (a) 12 theorem instances (`OfferTrial/S.lean`); (b) trial 2's guards with literal subjects (24 guards, 24 twins caught); (c) twins' records at 7a527f6 and C1 byte-equal (30,720 lines) |
-| P3 an own requirement is asked as written | S | single cases; proof | holds | guards P3.a, P3.b, P3.c (twins caught); `Candidate.excluded_of_no_own_claim_about` instantiated (`P3b_excluded`) |
-| P4 own requirements beside a profile of two | S | single cases | holds | 8 guards, 8 twins caught |
+| P3 an own requirement is asked as written | S | single cases; proof | falsified by a control (P3(c): M8 not caught; Controls, first rule); P3(a), P3(b) hold | guards P3.a, P3.b, P3.c (twins caught); `Candidate.excluded_of_no_own_claim_about` instantiated (`P3b_excluded`) |
+| P4 own requirements beside a profile of two | S | single cases | falsified by a control (M7 not caught; Controls, first rule); its guards hold | 8 guards, 8 twins caught |
 | P5 the first excluding step alone is recorded | S | single cases | holds | 2 guards, twins caught |
 | P6 the record states `p`, not the own requirements | S | single case; proof | holds | guard and theorem `P6_profile` |
 | P7 reordering claims needs `own` kept | S | proof; single case | holds | `P7_perm` (theorem) and the necessity guard |
@@ -137,7 +137,7 @@ reasons, generated code.
 | C2 #828 + #844 | `5033e80` | builds | passes | `Offer` 13, `OfferExamples` 2 | plain grid = oracle A | P25 holds |
 | C3-raw, C3-min #828 + #829; C3-fix #829 after the port | C3-raw `218547cf242c0ade4b985b8ffa23f8a22035d216`; C3-min `b10ffe49a605efe08a039bf4a5c60864fab0c314`; C3-fix `ff60cbd` | C3-raw: error set {`Candidate.factsAllowing_nil`, `Candidate.check_met_of_adopted_nil`}; C3-min builds with the least change (`selectRecordAllowing_nil`, `selectWithAllowing_unconditional` take the hypothesis); C3-fix builds | C3-fix passes | C3-fix: three axioms | C3-fix: allowing record = `selectWith` on every cell | not built (raw) / not run |
 | C4-raw, C4-min #828 + #834; C4-fix #834 after the port | C4-raw `c39095a6e218fb962d4ec2eb8d99386b54278755`; C4-min `3335e58764f04b118096ee3bf6e9d7f0d9215d60`; C4-fix `41917da` | C4-raw: error set of P29 exactly; C4-min builds with the least change (`checks_claims_perm` takes `ho`; six theorems take `c.own = []`); C4-fix builds | C4-fix passes | C4-fix: three axioms | C4-fix: flagged exactly when the check is not met | not built (raw) / not run |
-| C5-raw #828 + #829 + #834 + #844; C5-fix C2 + the ported heads (plain lines only) | C5-raw `f5d74c57aa8331dad73735bfd71e0bf0d4098a69`; C5-fix `ac8e5566a101af09cf9f02b0a94dc5bda18bf51f` | C5-raw: error set of P26 only (`SelectChecks` not elaborated: its import failed); C5-fix builds | C5-fix passes (shard regenerated) | three axioms | C5-fix plain grid = C2 and oracle A | not run |
+| C5-raw #828 + #829 + #834 + #844; C5-fix the ported heads merged into the new head of #844, `2ae12ed` (Amendment 1; plain lines only) | C5-raw `f5d74c57aa8331dad73735bfd71e0bf0d4098a69`; C5-fix `ac8e5566a101af09cf9f02b0a94dc5bda18bf51f` | C5-raw: error set of P26 only (`SelectChecks` not elaborated: its import failed); C5-fix builds | C5-fix passes (shard regenerated) | three axioms | C5-fix plain grid = C2 and oracle A | not run |
 | C6a feasible path (#847) | `c97b816` | builds | passes | `Offer` 13, `OfferExamples` 2, `Feasible` 19 | plain and feasible grids = oracle A | P25 holds |
 | C6b-raw (C6a + #829 + #834, merged in the trial) and C6b-fix (#848, the earlier integration reference) | C6b-raw `1276bc2f8e993b51c18ae3f421803bc02a1e7b33`; `04d801f` | C6b-raw: error set of P26 only (as C5-raw); C6b-fix builds | C6b-fix passes | 149 / 41 / 14 / 3 / 19 / 50 | grids = C6a | not run |
 | C6c (C6a + the ported #829 and #834, merged in the trial; compared with C6b-fix) | `8bf4668711cde444c1d3140f56c8faf3408b15a8` | builds | passes (shard regenerated) | three axioms (counts recorded) | grids = C6a and C6b-fix | not run |
@@ -150,7 +150,10 @@ error, and the other columns read "not built".
 1. (S) M7 and M8 do not let the library build: the theorems that stop it stay true under each
    mutation, so the trial's guards of P4 and P3(c) were never run against them. Under
    Amendment 2's strict reading they count as not caught, which refutes S as registered by its
-   controls, not by a failing S prediction. Left for the review: the literal reading.
+   controls: P4 (M7) and P3(c) (M8) are falsified by those controls, though every guard of them
+   holds. The review found the strict reading to be the one Amendment 2 fixes: its example
+   `Candidate.profile_eq` has the form of `Candidate.profile_of_own_nil`, which stops M7 and
+   stays true under it, and M8's Must-fail entry names P3(c) alone.
 2. (S) Tool E's self-test failed: the expected text predicted Lean's `Eq a b`, the tool prints
    `a = b`; the difference it found is exactly the scratch change. P1 is therefore incomplete.
 3. (none) P32(d): when `Select` fails, Lake does not elaborate `SelectChecks`, so a merge of
@@ -166,7 +169,7 @@ excludes the candidate (P5 holds); the record's `profile` states `p` (P6 holds).
 
 ### Reproduction
 
-From a full clone of this repository at «PENDING: trial commit»:
+From a full clone of this repository at `3c92aab91aacaa7c5588ee7308b4cb34a3349289` (the run; at `25be6a0` and later the package files are templates, which `tools/modules.py` copies):
 
 ```sh
 cd research/realization-offer-trial
@@ -183,8 +186,12 @@ RUSTUP_TOOLCHAIN=1.97.1 LEAN_NUM_THREADS=1 ./check.sh
 - **Other tools:** naga-cli 30.0.2; Python 3 run as `python3 -I`.
 
 `check.sh` checks out each combination in a worktree, so it needs the full history; CI does not
-run a research directory, and a checkout of depth 1 cannot run it. «PENDING: exit code, log
-path, whether the log was taken from a clean working tree.»
+run a research directory, and a checkout of depth 1 cannot run it. The log is
+`research/realization-offer-trial/results/c82823c.log`. It was not taken from a clean working
+tree: the run used the trial code of `c82823c` with deviations D1 to D9 uncommitted, and the
+result was committed afterwards as `3c92aab`, a deviation from the reproduction plan. Every
+combination's step was run on its own (`check.sh comb <name>` and the S, O, F and I phases),
+not as one `./check.sh`; each step's exit and its checks are in the log.
 
 ### Independent review
 
@@ -222,7 +229,7 @@ unit 4 is the preregistered one.
 | `Candidate.facts_claims_perm` | changed: added `ho : c.own = c'.own` | no | inside P7, holds |
 | `selectWith_claims_perm` | changed: `(f c).own = c.own` added to the hypothesis | no | P7, holds |
 | `SelectControls.realizesAbout_as_written` | changed: added `h : c.own = []` | no (no trial imports `SelectControls`) | P9, holds (an instance of the hypothesis' need only) |
-| `Candidate.excluded_of_unmet`, `Candidate.meets_of_exclusions_nil`, `selectWith_chosen_meets`, `Selection.Admitted.meets` | same statement; the profile they state includes own requirements | the first by trial 1; the others no or inside proofs | «PENDING: P8» |
+| `Candidate.excluded_of_unmet`, `Candidate.meets_of_exclusions_nil`, `selectWith_chosen_meets`, `Selection.Admitted.meets` | same statement; the profile they state includes own requirements | the first by trial 1; the others no or inside proofs | P8, holds |
 | `Candidate.excluded_of_no_claim_about`, `selectWith_chosen_supported` | same statement, proof changed; the second covers the requirements of `p` only | inside proofs; no | P8, holds |
 | every other theorem of unit 4 | same (trial 4, P1) | as in the earlier record | not a target |
 

@@ -1710,7 +1710,7 @@ Combinations that ran before any deviation: integrity (no trial Lean code), `com
 D1. tools/errset.py, check.sh: `--quote` added and used for mutations that stop the library
     from building (Amendment 2 asks the log to quote each theorem with its statement). check.sh
     also runs the merge rule's shard regeneration (`tests/library/check.sh --update`, not
-    committed) for C3-raw, C5-raw, C6b-raw, C5-fix, C6c, as the coordinator's merge record asks.
+    committed) for C3-raw, C5-raw, C6b-raw, C5-fix, C6c, as the merge record asks.
     Made before any combination with a trial build.
 D2. OfferTrial/Base.lean: `open Evident.Computation` added (the committed file named
     `Quality.Requirement` without opening its namespace). Elaboration fix; no guard or theorem
@@ -1771,6 +1771,13 @@ D10. lakefile.toml, lake-manifest.json, tools/modules.py, README.md: after the r
     import product modules that only some combinations have. Not a built input: for every
     combination of the table, the files that tools/modules.py writes are byte for byte those
     of the version that ran (compared with diff -r over all eleven).
+D11. check.sh (found by the review, not listed before): in `mutation`, a mutation whose
+    library does not build no longer calls `fail "$m: not built"`; it prints the error set
+    and the theorems to quote, and the judgement of Amendment 2 is written by hand under
+    MUTATION JUDGEMENTS. In `tool_e_selftest`, the line that ended the self-test with
+    `return 0` when the scratch change did not apply was removed. Neither changed a result
+    of this run: every mutation's judgement is written below, and the scratch change applied
+    (the self-test failed at step 4, not there). Both edits belong with D1.
 
 ######## MUTATION JUDGEMENTS (Amendment 2)
 # Mutation judgements (Amendment 2)
