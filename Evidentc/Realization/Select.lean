@@ -17,7 +17,8 @@ is known of a candidate, the run of the selection and its record are the compile
 here, in the namespace `Evidentc.Realization.Selection`:
 
 * `Selection.Candidate`, a candidate as it is given: its name, the subject that its claims
-  must be about, its values and the claims at hand for it;
+  must be about, its values, the claims at hand for it, and the requirements it asks of its
+  own evidence (`Candidate.own`, none unless given);
 * `Selection.Facts`, what is known of one candidate: its name, its values, and the verdict of
   the assurance model on it, with `Selection.Facts.value?` and `Selection.Facts.Meets`.
   `Candidate.facts p` computes it with `Assurance.check` for the profile `p` as it is asked
@@ -396,6 +397,29 @@ it counted exactly when it stated no subject; what a claim that counts does to t
 the assurance model's, unchanged. `admitted` now gives no candidate when names or subjects
 are repeated (`admitted_eq_nil_of_duplicateNames`, `admitted_eq_nil_of_duplicateSubjects`),
 and `mem_admitted` has the added hypotheses that they are distinct.
+
+Relative to the fourth version, where a candidate was asked the profile alone:
+
+* `Selection.Candidate` has the field `own`, the requirements the candidate asks of its own
+  evidence, empty unless given. `Candidate.profile p` is `c.own ++ p.map (retarget c.subject)`:
+  the own requirements are passed to the assurance model as they are written, before the
+  profile. For a candidate whose `own` is empty, which is every candidate written without the
+  field, the profile and the facts are those of the fourth version
+  (`Candidate.profile_of_own_nil`, `Candidate.facts_of_own_nil`), so every statement about
+  `c.profile p` or `c.facts p` reads as before for such candidates;
+* `Candidate.facts_claims_perm` and `selectWith_claims_perm` also ask that the own requirements
+  are kept;
+* `Candidate.excluded_of_unmet`, `Candidate.meets_of_exclusions_nil`,
+  `selectWith_chosen_meets` and `Selection.Admitted.meets` are unchanged in statement, and the
+  profile they state includes the own requirements; `selectWith_chosen_supported` is
+  unchanged in statement and covers the requirements of `p` only;
+* new: `Candidate.profile_of_own_nil`, `Candidate.facts_of_own_nil` and
+  `Candidate.excluded_of_no_own_claim_about`.
+
+The order of the exclusion steps and the rule that an excluded candidate is recorded with the
+reasons of the first step that excludes it are unchanged. An own requirement that is unmet is
+therefore recorded only for a candidate that is not ambiguous and within every hard
+constraint; whether the record should list the reasons of every step is not decided here.
 -/
 
 namespace Evidentc.Realization
@@ -481,6 +505,12 @@ structure Candidate where
   /-- The claims at hand for this candidate. They are passed to the assurance model, and
   read nowhere else. -/
   claims : List Assurance.Claim
+  /-- The requirements that this candidate asks of its own evidence, each as it is written,
+  checked before the profile and beside it. The path that builds candidates from
+  realizations computes them (the requirement on the realization's claim about the candidate's
+  generated code). A candidate written by hand has none, and is then judged under the profile
+  alone, as before this field (`Candidate.profile_of_own_nil`, `Candidate.facts_of_own_nil`). -/
+  own : Assurance.Profile := []
   deriving Repr
 
 /-- The requirement `r`, asked about `subject` when it states no subject. A requirement that
@@ -490,10 +520,11 @@ def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirem
   | none => { r with subject := some subject }
   | some _ => r
 
-/-- The profile `p` as it is asked of the candidate: each requirement that states no subject is
-about the candidate's own subject, and the others are as written. -/
+/-- The profile `p` as it is asked of the candidate: the candidate's own requirements
+(`Candidate.own`), as written, then the requirements of `p`, each that states no subject about
+the candidate's own subject, and the others as written. -/
 def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
-  p.map (retarget c.subject)
+  c.own ++ p.map (retarget c.subject)
 
 /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
 of `Assurance.check` on its claims for `p` as it is asked of the candidate
@@ -1376,6 +1407,24 @@ theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
   unfold Selection.retarget
   split <;> exact ⟨rfl, rfl, rfl⟩
 
+/-- **Without own requirements, the profile alone.** A candidate whose `own` is empty, as for
+every candidate written without the field, is asked the profile `p` alone, each requirement
+that states no subject about the candidate's own subject: the profile of the version before
+the field. -/
+theorem Candidate.profile_of_own_nil {c : Candidate} (h : c.own = []) :
+    c.profile p = p.map (Selection.retarget c.subject) := by
+  unfold Candidate.profile
+  rw [h, List.nil_append]
+
+/-- Without own requirements, what is known of a candidate is what the version before the
+field computed: its name, its values and the verdict of `Assurance.check` on its claims for
+the profile alone. -/
+theorem Candidate.facts_of_own_nil {c : Candidate} (h : c.own = []) :
+    c.facts p =
+      ⟨c.name, c.values, Assurance.check c.claims (p.map (Selection.retarget c.subject))⟩ := by
+  unfold Candidate.facts
+  rw [Candidate.profile_of_own_nil h]
+
 /-- A candidate without a reason under the profile `p` is not ambiguous, meets every hard
 constraint with a value that is present, and its claims meet `p` as it is asked of the
 candidate, by the verdict of `Assurance.check`. -/
@@ -1441,22 +1490,24 @@ theorem selectWith_perm (hp : ks.Perm ks') : selectWith p q ks = selectWith p q 
 /-- What is known of a candidate does not depend on the order of its claims
 (`Assurance.check_perm`). -/
 theorem Candidate.facts_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
-    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (hc : c.claims.Perm c'.claims) :
+    (hs : c.subject = c'.subject) (hv : c.values = c'.values) (ho : c.own = c'.own)
+    (hc : c.claims.Perm c'.claims) :
     c.facts p = c'.facts p := by
   unfold Candidate.facts Candidate.profile
-  rw [hn, hs, hv, Assurance.check_perm hc]
+  rw [hn, hs, hv, ho, Assurance.check_perm hc]
 
 /-- **The order of a candidate's claims does not matter.** Reordering the claims of each
-candidate, by any `f` that keeps the name, the subject and the values of a candidate and
-permutes its claims, gives the same record. -/
+candidate, by any `f` that keeps the name, the subject, the values and the own requirements of
+a candidate and permutes its claims, gives the same record. -/
 theorem selectWith_claims_perm (f : Candidate → Candidate)
     (h : ∀ c ∈ ks, (f c).name = c.name ∧ (f c).subject = c.subject ∧
-      (f c).values = c.values ∧ (f c).claims.Perm c.claims) :
+      (f c).values = c.values ∧ (f c).own = c.own ∧ (f c).claims.Perm c.claims) :
     selectWith p q (ks.map f) = selectWith p q ks := by
   have hmap : (ks.map f).map (Candidate.facts p) = ks.map (Candidate.facts p) := by
     rw [List.map_map]
     exact List.map_congr_left fun c hc =>
-      Candidate.facts_claims_perm (h c hc).1 (h c hc).2.1 (h c hc).2.2.1 (h c hc).2.2.2
+      Candidate.facts_claims_perm (h c hc).1 (h c hc).2.1 (h c hc).2.2.1 (h c hc).2.2.2.1
+        (h c hc).2.2.2.2
   have hn : (ks.map f).map (·.name) = ks.map (·.name) := by
     rw [List.map_map]
     exact List.map_congr_left fun c hc => (h c hc).1
@@ -1709,7 +1760,18 @@ theorem Candidate.excluded_of_no_claim_about {c : Candidate} {r : Assurance.Requ
       (r := Selection.retarget c.subject r) (s := c.subject)
       (by rw [Selection.retarget_of_none _ hs])
       (by rw [(Selection.retarget_same c.subject r).1]; exact h)
-      (Assurance.check_met_iff.1 hmet _ (List.mem_map_of_mem hr))
+      (Assurance.check_met_iff.1 hmet _ (List.mem_append_right _ (List.mem_map_of_mem hr)))
+
+/-- **An own requirement is asked as written.** When a requirement among the candidate's own
+(`Candidate.own`) states the subject `s`, and no claim of the candidate with the id of that
+requirement is about `s`, the candidate has a reason to exclude it, whatever the profile. -/
+theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.Requirement}
+    (hr : r ∈ c.own) {s : String} (hs : r.subject = some s)
+    (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some s) :
+    exclusions q (c.facts p) ≠ [] :=
+  Candidate.excluded_of_unmet fun hmet =>
+    Assurance.Requirement.not_satisfied_of_no_claim_about hs h
+      (Assurance.check_met_iff.1 hmet _ (List.mem_append_left _ hr))
 
 /-- **A candidate with a reason to exclude it is never selected**, whatever the other
 candidates are: its name is not chosen, and is not the name that a tie rule chose. -/
@@ -1760,7 +1822,7 @@ theorem selectWith_chosen_supported {n : String} {d : Option Metric}
   obtain ⟨c, hc, hn, _, _, hmet⟩ := selectWith_chosen_meets h
   refine ⟨c, hc, hn, fun r hr => ?_⟩
   obtain ⟨⟨k, hk, hsup, ⟨hlevel, hcarried⟩, _⟩, _⟩ :=
-    Assurance.check_met_iff.1 hmet _ (List.mem_map_of_mem hr)
+    Assurance.check_met_iff.1 hmet _ (List.mem_append_right _ (List.mem_map_of_mem hr))
   rw [(Selection.retarget_same c.subject r).2.1] at hlevel
   refine ⟨k, hk, hsup, hlevel, hcarried, ?_⟩
   have hsub := hsup.1.2

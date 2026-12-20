@@ -222,8 +222,11 @@ def splitWith (claims : List Assurance.Claim) : Candidate := { split with claims
 /-- `split` with a claim about `scale` on every word. -/
 def splitScale : Candidate := splitWith [claimAbout "scale" 0 4294967295]
 
-/-- The requirement is asked as written: the subject of the candidate is not put in. -/
-theorem realizesAbout_as_written (c : Candidate) : c.profile realizesAbout = realizesAbout :=
+/-- The requirement is asked as written: the subject of the candidate is not put in. For a
+candidate without own requirements, as every candidate here. -/
+theorem realizesAbout_as_written (c : Candidate) (h : c.own = []) :
+    c.profile realizesAbout = realizesAbout := by
+  rw [Candidate.profile_of_own_nil h]
   rfl
 
 /-- The reasons to exclude `direct` with the claims given, under `realizesAbout`. -/
