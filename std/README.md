@@ -322,7 +322,15 @@ refuted (`Ask.accepts_iff_satisfiedAllowing`, `satisfiedAllowing_iff_accepts`), 
 conclusions of `derive` and `deriveUnder` (`deriveRec_ofClaim`, `deriveUnderRec_ofClaim`). A
 requirement of the assurance model for the level refuted is met by a refuted claim alone; no
 requirement of the two-axis model is (`refuted_level_diverges`), and there adding a refutation
-never turns an unmet requirement into a met one (`Ask.accepts_of_accepts_cons_refuted`).
+never turns an unmet requirement into a met one (`Ask.accepts_of_accepts_cons_refuted`). Read
+without versions, it accepts nothing that the assurance model rejects
+(`satisfiedAllowing_of_accepts`); the versioned reading (`Stamped`, `Ask.AcceptsAt`) is the
+exception, and accepts lists that the reading without versions rejects (`scenario_version`).
+Contradictory
+evidence is a value there, not a comparison of levels: a `Conflict` holds a positive record and
+an applicable refutation, and `Ask.verdict` reports one exactly when it exists
+(`Ask.verdict_conflict_iff`), with every positive record and every refutation, and adopts
+exactly what is accepted (`Ask.verdict_adopted_iff`).
 
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its

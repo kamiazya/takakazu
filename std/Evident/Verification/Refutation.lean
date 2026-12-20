@@ -93,7 +93,33 @@ carries nothing; both conclusions are refuted, so no verdict depends on it.
   (`Ask.accepts_of_accepts_cons_refuted`, `Ask.accepts_of_accepts_append_refuted`), and
   refutations alone accept nothing (`Ask.not_accepts_of_all_refuted`);
 * adding records, supports among them, never removes the effect of a refutation
-  (`Ask.not_accepts_of_refutes`, `Ask.not_accepts_of_refutes_of_subset`).
+  (`Ask.not_accepts_of_refutes`, `Ask.not_accepts_of_refutes_of_subset`);
+* read without versions, this model newly accepts nothing: acceptance by the ask of any
+  requirement of the existing model, the level `refuted` included, implies that the requirement
+  is satisfied (`satisfiedAllowing_of_accepts`). The versioned reading (`Stamped`,
+  `Ask.AcceptsAt`) is the exception: it accepts lists that the reading without versions rejects
+  (`scenario_version`);
+* conflicts as values: `Conflict` holds a positive record and an applicable refutation, and
+  `Ask.verdict` reports a conflict exactly when one exists (`Ask.verdict_conflict_iff`), with
+  every positive record and every applicable refutation (`Ask.verdict_conflict_lists`), and
+  adopts exactly what `Ask.Accepts` accepts (`Ask.verdict_adopted_iff`). When some range serves,
+  the ranges are well-formed and the asked level is above `unknown`, an ask is not accepted
+  exactly when a conflict exists (`Ask.not_accepts_iff_hasConflict`, not vacuous:
+  `not_accepts_iff_hasConflict_applies`); each of the three premises is needed
+  (`not_accepts_without_conflict`, `not_accepts_without_conflict_unknown`,
+  `not_accepts_without_conflict_illRanged`). A conflict reads neither the level nor the allowed
+  list of the ask, and a level of the positive record only as "above `unknown`"
+  (`Ask.hasConflict_ask`, `Ask.positive_level`), and adding records never removes one
+  (`Ask.hasConflict_mono`, `Ask.hasConflict_congr`);
+* scenarios, in general: a proof and a refutation over one range (`Ask.hasConflict_of_sameRange`,
+  `Ask.hasConflict_self`); a refutation over a disjoint range changes nothing
+  (`Ask.accepts_cons_of_disjoint`); one that shares a point applies to the whole ask
+  (`Ask.refutes_of_overlap`); weaker positive evidence beside a refutation is a conflict
+  (`Ask.hasConflict_cons_positive`); assumptions do not set a refutation aside
+  (`Ask.refutes_assumptions`, `Ask.positive_assumptions`); a recorded conflict detects the
+  deletion of its refutation (`Ask.refuting_not_mem_of_accepts`); versions (`Stamped`,
+  `Ask.acceptsAt_cons_ne`, `Ask.not_acceptsAt_of_refutes`). The theorems `scenario_*` prove one
+  list each, with the verdict of the existing model beside.
 
 The `#guard`s at the end of this file are computed examples, not guarantees: the table of a few
 verdicts, the divergence on the level `refuted`, ranges, derivation, and the limits below.
@@ -109,7 +135,14 @@ These are the limits of the existing checks, kept here:
 * a refutation is set aside only by the test `Domain.disjoint` on well-formed ranges, and a
   record over a range that is not well-formed fails the ask;
 * a derivation reads the premises it is given: a refutation of a premise that is not passed is
-  not seen.
+  not seen;
+* an ask reads the records with its own key only: a refutation of an assumption that the ask
+  allows, a record with the assumption's name as its id, is not read (`scenario_assumption`);
+* a record carries no version. `Stamped` reads records per version, which accepts a list that
+  the reading without versions rejects (`scenario_version`); that is justified only when the
+  version names one realization, which this module does not check;
+* a round trip through a claim loses the support of a refuted record, and with it the conflict
+  that the record was by itself (`Ask.not_positive_roundTrip`, `conflict_lost_roundTrip`).
 
 ## Responsibilities
 
@@ -857,6 +890,417 @@ theorem deriveUnderRec_ofClaim (id e s : String) (ps : List Claim) :
     simp only [Record.toClaim, deriveUnder, combineAssumptions]
   rw [h1, hstatus]
 
+/-! ## Conflicts as values
+
+A list can hold positive evidence and an applicable refutation over the same asked key and range.
+`Ask.Accepts` rejects it, and so does the existing model, whose reasons
+(`Requirement.refusals`) name one level, `refuted`, and not the proof. Here the contradiction is
+a value: `Conflict` holds a positive record and a refuting record, with their keys and ranges,
+and `Ask.verdict` reports every positive record and every applicable refutation. It reads the
+level of a record only as "above `unknown`" and does not read the level of the ask, so it is
+never resolved by comparing levels (`Ask.hasConflict_ask`, `Ask.positive_level`). -/
+
+/-- `p` is positive evidence over the key and the range of `a`: `a` reads it, its range covers
+the asked one, and its level is above `unknown`. Neither the level of `a` nor whether `p` is
+refuted is read. -/
+def Ask.Positive (a : Ask) (p : Record) : Prop :=
+  a.toRequirement.Supports p.toClaim ∧ p.level ≠ .unknown
+
+instance (a : Ask) (p : Record) : Decidable (a.Positive p) := by
+  unfold Ask.Positive Requirement.Supports Requirement.Reads; infer_instance
+
+/-- A conflict over `a` in `rs`: a record of `rs` that is positive evidence over the asked key
+and range, and a record of `rs` that is a refutation applying to `a`. The two may be one record
+(positive and refuted at once). The scopes of the conflict are the keys and the ranges of the
+two records. -/
+structure Conflict (a : Ask) (rs : List Record) where
+  positive : Record
+  refuting : Record
+  positive_mem : positive ∈ rs
+  refuting_mem : refuting ∈ rs
+  isPositive : a.Positive positive
+  refutes : a.Refutes refuting
+
+/-- Some conflict over `a` exists in `rs`. -/
+def Ask.HasConflict (a : Ask) (rs : List Record) : Prop :=
+  ∃ p ∈ rs, ∃ q ∈ rs, a.Positive p ∧ a.Refutes q
+
+instance (a : Ask) (rs : List Record) : Decidable (a.HasConflict rs) := by
+  unfold Ask.HasConflict; infer_instance
+
+theorem Ask.hasConflict_iff_nonempty {a : Ask} {rs : List Record} :
+    a.HasConflict rs ↔ Nonempty (Conflict a rs) :=
+  ⟨fun ⟨p, hp, q, hq, hpos, hr⟩ => ⟨⟨p, q, hp, hq, hpos, hr⟩⟩,
+    fun ⟨c⟩ => ⟨c.positive, c.positive_mem, c.refuting, c.refuting_mem, c.isPositive, c.refutes⟩⟩
+
+/-- Why an ask is not adopted. `conflict` lists every positive record and every applicable
+refutation; `refuted` lists the applicable refutations when no record is positive; `illRanged`
+and `unserved` (no range serves) list no record. -/
+inductive Reason where
+  | conflict (positives refutations : List Record)
+  | refuted (refutations : List Record)
+  | illRanged
+  | unserved
+  deriving Repr
+
+/-- The verdict on an ask: adopted, or rejected with a reason. -/
+inductive Verdict where
+  | adopted
+  | rejected (reason : Reason)
+  deriving Repr
+
+/-- The kind of a verdict, without the records it lists. -/
+inductive Verdict.Kind where
+  | adopted
+  | conflict
+  | refuted
+  | illRanged
+  | unserved
+  deriving DecidableEq, Repr
+
+def Verdict.kind : Verdict → Verdict.Kind
+  | .adopted => .adopted
+  | .rejected (.conflict _ _) => .conflict
+  | .rejected (.refuted _) => .refuted
+  | .rejected .illRanged => .illRanged
+  | .rejected .unserved => .unserved
+
+/-- The positive records of `rs` over `a`, in the order of `rs`. -/
+def Ask.positives (a : Ask) (rs : List Record) : List Record :=
+  rs.filter fun p => decide (a.Positive p)
+
+/-- The refutations of `rs` that apply to `a`, in the order of `rs`. -/
+def Ask.refutations (a : Ask) (rs : List Record) : List Record :=
+  rs.filter fun q => decide (a.Refutes q)
+
+/-- The verdict. A conflict is reported first, whatever else holds; then a refutation with no
+positive record; then ranges that are not well-formed; then whether a range serves. A
+`conflict` does not mean that the ask would be accepted without the refutation: `Ask.Positive`
+reads neither the assumptions of the record nor `Ask.Good`, so a proof that carries an
+assumption the ask does not allow, beside a refutation, is reported as a conflict. -/
+def Ask.verdict (a : Ask) (rs : List Record) : Verdict :=
+  if !(a.positives rs).isEmpty && !(a.refutations rs).isEmpty then
+    .rejected (.conflict (a.positives rs) (a.refutations rs))
+  else if !(a.refutations rs).isEmpty then .rejected (.refuted (a.refutations rs))
+  else if !decide (a.WellRanged rs) then .rejected .illRanged
+  else if decide (∃ x ∈ rs, a.Serves rs x) then .adopted
+  else .rejected .unserved
+
+private theorem isEmpty_filter_eq_false {α : Type} {p : α → Bool} {l : List α} :
+    (l.filter p).isEmpty = false ↔ ∃ x ∈ l, p x = true := by
+  cases h : (l.filter p) with
+  | nil =>
+    simp only [List.isEmpty_nil, Bool.true_eq_false, false_iff]
+    rintro ⟨x, hx, hpx⟩
+    have : x ∈ l.filter p := List.mem_filter.2 ⟨hx, hpx⟩
+    rw [h] at this; cases this
+  | cons y ys =>
+    simp only [List.isEmpty_cons, true_iff]
+    have : y ∈ l.filter p := by rw [h]; exact List.mem_cons_self ..
+    exact ⟨y, (List.mem_filter.1 this).1, (List.mem_filter.1 this).2⟩
+
+theorem Ask.positives_ne {a : Ask} {rs : List Record} :
+    (a.positives rs).isEmpty = false ↔ ∃ p ∈ rs, a.Positive p := by
+  simp only [Ask.positives, isEmpty_filter_eq_false, decide_eq_true_eq]
+
+theorem Ask.refutations_ne {a : Ask} {rs : List Record} :
+    (a.refutations rs).isEmpty = false ↔ ∃ q ∈ rs, a.Refutes q := by
+  simp only [Ask.refutations, isEmpty_filter_eq_false, decide_eq_true_eq]
+
+/-- The verdict reports a conflict exactly when one exists. -/
+theorem Ask.verdict_conflict_iff {a : Ask} {rs : List Record} :
+    (∃ ps ns, a.verdict rs = .rejected (.conflict ps ns)) ↔ a.HasConflict rs := by
+  constructor
+  · rintro ⟨ps, ns, h⟩
+    unfold Ask.verdict at h
+    cases hp : (a.positives rs).isEmpty <;> cases hn : (a.refutations rs).isEmpty <;>
+      simp only [hp, hn, Bool.not_false, Bool.not_true, Bool.and_self, Bool.and_true,
+        Bool.and_false, Bool.false_eq_true, ite_true, ite_false] at h
+    · obtain ⟨p, hpm, hpos⟩ := Ask.positives_ne.1 hp
+      obtain ⟨q, hqm, hq⟩ := Ask.refutations_ne.1 hn
+      exact ⟨p, hpm, q, hqm, hpos, hq⟩
+    all_goals first | cases h | ((split at h <;> try split at h) <;> cases h)
+  · rintro ⟨p, hpm, q, hqm, hpos, hq⟩
+    refine ⟨a.positives rs, a.refutations rs, ?_⟩
+    unfold Ask.verdict
+    rw [Ask.positives_ne.2 ⟨p, hpm, hpos⟩, Ask.refutations_ne.2 ⟨q, hqm, hq⟩]
+    rfl
+
+/-- The records of a reported conflict: every positive record and every applicable refutation
+of `rs`, none left out, none added. -/
+theorem Ask.verdict_conflict_lists {a : Ask} {rs ps ns : List Record}
+    (h : a.verdict rs = .rejected (.conflict ps ns)) :
+    ps = a.positives rs ∧ ns = a.refutations rs := by
+  unfold Ask.verdict at h
+  cases hp : (a.positives rs).isEmpty <;> cases hn : (a.refutations rs).isEmpty <;>
+    simp only [hp, hn, Bool.not_false, Bool.not_true, Bool.and_self, Bool.and_true,
+      Bool.and_false, Bool.false_eq_true, ite_true, ite_false] at h
+  · cases h; exact ⟨rfl, rfl⟩
+  all_goals first | cases h | ((split at h <;> try split at h) <;> cases h)
+
+/-- The verdict adopts exactly what `Ask.Accepts` accepts. -/
+theorem Ask.verdict_adopted_iff {a : Ask} {rs : List Record} :
+    a.verdict rs = .adopted ↔ a.Accepts rs := by
+  constructor
+  · intro h
+    unfold Ask.verdict at h
+    cases hn : (a.refutations rs).isEmpty
+    · simp only [hn, Bool.not_false, Bool.and_true, ite_true] at h
+      split at h <;> cases h
+    · simp only [hn, Bool.not_true, Bool.and_false, Bool.false_eq_true, ite_false] at h
+      have hno : ∀ y ∈ rs, ¬ a.Refutes y := fun y hy hr => by
+        rw [Ask.refutations_ne.2 ⟨y, hy, hr⟩] at hn; cases hn
+      by_cases hw : a.WellRanged rs
+      · by_cases hs : ∃ x ∈ rs, a.Serves rs x
+        · exact ⟨hs, hno, hw⟩
+        · simp [hw, hs] at h
+      · simp [hw] at h
+  · rintro ⟨hs, hno, hw⟩
+    have hn : (a.refutations rs).isEmpty = true := by
+      cases h : (a.refutations rs).isEmpty
+      · obtain ⟨y, hy, hr⟩ := Ask.refutations_ne.1 h; exact absurd hr (hno y hy)
+      · rfl
+    unfold Ask.verdict
+    simp [hn, hw, hs]
+
+/-- A conflict rejects the ask. -/
+theorem Ask.not_accepts_of_hasConflict {a : Ask} {rs : List Record} (h : a.HasConflict rs) :
+    ¬ a.Accepts rs := by
+  obtain ⟨_, _, q, hq, _, hr⟩ := h
+  exact a.not_accepts_of_refutes hq hr
+
+/-- When the positive axis is met and the ranges are well-formed, an ask above `unknown` is
+not adopted exactly when a conflict exists. Each premise is needed: without `hs`
+(`not_accepts_without_conflict`), without `hl` (`not_accepts_without_conflict_unknown`), without
+`hw` (`not_accepts_without_conflict_illRanged`), "not adopted" does not imply a conflict.
+
+Where it applies: one refutation at the level `unknown` over the same range as a supporting
+record makes that range fail `Ask.Serves`, so for a proof and a refutation over one range
+(scenario 1, `[x proven, x unknown refuted]`) `hs` fails and this theorem says nothing, while a
+conflict exists. It applies when the refutation overlaps the asked range only in part, over
+another range than the serving one (`not_accepts_iff_hasConflict_applies`: `[0, 10]` against
+`[8, 12]`), and when the level of the refuting record reaches the asked one. -/
+theorem Ask.not_accepts_iff_hasConflict {a : Ask} {rs : List Record} (hl : a.level ≠ .unknown)
+    (hs : ∃ x ∈ rs, a.Serves rs x) (hw : a.WellRanged rs) :
+    ¬ a.Accepts rs ↔ a.HasConflict rs := by
+  constructor
+  · intro hna
+    obtain ⟨x, hx, hsx, hgx, _⟩ := hs
+    have : ∃ q ∈ rs, a.Refutes q := Classical.byContradiction fun hno =>
+      hna ⟨⟨x, hx, hsx, hgx, ‹_›⟩, fun q hq hr => hno ⟨q, hq, hr⟩, hw⟩
+    obtain ⟨q, hq, hr⟩ := this
+    refine ⟨x, hx, q, hq, ⟨hsx, fun he => hl ?_⟩, hr⟩
+    have := hgx.1
+    rw [he] at this
+    cases ha : a.level <;> rw [ha] at this <;> first | rfl | exact absurd this (by decide)
+  · exact Ask.not_accepts_of_hasConflict
+
+/-- The premise `hs` of `Ask.not_accepts_iff_hasConflict` is needed: an empty list is not
+accepted, and has no conflict. -/
+theorem not_accepts_without_conflict (a : Ask) : ¬ a.Accepts [] ∧ ¬ a.HasConflict [] :=
+  ⟨(fun ⟨⟨_, h, _⟩, _⟩ => nomatch h), (fun ⟨_, h, _⟩ => nomatch h)⟩
+
+/-- A conflict is not resolved by levels: it reads neither the level of the ask nor its allowed
+list. Nearly definitional (`Iff.rfl`): it records a property of the definitions. -/
+theorem Ask.hasConflict_ask {a : Ask} {rs : List Record} (l : Level) (allowed : List String) :
+    ({ a with level := l, allowed := allowed } : Ask).HasConflict rs ↔ a.HasConflict rs :=
+  Iff.rfl
+
+/-- A conflict is not resolved by levels: raising or lowering the level of the positive record,
+as long as it stays above `unknown`, leaves it positive. -/
+theorem Ask.positive_level {a : Ask} {p : Record} {l : Level} (hl : l ≠ .unknown)
+    (hp : a.Positive p) : a.Positive { p with level := l } := by
+  refine ⟨?_, hl⟩
+  have := hp.1
+  cases hr : p.refuted <;> simpa [Record.toClaim, Requirement.Supports, Requirement.Reads,
+    Requirement.covers, hr] using this
+
+/-- Adding records, at any level, never removes a conflict. -/
+theorem Ask.hasConflict_mono {a : Ask} {rs rs' : List Record} (hsub : ∀ x ∈ rs, x ∈ rs')
+    (h : a.HasConflict rs) : a.HasConflict rs' := by
+  obtain ⟨p, hp, q, hq, h1, h2⟩ := h
+  exact ⟨p, hsub p hp, q, hsub q hq, h1, h2⟩
+
+/-- A conflict depends only on the members of the list: not on their order, nor on repetitions. -/
+theorem Ask.hasConflict_congr {a : Ask} {rs rs' : List Record} (h : ∀ x, x ∈ rs ↔ x ∈ rs') :
+    a.HasConflict rs ↔ a.HasConflict rs' :=
+  ⟨Ask.hasConflict_mono fun x => (h x).1, Ask.hasConflict_mono fun x => (h x).2⟩
+
+/-! ## Scenarios, in general
+
+The theorems below state, for any records, what the concrete theorems `scenario_*` at the end of
+this file show for one list each, with the verdict of the existing model beside this one. -/
+
+/-- Scenario 1 (a proof and a refutation, same key, same range): a positive record and a
+refuted record with the same key over the same range form a conflict. -/
+theorem Ask.hasConflict_of_sameRange {a : Ask} {rs : List Record} {p q : Record}
+    (hw : Domain.wellFormedOpt a.domain = true) (hp : p ∈ rs) (hq : q ∈ rs)
+    (hpos : a.Positive p) (hr : a.toRequirement.Reads q.toClaim)
+    (hsame : q.toClaim.sameRange p.toClaim = true) (hqr : q.refuted = true) :
+    a.HasConflict rs :=
+  ⟨p, hp, q, hq, hpos, a.refutes_of_sameRange hw hpos.1 hr hsame hqr⟩
+
+/-- Scenario 1, one record: a record that is positive and refuted is a conflict by itself. -/
+theorem Ask.hasConflict_self {a : Ask} {p : Record} (hw : Domain.wellFormedOpt a.domain = true)
+    (hpos : a.Positive p) (hr : p.refuted = true) : a.HasConflict [p] :=
+  ⟨p, List.mem_singleton_self _, p, List.mem_singleton_self _, hpos,
+    a.refutes_of_supports hw hpos.1 hr⟩
+
+/-- Scenario 2 (a refutation over a disjoint range): a record whose range is provably disjoint
+from a well-formed asked range neither covers nor refutes the ask. -/
+theorem Ask.not_covers_not_refutes_of_disjoint {a : Ask} {q : Record} {D E : Domain}
+    (ha : a.domain = some D) (hD : D.wellFormed = true) (hq : q.domain = some E)
+    (hdis : D.disjoint E = true) :
+    a.toRequirement.covers q.toClaim = false ∧ ¬ a.Refutes q := by
+  have hel : a.toRequirement.elsewhere q.toClaim = true := by
+    simp only [Requirement.elsewhere, Ask.toRequirement, Record.toClaim, ha, hq, hdis]
+  have hw : Domain.wellFormedOpt a.toRequirement.domain = true := by
+    simp only [Ask.toRequirement, ha, Domain.wellFormedOpt, hD]
+  refine ⟨?_, fun h => by rw [h.2.2] at hel; cases hel⟩
+  cases hc : a.toRequirement.covers q.toClaim with
+  | false => rfl
+  | true => rw [elsewhere_eq_false_of_covers hw hc] at hel; cases hel
+
+/-- Scenario 2: adding a record over a range provably disjoint from the asked one changes
+nothing, except that its range must be well-formed when the ask reads it. By
+`Ask.accepts_iff_satisfiedAllowing` the existing model gives the same verdicts. -/
+theorem Ask.accepts_cons_of_disjoint {a : Ask} {rs : List Record} {q : Record} {D E : Domain}
+    (ha : a.domain = some D) (hD : D.wellFormed = true) (hq : q.domain = some E)
+    (hdis : D.disjoint E = true) :
+    a.Accepts (q :: rs) ↔
+      a.Accepts rs ∧ (a.toRequirement.Reads q.toClaim → Domain.wellFormedOpt q.domain = true) := by
+  obtain ⟨hnc, hnr⟩ := a.not_covers_not_refutes_of_disjoint ha hD hq hdis
+  have hns : ∀ x : Record, a.toRequirement.Supports x.toClaim →
+      q.toClaim.sameRange x.toClaim = false := fun x hs => by
+    cases h : q.toClaim.sameRange x.toClaim with
+    | false => rfl
+    | true => rw [Requirement.covers_of_sameRange h hs.2] at hnc; cases hnc
+  constructor
+  · rintro ⟨⟨x, hx, hs, hg, hall⟩, hno, hw1, hw2⟩
+    rcases List.mem_cons.1 hx with rfl | hx
+    · rw [hs.2] at hnc; cases hnc
+    · exact ⟨⟨⟨x, hx, hs, hg, fun y hy => hall y (List.mem_cons_of_mem _ hy)⟩,
+        fun y hy => hno y (List.mem_cons_of_mem _ hy), hw1,
+        fun y hy => hw2 y (List.mem_cons_of_mem _ hy)⟩, hw2 q (List.mem_cons_self ..)⟩
+  · rintro ⟨⟨⟨x, hx, hs, hg, hall⟩, hno, hw1, hw2⟩, hqw⟩
+    refine ⟨⟨x, List.mem_cons_of_mem _ hx, hs, hg, fun y hy hr hsame => ?_⟩,
+      fun y hy => ?_, hw1, fun y hy => ?_⟩
+    · rcases List.mem_cons.1 hy with rfl | hy
+      · rw [hns x hs] at hsame; cases hsame
+      · exact hall y hy hr hsame
+    · rcases List.mem_cons.1 hy with rfl | hy
+      · exact hnr
+      · exact hno y hy
+    · rcases List.mem_cons.1 hy with rfl | hy
+      · exact hqw
+      · exact hw2 y hy
+
+/-- Scenario 3 (a partial overlap): a refuted record whose range shares one point with the asked
+range applies to the whole ask, also to the part of the asked range that it does not reach. -/
+theorem Ask.refutes_of_overlap {a : Ask} {q : Record} {D E : Domain}
+    (hr : a.toRequirement.Reads q.toClaim) (hq : q.refuted = true) (ha : a.domain = some D)
+    (he : q.domain = some E) (h : ∃ x, D.Holds x ∧ E.Holds x) : a.Refutes q :=
+  have h' := Requirement.refutes_of_overlap (r := a.toRequirement) (c := q.toClaim) hr
+    (Record.toClaim_status_refuted.2 hq) ha he h
+  ⟨h'.1, hq, h'.2.2⟩
+
+/-- Scenario 4 (weaker positive evidence): adding a positive record, of any level, to a list in
+which a refutation applies gives a conflict, never an acceptance. -/
+theorem Ask.hasConflict_cons_positive {a : Ask} {rs : List Record} {w : Record}
+    (hw : a.Positive w) (h : ∃ q ∈ rs, a.Refutes q) : a.HasConflict (w :: rs) := by
+  obtain ⟨q, hq, hr⟩ := h
+  exact ⟨w, List.mem_cons_self .., q, List.mem_cons_of_mem _ hq, hw, hr⟩
+
+/-- Scenario 5 (a refutation of a proof under an assumption): a refutation applies whatever
+assumptions it names; its own assumptions are not read. Nearly definitional (`Iff.rfl`). -/
+theorem Ask.refutes_assumptions {a : Ask} {q : Record} (hs : List String) :
+    a.Refutes { q with assumptions := hs } ↔ a.Refutes q :=
+  Iff.rfl
+
+/-- Scenario 5: a positive record stays positive whatever it assumes, and a conflict does not
+read the allowed list (`Ask.hasConflict_ask`): allowing an assumption never sets a refutation
+aside. A refutation of the assumption itself, a record with the assumption's name as its id, is
+not read at all (`scenario_assumption`). Nearly definitional (`Iff.rfl`). -/
+theorem Ask.positive_assumptions {a : Ask} {p : Record} (hs : List String) :
+    a.Positive { p with assumptions := hs } ↔ a.Positive p :=
+  Iff.rfl
+
+/-- Scenario 6 (the refutation alone deleted): a conflict that was recorded, compared with a
+later acceptance of another list, proves that its refuting record is missing from that list.
+Without a recorded conflict, or an inventory, nothing in the list itself shows the deletion
+(`scenario_deletion`). Nearly definitional: the contrapositive of
+`Ask.not_accepts_of_refutes`. -/
+theorem Ask.refuting_not_mem_of_accepts {a : Ask} {rs rs' : List Record} (c : Conflict a rs)
+    (h : a.Accepts rs') : c.refuting ∉ rs' :=
+  fun hm => a.not_accepts_of_refutes hm c.refutes h
+
+/-- A record stamped with the version of the realization it is about. `Record` and `Claim` have
+no version: a version written into the subject would make it part of the key, matched exactly,
+and the key as text (`Claim.key`) is not injective (`key_collision`). The version is a name
+given by the issuer; that it identifies one realization is an assumption of the reader. -/
+structure Stamped where
+  version : String
+  record : Record
+  deriving Repr
+
+/-- The records about the version `v`. -/
+def atVersion (v : String) (ss : List Stamped) : List Record :=
+  (ss.filter (·.version == v)).map (·.record)
+
+/-- `a` accepts the records about the version `v`. -/
+def Ask.AcceptsAt (a : Ask) (v : String) (ss : List Stamped) : Prop :=
+  a.Accepts (atVersion v ss)
+
+instance (a : Ask) (v : String) (ss : List Stamped) : Decidable (a.AcceptsAt v ss) := by
+  unfold Ask.AcceptsAt; infer_instance
+
+theorem atVersion_cons_ne {v : String} {s : Stamped} {ss : List Stamped} (h : s.version ≠ v) :
+    atVersion v (s :: ss) = atVersion v ss := by
+  simp [atVersion, h]
+
+/-- Scenario 7 (versions): a record about another version, a refutation or a proof, changes
+nothing. -/
+theorem Ask.acceptsAt_cons_ne {a : Ask} {v : String} {s : Stamped} {ss : List Stamped}
+    (h : s.version ≠ v) : a.AcceptsAt v (s :: ss) ↔ a.AcceptsAt v ss := by
+  rw [Ask.AcceptsAt, Ask.AcceptsAt, atVersion_cons_ne h]
+
+/-- Scenario 7: a refutation about the version asked for applies. -/
+theorem Ask.not_acceptsAt_of_refutes {a : Ask} {v : String} {s : Stamped} {ss : List Stamped}
+    (hs : s ∈ ss) (hv : s.version = v) (h : a.Refutes s.record) : ¬ a.AcceptsAt v ss :=
+  a.not_accepts_of_refutes (List.mem_map.2 ⟨s, List.mem_filter.2 ⟨hs, by simp [hv]⟩, rfl⟩) h
+
+/-! ## What this model newly accepts, and what a round trip loses -/
+
+/-- Read without versions, this model newly accepts nothing (the versioned reading `Stamped`,
+`Ask.AcceptsAt` is the exception, `scenario_version`). For every requirement of the existing
+model, the level `refuted` included, and every list of claims, acceptance by the ask of the
+requirement implies that the requirement is satisfied. With `satisfiedAllowing_iff_accepts`,
+the two differ only on the level `refuted`, where this model is stricter
+(`refuted_level_diverges`). -/
+theorem satisfiedAllowing_of_accepts {r : Requirement} {allowed : List String} {cs : List Claim}
+    (h : (Ask.ofRequirement r allowed).Accepts (cs.map Record.ofClaim)) :
+    r.SatisfiedAllowing allowed cs := by
+  by_cases hr : r.required = .refuted
+  · rw [Ask.accepts_iff_satisfiedAllowing, List.map_map,
+      List.map_id'' (f := Record.toClaim ∘ Record.ofClaim) fun c => Record.toClaim_ofClaim c] at h
+    obtain ⟨claim, req, sub, dom⟩ := r
+    simp only at hr
+    subst hr
+    obtain ⟨⟨c, hc, hs, hg, hall⟩, _, hw⟩ := h
+    exact ⟨⟨c, hc, hs, ⟨Status.refuted_le _, hg.2⟩,
+      fun d hd hrd hsame => ⟨Status.refuted_le _, (hall d hd hrd hsame).2⟩⟩,
+      fun _ _ _ => rfl, hw⟩
+  · exact (satisfiedAllowing_iff_accepts hr allowed cs).2 h
+
+/-- Writing a refuted record as a claim and reading it back gives the level `unknown`: it is no
+longer positive evidence, and the conflict that it was by itself is gone
+(`conflict_lost_roundTrip`). -/
+theorem Ask.not_positive_roundTrip {a : Ask} {x : Record} (hx : x.refuted = true) :
+    ¬ a.Positive (Record.ofClaim x.toClaim) := by
+  rintro ⟨_, h⟩
+  apply h
+  simp [Record.ofClaim, Record.toClaim, hx, Level.ofStatus]
+
 /-! ## Examples
 
 Each `#guard` below is one computed case, not a guarantee: the guarantees are the theorems
@@ -930,5 +1374,155 @@ private def range (lo hi : Int) : Domain := ⟨[("v", ⟨lo, hi⟩)]⟩
 #guard !decide ((Ask.mk "x" .tested [] none none).Accepts
   [rec "x" .tested false, rec "x" .unknown false])
 #guard decide ((Ask.mk "x" .tested [] none none).Accepts [rec "x" .tested false])
+
+/-! ## Scenarios on concrete records
+
+Each theorem below is one list, proved by the kernel (`decide`), with the verdict of the
+existing model (`Requirement.holdsAllowing` on the claims of the records) beside the verdict of
+this one. They are examples; the general statements are the theorems of the section Scenarios,
+in general. -/
+
+/-- A record that is proven and refuted is a conflict by itself, and its round trip through a
+claim is not. -/
+theorem conflict_lost_roundTrip :
+    (Ask.mk "x" .proven [] none none).HasConflict [rec "x" .proven true] ∧
+      ¬ (Ask.mk "x" .proven [] none none).HasConflict
+        [Record.ofClaim (rec "x" .proven true).toClaim] := by
+  decide
+
+/-- The key of a claim as text, with which a conclusion lists its premises, is not injective:
+an id with `@` and no subject has the key of a shorter id with a subject. -/
+theorem key_collision :
+    (Record.toClaim ⟨"a@b", .proven, false, "e", "s", [], [], none, none⟩).key =
+      (Record.toClaim ⟨"a", .proven, false, "e", "s", [], [], some "b", none⟩).key := by
+  decide
+
+/-- The premise `hl` of `Ask.not_accepts_iff_hasConflict` is needed: an ask at the level
+`unknown`, a record at `unknown` and a refutation at `unknown`, with no range. A range serves
+and the ranges are well-formed; the ask is not accepted, and no record is positive, so there is
+no conflict. -/
+theorem not_accepts_without_conflict_unknown :
+    let a : Ask := ⟨"x", .unknown, [], none, none⟩
+    let rs := [rec "x" .unknown false, rec "x" .unknown true]
+    decide (∃ x ∈ rs, a.Serves rs x) = true ∧ decide (a.WellRanged rs) = true ∧
+      decide (a.Accepts rs) = false ∧ decide (a.HasConflict rs) = false := by
+  decide
+
+/-- The premise `hw` of `Ask.not_accepts_iff_hasConflict` is needed: an ask over the range
+`[5, 1]`, which is not well-formed, and one proof over `[0, 10]`. A range serves; the ask is not
+accepted, and there is no refutation, so there is no conflict. -/
+theorem not_accepts_without_conflict_illRanged :
+    let a : Ask := ⟨"x", .proven, [], none, some (range 5 1)⟩
+    let rs := [rec "x" .proven false [] (some (range 0 10))]
+    decide (∃ x ∈ rs, a.Serves rs x) = true ∧ decide (a.WellRanged rs) = false ∧
+      decide (a.Accepts rs) = false ∧ decide (a.HasConflict rs) = false := by
+  decide
+
+/-- `Ask.not_accepts_iff_hasConflict` is not vacuous: a proof over `[0, 10]` and a refutation
+over `[8, 12]` satisfy its three premises, and there the ask is not accepted and a conflict
+exists. Over one range (`[x proven, x unknown refuted]`) the premise `hs` fails while a conflict
+exists, so the theorem does not apply there. -/
+theorem not_accepts_iff_hasConflict_applies :
+    let a : Ask := ⟨"x", .proven, [], none, some (range 0 10)⟩
+    let rs := [rec "x" .proven false [] (some (range 0 10)),
+      rec "x" .unknown true [] (some (range 8 12))]
+    let b : Ask := ⟨"x", .proven, [], none, none⟩
+    let same := [rec "x" .proven false, rec "x" .unknown true]
+    decide (∃ x ∈ rs, a.Serves rs x) = true ∧ decide (a.WellRanged rs) = true ∧
+      decide (a.Accepts rs) = false ∧ decide (a.HasConflict rs) = true ∧
+      decide (∃ x ∈ same, b.Serves same x) = false ∧ decide (b.HasConflict same) = true := by
+  decide
+
+/-- Scenario 1: a proof and a refutation over the same key and range. Both models reject; the
+verdict here names the conflict, while the reasons of the existing model are one level,
+`refuted`, and do not name the proof. A requirement for the level `refuted` is met in the
+existing model. -/
+theorem scenario_sameRange :
+    let a : Ask := ⟨"x", .proven, [], none, none⟩
+    let rs := [rec "x" .proven false, rec "x" .unknown true]
+    a.toRequirement.holdsAllowing [] (rs.map Record.toClaim) = false ∧
+      decide (a.Accepts rs) = false ∧ (a.verdict rs).kind = .conflict ∧
+      a.toRequirement.refusals [] (rs.map Record.toClaim) = [.level .refuted] ∧
+      (Requirement.mk "x" .refuted none none).holds (rs.map Record.toClaim) = true := by
+  decide
+
+/-- Scenario 2: a refutation over a range disjoint from the asked one. Both models accept. -/
+theorem scenario_disjoint :
+    let a : Ask := ⟨"x", .proven, [], none, some (range 0 10)⟩
+    let rs := [rec "x" .proven false [] (some (range 0 10)),
+      rec "x" .unknown true [] (some (range 11 20))]
+    a.toRequirement.holdsAllowing [] (rs.map Record.toClaim) = true ∧
+      (a.verdict rs).kind = .adopted := by
+  decide
+
+/-- Scenario 3: a refutation over `[8, 12]` beside a proof over `[0, 10]`. The ask over
+`[0, 10]` is rejected in both models, with a conflict here; the ask over `[0, 7]`, which the
+refutation does not reach, is accepted in both; the ask over `[8, 10]` is a conflict. -/
+theorem scenario_overlap :
+    let rs := [rec "x" .proven false [] (some (range 0 10)),
+      rec "x" .unknown true [] (some (range 8 12))]
+    let a (lo hi : Int) : Ask := ⟨"x", .proven, [], none, some (range lo hi)⟩
+    (a 0 10).toRequirement.holdsAllowing [] (rs.map Record.toClaim) = false ∧
+      ((a 0 10).verdict rs).kind = .conflict ∧
+      (a 0 7).toRequirement.holdsAllowing [] (rs.map Record.toClaim) = true ∧
+      ((a 0 7).verdict rs).kind = .adopted ∧
+      ((a 8 10).verdict rs).kind = .conflict := by
+  decide
+
+/-- Scenario 4: a weaker positive record. Beside a refutation, adding a tested record turns the
+reason from `refuted` into `conflict`; both models reject either way. Without a refutation, a
+tested record beside a proof over one range rejects an ask for `proven` as `unserved`, not as a
+conflict, and an ask for `tested` is accepted. -/
+theorem scenario_weaker :
+    let a : Ask := ⟨"x", .proven, [], none, none⟩
+    let t : Ask := ⟨"x", .tested, [], none, none⟩
+    let q := rec "x" .unknown true
+    let w := rec "x" .tested false
+    let p := rec "x" .proven false
+    (a.verdict [q]).kind = .refuted ∧ (a.verdict [w, q]).kind = .conflict ∧
+      a.toRequirement.holdsAllowing [] ([w, q].map Record.toClaim) = false ∧
+      (a.verdict [p, w]).kind = .unserved ∧
+      a.toRequirement.holdsAllowing [] ([p, w].map Record.toClaim) = false ∧
+      (t.verdict [p, w]).kind = .adopted ∧
+      t.toRequirement.holdsAllowing [] ([p, w].map Record.toClaim) = true := by
+  decide
+
+/-- Scenario 5: a proof under the assumption `h` and a refutation with the same key. Allowing
+`h` does not set the refutation aside, in either model. A refutation of the assumption `h`
+itself, a record with the id `h`, is not read by an ask for `x` that allows `h`: both models
+accept. -/
+theorem scenario_assumption :
+    let a : Ask := ⟨"x", .proven, ["h"], none, none⟩
+    let p := rec "x" .proven false ["h"]
+    (a.verdict [p, rec "x" .unknown true]).kind = .conflict ∧
+      a.toRequirement.holdsAllowing ["h"] ([p, rec "x" .unknown true].map Record.toClaim) =
+        false ∧
+      (a.verdict [p, rec "h" .unknown true]).kind = .adopted ∧
+      a.toRequirement.holdsAllowing ["h"] ([p, rec "h" .unknown true].map Record.toClaim) =
+        true := by
+  decide
+
+/-- Scenario 6: deleting the refutation alone turns "rejected" into "accepted" in both models. -/
+theorem scenario_deletion :
+    let a : Ask := ⟨"x", .proven, [], none, none⟩
+    let p := rec "x" .proven false
+    let q := rec "x" .unknown true
+    (a.verdict [p, q]).kind = .conflict ∧ (a.verdict [p]).kind = .adopted ∧
+      a.toRequirement.holdsAllowing [] ([p, q].map Record.toClaim) = false ∧
+      a.toRequirement.holdsAllowing [] ([p].map Record.toClaim) = true := by
+  decide
+
+/-- Scenario 7: versions. A refutation about the version `v1` does not apply to `v2`, while the
+same records without their versions, which is all a claim holds, are rejected in both models. A
+proof about `v1` alone is accepted without versions and does not serve `v2`. -/
+theorem scenario_version :
+    let a : Ask := ⟨"x", .proven, [], none, none⟩
+    let ss : List Stamped := [⟨"v2", rec "x" .proven false⟩, ⟨"v1", rec "x" .unknown true⟩]
+    decide (a.AcceptsAt "v2" ss) = true ∧ decide (a.AcceptsAt "v1" ss) = false ∧
+      decide (a.Accepts (ss.map (·.record))) = false ∧
+      a.toRequirement.holdsAllowing [] (ss.map (·.record.toClaim)) = false ∧
+      decide (a.Accepts [rec "x" .proven false]) = true ∧
+      decide (a.AcceptsAt "v2" [⟨"v1", rec "x" .proven false⟩]) = false := by
+  decide
 
 end Evident.Verification.Refutation
