@@ -22,12 +22,13 @@ applications of `Pass.Exact.comp`, `Pass.Exact.eval_eq` and `Pass.establishes`.
 
 The checked chains `rustChecked` and `wgslChecked` sequence the rewrite, which accepts every
 program (`rewriteChecked`, from `Ir.Program.rewrite_eval` alone), with the lowering that tests
-`Ir.Program.checked` (`Pass.toChecked`); they are, as functions, the existing route
+`Ir.Program.checked` (`Pass.toChecked`), behind the check of the function name
+(`Checked.guard` with `Target.validName`); they are, as functions, the existing route
 `p.rewrite.1.toRust? name` and `p.rewrite.1.toWgsl? name` (`rustChecked_run`,
 `wgslChecked_run`), and the existing hand-proven theorems `Ir.Program.rewrite_toRust?_eval` and
 `Ir.Program.rewrite_toWgsl?_eval` follow from the composition (`rewrite_toRust?_eval'`,
-`rewrite_toWgsl?_eval'`). That they accept every checked program is `Checked.Accepts.comp`
-(`rustChecked_accepts`, `wgslChecked_accepts`).
+`rewrite_toWgsl?_eval'`). That, with a `Target.validName` function name, they accept every
+checked program is `Checked.Accepts.comp` (`rustChecked_accepts`, `wgslChecked_accepts`).
 -/
 
 namespace Evidentc.Transform
@@ -54,10 +55,12 @@ def rewritePass : Pass irU32 irU32 :=
   Pass.exact (fun p => p.rewrite.1) Checked32 Checked32
     (fun p _ x => Ir.Program.rewrite_eval p x) (fun p h => Ir.Program.rewrite_checked p h)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `rustChecked`. -/
 def rustLower (name : String) : Pass irU32 rustU32 :=
   Pass.exact (fun p => p.toRust name) Checked32 (fun _ => True)
     (fun p h x => Ir.Program.toRust_eval name p h x) (fun _ _ => trivial)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `wgslChecked`. -/
 def wgslLower (name : String) : Pass irU32 wgslU32 :=
   Pass.exact (fun p => p.toWgsl name) Checked32 (fun f => f.noConstArith = true)
     (fun p h x => Ir.Program.toWgsl_eval name p h x)
@@ -74,9 +77,11 @@ instance (name : String) : DecidablePred (wgslLower name).pre :=
 
 /-! ## The chains: one rewrite pass, two lowerings -/
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `rustChecked`. -/
 def rustChain (name : String) : Pass irU32 rustU32 :=
   rewritePass.comp (rustLower name) (fun _ h => h)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `wgslChecked`. -/
 def wgslChain (name : String) : Pass irU32 wgslU32 :=
   rewritePass.comp (wgslLower name) (fun _ h => h)
 
@@ -109,10 +114,12 @@ theorem rewriteChecked_ensures : rewriteChecked.Ensures Checked32 Checked32 := b
   exact Ir.Program.rewrite_checked p hp
 
 def rustChecked (name : String) : Checked irU32 rustU32 :=
-  rewriteChecked.comp ((rustLower name).toChecked Ir.Program.uncheckedMessage)
+  rewriteChecked.comp (((rustLower name).toChecked Ir.Program.uncheckedMessage).guard
+    (Target.validName name) Target.invalidNameMessage)
 
 def wgslChecked (name : String) : Checked irU32 wgslU32 :=
-  rewriteChecked.comp ((wgslLower name).toChecked Ir.Program.uncheckedMessage)
+  rewriteChecked.comp (((wgslLower name).toChecked Ir.Program.uncheckedMessage).guard
+    (Target.validName name) Target.invalidNameMessage)
 
 /-- The checked Rust chain is the existing route. -/
 theorem rustChecked_run (name : String) (p : Ir.Program) :
@@ -123,10 +130,10 @@ theorem wgslChecked_run (name : String) (p : Ir.Program) :
     (wgslChecked name).run p = p.rewrite.1.toWgsl? name := rfl
 
 theorem rustChecked_exact (name : String) : (rustChecked name).Exact :=
-  (Checked.ofTotal_exact _ _).comp ((rustLower_exact name).toChecked _)
+  (Checked.ofTotal_exact _ _).comp (((rustLower_exact name).toChecked _).guard _ _)
 
 theorem wgslChecked_exact (name : String) : (wgslChecked name).Exact :=
-  (Checked.ofTotal_exact _ _).comp ((wgslLower_exact name).toChecked _)
+  (Checked.ofTotal_exact _ _).comp (((wgslLower_exact name).toChecked _).guard _ _)
 
 /-- `Ir.Program.rewrite_toRust?_eval`, derived from the composition. -/
 theorem rewrite_toRust?_eval' (name : String) (p : Ir.Program) (f : Rust.U32FnDef)
@@ -140,19 +147,22 @@ theorem rewrite_toWgsl?_eval' (name : String) (p : Ir.Program) (f : Wgsl.U32FnDe
     f.eval args = p.eval args :=
   (wgslChecked_exact name).eval_eq (S := irU32) (T := wgslU32) hf args
 
-/-- The checked Rust chain accepts every checked program. -/
-theorem rustChecked_accepts (name : String) : (rustChecked name).Accepts Checked32 :=
+/-- With a `Target.validName` function name, the checked Rust chain accepts every checked
+program. -/
+theorem rustChecked_accepts (name : String) (hn : Target.validName name = true) :
+    (rustChecked name).Accepts Checked32 :=
   (Checked.ofTotal_accepts _ _ _).comp rewriteChecked_ensures
-    ((rustLower name).toChecked_accepts _) (fun _ h => h)
+    (((rustLower name).toChecked_accepts _).guard hn _) (fun _ h => h)
 
-/-- The checked WGSL chain accepts every checked program, and what it emits for one has no
-const-expression `+`, `-`, `*` or `/`. -/
-theorem wgslChecked_accepts (name : String) : (wgslChecked name).Accepts Checked32 :=
+/-- With a `Target.validName` function name, the checked WGSL chain accepts every checked
+program, and what it emits for one has no const-expression `+`, `-`, `*` or `/`. -/
+theorem wgslChecked_accepts (name : String) (hn : Target.validName name = true) :
+    (wgslChecked name).Accepts Checked32 :=
   (Checked.ofTotal_accepts _ _ _).comp rewriteChecked_ensures
-    ((wgslLower name).toChecked_accepts _) (fun _ h => h)
+    (((wgslLower name).toChecked_accepts _).guard hn _) (fun _ h => h)
 
 theorem wgslChecked_ensures (name : String) :
     (wgslChecked name).Ensures Checked32 (fun f => f.noConstArith = true) :=
-  rewriteChecked_ensures.comp ((wgslLower name).toChecked_ensures _) (fun _ h => h)
+  rewriteChecked_ensures.comp (((wgslLower name).toChecked_ensures _).guard _ _) (fun _ h => h)
 
 end Evidentc.Transform

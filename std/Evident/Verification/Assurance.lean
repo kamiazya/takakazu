@@ -376,9 +376,11 @@ What is proven, by theorem:
   (`Requirement.satisfied_iff_satisfiedById`);
 * the check against an inventory is sound and complete (`checkComplete_met_iff`,
   `checkSupportsComplete_eq_nil_iff`), and against an inventory that the full records match,
-  removing claims or supports never turns "unmet" into "met"
+  removing claims, supports or conclusions never turns "unmet" into "met"
   (`Requirement.SatisfiedComplete.of_sublist`, `checkComplete_of_sublist`,
-  `SupportRequirement.SatisfiedComplete.of_sublist`);
+  `SupportRequirement.SatisfiedComplete.of_sublist`), and removing a conclusion with the id of a
+  requirement on supports, one with no support included, is detected
+  (`SupportRequirement.not_satisfiedComplete_of_sublist`);
 * a requirement read with its allowed assumptions is at most as permissive as its level alone
   (`Requirement.SatisfiedAllowing.satisfiedLevel`), and a claim that it reads and that carries
   an assumption outside the list fails it whatever its status, when every supporting claim is
@@ -446,12 +448,21 @@ What the model does not contain: whether a claim's evidence is what its status s
 claim's scope. A range written in a claim's scope is text and is not read; the range that the
 checks read is `Claim.domain`, and whether the evidence covers that range is outside the model.
 The integrity
-of an inventory (that it was not changed together with the records) is outside it too. A
-conclusion is still read as the first with its id: that the ids of conclusions are unique is
-a convention that the check of supports does not verify, so with two conclusions under one id
-the verdict depends on their order, and removing the first can turn "unmet" into "met" even
-against an inventory. `Conclusion.deriveFrom` also looks a premise up as the first conclusion
-with its id. `deriveFrom` and `deriveFromAbout` read every claim with the key of a premise,
+of an inventory (that it was not changed together with the records) is outside it too. The
+check of supports and `Conclusion.deriveFrom` read every conclusion with an id, so nothing
+asks that ids of conclusions be unique: with two conclusions under one id the weaker decides,
+in either order (`SupportRequirement.satisfied_perm`, `checkSupports_perm`,
+`Conclusion.deriveFrom_perm`), and a refuted support of either fails every requirement on the
+id (`not_satisfied_of_refuted`, `Conclusion.deriveFrom_refuted`). Supports given as two
+conclusions under one id are not read as one conclusion with both: `[⟨x, [s]⟩, ⟨x, [t]⟩]`
+needs each of `s` and `t` to meet a requirement that `[⟨x, [s, t]⟩]` meets with one of them,
+and a conclusion with the id and no support fails it. The inventory of supports counts the
+supports of every conclusion with the id, a conclusion with no support counting as one
+(`supportCount`), so removing any conclusion with the id is detected against it
+(`SupportRequirement.not_satisfiedComplete_of_sublist`); removing the only support of a
+conclusion keeps the count and leaves a conclusion that fails the requirement, and a support
+replaced by another keeps the count, as for claims. `deriveFrom` and `deriveFromAbout`
+read every claim with the key of a premise,
 but only the claims they are given: there is no inventory for a derivation, so removing the
 refuted record of two records under one key turns a refuted conclusion into a proven one
 (`deriveFromAbout_refutation_deleted`), and a premise that is not named, or not passed to
@@ -489,7 +500,11 @@ id only: they carry no subject, and their inventory (`Inventory`) is by id. A cl
 subject therefore becomes a support that is at most `unknown` (`Claim.support`,
 `Claim.support_status_le_unknown`), so that a requirement on supports for more than `unknown`,
 which names no subject, is not met by evidence about one; a claim with no subject becomes a
-support with its own status (`Claim.support_of_no_subject`). The checks of claims
+support with its own status (`Claim.support_of_no_subject`). Since every conclusion with the id
+is read, the conclusion of a claim about a subject beside one of a claim with the same id and
+no subject lowers the verdict on supports above `unknown` where the check of claims, which
+reads the subject, may meet it: on that path the key by id refuses more, never accepts more (a
+`#guard` at the end of this file). The checks of claims
 (`check`, `checkAllowing` and their inventory forms) do not go through `Claim.support`: they
 read the status of the claim itself, for the claims with the subject of the requirement.
 
@@ -3000,8 +3015,9 @@ lowered together with the claims passes; its integrity is an assumption of every
 -/
 
 /-- An inventory of supports: for each conclusion id, the number of supports that the issuer
-of a set of conclusions says it issued for that conclusion
-(`SupportRequirement.SatisfiedComplete`). -/
+of a set of conclusions says it issued under that id, over every conclusion with the id, a
+conclusion with no support counting as one (`supportCount`,
+`SupportRequirement.SatisfiedComplete`). -/
 abbrev Inventory := String → Nat
 
 /-- An inventory of claims: for each id and subject, the number of claims with that id and
@@ -3117,9 +3133,19 @@ What is proven, by theorem:
 * adding supports that are not refuted never turns "met" into "unmet":
   `SupportRequirement.Satisfied.mono`, `checkSupports_mono`, `Extended.addSupports`;
   adding supports to premises never removes a derived support (`deriveSupports_mono`);
-* security, fail closed: a conclusion with a refuted support meets no requirement
-  (`not_satisfied_of_refuted`), so adding a refuted support makes every requirement on
-  that conclusion unmet (`checkSupports_addSupports_refuted`);
+* security, fail closed: a conclusion with a refuted support makes every requirement on its id
+  unmet, whatever the other conclusions with the id say (`not_satisfied_of_refuted`), so adding
+  a refuted support makes every requirement on that conclusion unmet
+  (`checkSupports_addSupports_refuted`), and a conclusion derived from it meets no requirement
+  (`Conclusion.deriveFrom_refuted`);
+* every conclusion with the id of a requirement is read, so the verdict does not depend on the
+  order of the conclusions (`SupportRequirement.satisfied_perm`, `checkSupports_perm`,
+  `SupportRequirement.satisfiedComplete_perm`, `checkSupportsComplete_perm`,
+  `Conclusion.deriveFrom_perm`); this is at most as permissive as reading the first conclusion
+  with the id (`SupportRequirement.Satisfied.satisfiedFirst`), strictly so
+  (`SupportRequirement.satisfiedFirst_not_satisfied`), and the same when the ids are pairwise
+  distinct (`SupportRequirement.satisfied_iff_satisfiedFirst`,
+  `SupportRequirement.satisfiedComplete_iff_first`, `Conclusion.deriveFrom_eq_first`);
 * no derived support is stronger than the support it takes from any premise
   (`deriveSupports_le`), so a derived support meets a requirement only if every premise
   has a support that meets it (`deriveSupports_no_silent_weakening`), and every support
@@ -3195,8 +3221,11 @@ theorem Claim.support_status_le_unknown_of_domain {c : Claim} (h : c.domain ≠ 
 subject lowers the status of the support and drops no assumption. -/
 theorem Claim.support_assumptions (c : Claim) : c.support.assumptions = c.carried := rfl
 
-/-- A conclusion: an id (unique within a set of conclusions) and its independent
-supports. A conclusion with no support is not established. -/
+/-- A conclusion: an id and its independent supports. A conclusion with no support is not
+established. The id is the whole key of a conclusion: a conclusion carries no subject and no
+range, so the support of a claim about a subject or over a range is lowered (`Claim.support`).
+Nothing asks that ids be unique within a list of conclusions: the checks of supports and
+`Conclusion.deriveFrom` read every conclusion with an id. -/
 structure Conclusion where
   id : String
   supports : List Support
@@ -3251,10 +3280,16 @@ def Conclusion.derive (id evidence scope : String) (ps : List Conclusion) : Conc
   ⟨id, deriveSupports evidence scope ps⟩
 
 /-- The conclusion `id` derived from the conclusions of `cs` named by `premiseIds`, or
-`none` when one of them is missing: a missing premise is refused, not dropped. -/
+`none` when no conclusion has one of the ids: a missing premise is refused, not dropped. Every
+conclusion with a named id is a premise, not the first, so with two conclusions under one id
+both are needed and the weaker decides: the verdict on the result does not depend on the order
+of `cs` (`Conclusion.deriveFrom_perm`), and a refuted support of any of them is not hidden
+(`Conclusion.deriveFrom_refuted`). -/
 def Conclusion.deriveFrom (cs : List Conclusion) (id evidence scope : String)
     (premiseIds : List String) : Option Conclusion :=
-  (premiseIds.mapM fun i => cs.find? (·.id == i)).map (Conclusion.derive id evidence scope)
+  if premiseIds.all fun i => cs.any (·.id == i) then
+    some (Conclusion.derive id evidence scope (premiseIds.flatMap fun i => cs.filter (·.id == i)))
+  else none
 
 theorem mem_choices_of_mem {α : Type} {c : List α} {ls : List (List α)} {l : List α}
     (hc : c ∈ choices ls) (hl : l ∈ ls) : ∃ a ∈ l, a ∈ c := by
@@ -3397,35 +3432,118 @@ theorem deriveSupports_no_silent_weakening {e sc : String} {ps : List Conclusion
 /-- A support profile: requirements on conclusions. -/
 abbrev SupportProfile := List SupportRequirement
 
-/-- `r` is satisfied by `cs`: the conclusion of `cs` with id `r.conclusion` (the first)
-exists, none of its supports is refuted (fail closed), and one of its supports meets
-`r`. -/
+/-- `r` is satisfied by `cs`: some conclusion of `cs` has the id `r.conclusion`, and every
+conclusion of `cs` with that id has no refuted support (fail closed) and a support that meets
+`r`. Every conclusion with the id is read, not the first, as the checks of claims read every
+claim with the key of a requirement: with two conclusions under one id the weaker decides, the
+verdict does not depend on the order of `cs` (`SupportRequirement.satisfied_perm`), and a
+refuted support of any of them fails `r` (`not_satisfied_of_refuted`). A conclusion with the id
+and no support meets nothing, so it fails `r` too. -/
 def SupportRequirement.Satisfied (cs : List Conclusion) (r : SupportRequirement) : Prop :=
-  ∃ c, cs.find? (·.id == r.conclusion) = some c ∧
+  (∃ c ∈ cs, c.id = r.conclusion) ∧ ∀ c ∈ cs, c.id = r.conclusion →
     (∀ s ∈ c.supports, s.status ≠ .refuted) ∧ ∃ s ∈ c.supports, r.Meets s
 
 /-- The computable form of `SupportRequirement.Satisfied`. -/
 def SupportRequirement.holds (cs : List Conclusion) (r : SupportRequirement) : Bool :=
-  match cs.find? (·.id == r.conclusion) with
-  | none => false
-  | some c => c.supports.all (·.status != .refuted) && c.supports.any r.meets
+  cs.any (·.id == r.conclusion) &&
+    cs.all fun c => c.id != r.conclusion ||
+      (c.supports.all (·.status != .refuted) && c.supports.any r.meets)
 
 theorem SupportRequirement.holds_iff (cs : List Conclusion) (r : SupportRequirement) :
     r.holds cs = true ↔ r.Satisfied cs := by
-  unfold holds Satisfied
-  cases cs.find? (·.id == r.conclusion) with
-  | none => simp
-  | some c => simp [SupportRequirement.meets_iff]
+  simp only [holds, Satisfied, Bool.and_eq_true, List.any_eq_true, List.all_eq_true,
+    Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, meets_iff]
+  refine and_congr Iff.rfl (forall_congr' fun c => forall_congr' fun _ => ?_)
+  by_cases h : c.id = r.conclusion <;> simp [h]
 
-/-- Security, fail closed: a conclusion with a refuted support satisfies no requirement,
-whatever its other supports. -/
+/-- The first-conclusion reading of a requirement on supports: the first conclusion of `cs`
+with the id `r.conclusion` exists, none of its supports is refuted, and one of them meets `r`;
+later conclusions with the id are not read. No check uses it. It is defined to state how
+`SupportRequirement.Satisfied` relates to it: `Satisfied` implies it
+(`SupportRequirement.Satisfied.satisfiedFirst`), the converse is false
+(`SupportRequirement.satisfiedFirst_not_satisfied`), and the two are the same when the ids of
+`cs` are pairwise distinct (`SupportRequirement.satisfied_iff_satisfiedFirst`). -/
+def SupportRequirement.SatisfiedFirst (cs : List Conclusion) (r : SupportRequirement) : Prop :=
+  ∃ c, cs.find? (·.id == r.conclusion) = some c ∧
+    (∀ s ∈ c.supports, s.status ≠ .refuted) ∧ ∃ s ∈ c.supports, r.Meets s
+
+/-- Reading every conclusion with the id is at most as permissive as reading the first. -/
+theorem SupportRequirement.Satisfied.satisfiedFirst {cs : List Conclusion}
+    {r : SupportRequirement} (h : r.Satisfied cs) : r.SatisfiedFirst cs := by
+  obtain ⟨⟨c, hc, hci⟩, hall⟩ := h
+  cases hf : cs.find? (·.id == r.conclusion) with
+  | none => exact absurd (by simpa using hci) (List.find?_eq_none.1 hf c hc)
+  | some d =>
+    exact ⟨d, hf, hall d (List.mem_of_find?_eq_some hf) (by simpa using List.find?_some hf)⟩
+
+/-- The converse is false: a refuted conclusion after a proven one with the same id is not read
+by the first-conclusion reading. -/
+theorem SupportRequirement.satisfiedFirst_not_satisfied (x e s : String) :
+    (SupportRequirement.mk x .proven []).SatisfiedFirst
+        [⟨x, [⟨.proven, e, s, []⟩]⟩, ⟨x, [⟨.refuted, e, s, []⟩]⟩] ∧
+      ¬ (SupportRequirement.mk x .proven []).Satisfied
+        [⟨x, [⟨.proven, e, s, []⟩]⟩, ⟨x, [⟨.refuted, e, s, []⟩]⟩] := by
+  refine ⟨⟨⟨x, [⟨.proven, e, s, []⟩]⟩, by simp, fun t ht hr => ?_, ⟨.proven, e, s, []⟩,
+    List.mem_singleton_self _, Status.le_refl _, fun _ h => nomatch h⟩, ?_⟩
+  · rw [List.mem_singleton.1 ht] at hr
+    cases hr
+  rintro ⟨_, hall⟩
+  exact (hall _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) rfl).1 _
+    (List.mem_singleton_self _) rfl
+
+private theorem filter_eq_find?_toList {α : Type} (f : α → String) {l : List α}
+    (hnd : (l.map f).Nodup) (i : String) :
+    l.filter (fun a => f a == i) = (l.find? fun a => f a == i).toList := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    rw [List.map_cons, List.nodup_cons] at hnd
+    by_cases hai : f a = i
+    · simp only [List.filter_cons, List.find?_cons, hai, beq_self_eq_true, ↓reduceIte,
+        Option.toList_some, List.cons.injEq, true_and]
+      refine List.filter_eq_nil_iff.2 fun c hc hci => hnd.1 ?_
+      rw [hai, ← (beq_iff_eq.1 hci)]
+      exact List.mem_map_of_mem hc
+    · have hf : (f a == i) = false := by simpa using hai
+      simp only [List.filter_cons, List.find?_cons, hf]
+      exact ih hnd.2
+
+/-- Compatibility: when the ids of `cs` are pairwise distinct, reading every conclusion with
+the id is reading the first one. -/
+theorem SupportRequirement.satisfied_iff_satisfiedFirst {cs : List Conclusion}
+    {r : SupportRequirement} (hnd : (cs.map (·.id)).Nodup) :
+    r.Satisfied cs ↔ r.SatisfiedFirst cs := by
+  refine ⟨Satisfied.satisfiedFirst, fun ⟨c, hc, hm⟩ => ⟨⟨c, List.mem_of_find?_eq_some hc,
+    by simpa using List.find?_some hc⟩, fun d hd hdi => ?_⟩⟩
+  have hfl := filter_eq_find?_toList Conclusion.id hnd r.conclusion
+  rw [hc] at hfl
+  have : d ∈ cs.filter (fun a => a.id == r.conclusion) := List.mem_filter.2 ⟨hd, by simpa⟩
+  rw [hfl, Option.toList_some, List.mem_singleton] at this
+  exact this ▸ hm
+
+/-- The verdict does not depend on the order of the conclusions. -/
+theorem SupportRequirement.satisfied_perm {cs cs' : List Conclusion} {r : SupportRequirement}
+    (hp : cs.Perm cs') : r.Satisfied cs ↔ r.Satisfied cs' := by
+  simp only [Satisfied, hp.mem_iff]
+
+/-- Security, fail closed: a conclusion with a refuted support makes every requirement on its
+id unsatisfied, whatever its other supports, whatever the other conclusions with the id say,
+and wherever it stands. -/
 theorem not_satisfied_of_refuted {cs : List Conclusion} {r : SupportRequirement}
-    {c : Conclusion} {s : Support} (hc : cs.find? (·.id == r.conclusion) = some c)
-    (hs : s ∈ c.supports) (hr : s.status = .refuted) : ¬ r.Satisfied cs := by
-  rintro ⟨d, hd, hno, _⟩
-  rw [hc] at hd
-  cases hd
-  exact hno s hs hr
+    {c : Conclusion} {s : Support} (hc : c ∈ cs) (hci : c.id = r.conclusion)
+    (hs : s ∈ c.supports) (hr : s.status = .refuted) : ¬ r.Satisfied cs :=
+  fun ⟨_, hall⟩ => (hall c hc hci).1 s hs hr
+
+/-- A requirement is satisfied by `cs` exactly when it is by the conclusions of `cs` with its
+id: no other conclusion is read. -/
+theorem SupportRequirement.satisfied_filter {cs : List Conclusion} {r : SupportRequirement} :
+    r.Satisfied (cs.filter (·.id == r.conclusion)) ↔ r.Satisfied cs := by
+  simp only [Satisfied, List.mem_filter, beq_iff_eq]
+  constructor
+  · rintro ⟨⟨c, ⟨hc, _⟩, hci⟩, hall⟩
+    exact ⟨⟨c, hc, hci⟩, fun d hd hdi => hall d ⟨hd, hdi⟩ hdi⟩
+  · rintro ⟨⟨c, hc, hci⟩, hall⟩
+    exact ⟨⟨c, ⟨hc, hci⟩, hci⟩, fun d hd hdi => hall d hd.1 hdi⟩
 
 /-- Check the conclusions `cs` against the profile `p`: the requirements of `p` that `cs`
 does not satisfy, in the order of `p`. The profile is met exactly when this is empty. -/
@@ -3448,19 +3566,21 @@ theorem checkSupports_eq_nil_iff {cs : List Conclusion} {p : SupportProfile} :
     exact (mem_checkSupports.1 hr).2 (h r (mem_checkSupports.1 hr).1)
 
 /-- Security, fail closed: adding a refuted support to a conclusion makes every
-requirement on it unmet (the conclusion is the first with its id). -/
+requirement on it unmet, wherever the conclusion stands and whatever the other conclusions with
+its id say. -/
 theorem checkSupports_addSupports_refuted {cs ds : List Conclusion} {c : Conclusion}
     {ss : List Support} {s : Support} {p : SupportProfile} {r : SupportRequirement}
-    (hpre : ∀ d ∈ cs, d.id ≠ c.id) (hs : s ∈ ss) (hr : s.status = .refuted) (hrp : r ∈ p)
-    (hrc : r.conclusion = c.id) : r ∈ checkSupports (cs ++ c.addSupports ss :: ds) p := by
-  have hnone : cs.find? (·.id == r.conclusion) = none :=
-    List.find?_eq_none.2 fun d hd => by simpa [hrc] using hpre d hd
-  have hfind : (cs ++ c.addSupports ss :: ds).find? (·.id == r.conclusion) =
-      some (c.addSupports ss) := by
-    rw [hrc] at hnone ⊢
-    simp [List.find?_append, hnone, List.find?_cons, Conclusion.addSupports]
-  exact mem_checkSupports.2
-    ⟨hrp, not_satisfied_of_refuted hfind (mem_addSupports.2 (.inr hs)) hr⟩
+    (hs : s ∈ ss) (hr : s.status = .refuted) (hrp : r ∈ p)
+    (hrc : r.conclusion = c.id) : r ∈ checkSupports (cs ++ c.addSupports ss :: ds) p :=
+  mem_checkSupports.2 ⟨hrp, not_satisfied_of_refuted (List.mem_append_right _
+    (List.mem_cons_self ..)) hrc.symm (mem_addSupports.2 (.inr hs)) hr⟩
+
+/-- The requirements reported do not depend on the order of the conclusions. -/
+theorem checkSupports_perm {cs cs' : List Conclusion} (hp : cs.Perm cs') (p : SupportProfile) :
+    checkSupports cs p = checkSupports cs' p :=
+  List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+    rw [SupportRequirement.holds_iff, SupportRequirement.holds_iff]
+    exact SupportRequirement.satisfied_perm hp))
 
 /-- `Extended cs cs'`: `cs'` lists the same ids in the same order as `cs`, each with every
 support it had in `cs` and possibly more, none of them refuted: every refuted support of
@@ -3490,24 +3610,43 @@ theorem Extended.addSupports (cs ds : List Conclusion) (c : Conclusion) (ss : Li
     · exact absurd hr (hss s h)
   | cons _ _ ih => exact .cons rfl (fun _ h => h) (fun _ h _ => h) ih
 
+/-- `Extended` keeps the ids: a conclusion of the extended list has the id of one of the
+original list. -/
+theorem Extended.exists_id_of_mem_right {cs cs' : List Conclusion} (hx : Extended cs cs')
+    {d : Conclusion} (hd : d ∈ cs') {k : String} (hdk : d.id = k) : ∃ e ∈ cs, e.id = k := by
+  induction hx with
+  | nil => cases hd
+  | cons hid _ _ _ ih =>
+    rcases List.mem_cons.1 hd with rfl | hd
+    · exact ⟨_, List.mem_cons_self .., hid.trans hdk⟩
+    · obtain ⟨e, he, hek⟩ := ih hd
+      exact ⟨e, List.mem_cons_of_mem _ he, hek⟩
+
 theorem SupportRequirement.Satisfied.mono {cs cs' : List Conclusion} {r : SupportRequirement}
     (hx : Extended cs cs') (h : r.Satisfied cs) : r.Satisfied cs' := by
   induction hx with
   | nil => exact h
-  | @cons c c' _ _ hid hsub hnew _ ih =>
-    obtain ⟨d, hd, hreq⟩ := h
-    by_cases hc : (c.id == r.conclusion) = true
-    · have hc' : (c'.id == r.conclusion) = true := hid ▸ hc
-      simp only [List.find?_cons, hc] at hd
-      cases hd
-      obtain ⟨hno, s, hs, hm⟩ := hreq
-      exact ⟨c', by simp [List.find?_cons, hc'],
-        fun t ht hr => hno t (hnew t ht hr) hr, s, hsub s hs, hm⟩
-    · have hc0 : (c.id == r.conclusion) = false := by simpa using hc
-      have hc' : (c'.id == r.conclusion) = false := hid ▸ hc0
-      simp only [List.find?_cons, hc0] at hd
-      obtain ⟨d', hd', hreq'⟩ := ih ⟨d, hd, hreq⟩
-      exact ⟨d', by simp [List.find?_cons, hc', hd'], hreq'⟩
+  | @cons c c' cs cs' hid hsub hnew hx ih =>
+    obtain ⟨⟨e, he, hei⟩, hall⟩ := h
+    have hc : c.id = r.conclusion → (∀ s ∈ c'.supports, s.status ≠ .refuted) ∧
+        ∃ s ∈ c'.supports, r.Meets s := fun hci => by
+      obtain ⟨hno, s, hs, hm⟩ := hall c (List.mem_cons_self ..) hci
+      exact ⟨fun t ht hr => hno t (hnew t ht hr) hr, s, hsub s hs, hm⟩
+    by_cases hrest : ∃ d ∈ cs, d.id = r.conclusion
+    · obtain ⟨⟨e', he', hei'⟩, hall'⟩ :=
+        ih ⟨hrest, fun d hd => hall d (List.mem_cons_of_mem _ hd)⟩
+      refine ⟨⟨e', List.mem_cons_of_mem _ he', hei'⟩, fun d hd hdi => ?_⟩
+      rcases List.mem_cons.1 hd with rfl | hd
+      · exact hc (hid.trans hdi)
+      · exact hall' d hd hdi
+    · have hci : c.id = r.conclusion := by
+        rcases List.mem_cons.1 he with rfl | he
+        · exact hei
+        · exact absurd ⟨e, he, hei⟩ hrest
+      refine ⟨⟨c', List.mem_cons_self .., hid.symm.trans hci⟩, fun d hd hdi => ?_⟩
+      rcases List.mem_cons.1 hd with rfl | hd
+      · exact hc hci
+      · exact absurd (Extended.exists_id_of_mem_right hx hd hdi) hrest
 
 /-- Monotonicity: adding supports that are not refuted never turns "met" into "unmet". -/
 theorem checkSupports_mono {cs cs' : List Conclusion} {p : SupportProfile}
@@ -3543,38 +3682,239 @@ theorem deriveSupports_mono {e sc : String} {ps ps' : List Conclusion} (hx : Ext
     exact hne this
   exact mem_deriveSupports.2 ⟨hne', c, choices_mono hx hc, rfl⟩
 
+theorem choices_eq_nil_of_nil_mem {α : Type} {ls : List (List α)} (h : [] ∈ ls) :
+    choices ls = [] := by
+  induction ls with
+  | nil => cases h
+  | cons m ms ih =>
+    rcases List.mem_cons.1 h with rfl | h
+    · rfl
+    · simp [choices, ih h]
+
+/-- When every list is nonempty, every element of every list is in some choice. -/
+theorem exists_mem_choices {α : Type} {ls : List (List α)} (hne : ∀ l ∈ ls, l ≠ [])
+    {l : List α} (hl : l ∈ ls) {a : α} (ha : a ∈ l) : ∃ c ∈ choices ls, a ∈ c := by
+  have hany : ∀ {ms : List (List α)}, (∀ m ∈ ms, m ≠ []) → ∃ c, c ∈ choices ms := by
+    intro ms
+    induction ms with
+    | nil => exact fun _ => ⟨[], List.mem_singleton_self _⟩
+    | cons m ms ih =>
+      intro h
+      obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil m (h m (List.mem_cons_self ..))
+      obtain ⟨c, hc⟩ := ih fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+      exact ⟨b :: c, List.mem_flatMap.2 ⟨b, hb, List.mem_map.2 ⟨c, hc, rfl⟩⟩⟩
+  induction ls with
+  | nil => cases hl
+  | cons m ms ih =>
+    have hms : ∀ m' ∈ ms, m' ≠ [] := fun m' hm' => hne m' (List.mem_cons_of_mem _ hm')
+    rcases List.mem_cons.1 hl with rfl | hl
+    · obtain ⟨c, hc⟩ := hany hms
+      exact ⟨a :: c, List.mem_flatMap.2 ⟨a, ha, List.mem_map.2 ⟨c, hc, rfl⟩⟩,
+        List.mem_cons_self ..⟩
+    · obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil m (hne m (List.mem_cons_self ..))
+      obtain ⟨c, hc, hac⟩ := ih hms hl
+      exact ⟨b :: c, List.mem_flatMap.2 ⟨b, hb, List.mem_map.2 ⟨c, hc, rfl⟩⟩,
+        List.mem_cons_of_mem _ hac⟩
+
+/-- Reordering the lists reorders each choice. -/
+theorem choices_perm {α : Type} {ls ls' : List (List α)} (h : ls.Perm ls') {c : List α}
+    (hc : c ∈ choices ls) : ∃ c' ∈ choices ls', c.Perm c' := by
+  induction h generalizing c with
+  | nil => exact ⟨c, hc, .refl _⟩
+  | cons l _ ih =>
+    obtain ⟨a, ha, hc⟩ := List.mem_flatMap.1 hc
+    obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+    obtain ⟨c0', hc0', hp⟩ := ih hc0
+    exact ⟨a :: c0', List.mem_flatMap.2 ⟨a, ha, List.mem_map.2 ⟨c0', hc0', rfl⟩⟩, hp.cons a⟩
+  | swap x y l =>
+    obtain ⟨b, hb, hc⟩ := List.mem_flatMap.1 hc
+    obtain ⟨c1, hc1, rfl⟩ := List.mem_map.1 hc
+    obtain ⟨a, ha, hc1⟩ := List.mem_flatMap.1 hc1
+    obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc1
+    exact ⟨a :: b :: c0, List.mem_flatMap.2 ⟨a, ha, List.mem_map.2 ⟨b :: c0,
+      List.mem_flatMap.2 ⟨b, hb, List.mem_map.2 ⟨c0, hc0, rfl⟩⟩, rfl⟩⟩, .swap a b c0⟩
+  | trans _ _ ih1 ih2 =>
+    obtain ⟨c1, h1, p1⟩ := ih1 hc
+    obtain ⟨c2, h2, p2⟩ := ih2 h1
+    exact ⟨c2, h2, p1.trans p2⟩
+
+theorem combine_status_perm {e sc : String} {ss ss' : List Support} (h : ss.Perm ss') :
+    (Support.combine e sc ss).status = (Support.combine e sc ss').status := by
+  simp only [Support.combine]
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp only [List.foldr_cons, ih]
+  | swap _ _ _ => exact Status.meet_left_comm _ _ _
+  | trans _ _ ih1 ih2 => exact ih1.trans ih2
+
+/-- Reordering the premises reorders the derived supports: each derived support has one from
+the reordered premises with the same status and the same assumptions. -/
+theorem deriveSupports_perm {e sc : String} {ps ps' : List Conclusion} (hp : ps.Perm ps')
+    {s : Support} (hs : s ∈ deriveSupports e sc ps) :
+    ∃ t ∈ deriveSupports e sc ps', s.status = t.status ∧
+      ∀ a, a ∈ s.assumptions ↔ a ∈ t.assumptions := by
+  obtain ⟨hne, c, hc, rfl⟩ := mem_deriveSupports.1 hs
+  obtain ⟨c', hc', hcc⟩ := choices_perm (hp.map (·.supports)) hc
+  have hne' : ps' ≠ [] := fun h =>
+    hne (List.eq_nil_of_length_eq_zero (by rw [hp.length_eq, h]; rfl))
+  exact ⟨_, combine_mem_deriveSupports hne' hc', combine_status_perm hcc, fun a => by
+    simp only [Support.combine, List.mem_flatMap, hcc.mem_iff]⟩
+
+/-- The verdict of a requirement on a derived conclusion does not depend on the order of the
+premises. -/
+theorem holds_derive_perm {ps ps' : List Conclusion} (hp : ps.Perm ps') (id e sc : String)
+    (r : SupportRequirement) :
+    r.holds [Conclusion.derive id e sc ps] = r.holds [Conclusion.derive id e sc ps'] := by
+  have half : ∀ {qs qs' : List Conclusion}, qs.Perm qs' →
+      ((∀ s ∈ deriveSupports e sc qs, s.status ≠ .refuted) ∧
+        ∃ s ∈ deriveSupports e sc qs, r.Meets s) →
+      ((∀ s ∈ deriveSupports e sc qs', s.status ≠ .refuted) ∧
+        ∃ s ∈ deriveSupports e sc qs', r.Meets s) := by
+    intro qs qs' hq ⟨hno, s, hs, hm⟩
+    refine ⟨fun t ht hr => ?_, ?_⟩
+    · obtain ⟨u, hu, hst, _⟩ := deriveSupports_perm hq.symm ht
+      exact hno u hu (hst ▸ hr)
+    · obtain ⟨t, ht, hst, hat⟩ := deriveSupports_perm hq hs
+      exact ⟨t, ht, hst ▸ hm.1, fun a ha => hm.2 a ((hat a).2 ha)⟩
+  refine Bool.eq_iff_iff.2 ?_
+  rw [SupportRequirement.holds_iff, SupportRequirement.holds_iff]
+  simp only [SupportRequirement.Satisfied, List.mem_singleton, exists_eq_left, forall_eq,
+    Conclusion.derive]
+  exact and_congr Iff.rfl (imp_congr_right fun _ => ⟨half hp, half hp.symm⟩)
+
+/-- The verdict of a requirement on a conclusion derived with `Conclusion.deriveFrom` does not
+depend on the order of the conclusions it reads, and neither does whether it is refused. -/
+theorem Conclusion.deriveFrom_perm {cs cs' : List Conclusion} (hp : cs.Perm cs')
+    (id e sc : String) (premiseIds : List String) (r : SupportRequirement) :
+    (Conclusion.deriveFrom cs id e sc premiseIds).map (fun d => r.holds [d]) =
+      (Conclusion.deriveFrom cs' id e sc premiseIds).map (fun d => r.holds [d]) := by
+  have hflat : (premiseIds.flatMap fun i => cs.filter (·.id == i)).Perm
+      (premiseIds.flatMap fun i => cs'.filter (·.id == i)) := by
+    induction premiseIds with
+    | nil => exact .refl _
+    | cons i is ih =>
+      simp only [List.flatMap_cons]
+      exact (hp.filter _).append ih
+  have hall : (premiseIds.all fun i => cs.any (·.id == i)) =
+      premiseIds.all fun i => cs'.any (·.id == i) := by
+    simp only [List.all_eq, List.any_eq, hp.mem_iff]
+  simp only [Conclusion.deriveFrom, hall]
+  split
+  · simp only [Option.map_some, holds_derive_perm hflat]
+  · rfl
+
+/-- Security: a refuted support of any conclusion with the id of a premise makes the conclusion
+derived with `Conclusion.deriveFrom` satisfy no requirement on its id, in any list, whatever
+the other conclusions with that id say and wherever it stands. -/
+theorem Conclusion.deriveFrom_refuted {cs : List Conclusion} {id e sc : String}
+    {premiseIds : List String} {d c : Conclusion} {s : Support}
+    (h : Conclusion.deriveFrom cs id e sc premiseIds = some d) (hc : c ∈ cs)
+    (hk : c.id ∈ premiseIds) (hs : s ∈ c.supports) (hr : s.status = .refuted)
+    {r : SupportRequirement} {ds : List Conclusion} (hd : d ∈ ds) (hrc : r.conclusion = id) :
+    ¬ r.Satisfied ds := by
+  simp only [Conclusion.deriveFrom] at h
+  split at h
+  · cases h
+    rintro ⟨_, hall⟩
+    obtain ⟨hno, t, ht, _⟩ := hall _ hd hrc.symm
+    have hcp : c ∈ premiseIds.flatMap fun i => cs.filter (·.id == i) :=
+      List.mem_flatMap.2 ⟨c.id, hk, List.mem_filter.2 ⟨hc, by simp⟩⟩
+    obtain ⟨hne, ch, hch, _⟩ := mem_deriveSupports.1 ht
+    have hnn : ∀ l ∈ (premiseIds.flatMap fun i => cs.filter (·.id == i)).map (·.supports),
+        l ≠ [] := fun l hl hl0 => by
+      rw [choices_eq_nil_of_nil_mem (hl0 ▸ hl)] at hch
+      cases hch
+    obtain ⟨ch', hch', hsc⟩ := exists_mem_choices hnn (List.mem_map_of_mem hcp) hs
+    have hle := combine_status_le (e := e) (sc := sc) hsc
+    rw [hr] at hle
+    exact hno _ (combine_mem_deriveSupports hne hch')
+      (Status.le_antisymm hle (Status.refuted_le _))
+  · cases h
+
+/-- Compatibility: when the ids of `cs` are pairwise distinct, `Conclusion.deriveFrom` reads the
+first conclusion with each id, as it did before it read every one. -/
+theorem Conclusion.deriveFrom_eq_first {cs : List Conclusion} (hnd : (cs.map (·.id)).Nodup)
+    (id e sc : String) (premiseIds : List String) :
+    Conclusion.deriveFrom cs id e sc premiseIds =
+      (premiseIds.mapM fun i => cs.find? (·.id == i)).map (Conclusion.derive id e sc) := by
+  have hf := filter_eq_find?_toList Conclusion.id hnd
+  have ha : ∀ i, cs.any (·.id == i) = (cs.find? (·.id == i)).isSome := fun i =>
+    Bool.eq_iff_iff.2 (by simp [List.find?_isSome])
+  rw [mapM_option_eq]
+  simp only [Conclusion.deriveFrom, ha, hf]
+  split <;> rfl
+
 /-! ## Completeness of supports against an inventory
 
 The check of supports fails closed on a refuted support, so removing that support from a
 conclusion can turn "unmet" into "met". As for claims, this is detected only against an
-`Inventory`, which here gives the number of supports of each conclusion
-(`SupportRequirement.SatisfiedComplete.of_sublist`). The integrity of the inventory is assumed,
-as for claims.
+`Inventory`, which here gives the count of each conclusion id (`supportCount`): the number of
+supports of every conclusion with that id, where a conclusion with no support counts as one.
+Every conclusion with the id is read and counted, and each counts at least one, so against an
+inventory that the full list matches, removing supports never turns "unmet" into "met"
+(`SupportRequirement.SatisfiedComplete.of_sublist`), and removing any conclusion with the id,
+with supports or without, is detected (`SupportRequirement.not_satisfiedComplete_of_sublist`).
+A conclusion with no support is not established and fails every requirement on its id, and
+`Conclusion.derive` gives one when a premise has no support, so its removal must not pass
+unnoticed. Removing the only support of a conclusion keeps the count, and leaves a conclusion
+with no support, which fails the requirement. The integrity of the inventory is assumed, as for
+claims.
 -/
 
-/-- `r` is satisfied by `cs`, and the conclusion of `cs` with id `r.conclusion` (the first) has
-exactly as many supports as the inventory `inv` says. -/
+/-- The count of the conclusions of `cs` with the id `k`, as an inventory gives it: the number
+of supports of each, where a conclusion with no support counts as one, summed over every
+conclusion with the id. -/
+def supportCount (cs : List Conclusion) (k : String) : Nat :=
+  ((cs.filter (·.id == k)).map fun c => max 1 c.supports.length).sum
+
+/-- `r` is satisfied by `cs`, and the count of the conclusions of `cs` with id `r.conclusion`
+(`supportCount`: every conclusion with the id, one with no support counting as one) is the
+inventory's. -/
 def SupportRequirement.SatisfiedComplete (inv : Inventory) (cs : List Conclusion)
     (r : SupportRequirement) : Prop :=
-  (∃ c, cs.find? (·.id == r.conclusion) = some c ∧ c.supports.length = inv r.conclusion) ∧
-    r.Satisfied cs
+  supportCount cs r.conclusion = inv r.conclusion ∧ r.Satisfied cs
 
 /-- The computable form of `SupportRequirement.SatisfiedComplete`. -/
 def SupportRequirement.holdsComplete (inv : Inventory) (cs : List Conclusion)
     (r : SupportRequirement) : Bool :=
-  (match cs.find? (·.id == r.conclusion) with
-    | none => false
-    | some c => c.supports.length == inv r.conclusion) && r.holds cs
+  supportCount cs r.conclusion == inv r.conclusion && r.holds cs
 
 theorem SupportRequirement.holdsComplete_iff (inv : Inventory) (cs : List Conclusion)
     (r : SupportRequirement) : r.holdsComplete inv cs = true ↔ r.SatisfiedComplete inv cs := by
-  unfold holdsComplete SatisfiedComplete
-  rw [Bool.and_eq_true, SupportRequirement.holds_iff]
-  cases cs.find? (·.id == r.conclusion) <;> simp
+  rw [holdsComplete, SatisfiedComplete, Bool.and_eq_true, beq_iff_eq, holds_iff]
+
+/-- Compatibility: when the ids of `cs` are pairwise distinct, the check against an inventory
+counts the supports of the first conclusion with the id and reads that conclusion only. (A
+conclusion with no support counts as one, and fails the requirement on either side.) -/
+theorem SupportRequirement.satisfiedComplete_iff_first {inv : Inventory} {cs : List Conclusion}
+    {r : SupportRequirement} (hnd : (cs.map (·.id)).Nodup) :
+    r.SatisfiedComplete inv cs ↔
+      (∃ c, cs.find? (·.id == r.conclusion) = some c ∧ c.supports.length = inv r.conclusion) ∧
+        r.SatisfiedFirst cs := by
+  rw [SatisfiedComplete, satisfied_iff_satisfiedFirst hnd, supportCount,
+    filter_eq_find?_toList Conclusion.id hnd r.conclusion]
+  unfold SatisfiedFirst
+  cases hf : cs.find? (·.id == r.conclusion) with
+  | none => simp
+  | some c =>
+    simp only [Option.toList_some, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+      Nat.add_zero, Option.some.injEq, exists_eq_left']
+    constructor
+    · rintro ⟨h1, h2, s, hs, hm⟩
+      exact ⟨(Nat.max_eq_right (List.length_pos_of_mem hs)).symm.trans h1, h2, s, hs, hm⟩
+    · rintro ⟨h1, h2, s, hs, hm⟩
+      exact ⟨(Nat.max_eq_right (List.length_pos_of_mem hs)).trans h1, h2, s, hs, hm⟩
+
+/-- The verdict against an inventory does not depend on the order of the conclusions. -/
+theorem SupportRequirement.satisfiedComplete_perm {inv : Inventory} {cs cs' : List Conclusion}
+    {r : SupportRequirement} (hp : cs.Perm cs') :
+    r.SatisfiedComplete inv cs ↔ r.SatisfiedComplete inv cs' := by
+  rw [SatisfiedComplete, SatisfiedComplete, satisfied_perm hp, supportCount, supportCount,
+    ((hp.filter _).map _).sum_nat]
 
 /-- Check the conclusions `cs` against the profile `p` and the inventory `inv`: as
-`checkSupports`, with a requirement also reported when the number of supports of its
-conclusion is not the inventory's. -/
+`checkSupports`, with a requirement also reported when the count of the conclusions with its
+id (`supportCount`) is not the inventory's. -/
 def checkSupportsComplete (inv : Inventory) (cs : List Conclusion) (p : SupportProfile) :
     List SupportRequirement :=
   p.filter fun r => !r.holdsComplete inv cs
@@ -3587,21 +3927,122 @@ theorem checkSupportsComplete_eq_nil_iff {inv : Inventory} {cs : List Conclusion
     checkSupportsComplete inv cs p = [] ↔ ∀ r ∈ p, r.SatisfiedComplete inv cs := by
   simp [checkSupportsComplete, List.filter_eq_nil_iff, SupportRequirement.holdsComplete_iff]
 
-/-- Security: against an inventory that the supports of the conclusion `c` match, the
-conclusion `c'` with a sublist of those supports satisfies `r` only if `c` does. Removing
-supports never turns "unmet" into "met". -/
+/-- The requirements reported against an inventory do not depend on the order of the
+conclusions. -/
+theorem checkSupportsComplete_perm {inv : Inventory} {cs cs' : List Conclusion}
+    (hp : cs.Perm cs') (p : SupportProfile) :
+    checkSupportsComplete inv cs p = checkSupportsComplete inv cs' p :=
+  List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+    rw [SupportRequirement.holdsComplete_iff, SupportRequirement.holdsComplete_iff]
+    exact SupportRequirement.satisfiedComplete_perm hp))
+
+/-- Removing conclusions lowers the count, by at least one for each conclusion removed. -/
+private theorem count_sublist {l' l : List Conclusion} (h : l'.Sublist l) :
+    (l'.map fun c => max 1 c.supports.length).sum ≤ (l.map fun c => max 1 c.supports.length).sum ∧
+      ((l'.map fun c => max 1 c.supports.length).sum =
+        (l.map fun c => max 1 c.supports.length).sum → l' = l) := by
+  induction h with
+  | slnil => exact ⟨Nat.le_refl _, fun _ => rfl⟩
+  | cons a _ ih =>
+    simp only [List.map_cons, List.sum_cons]
+    have := ih.1
+    have := Nat.le_max_left 1 a.supports.length
+    exact ⟨by omega, fun h => absurd h (by omega)⟩
+  | cons_cons a _ ih =>
+    simp only [List.map_cons, List.sum_cons]
+    have := ih.1
+    exact ⟨by omega, fun h => by rw [ih.2 (by omega)]⟩
+
+private theorem zip_sublist_count_le : ∀ {l' l : List Conclusion}, l'.length = l.length →
+    (∀ p ∈ l'.zip l, p.1.supports.Sublist p.2.supports) →
+    (l'.map fun c => max 1 c.supports.length).sum ≤ (l.map fun c => max 1 c.supports.length).sum
+  | [], [], _, _ => Nat.le_refl _
+  | a :: as, b :: bs, hl, h => by
+    have hab : a.supports.Sublist b.supports := h (a, b) (by simp)
+    have ih := zip_sublist_count_le (l' := as) (l := bs) (by simpa using hl)
+      fun p hp => h p (by simp [hp])
+    simp only [List.map_cons, List.sum_cons]
+    have := hab.length_le
+    have : max 1 a.supports.length ≤ max 1 b.supports.length := by
+      simp only [Nat.max_def]
+      split <;> split <;> omega
+    omega
+  | [], _ :: _, hl, _ => by simp at hl
+  | _ :: _, [], hl, _ => by simp at hl
+
+private theorem zip_sublist_eq {k : String} : ∀ {l' l : List Conclusion},
+    l'.length = l.length → (∀ p ∈ l'.zip l, p.1.supports.Sublist p.2.supports) →
+    (∀ c ∈ l', c.supports ≠ []) → (∀ c ∈ l', c.id = k) → (∀ c ∈ l, c.id = k) →
+    (l'.map fun c => max 1 c.supports.length).sum =
+      (l.map fun c => max 1 c.supports.length).sum → l' = l
+  | [], [], _, _, _, _, _, _ => rfl
+  | a :: as, b :: bs, hl, h, hne, hk', hk, hlen => by
+    have hab : a.supports.Sublist b.supports := h (a, b) (by simp)
+    have hrest : ∀ p ∈ as.zip bs, p.1.supports.Sublist p.2.supports :=
+      fun p hp => h p (by simp [hp])
+    have hl' : as.length = bs.length := by simpa using hl
+    simp only [List.map_cons, List.sum_cons] at hlen
+    have h1 := hab.length_le
+    have h2 := zip_sublist_count_le hl' hrest
+    have ha : 1 ≤ a.supports.length :=
+      List.length_pos_iff.2 (hne a (List.mem_cons_self ..))
+    have e1 : max 1 a.supports.length = a.supports.length := Nat.max_eq_right ha
+    have e2 := Nat.le_max_right 1 b.supports.length
+    have e3 : max 1 a.supports.length ≤ max 1 b.supports.length := by
+      simp only [Nat.max_def]
+      split <;> split <;> omega
+    have hs : a.supports = b.supports := hab.eq_of_length (by omega)
+    have hid : a.id = b.id :=
+      (hk' a (List.mem_cons_self ..)).trans (hk b (List.mem_cons_self ..)).symm
+    have hab' : a = b := by
+      cases a
+      cases b
+      dsimp only at hs hid
+      rw [hs, hid]
+    rw [hab', zip_sublist_eq hl' hrest (fun c hc => hne c (List.mem_cons_of_mem _ hc))
+      (fun c hc => hk' c (List.mem_cons_of_mem _ hc))
+      (fun c hc => hk c (List.mem_cons_of_mem _ hc)) (by omega)]
+  | [], _ :: _, hl, _, _, _, _, _ => by simp at hl
+  | _ :: _, [], hl, _, _, _, _, _ => by simp at hl
+
+/-- Security: against an inventory that `cs` matches on the id of `r`, a list `cs'` whose
+conclusions with that id are some of those of `cs` (a sublist `l`), in the same order, each with
+a sublist of its supports, satisfies `r` only if `cs` does. Removing supports, or conclusions
+with the id, with supports or without, never turns "unmet" into "met". -/
 theorem SupportRequirement.SatisfiedComplete.of_sublist {inv : Inventory}
-    {cs cs' : List Conclusion} {r : SupportRequirement} {c c' : Conclusion}
-    (hc : cs.find? (·.id == r.conclusion) = some c)
-    (hc' : cs'.find? (·.id == r.conclusion) = some c')
-    (hsub : c'.supports.Sublist c.supports) (hinv : c.supports.length = inv r.conclusion)
+    {cs cs' : List Conclusion} {r : SupportRequirement} {l : List Conclusion}
+    (hl : l.Sublist (cs.filter (·.id == r.conclusion)))
+    (hn : (cs'.filter (·.id == r.conclusion)).length = l.length)
+    (hsub : ∀ p ∈ (cs'.filter (·.id == r.conclusion)).zip l, p.1.supports.Sublist p.2.supports)
+    (hinv : supportCount cs r.conclusion = inv r.conclusion)
     (h : r.SatisfiedComplete inv cs') : r.SatisfiedComplete inv cs := by
-  obtain ⟨⟨d, hd, hlen⟩, e, he, hno, hm⟩ := h
-  rw [hc'] at hd he
-  cases hd
-  cases he
-  have heq : c'.supports = c.supports := hsub.eq_of_length (hlen.trans hinv.symm)
-  exact ⟨⟨c, hc, hinv⟩, c, hc, heq ▸ hno, heq ▸ hm⟩
+  obtain ⟨hlen, hsat⟩ := h
+  have hne : ∀ c ∈ cs'.filter (·.id == r.conclusion), c.supports ≠ [] := fun c hc h0 => by
+    obtain ⟨_, s, hs, _⟩ := hsat.2 c (List.mem_filter.1 hc).1 (by simpa using (List.mem_filter.1 hc).2)
+    rw [h0] at hs
+    cases hs
+  have h1 := zip_sublist_count_le hn hsub
+  have h2 := count_sublist hl
+  unfold supportCount at hlen hinv
+  have hlf : l = cs.filter (·.id == r.conclusion) := h2.2 (by omega)
+  subst hlf
+  have heq := zip_sublist_eq hn hsub hne
+    (fun c hc => by simpa using (List.mem_filter.1 hc).2)
+    (fun c hc => by simpa using (List.mem_filter.1 hc).2) (by omega)
+  exact ⟨hinv, satisfied_filter.1 (by rw [← heq]; exact satisfied_filter.2 hsat)⟩
+
+/-- Security: against an inventory that `cs` matches on the id of `r`, removing any conclusion
+with that id from `cs`, with supports or without, is detected: what remains does not satisfy `r`
+against the inventory. A conclusion with no support counts as one (`supportCount`). -/
+theorem SupportRequirement.not_satisfiedComplete_of_sublist {inv : Inventory}
+    {cs cs' : List Conclusion} {r : SupportRequirement} (hsub : cs'.Sublist cs)
+    (hinv : supportCount cs r.conclusion = inv r.conclusion)
+    (hne : cs'.filter (·.id == r.conclusion) ≠ cs.filter (·.id == r.conclusion)) :
+    ¬ r.SatisfiedComplete inv cs' := by
+  rintro ⟨hlen, _⟩
+  have h2 := count_sublist (hsub.filter (·.id == r.conclusion))
+  unfold supportCount at hlen hinv
+  exact hne (h2.2 (by omega))
 
 /-! ## Requirements with allowed assumptions
 
@@ -5967,6 +6408,87 @@ private def testEvidence : List Claim := [testClaimAbout "x" "model" .proven]
   [⟨"x", [testSupport .proven, testSupport .tested]⟩] [testSupportRequirement] = []
 #guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩]
   [testSupportRequirement] = []
+-- Two conclusions with one id: every one is read. A refuted support in either fails the
+-- requirement, in either order, and the weaker decides.
+#guard checkSupports [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .refuted]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupports [⟨"x", [testSupport .refuted]⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupports [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .tested]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupports [⟨"x", [testSupport .tested]⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupports [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .tested]⟩]
+  [⟨"x", .tested, []⟩] = []
+#guard checkSupports [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = []
+#guard checkSupports [⟨"x", [testSupport .proven]⟩, ⟨"y", [testSupport .refuted]⟩]
+  [testSupportRequirement] = []
+-- A conclusion with the id and no support meets nothing, so it fails the requirement.
+#guard checkSupports [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+-- Against an inventory, every conclusion with the id is counted and read: the refuted one is
+-- not passed over with an inventory of one support, in either order, and a copy is counted.
+#guard checkSupportsComplete (testInventory 1)
+  [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .refuted]⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 1)
+  [⟨"x", [testSupport .refuted]⟩, ⟨"x", [testSupport .proven]⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2)
+  [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .refuted]⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2)
+  [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = []
+#guard checkSupportsComplete (testInventory 1)
+  [⟨"x", [testSupport .proven]⟩, ⟨"x", [testSupport .proven]⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+-- A conclusion with no support counts as one, so its removal is detected
+-- (`SupportRequirement.not_satisfiedComplete_of_sublist`): the issued list fails, and so does
+-- the list without the empty conclusion, in either order.
+#guard supportCount [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩, ⟨"y", [testSupport .proven]⟩] "x" = 2
+#guard checkSupportsComplete (testInventory 2) [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2) [⟨"x", []⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 2) [⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 1) [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 1) [⟨"x", []⟩, ⟨"x", [testSupport .proven]⟩]
+  [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (testInventory 1) [⟨"x", []⟩] [testSupportRequirement] =
+  [testSupportRequirement]
+-- With the inventory that the issuer computes from the issued list, the list without its empty
+-- conclusion is refused, in either order of the issued list.
+#guard checkSupportsComplete (supportCount [⟨"x", [testSupport .proven]⟩, ⟨"x", []⟩])
+  [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (supportCount [⟨"x", []⟩, ⟨"x", [testSupport .proven]⟩])
+  [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = [testSupportRequirement]
+#guard checkSupportsComplete (supportCount [⟨"x", [testSupport .proven]⟩])
+  [⟨"x", [testSupport .proven]⟩] [testSupportRequirement] = []
+-- `Conclusion.deriveFrom` takes every conclusion with the id of a premise as a premise: from a
+-- proven and a refuted conclusion under one id it derives a refuted support, in either order.
+#guard (Conclusion.deriveFrom [⟨"p", [testSupport .proven]⟩, ⟨"p", [testSupport .refuted]⟩]
+  "x" "" "" ["p"]).map (fun c => c.supports.map (·.status)) = some [.refuted]
+#guard (Conclusion.deriveFrom [⟨"p", [testSupport .refuted]⟩, ⟨"p", [testSupport .proven]⟩]
+  "x" "" "" ["p"]).map (fun c => c.supports.map (·.status)) = some [.refuted]
+#guard (Conclusion.deriveFrom [⟨"p", [testSupport .proven]⟩, ⟨"p", [testSupport .refuted]⟩]
+  "x" "" "" ["p"]).map (fun c => checkSupports [c] [testSupportRequirement]) =
+  some [testSupportRequirement]
+#guard (Conclusion.deriveFrom [⟨"p", [testSupport .refuted]⟩, ⟨"p", [testSupport .proven]⟩]
+  "x" "" "" ["p"]).map (fun c => checkSupports [c] [testSupportRequirement]) =
+  some [testSupportRequirement]
+#guard (Conclusion.deriveFrom [⟨"p", [testSupport .proven]⟩, ⟨"q", [testSupport .proven]⟩]
+  "x" "" "" ["p", "q"]).map (fun c => checkSupports [c] [testSupportRequirement]) = some []
+#guard (Conclusion.deriveFrom [⟨"p", [testSupport .proven]⟩] "x" "" "" ["p", "q"]).isNone
+-- The key of a conclusion is its id alone. A claim about a subject becomes a conclusion with
+-- that id whose support is at most `unknown`, so beside a proven claim with no subject it fails
+-- a requirement on supports for `proven`, which the check of claims meets: refusing more, never
+-- accepting more.
+#guard checkSupports ([testClaim "x" .proven, testClaimAbout "x" "model" .proven].map
+  Conclusion.ofClaim) [testSupportRequirement] = [testSupportRequirement]
+#guard check [testClaim "x" .proven, testClaimAbout "x" "model" .proven] [testRequirement] = .met
 -- Allowed assumptions: a proven claim that names the assumption `h` fails a requirement that
 -- allows none and one that allows another, and meets one that allows `h`.
 #guard checkAllowing [⟨"x", .proven, "", "", [], ["h"], none, none⟩]

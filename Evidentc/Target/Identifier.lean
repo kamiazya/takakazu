@@ -18,6 +18,23 @@ accepted only if
 * it is not a predeclared identifier of WGSL (`Wgsl.predeclared`, see
   `Evidentc.Target.WgslPredeclared`).
 
+The name of the lowered function is printed verbatim too. Each checked lowering that takes it
+(`toRust?`, `toWgsl?` and their in-place forms, `Assumed.AProgram.toRust?` and `toWgsl?`,
+`Ir.U64Native.toNative?`) refuses one that is not `validName`, through `checkName`, with the
+diagnostic `invalidNameMessage`, and what it emits has a `validName` name (`checkName_validName`
+and the corollary `..._validName` of each entry point); the storage kernels require it of the
+entry point (`Ir.Storage.entryNameOk`). The per-target lowerings of `Evidentc.Backend`
+(`ArrayProgram.rustLower?` and `wgslLower?`, `Adapter.emit`, `OpenAdapter.emit` and `emitFor`)
+refuse a name with an issue for their target (`Backend.nameIssuesFor`), reported together with
+the program's issues; what they emit has a lower snake case name.
+
+The unchecked lowerings and printers stay public and print the name they are given verbatim,
+whatever it is: `toRust`, `toWgsl` and their in-place forms on every IR family,
+`Assumed.AProgram.toRust` and `toWgsl`, `Ir.U64Native.liftProgram`, the passes
+`Transform.rustLower`, `wgslLower`, `rustChain` and `wgslChain`, and a target AST whose `name`
+field is set directly before `print`. A caller of one of them must pass a `validName` name, or
+use a checked entry point above.
+
 ## Sources
 
 WGSL: the W3C Candidate Recommendation Draft of 28 November 2026
@@ -232,6 +249,49 @@ def validName (n : String) : Bool :=
 theorem validName_eq (n : String) :
     validName n = (isIdentifier n && !Wgsl.predeclared.contains n) := by
   simp only [validName, wordIn, codeMem_nameCode, isIdentifier]
+
+/-! ## The name of a lowered function -/
+
+universe u
+
+/-- The diagnostic of a checked lowering whose function name is not `validName`. -/
+def invalidNameMessage : String :=
+  "the function name is not a lower snake case ASCII name, or is a keyword or reserved word " ++
+    "of Rust or WGSL, or a predeclared identifier of WGSL (Evidentc.Target.validName)"
+
+/-- `r` when `name` is `validName`, and otherwise the diagnostic `invalidNameMessage`. The
+checked lowerings print the name of the function verbatim, so each of them refuses a name
+through `checkName` before it checks the program. -/
+def checkName {α : Type u} (name : String) (r : Except String α) : Except String α :=
+  if validName name then r else .error invalidNameMessage
+
+theorem checkName_eq_ok {α : Type u} {name : String} {r : Except String α} {a : α} :
+    checkName name r = .ok a ↔ validName name = true ∧ r = .ok a := by
+  unfold checkName
+  cases validName name with
+  | false => exact ⟨(nomatch ·), fun h => nomatch h.1⟩
+  | true => exact ⟨fun h => ⟨rfl, h⟩, fun h => h.2⟩
+
+/-- What `checkName` passes has a `validName` name. -/
+theorem checkName_validName {α : Type u} {name : String} {r : Except String α} {a : α}
+    (h : checkName name r = .ok a) : validName name = true :=
+  (checkName_eq_ok.1 h).1
+
+theorem exists_checkName_ok {α : Type u} {name : String} {r : Except String α} :
+    (∃ a, checkName name r = .ok a) ↔ validName name = true ∧ ∃ a, r = .ok a := by
+  simp only [checkName_eq_ok, exists_and_left]
+
+theorem checkName_of_valid {α : Type u} {name : String} (r : Except String α)
+    (h : validName name = true) : checkName name r = r := by
+  unfold checkName
+  rw [h]
+  rfl
+
+theorem checkName_of_invalid {α : Type u} {name : String} (r : Except String α)
+    (h : validName name = false) : checkName name r = .error invalidNameMessage := by
+  unfold checkName
+  rw [h]
+  rfl
 
 #guard wgslKeywords.length = 26 && wgslKeywords.Nodup
 #guard wgslReserved.length = 146 && wgslReserved.Nodup

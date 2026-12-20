@@ -1,7 +1,10 @@
 'Evidentc.Transform.Checked.Accepts.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Accepts.guard' does not depend on any axioms
 'Evidentc.Transform.Checked.Ensures.comp' does not depend on any axioms
+'Evidentc.Transform.Checked.Ensures.guard' does not depend on any axioms
 'Evidentc.Transform.Checked.Exact.comp' does not depend on any axioms
 'Evidentc.Transform.Checked.Exact.eval_eq' does not depend on any axioms
+'Evidentc.Transform.Checked.Exact.guard' does not depend on any axioms
 'Evidentc.Transform.Checked.bind_eq_ok' does not depend on any axioms
 'Evidentc.Transform.Checked.ofTotal_accepts' does not depend on any axioms
 'Evidentc.Transform.Checked.ofTotal_exact' does not depend on any axioms
