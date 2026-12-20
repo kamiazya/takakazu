@@ -620,26 +620,26 @@ The file placed differs from the file at `1771018` and at the commits of trials 
 `c6171476d985`) in its module documentation (`/-! ... -/`), in three places, and in two
 declarations restated through unit 2's order, with definitionally equal statements (below,
 [The comparison restated through `Metric.NoWorse`](#the-comparison-restated-through-metricnoworse)):
-no other declaration, statement, proof, docstring of a declaration or example changed. The
-places of the module documentation:
+no other declaration, statement, proof, docstring of a declaration or example changed. #839 also
+edits, outside unit 4's sections, one item of [Mapping of unit 2](#mapping-of-unit-2), to point to
+this restatement. The places of the module documentation:
 
 - a paragraph added among the boundaries, after "What this does not establish":
 
-  > **A weaker record over the same range excludes.** The assurance model compares the records
-  > of one range: a claim serves a requirement only when every claim that the requirement reads
-  > over the same range also meets its level without an assumption
-  > (`Assurance.Requirement.Serves`, `Assurance.Requirement.not_serves_of_not_good`). So a
-  > correct but weaker claim of a candidate, at a lower level or with an assumption, with the
-  > id and the subject that the requirement reads and over the same range as a claim that meets
-  > the requirement, makes the requirement unmet, and the candidate is excluded with
-  > `unmetAssurance`, although that claim alone meets the requirement. The example
-  > `twoClaims .proven .tested` below pins this, in either order of the claims. A record over
-  > another range is not compared (`Assurance.Requirement.Serves.cons_of_other_range`): a
-  > weaker claim over a range that no supporting claim states leaves a met requirement met,
-  > when it is not a refutation that applies and its range is well-formed
-  > (`Assurance.Requirement.SatisfiedWith.cons_of_other_range`). The selection does not decide
-  > which records a caller meant to count, so a caller should not attach to a candidate a
-  > weaker record over the same range that it does not mean to count.
+  > **A weaker record over the same range excludes.** The assurance model compares the records of
+  > one range: a claim serves a requirement only when every claim that the requirement reads over
+  > the same range also meets its level without an assumption (`Assurance.Requirement.Serves`,
+  > `Assurance.Requirement.not_serves_of_not_good`). So a correct but weaker claim of a candidate,
+  > at a lower level or with an assumption, with the id and the subject that the requirement reads
+  > and over the same range as a claim that meets the requirement, makes the requirement unmet,
+  > unless a claim over another range serves it, and the candidate is then excluded with
+  > `unmetAssurance`, although that claim alone meets the requirement. The example `twoClaims .proven .tested` below pins this, in either order
+  > of the claims. A record over another range is not compared
+  > (`Assurance.Requirement.Serves.cons_of_other_range`): a weaker claim over a range that no
+  > supporting claim states leaves a met requirement met, when it is not a refutation that applies
+  > and its range is well-formed (`Assurance.Requirement.SatisfiedWith.cons_of_other_range`). The
+  > selection does not decide which records a caller meant to count, so a caller should not attach
+  > to a candidate a weaker record over the same range that it does not mean to count.
 
 - item 6 of "Changed in meaning, relative to the third version", which said that such a claim
   makes the requirement unmet "also beside a claim that meets it" whenever "its range supports
@@ -653,20 +653,20 @@ places of the module documentation:
   After:
 
   > 6. a claim about the candidate's subject that carries an assumption, or is below the level
-  >    asked, had no effect before and now counts, as such a claim that states no subject
-  >    counted before: over the same range as a claim that meets the requirement, it makes the
-  >    requirement unmet, unless a claim over another range meets it; over a range that no
-  >    supporting claim states, it leaves a met requirement met, when its range is well-formed
-  >    and it is not a refutation that applies (item 5).
+  >    asked, had no effect before and now counts, as such a claim that states no subject counted
+  >    before: over the same range as a claim that meets the requirement, it makes the requirement
+  >    unmet, unless a claim over another range serves it; over a range that no supporting claim
+  >    states, it leaves a met requirement met, when its range is well-formed and it is not a
+  >    refutation that applies (item 5).
 
 - a paragraph added after the decisions, stating that the comparison on an objective is
-  Quality's order `Metric.NoWorse` lifted to candidates, which part is Quality's and which the
+  stated with Quality's order `Metric.NoWorse` lifted to candidates, which part is Quality's and which the
   selection's:
 
-  > The comparison on an objective is Quality's order `Metric.NoWorse`, lifted to two
-  > candidates that both have a value (`AtLeastAsGood`), and `best_spec` states that the best
-  > value is no worse than every value: Quality owns the order and the meaning of a bound, and
-  > this module owns evaluating the candidates, choosing, breaking ties and the record.
+  > The comparison on an objective is stated with Quality's order `Metric.NoWorse`, lifted to two
+  > candidates that both have a value (`AtLeastAsGood`), and `best_spec` states that the best value is no
+  > worse than every value: Quality owns the order and the meaning of a bound, and this module
+  > owns evaluating the candidates, choosing, breaking ties and the record.
 
 The earlier item 6 overstated the effect. Evaluated with `selectWith` on the branch of #839 (a
 scratch file, not kept): under the profile `realizes` proven over `x` in `[0, 65535]`, stating
@@ -690,8 +690,10 @@ names:
 
 `Metric.NoWorse v w` is defined as `if m.lowerIsBetter then v ≤ w else w ≤ v`, so each new
 statement is the old one with that definition unfolded. Checked by the Lean kernel in a scratch
-file on the branch of #839 (not kept): each old form follows from the new one, by `Iff.rfl` for
-`AtLeastAsGood` and directly for `best_spec`. The function `best`, which chooses a value
+file on the branch of #839 (not kept), stating the old forms against the new declarations:
+`AtLeastAsGood m c c' ↔ ∃ v v', c.value? m = some v ∧ c'.value? m = some v' ∧ if m.lowerIsBetter
+then v ≤ v' else v' ≤ v` holds by `Iff.rfl`, and `best_spec m hv` has the type
+`if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs` as it stands. The function `best`, which chooses a value
 (`if m.lowerIsBetter then vs.min? else vs.max?`), is unchanged, as is every other declaration;
 the axiom shards of unit 4 are unchanged.
 
@@ -918,7 +920,7 @@ every commit of trials 1 to 3 (blob `a698571d16d7`). `Select.lean` is the file a
 `AtLeastAsGood` and `best_spec`, restated through `Metric.NoWorse` with definitionally equal
 statements, and nothing else
 ([The documentation of `Select`](#the-documentation-of-select)); the file placed is blob
-`ce85e68134ef`. Every declaration therefore has the same full name, and the same statement up to
+`ec2f2b94debb`. Every declaration therefore has the same full name, and the same statement up to
 unfolding `Metric.NoWorse`. They
 are built by the globs of the library `Evidentc` and are not imported by the root module
 `Evidentc`, as at `1771018`, where `Evidentc.lean` is the same blob as on the base of #839.
@@ -951,7 +953,7 @@ module file's proofs are those of the trial commits, except that the proof of `b
 | `assuranceExclusions_eq_nil_iff`, `meets_of_exclusions_nil`, `Candidate.meets_of_exclusions_nil` | the same names | same | docstring changed | inside proofs only (of `Candidate.excluded_of_unmet`) | no |
 | `applyTie_duplicateSubjects`; private: `compareByObjectives_ne_duplicateSubjects`, `decideSurvivors_ne_duplicateSubjects`, `select_tie_not_broken`, `select_ne_duplicateSubjects` | the same names | same | docstring changed | no | inside proofs only |
 | `Selection.Admitted.admitted` (proof field) | the same name | same | docstring changed | no | given only inside `admitted`, which P10 evaluates (`Selection.lean:153-155`) |
-| `best_spec` | the same name | restated: `m.NoWorse (best m vs) v` for `if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs`, definitionally equal (checked by the kernel: the old form follows from the new one directly) | docstring changed; statement restated | no | no |
+| `best_spec` | the same name | changed (restated): `m.NoWorse (best m vs) v` for `if m.lowerIsBetter then best m vs ≤ v else v ≤ best m vs`, definitionally equal (checked by the kernel: the old form follows from the new one directly) | docstring changed; statement restated | no | no |
 | `assuranceExclusions_check_perm`, `keptBy_nil`, `mem_of_mem_keptBy`, `keptBy_equal`, `applyTie_refuse`, `applyTie_of_chosen`, `applyTie_refused_iff`, `sortByName_perm`, `sortNames_perm`, `selectWith_profile`, `Selection.retarget_of_none`, `Selection.retarget_of_some`, `selectWith_chosen_meets`, `selectWith_tieBroken`, `selectWith_perm`, `Candidate.facts_claims_perm`, `selectWith_claims_perm`, `selectWith_chosen_best_first`, `selectWith_chosen_unique`, `bestCandidates_eq_nil_of_duplicateNames`, `bestCandidates_eq_nil_of_duplicateSubjects`, `mem_bestCandidates`, `bestCandidates_equal`, `selectWith_tie`, `selectWith_chosen_of_only`, `selectWith_refused_iff`, `selectWith_considered`, `selectWith_excluded`, `Candidate.excluded_of_no_claim_about`, `selectWith_other_subject_not_chosen`, `selectWith_chosen_supported`, `Selection.Admitted.meets`, `admitted_eq_nil_of_duplicateNames`, `admitted_eq_nil_of_duplicateSubjects`, `mem_admitted`, `exists_mem_admitted_iff`, `selectWith_chosen_admitted`, `selectWith_tieBroken_admitted` | the same names | same | docstring changed | no | no (`selectWith_profile` is named in the README's P12 row only; trial 3's `p0_profile` uses it and backs no unit) |
 | private: `compareByObjectives_ne_refused`, `compareByObjectives_chosen_best_first`, `compareByObjectives_tie_of_kept`, `compareByObjectives_chosen_unique`, `decideSurvivors_refused_iff`, `best_singleton`, `keptBy_singleton`, `eq_singleton_of_nodup`, `select_perm`, `select_chosen_meets`, `select_chosen_best_first`, `select_chosen_unique`, `select_tie`, `select_chosen_of_only`, `select_refused_iff`, `select_considered`, `select_excluded`, `select_profile`, `mem_survivors_facts`, `bestCandidates_of_nodup`, `selectWith_subjects_nodup` | the same names | same | docstring changed | no | no |
 | `SelectControls.never_chosen`, `chosen_of_pair`, `unclaimed_never_chosen`, `tested_never_chosen`, `realizesAbout_as_written`, `scale_admitted`, `scale_other_subject`, `scale_own_subject`, `scale_no_subject`, `scale_narrow`, `scale_no_range`, `scale_two_ranges`, `other_subject_never_chosen`, `narrow_range_never_chosen`, `split_chosen_direct_other_subject`, `realizesOver_about_own`, `own_admitted`, `own_no_subject`, `own_narrow`, `own_no_range`, `own_two_ranges`, `own_borrowed`, `direct_chosen_split_unclaimed`, `split_chosen_direct_unclaimed`, `direct_chosen_split_borrowing`, `split_chosen_direct_borrowing`, `borrowing_never_chosen`, `tie_refused_by_default`, `tie_is_the_decision`, `tied_best`, `tied_decision`, `shared_claim_admits_both`, `shared_subject_refused`, `shared_subject_never_chosen`, `unclaimed_not_admitted`, `shared_subject_not_admitted`, `shared_subject_no_best` | the same names | same | same | no: no trial imports `SelectControls` | no: no trial imports `SelectControls` |
@@ -1007,7 +1009,7 @@ trial code states anything with them, and the ones marked "no" are not incubated
 | --- | --- |
 | Licence of the placed files | neither carries an SPDX line; they are under the repository licence, `AGPL-3.0-only` with the takakazu Output Exception, as the other files of `Evidentc/` |
 | Licence of the destination | the same (`Evidentc/`, the repository licence) |
-| Copied, adapted or written anew | Adapted (documentation and two restated declarations). `SelectControls.lean` is copied unchanged. `Select.lean` is the result written at its destination path on #787, carried unchanged by the commits of trials 1 to 3 (blob `c6171476d985`), with its module documentation changed by #839 in three places (two paragraphs added, item 6 corrected) and, at the maintainer's request, `AtLeastAsGood` and `best_spec` restated through `Metric.NoWorse` with definitionally equal statements and the same names (the proof of `best_spec` gains `unfold Metric.NoWorse`); no other declaration, statement or proof is changed (blob `ce85e68134efb08b99d4c9503b8fcd452a3691f7`). No code of a trial is copied or adapted. |
+| Copied, adapted or written anew | Adapted (documentation and two restated declarations). `SelectControls.lean` is copied unchanged. `Select.lean` is the result written at its destination path on #787, carried unchanged by the commits of trials 1 to 3 (blob `c6171476d985`), with its module documentation changed by #839 in three places (two paragraphs added, item 6 corrected) and, at the maintainer's request, `AtLeastAsGood` and `best_spec` restated through `Metric.NoWorse` with definitionally equal statements and the same names (the proof of `best_spec` gains `unfold Metric.NoWorse`); no other declaration, statement or proof is changed (blob `ec2f2b94debbdddc24a6ac34267933f340740e35`). No code of a trial is copied or adapted. |
 | Authors | The commits that wrote the files (`8da1497` to `37f3d92` on #787) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. The change of the module documentation and the restatement of the two declarations are made by #839. |
 | Third-party code | None. |
 | Relicensing | None needed: the files were written under the destination's licence and keep it. |

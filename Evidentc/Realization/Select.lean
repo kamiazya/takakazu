@@ -181,8 +181,8 @@ and a survivor still compared has no value for it, the decision is `undetermined
 value is not read as the best or the worst. An objective that is not consulted, because one
 survivor was already left, needs no value.
 
-The comparison on an objective is Quality's order `Metric.NoWorse`, lifted to two candidates
-that both have a value (`AtLeastAsGood`), and `best_spec` states that the best value is no
+The comparison on an objective is stated with Quality's order `Metric.NoWorse`, lifted to two
+candidates that both have a value (`AtLeastAsGood`), and `best_spec` states that the best value is no
 worse than every value: Quality owns the order and the meaning of a bound, and this module
 owns evaluating the candidates, choosing, breaking ties and the record.
 
