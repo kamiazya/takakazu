@@ -10,7 +10,9 @@ lowering, the AST's semantics, the printer, and the proof obligation `sound`: fo
 legal for the backend's target, the lowered AST returns what the program returns. The
 obligation is a field, so an adapter cannot be built without the proof. `Adapter.emit` lowers
 only what `legalize` accepts, under a function name without issue for the target
-(`nameIssuesFor`, since the name is printed verbatim); there is no other path to an AST.
+(`nameIssuesFor`, since the name is printed verbatim), and reports the diagnostics of both
+otherwise (`legalize`'s, followed by the name's); there is no other path to an AST. What it
+emits has a lower snake case name (`Adapter.emit_isLowerSnake`).
 
 `rustAdapter` and `wgslAdapter` reuse the shared lowerings `Ir.Program.toRust` and
 `Ir.Program.toWgsl` unchanged; their `sound` fields are `Program.toRust_eval_of_legal` and
@@ -42,14 +44,14 @@ structure Adapter where
 
 /-- The AST of the program, if `legalize` accepts it and the function name, which is printed
 verbatim, has no issue for the target (`nameIssuesFor`); otherwise the diagnostics of
-`legalize`, or else those of the name (`nameDiagnostics`). -/
+`legalize`, followed by those of the name (`nameDiagnostics`). -/
 def Adapter.emit (a : Adapter) (env : List String) (reqs : List Request) (name : String)
     (p : Ir.Program) : Except (List Diagnostic) a.Ast :=
   match legalize a.backend env reqs p with
   | .ok q =>
     if nameIssuesFor a.backend.target name = [] then .ok (a.lower name q.1)
     else .error (nameDiagnostics a.backend.target name)
-  | .error ds => .error ds
+  | .error ds => .error (ds ++ nameDiagnostics a.backend.target name)
 
 /-- What an adapter emits is the lowering of the program itself, which is legal. -/
 theorem Adapter.emit_eq_lower {a : Adapter} {env : List String} {reqs : List Request}
@@ -76,6 +78,12 @@ theorem Adapter.emit_name {a : Adapter} {env : List String} {reqs : List Request
     · cases h
   · cases h
 
+/-- What an adapter emits has a lower snake case ASCII function name. -/
+theorem Adapter.emit_isLowerSnake {a : Adapter} {env : List String} {reqs : List Request}
+    {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emit env reqs name p = .ok f) :
+    Target.isLowerSnake name = true :=
+  isLowerSnake_of_nameIssuesFor (Adapter.emit_name h)
+
 /-- What an adapter emits returns what the program returns, on every list of arguments. -/
 theorem Adapter.emit_eval {a : Adapter} {env : List String} {reqs : List Request}
     {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emit env reqs name p = .ok f)
@@ -89,7 +97,15 @@ theorem Adapter.emit_error {a : Adapter} {env : List String} {reqs : List Reques
     {name : String} {p : Ir.Program} {ds : List Diagnostic} (hn : Target.validName name = true) :
     a.emit env reqs name p = .error ds ↔ legalize a.backend env reqs p = .error ds := by
   unfold Adapter.emit
-  split <;> simp_all [nameIssuesFor_of_validName hn]
+  split <;> simp_all [nameDiagnostics, nameIssuesFor_of_validName hn]
+
+/-- A program that `legalize` rejects is rejected with its diagnostics, followed by those of the
+function name, whatever the name. -/
+theorem Adapter.emit_of_legalize_error {a : Adapter} {env : List String} {reqs : List Request}
+    {name : String} {p : Ir.Program} {ds : List Diagnostic}
+    (h : legalize a.backend env reqs p = .error ds) :
+    a.emit env reqs name p = .error (ds ++ nameDiagnostics a.backend.target name) := by
+  simp [Adapter.emit, h]
 
 /-- A legal program without diagnostics is emitted as its lowering, with a `Target.validName`
 function name. -/
@@ -99,10 +115,12 @@ theorem Adapter.emit_of_legal (a : Adapter) (env : List String) (reqs : List Req
     a.emit env reqs name p = .ok (a.lower name p) := by
   simp [Adapter.emit, legalize, hl, hd, nameIssuesFor_of_validName hn]
 
-/-- A program that is not legal for the target is rejected with every diagnostic. -/
+/-- A program that is not legal for the target is rejected with every diagnostic, followed by
+those of the function name. -/
 theorem Adapter.emit_of_illegal (a : Adapter) (env : List String) (reqs : List Request)
     (name : String) {p : Ir.Program} (hl : Program.legalFor a.backend.target p = false) :
-    a.emit env reqs name p = .error (diagnostics a.backend env reqs p) := by
+    a.emit env reqs name p =
+      .error (diagnostics a.backend env reqs p ++ nameDiagnostics a.backend.target name) := by
   simp [Adapter.emit, legalize, hl]
 
 /-! ## The Rust backend -/

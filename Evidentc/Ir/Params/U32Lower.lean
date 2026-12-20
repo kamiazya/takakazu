@@ -44,7 +44,8 @@ theorem U32ParamProgram.typed_toWgsl (ps : List String) :
 /-! ## Rust -/
 
 /-- A program with parameters as a Rust function: the library's lowering of the core program,
-with the parameters after the array. -/
+with the parameters after the array.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def U32ParamProgram.toRust (name state : String) (p : U32ParamProgram) : Rust.U32PFnDef where
   fn := p.core.toRust name state
   params := p.params
@@ -83,6 +84,11 @@ def U32ParamProgram.toRust? (name state : String) (p : U32ParamProgram) : Except
   Target.checkName name <|
     if p.stateChecked state then .ok (p.toRust name state) else .error U32ParamProgram.uncheckedMessage
 
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem U32ParamProgram.toRust?_validName {name state : String} {p} {f}
+    (h : U32ParamProgram.toRust? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold U32ParamProgram.toRust? at h; exact h)
+
 theorem U32ParamProgram.toRust?_runWith (name state : String) (p : U32ParamProgram)
     (f : Rust.U32PFnDef) (hf : p.toRust? name state = .ok f) (args s : List (BitVec 32)) :
     f.run args s = p.runWith Oob.trap args s := by
@@ -108,7 +114,8 @@ theorem U32ParamProgram.toRust_nil (name state : String) (c : IndexedProgram)
 /-! ## WGSL -/
 
 /-- A program with parameters as a WGSL function: the library's lowering of the core program,
-with the parameters after the array pointer. -/
+with the parameters after the array pointer.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def U32ParamProgram.toWgsl (name state : String) (p : U32ParamProgram) : Wgsl.U32PFnDef where
   fn := p.core.toWgsl name state
   params := p.params
@@ -152,6 +159,11 @@ theorem U32ParamProgram.toWgsl_noConstArith (name state : String) (p : U32ParamP
 def U32ParamProgram.toWgsl? (name state : String) (p : U32ParamProgram) : Except String Wgsl.U32PFnDef :=
   Target.checkName name <|
     if p.stateChecked state then .ok (p.toWgsl name state) else .error U32ParamProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem U32ParamProgram.toWgsl?_validName {name state : String} {p} {f}
+    (h : U32ParamProgram.toWgsl? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold U32ParamProgram.toWgsl? at h; exact h)
 
 theorem U32ParamProgram.toWgsl?_runWith (name state : String) (p : U32ParamProgram)
     (f : Wgsl.U32PFnDef) (hf : p.toWgsl? name state = .ok f) (o : Oob) (args s : List (BitVec 32)) :

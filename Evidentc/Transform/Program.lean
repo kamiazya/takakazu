@@ -55,10 +55,12 @@ def rewritePass : Pass irU32 irU32 :=
   Pass.exact (fun p => p.rewrite.1) Checked32 Checked32
     (fun p _ x => Ir.Program.rewrite_eval p x) (fun p h => Ir.Program.rewrite_checked p h)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `rustChecked`. -/
 def rustLower (name : String) : Pass irU32 rustU32 :=
   Pass.exact (fun p => p.toRust name) Checked32 (fun _ => True)
     (fun p h x => Ir.Program.toRust_eval name p h x) (fun _ _ => trivial)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `wgslChecked`. -/
 def wgslLower (name : String) : Pass irU32 wgslU32 :=
   Pass.exact (fun p => p.toWgsl name) Checked32 (fun f => f.noConstArith = true)
     (fun p h x => Ir.Program.toWgsl_eval name p h x)
@@ -75,9 +77,11 @@ instance (name : String) : DecidablePred (wgslLower name).pre :=
 
 /-! ## The chains: one rewrite pass, two lowerings -/
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `rustChecked`. -/
 def rustChain (name : String) : Pass irU32 rustU32 :=
   rewritePass.comp (rustLower name) (fun _ h => h)
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `wgslChecked`. -/
 def wgslChain (name : String) : Pass irU32 wgslU32 :=
   rewritePass.comp (wgslLower name) (fun _ h => h)
 

@@ -196,6 +196,7 @@ theorem Ir.declNames_toWgsl : ∀ ss : List Ir.Stmt,
     show Wgsl.Stmt.declNames (Ir.Stmt.toWgsl (.loop i c body)) ++ _ = _
     rw [Ir.Stmt.declNames_toWgsl, Ir.declNames_toWgsl ss]
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.Program.toWgsl (name : String) (p : Ir.Program) : Wgsl.U32FnDef where
   name := name
   params := p.params
@@ -541,6 +542,11 @@ def Ir.Program.toWgsl? (name : String) (p : Ir.Program) : Except String Wgsl.U32
     if p.checked then .ok (p.toWgsl name)
     else .error Ir.Program.uncheckedMessage
 
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.Program.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.Program.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.Program.toWgsl? at h; exact h)
+
 /-- Whenever the checked lowering succeeds, the WGSL AST returns what the IR program
 returns, on every list of arguments. -/
 theorem Ir.Program.toWgsl?_eval (name : String) (p : Ir.Program) (f : Wgsl.U32FnDef)
@@ -583,7 +589,8 @@ theorem Ir.Program.toWgsl?_ok_iff (name : String) (p : Ir.Program) :
 
 /-! ## Several result words -/
 
-/-- An `Ir.ArrayProgram` as a WGSL function that returns `array<u32, N>`. -/
+/-- An `Ir.ArrayProgram` as a WGSL function that returns `array<u32, N>`.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.ArrayProgram.toWgsl (name : String) (p : Ir.ArrayProgram) : Wgsl.ArrayFnDef where
   name := name
   params := p.params
@@ -592,7 +599,8 @@ def Ir.ArrayProgram.toWgsl (name : String) (p : Ir.ArrayProgram) : Wgsl.ArrayFnD
 
 /-- An `Ir.ArrayProgram` as a WGSL function that updates the array behind
 `state: ptr<function, array<u32, N>>`: the parameters are bound to the words of the array,
-and the results are stored back. -/
+and the results are stored back.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgslInPlace?`. -/
 def Ir.ArrayProgram.toWgslInPlace (name state : String) (p : Ir.ArrayProgram) :
     Wgsl.InPlaceFnDef where
   name := name
@@ -653,6 +661,11 @@ def Ir.ArrayProgram.toWgsl? (name : String) (p : Ir.ArrayProgram) : Except Strin
   Target.checkName name <|
     if p.checked then .ok (p.toWgsl name)
     else .error Ir.ArrayProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.ArrayProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.ArrayProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.ArrayProgram.toWgsl? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the WGSL AST returns the words the IR program
 returns, on every list of arguments. -/
@@ -730,6 +743,11 @@ def Ir.ArrayProgram.toWgslInPlace? (name state : String) (p : Ir.ArrayProgram) :
   Target.checkName name <|
     if p.inPlaceChecked state then .ok (p.toWgslInPlace name state)
     else .error Ir.ArrayProgram.inPlaceUncheckedMessage
+
+/-- What `toWgslInPlace?` emits has a `Target.validName` function name. -/
+theorem Ir.ArrayProgram.toWgslInPlace?_validName {name state : String} {p} {f}
+    (h : Ir.ArrayProgram.toWgslInPlace? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.ArrayProgram.toWgslInPlace? at h; exact h)
 
 /-- Whenever the checked in-place lowering succeeds, the WGSL function leaves in every array
 the words the IR program returns on its words. -/
@@ -865,6 +883,7 @@ theorem Ir.FExpr.toWgsl_pow (x : String) (n : Nat) :
     (fun _ _ _ _ => rfl) n]
   rfl
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.F32Program.toWgsl (name : String) (p : Ir.F32Program) : Wgsl.F32FnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
@@ -1061,6 +1080,11 @@ def Ir.F32Program.toWgsl? (name : String) (p : Ir.F32Program) : Except String Wg
   Target.checkName name <|
     if p.checked then .ok (p.toWgsl name)
     else .error Ir.F32Program.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.F32Program.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.F32Program.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32Program.toWgsl? at h; exact h)
 
 /-- Whenever the checked lowering succeeds, the WGSL AST returns what the IR program
 returns, over every binary32 interface and on every list of arguments. -/

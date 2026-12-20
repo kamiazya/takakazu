@@ -7,21 +7,26 @@ An `Adapter` states its proof obligation over `Program.legalFor backend.target`,
 and `Reason` are closed types: an adapter cannot carry a legality, or name a reason, that is
 not Rust's or WGSL's. An `OpenAdapter` takes them as fields instead: its own type of issues,
 the issues of a program, the legality, the proof that a program is legal exactly when it has no
-issue, and the proof obligation `sound` over that legality. Its definition names neither
-`Target` nor `Reason`, so an adapter of another target brings its own.
+issue, and the proof obligation `sound` over that legality. Its definition names neither the
+type `Target` nor `Reason`, so an adapter of another target brings its own.
 
 `Adapter.toOpen` turns every adapter into an open adapter whose issues are those of
 `Program.issues` that apply to its target, whose legality is `Program.legalFor`, and whose
-`sound` is the adapter's own proof, not reproved. `rustOpenAdapter` and `wgslOpenAdapter` are the
-Rust and WGSL adapters in that form: their obligations are discharged by
+`sound` is the adapter's own proof, not reproved. `rustOpenAdapter` and `wgslOpenAdapter` are
+the Rust and WGSL adapters in that form: their obligations are discharged by
 `Program.toRust_eval_of_legal` and `Program.toWgsl_eval_of_legal`. An open adapter emits every
 AST that the adapter emits (`Adapter.toOpen_emit`), and so the shared lowering of every checked
-program with a `Target.validName` function name. An open adapter also brings the issues of a
-function name (`nameIssues`; `nameIssuesFor` of the target for `Adapter.toOpen`), since `emit`
-prints the name verbatim. The converse does not hold: the open form checks the target's legality only, and drops
-what `legalize` checks besides (the declaration check, unsupported operations, assumptions and
-requests), so it accepts more. `Difference.toOpen_accepts_more`: the WGSL adapter over the
-backend without rotation rejects `rotl(x, 7) + x` as unsupported, and its open form emits it.
+program with a `Target.validName` function name. The converse does not hold: the open form
+checks the target's legality only, and drops what `legalize` checks besides (the declaration
+check, unsupported operations, assumptions and requests), so it accepts more.
+`Difference.toOpen_accepts_more`: the WGSL adapter over the backend without rotation rejects
+`rotl(x, 7) + x` as unsupported, and its open form emits it.
+
+An open adapter also brings the issues of a function name (`nameIssues`; `nameIssuesFor` of the
+target for `Adapter.toOpen`), since `emit` prints the name verbatim, with the obligation
+`nameIssues_sound` that a name without issue is lower snake case ASCII (`Target.isLowerSnake`, a
+rule of every target), so no open adapter emits a name that ends the function. `emit` reports
+the issues of a program, followed by those of the name.
 
 An open adapter also offers a relation (`offers`), with the obligation `offers_sound` stated
 through `Relation.relates`, which lifts `Relation.accepts` to results that may have no value.
@@ -87,6 +92,8 @@ structure OpenAdapter where
   /-- The issues of a function name for this adapter's target: `emit` prints the name
   verbatim, and refuses one with an issue. -/
   nameIssues : String → List Issue
+  /-- A name without issue is lower snake case ASCII. -/
+  nameIssues_sound : ∀ n, nameIssues n = [] → Target.isLowerSnake n = true
   Ast : Type
   lower : String → Ir.Program → Ast
   eval : Ast → List (BitVec 32) → Option (BitVec 32)
@@ -99,12 +106,12 @@ structure OpenAdapter where
     offers.relates (p.eval args) (eval (lower name p) args) = true
 
 /-- The lowering of a legal program with a function name without issue, or the issues: the
-program's, else the name's. -/
+program's, followed by the name's. -/
 def OpenAdapter.emit (a : OpenAdapter) (name : String) (p : Ir.Program) :
     Except (List a.Issue) a.Ast :=
   if a.legal p then
     if a.nameIssues name = [] then .ok (a.lower name p) else .error (a.nameIssues name)
-  else .error (a.issues p)
+  else .error (a.issues p ++ a.nameIssues name)
 
 /-- What an open adapter emits is the lowering of the program itself, which is legal. -/
 theorem OpenAdapter.emit_eq_lower {a : OpenAdapter} {name : String} {p : Ir.Program}
@@ -117,6 +124,21 @@ theorem OpenAdapter.emit_eq_lower {a : OpenAdapter} {name : String} {p : Ir.Prog
       exact ⟨rfl, hl⟩
     · cases h
   · cases h
+
+/-- What an open adapter emits has a function name without issue. -/
+theorem OpenAdapter.emit_name {a : OpenAdapter} {name : String} {p : Ir.Program} {f : a.Ast}
+    (h : a.emit name p = .ok f) : a.nameIssues name = [] := by
+  unfold OpenAdapter.emit at h
+  split at h
+  · split at h
+    · assumption
+    · cases h
+  · cases h
+
+/-- What an open adapter emits has a lower snake case ASCII function name. -/
+theorem OpenAdapter.emit_isLowerSnake {a : OpenAdapter} {name : String} {p : Ir.Program}
+    {f : a.Ast} (h : a.emit name p = .ok f) : Target.isLowerSnake name = true :=
+  a.nameIssues_sound name (OpenAdapter.emit_name h)
 
 /-- What an open adapter emits returns what the program returns, on every list of arguments. -/
 theorem OpenAdapter.emit_eval {a : OpenAdapter} {name : String} {p : Ir.Program} {f : a.Ast}
@@ -137,7 +159,7 @@ theorem OpenAdapter.emit_error_ne_nil {a : OpenAdapter} {name : String} {p : Ir.
   · next hl =>
     cases h
     intro hn
-    exact hl ((a.legal_iff p).mpr hn)
+    exact hl ((a.legal_iff p).mpr (List.append_eq_nil_iff.mp hn).1)
 
 /-- A legal program is emitted as its lowering, with a function name without issue. -/
 theorem OpenAdapter.emit_of_legal (a : OpenAdapter) (name : String) {p : Ir.Program}
@@ -185,6 +207,12 @@ theorem OpenAdapter.emitFor_ok {a : OpenAdapter} {required : Relation} {name : S
     cases he : a.emit name p <;> simp [he, Except.mapError] at h
     rw [h]
   · cases h
+
+/-- What `emitFor` emits has a lower snake case ASCII function name. -/
+theorem OpenAdapter.emitFor_isLowerSnake {a : OpenAdapter} {required : Relation}
+    {name : String} {p : Ir.Program} {f : a.Ast} (h : a.emitFor required name p = .ok f) :
+    Target.isLowerSnake name = true :=
+  OpenAdapter.emit_isLowerSnake (OpenAdapter.emitFor_ok h).1
 
 /-- What `emitFor` emits and the program have results related by the required relation, on
 every list of arguments. -/
@@ -238,6 +266,7 @@ def Adapter.toOpen (a : Adapter) : OpenAdapter where
   legal := Program.legalFor a.backend.target
   legal_iff := Program.legalFor_iff_issuesFor a.backend.target
   nameIssues := nameIssuesFor a.backend.target
+  nameIssues_sound _ h := isLowerSnake_of_nameIssuesFor h
   Ast := a.Ast
   lower := a.lower
   eval := a.eval
@@ -393,7 +422,8 @@ theorem rotlZero_open :
       wgslOpenAdapter.emit "rotl_zero" rotlZero = .error [⟨.rotl, .wgslRotationEmulation⟩] := by
   refine ⟨OpenAdapter.emit_of_legal rustOpenAdapter _ (by decide) (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
-  exact congrArg Except.error (show Program.issuesFor .wgsl rotlZero =
+  exact congrArg Except.error (show Program.issuesFor .wgsl rotlZero ++
+    nameIssuesFor .wgsl "rotl_zero" =
     ([⟨.rotl, .wgslRotationEmulation⟩] : List Evidentc.Backend.Issue) by decide)
 
 /-- `x < 0 ? x : 1`: emitted by the open WGSL adapter, rejected by the open Rust adapter with the
@@ -405,7 +435,8 @@ theorem uselessComparison_open :
         .error [⟨.select, .rustUselessComparison⟩] := by
   refine ⟨OpenAdapter.emit_of_legal wgslOpenAdapter _ (by decide) (by decide), ?_⟩
   rw [OpenAdapter.emit, if_neg (by decide)]
-  exact congrArg Except.error (show Program.issuesFor .rust uselessComparison =
+  exact congrArg Except.error (show Program.issuesFor .rust uselessComparison ++
+    nameIssuesFor .rust "useless_comparison" =
     ([⟨.select, .rustUselessComparison⟩] : List Evidentc.Backend.Issue) by decide)
 
 /-- `x << 40`, valid for the IR, is rejected by both open adapters with the amount bound. -/
@@ -414,10 +445,12 @@ theorem shiftFar_open_rejected :
       wgslOpenAdapter.emit "shift_far" shiftFar = .error [⟨.shl, .shiftAmountRange⟩] := by
   refine ⟨?_, ?_⟩
   · rw [OpenAdapter.emit, if_neg (by decide)]
-    exact congrArg Except.error (show Program.issuesFor .rust shiftFar =
+    exact congrArg Except.error (show Program.issuesFor .rust shiftFar ++
+      nameIssuesFor .rust "shift_far" =
       ([⟨.shl, .shiftAmountRange⟩] : List Evidentc.Backend.Issue) by decide)
   · rw [OpenAdapter.emit, if_neg (by decide)]
-    exact congrArg Except.error (show Program.issuesFor .wgsl shiftFar =
+    exact congrArg Except.error (show Program.issuesFor .wgsl shiftFar ++
+      nameIssuesFor .wgsl "shift_far" =
       ([⟨.shl, .shiftAmountRange⟩] : List Evidentc.Backend.Issue) by decide)
 
 /-- The WGSL adapter over the WGSL backend without rotation. -/
@@ -472,6 +505,17 @@ example : rustAdapter.emit rustAssumptions [] "inc" incr8 = .ok (incr8.toRust "i
 example : wgslAdapter.emit wgslAssumptions [] "inc" incr8 = .ok (incr8.toWgsl "inc") := rfl
 example : rustOpenAdapter.emit "inc" incr8 = .ok (incr8.toRust "inc") := rfl
 example : wgslOpenAdapter.emitFor .exact "inc" incr8 = .ok (incr8.toWgsl "inc") := rfl
+
+-- A program with an issue and a name with one: both are reported, the program's first.
+example : (match wgslAdapter.emit wgslAssumptions [] "Bad" Difference.rotlZero with
+      | .error ds => ds == [.illegal .wgsl ⟨.rotl, .wgslRotationEmulation⟩,
+          .invalidIr ⟨.names, .nameNotLowerSnake⟩]
+      | .ok _ => false) &&
+    (match wgslOpenAdapter.emit "Bad" Difference.rotlZero with
+      | .error is => @BEq.beq (List Issue) _ is
+          [⟨.rotl, .wgslRotationEmulation⟩, ⟨.names, .nameNotLowerSnake⟩]
+      | .ok _ => false) = true := by
+  decide +kernel
 
 end NameTest
 

@@ -283,17 +283,17 @@ theorem toWgsl_noConstArith (name : String) (p : AProgram) (h : checked p = true
 (`Target.checkName`) and a program that is not `checked`. -/
 def toRust? (name : String) (p : AProgram) : Except String Evidentc.Assumed.Rust.FnDef :=
   Evidentc.Target.checkName name <|
-  if checked p then .ok (p.toRust name)
-  else .error ("not checked: " ++ F32Program.uncheckedMessage ++
-    ", or a call does not have as many arguments as its operation's arity, 1 or 2")
+    if checked p then .ok (p.toRust name)
+    else .error ("not checked: " ++ F32Program.uncheckedMessage ++
+      ", or a call does not have as many arguments as its operation's arity, 1 or 2")
 
 /-- The checked lowering to WGSL: refuses a name that is not `Target.validName`
 (`Target.checkName`) and a program that is not `checked`. -/
 def toWgsl? (name : String) (p : AProgram) : Except String Evidentc.Assumed.Wgsl.FnDef :=
   Evidentc.Target.checkName name <|
-  if checked p then .ok (p.toWgsl name)
-  else .error ("not checked: " ++ F32Program.uncheckedMessage ++
-    ", or a call does not have as many arguments as its operation's arity, 1 or 2")
+    if checked p then .ok (p.toWgsl name)
+    else .error ("not checked: " ++ F32Program.uncheckedMessage ++
+      ", or a call does not have as many arguments as its operation's arity, 1 or 2")
 
 /-! ## Example and negative control -/
 

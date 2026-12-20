@@ -70,7 +70,8 @@ def Ir.iStmtsToRust : List Ir.IStmt → List Rust.IStmt
   | .loop i c body :: ss => (Ir.IStmt.loop i c body).toRust :: Ir.iStmtsToRust ss
 end
 
-/-- An indexed program as a Rust function that updates `state: &mut [u32; N]` in place. -/
+/-- An indexed program as a Rust function that updates `state: &mut [u32; N]` in place.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def Ir.IndexedProgram.toRust (name state : String) (p : Ir.IndexedProgram) : Rust.IndexedFnDef where
   name := name
   state := state
@@ -198,6 +199,11 @@ def Ir.IndexedProgram.toRust? (name state : String) (p : Ir.IndexedProgram) :
     if p.stateChecked state then .ok (p.toRust name state)
     else .error Ir.IndexedProgram.uncheckedMessage
 
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem Ir.IndexedProgram.toRust?_validName {name state : String} {p} {f}
+    (h : Ir.IndexedProgram.toRust? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.IndexedProgram.toRust? at h; exact h)
+
 theorem Ir.IndexedProgram.toRust?_run (name state : String) (p : Ir.IndexedProgram)
     (f : Rust.IndexedFnDef) (hf : p.toRust? name state = .ok f) (s : List (BitVec 32)) :
     f.run s = p.run s := by
@@ -248,7 +254,8 @@ def Ir.iStmtsToWgsl : List Ir.IStmt → List Wgsl.IStmt
 end
 
 /-- An indexed program as a WGSL function that updates the array behind
-`state: ptr<function, array<u32, N>>`. -/
+`state: ptr<function, array<u32, N>>`.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.IndexedProgram.toWgsl (name state : String) (p : Ir.IndexedProgram) : Wgsl.IndexedFnDef where
   name := name
   state := state
@@ -437,6 +444,11 @@ def Ir.IndexedProgram.toWgsl? (name state : String) (p : Ir.IndexedProgram) :
   Target.checkName name <|
     if p.stateChecked state then .ok (p.toWgsl name state)
     else .error Ir.IndexedProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.IndexedProgram.toWgsl?_validName {name state : String} {p} {f}
+    (h : Ir.IndexedProgram.toWgsl? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.IndexedProgram.toWgsl? at h; exact h)
 
 theorem Ir.IndexedProgram.toWgsl?_run (name state : String) (p : Ir.IndexedProgram)
     (f : Wgsl.IndexedFnDef) (hf : p.toWgsl? name state = .ok f) (o : Oob) (s : List (BitVec 32)) :

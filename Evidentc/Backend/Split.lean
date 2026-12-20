@@ -390,6 +390,27 @@ theorem nameIssuesFor_of_validName {t : Target} {name : String}
   have hn : nameIssues [name] = [] := (all_validName_iff [name]).1 (by simp [h])
   simp only [nameIssuesFor, hn, List.filter_nil]
 
+/-- A name without issue for Rust is lower snake case and not a keyword of Rust. -/
+theorem nameIssuesFor_rust_iff (name : String) :
+    nameIssuesFor .rust name = [] ↔ (Target.isLowerSnake name && rustNameFree name) = true := by
+  simp only [nameIssuesFor, nameIssues, List.all_cons, List.all_nil, Bool.and_true]
+  cases Target.isLowerSnake name <;> cases rustNameFree name <;> cases wgslNameFree name <;> decide
+
+/-- A name without issue for WGSL is lower snake case and not a keyword, reserved word or
+predeclared identifier of WGSL. -/
+theorem nameIssuesFor_wgsl_iff (name : String) :
+    nameIssuesFor .wgsl name = [] ↔ (Target.isLowerSnake name && wgslNameFree name) = true := by
+  simp only [nameIssuesFor, nameIssues, List.all_cons, List.all_nil, Bool.and_true]
+  cases Target.isLowerSnake name <;> cases rustNameFree name <;> cases wgslNameFree name <;> decide
+
+/-- A name without issue for any target is lower snake case ASCII: `nameNotLowerSnake` is the
+IR's reason, so it applies to every target. -/
+theorem isLowerSnake_of_nameIssuesFor {t : Target} {name : String}
+    (h : nameIssuesFor t name = []) : Target.isLowerSnake name = true := by
+  cases t
+  · exact (Bool.and_eq_true _ _ ▸ (nameIssuesFor_rust_iff name).1 h).1
+  · exact (Bool.and_eq_true _ _ ▸ (nameIssuesFor_wgsl_iff name).1 h).1
+
 /-- The issues of a program: of its statements and result, of its names, of the values its
 bindings write (Rust's lints), of its declarations (WGSL's redeclaration rule) and of its scope. -/
 def Program.issues (p : Ir.Program) : List Issue :=

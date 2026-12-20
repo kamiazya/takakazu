@@ -14,7 +14,10 @@
 'Evidentc.Backend.clearOf_need' does not depend on any axioms
 'Evidentc.Backend.clearOf_nil' does not depend on any axioms
 'Evidentc.Backend.eq_nil_iff_clear' depends on axioms: [propext, Quot.sound]
+'Evidentc.Backend.isLowerSnake_of_nameIssuesFor' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.nameIssuesFor_of_validName' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.nameIssuesFor_rust_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Backend.nameIssuesFor_wgsl_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Backend.need_eq_nil' depends on axioms: [propext]
 'Evidentc.Backend.semReady_of_legalFor' depends on axioms: [propext, Quot.sound]
 'Evidentc.Backend.stmtsChecked_iff_issues' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -68,7 +68,8 @@ theorem Ir.fStmtsToRust_eq : ∀ ss : List Ir.FIStmt, Ir.fStmtsToRust ss = ss.ma
   | [] => rfl
   | s :: ss => by rw [Ir.fStmtsToRust, Ir.fStmtsToRust_eq ss, List.map_cons]
 
-/-- An `f32` indexed program as a Rust function with one array reference per array. -/
+/-- An `f32` indexed program as a Rust function with one array reference per array.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def Ir.F32IndexedProgram.toRust (name : String) (p : Ir.F32IndexedProgram) : Rust.FIndexedFnDef where
   name := name
   arrays := p.arrays
@@ -163,6 +164,11 @@ def Ir.F32IndexedProgram.toRust? (name : String) (p : Ir.F32IndexedProgram) :
     if p.checked then .ok (p.toRust name)
     else .error Ir.F32IndexedProgram.uncheckedMessage
 
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem Ir.F32IndexedProgram.toRust?_validName {name : String} {p} {f}
+    (h : Ir.F32IndexedProgram.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32IndexedProgram.toRust? at h; exact h)
+
 theorem Ir.F32IndexedProgram.toRust?_runWith {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32IndexedProgram) (f : Rust.FIndexedFnDef) (hf : p.toRust? name = .ok f)
     (arrs : List (List F)) : f.run ops arrs = p.runWith ops OobOf.trap arrs := by
@@ -206,7 +212,8 @@ theorem Ir.fStmtsToWgsl_eq : ∀ ss : List Ir.FIStmt, Ir.fStmtsToWgsl ss = ss.ma
   | [] => rfl
   | s :: ss => by rw [Ir.fStmtsToWgsl, Ir.fStmtsToWgsl_eq ss, List.map_cons]
 
-/-- An `f32` indexed program as a WGSL function with one pointer parameter per array. -/
+/-- An `f32` indexed program as a WGSL function with one pointer parameter per array.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.F32IndexedProgram.toWgsl (name : String) (p : Ir.F32IndexedProgram) : Wgsl.FIndexedFnDef where
   name := name
   arrays := p.arrays.map (·.1)
@@ -332,6 +339,11 @@ def Ir.F32IndexedProgram.toWgsl? (name : String) (p : Ir.F32IndexedProgram) :
   Target.checkName name <|
     if p.checked then .ok (p.toWgsl name)
     else .error Ir.F32IndexedProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.F32IndexedProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.F32IndexedProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32IndexedProgram.toWgsl? at h; exact h)
 
 theorem Ir.F32IndexedProgram.toWgsl?_runWith {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32IndexedProgram) (f : Wgsl.FIndexedFnDef) (hf : p.toWgsl? name = .ok f) (o : OobOf F)

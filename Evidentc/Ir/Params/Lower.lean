@@ -33,7 +33,8 @@ open Evidentc Evidentc.Ir
 /-! ## Rust -/
 
 /-- A program with parameters as a Rust function: the library's lowering of the core program,
-with the parameters after the arrays. -/
+with the parameters after the arrays.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def ParamProgram.toRust (name : String) (p : ParamProgram) : Rust.PFnDef where
   fn := p.core.toRust name
   params := p.params.map fun (n, t) => (n, t.toRust)
@@ -79,6 +80,11 @@ def ParamProgram.toRust? (name : String) (p : ParamProgram) : Except String Rust
   Target.checkName name <|
     if p.checked then .ok (p.toRust name) else .error ParamProgram.uncheckedMessage
 
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem ParamProgram.toRust?_validName {name : String} {p} {f}
+    (h : ParamProgram.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold ParamProgram.toRust? at h; exact h)
+
 theorem ParamProgram.toRust?_runWith {F : Type} (ops : Binary32Ops F) (name : String)
     (p : ParamProgram) (f : Rust.PFnDef) (hf : p.toRust? name = .ok f) (args : List (BitVec 32 ⊕ F))
     (arrs : List (List F)) : f.run ops args arrs = p.runWith ops OobOf.trap args arrs := by
@@ -93,7 +99,8 @@ theorem ParamProgram.toRust?_runWith {F : Type} (ops : Binary32Ops F) (name : St
 /-! ## WGSL -/
 
 /-- A program with parameters as a WGSL function: the library's lowering of the core program,
-with the parameters after the array pointers. -/
+with the parameters after the array pointers.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def ParamProgram.toWgsl (name : String) (p : ParamProgram) : Wgsl.PFnDef where
   fn := p.core.toWgsl name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
@@ -138,6 +145,11 @@ theorem ParamProgram.toWgsl_noConstArith (name : String) (p : ParamProgram) (h :
 def ParamProgram.toWgsl? (name : String) (p : ParamProgram) : Except String Wgsl.PFnDef :=
   Target.checkName name <|
     if p.checked then .ok (p.toWgsl name) else .error ParamProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem ParamProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : ParamProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold ParamProgram.toWgsl? at h; exact h)
 
 theorem ParamProgram.toWgsl?_runWith {F : Type} (ops : Binary32Ops F) (name : String)
     (p : ParamProgram) (f : Wgsl.PFnDef) (hf : p.toWgsl? name = .ok f) (o : OobOf F)

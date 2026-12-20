@@ -39,15 +39,14 @@ theorem emptyResults_rust :
     ArrayProgram.rustLower? "empty_results" emptyResults =
         .ok (emptyResults.toRust "empty_results") ∧
       (emptyResults.toRust "empty_results").eval [] = some [] ∧ emptyResults.eval [] = some [] :=
-  ⟨by rw [ArrayProgram.rustLower?, if_pos (by decide), if_pos (by decide)], by decide, by decide⟩
+  ⟨rfl, by decide, by decide⟩
 
 /-- **H8.** The WGSL lowering of the family rejects `emptyResults` with one issue: the empty
 array. -/
 theorem emptyResults_wgsl :
     ArrayProgram.wgslLower? "empty_results" emptyResults =
-      .error [⟨.results, .wgslEmptyArray⟩] := by
-  rw [ArrayProgram.wgslLower?, if_neg (by decide)]
-  exact congrArg Except.error (by decide)
+      .error [⟨.results, .wgslEmptyArray⟩] :=
+  rfl
 
 /-- The WGSL lowering is not value-preserving without the empty-array reason: `emptyResults`
 has no other issue that applies to WGSL, and the WGSL AST lowered from it gives no value where
@@ -93,7 +92,7 @@ The per-target lowerings print the function name verbatim, and refuse a name wit
 their target (`nameIssuesFor`). Checked by the kernel, on a program legal for both targets: a
 name that would end the function and start another, the empty name, two keywords and a name
 with upper case letters are refused with their issues, and with a valid name each lowering
-returns the shared lowering. -/
+returns the shared lowering. With an issue of the program too, both are reported. -/
 
 /-- `[x + 8, y]`. -/
 private def pair : Ir.ArrayProgram := ⟨["x", "y"], [], [.add (.var "x") (.lit 8), .var "y"]⟩
@@ -108,5 +107,10 @@ example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].al
   decide +kernel
 example : ArrayProgram.rustLower? "inc" pair = .ok (pair.toRust "inc") := rfl
 example : ArrayProgram.wgslLower? "inc" pair = .ok (pair.toWgsl "inc") := rfl
+-- A program with an issue and a name with one: both are reported, the program's first.
+example : (match ArrayProgram.wgslLower? "Bad" emptyResults with
+    | .error is => is == [⟨.results, .wgslEmptyArray⟩, ⟨.names, .nameNotLowerSnake⟩]
+    | .ok _ => false) = true := by
+  decide +kernel
 
 end Evidentc.Backend.ArrayDifference

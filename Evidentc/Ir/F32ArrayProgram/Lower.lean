@@ -18,6 +18,7 @@ namespace Evidentc
 
 /-! ## Rust -/
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def Ir.F32ArrayProgram.toRust (name : String) (p : Ir.F32ArrayProgram) : Rust.F32ArrayFnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toRust)
@@ -70,6 +71,11 @@ def Ir.F32ArrayProgram.toRust? (name : String) (p : Ir.F32ArrayProgram) :
     if p.checked then .ok (p.toRust name)
     else .error (Ir.F32Program.uncheckedMessage ++ ", or there is no result")
 
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem Ir.F32ArrayProgram.toRust?_validName {name : String} {p} {f}
+    (h : Ir.F32ArrayProgram.toRust? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32ArrayProgram.toRust? at h; exact h)
+
 theorem Ir.F32ArrayProgram.toRust?_eval {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32ArrayProgram) (f : Rust.F32ArrayFnDef) (hf : p.toRust? name = .ok f)
     (args : List (BitVec 32 ⊕ F)) : f.evalF32 ops args = p.evalWith ops args := by
@@ -93,6 +99,7 @@ theorem Ir.F32ArrayProgram.toRust?_ok_iff (name : String) (p : Ir.F32ArrayProgra
 
 /-! ## WGSL -/
 
+/-- Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def Ir.F32ArrayProgram.toWgsl (name : String) (p : Ir.F32ArrayProgram) : Wgsl.F32ArrayFnDef where
   name := name
   params := p.params.map fun (n, t) => (n, t.toWgsl)
@@ -159,6 +166,11 @@ def Ir.F32ArrayProgram.toWgsl? (name : String) (p : Ir.F32ArrayProgram) :
   Target.checkName name <|
     if p.checked then .ok (p.toWgsl name)
     else .error (Ir.F32Program.uncheckedMessage ++ ", or there is no result")
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem Ir.F32ArrayProgram.toWgsl?_validName {name : String} {p} {f}
+    (h : Ir.F32ArrayProgram.toWgsl? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold Ir.F32ArrayProgram.toWgsl? at h; exact h)
 
 theorem Ir.F32ArrayProgram.toWgsl?_eval {F : Type} (ops : Binary32Ops F) (name : String)
     (p : Ir.F32ArrayProgram) (f : Wgsl.F32ArrayFnDef) (hf : p.toWgsl? name = .ok f)

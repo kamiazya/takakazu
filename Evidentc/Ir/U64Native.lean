@@ -439,6 +439,11 @@ def toNative? (name : String) (p : ArrayProgram) : Except String Rust.FnDef :=
     | some f => if f.toPairProgram = p ∧ f.checked = true then .ok f else .error notNativeMessage
     | none => .error notNativeMessage
 
+/-- What `toNative?` emits has a `Target.validName` function name. -/
+theorem toNative?_validName {name : String} {p} {f}
+    (h : toNative? name p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold toNative? at h; exact h)
+
 /-- Whenever the native lowering succeeds, the halves of the values the `u64` function
 returns are the words the program returns on the halves of the arguments, on every list of
 `u64` arguments. -/

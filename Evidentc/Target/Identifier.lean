@@ -21,8 +21,19 @@ accepted only if
 The name of the lowered function is printed verbatim too. Each checked lowering that takes it
 (`toRust?`, `toWgsl?` and their in-place forms, `Assumed.AProgram.toRust?` and `toWgsl?`,
 `Ir.U64Native.toNative?`) refuses one that is not `validName`, through `checkName`, with the
-diagnostic `invalidNameMessage`; the storage kernels require it of the entry point
-(`Ir.Storage.entryNameOk`).
+diagnostic `invalidNameMessage`, and what it emits has a `validName` name (`checkName_validName`
+and the corollary `..._validName` of each entry point); the storage kernels require it of the
+entry point (`Ir.Storage.entryNameOk`). The per-target lowerings of `Evidentc.Backend`
+(`ArrayProgram.rustLower?` and `wgslLower?`, `Adapter.emit`, `OpenAdapter.emit` and `emitFor`)
+refuse a name with an issue for their target (`Backend.nameIssuesFor`), reported together with
+the program's issues; what they emit has a lower snake case name.
+
+The unchecked lowerings and printers stay public and print the name they are given verbatim,
+whatever it is: `toRust`, `toWgsl` and their in-place forms on every IR family,
+`Assumed.AProgram.toRust` and `toWgsl`, `Ir.U64Native.liftProgram`, the passes
+`Transform.rustLower`, `wgslLower`, `rustChain` and `wgslChain`, and a target AST whose `name`
+field is set directly before `print`. A caller of one of them must pass a `validName` name, or
+use a checked entry point above.
 
 ## Sources
 
@@ -260,6 +271,11 @@ theorem checkName_eq_ok {α : Type u} {name : String} {r : Except String α} {a 
   cases validName name with
   | false => exact ⟨(nomatch ·), fun h => nomatch h.1⟩
   | true => exact ⟨fun h => ⟨rfl, h⟩, fun h => h.2⟩
+
+/-- What `checkName` passes has a `validName` name. -/
+theorem checkName_validName {α : Type u} {name : String} {r : Except String α} {a : α}
+    (h : checkName name r = .ok a) : validName name = true :=
+  (checkName_eq_ok.1 h).1
 
 theorem exists_checkName_ok {α : Type u} {name : String} {r : Except String α} :
     (∃ a, checkName name r = .ok a) ↔ validName name = true ∧ ∃ a, r = .ok a := by
