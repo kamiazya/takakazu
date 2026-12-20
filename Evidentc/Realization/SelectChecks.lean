@@ -51,8 +51,9 @@ not select: the decision is `selectWith`'s, and is not computed again.
   [violates b v]` otherwise. A bound on a metric that is listed once is evaluated also when
   another metric is listed twice: it does not depend on that one.
 * `requirement r`, for each requirement asked of the candidate (`Candidate.profile`: its own
-  requirements, then those of the profile, in their order): `conforms` exactly when `Assurance.Requirement.holds` (the requirement is
-  satisfied by the candidate's claims, `Assurance.Requirement.Satisfied`);
+  requirements, then those of the profile, in their order): `conforms` exactly when
+  `Assurance.Requirement.holds` (the requirement is satisfied by the candidate's claims,
+  `Assurance.Requirement.Satisfied`);
   `nonconforming [unmetAssurance [r]]` when it is not, `r` does not ask for `refuted`, and a
   claim of the candidate decides against it (`decidesAgainst`, `refutedFor_iff`): the claim
   refutes `r` (`Assurance.Requirement.refutes`), carries no assumption, the asked range and the

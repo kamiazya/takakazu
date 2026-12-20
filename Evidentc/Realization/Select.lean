@@ -1984,8 +1984,8 @@ comparison `select`.
   `Assurance.check` as well, which allows none: a candidate chosen on an allowed assumption in
   such a requirement can have its plan refused by `Plan.check` (one example in
   `Evidentc.Realization.OfferExamples`; no theorem states it, and an adopted assumption does
-  not by itself mean that the requirement could not be met without it). This selection does not hide that difference, and does
-  not decide which of the two the caller follows.
+  not by itself mean that the requirement could not be met without it). This selection does
+  not hide that difference, and does not decide which of the two the caller follows.
 * The default allows nothing: with every `allowed` list empty, the record is that of
   `selectWith` for the requirements as written (`selectRecordAllowing_nil`), and no
   assumption is adopted (`Candidate.adopted_nil`).
