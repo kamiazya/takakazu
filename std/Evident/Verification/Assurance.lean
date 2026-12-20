@@ -29,7 +29,10 @@ defines:
   records for each id and subject, which detects a removed record (the section "Completeness
   against an inventory" below), and `ContentInventory` and `checkContent`, the same check against
   what the records are, which also detects a changed record (the section "Completeness against a
-  content inventory" below, with its own list of theorems);
+  content inventory" below, with its own list of theorems), and `IdInventory` and
+  `checkIdContent`, a draft of the same check against an inventory per id over every subject,
+  which can say that an id has no inventory (its subsection "An inventory per id, over every
+  subject");
 * `Support` and `Conclusion`, a conclusion with several independent supports (a proof
   under named assumptions, a test on a stated range), `deriveSupports`, and
   `SupportRequirement` and `checkSupports`, the check of conclusions against a profile
@@ -3249,9 +3252,14 @@ no record was issued, and it fails every requirement that reads it, whatever is 
 (`Requirement.matchesContent_nil_iff`, `Requirement.not_satisfiedContent_of_nil`,
 `checkContent_ne_met_of_nil`), since `Requirement.Satisfied` needs a record. An entry left out is
 therefore refused, but it is reported as an unmet requirement and not as a missing entry. The
-smallest type that tells the two apart lists an option, with `none` refused by the matching:
+smallest type that tells the two apart per id and subject lists an option, with `none` refused by
+the matching:
 
     String → Option String → Option (List κ)
+
+It is described, not implemented. The subsection "An inventory per id, over every subject" below
+(`IdInventory`) is a different granularity: it tells an absent entry from an empty one per id
+only, and cannot say that one subject of an id is not inventoried.
 
 A missing inventory as a whole is the use of `check` instead of `checkContent`, a choice of the
 caller that the model does not see. Nor does a `ContentInventory` list which ids exist: a record
@@ -3838,6 +3846,373 @@ theorem Requirement.SatisfiedContent.satisfied_of_matches_perm {κ : Type} {key 
       ⟨hs ▸ hna, by rw [hnil] at ha; exact ha.symm.eq_nil⟩⟩
   · obtain ⟨hrx, hry, hkxy⟩ := hxy
     exact (hk x y hrx hry hkxy).1.trans hy
+
+/-! ### An inventory per id, over every subject
+
+A draft beside `ContentInventory`, to compare the two; neither replaces the other, and every
+check above is unchanged. `IdInventory κ` lists, under each id, `none` when the issuer gives no
+inventory of the id, or `some l`: the keys of every record that the issuer issued with the id,
+over every subject, as a multiset. The key is the one of `ContentInventory`: the whole record
+(`key := id`, the identity function, not `key := Claim.id`), or a digest of it. `checkIdContent`
+checks as `check` does, with a requirement also failing when its id has no entry, or when the
+keys of the records with its id, about any subject, are not that entry. `IdInventory.finding`
+names what the matching of one id found: `absent`, `mismatch` or `matched`. The verdict, as
+everywhere in this module, names only the requirements that fail: `checkIdContent` does not
+return the finding, so (i) and (ii) below give the same verdict (`.unmet [r]`, a `#guard` at
+the end of this file), and a caller that needs to tell them apart calls `IdInventory.finding`.
+
+Six changes to the records, against `ContentInventory` (per id and subject); the `#guard`s at the
+end of this file show each case for both. "Refused" means: when a requirement of the profile reads
+that id (for `ContentInventory`, that id and subject); an id that no requirement reads is checked
+against nothing.
+
+* (i) no inventory of an id: refused, with the finding `absent`
+  (`IdInventory.not_matches_of_none`, `checkIdContent_ne_met_of_none`,
+  `IdInventory.finding_eq_absent_iff`). `ContentInventory` cannot say it: its nearest value is the
+  empty entry of (ii);
+* (ii) an inventory that expects no record of an id: matched exactly by the lists with no record
+  of the id about any subject (`IdInventory.matches_nil_iff`), and a requirement on the id is
+  refused (`checkIdContent_ne_met_of_nil`), but the finding on the empty list is `matched`, not
+  `absent`; the verdict is that of (i). Under `ContentInventory` (i) and (ii) are one value with
+  one verdict;
+* (iii) the records about one subject deleted entirely: refused when a requirement reads the id,
+  whatever the subject and the key
+  (`IdInventory.not_matches_of_sublist`). `ContentInventory` refuses it for a subject that a
+  requirement reads (`Requirement.not_matchesContent_of_sublist`), and does not see it for a
+  subject that no requirement reads;
+* (iv) a record replaced, with the same count: refused when the key tells the two records apart
+  (`IdInventory.not_matches_of_replace`), as under `ContentInventory`. One difference: the
+  inventory per id is not partitioned by subject, so under a key that does not pin the subject a
+  record moved to another subject of its id is not seen (`IdInventory.matches_replace_same_key`),
+  where `ContentInventory` refuses it whatever the key
+  (`Requirement.not_matchesContent_of_subject_ne`). The whole record (`key := id`, the identity)
+  pins the subject;
+* (v) an identical record duplicated: refused, whatever the key
+  (`IdInventory.not_matches_of_duplicate`), as under `ContentInventory`
+  (`Requirement.not_matchesContent_of_duplicate`); `check` alone accepts it;
+* (vi) only refutations deleted: a deletion, so as (iii), refused about any subject when a
+  requirement reads the id.
+  `ContentInventory` refuses it about a subject that a requirement reads; about another subject it
+  does not see it. `check` does not read such a refutation either, but a judgement that reads the
+  refutations of an id about every subject does.
+
+Deleting records. `IdInventory.judgement_iff_of_sublist`: a judgement that reads only the records
+whose ids are in a list `S` answers alike on the issued list and on a sublist of it when both
+match the inventory on every id of `S`, whatever the key, so a deletion never turns a failing
+judgement into a passing one. `Requirement.SatisfiedIdContent.of_sublist` and
+`checkIdContent_of_sublist` are the instance for `check`, which reads the id of each requirement.
+Its three premises, each needed (a counterexample for each is a `#guard` at the end of this
+file):
+
+1. the change is a deletion, the given list a sublist of the issued one. A replacement under a key
+   that collides is accepted: with `key := Claim.id`, the refutation replaced by a copy of the
+   proof;
+2. the issued list matches the inventory. An inventory regenerated from the list left after the
+   deletion accepts that list;
+3. every id that the judgement reads is matched. A derivation of `x` from the premise `h` reads
+   `h`: against an inventory matched on `x` alone, deleting the refutation of `h` turns the
+   derived status from `refuted` to `proven`.
+
+A note, not a premise: an id with no inventory fails closed, since `IdInventory.Matches` needs an
+entry (`IdInventory.not_matches_of_none`); premise 2 and premise 3 already ask for an entry.
+
+For `ContentInventory` the corresponding result is proven for `check` only
+(`checkContent_of_sublist`), over the pairs of id and subject that the profile reads; no
+judgement-generic form is stated for it. A judgement that reads the records of an id about every
+subject, as one that reads every refutation of an id does, would need every subject of the id
+matched, and a `ContentInventory` cannot list the subjects of an id: the inventory per id is what
+meets premise 3 for it.
+
+What neither checks: that the inventory is the one the issuer issued (premise 2, and role 5
+above); the records of an id that no requirement reads; that the key pins what the judgement reads
+(for the inventory per id, the subject too); and what a record says. `check` does not read the
+evidence, the scope or the premises of a claim, so neither inventory tells whether an id names the
+proposition that a requirement means, or whether a record's evidence and premises ground its
+status. An inventory made from the issued records pins those fields as issued, not as true.
+-/
+
+/-- An inventory per id: under each id, `none` when the issuer gives no inventory of it, and
+`some l` when it does, `l` being the keys of every record that it issued with the id, over every
+subject, as a multiset (the order of `l` is not read). `some []` says that no record with the id
+was issued. The key is the one of `ContentInventory`. -/
+abbrev IdInventory (κ : Type) := String → Option (List κ)
+
+/-- The records of `cs` with the id `i`, over every subject, in the order of `cs`. -/
+def recordsOfId (cs : List Claim) (i : String) : List Claim :=
+  cs.filter fun c => c.id == i
+
+/-- The inventory that the issuer of `cs` gives for the ids `ids`: under each of them the keys
+of every record of `cs` with it, and `none` under every other id. An id of `ids` with no record
+gets `some []`. -/
+def IdInventory.ofClaims {κ : Type} (key : Claim → κ) (ids : List String) (cs : List Claim) :
+    IdInventory κ :=
+  fun i => if i ∈ ids then some ((recordsOfId cs i).map key) else none
+
+/-- `cs` matches `inv` on the id `i`: `inv` has an entry for `i`, and the keys of the records
+of `cs` with the id `i`, over every subject, are that entry as a multiset. -/
+def IdInventory.Matches {κ : Type} (key : Claim → κ) (inv : IdInventory κ) (cs : List Claim)
+    (i : String) : Prop :=
+  ∃ l, inv i = some l ∧ ((recordsOfId cs i).map key).Perm l
+
+/-- What the matching of one id finds: no inventory of the id, an inventory that the records do
+not match, or an inventory that they match. -/
+inductive IdFinding where
+  | absent
+  | mismatch
+  | matched
+  deriving DecidableEq, Repr
+
+/-- The finding of the matching of `cs` against `inv` on the id `i`. -/
+def IdInventory.finding {κ : Type} [DecidableEq κ] (key : Claim → κ) (inv : IdInventory κ)
+    (cs : List Claim) (i : String) : IdFinding :=
+  match inv i with
+  | none => .absent
+  | some l => if ((recordsOfId cs i).map key).Perm l then .matched else .mismatch
+
+theorem IdInventory.finding_eq_matched_iff {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {cs : List Claim} {i : String} :
+    inv.finding key cs i = .matched ↔ inv.Matches key cs i := by
+  unfold finding Matches
+  cases h : inv i with
+  | none => simp
+  | some l => by_cases hp : ((recordsOfId cs i).map key).Perm l <;> simp [hp]
+
+/-- (i) No inventory of an id is told apart from every inventory of it, the empty one included. -/
+theorem IdInventory.finding_eq_absent_iff {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {cs : List Claim} {i : String} :
+    inv.finding key cs i = .absent ↔ inv i = none := by
+  unfold finding
+  cases h : inv i with
+  | none => simp
+  | some l => by_cases hp : ((recordsOfId cs i).map key).Perm l <;> simp [hp]
+
+instance {κ : Type} [DecidableEq κ] (key : Claim → κ) (inv : IdInventory κ) (cs : List Claim)
+    (i : String) : Decidable (inv.Matches key cs i) :=
+  decidable_of_iff _ IdInventory.finding_eq_matched_iff
+
+/-- `r` is satisfied by `cs`, and `cs` matches the inventory per id `inv` on the id of `r`, over
+every subject. -/
+def Requirement.SatisfiedIdContent {κ : Type} (key : Claim → κ) (inv : IdInventory κ)
+    (cs : List Claim) (r : Requirement) : Prop :=
+  inv.Matches key cs r.claim ∧ r.Satisfied cs
+
+/-- The computable form of `Requirement.SatisfiedIdContent`. -/
+def Requirement.holdsIdContent {κ : Type} [DecidableEq κ] (key : Claim → κ)
+    (inv : IdInventory κ) (cs : List Claim) (r : Requirement) : Bool :=
+  inv.finding key cs r.claim == .matched && r.holds cs
+
+theorem Requirement.holdsIdContent_iff {κ : Type} [DecidableEq κ] (key : Claim → κ)
+    (inv : IdInventory κ) (cs : List Claim) (r : Requirement) :
+    r.holdsIdContent key inv cs = true ↔ r.SatisfiedIdContent key inv cs := by
+  simp only [holdsIdContent, SatisfiedIdContent, Bool.and_eq_true, beq_iff_eq,
+    IdInventory.finding_eq_matched_iff, holds_iff]
+
+/-- Check the claims `cs` against the profile `p` and the inventory per id `inv`: as `check`,
+with a requirement also failing when `inv` has no entry for its id or the keys of the records
+with its id, over every subject, are not that entry as a multiset. -/
+def checkIdContent {κ : Type} [DecidableEq κ] (key : Claim → κ) (inv : IdInventory κ)
+    (cs : List Claim) (p : Profile) : Verdict :=
+  match p.filter fun r => !r.holdsIdContent key inv cs with
+  | [] => .met
+  | f@(_ :: _) => .unmet f
+
+/-- Soundness and completeness of "met" against an inventory per id. -/
+theorem checkIdContent_met_iff {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {cs : List Claim} {p : Profile} :
+    checkIdContent key inv cs p = .met ↔ ∀ r ∈ p, r.SatisfiedIdContent key inv cs := by
+  have hnil : (p.filter fun r => !r.holdsIdContent key inv cs) = [] ↔
+      ∀ r ∈ p, r.SatisfiedIdContent key inv cs := by
+    simp [List.filter_eq_nil_iff, Requirement.holdsIdContent_iff]
+  rw [← hnil]
+  unfold checkIdContent
+  split <;> simp_all
+
+/-- The issued claims match the inventory made from them, on every id that it lists. -/
+theorem IdInventory.matches_ofClaims {κ : Type} (key : Claim → κ) {ids : List String}
+    (cs : List Claim) {i : String} (hi : i ∈ ids) :
+    (IdInventory.ofClaims key ids cs).Matches key cs i :=
+  ⟨_, by simp [ofClaims, hi], List.Perm.refl _⟩
+
+/-- (i) No inventory: nothing matches an id that the inventory does not list. -/
+theorem IdInventory.not_matches_of_none {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {cs : List Claim} {i : String} (h : inv i = none) : ¬ inv.Matches key cs i :=
+  fun ⟨_, hl, _⟩ => by rw [h] at hl; cases hl
+
+/-- (i) No inventory fails closed, on a profile. -/
+theorem checkIdContent_ne_met_of_none {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {cs : List Claim} {p : Profile} {r : Requirement} (hr : r ∈ p)
+    (h : inv r.claim = none) : checkIdContent key inv cs p ≠ .met := fun hm =>
+  IdInventory.not_matches_of_none h (checkIdContent_met_iff.1 hm r hr).1
+
+/-- (ii) An inventory that expects no record with the id is matched exactly by the lists with no
+record with the id, about any subject. -/
+theorem IdInventory.matches_nil_iff {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {cs : List Claim} {i : String} (h : inv i = some []) :
+    inv.Matches key cs i ↔ ∀ c ∈ cs, c.id ≠ i := by
+  constructor
+  · rintro ⟨l, hl, hp⟩ c hc hci
+    rw [h] at hl
+    cases hl
+    have hm : key c ∈ (recordsOfId cs i).map key :=
+      List.mem_map.2 ⟨c, List.mem_filter.2 ⟨hc, by simp [hci]⟩, rfl⟩
+    rw [List.perm_nil.1 hp] at hm
+    cases hm
+  · intro hn
+    refine ⟨[], h, ?_⟩
+    rw [List.perm_nil, List.map_eq_nil_iff, recordsOfId, List.filter_eq_nil_iff]
+    intro c hc
+    simpa using hn c hc
+
+/-- (ii) An inventory that expects no record with the id of `r` fails `r`, whatever is given,
+since `Requirement.Satisfied` needs a record that `r` reads. Unlike (i), the finding on the empty
+list is `matched` (a `#guard` at the end of this file). -/
+theorem checkIdContent_ne_met_of_nil {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {cs : List Claim} {p : Profile} {r : Requirement} (hr : r ∈ p)
+    (h : inv r.claim = some []) : checkIdContent key inv cs p ≠ .met := fun hm => by
+  obtain ⟨hmat, hs⟩ := checkIdContent_met_iff.1 hm r hr
+  obtain ⟨⟨c, hc, ⟨hrc, _⟩, _⟩, _⟩ := hs
+  exact (IdInventory.matches_nil_iff h).1 hmat c hc hrc.1
+
+/-- Two lists, one a sublist of the other, that match one inventory on the id `i` have the same
+records with that id, over every subject, in the same order. -/
+theorem IdInventory.Matches.records_eq_of_sublist {κ : Type} {key : Claim → κ}
+    {inv : IdInventory κ} {cs cs' : List Claim} {i : String} (hsub : cs'.Sublist cs)
+    (hm : inv.Matches key cs i) (hm' : inv.Matches key cs' i) :
+    recordsOfId cs' i = recordsOfId cs i := by
+  obtain ⟨l, hl, hp⟩ := hm
+  obtain ⟨l', hl', hp'⟩ := hm'
+  rw [hl] at hl'
+  cases hl'
+  exact (hsub.filter _).eq_of_length (by
+    have := hp'.length_eq.trans hp.length_eq.symm
+    rwa [List.length_map, List.length_map] at this)
+
+/-- (iii), (vi) A deleted record is detected, whatever its subject and its status, and whatever
+the key: against an inventory that `cs` matches on `i`, a sublist of `cs` with other records of
+the id `i` does not match. -/
+theorem IdInventory.not_matches_of_sublist {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {cs cs' : List Claim} {i : String} (hsub : cs'.Sublist cs) (hm : inv.Matches key cs i)
+    (hne : recordsOfId cs' i ≠ recordsOfId cs i) : ¬ inv.Matches key cs' i :=
+  fun hm' => hne (hm.records_eq_of_sublist hsub hm')
+
+/-- A record with the id `i` of the whole list is kept by a sublist that matches the same
+inventory on `i`. -/
+theorem IdInventory.Matches.mem_of_sublist {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {cs cs' : List Claim} {i : String} (hsub : cs'.Sublist cs) (hm : inv.Matches key cs i)
+    (hm' : inv.Matches key cs' i) {d : Claim} (hd : d ∈ cs) (hdi : d.id = i) : d ∈ cs' := by
+  have h : d ∈ recordsOfId cs i := List.mem_filter.2 ⟨hd, by simp [hdi]⟩
+  rw [← hm.records_eq_of_sublist hsub hm'] at h
+  exact (List.mem_filter.1 h).1
+
+/-- (iv) A replaced record is detected when the key tells it apart: against an inventory that
+`l₁ ++ c :: l₂` matches on the id of `c`, the list with `c` replaced by a record `d` of another
+key does not match, whatever the id and the subject of `d`. -/
+theorem IdInventory.not_matches_of_replace {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {l₁ l₂ : List Claim} {c d : Claim}
+    (hm : inv.Matches key (l₁ ++ c :: l₂) c.id) (hk : key d ≠ key c) :
+    ¬ inv.Matches key (l₁ ++ d :: l₂) c.id := fun hm' => by
+  obtain ⟨l, hl, hp⟩ := hm
+  obtain ⟨l', hl', hp'⟩ := hm'
+  rw [hl] at hl'
+  cases hl'
+  simp only [recordsOfId, List.filter_append, List.filter_cons, beq_self_eq_true, ↓reduceIte,
+    List.map_append, List.map_cons] at hp hp'
+  by_cases hd : (d.id == c.id) = true
+  · simp only [hd, ↓reduceIte, List.map_cons] at hp'
+    have := (hp'.trans hp.symm).count_eq (key d)
+    simp [List.count_append, Ne.symm hk] at this
+  · simp only [hd, Bool.false_eq_true, ↓reduceIte] at hp'
+    have := hp'.length_eq.trans hp.length_eq.symm
+    simp at this
+
+/-- (iv) What a key that does not pin the subject loses: a record of the id `i` replaced by one of
+the same key, of the id `i` and about another subject, keeps the match. The inventory per id is
+not partitioned by subject, so the key has to pin the subject; the content inventory per id and
+subject detects the move whatever the key (`Requirement.not_matchesContent_of_subject_ne`). -/
+theorem IdInventory.matches_replace_same_key {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {l₁ l₂ : List Claim} {c d : Claim} {i : String} (hc : c.id = i) (hd : d.id = i)
+    (hk : key d = key c) :
+    inv.Matches key (l₁ ++ d :: l₂) i ↔ inv.Matches key (l₁ ++ c :: l₂) i := by
+  simp only [Matches, recordsOfId, List.filter_append, List.filter_cons, hc, hd,
+    beq_self_eq_true, ↓reduceIte, List.map_append, List.map_cons, hk]
+
+/-- (v) A duplicated record is detected, whatever the key. -/
+theorem IdInventory.not_matches_of_duplicate {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {l₁ l₂ : List Claim} {c : Claim} (hm : inv.Matches key (l₁ ++ c :: l₂) c.id) :
+    ¬ inv.Matches key (l₁ ++ c :: c :: l₂) c.id := fun hm' => by
+  obtain ⟨l, hl, hp⟩ := hm
+  obtain ⟨l', hl', hp'⟩ := hm'
+  rw [hl] at hl'
+  cases hl'
+  have := hp'.length_eq.trans hp.length_eq.symm
+  simp [recordsOfId, List.filter_append] at this
+
+private theorem filter_ids_eq_of_sublist {S : List String} {cs cs' : List Claim}
+    (hsub : cs'.Sublist cs)
+    (hl : ∀ i ∈ S, (recordsOfId cs' i).length = (recordsOfId cs i).length) :
+    cs'.filter (fun c => decide (c.id ∈ S)) = cs.filter (fun c => decide (c.id ∈ S)) := by
+  induction hsub with
+  | slnil => rfl
+  | @cons l₁ l₂ a h ih =>
+    have ha : a.id ∉ S := fun ha => by
+      have h1 := hl a.id ha
+      have h2 := (h.filter (fun c => c.id == a.id)).length_le
+      simp only [recordsOfId, List.filter_cons, beq_self_eq_true, ↓reduceIte,
+        List.length_cons] at h1
+      omega
+    rw [List.filter_cons_of_neg (by simpa using ha)]
+    refine ih fun i hi => ?_
+    have h1 := hl i hi
+    have hne : (a.id == i) = false := by
+      simp only [beq_eq_false_iff_ne]
+      exact fun e => ha (e ▸ hi)
+    simpa only [recordsOfId, List.filter_cons, hne, Bool.false_eq_true, ↓reduceIte] using h1
+  | @cons_cons l₁ l₂ a h ih =>
+    have := ih fun i hi => by
+      have h1 := hl i hi
+      by_cases e : (a.id == i) = true
+      · simpa only [recordsOfId, List.filter_cons, e, ↓reduceIte, List.length_cons,
+          Nat.add_right_cancel_iff] using h1
+      · simpa only [recordsOfId, List.filter_cons, e, Bool.false_eq_true, ↓reduceIte] using h1
+    simp only [List.filter_cons, this]
+
+/-- Deleting records is invisible to every judgement that reads only the ids that are matched.
+`J` reads only the records whose id is in `S` (it gives one answer on two lists with the same
+such records, in the same order); the issued list `cs` and the given list `cs'`, a sublist of
+`cs`, both match `inv` on every id of `S`. Then `J` answers alike on both, whatever the key:
+removing records never turns a failing judgement into a passing one, nor the other way. -/
+theorem IdInventory.judgement_iff_of_sublist {κ : Type} {key : Claim → κ} {inv : IdInventory κ}
+    {S : List String} {J : List Claim → Prop}
+    (hJ : ∀ l l', l.filter (fun c => decide (c.id ∈ S)) =
+      l'.filter (fun c => decide (c.id ∈ S)) → (J l ↔ J l'))
+    {cs cs' : List Claim} (hsub : cs'.Sublist cs) (hm : ∀ i ∈ S, inv.Matches key cs i)
+    (hm' : ∀ i ∈ S, inv.Matches key cs' i) : J cs' ↔ J cs :=
+  hJ _ _ (filter_ids_eq_of_sublist hsub fun i hi => by
+    rw [(hm i hi).records_eq_of_sublist hsub (hm' i hi)])
+
+/-- Security: against an inventory per id that the issued claims `cs` match on the id of `r`, a
+sublist of `cs` satisfies `r` only if `cs` does, whatever the key. -/
+theorem Requirement.SatisfiedIdContent.of_sublist {κ : Type} {key : Claim → κ}
+    {inv : IdInventory κ} {cs cs' : List Claim} {r : Requirement} (hsub : cs'.Sublist cs)
+    (hm : inv.Matches key cs r.claim) (h : r.SatisfiedIdContent key inv cs') :
+    r.SatisfiedIdContent key inv cs := by
+  have hc : ∀ l : List Claim, l.countP r.reads = (recordsOfId l r.claim).countP r.reads :=
+    fun l => by
+      rw [recordsOfId, List.countP_filter]
+      exact List.countP_congr fun c _ => by
+        simp only [reads, Bool.and_eq_true, beq_iff_eq]
+        exact ⟨fun h => ⟨h, h.1⟩, fun h => h.1⟩
+  exact ⟨hm, SatisfiedWith.of_sublist hsub (by
+    rw [hc cs', hc cs, hm.records_eq_of_sublist hsub h.1]) h.2⟩
+
+/-- Security: against an inventory per id that the issued claims `cs` match on the id of every
+requirement of `p`, a sublist of `cs` is "met" only if `cs` is. -/
+theorem checkIdContent_of_sublist {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : IdInventory κ} {cs cs' : List Claim} {p : Profile} (hsub : cs'.Sublist cs)
+    (hm : ∀ r ∈ p, inv.Matches key cs r.claim) (h : checkIdContent key inv cs' p = .met) :
+    checkIdContent key inv cs p = .met :=
+  checkIdContent_met_iff.2 fun r hr =>
+    (checkIdContent_met_iff.1 h r hr).of_sublist hsub (hm r hr)
 
 /-! ## Supports: independent evidence for one conclusion
 
@@ -7000,6 +7375,127 @@ private def testReplaced : List Claim := [testClaim "x" .proven, testClaim "x" .
 #guard checkContent id (ContentInventory.ofClaims id []) [] [testRequirement] ≠ .met &&
   checkContent id (ContentInventory.ofClaims id []) [testClaim "x" .proven] [testRequirement] ≠
     .met
+
+/-- Whether `cs` meets `r` against the inventory per id of the issued claims `issued` over the
+ids `ids`, with the whole record as the key. -/
+private def testMetIdContent (ids : List String) (issued cs : List Claim) (r : Requirement) :
+    Bool :=
+  checkIdContent id (IdInventory.ofClaims id ids issued) cs [r] = .met
+/-- The finding on the id `i` of `cs` against the inventory per id of `issued` over `ids`. -/
+private def testFinding (ids : List String) (issued cs : List Claim) (i : String) : IdFinding :=
+  (IdInventory.ofClaims id ids issued).finding id cs i
+/-- The issued records of `x` about two subjects: a proof about `cpu`, a refutation about `gpu`. -/
+private def testTwoSubjects : List Claim :=
+  [testClaimAbout "x" "cpu" .proven, testClaimAbout "x" "gpu" .refuted]
+/-- The issued records of `x` about two subjects, both proofs. -/
+private def testTwoProofs : List Claim :=
+  [testClaimAbout "x" "cpu" .proven, testClaimAbout "x" "gpu" .proven]
+
+-- Completeness against an inventory per id, case by case, beside the content inventory per id
+-- and subject.
+-- (i) No inventory of `x`: the finding is `absent`, and the requirement is unmet whatever is
+-- given.
+#guard testFinding [] [testClaim "x" .proven] [testClaim "x" .proven] "x" = .absent &&
+  !testMetIdContent [] [testClaim "x" .proven] [testClaim "x" .proven] testRequirement
+-- (ii) An inventory of `x` that expects no record: the empty list matches it (`matched`) and is
+-- unmet, since a requirement needs a record; a list with a record of `x` does not match it
+-- (`mismatch`). The content inventory per id and subject has one value for (i) and (ii), the
+-- empty entry, and is unmet on both alike.
+#guard testFinding ["x"] [] [] "x" = .matched &&
+  testFinding ["x"] [] [testClaim "x" .proven] "x" = .mismatch &&
+  !testMetIdContent ["x"] [] [] testRequirement &&
+  !testMetIdContent ["x"] [] [testClaim "x" .proven] testRequirement
+-- The verdict does not tell (i) from (ii): both are `.unmet` with the requirement; only the
+-- finding does.
+#guard checkIdContent id (IdInventory.ofClaims id [] [testClaim "x" .proven]) [] [testRequirement] =
+    checkIdContent id (IdInventory.ofClaims id ["x"] []) [] [testRequirement] &&
+  checkIdContent id (IdInventory.ofClaims id ["x"] []) [] [testRequirement] =
+    .unmet [testRequirement] &&
+  testFinding [] [testClaim "x" .proven] [] "x" ≠ testFinding ["x"] [] [] "x"
+#guard ContentInventory.ofClaims id [] "x" none = ([] : List Claim) &&
+  !testMetContent [] [] testRequirement &&
+  !testMetContent [] [testClaim "x" .proven] testRequirement
+-- (iii) The records of `x` about `gpu` deleted entirely, with a requirement about `cpu`: the
+-- content inventory per id and subject does not read `gpu` and accepts; the inventory per id
+-- refuses. With the requirement about `gpu`, all refuse, `check` alone too.
+#guard testMetContent testTwoProofs [testClaimAbout "x" "cpu" .proven]
+    (testRequirementAbout "cpu") &&
+  !testMetIdContent ["x"] testTwoProofs [testClaimAbout "x" "cpu" .proven]
+    (testRequirementAbout "cpu") &&
+  testFinding ["x"] testTwoProofs [testClaimAbout "x" "cpu" .proven] "x" = .mismatch
+#guard !testMet [testClaimAbout "x" "cpu" .proven] (testRequirementAbout "gpu") &&
+  !testMetContent testTwoProofs [testClaimAbout "x" "cpu" .proven] (testRequirementAbout "gpu") &&
+  !testMetIdContent ["x"] testTwoProofs [testClaimAbout "x" "cpu" .proven]
+    (testRequirementAbout "gpu")
+-- (iv) The refutation replaced by a copy of the proof, with the same count: the count accepts,
+-- both content inventories refuse.
+#guard testMetCount testIssued testReplaced testRequirement &&
+  !testMetContent testIssued testReplaced testRequirement &&
+  !testMetIdContent ["x"] testIssued testReplaced testRequirement
+-- (iv) The subjects of the two records swapped, under a key that pins the status alone: the
+-- issued records fail the requirement about `gpu`, the swapped ones meet it. The inventory per
+-- id, not partitioned by subject, accepts them; the one per id and subject refuses them. With
+-- the whole record as the key, the inventory per id refuses them too.
+#guard !testMet testTwoSubjects (testRequirementAbout "gpu") &&
+  testMet [testClaimAbout "x" "gpu" .proven, testClaimAbout "x" "cpu" .refuted]
+    (testRequirementAbout "gpu") &&
+  checkIdContent Claim.status (IdInventory.ofClaims Claim.status ["x"] testTwoSubjects)
+    [testClaimAbout "x" "gpu" .proven, testClaimAbout "x" "cpu" .refuted]
+    [testRequirementAbout "gpu"] = .met &&
+  checkContent Claim.status (ContentInventory.ofClaims Claim.status testTwoSubjects)
+    [testClaimAbout "x" "gpu" .proven, testClaimAbout "x" "cpu" .refuted]
+    [testRequirementAbout "gpu"] ≠ .met &&
+  !testMetIdContent ["x"] testTwoSubjects
+    [testClaimAbout "x" "gpu" .proven, testClaimAbout "x" "cpu" .refuted]
+    (testRequirementAbout "gpu")
+-- (v) An identical record duplicated: `check` accepts, both content inventories refuse.
+#guard testMet [testClaim "x" .proven, testClaim "x" .proven] testRequirement &&
+  !testMetContent [testClaim "x" .proven] [testClaim "x" .proven, testClaim "x" .proven]
+    testRequirement &&
+  !testMetIdContent ["x"] [testClaim "x" .proven] [testClaim "x" .proven, testClaim "x" .proven]
+    testRequirement
+-- (vi) Only the refutation deleted. Under the subject that the requirement reads, `check` alone
+-- accepts and both inventories refuse. Under another subject, the content inventory per id and
+-- subject accepts (and so does `check`, which does not read it); the inventory per id refuses.
+#guard testMet [testClaim "x" .proven] testRequirement &&
+  !testMetContent testIssued [testClaim "x" .proven] testRequirement &&
+  !testMetIdContent ["x"] testIssued [testClaim "x" .proven] testRequirement
+#guard testMetContent testTwoSubjects [testClaimAbout "x" "cpu" .proven]
+    (testRequirementAbout "cpu") &&
+  !testMetIdContent ["x"] testTwoSubjects [testClaimAbout "x" "cpu" .proven]
+    (testRequirementAbout "cpu")
+-- The premises of `IdInventory.judgement_iff_of_sublist`, each needed. A deletion, not a
+-- replacement: with the id as the key, the refutation replaced by a copy of the proof is
+-- accepted while the issued records fail.
+#guard !testMet testIssued testRequirement &&
+  checkIdContent Claim.id (IdInventory.ofClaims Claim.id ["x"] testIssued) testReplaced
+    [testRequirement] = .met
+-- The inventory of the issued records: an inventory regenerated from the records left after the
+-- deletion accepts them.
+#guard !testMet testIssued testRequirement &&
+  testMetIdContent ["x"] [testClaim "x" .proven] [testClaim "x" .proven] testRequirement
+-- Every id that the judgement reads is matched. A derivation of `x` from the premise `h` reads
+-- `h`: with the refutation of `h` deleted, the inventory matched on `x` alone (which expects no
+-- record of `x`) still matches, and the derived status turns from `refuted` to `proven`. The
+-- inventory matched on `h` refuses the deletion.
+#guard (deriveFromAbout [testClaim "h" .refuted, testClaim "h" .proven] "x" none none "" ""
+      [("h", none)]).map (·.status) = some .refuted &&
+  (deriveFromAbout [testClaim "h" .proven] "x" none none "" "" [("h", none)]).map (·.status) =
+    some .proven &&
+  decide ((IdInventory.ofClaims id ["x", "h"] [testClaim "h" .refuted, testClaim "h" .proven])
+    |>.Matches id [testClaim "h" .proven] "x") &&
+  !decide ((IdInventory.ofClaims id ["x", "h"] [testClaim "h" .refuted, testClaim "h" .proven])
+    |>.Matches id [testClaim "h" .proven] "h")
+-- The same premise is what the content inventory per id and subject misses for a judgement that
+-- reads the records of an id about every subject, as "no record of `x` is refuted" does: with
+-- the refutation about `gpu` deleted, the pair (`x`, `cpu`) still matches and the judgement
+-- turns from false to true; the inventory per id refuses the deletion.
+#guard testTwoSubjects.any (fun c => c.id == "x" && c.status == .refuted) &&
+  ![testClaimAbout "x" "cpu" .proven].any (fun c => c.id == "x" && c.status == .refuted) &&
+  decide ((testRequirementAbout "cpu").MatchesContent id
+    (ContentInventory.ofClaims id testTwoSubjects) [testClaimAbout "x" "cpu" .proven]) &&
+  !decide ((IdInventory.ofClaims id ["x"] testTwoSubjects).Matches id
+    [testClaimAbout "x" "cpu" .proven] "x")
 -- Derivation. `derive` states no range and does not reuse evidence over one: with a premise
 -- over a range its conclusion is `unknown`, and `refuted` when that premise is refuted.
 #guard (derive "d" "" "" [testClaimOver 0 10 .proven, testClaim "q" .proven]).status = .unknown
