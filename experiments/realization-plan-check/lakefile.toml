@@ -1,0 +1,17 @@
+# RealizationPlanCheck: the third trial of `realization-plan/check` (preregistered in
+# PREREGISTRATION.md). It imports only Evident and Evidentc, at the commit under trial, and
+# goes through Plan.check with requests, Plan.toRust? and Plan.toWgsl?, with every refusal
+# that the module states, for needs that ask `within 2` and exactness.
+name = "realization-plan-check"
+defaultTargets = ["PlanCheck"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "PlanCheck"
+
+# The emitter, Main.lean, runs with `lake env lean --run Main.lean`: no executable is linked
+# (a linked executable of this package takes about 120 MB of disk).

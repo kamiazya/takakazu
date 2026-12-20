@@ -1,0 +1,3596 @@
+==> versions
+commit: e66623c76177878f29c148bf459751e50cbcddad
+preregistration commit: e66623c76177878f29c148bf459751e50cbcddad
+working tree: changes under experiments/realization-plan-check or its unit (not committed)
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+30.0.2
+Python 3.13.18
+==> R1: the seven blobs under trial, at the run commit, at 17710181a6e677fce05ec6b1340d617db38817f1, and in the working tree
+std/Evident/Computation/Realization.lean: HEAD 75afe0243beb, 17710181a6e677fce05ec6b1340d617db38817f1 75afe0243beb, pinned 75afe0243beb
+std/Evident/Computation/Quality.lean: HEAD c73e54cf33df, 17710181a6e677fce05ec6b1340d617db38817f1 c73e54cf33df, pinned c73e54cf33df
+Evidentc/Realization/Plan.lean: HEAD a418474b667c, 17710181a6e677fce05ec6b1340d617db38817f1 a418474b667c, pinned a418474b667c
+Evidentc/Realization/Select.lean: HEAD c6171476d985, 17710181a6e677fce05ec6b1340d617db38817f1 c6171476d985, pinned c6171476d985
+Evidentc/Realization/SelectControls.lean: HEAD a698571d16d7, 17710181a6e677fce05ec6b1340d617db38817f1 a698571d16d7, pinned a698571d16d7
+Evidentc/Realization/Examples.lean: HEAD 35389fd742cc, 17710181a6e677fce05ec6b1340d617db38817f1 35389fd742cc, pinned 35389fd742cc
+Evidentc/Realization/Negative.lean: HEAD a9c191573793, 17710181a6e677fce05ec6b1340d617db38817f1 a9c191573793, pinned a9c191573793
+==> H5: the oracle's SHA-256, unchanged since e66623c76177878f29c148bf459751e50cbcddad, and PREREGISTRATION.md unchanged
+4266ad42039f5e671dbf194e1c4406b1625fa05bb801b2943728bcd867158cad  oracle/oracle.py
+c7580600e9630ddf5884758feb1198363bcffad059f5e9e69722b72e319412ac  oracle/SPEC.md
+9d1ffff1b923ea5006eb7de29a4aa97f4f5ca61f5832291334460e02d71398b9  oracle/selftest.sh
+the three files equal the pinned values and are unchanged since e66623c76177878f29c148bf459751e50cbcddad
+==> H5: the oracle's self-test, unchanged (12 cases)
+correct: 65536 of 65536 inputs of the need meet exact
+correct: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+correct: 65536 of 65536 inputs of the need meet within:2
+correct: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+eight: 5 of 65536 inputs of the need meet exact
+eight: x=65536 y=52428 (scale(65536)=45875, differs) -- outside the need, not judged
+plus1_65535: 65535 of 65536 inputs of the need meet exact
+plus1_65535: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+drop1000: 1000 of 65536 inputs of the need meet exact
+drop1000: x=65536 missing or malformed
+swap10_11: 65534 of 65536 inputs of the need meet exact
+swap10_11: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+extra: 65536 of 65536 inputs of the need meet exact
+extra: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+y2pow32: 65535 of 65536 inputs of the need meet within:2
+y2pow32: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+off2: 65536 of 65536 inputs of the need meet within:2
+off2: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+off2: 43690 of 65536 inputs of the need meet exact
+off2: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+off3: 65535 of 65536 inputs of the need meet within:2
+off3: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+last_differs: 65536 of 65536 inputs of the need meet exact
+last_differs: x=65536 y=0 (scale(65536)=45875, differs) -- outside the need, not judged
+SELFTEST OK
+self-test: 12 cases, SELFTEST OK
+==> N7: a copy of oracle.py with one byte changed fails the hash check
+the changed copy fails the hash check, as expected (a7c26402bf88f610f00223c2cda6dceae6663f794be05b03d9c3b6bde5f51be2)
+==> R2: the Lean sources and build files of the second trial, unchanged since f685c4d
+unchanged: ProductPath ProductPath.lean Axioms.lean lakefile.toml lake-manifest.json lean-toolchain
+==> R3: the committed log results/f685c4d.log of the second trial reports the build and the axiom check as passed
+68:Build completed successfully (25 jobs).
+2475:Build completed successfully (247 jobs).
+2476:==> lake build (the theorems, and every #guard of the trial), every process under 3 GiB of resident memory
+3251:Build completed successfully (128 jobs).
+3314:check-axioms: 30 reports accepted; allowed axioms: propext, Classical.choice, Quot.sound
+5703:All realization-product-path checks passed.
+results/f685c4d.log:3293:accepted: 'ProductPath.fixed_not_fit_exact': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3294:accepted: 'ProductPath.fixed_not_fit_rustOnly': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3306:accepted: 'ProductPath.pD_no_claim': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3307:accepted: 'ProductPath.pD_tested': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3308:accepted: 'ProductPath.pD_narrow': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3309:accepted: 'ProductPath.pD_further_missing': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3310:accepted: 'ProductPath.pD_further_narrow': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3311:accepted: 'ProductPath.pD_site_unavailable': propext, Classical.choice, Quot.sound
+results/f685c4d.log:3312:accepted: 'ProductPath.pD_invalidName': propext, Classical.choice, Quot.sound
+==> R4: the second trial's check.sh, unchanged, at the run commit (outputs in its ignored out/ and .lake/)
+exit code: 0 (full output in out/r4.log, 5703 lines)
+  r4: ==> versions
+  r4: commit: e66623c76177878f29c148bf459751e50cbcddad
+  r4: ==> lake build of evident-std alone (std/, Lean core only)
+  r4: Build completed successfully (25 jobs).
+  r4: ==> lake build of the shared evidentc library alone (repository root, no mathlib), every process under 3 GiB of resident memory
+  r4: Build completed successfully (247 jobs).
+  r4: ==> lake build (the theorems, and every #guard of the trial), every process under 3 GiB of resident memory
+  r4: Build completed successfully (128 jobs).
+  r4: ==> no mathlib import and no native_decide in the sources
+  r4: ==> axioms of the theorems
+  r4: check-axioms: 30 reports accepted; allowed axioms: propext, Classical.choice, Quot.sound
+  r4: ==> control: a guard with a changed record fails the elaboration (NC5)
+  r4: ==> the texts of the product path, and their SHA-256 against the texts the guards pin
+  r4: ==> rustc compiles the Rust texts with the driver; run on 0..=65536 against the oracle (P19)
+  r4: ==> controls of the oracle: 8x/10, one more at 65535, a run one line short (NC1)
+  r4: ==> control: the direct text with 7u32 changed to 6u32, compiled and run, is rejected (NC2)
+  r4: ==> naga validates the WGSL text (P20; validated, not executed)
+  r4: ==> control: the WGSL text with 45875u changed to 45875.0 is rejected by naga (NC7)
+  r4: All realization-product-path checks passed.
+  r4 out/r4.log:3293:accepted: 'ProductPath.fixed_not_fit_exact': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3294:accepted: 'ProductPath.fixed_not_fit_rustOnly': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3306:accepted: 'ProductPath.pD_no_claim': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3307:accepted: 'ProductPath.pD_tested': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3308:accepted: 'ProductPath.pD_narrow': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3309:accepted: 'ProductPath.pD_further_missing': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3310:accepted: 'ProductPath.pD_further_narrow': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3311:accepted: 'ProductPath.pD_site_unavailable': propext, Classical.choice, Quot.sound
+  r4 out/r4.log:3312:accepted: 'ProductPath.pD_invalidName': propext, Classical.choice, Quot.sound
+git status is the same before and after; ignored outputs of the re-run:
+  !! experiments/realization-product-path/.lake/
+  !! experiments/realization-product-path/out/
+==> H13: the files edited since e66623c76177878f29c148bf459751e50cbcddad are under experiments/realization-plan-check/ or its unit
+no file outside experiments/realization-plan-check/ and governance/units/realization-plan-check/package.json is edited
+==> lake build of evident-std alone (std/, Lean core only)
+⚠ [6/25] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:1197:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [10/25] Replayed Evident.Numerics.Binary32
+warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
+  this
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Nat.testBit, h31, Nat.shiftRight_eq_div_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:719:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:728:23: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evident/Numerics/Binary32.lean:747:21: This simp argument is unused:
+  Bool.not_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [le, lt, h, Int.not_le.mp h, decide_false, decide_true, Bool.and_false, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:761:77: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:784:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:790:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evident/Numerics/Binary32.lean:807:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:818:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+Build completed successfully (25 jobs).
+==> lake build of the shared evidentc library alone (repository root, no mathlib), every process under 3 GiB of resident memory
+⚠ [4/247] Replayed Evidentc.Sha256
+warning: Evidentc/Sha256.lean:75:37: `List.asString` has been deprecated: Use `String.ofList` instead
+
+Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.asString` to `String.ofList x`).
+⚠ [9/247] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:1197:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [17/247] Replayed Evidentc.Template
+warning: Evidentc/Template.lean:23:18: `String.mk` has been deprecated: Use `String.ofList` instead
+
+Hint: Replace the deprecated name:
+  String.m̵k̵o̲f̲L̲i̲s̲t̲
+⚠ [19/247] Replayed Evident.Numerics.Binary32
+warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
+  this
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Nat.testBit, h31, Nat.shiftRight_eq_div_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:719:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:728:23: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evident/Numerics/Binary32.lean:747:21: This simp argument is unused:
+  Bool.not_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [le, lt, h, Int.not_le.mp h, decide_false, decide_true, Bool.and_false, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:761:77: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:784:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:790:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evident/Numerics/Binary32.lean:807:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:818:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [23/247] Replayed Evidentc.Target.Loop
+warning: Evidentc/Target/Loop.lean:59:29: This simp argument is unused:
+  forRange_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Nat.add_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [25/247] Replayed Evidentc.Target.Memory
+warning: Evidentc/Target/Memory.lean:67:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:72:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:77:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:82:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:102:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:106:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:110:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:114:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [59/247] Replayed Evidentc.Ir
+warning: Evidentc/Ir.lean:687:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir.lean:689:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir.lean:1622:40: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir.lean:1644:12: This simp argument is unused:
+  hvl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [huv, Binary32.lt_trans huv hvl] at hul ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1644:17: This simp argument is unused:
+  huv
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hvl, Binary32.lt_trans huv hvl] at hul ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1678:28: This simp argument is unused:
+  hx
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Binary32.rne, hy, Binary32.lt_of_isNaN_right]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1698:28: This simp argument is unused:
+  hx
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Binary32.rne, hy, Binary32.lt_of_isNaN_left]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1718:61: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir.lean:1725:56: This simp argument is unused:
+  Option.bind_some
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.pure_def, Option.some.injEq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1725:74: This simp argument is unused:
+  Option.bind_some
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.pure_def, Option.some.injEq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1726:23: This simp argument is unused:
+  Option.some.injEq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.bind_some, Option.pure_def]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [61/247] Replayed Evidentc.Ir.Loop
+warning: Evidentc/Ir/Loop.lean:134:17: This simp argument is unused:
+  Option.bind_eq_bind
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at he₁
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [63/247] Replayed Evidentc.Ir.Indexed
+warning: Evidentc/Ir/Indexed.lean:655:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Indexed.lean:660:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Indexed.lean:682:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Indexed.lean:687:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Indexed.lean:754:17: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Indexed.lean:949:17: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [65/247] Replayed Evidentc.Ir.Let
+warning: Evidentc/Ir/Let.lean:59:33: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:70:30: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Let.lean:72:30: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:100:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:185:15: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Let.lean:224:15: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Let.lean:226:20: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:274:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:526:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [67/247] Replayed Evidentc.Ir.RustLower
+warning: Evidentc/Ir/RustLower.lean:205:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:211:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:216:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:222:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:225:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:230:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:235:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:241:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:248:36: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:261:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:274:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:287:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:287:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:310:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:322:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:322:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/RustLower.lean:322:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:322:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/RustLower.lean:404:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:525:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:541:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:541:45: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:543:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:543:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:586:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:635:72: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:642:32: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:650:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:713:54: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:721:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:732:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:732:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:732:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:743:55: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:851:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [69/247] Replayed Evidentc.Ir.WgslLower
+warning: Evidentc/Ir/WgslLower.lean:252:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:258:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:258:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:264:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:271:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:271:77: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:278:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:283:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:283:77: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:290:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:294:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:300:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:306:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:314:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:314:82: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:324:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:324:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:329:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:338:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:342:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:352:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:356:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:365:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:356:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:365:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:392:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:404:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:404:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:404:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:404:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:454:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.1, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:459:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:463:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.2, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:467:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1, Bool.or_true, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:472:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.2, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:476:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:481:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:486:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1.2, Bool.or_true, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:587:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:640:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:640:45: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:642:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:642:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:707:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:726:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:726:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:728:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:728:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:791:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:843:72: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:850:32: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:867:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:928:54: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:951:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:951:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:951:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:962:55: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:1042:6: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, Bool.or_assoc, hv, Bool.or_true,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:1127:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [73/247] Replayed Evidentc.Ir.MixSmoothstep
+warning: Evidentc/Ir/MixSmoothstep.lean:58:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/MixSmoothstep.lean:60:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/MixSmoothstep.lean:62:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/MixSmoothstep.lean:64:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [75/247] Replayed Evidentc.Ir.IndexedLower
+warning: Evidentc/Ir/IndexedLower.lean:140:64: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:154:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:154:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:154:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:154:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:191:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:192:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:192:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:230:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:328:64: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:341:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:341:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:341:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:341:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:381:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:381:37: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:383:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:383:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:486:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [79/247] Replayed Evidentc.Ir.F32IndexedLower
+warning: Evidentc/Ir/F32IndexedLower.lean:114:67: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:149:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:149:39: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:150:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:150:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:194:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:262:67: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:293:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:293:41: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:294:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:294:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/F32IndexedLower.lean:380:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [85/247] Replayed Evidentc.Ir.Storage.Frame
+warning: Evidentc/Ir/Storage/Frame.lean:51:15: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Storage/Frame.lean:51:44: This simp argument is unused:
+  List.getElem?_set
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [if_pos ha, Option.bind_some, hrow, true_and]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/Storage/Frame.lean:171:38: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Storage/Frame.lean:173:27: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Storage/Frame.lean:133:16: This simp argument is unused:
+  List.contains_iff_mem
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hw] at h1
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [89/247] Replayed Evidentc.Ir.Storage.Theorem
+warning: Evidentc/Ir/Storage/Theorem.lean:88:77: This simp argument is unused:
+  List.map_nil
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [nestRun, lexIds, nestBody, List.foldlM_cons, List.foldlM_nil, bindCounters]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/Storage/Theorem.lean:278:72: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Storage/Theorem.lean:302:42: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Storage/Theorem.lean:314:27: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Storage/Theorem.lean:278:72: This simp argument is unused:
+  if_false
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Kernel.invoke, hgrid, Bool.not_true, Bool.and_false]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [93/247] Replayed Evidentc.Ir.Storage.UniformTheorem
+warning: Evidentc/Ir/Storage/UniformTheorem.lean:35:21: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Storage/UniformTheorem.lean:36:21: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Storage/UniformTheorem.lean:189:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Storage/UniformTheorem.lean:190:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Storage/UniformTheorem.lean:237:73: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Storage/UniformTheorem.lean:237:73: This simp argument is unused:
+  if_false
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [UKernel.invoke, hgrid, Bool.not_true, Bool.and_false]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [97/247] Replayed Evidentc.Ir.Rewrite
+warning: Evidentc/Ir/Rewrite.lean:922:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Rewrite.lean:924:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Rewrite.lean:934:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Rewrite.lean:935:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Rewrite.lean:995:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Rewrite.lean:997:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [99/247] Replayed Evidentc.Ir.F32Rewrite
+warning: Evidentc/Ir/F32Rewrite.lean:430:33: This simp argument is unused:
+  F32Program.shareAll
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [he'] at hn
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [109/247] Replayed Evidentc.Ir.F32ArrayProgram.Lower
+warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:98:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:202:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [111/247] Replayed Evidentc.Ir.F32ArrayProgram.Share
+warning: Evidentc/Ir/F32ArrayProgram/Share.lean:89:42: This simp argument is unused:
+  h2
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.lookup]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/F32ArrayProgram/Share.lean:281:33: This simp argument is unused:
+  F32ArrayProgram.shareAllBy
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [he'] at hn
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [115/247] Replayed Evidentc.Ir.IndexedRewrite
+warning: Evidentc/Ir/IndexedRewrite.lean:629:19: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [117/247] Replayed Evidentc.Ir.U64
+warning: Evidentc/Ir/U64.lean:139:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/U64.lean:144:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/U64.lean:270:19: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/U64.lean:272:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/U64.lean:275:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/U64.lean:279:19: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/U64.lean:281:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/U64.lean:278:18: This simp argument is unused:
+  h1
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [this, h3, BitVec.getLsbD_of_ge l (k + i) (by omega)]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/U64.lean:297:25: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/U64.lean:309:19: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/U64.lean:314:19: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/U64.lean:340:20: This simp argument is unused:
+  h3
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [h1, h2, h4, show ¬i - 32 < k - 32 by omega, show i - 32 < 32 by omega, show i < 64 by omega,
+    show i - 32 - (k - 32) < 32 by omega]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/U64.lean:435:70: This simp argument is unused:
+  hi_append
+
+Hint: Omit it from the simp argument list.
+  [apply] simp_all
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/U64.lean:442:70: This simp argument is unused:
+  lo_append
+
+Hint: Omit it from the simp argument list.
+  [apply] simp_all
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/U64.lean:603:89: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [121/247] Replayed Evidentc.Ir.U64Native
+warning: Evidentc/Ir/U64Native.lean:67:8: This simp argument is unused:
+  append_data
+
+Hint: Omit it from the simp argument list.
+  [apply] simp at this
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/U64Native.lean:148:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/U64Native.lean:274:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/U64Native.lean:345:59: This simp argument is unused:
+  List.mem_singleton
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [halfNames, List.mem_flatMap, List.mem_cons]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/U64Native.lean:359:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/U64Native.lean:360:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/U64Native.lean:385:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/U64Native.lean:386:11: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [123/247] Replayed Evidentc.Ir.Rename
+warning: Evidentc/Ir/Rename.lean:140:14: This simp argument is unused:
+  List.lookup_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [125/247] Replayed Evidentc.Ir.Exp
+warning: Evidentc/Ir/Exp.lean:189:8: This simp argument is unused:
+  List.lookup_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [127/247] Replayed Evidentc.Ir.ExpTotal
+warning: Evidentc/Ir/ExpTotal.lean:347:50: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:352:30: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:368:94: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:370:6: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:386:52: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:394:28: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:403:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:403:35: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:403:58: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:406:32: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:427:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:429:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:433:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:434:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:456:39: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:457:4: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:457:51: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:458:27: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:496:70: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:503:66: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:505:81: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:505:91: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:517:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:531:69: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:531:79: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:539:70: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:539:80: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:558:50: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/ExpTotal.lean:565:15: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:571:15: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:605:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/ExpTotal.lean:610:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [129/247] Replayed Evidentc.Wesl.Package
+warning: Evidentc/Wesl/Package.lean:504:24: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Wesl/Package.lean:542:27: `dif_pos` has been deprecated: Use `dite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵p̵o̵s̵d̲i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Wesl/Package.lean:543:47: `dif_neg` has been deprecated: Use `dite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵n̵e̵g̵d̲i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Wesl/Package.lean:550:15: `dif_pos` has been deprecated: Use `dite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵p̵o̵s̵d̲i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Wesl/Package.lean:556:15: `dif_neg` has been deprecated: Use `dite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵n̵e̵g̵d̲i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Wesl/Package.lean:579:15: `dif_pos` has been deprecated: Use `dite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵p̵o̵s̵d̲i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Wesl/Package.lean:591:15: `dif_neg` has been deprecated: Use `dite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵n̵e̵g̵d̲i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Wesl/Package.lean:623:15: `dif_pos` has been deprecated: Use `dite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵p̵o̵s̵d̲i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Wesl/Package.lean:631:15: `dif_neg` has been deprecated: Use `dite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵n̵e̵g̵d̲i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Wesl/Package.lean:640:25: `dif_pos` has been deprecated: Use `dite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵p̵o̵s̵d̲i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Wesl/Package.lean:641:45: `dif_neg` has been deprecated: Use `dite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  d̵i̵f̵_̵n̵e̵g̵d̲i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Wesl/Package.lean:890:37: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Wesl/Package.lean:896:37: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Wesl/Package.lean:924:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [139/247] Replayed Evidentc.Outcomes.Execution.Facts
+warning: Evidentc/Outcomes/Execution/Facts.lean:477:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [141/247] Replayed Evidentc.Outcomes.Execution.Analysis
+warning: Evidentc/Outcomes/Execution/Analysis.lean:259:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:283:81: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:283:81: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:304:23: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:313:77: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:320:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:506:23: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:515:23: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:651:19: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:652:19: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Execution/Analysis.lean:506:19: This simp argument is unused:
+  hc
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [if_false, Bool.false_eq_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Execution/Analysis.lean:515:19: This simp argument is unused:
+  hc
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [if_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [149/247] Replayed Evidentc.Outcomes.Batch.Batch
+warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Batch.lean:139:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Batch.lean:147:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [151/247] Replayed Evidentc.Outcomes.Batch.Scope
+warning: Evidentc/Outcomes/Batch/Scope.lean:148:22: This simp argument is unused:
+  List.getElem?_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [underScope, h, this]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Scope.lean:148:41: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [underScope, List.getElem?_map, this]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [155/247] Replayed Evidentc.Outcomes.Batch.Aggregate
+warning: Evidentc/Outcomes/Batch/Aggregate.lean:122:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Batch/Aggregate.lean:203:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [159/247] Replayed Evidentc.Outcomes.Batch.Lowering
+warning: Evidentc/Outcomes/Batch/Lowering.lean:62:6: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:62:25: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:138:50: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:138:69: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:141:50: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:141:69: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:168:39: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:173:40: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:180:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:180:20: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:181:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:183:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:186:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:186:22: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:188:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:190:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:190:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:191:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:191:23: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:193:14: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:193:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:194:14: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:194:25: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:168:48: This simp argument is unused:
+  Ir.CmpOp.apply
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, elemBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hsv, hvv, Ir.Expr.eval,
+    Ir.Env.lookup, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    show ("a" = "i") = False by decide, show ("b" = "i") = False by decide, show ("s" = "i") = False by decide,
+    show ("a" = "s") = False by decide, show ("b" = "s") = False by decide, show ("b" = "a") = False by decide,
+    show ("s" = "a") = False by decide, show ("a" = "b") = False by decide, show ("s" = "b") = False by decide,
+    if_false, la, lb, sst, ssv, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:170:40: This simp argument is unused:
+  show ("a" = "s") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, elemBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hsv, hvv, Ir.Expr.eval,
+    Ir.Env.lookup, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    Ir.CmpOp.apply, show ("a" = "i") = False by decide, show ("b" = "i") = False by decide,
+    show ("s" = "i") = False by decide, show ("b" = "s") = False by decide, show ("b" = "a") = False by decide,
+    show ("s" = "a") = False by decide, show ("a" = "b") = False by decide, show ("s" = "b") = False by decide,
+    if_false, la, lb, sst, ssv, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:171:4: This simp argument is unused:
+  show ("b" = "s") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, elemBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hsv, hvv, Ir.Expr.eval,
+    Ir.Env.lookup, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    Ir.CmpOp.apply, show ("a" = "i") = False by decide, show ("b" = "i") = False by decide,
+    show ("s" = "i") = False by decide, show ("a" = "s") = False by decide, show ("b" = "a") = False by decide,
+    show ("s" = "a") = False by decide, show ("a" = "b") = False by decide, show ("s" = "b") = False by decide,
+    if_false, la, lb, sst, ssv, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:172:4: This simp argument is unused:
+  show ("s" = "a") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, elemBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hsv, hvv, Ir.Expr.eval,
+    Ir.Env.lookup, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    Ir.CmpOp.apply, show ("a" = "i") = False by decide, show ("b" = "i") = False by decide,
+    show ("s" = "i") = False by decide, show ("a" = "s") = False by decide, show ("b" = "s") = False by decide,
+    show ("b" = "a") = False by decide, show ("a" = "b") = False by decide, show ("s" = "b") = False by decide,
+    if_false, la, lb, sst, ssv, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:173:4: This simp argument is unused:
+  show ("s" = "b") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, elemBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hsv, hvv, Ir.Expr.eval,
+    Ir.Env.lookup, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    Ir.CmpOp.apply, show ("a" = "i") = False by decide, show ("b" = "i") = False by decide,
+    show ("s" = "i") = False by decide, show ("a" = "s") = False by decide, show ("b" = "s") = False by decide,
+    show ("b" = "a") = False by decide, show ("s" = "a") = False by decide, show ("a" = "b") = False by decide,
+    if_false, la, lb, sst, ssv, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:175:4: This simp argument is unused:
+  List.drop_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [dropScope, List.length_cons, List.length_nil, Nat.sub_zero, List.drop_succ_cons, List.drop_nil, w1,
+    Option.some.injEq, Prod.mk.injEq, true_and]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:256:65: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:285:51: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:301:39: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:301:48: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:310:4: This simp argument is unused:
+  show ("k" = "j") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, aggBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hk, hld, ha, Ir.Expr.eval,
+    Ir.Env.lookup, Ir.Env.set, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    if_false, Ir.CmpOp.apply, show ("k" = "st") = False by decide, show ("j" = "st") = False by decide,
+    show ("k" = "mask") = False by decide, show ("j" = "mask") = False by decide,
+    show ("st" = "mask") = False by decide, show ("m" = "mask") = False by decide, show ("k" = "m") = False by decide,
+    show ("j" = "m") = False by decide, show ("st" = "m") = False by decide, show ("j" = "k") = False by decide,
+    show ("st" = "k") = False by decide, show ("m" = "k") = False by decide, show ("mask" = "k") = False by decide,
+    show ("m" = "st") = False by decide, show ("mask" = "st") = False by decide, show ("mask" = "m") = False by decide,
+    show ("st" = "j") = False by decide, show ("m" = "j") = False by decide, show ("mask" = "j") = False by decide,
+    Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:310:40: This simp argument is unused:
+  show ("st" = "j") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, aggBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hk, hld, ha, Ir.Expr.eval,
+    Ir.Env.lookup, Ir.Env.set, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    if_false, Ir.CmpOp.apply, show ("k" = "st") = False by decide, show ("j" = "st") = False by decide,
+    show ("k" = "mask") = False by decide, show ("j" = "mask") = False by decide,
+    show ("st" = "mask") = False by decide, show ("m" = "mask") = False by decide, show ("k" = "m") = False by decide,
+    show ("j" = "m") = False by decide, show ("st" = "m") = False by decide, show ("j" = "k") = False by decide,
+    show ("st" = "k") = False by decide, show ("m" = "k") = False by decide, show ("mask" = "k") = False by decide,
+    show ("m" = "st") = False by decide, show ("mask" = "st") = False by decide, show ("mask" = "m") = False by decide,
+    show ("k" = "j") = False by decide, show ("m" = "j") = False by decide, show ("mask" = "j") = False by decide,
+    Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:311:4: This simp argument is unused:
+  show ("m" = "j") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, aggBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hk, hld, ha, Ir.Expr.eval,
+    Ir.Env.lookup, Ir.Env.set, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    if_false, Ir.CmpOp.apply, show ("k" = "st") = False by decide, show ("j" = "st") = False by decide,
+    show ("k" = "mask") = False by decide, show ("j" = "mask") = False by decide,
+    show ("st" = "mask") = False by decide, show ("m" = "mask") = False by decide, show ("k" = "m") = False by decide,
+    show ("j" = "m") = False by decide, show ("st" = "m") = False by decide, show ("j" = "k") = False by decide,
+    show ("st" = "k") = False by decide, show ("m" = "k") = False by decide, show ("mask" = "k") = False by decide,
+    show ("m" = "st") = False by decide, show ("mask" = "st") = False by decide, show ("mask" = "m") = False by decide,
+    show ("k" = "j") = False by decide, show ("st" = "j") = False by decide, show ("mask" = "j") = False by decide,
+    Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:311:40: This simp argument is unused:
+  show ("mask" = "j") = False by decide
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.iLoopIter, aggBody, Ir.execIStmts, Ir.IStmt.exec, Ir.Stmt.exec, hk, hld, ha, Ir.Expr.eval,
+    Ir.Env.lookup, Ir.Env.set, lit, Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true,
+    if_false, Ir.CmpOp.apply, show ("k" = "st") = False by decide, show ("j" = "st") = False by decide,
+    show ("k" = "mask") = False by decide, show ("j" = "mask") = False by decide,
+    show ("st" = "mask") = False by decide, show ("m" = "mask") = False by decide, show ("k" = "m") = False by decide,
+    show ("j" = "m") = False by decide, show ("st" = "m") = False by decide, show ("j" = "k") = False by decide,
+    show ("st" = "k") = False by decide, show ("m" = "k") = False by decide, show ("mask" = "k") = False by decide,
+    show ("m" = "st") = False by decide, show ("mask" = "st") = False by decide, show ("mask" = "m") = False by decide,
+    show ("k" = "j") = False by decide, show ("st" = "j") = False by decide, show ("m" = "j") = False by decide,
+    Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:363:63: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:369:77: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:369:86: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:368:31: This simp argument is unused:
+  Ir.execIStmts
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.bind_some, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, lit, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true, if_false, show ("m" = "mask") = False by decide,
+    s4, s5, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:368:46: This simp argument is unused:
+  Ir.IStmt.exec
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.bind_some, Ir.execIStmts, Ir.Expr.eval, Ir.Env.lookup, lit, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true, if_false, show ("m" = "mask") = False by decide,
+    s4, s5, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:368:61: This simp argument is unused:
+  Ir.Expr.eval
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.bind_some, Ir.execIStmts, Ir.IStmt.exec, Ir.Env.lookup, lit, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true, if_false, show ("m" = "mask") = False by decide,
+    s4, s5, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:368:90: This simp argument is unused:
+  lit
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.bind_some, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def, if_true, if_false, show ("m" = "mask") = False by decide,
+    s4, s5, Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:369:21: This simp argument is unused:
+  Option.bind_eq_bind
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.bind_some, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, lit, Option.map_some,
+    Option.bind_some, Option.pure_def, if_true, if_false, show ("m" = "mask") = False by decide, s4, s5,
+    Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:369:60: This simp argument is unused:
+  Option.pure_def
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Option.bind_some, Ir.execIStmts, Ir.IStmt.exec, Ir.Expr.eval, Ir.Env.lookup, lit, Option.map_some,
+    Option.bind_eq_bind, Option.bind_some, if_true, if_false, show ("m" = "mask") = False by decide, s4, s5,
+    Option.map_some]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Outcomes/Batch/Lowering.lean:453:35: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:453:64: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:456:54: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:456:64: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:459:14: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:460:14: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:505:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:505:19: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:505:38: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:505:57: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:505:76: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:506:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:508:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:508:21: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:508:40: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:508:59: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:508:78: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:509:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:511:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:511:31: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:511:50: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:512:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:514:14: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:514:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:515:14: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:515:33: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:516:14: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:516:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:554:4: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:554:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:554:42: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:554:61: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:554:80: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:577:49: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:577:68: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:578:4: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:578:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:589:49: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:589:68: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:590:4: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Outcomes/Batch/Lowering.lean:590:23: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [165/247] Replayed Evidentc.Assumed
+warning: Evidentc/Assumed.lean:204:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [175/247] Replayed Evidentc.Ir.Params.Lower
+warning: Evidentc/Ir/Params/Lower.lean:63:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:63:41: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:69:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:69:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:122:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:122:41: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:128:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/Lower.lean:128:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [179/247] Replayed Evidentc.Ir.Params.U32Target
+warning: Evidentc/Ir/Params/U32Target.lean:156:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/U32Target.lean:156:40: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/U32Target.lean:157:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/U32Target.lean:157:52: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [181/247] Replayed Evidentc.Ir.Params.U32Lower
+warning: Evidentc/Ir/Params/U32Lower.lean:67:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:67:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:73:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:73:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:137:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:137:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:143:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Params/U32Lower.lean:143:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [183/247] Replayed Evidentc.Transform.Pass
+warning: Evidentc/Transform/Pass.lean:243:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:246:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:251:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:256:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [201/247] Replayed Evidentc.Frontend.Translate
+warning: Evidentc/Frontend/Translate.lean:106:53: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Frontend/Translate.lean:181:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [209/247] Replayed Evidentc.Backend.RustLegal
+warning: Evidentc/Backend/RustLegal.lean:50:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:57:35: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/RustLegal.lean:50:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:60:35: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/RustLegal.lean:65:88: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:65:88: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:65:88: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:73:88: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:80:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/RustLegal.lean:95:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/RustLegal.lean:95:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/RustLegal.lean:110:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/RustLegal.lean:110:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/RustLegal.lean:135:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/RustLegal.lean:146:39: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:146:48: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/RustLegal.lean:146:39: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/RustLegal.lean:146:48: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [211/247] Replayed Evidentc.Backend.WgslLegal
+warning: Evidentc/Backend/WgslLegal.lean:32:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:32:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:32:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:38:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:47:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:47:84: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:55:35: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:47:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:47:84: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:58:35: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:64:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:64:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:64:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:74:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:74:89: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:84:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:84:21: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:91:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:101:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:107:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:117:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:123:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:133:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:123:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:133:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:162:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/WgslLegal.lean:173:39: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:173:48: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:173:39: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:173:48: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Backend/WgslLegal.lean:229:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a ha, Expr.toWgsl_noConstArith_of b hb, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/WgslLegal.lean:236:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a ha, Expr.toWgsl_noConstArith_of b hb, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/WgslLegal.lean:241:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a h, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/WgslLegal.lean:246:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a h.2, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/WgslLegal.lean:251:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a h.2.2, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/WgslLegal.lean:257:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Ir.Expr.hasVar_toWgsl a hv, Bool.or_true, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a ha, Expr.toWgsl_noConstArith_of b hb, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/WgslLegal.lean:264:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Ir.Expr.hasVar_toWgsl a hv, Bool.or_true, Bool.true_or,
+    Expr.toWgsl_noConstArith_of a ha, Expr.toWgsl_noConstArith_of b hb, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [213/247] Replayed Evidentc.Backend.Capability
+warning: Evidentc/Backend/Capability.lean:442:12: This simp argument is unused:
+  hr
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Capability.lean:471:18: This simp argument is unused:
+  hne
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Capability.lean:591:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [221/247] Replayed Evidentc.Backend.Array
+warning: Evidentc/Backend/Array.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:191:20: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:194:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:194:20: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:221:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:221:45: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:223:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:223:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:266:4: This simp argument is unused:
+  Bool.false_eq_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [clearOf_need, clearOf_cons, clearOf_nil, Reason.arraySemFor, Reason.semFor, Reason.appliesTo,
+    Reason.scope, Reason.semantic, Scope.is, Bool.or_false, Bool.or_true, Bool.and_true, Bool.true_and, Bool.not_true,
+    Bool.and_false, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.not_eq_true',
+    beq_self_eq_true, or_false] at hne hnd
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Array.lean:266:24: This simp argument is unused:
+  or_false
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [clearOf_need, clearOf_cons, clearOf_nil, Reason.arraySemFor, Reason.semFor, Reason.appliesTo,
+    Reason.scope, Reason.semantic, Scope.is, Bool.or_false, Bool.or_true, Bool.and_true, Bool.true_and, Bool.not_true,
+    Bool.and_false, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.not_eq_true',
+    beq_self_eq_true, Bool.false_eq_true] at hne hnd
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Array.lean:282:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:282:45: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:284:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:284:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:314:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:314:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Backend/Array.lean:316:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:316:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Array.lean:359:28: This simp argument is unused:
+  Bool.or_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp (config := { decide := true }) only [ArrayProgram.inPlaceIssues, ArrayProgram.issues,
+    ArrayProgram.stateIssues, nameIssues, inTable_append, inTable_need, inTable_cons, inTable_nil, opReasons,
+    Bool.and_true, Bool.true_and, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Array.lean:359:57: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp (config := { decide := true }) only [ArrayProgram.inPlaceIssues, ArrayProgram.issues,
+    ArrayProgram.stateIssues, nameIssues, inTable_append, inTable_need, inTable_cons, inTable_nil, opReasons,
+    Bool.or_true, Bool.and_true, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Array.lean:359:72: This simp argument is unused:
+  Bool.and_self
+
+Hint: Omit it from the simp argument list.
+  [apply] simp (config := { decide := true }) only [ArrayProgram.inPlaceIssues, ArrayProgram.issues,
+    ArrayProgram.stateIssues, nameIssues, inTable_append, inTable_need, inTable_cons, inTable_nil, opReasons,
+    Bool.or_true, Bool.and_true, Bool.true_and]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [225/247] Replayed Evidentc.Backend.Declarations
+warning: Evidentc/Backend/Declarations.lean:47:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+⚠ [227/247] Replayed Evidentc.Backend.Open
+warning: Evidentc/Backend/Open.lean:60:37: This simp argument is unused:
+  iff_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Relation.relates, Relation.accepts, beq_iff_eq, reduceCtorEq, Option.some.injEq, iff_false,
+    Bool.false_eq_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Open.lean:60:47: This simp argument is unused:
+  iff_false
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Relation.relates, Relation.accepts, beq_iff_eq, reduceCtorEq, Option.some.injEq, iff_true,
+    Bool.false_eq_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Backend/Open.lean:424:24: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Open.lean:437:24: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Open.lean:447:26: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Backend/Open.lean:451:26: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+Build completed successfully (247 jobs).
+==> lake build (the theorems, and every #guard of the trial), every process under 3 GiB of resident memory
+⚠ [7/84] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:1197:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [11/84] Replayed Evident.Numerics.Binary32
+warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
+  this
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Nat.testBit, h31, Nat.shiftRight_eq_div_pow]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:719:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:728:23: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evident/Numerics/Binary32.lean:747:21: This simp argument is unused:
+  Bool.not_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [le, lt, h, Int.not_le.mp h, decide_false, decide_true, Bool.and_false, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Numerics/Binary32.lean:761:77: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:784:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:790:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evident/Numerics/Binary32.lean:807:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:818:4: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [28/84] Replayed Evidentc.Target.Loop
+warning: Evidentc/Target/Loop.lean:59:29: This simp argument is unused:
+  forRange_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Nat.add_zero]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [30/84] Replayed Evidentc.Ir
+warning: Evidentc/Ir.lean:687:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir.lean:689:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir.lean:1622:40: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir.lean:1644:12: This simp argument is unused:
+  hvl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [huv, Binary32.lt_trans huv hvl] at hul ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1644:17: This simp argument is unused:
+  huv
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hvl, Binary32.lt_trans huv hvl] at hul ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1678:28: This simp argument is unused:
+  hx
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Binary32.rne, hy, Binary32.lt_of_isNaN_right]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1698:28: This simp argument is unused:
+  hx
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [Binary32.rne, hy, Binary32.lt_of_isNaN_left]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1718:61: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir.lean:1725:56: This simp argument is unused:
+  Option.bind_some
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.pure_def, Option.some.injEq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1725:74: This simp argument is unused:
+  Option.bind_some
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.pure_def, Option.some.injEq]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir.lean:1726:23: This simp argument is unused:
+  Option.some.injEq
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.bind_some, Option.pure_def]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [34/84] Replayed Evidentc.Transform.Pass
+warning: Evidentc/Transform/Pass.lean:243:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:246:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:251:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:256:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [40/84] Replayed Evidentc.Target.Memory
+warning: Evidentc/Target/Memory.lean:67:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:72:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:77:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:82:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:102:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:106:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:110:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:114:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [42/84] Replayed Evidentc.Ir.Indexed
+warning: Evidentc/Ir/Indexed.lean:655:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Indexed.lean:660:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Indexed.lean:682:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/Indexed.lean:687:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/Indexed.lean:754:17: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Indexed.lean:949:17: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+⚠ [44/84] Replayed Evidentc.Ir.Let
+warning: Evidentc/Ir/Let.lean:59:33: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:70:30: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Let.lean:72:30: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:100:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:185:15: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Let.lean:224:15: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/Let.lean:226:20: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:274:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/Let.lean:526:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+⚠ [46/84] Replayed Evidentc.Template
+warning: Evidentc/Template.lean:23:18: `String.mk` has been deprecated: Use `String.ofList` instead
+
+Hint: Replace the deprecated name:
+  String.m̵k̵o̲f̲L̲i̲s̲t̲
+⚠ [50/84] Replayed Evidentc.Ir.RustLower
+warning: Evidentc/Ir/RustLower.lean:205:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:211:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:216:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:222:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:225:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:230:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:235:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:241:85: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:248:36: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:261:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:274:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:287:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:287:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:310:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:322:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:322:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/RustLower.lean:322:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:322:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/RustLower.lean:404:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:525:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:541:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:541:45: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:543:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:543:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/RustLower.lean:586:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:635:72: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:642:32: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:650:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/RustLower.lean:713:54: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:721:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:732:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:732:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:732:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:743:55: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/RustLower.lean:851:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [54/84] Replayed Evidentc.Ir.WgslLower
+warning: Evidentc/Ir/WgslLower.lean:252:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:258:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:258:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:264:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:271:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:271:77: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:278:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:283:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:283:77: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:290:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:294:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:300:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:306:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:314:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:314:82: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:324:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:324:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:329:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:338:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:342:58: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:352:12: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:356:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:365:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:356:26: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:365:12: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:392:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:404:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:404:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:404:8: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:404:17: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:454:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.1, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:459:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:463:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.2, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:467:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1, Bool.or_true, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:472:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.2, Bool.and_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:476:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:481:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, Wgsl.BinOp.canOverflow, Bool.not_false, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:486:20: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.Expr.toWgsl, Wgsl.Expr.noConstArith, a.hasVar_toWgsl h.1.1.2, Bool.or_true, Bool.true_or,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:587:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:640:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:640:45: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:642:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:642:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:707:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:726:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:726:61: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:728:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:728:46: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/WgslLower.lean:791:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:843:72: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:850:32: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:867:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/WgslLower.lean:928:54: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:936:6: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/WgslLower.lean:951:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:951:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:951:6: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:962:55: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/WgslLower.lean:1042:6: This simp argument is unused:
+  Bool.true_and
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Ir.FExpr.toWgsl, Wgsl.Expr.noConstArith, Bool.or_assoc, hv, Bool.or_true,
+    a.toWgsl_noConstArith h.1.2, b.toWgsl_noConstArith h.2, Bool.and_self]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evidentc/Ir/WgslLower.lean:1127:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [60/84] Replayed Evidentc.Ir.IndexedLower
+warning: Evidentc/Ir/IndexedLower.lean:140:64: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:154:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:154:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:154:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:154:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:191:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:192:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:192:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:230:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:328:64: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:341:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:341:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:341:34: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:341:43: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Ir/IndexedLower.lean:381:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:381:37: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:383:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:383:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Ir/IndexedLower.lean:486:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [68/84] Replayed Evidentc.Frontend.Translate
+warning: Evidentc/Frontend/Translate.lean:106:53: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+warning: Evidentc/Frontend/Translate.lean:181:34: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+Build completed successfully (84 jobs).
+==> scan of the Lean sources, and lint-experiments.py
+no forbidden word in: PlanCheck PlanCheck.lean Main.lean Axioms.lean controls
+W-readme realization-plan-check: no README.md
+W-shared-build realization-plan-check: check.sh has no step that builds a shared package before its own, so a failure there is not told apart: `(cd ../.. && lake build)`
+lint-experiments.py: no finding of code E for realization-plan-check
+==> axioms of the registered theorems
+theorems declared in the registered files: 21; printed by Axioms.lean: 21
+'PlanCheck.fitD' depends on axioms: [propext, Quot.sound]
+'PlanCheck.fitS' depends on axioms: [propext, Quot.sound]
+'PlanCheck.fitF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.fitDexact' depends on axioms: [propext, Quot.sound]
+'PlanCheck.fitSexact' depends on axioms: [propext, Quot.sound]
+'PlanCheck.cD_built' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.cS_built' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.cF_built' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.cD2_built' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pD_rust_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pS_rust_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pF_wgsl_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pDexact_rust_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pSexact_rust_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pS_no_claim' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pS_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pS_narrow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pF_no_claim' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pF_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.pF_narrow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PlanCheck.p0_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+accepted: 'PlanCheck.fitD': propext, Quot.sound
+accepted: 'PlanCheck.fitS': propext, Quot.sound
+accepted: 'PlanCheck.fitF': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.fitDexact': propext, Quot.sound
+accepted: 'PlanCheck.fitSexact': propext, Quot.sound
+accepted: 'PlanCheck.cD_built': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.cS_built': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.cF_built': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.cD2_built': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pD_rust_meets': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pS_rust_meets': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pF_wgsl_meets': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pDexact_rust_meets': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pSexact_rust_meets': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pS_no_claim': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pS_tested': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pS_narrow': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pF_no_claim': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pF_tested': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.pF_narrow': propext, Classical.choice, Quot.sound
+accepted: 'PlanCheck.p0_profile': propext, Classical.choice, Quot.sound
+check-axioms: 21 reports accepted; allowed axioms: propext, Classical.choice, Quot.sound
+post hoc theorems: none (no PostHoc.lean), so no second call
+==> N5: the term of pD_rust_meets at the exact statement fails to elaborate
+  controls/N5.lean:12:2: error: Type mismatch
+    Plan.toRust?_meets h x hx
+  has type
+    ∃ w,
+      f.eval (wordConvention.args x) = some w ∧
+        needTrial.accuracy.Holds (scale (needTrial.interface.readIn x))
+          (needTrial.interface.readOut (wordConvention.read w))
+  but is expected to have type
+    ∃ w, f.eval [x] = some w ∧ w.toNat = scale x.toNat
+fails with one type mismatch (exit code 1), as expected
+==> N4: each guard of H1, H2, H8-H11 with its expected value changed fails on its own
+H1: 15 guards, 15 controls
+H2: 20 guards, 20 controls
+H8: 5 guards, 5 controls
+H9: 9 guards, 9 controls
+H10: 4 guards, 4 controls
+H11: 5 guards, 5 controls
+H12: 5 guards, 0 controls (N4 is not registered for this prediction)
+N4: 58 guards of H1, H2, H8-H11, 58 controls written to out/n4
+N4: 58 controls, each failed with one failed guard
+==> H1, H2: the literal texts and the five texts of the checked plans, against the pinned SHA-256
+out/L_direct.txt: OK
+out/L_split.txt: OK
+out/L_fixed.txt: OK
+out/pD.rs: OK
+out/pDexact.rs: OK
+out/pS.rs: OK
+out/pSexact.rs: OK
+out/pF.wgsl: OK
+==> H6: rustc compiles each Rust text with the driver; each run judged by the oracle at its need's accuracy
+  pD: 65537 lines, sha256 02e63a30283a6b01e7e1f37007ae6c660bb11b06994e438e241e820739f96e4f
+  pD: 65536 of 65536 inputs of the need meet within:2
+  pD: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  pD: PASS
+  pD: oracle exit code 0, accepted
+  pD: at 65536 (outside the need) the value is 45875, equal, as expected
+  pS: 65537 lines, sha256 02e63a30283a6b01e7e1f37007ae6c660bb11b06994e438e241e820739f96e4f
+  pS: 65536 of 65536 inputs of the need meet within:2
+  pS: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  pS: PASS
+  pS: oracle exit code 0, accepted
+  pS: at 65536 (outside the need) the value is 45875, equal, as expected
+  pDexact: 65537 lines, sha256 02e63a30283a6b01e7e1f37007ae6c660bb11b06994e438e241e820739f96e4f
+  pDexact: 65536 of 65536 inputs of the need meet exact
+  pDexact: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  pDexact: PASS
+  pDexact: oracle exit code 0, accepted
+  pDexact: at 65536 (outside the need) the value is 45875, equal, as expected
+  pSexact: 65537 lines, sha256 02e63a30283a6b01e7e1f37007ae6c660bb11b06994e438e241e820739f96e4f
+  pSexact: 65536 of 65536 inputs of the need meet exact
+  pSexact: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  pSexact: PASS
+  pSexact: oracle exit code 0, accepted
+  pSexact: at 65536 (outside the need) the value is 45875, equal, as expected
+==> N1: the oracle on changed copies of the run of pD (verdicts that oracle/SPEC.md fixes)
+  missing32768: 32768 of 65536 inputs of the need meet within:2
+  missing32768: x=65536 missing or malformed
+  missing32768: FAIL missing lines: 65536 of 65537
+  missing32768: FAIL line 32768: x=32769, expected 32768
+  missing32768: FAIL line 32769: x=32770, expected 32769
+  missing32768: FAIL line 32770: x=32771, expected 32770
+  missing32768: FAIL line 32771: x=32772, expected 32771
+  missing32768: FAIL line 32772: x=32773, expected 32772
+  missing32768: FAIL line 32773: x=32774, expected 32773
+  missing32768: FAIL line 32774: x=32775, expected 32774
+  missing32768: FAIL line 32775: x=32776, expected 32775
+  missing32768: FAIL line 32776: x=32777, expected 32776
+  missing32768: FAIL
+  missing32768: oracle exit code 1, rejected
+  N1 missing32768 (within:2): rejected, as expected
+  dup100: 101 of 65536 inputs of the need meet within:2
+  dup100: x=65536 missing or malformed
+  dup100: FAIL extra lines: 65538 of 65537
+  dup100: FAIL line 101: x=100, expected 101
+  dup100: FAIL line 102: x=101, expected 102
+  dup100: FAIL line 103: x=102, expected 103
+  dup100: FAIL line 104: x=103, expected 104
+  dup100: FAIL line 105: x=104, expected 105
+  dup100: FAIL line 106: x=105, expected 106
+  dup100: FAIL line 107: x=106, expected 107
+  dup100: FAIL line 108: x=107, expected 108
+  dup100: FAIL line 109: x=108, expected 109
+  dup100: FAIL
+  dup100: oracle exit code 1, rejected
+  N1 dup100 (within:2): rejected, as expected
+  swap10_11: 65534 of 65536 inputs of the need meet within:2
+  swap10_11: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  swap10_11: FAIL line 10: x=11, expected 10
+  swap10_11: FAIL line 11: x=10, expected 11
+  swap10_11: FAIL
+  swap10_11: oracle exit code 1, rejected
+  N1 swap10_11 (within:2): rejected, as expected
+  extra65537: 65536 of 65536 inputs of the need meet within:2
+  extra65537: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  extra65537: FAIL extra lines: 65538 of 65537
+  extra65537: FAIL
+  extra65537: oracle exit code 1, rejected
+  N1 extra65537 (within:2): rejected, as expected
+  drop65536: 65536 of 65536 inputs of the need meet within:2
+  drop65536: x=65536 missing or malformed
+  drop65536: FAIL missing lines: 65536 of 65537
+  drop65536: FAIL
+  drop65536: oracle exit code 1, rejected
+  N1 drop65536 (within:2): rejected, as expected
+  plus3at1000: 65535 of 65536 inputs of the need meet within:2
+  plus3at1000: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  plus3at1000: FAIL line 1000: y=703, scale=700, not within:2
+  plus3at1000: FAIL
+  plus3at1000: oracle exit code 1, rejected
+  N1 plus3at1000 (within:2): rejected, as expected
+  plus1at1000: 65535 of 65536 inputs of the need meet exact
+  plus1at1000: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  plus1at1000: FAIL line 1000: y=701, scale=700, not exact
+  plus1at1000: FAIL
+  plus1at1000: oracle exit code 1, rejected
+  N1 plus1at1000 (exact): rejected, as expected
+  zeroat65536: 65536 of 65536 inputs of the need meet within:2
+  zeroat65536: x=65536 y=0 (scale(65536)=45875, differs) -- outside the need, not judged
+  zeroat65536: PASS
+  zeroat65536: oracle exit code 0, accepted
+  N1 zeroat65536 (within:2): accepted, as expected
+  plus2at1000: 65536 of 65536 inputs of the need meet within:2
+  plus2at1000: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  plus2at1000: PASS
+  plus2at1000: oracle exit code 0, accepted
+  N1 plus2at1000 (within:2): accepted, as expected
+  plus1at1000: 65536 of 65536 inputs of the need meet within:2
+  plus1at1000: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  plus1at1000: PASS
+  plus1at1000: oracle exit code 0, accepted
+  N1 plus1at1000 (within:2): accepted, as expected
+==> N2: the direct text with 7u32 changed to 6u32, and the formula of fixed in Rust, compiled and judged
+  six: 65537 lines, sha256 d0bd7b5a26dc889e6bd8938318138efa9ecab8ae74e75bd03e5485e9e5bd236e
+  fixedrs: 65537 lines, sha256 b1eff606de4309b37cd06c018a6f9ea53c7db236dff3bad2b5afe58879c6e459
+  six: 26 of 65536 inputs of the need meet within:2
+  six: x=65536 y=39321 (scale(65536)=45875, differs) -- outside the need, not judged
+  six: FAIL line 23: y=13, scale=16, not within:2
+  six: FAIL line 26: y=15, scale=18, not within:2
+  six: FAIL line 28: y=16, scale=19, not within:2
+  six: FAIL line 29: y=17, scale=20, not within:2
+  six: FAIL line 30: y=18, scale=21, not within:2
+  six: FAIL line 31: y=18, scale=21, not within:2
+  six: FAIL line 32: y=19, scale=22, not within:2
+  six: FAIL line 33: y=19, scale=23, not within:2
+  six: FAIL line 34: y=20, scale=23, not within:2
+  six: FAIL line 35: y=21, scale=24, not within:2
+  six: FAIL
+  six: oracle exit code 1, rejected
+  N2 six (within:2): rejected, as expected
+  six: 6 of 65536 inputs of the need meet exact
+  six: x=65536 y=39321 (scale(65536)=45875, differs) -- outside the need, not judged
+  six: FAIL line 3: y=1, scale=2, not exact
+  six: FAIL line 6: y=3, scale=4, not exact
+  six: FAIL line 8: y=4, scale=5, not exact
+  six: FAIL line 9: y=5, scale=6, not exact
+  six: FAIL line 10: y=6, scale=7, not exact
+  six: FAIL line 11: y=6, scale=7, not exact
+  six: FAIL line 12: y=7, scale=8, not exact
+  six: FAIL line 13: y=7, scale=9, not exact
+  six: FAIL line 14: y=8, scale=9, not exact
+  six: FAIL line 15: y=9, scale=10, not exact
+  six: FAIL
+  six: oracle exit code 1, rejected
+  N2 six (exact): rejected, as expected
+  fixedrs: 65536 of 65536 inputs of the need meet within:2
+  fixedrs: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  fixedrs: PASS
+  fixedrs: oracle exit code 0, accepted
+  N2 fixedrs (within:2): accepted, as expected
+  fixedrs: 55706 of 65536 inputs of the need meet exact
+  fixedrs: x=65536 y=45875 (scale(65536)=45875, equal) -- outside the need, not judged
+  fixedrs: FAIL line 10: y=6, scale=7, not exact
+  fixedrs: FAIL line 20: y=13, scale=14, not exact
+  fixedrs: FAIL line 30: y=20, scale=21, not exact
+  fixedrs: FAIL line 40: y=27, scale=28, not exact
+  fixedrs: FAIL line 50: y=34, scale=35, not exact
+  fixedrs: FAIL line 60: y=41, scale=42, not exact
+  fixedrs: FAIL line 70: y=48, scale=49, not exact
+  fixedrs: FAIL line 80: y=55, scale=56, not exact
+  fixedrs: FAIL line 90: y=62, scale=63, not exact
+  fixedrs: FAIL line 100: y=69, scale=70, not exact
+  fixedrs: FAIL
+  fixedrs: oracle exit code 1, rejected
+  N2 fixedrs (exact): rejected, as expected
+==> H7: naga validates the WGSL text of pF (validated, not executed)
+Validation successful
+==> N6: the WGSL text with 45875u changed to 45875.0 is rejected by naga
+Could not parse WGSL:
+error: automatic conversions cannot convert `{AbstractFloat}` to `u32`
+  ┌─ out/pF_n6.wgsl:2:12
+  │
+2 │     return (x * 45875.0) >> 16u;
+  │            ^^^^^^^^^^^^^^^^^^^^ this expression has type {AbstractFloat}
+
+
+rejected (exit code 1), as expected
+All realization-plan-check checks passed.

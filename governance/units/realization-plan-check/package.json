@@ -1,0 +1,8 @@
+{
+ "unit": "realization-plan-check/package",
+ "experiment": "realization-plan-check",
+ "destinations": [
+  "retain"
+ ],
+ "scope": "a preregistered third trial of realization-plan/check with Evident and Evidentc only, at the commit under trial: the requirement on the chosen claim against literal texts, Plan.check with requests, Plan.toRust? and Plan.toWgsl?, with each refusal that Plan states except notLowerable, which was not exercised, and the accuracy that Plan.toRust?_meets and Plan.toWgsl?_meets give for a need that asks within 2 and for one that asks exactness, on the model scale x = 7 * x / 10 and its realizations direct, split and fixed; the Rust compiled by rustc and run on every input below 65536 against an oracle written blind by another author at the accuracy of the plan's need, the WGSL validated by naga and not executed, Lean v4.36.0"
+}

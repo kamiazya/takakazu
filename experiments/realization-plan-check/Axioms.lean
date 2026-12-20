@@ -1,0 +1,22 @@
+import PlanCheck
+#print axioms PlanCheck.fitD
+#print axioms PlanCheck.fitS
+#print axioms PlanCheck.fitF
+#print axioms PlanCheck.fitDexact
+#print axioms PlanCheck.fitSexact
+#print axioms PlanCheck.cD_built
+#print axioms PlanCheck.cS_built
+#print axioms PlanCheck.cF_built
+#print axioms PlanCheck.cD2_built
+#print axioms PlanCheck.pD_rust_meets
+#print axioms PlanCheck.pS_rust_meets
+#print axioms PlanCheck.pF_wgsl_meets
+#print axioms PlanCheck.pDexact_rust_meets
+#print axioms PlanCheck.pSexact_rust_meets
+#print axioms PlanCheck.pS_no_claim
+#print axioms PlanCheck.pS_tested
+#print axioms PlanCheck.pS_narrow
+#print axioms PlanCheck.pF_no_claim
+#print axioms PlanCheck.pF_tested
+#print axioms PlanCheck.pF_narrow
+#print axioms PlanCheck.p0_profile
