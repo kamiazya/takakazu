@@ -205,4 +205,99 @@ theorem impostor_evidence {cs : List Assurance.Claim} {p : Assurance.Profile}
   generalize k.status = st
   cases st <;> decide
 
+/-! ## The impostor with allowed assumptions
+
+`selectWithAllowing` asks a derived candidate its own requirement too, with no assumption
+allowed, whatever the profile allows. These are the regressions of the integration of the
+selection with allowed assumptions with the own requirements of derived candidates: before
+the allowing path asked the own requirements, the impostor was chosen on the claim of
+`split` alone. -/
+
+/-- The profile of the request, each further requirement allowing `allowed`. `askProven` has
+no further requirement, so this profile is empty whatever `allowed` is: the guards below run
+the allowing path with an empty profile, where only the own requirements are asked. That an
+own requirement allows no assumption under every allowing profile is a theorem
+(`impostor_evidence_allowing` below, and `Candidate.excludedAllowing_of_own_unsatisfied`). -/
+def furtherAllowing (allowed : List String) : Assurance.AllowingProfile :=
+  further.map fun r => { toRequirement := r, allowed }
+
+-- With nothing allowed, the allowing path records what the plain path records.
+#guard (selectWithAllowing (furtherAllowing []) accuracyFirst
+    (derive [splitClaim] [impostorOffer])).record ==
+  selectWith further accuracyFirst (derive [splitClaim] [impostorOffer])
+
+-- Alone, with only the claim of `split`: refused on the allowing path (empty profile).
+#guard (selectWithAllowing (furtherAllowing ["sqrtModel"]) accuracyFirst
+    (derive [splitClaim] [impostorOffer])).record.decision == .refused
+
+-- Beside `split`: `split` is chosen.
+#guard (selectWithAllowing (furtherAllowing ["sqrtModel"]) accuracyFirst
+    (derive [splitClaim] [impostorOffer, splitOffer])).record.decision == .chosen "split" none
+
+-- The requirement refused is the impostor's own requirement, with nothing allowed.
+#guard ((selectWithAllowing (furtherAllowing ["sqrtModel"]) accuracyFirst
+    (derive [splitClaim] [impostorOffer])).refusals.map fun e => (e.1, e.2.map (·.1))) ==
+  [("impostor", [{ toRequirement := impostorAsked }])]
+
+/-- **The impostor is chosen only on a claim about its own text, with allowed assumptions
+too.** As `impostor_evidence`, for `selectWithAllowing` under every allowing profile. -/
+theorem impostor_evidence_allowing {cs : List Assurance.Claim}
+    {p : Assurance.AllowingProfile} {q : Quality.Requirement} {n : String} {d : Option Metric}
+    (h : (selectWithAllowing p q
+      ([impostorOffer].filterMap (Offer.toCandidate askProven boundsBoth cs "scale"))
+        ).record.decision = .chosen n d) :
+    ∃ code, impostorOffer.code? "scale" = some (.ok code) ∧
+      ∃ k ∈ cs, k.id = "scale.split.realizes" ∧ k.subject = some (subject .rust code.print) ∧
+        k.status = .proven ∧ k.carried = [] := by
+  obtain ⟨o, ho, _, code, _, hcode, k, hk, ⟨⟨hid, hsub⟩, _⟩, hlevel, hcarried⟩ :=
+    Offer.chosen_supported_allowing h
+  obtain rfl := List.mem_singleton.1 ho
+  refine ⟨code, congrArg some hcode, k, hk, hid, hsub, ?_, hcarried⟩
+  revert hlevel
+  generalize k.status = st
+  cases st <;> decide
+
+/-! ### Selection time and plan time
+
+The selection with allowed assumptions allows an assumption in a further requirement of the
+request when its profile says so; `Plan.check` checks every requirement with
+`Assurance.check`, which allows none. A candidate chosen on an allowed assumption is then
+refused by the check of its plan. The own requirement allows nothing at either time. -/
+
+/-- A further requirement about the subject `review`. -/
+def reviewedAbout : Further :=
+  { requirement := { claim := "scale.reviewed", required := .proven, subject := some "review" },
+    level := .proven }
+
+/-- The request `askProven` with the further requirement `reviewedAbout`. -/
+def askReviewedAbout : Request := { evidence := .proven, further := [reviewedAbout] }
+
+/-- A proven claim about `review` that names the assumption `reviewModel`. -/
+def reviewAssumed : Assurance.Claim :=
+  { id := "scale.reviewed", status := .proven, evidence := "", scope := "", premises := [],
+    assumptions := ["reviewModel"], subject := some "review" }
+
+/-- The further requirements of `req`, each allowing `allowed`. -/
+def allowingOf (req : Request) (allowed : List String) : Assurance.AllowingProfile :=
+  req.further.map fun f => { toRequirement := f.requirement, allowed }
+
+-- With `reviewModel` allowed, the selection chooses `direct`.
+#guard (selectWithAllowing (allowingOf askReviewedAbout ["reviewModel"]) accuracyFirst
+    (derive (reviewAssumed :: claims) [splitOffer, fixedOffer, directOffer])).record.decision ==
+  .chosen "direct" (some Metrics.divisions)
+
+-- With nothing allowed, it refuses every candidate.
+#guard (selectWithAllowing (allowingOf askReviewedAbout []) accuracyFirst
+    (derive (reviewAssumed :: claims) [splitOffer, fixedOffer, directOffer])).record.decision ==
+  .refused
+
+-- The plan of `direct` is refused on that further requirement: `Plan.check` allows nothing.
+#guard match directOffer.fit with
+  | .fits h =>
+    match Plan.check askReviewedAbout (reviewAssumed :: claims) [.rust, .wgsl]
+        ⟨directOffer.chosen, h⟩ directOffer.lowering boundsBoth "scale" with
+    | .error rs => rs == [.unmetAssurance reviewedAbout.requirement]
+    | .ok _ => false
+  | .unfit _ _ => false
+
 end Evidentc.Realization.OfferExamples

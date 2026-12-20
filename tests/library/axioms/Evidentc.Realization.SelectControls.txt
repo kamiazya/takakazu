@@ -19,7 +19,7 @@
 'Evidentc.Realization.SelectControls.own_no_range' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.own_no_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.own_two_ranges' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.SelectControls.realizesAbout_as_written' does not depend on any axioms
+'Evidentc.Realization.SelectControls.realizesAbout_as_written' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.SelectControls.realizesOver_about_own' depends on axioms: [propext]
 'Evidentc.Realization.SelectControls.scale_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.SelectControls.scale_narrow' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -46,6 +46,16 @@
  Classical.choice,
  Quot.sound]
 'Evidentc.Realization.SelectControls.split_chosen_direct_unclaimed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.sqrt_allowed_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.SelectControls.sqrt_not_allowed_excluded' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.sqrt_not_allowed_never_chosen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.SelectControls.sqrt_tested_never_chosen' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evidentc.Realization.SelectControls.tested_never_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
