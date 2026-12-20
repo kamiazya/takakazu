@@ -36,10 +36,11 @@ manifest claim has no premises, no assumptions and no range of inputs; `Claim.to
 as a claim of that model. The other direction, `Claim.ofStd`, never writes a claim with a status
 that a reader of the status alone would take for more than the claim states: a `proven` or
 `tested` claim that rests on named assumptions, is about a subject or is over a range is written
-`unknown` (`Claim.ofStd_established`), and no claim is written above `Claim.flatStatus`
-(`Claim.ofStd_status_le_flatStatus`). An `assumed` or `refuted` claim keeps its status, and the
-names of its assumptions are lost; a check that needs them reads the generator's table of
-assumptions (`AssumptionTable`, `runCheckWith`).
+`unknown` (`Claim.ofStd_established`), an `assumed` claim about a subject or over a range is
+written `unknown` too (`Claim.ofStd_status_of_narrowed`), and no claim is written above
+`Claim.flatStatus` (`Claim.ofStd_status_le_flatStatus`). Every other `assumed` claim, and every
+`refuted` claim, keeps its status, and the names of its assumptions are lost; a check that needs
+them reads the generator's table of assumptions (`AssumptionTable`, `runCheckWith`).
 
 A requirement asks that a claim reach a level (`Level`): proven, or at least tested, and that
 the claim carry no assumption that the requirement does not allow. `runCheck` reads
@@ -224,11 +225,12 @@ def Claim.toStdAbout (subjectOf : String → Option String) (c : Claim) :
 theorem Claim.toStdAbout_none (c : Claim) : c.toStdAbout (fun _ => none) = c.toStd := rfl
 
 /-- Whether a claim of `status` about the subject `subject` and over the range `domain` would read
-as a claim about more than it states once written without them: a `proven` or `tested` claim
-that has a subject or a range. -/
+as a claim about more than it states once written without them: a `proven`, `tested` or
+`assumed` claim that has a subject or a range. -/
 def Claim.ofStdNarrowed (status : Status) (subject : Option String)
     (domain : Option Evident.Verification.Assurance.Domain) : Bool :=
-  (status == .proven || status == .tested) && (subject.isSome || domain.isSome)
+  (status == .proven || status == .tested || status == .assumed) &&
+    (subject.isSome || domain.isSome)
 
 /-- A claim of the assurance model as a manifest claim. A manifest claim has no field for
 assumptions, premises, a subject or a range, so none of them is written, and a status written
@@ -243,18 +245,29 @@ without them must not read as more than the claim states.
   evident reads from a claim with assumptions (`Claim.flatStatus`), so nothing is written above
   it (`Claim.ofStd_status_le_flatStatus`). A `refuted` claim that names assumptions stays
   `refuted`, as `Claim.flatStatus` keeps it (`Claim.ofStd_refuted`): `unknown` would raise it.
-* A `proven` or `tested` claim about a subject, or over a range of inputs, is written `unknown`
-  (`Claim.ofStd_status_of_narrowed`): without them it would read as a claim about every subject
-  and every input, and could meet a requirement that it does not support. Its scope says so. A
-  `refuted` claim keeps its status, as a refutation read more widely refuses more, not less.
-* An `assumed` claim keeps its status, which already reads as not established to every reader
-  of the status, but the names of the assumptions it rests on are lost: read back
-  (`Claim.toStd`), it carries its own id only. A check that needs those names must read the
-  generator's table of assumptions (`AssumptionTable`, `runCheckWith`), not the manifest.
+* A `proven`, `tested` or `assumed` claim about a subject, or over a range of inputs, is written
+  `unknown` (`Claim.ofStd_status_of_narrowed`): without them it would read as a claim about
+  every subject and every input, and could meet a requirement that it does not support (for an
+  `assumed` claim, a requirement at level `assumed` about no subject or no range that allows the
+  claim's own id). Its scope says so. A `refuted` claim keeps its status, as a refutation read
+  more widely refuses more, not less.
+* An `assumed` claim with no subject and no range keeps its status, which already reads as not
+  established to every reader of the status, but the names of the assumptions it rests on are
+  lost: read back (`Claim.toStd`), it carries its own id only. A check that needs those names
+  must read the generator's table of assumptions (`AssumptionTable`, `runCheckWith`), not the
+  manifest.
 
 Every other claim is written with its id, status, evidence and scope
 (`Claim.ofStd_of_assumptions_eq_nil`, `Claim.ofStd_toStd`); a claim written `proven` or `tested`
-had that status and no assumption, subject or range (`Claim.ofStd_established`). -/
+had that status and no assumption, subject or range (`Claim.ofStd_established`); a claim written
+`assumed` was `assumed` and had no subject or range (`Claim.ofStd_assumed`); and no claim is
+written above its own status (`Claim.ofStd_status_le`).
+
+What a claim written `unknown` loses still widens what it meets at the two lowest levels: read
+back, it carries no subject, no range and no name, so it meets a requirement for `unknown` or
+`refuted` about no subject, allowing no name, which the claim itself may not meet. Evidentc's
+requirement levels (`proven`, at least `tested`) are above both, so no check of a manifest
+reaches this. -/
 def Claim.ofStd (c : Evident.Verification.Assurance.Claim) : Claim :=
   if (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ [] then
     ⟨c.id, .unknown, c.evidence,
@@ -271,12 +284,14 @@ def Claim.ofStd (c : Evident.Verification.Assurance.Claim) : Claim :=
   else
     ⟨c.id, c.status, c.evidence, c.scope⟩
 
-/-- A `proven` or `tested` claim about a subject or over a range is written `unknown`. -/
+/-- A `proven`, `tested` or `assumed` claim about a subject or over a range is written
+`unknown`. -/
 theorem Claim.ofStd_status_of_narrowed {c : Evident.Verification.Assurance.Claim}
-    (hs : c.status = .proven ∨ c.status = .tested) (h : c.subject ≠ none ∨ c.domain ≠ none) :
+    (hs : c.status = .proven ∨ c.status = .tested ∨ c.status = .assumed)
+    (h : c.subject ≠ none ∨ c.domain ≠ none) :
     (Claim.ofStd c).status = .unknown := by
   have hn : Claim.ofStdNarrowed c.status c.subject c.domain = true := by
-    rcases hs with hs | hs <;> rcases h with h | h <;>
+    rcases hs with hs | hs | hs <;> rcases h with h | h <;>
       simp [Claim.ofStdNarrowed, hs, Option.isSome_iff_ne_none.2 h]
   by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
   · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)]
@@ -305,6 +320,23 @@ theorem Claim.ofStd_established {c : Evident.Verification.Assurance.Claim}
       · rcases hs with hs | hs <;> simpa [hs] using ha
       · rcases hs with hs | hs <;> simpa [Claim.ofStdNarrowed, hs] using hn
 
+/-- A claim written `assumed` was `assumed`, and has no subject and no range. -/
+theorem Claim.ofStd_assumed {c : Evident.Verification.Assurance.Claim}
+    (h : (Claim.ofStd c).status = .assumed) :
+    c.status = .assumed ∧ c.subject = none ∧ c.domain = none := by
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)] at h
+    simp at h
+  · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_left_of_eq_true _ _ (eq_true hn)] at h
+      simp at h
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_right_of_eq_false _ _ (eq_false hn)] at h
+      have hs : c.status = .assumed := h
+      refine ⟨hs, ?_⟩
+      simpa [Claim.ofStdNarrowed, hs] using hn
+
 /-- A claim that carries an assumption (`Claim.carried`: it is `assumed`, or names an
 assumption) is written neither `proven` nor `tested`: never with a status that a reader of the
 status alone takes for an unconditional guarantee. -/
@@ -325,20 +357,22 @@ theorem Claim.ofStd_status_of_assumptions {c : Evident.Verification.Assurance.Cl
     (Claim.ofStd c).status = .unknown := by
   rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ⟨hs, ha⟩)]
 
-/-- A claim that is not `proven` or `tested`, or that names no assumption and has no subject and
-no range, is written with its id, status, evidence and scope, as the conversion that dropped the
-assumptions, the subject and the range wrote it. -/
+/-- A claim that is not `proven` or `tested`, or that names no assumption, and that is not
+`proven`, `tested` or `assumed`, or has no subject and no range, is written with its id, status,
+evidence and scope, as the conversion that dropped the assumptions, the subject and the range
+wrote it. -/
 theorem Claim.ofStd_of_assumptions_eq_nil {c : Evident.Verification.Assurance.Claim}
     (h : (c.status ≠ .proven ∧ c.status ≠ .tested) ∨ c.assumptions = [])
-    (hn : (c.status ≠ .proven ∧ c.status ≠ .tested) ∨ (c.subject = none ∧ c.domain = none)) :
+    (hn : (c.status ≠ .proven ∧ c.status ≠ .tested ∧ c.status ≠ .assumed) ∨
+      (c.subject = none ∧ c.domain = none)) :
     Claim.ofStd c = ⟨c.id, c.status, c.evidence, c.scope⟩ := by
   have : ¬ ((c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []) := by
     rcases h with ⟨hp, ht⟩ | h
     · simp [hp, ht]
     · simp [h]
   have hn' : Claim.ofStdNarrowed c.status c.subject c.domain = false := by
-    rcases hn with ⟨hp, ht⟩ | ⟨hs, hd⟩
-    · simp [Claim.ofStdNarrowed, hp, ht]
+    rcases hn with ⟨hp, ht, hm⟩ | ⟨hs, hd⟩
+    · simp [Claim.ofStdNarrowed, hp, ht, hm]
     · simp [Claim.ofStdNarrowed, hs, hd]
   simp only [Claim.ofStd, this, ite_false, hn', Bool.false_eq_true]
 
@@ -354,8 +388,29 @@ theorem Claim.ofStd_of_carried_eq_nil {c : Evident.Verification.Assurance.Claim}
 range: written wider, a refutation refuses more, not less. -/
 theorem Claim.ofStd_refuted {c : Evident.Verification.Assurance.Claim}
     (h : c.status = .refuted) : Claim.ofStd c = ⟨c.id, .refuted, c.evidence, c.scope⟩ := by
-  have hn : c.status ≠ .proven ∧ c.status ≠ .tested := by rw [h]; decide
-  rw [Claim.ofStd_of_assumptions_eq_nil (.inl hn) (.inl hn), h]
+  have hn : c.status ≠ .proven ∧ c.status ≠ .tested ∧ c.status ≠ .assumed := by rw [h]; decide
+  rw [Claim.ofStd_of_assumptions_eq_nil (.inl ⟨hn.1, hn.2.1⟩) (.inl hn), h]
+
+/-- `Claim.ofStd` writes no claim above its own status: it keeps the status or writes
+`unknown` for a `proven`, `tested` or `assumed` claim. -/
+theorem Claim.ofStd_status_le (c : Evident.Verification.Assurance.Claim) :
+    (Claim.ofStd c).status ≤ c.status := by
+  by_cases ha : (c.status = .proven ∨ c.status = .tested) ∧ c.assumptions ≠ []
+  · rw [Claim.ofStd, ite_eq_left_of_eq_true _ _ (eq_true ha)]
+    show Evident.Verification.Assurance.Status.unknown ≤ _
+    rcases ha.1 with hs | hs <;> rw [hs] <;> decide
+  · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_left_of_eq_true _ _ (eq_true hn)]
+      have hs : (c.status = .proven ∨ c.status = .tested) ∨ c.status = .assumed := by
+        simp only [Claim.ofStdNarrowed, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hn
+        exact hn.1
+      show Evident.Verification.Assurance.Status.unknown ≤ _
+      rcases hs with (hs | hs) | hs <;> rw [hs] <;> decide
+    · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
+        ite_eq_right_of_eq_false _ _ (eq_false hn)]
+      show c.status ≤ c.status
+      cases c.status <;> decide
 
 /-- `Claim.ofStd` writes no claim above the single status that evident reads from it
 (`Claim.flatStatus`, the status met with `assumed` when the claim carries an assumption). -/
@@ -371,13 +426,13 @@ theorem Claim.ofStd_status_le_flatStatus (c : Evident.Verification.Assurance.Cla
   · by_cases hn : Claim.ofStdNarrowed c.status c.subject c.domain = true
     · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
         ite_eq_left_of_eq_true _ _ (eq_true hn)]
-      have hs : c.status = .proven ∨ c.status = .tested := by
+      have hs : (c.status = .proven ∨ c.status = .tested) ∨ c.status = .assumed := by
         simp only [Claim.ofStdNarrowed, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hn
         exact hn.1
       show Evident.Verification.Assurance.Status.unknown ≤ _
       split
-      · rcases hs with hs | hs <;> rw [hs] <;> decide
-      · rcases hs with hs | hs <;> rw [hs] <;> decide
+      · rcases hs with (hs | hs) | hs <;> rw [hs] <;> decide
+      · rcases hs with (hs | hs) | hs <;> rw [hs] <;> decide
     · rw [Claim.ofStd, ite_eq_right_of_eq_false _ _ (eq_false ha),
         ite_eq_right_of_eq_false _ _ (eq_false hn)]
       show c.status ≤ _
@@ -2594,8 +2649,8 @@ open Evidentc in
 open Evidentc in
 #guard Claim.json (Claim.ofStd ⟨"b", .assumed, "T", "s", [], ["x"], none, none⟩) =
   Claim.json ⟨"b", .assumed, "T", "s"⟩
--- A proven or tested claim about a subject or over a range is written `unknown`, and meets no
--- requirement read from the manifest; a refuted or assumed one keeps its status.
+-- A proven, tested or assumed claim about a subject or over a range is written `unknown`, and
+-- meets no requirement read from the manifest; a refuted one keeps its status.
 open Evidentc in
 #guard Claim.json (Claim.ofStd ⟨"b", .proven, "T", "s", [], [], some "m", none⟩) =
   "{\"claim\": \"b\", \"status\": \"unknown\", \"evidence\": \"T\", \"scope\": \"s [written as " ++
@@ -2617,4 +2672,37 @@ open Evidentc in
   Claim.json ⟨"b", .refuted, "T", "s"⟩
 open Evidentc in
 #guard Claim.json (Claim.ofStd ⟨"b", .assumed, "T", "s", [], [], some "m", some ⟨[]⟩⟩) =
+  "{\"claim\": \"b\", \"status\": \"unknown\", \"evidence\": \"T\", \"scope\": \"s [written as " ++
+    "unknown, not assumed: it is about the subject m and over a range of inputs, and a manifest " ++
+    "claim has no field for a subject or a range]\"}"
+-- Read back, an assumed claim about a subject or over a range meets no requirement at level
+-- `assumed` about no subject and no range that it does not meet itself; with neither it is
+-- written unchanged, and a refuted one stays refuted.
+open Evidentc in
+#guard
+  let r : Evident.Verification.Assurance.Requirement := ⟨"x", .assumed, none, none⟩
+  [(⟨"x", .assumed, "e", "sc", [], [], some "s", none⟩ : Evident.Verification.Assurance.Claim),
+    ⟨"x", .assumed, "e", "sc", [], [], none, some ⟨[("v", ⟨0, 1⟩)]⟩⟩,
+    ⟨"x", .assumed, "e", "sc", [], ["h"], some "s", none⟩,
+    ⟨"x", .assumed, "e", "sc", [], [], some "s", some ⟨[("v", ⟨0, 1⟩)]⟩⟩,
+    ⟨"x", .proven, "e", "sc", [], [], some "s", none⟩].all fun c =>
+      !r.holdsAllowing ["x"] [c] && !r.holdsAllowing ["x"] [(Claim.ofStd c).toStd] &&
+        (Claim.ofStd c).status == .unknown
+-- The case that stays: an assumed claim with neither a subject nor a range loses the names of
+-- its assumptions, so read back it meets a requirement that allows its own id and not them.
+open Evidentc in
+#guard
+  let r : Evident.Verification.Assurance.Requirement := ⟨"x", .assumed, none, none⟩
+  let c : Evident.Verification.Assurance.Claim := ⟨"x", .assumed, "e", "sc", [], ["h"], none, none⟩
+  !r.holdsAllowing ["x"] [c] && r.holdsAllowing ["x"] [(Claim.ofStd c).toStd]
+open Evidentc in
+#guard [(⟨"x", .refuted, "e", "sc", [], [], some "s", none⟩ :
+      Evident.Verification.Assurance.Claim),
+    ⟨"x", .refuted, "e", "sc", [], [], none, some ⟨[("v", ⟨0, 1⟩)]⟩⟩].all fun c =>
+  (Claim.ofStd c).status == .refuted
+open Evidentc in
+#guard Claim.json (Claim.ofStd ⟨"b", .assumed, "T", "s", [], [], none, none⟩) =
   Claim.json ⟨"b", .assumed, "T", "s"⟩
+open Evidentc in
+#guard (Evident.Verification.Assurance.Requirement.mk "x" .assumed none none).holdsAllowing ["x"]
+  [(Claim.ofStd ⟨"x", .assumed, "e", "sc", [], [], none, none⟩).toStd]
