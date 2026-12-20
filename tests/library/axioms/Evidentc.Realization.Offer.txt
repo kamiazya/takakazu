@@ -1,4 +1,5 @@
 'Evidentc.Realization.Offer.chosen_supported' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.chosen_supported_allowing' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.excluded_of_no_claim_about_code' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.foreign_claim_unused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.ownRequirement_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
