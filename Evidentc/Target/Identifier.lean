@@ -312,4 +312,122 @@ theorem checkName_of_invalid {α : Type u} {name : String} (r : Except String α
 #guard ["a", "x", "s0", "s1", "i", "j", "state", "seed", "_a", "a_", "_0", "a_b", "x_1_y",
   "wavelength_nm", "centre", "prev", "next", "old"].all validName
 
+/-! ## A name checked against an explicit rule
+
+`Ident rule` is a string together with a proof that `rule` accepts it. The rule is a parameter
+of the type, not a fixed choice: `Ident validName` is a name that every IR check accepts and
+that is printed verbatim to Rust and to WGSL, and a name that only one target prints can be
+typed by that target's rule (for example `isLowerSnake n && Backend.rustNameFree n`, of
+`Evidentc.Backend.Split`), without restricting it to what every target accepts. The rule is
+written in the type by the caller; no instance chooses it.
+
+A value is made from a string only by `Ident.ofString?`, which checks the rule, or by the
+literal `ident!"..."`, which proves it at elaboration time with `decide +kernel` and fails to
+elaborate otherwise. `ident!` takes the rule from the expected type, which must therefore be
+known (`(ident!"x" : Ident validName)`). There is no coercion from `String`; the string is the
+field `name`.
+
+`ident!` with the rule `validName` costs the kernel about 7 s for a name that is accepted
+(measured with Lean v4.36.0, one thread, on `"a"` and `"wavelength_nm"`): `validName` computes
+`nameCode` of each of its 497 words, and the kernel decodes each string literal. A name that
+fails on a word of an earlier list (a keyword) or on `isLowerSnake` is refused faster. -/
+
+/-- A string that `rule` accepts. -/
+structure Ident (rule : String → Bool) where
+  /-- The string, printed verbatim. -/
+  name : String
+  valid : rule name = true
+  deriving DecidableEq, Repr
+
+/-- The string `s` as an `Ident rule`, if `rule` accepts it. -/
+def Ident.ofString? (rule : String → Bool) (s : String) : Option (Ident rule) :=
+  if h : rule s = true then some ⟨s, h⟩ else none
+
+theorem Ident.ofString?_some_iff {rule : String → Bool} {s : String} :
+    (∃ i, Ident.ofString? rule s = some i) ↔ rule s = true := by
+  unfold Ident.ofString?
+  by_cases h : rule s = true <;> simp [h]
+
+/-- What `Ident.ofString?` returns is the string it was given. -/
+theorem Ident.ofString?_name {rule : String → Bool} {s : String} {i : Ident rule}
+    (h : Ident.ofString? rule s = some i) : i.name = s := by
+  unfold Ident.ofString? at h
+  split at h
+  · cases h; rfl
+  · cases h
+
+/-- `Ident.ofString?` accepts the name of every `Ident rule`, and returns it. -/
+theorem Ident.ofString?_self {rule : String → Bool} (i : Ident rule) :
+    Ident.ofString? rule i.name = some i := by
+  simp [Ident.ofString?, i.valid]
+
+/-- `ident!"s"` is the `Ident rule` of the string literal `s`, where `rule` is taken from the
+expected type; `decide +kernel` proves `rule "s" = true`, and an `s` that `rule` refuses is an
+elaboration error. -/
+syntax:max "ident!" str : term
+
+macro_rules
+  | `(ident!$s:str) =>
+    `((Evidentc.Target.Ident.mk $s (by decide +kernel) : Evidentc.Target.Ident _))
+
+-- Each accepted literal of `validName` costs about 7 s of kernel time (see above).
+example : Ident validName := ident!"a"
+example : (ident!"wavelength_nm" : Ident validName).name = "wavelength_nm" := rfl
+-- The rule is the type's: `fn` is lower snake case, and a keyword of both targets.
+example : Ident isLowerSnake := ident!"fn"
+
+/--
+error: Tactic `decide` proved that the proposition
+  validName "" = true
+is false
+-/
+#guard_msgs in example : Ident validName := ident!""
+
+/--
+error: Tactic `decide` proved that the proposition
+  validName "fn" = true
+is false
+-/
+#guard_msgs in example : Ident validName := ident!"fn"
+
+/--
+error: Tactic `decide` proved that the proposition
+  validName "loop" = true
+is false
+-/
+#guard_msgs in example : Ident validName := ident!"loop"
+
+/--
+error: Tactic `decide` proved that the proposition
+  validName "CamelCase" = true
+is false
+-/
+#guard_msgs in example : Ident validName := ident!"CamelCase"
+
+/--
+error: Tactic `decide` proved that the proposition
+  validName "a b" = true
+is false
+-/
+#guard_msgs in example : Ident validName := ident!"a b"
+
+/--
+error: Tactic `decide` proved that the proposition
+  validName "f()\npub fn g" = true
+is false
+-/
+#guard_msgs in example : Ident validName := ident!"f()\npub fn g"
+
+/--
+error: Expected type must not contain metavariables
+  ?m.5 "x" = true
+-/
+#guard_msgs in example := ident!"x"
+
+-- `Ident.ofString?` agrees with the rule, and keeps the string.
+#guard ["", "fn", "loop", "CamelCase", "a b", "f()\npub fn g", "u32", "a", "wavelength_nm"].all
+  fun s => (Ident.ofString? validName s).isSome == validName s &&
+    ((Ident.ofString? validName s).map (·.name)).all (· == s)
+#guard (Ident.ofString? isLowerSnake "fn").map (·.name) == some "fn"
+
 end Evidentc.Target
