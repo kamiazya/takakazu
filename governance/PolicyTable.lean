@@ -46,7 +46,7 @@ def kind (r : Requirement) : String :=
   else "other"
 
 def main : IO Unit := do
-  let p := V6.policy
+  let p := V7.policy
   for d in p.destinations do
     IO.println s!"admission\t{d.destination.id}\t{d.admission.id}"
   for c in p.criteria do

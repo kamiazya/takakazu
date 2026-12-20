@@ -95,8 +95,10 @@ by destination; `none` for a destination with no closure criterion. Lean core is
 package and never appears in the graph.
 
 A shared core allows its own package (`evidentc`, `evident`): a result for it is
-incubated in an experiment that requires that package, and once admitted it is part of that
-package. Allowing a package does not allow what it requires: the check walks through it, so
+incubated by any route of the placement policy (an experiment or a branch whose package
+requires that package, an external research repository, or a branch at its destination path),
+its closure is computed where it is placed, and once admitted it is part of that package.
+Allowing a package does not allow what it requires: the check walks through it, so
 `evidentc` passes only while it requires nothing beyond `evident` (`Example`).
 
 Shared mathematics also allows `evident`, so that a result built on mathlib can use the
