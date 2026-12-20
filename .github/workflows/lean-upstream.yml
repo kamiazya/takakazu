@@ -19,8 +19,34 @@ permissions:
   contents: read
 
 jobs:
+  # Runs the code of the event's commit (also a pull request's), so it gets no write permission.
   check:
     name: Lean and Mathlib against upstream
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Self-test
+        run: python3 -I scripts/lean-upstream.py self-test
+
+      # On a pull request, only print the comparison: the issue is written by the notify job,
+      # which runs only on main.
+      - name: Compare (report only)
+        if: github.event_name == 'pull_request'
+        run: python3 -I scripts/lean-upstream.py report . | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The only job with a write permission (issues). It runs only for the scheduled run and for a
+  # manual run on main, never for a pull request or another branch, so the code it runs is the
+  # reviewed code of main.
+  notify:
+    name: Update the upstream issue
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -31,17 +57,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Self-test
-        run: python3 -I scripts/lean-upstream.py self-test
-
-      # On a pull request, only print the comparison: the issue is written by the scheduled
-      # and manual runs of main.
-      - name: Compare (report only)
-        if: github.event_name == 'pull_request'
-        run: python3 -I scripts/lean-upstream.py report . | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Compare and update the issue
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
