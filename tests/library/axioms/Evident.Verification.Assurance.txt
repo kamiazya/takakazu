@@ -44,6 +44,38 @@
 'Evident.Verification.Assurance.Extended.exists_id_of_mem_right' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.length_eq' depends on axioms: [propext]
 'Evident.Verification.Assurance.Extended.refl' does not depend on any axioms
+'Evident.Verification.Assurance.IdInventory.Matches.mem_of_sublist' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.Matches.records_eq_of_sublist' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.finding_eq_absent_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.finding_eq_matched_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.judgement_iff_of_sublist' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.matches_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.IdInventory.matches_ofClaims' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.IdInventory.matches_replace_same_key' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.not_matches_of_duplicate' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.not_matches_of_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.not_matches_of_replace' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.IdInventory.not_matches_of_sublist' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Interval.disjoint_of_sub' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.Interval.disjoint_sound' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.Interval.sub_refl' depends on axioms: [propext]
@@ -93,6 +125,9 @@
 'Evident.Verification.Assurance.Requirement.SatisfiedFirst.wellRanged_of_no_domain' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evident.Verification.Assurance.Requirement.SatisfiedIdContent.of_sublist' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Requirement.SatisfiedWith.cons_of_other_range' depends on axioms: [propext]
 'Evident.Verification.Assurance.Requirement.SatisfiedWith.exists_covering' depends on axioms: [propext, Quot.sound]
 'Evident.Verification.Assurance.Requirement.SatisfiedWith.imp' does not depend on any axioms
@@ -126,6 +161,9 @@
  Classical.choice,
  Quot.sound]
 'Evident.Verification.Assurance.Requirement.holdsContent_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.Requirement.holdsIdContent_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.Assurance.Requirement.holdsLevel_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.Requirement.holdsWith_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.Requirement.holds_eq_holdsAllowing_nil' depends on axioms: [propext,
@@ -428,6 +466,12 @@
 'Evident.Verification.Assurance.checkContent_of_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.checkContent_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.checkContent_unit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.checkIdContent_met_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.checkIdContent_ne_met_of_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.Assurance.checkIdContent_ne_met_of_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.Assurance.checkIdContent_of_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.Assurance.checkSupportsComplete_eq_nil_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -620,6 +664,9 @@
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.eq_of_nodup_map' depends on axioms: [propext,
  Quot.sound]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.filter_eq_find?_toList' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.filter_ids_eq_of_sublist' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.Assurance.0.Evident.Verification.Assurance.flatMap_congr_mem' depends on axioms: [propext]
