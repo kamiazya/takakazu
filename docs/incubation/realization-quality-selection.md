@@ -876,8 +876,11 @@ every commit of trials 1 to 3 (blob `a698571d16d7`). `Select.lean` is the file a
 are built by the globs of the library `Evidentc` and are not imported by the root module
 `Evidentc`, as at `1771018`, where `Evidentc.lean` is the same blob as on the base of #839.
 `Select` imports `Evident.Computation.Quality` (unit 2) and `Evident.Verification.Assurance`,
-and `SelectControls` imports `Lean.Elab.Command` and `Select`; every file under `std/` is the
-same at `1771018` and on the base of #839. Their theorems, as the library suite reports them
+and `SelectControls` imports `Lean.Elab.Command` and `Select`. Every file under `std/` is the
+same at `1771018` and on the base of #839 except `std/Evident/Computation/Quality.lean`, which
+unit 2 adapts by adding `Metric.NoWorse`, its instance and five theorems, with every
+declaration of the trial file unchanged (see [Mapping of unit 2](#mapping-of-unit-2)); `Select`
+names none of the added declarations, and its axiom shards are unchanged. Their theorems, as the library suite reports them
 (`tests/library/axioms/Evidentc.Realization.Select.txt`, `...SelectControls.txt`, the same blobs
 as at `1771018`, `daaefe5` and `b29f55d`), are 136: 99 and 37. One of them,
 `Selection.Admitted.admitted`, is the proof field of a structure; the other 135 are declared
