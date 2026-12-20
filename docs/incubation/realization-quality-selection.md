@@ -15,7 +15,7 @@ The feature has two parts:
 
 Both parts were developed at their destination paths, on branches of this repository with draft
 pull requests. That is route 3. Their trials are experiments on further branches with draft
-pull requests (#830 and #831), also route 3.
+pull requests (#830, #831 and #835), also route 3.
 
 ## Units, in placement order
 
@@ -27,15 +27,16 @@ Each unit is placed by its own pull request.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `computation-realization/relation` | `evident-std-core` | `Evident.Computation.Realization` | `Evident.Computation.Realization` | The relation between a model and an implementation on representations, the accuracy a use requires, needs, and the fit of a realization to a need, with no evidence, no choice and no code generation. | Lean core | #836 |
 | 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with the order a metric's direction gives on values and the meaning of a bound, and no evaluation of candidates. | Lean core | #837 |
-| 3 | `realization-plan/check` | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples`, `Evidentc.Realization.Negative` | The compiler's side of a realization: a plan for a need at the compiler's sites, its lowering through the u32 frontend, and `Plan.check`, which binds the claim it checks to the printed generated code and its input range. | unit 1; `Evident.Verification.Assurance`; `Evidentc.Frontend` | not yet placed |
+| 3 | `realization-plan/check` | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples`, `Evidentc.Realization.Negative` | The compiler's side of a realization: a plan for a need at the compiler's sites, its lowering through the u32 frontend, and `Plan.check`, which binds the claim it checks to the printed generated code and its input range. | unit 1; `Evident.Verification.Assurance`; `Evidentc.Frontend` | #838 |
 | 4 | `realization-selection/select` (proposed name) | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Select`, `Evidentc.Realization.SelectControls` | `selectWith`: selecting one candidate by a quality requirement, with each candidate's evidence judged only by `Assurance.check` under one profile, and the record of the selection. | unit 2; `Evident.Verification.Assurance` | not yet placed |
 
-Units 3 and 4 are listed for the order only. This record does not yet hold their mapping, and
-it does not say that their incubation holds. The pull request that places each of them adds its
-mapping and states which trial backs it. The mapping of unit 2 was added by the pull request
-that places unit 2 ([Mapping of unit 2](#mapping-of-unit-2)). Whether trial 2, whose verdict
-is "refuted as registered" because of a clause about a plan of unit 3, can back unit 3 is not
-decided here.
+Unit 4 is listed for the order only. This record does not yet hold its mapping, and it does
+not say that its incubation holds. The pull request that places it adds its mapping and states
+which trial backs it. The mapping of unit 2 was added by the pull request that places unit 2
+([Mapping of unit 2](#mapping-of-unit-2)), and that of unit 3 by #838, the pull request that
+places unit 3 ([Mapping of unit 3](#mapping-of-unit-3)). Unit 3 rests on trial 3, not on
+trial 2, whose verdict is "refuted as registered" because of a clause about unit 3
+([Trial 2 and unit 3](#trial-2-and-unit-3)).
 
 ## Trial 1: `evidence-basis`
 
@@ -348,6 +349,182 @@ See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1) and of
 `experiments/realization-product-path/` carry no SPDX line and are under the repository licence.
 None of them is placed.
 
+## Trial 2 and unit 3
+
+This section was added by #838, the pull request that places unit 3. It changes nothing above.
+
+Trial 2 is **refuted as registered**, and the refuting clause is about unit 3: its critical
+prediction P14 claimed exactness from `Plan.toRust?_meets` for the plan `pD`, whose need asks
+only for `.within 2` ([Trial 2](#trial-2-realization-product-path), "Verdict"). That verdict is
+not changed, by this record or by trial 3, and no prediction of trial 2 is re-judged. Trial 2's
+predictions about unit 3 (P13 to P20) are not counted for unit 3: unit 3 rests on trial 3.
+Nine of trial 2's kernel theorems are used by trial 3 as reused results, under the conditions
+that trial 3 preregistered (R1 to R4, under [Trial 3](#trial-3-realization-plan-check)).
+
+Trial 1 (`daaefe5`) carried an older `Evidentc/Realization/Plan.lean` (blob
+`ae6065c8222f`), which differs from the file placed in two lines of the proofs of
+`Plan.toRust?_name` and `Plan.toWgsl?_name` (statements the same). It is not counted for
+unit 3 either.
+
+## Trial 3: `realization-plan-check`
+
+This trial was added to the record by #838, the pull request that places unit 3. It backs
+unit 3 only.
+
+### Location
+
+| | |
+| --- | --- |
+| Route | 3: a branch of this repository with a draft pull request |
+| Repository | `kamiazya/takakazu` |
+| Commit | `6ac5be0e01de2f668e592d000d6604d402938c31`, the trial and its recorded run. The preregistration and the oracle were committed alone, before any trial code, at `e66623c76177878f29c148bf459751e50cbcddad` (four files: `PREREGISTRATION.md` and the three files of `oracle/`), whose parent is `b29f55d`, the head of #831. The run log was committed at `7c14a58311ce1d387aef1e7e5ec001d485ff9f33` (`results/6ac5be0.log`, renamed from the log of an earlier run with the files uncommitted, and the README), and the fixes of the review to the README only at `a1ab60d621bd0a19bcb9ca096c1e79ba4629d089`. |
+| Kept reachable by | draft pull request #835 (branch `claude/realization-trial-plan-check`, base `claude/realization-trial-product-path`, the branch of #831), whose head is `a1ab60d`; `e66623c`, `6ac5be0` and `7c14a58` are its ancestors. There is no tag. |
+| Path | `experiments/realization-plan-check/` |
+| Result at that commit | the result under trial is `17710181a6e677fce05ec6b1340d617db38817f1`, as for trial 2. `Evidentc/Realization/Plan.lean` blob `a418474b667c211e554bf97b7c16f12bb5308e78`, `Examples.lean` blob `35389fd742cc6b152d367540c6a463de3a8aa6fa`, `Negative.lean` blob `a9c1915737939c0c68511c000ca4ffdf8b9901f4`: the same at `1771018`, `13ee239`, `b29f55d`, `e66623c`, `6ac5be0`, `7c14a58` and `a1ab60d`, and the blobs that unit 3 places. The run checks the seven blobs of the result at the run commit and at `1771018` (`results/6ac5be0.log:9-16`). |
+
+### Results
+
+**Question** (preregistered in `experiments/realization-plan-check/PREREGISTRATION.md` at
+`e66623c`, for the unit `realization-plan/check` only). For a plan whose need asks accuracy `a`,
+does the checked path (`Plan.check`, `Plan.toRust?`, `Plan.toWgsl?`) return code exactly when
+the right claim is present, refuse with the stated refusal otherwise, and give code that, by the
+kernel, meets accuracy `a` (and, for the Rust, agrees at accuracy `a` with an oracle written
+blind on every input of the need)? The preregistration corrects P14 of trial 2: the accuracy
+the theorem gives follows from each plan's need, with an exact need for two new plans.
+
+**Verdict: holds** (README at `a1ab60d`, `README.md:16-20`). Every critical prediction (H1 to
+H6, H8 to H11 and the critical clause of H13) holds as worded, every control that serves them
+is caught, R1 to R4 hold, and the non-critical H7, H12 and the rest of H13 hold too. The public
+review found the verdict supported (below).
+
+What the trial's own code (`PlanCheck/Fixture.lean`, `PlanCheck/Plans.lean`, at `a1ab60d`)
+builds: the needs `needTrial` (within 2), `needExact`, `needRustOnly` (`Fixture.lean:44-54`);
+the fits and plans `pD`, `pS`, `pF`, and the new `pDexact`, `pSexact` over the exact need
+(`:58-83`); the bounds `bT`, `bExact` (`:86-93`); the claims as an issuer writes them, with
+literal texts `L_direct`, `L_split`, `L_fixed` as an anchor independent of the product
+(`:33-38`, `:111-124`); the requests `Rp`, `Rt`, `Rf` with the further requirement `nowrap`
+(`:185-195`); the sites `A` (`:197`). Evaluated by compiled code (`#guard`; 58 guards for
+the predictions of this unit, each with a control that changes its expected value and must fail,
+N4, `results/6ac5be0.log:3409-3418`) or proven (Lean kernel; 21 theorems on `propext`,
+`Classical.choice` and `Quot.sound` only, `log:3354-3396`; 20 of them back this unit, and the
+other, `p0_profile`, is H12's, about `selectWith` of unit 4, and backs no unit):
+
+| H | What, of unit 3 | Kind | Evidence at `a1ab60d` |
+| --- | --- | --- | --- |
+| H1 | `Plan.claimRequirement` gives, field by field, the literal requirement about `"rust: " ++ L_direct`, `L_split`, `"wgsl: " ++ L_fixed`, and the subject that `Plan.code?` and `subject` give | evaluated, 15 guards | `Plans.lean:63-96`; literal SHA-256 `log:3420-3422` |
+| H2 | `Plan.check` is `.ok` for the five plans, with texts equal to the literals and to `Examples.directRust`, `splitRust`, `fixedWgsl`; a `tested` claim passes under `Rt` | evaluated, 20 guards; measured | `Plans.lean:98-143`; `log:3423-3427` |
+| H3 | `pD_rust_meets`, `pS_rust_meets`, `pF_wgsl_meets`: each the single term `Plan.toRust?_meets h x hx` or `Plan.toWgsl?_meets h x hx`, at within 2; control N5: the same term at the exact statement fails with one type mismatch | proved | `Plans.lean:149-168`; `log:3398-3408` |
+| H4 | `pDexact_rust_meets`, `pSexact_rust_meets`: the same term gives exactness for the exact need; no exact plan of `fixed` (reused `fixed_not_fit_exact`) | proved, reused premise | `Fixture.lean:70-77`, `Plans.lean:174-187` |
+| H5 | the oracle and the preregistration unchanged since `e66623c`, their SHA-256 as pinned; the oracle's self-test (12 cases) | measured | `log:17-50` |
+| H6 | the four Rust texts compiled by rustc 1.97.1 and run on every input `0..=65535`, judged by the oracle at the need's accuracy (`within:2` for `pD`, `pS`; `exact` for `pDexact`, `pSexact`): 65,536 of 65,536 each; controls N1, N2 | measured | `log:3428-3582` |
+| H7 (non-critical) | the WGSL text of `pF` accepted by naga-cli 30.0.2; control N6. Validated, not executed | measured | `log:3584` |
+| H8 | a claim about other code, another id, a trailing space, the other site's prefix, the text under another name: `[unmetAssurance ...]` | evaluated, 5 guards | `Plans.lean:189-205` |
+| H9 | no claim, a `tested` claim, a narrower range: refused for every list of sites and every name (`pS_no_claim`, `pS_tested`, `pS_narrow`, `pF_no_claim`, `pF_tested`, `pF_narrow`, from `Plan.check_refused`); reused for `pD` | proved, evaluated (9 guards), reused | `Plans.lean:216-259` |
+| H10 | a further requirement unmet, met, too narrow | evaluated (4 guards), reused | `Plans.lean:261-277` |
+| H11 | `siteUnavailable` for each site, `siteMismatch` both ways, `invalidName` | evaluated (5 guards), reused | `Plans.lean:279-295` |
+| H13 | the files edited since `e66623c` are only the trial's and its unit's; 29 lines of glue | git, judged | `log:102-103`; README "Glue" |
+
+H12 backs no unit. The run's build completed (`log:3347`), and its final line is
+`All realization-plan-check checks passed.` (`log:3595`).
+
+**Reuse of nine theorems of trial 2.** `fixed_not_fit_exact`, `fixed_not_fit_rustOnly`,
+`pD_no_claim`, `pD_tested`, `pD_narrow`, `pD_further_missing`, `pD_further_narrow`,
+`pD_site_unavailable` and `pD_invalidName` (`ProductPath/Plans.lean:23-26`, `:172-178`,
+`:200-204`, `:220-223` at `13ee239`) are reused, kept apart from the trial's own 21 theorems,
+under the preregistered conditions: R1, the seven blobs of the result are the same at the run
+commit and at `1771018` (`log:9-16`); R2, trial 2's Lean sources and build files are unchanged
+since `f685c4d` (`log:51-52`); R3, trial 2's committed log reports its build and axiom check
+as passed (`log:53-68`); R4, trial 2's `check.sh` is re-run unchanged in place, passes, and
+reports the nine theorems on the three standard axioms only, with `git status` the same before
+and after (`log:69-101`; the nine at `log:90-98`). Of that re-run only the build and the axiom
+check are evidence here. A reused theorem is about trial 2's constants (`ProductPath.pD`, ...),
+which trial 3 re-declares with the same values; it says nothing about `pS`, `pF`, `pDexact` or
+`pSexact`. Through them, `Plan.check_refused_further`, `Plan.check_refused_site` and
+`Plan.check_invalidName` are reached only by the reused theorems.
+
+**What came from `Examples`, and what that means.** The model `scale`, the realizations
+`direct`, `split` and `fixed`, their lowerings `directLowering`, `splitLowering`,
+`fixedLowering`, the theorem `within_word` and the texts `directRust`, `splitRust`, `fixedWgsl`
+come from `Evidentc.Realization.Examples` (`Fixture.lean:25-26`, `Plans.lean:17-18`);
+`wordInterface` and `wordConvention` come from `Plan` itself. `Examples` is a module of unit 3:
+a fixture written with the result, at its destination path on #786, and not by the trial. Under
+[Incubation](../placement-policy.md#incubation), fixtures inside the result's own modules are
+part of the result and do not make a trial on their own, and the preregistration says that this
+use "does not count as a trial of `Examples` itself" (`PREREGISTRATION.md:42-44` at `e66623c`).
+So what code outside the result tried is `Plan`'s API (`Plan`, `Bounds`, `Request`, `Further`,
+`Plan.code?`, `Plan.claimRequirement`, `Plan.check`, `Plan.admits`, `Plan.toRust?`,
+`Plan.toWgsl?`, `subject`, `Refusal` and the theorems above) on plans, bounds, requests and
+claims that the trial built, over realizations and lowerings of the result's own fixture. No
+trial code built a `Realization`, a `Lowering` or a `Convention`: building them outside the unit
+was not tried. The trial also passes its candidates to `selectWith` of
+`Evidentc.Realization.Select` (unit 4) to reach a plan in H2 and H12; that is not part of
+unit 3.
+
+**Negative results.** No prediction or control of the trial failed. Its README lists what it does not
+establish (`README.md:228-247`): the execution of WGSL; that the printed text, compiled,
+computes what the syntax tree computes (measured only for four texts on 65,537 inputs, with
+rustc 1.97.1 on x86-64); guards evaluated by compiled code, not by the kernel; the oracle's
+independence, which rests on the preregistration's account; `notLowerable`; the value at 65536,
+recorded and never judged. Trial 2's finding that the function name is passed twice, to
+`Plan.code?` and to `Plan.check`, with nothing tying them together, stands; trial 3 did not
+address it.
+
+**Not incubated by this trial.** `notLowerable` (not exercised); a `Realization`, `Lowering` or
+`Convention` built outside the unit; the execution of WGSL; the theorems that no trial code
+uses (listed under [Mapping of unit 3](#mapping-of-unit-3)); the module `Negative`, which no
+trial imports; runtime cost or speed; targets other than Rust and WGSL.
+
+### Reproduction
+
+From a clean checkout of `6ac5be0e01de2f668e592d000d6604d402938c31` (or of `a1ab60d`, which
+changes only the README and the log's name):
+
+```sh
+cd experiments/realization-plan-check
+RUSTUP_TOOLCHAIN=1.97.1 LEAN_NUM_THREADS=1 ./check.sh
+```
+
+- **Lean:** `leanprover/lean4:v4.36.0`, in `lean-toolchain`, `std/lean-toolchain` and
+  `experiments/realization-plan-check/lean-toolchain`.
+- **Lake packages:** `experiments/realization-plan-check/lake-manifest.json` (path packages
+  `evidentc` and `evident` of the same commit), with `lake-manifest.json` and
+  `std/lake-manifest.json`; no mathlib and no git dependency.
+- **Rust:** `rustc` 1.97.1, selected by `RUSTUP_TOOLCHAIN=1.97.1`; no Cargo and no `Cargo.lock`.
+- **Other tools:** naga-cli 30.0.2; Python 3 (`python3 -I`; the recorded run used 3.13.18).
+- The run needs the full history: `check.sh` reads blobs at `1771018` (R1), compares with
+  `e66623c` (H5) and `f685c4d` (R2), and runs trial 2's `check.sh` (R4), so it needs everything
+  that one needs.
+
+The run of the trial commit is `results/6ac5be0.log` (committed at `7c14a58`, the same blob at
+`a1ab60d`). **CI did not reproduce it.** On #835 at `a1ab60d`, the job
+[check (realization-plan-check)](https://github.com/kamiazya/takakazu/actions/runs/50610705467/job/156167486120)
+failed at R1, before any build, with `fatal: path 'std/Evident/Computation/Realization.lean'
+exists on disk, but not in '17710181...'`; that job checks out the merge commit with fetch
+depth 1. The run is therefore the author's, at a clean working tree, and the review read its log
+and did not rerun it.
+
+### Independent review
+
+[Review comment on #835](https://github.com/kamiazya/takakazu/pull/835#issuecomment-7884627938),
+by a separate agent that did not write the trial. It names `7c14a58`, the trial `6ac5be0`, the
+preregistration and oracle `e66623c` and the result `1771018`. Finding: verdict supported,
+accept with fixes; it recomputed the hashes, ran the oracle's self-test itself, and confirmed
+the corrected P14 (H3, H4, N5), H1, H9, the 58 controls, the reuse of exactly the nine
+registered theorems under R1 to R4, and the scope. Its five findings were on the README only
+and were applied in `a1ab60d`; none changes the verdict. The reviewer ran no Lean build or rerun
+and could not check the oracle's blind authorship.
+
+### Mapping
+
+See [Mapping of unit 3](#mapping-of-unit-3). The module files of unit 3 at `6ac5be0` and
+`a1ab60d` are byte-identical to the files placed.
+
+### Licence and provenance
+
+See [Licence and provenance of unit 3](#licence-and-provenance-of-unit-3). The files of
+`experiments/realization-plan-check/` carry no SPDX line and are under the repository licence.
+None of them is placed.
+
 ## Mapping of unit 1
 
 Unit 1 is the module `Evident.Computation.Realization`, the file
@@ -473,11 +650,83 @@ by this trial").
 | Third-party code | None. |
 | Relicensing | None needed: the file was written and adapted under the destination's licence and keeps it. |
 
+## Mapping of unit 3
+
+Unit 3 is the modules `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples` and
+`Evidentc.Realization.Negative`, the files `Evidentc/Realization/Plan.lean`, `Examples.lean`
+and `Negative.lean`. The files placed are byte-identical to the files at the result under
+trial `1771018` and at every commit of trial 3 (blobs `a418474b667c`, `35389fd742cc`,
+`a9c191573793`; see [Trial 3](#trial-3-realization-plan-check), Location), so every declaration
+has the same full name and the same statement. They are built by the globs of the library
+`Evidentc` and are not imported by the root module `Evidentc`, as at `1771018`, where
+`Evidentc.lean` is the same blob as on the base of #838. One module that `Plan` reaches by import
+differs between `1771018` and the base of #838: `Evidentc/Claim.lean`, with 720 lines added and none
+removed; the other modules it reaches are the same, and so are the three axiom shards. Their theorems, as the library suite
+reports them (`tests/library/axioms/Evidentc.Realization.Plan.txt`, `...Examples.txt`,
+`...Negative.txt`, the same blobs as at `1771018` and `a1ab60d`), are 81: 31, 13 and 37. Nine of
+them are proof fields of structures or theorems that the frontend's `model_frontend` generates,
+not declared with `theorem`; the other 72 are declared with `theorem`. "Used" below means used
+by the trial's own code, at `a1ab60d`; "reused" means through the nine theorems of trial 2
+reused under R1 to R4.
+
+| Theorems placed (in `Evidentc.Realization`) | Trial declaration | Statement | Used by trial 3 |
+| --- | --- | --- | --- |
+| `Plan.toRust?_meets`, `Plan.toWgsl?_meets` | the same names | same | yes: H3 (`pD_rust_meets`, `pS_rust_meets`, `pF_wgsl_meets`) and H4 (`pDexact_rust_meets`, `pSexact_rust_meets`), each the single term |
+| `Plan.check_refused` | the same name | same | yes: H9 (`pS_*`, `pF_*`); reused (`pD_no_claim`, `pD_tested`, `pD_narrow`) |
+| `Plan.check_refused_further`, `Plan.check_refused_site`, `Plan.check_invalidName` | the same names | same | reused only (`pD_further_missing`, `pD_further_narrow`, `pD_site_unavailable`, `pD_invalidName`); the outcomes are also evaluated by guards (H10, H11) |
+| `Plan.toRust?_checked`, `Plan.toWgsl?_checked`, `Lowering.meets`, `Plan.meets` | the same names | same | only inside the proofs of `Plan.toRust?_meets` and `Plan.toWgsl?_meets` (`Plan.meets` through `Lowering.meets`), not in the trial's statements |
+| `Plan.check_ok_iff`, `Plan.code?_checked` | the same names | same | only inside proofs, not in the trial's statements: of `Plan.check_evidence` (`Plan.lean:510`, `:514`), which `Plan.check_admits` and so `Plan.check_refused` use, and H9 uses `Plan.check_refused` directly; `Plan.check_ok_iff` also in `Plan.check_further` and `Plan.check_refused_site` (`:582`, `:601`); both in `Plan.toRust?_meets`, `Plan.toWgsl?_meets`, `Plan.toRust?_name` and `Plan.toWgsl?_name` (`:668-704`) |
+| `Plan.check_admits`, `Plan.check_evidence`, `checked_params_nodup`, `assignment_holds`, `aboutSite_subject` | the same names | same | only inside the proof of `Plan.check_refused` |
+| `Plan.check_further` | the same name | same | only inside the proof of `Plan.check_refused_further`, which only the reused theorems use |
+| `Plan.fit`, `Bounds.inside` (proof fields) | the same names | same | given in the trial's plans and bounds (`pD` to `pSexact`, `bT`, `bExact`) |
+| `Lowering.arity`, `Lowering.agrees` (proof fields) | the same names | same | only through the lowerings of `Examples` |
+| `Further.asks` (proof field) | the same name | same | given by its default in `nowrap` (H10) |
+| `Further.asks_guarantee`, `Further.satisfied_witness`, `Plan.serves`, `Plan.code?_valid`, `Plan.toRust?_name`, `Plan.toWgsl?_name`, `Plan.toRust?_wgsl`, `Plan.toWgsl?_rust` | the same names | same | no (H11's `siteMismatch` outcomes are evaluated by guards, not through `Plan.toRust?_wgsl` or `Plan.toWgsl?_rust`) |
+| `Examples.within_word` | the same name | same | yes, in `bT` and `bExact` |
+| `Examples.direct_realizes`, `split_realizes`, `fixed_realizes`, `representable`, and the generated `directModel.denote_eq`, `splitModel.denote_eq`, `fixedModel.denote_eq` | the same names | same | only inside the values `direct`, `split`, `fixed` and their lowerings, which the trial took from `Examples` |
+| `Examples.planFull_rust_meets`, `planSmall_rust_meets`, `planApprox_wgsl_meets`, `check_ownClaim`, `scale_plan_nonvacuous` | the same names | same | no |
+| `Negative.half_realizes`, `direct_not_fit_full`, `fixed_not_fit_exact`, `small_no_claim`, `small_tested`, `small_assumption`, `unmetAssurance_kind`, `small_other_id`, `small_bare`, `small_no_subject`, `small_no_range`, `small_other_site`, `small_narrow`, `small_other_variable`, `small_two_ranges`, `planSmall_evidence`, `bitExact_other_subject`, `bitExact_narrow`, `bitExact_two_ranges`, `direct_not_fit_wgsl`, `small_site_unavailable`, `siteUnavailable_kind`, `siteMismatch_kind`, `impostor_named_split`, `impostor_not_fit_full`, `planImpostor_evidence`, `identity_not_lowering_of_split`, `small_no_code`, `injecting_invalid`, `invalidName_kind`, `injecting_name_refused_rust`, `injecting_name_refused_wgsl`, `no_rust_code_under_injecting_name`, `no_wgsl_code_under_injecting_name`, `small_weak_claims`, `small_weak_claims_tested`, and the generated `idModel.denote_eq` | the same names | same | no: no trial imports `Negative`. Trial 2's own `fixed_not_fit_exact` (`ProductPath`) has the name of `Negative.fixed_not_fit_exact` and is a different theorem |
+
+The definitions used by the trial's code are `Site`, `subject`, `Refusal` (four of its five
+constructors; not `notLowerable`), `Further`, `Request`, `Plan`, `Bounds`, `Lowering` (as a
+type), `Code`, `Code.print` (through `print`), `Plan.code?`, `Plan.claimRequirement`,
+`Plan.check`, `Plan.admits`, `Plan.toRust?`, `Plan.toWgsl?`, `wordInterface`, `wordConvention`,
+and, from `Examples`, `scale`, `direct`, `split`, `fixed`, `directLowering`, `splitLowering`,
+`fixedLowering`, `directRust`, `splitRust`, `fixedWgsl`. The other definitions of the three
+modules (among them `Convention` as a value, `Within`, `assignment`, `aboutSite`,
+`Plan.requirements`, `Lowering.range`, `Refusal.kind`, the needs, plans, bounds and claims of
+`Examples`, and every definition of `Negative`) are the same and were not used by the trial's
+code, except inside the functions above.
+
+No theorem is changed or new, so the check of [When incubation
+holds](../placement-policy.md#incubation) that a changed or new theorem stays within a tried
+responsibility does not arise for unit 3. The theorems marked "no", and those used only inside proofs, are placed with their modules;
+no trial code states anything with them, and the ones marked "no" are not incubated by a trial.
+
+**What the trials tried that is not placed by #838, and why.**
+
+| Tried | Not placed because |
+| --- | --- |
+| `Evidentc.Realization.Select` (`selectWith`, which trials 2 and 3 use to reach a plan) and `Evidentc.Realization.SelectControls` | Unit 4, placed by its own pull request, if at all. |
+| `Evident.Computation.Realization`, `Evident.Computation.Quality` | Units 1 and 2, placed by #836 and #837. |
+| All files under `experiments/realization-plan-check/` and `experiments/realization-product-path/`, and the oracle | Code that uses the result in a trial; the policy does not place it. |
+
+## Licence and provenance of unit 3
+
+| | |
+| --- | --- |
+| Licence of the placed files | none of the three carries an SPDX line; they are under the repository licence, `AGPL-3.0-only` with the takakazu Output Exception, as the other files of `Evidentc/` |
+| Licence of the destination | the same (`Evidentc/`, the repository licence) |
+| Copied, adapted or written anew | Copied unchanged: the files are the result itself, written at their destination paths on #786 and carried unchanged by the commits of trials 2 and 3. No code of a trial is copied or adapted. |
+| Authors | The commits that wrote the files (`dca9f78` to `4b42ed1` on #786, and in `Plan.lean` the merge `eafa0d3` on #786, which added one line to each of the proofs of `Plan.toRust?_name` and `Plan.toWgsl?_name` when the branch was updated from `main`) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. |
+| Third-party code | None. |
+| Relicensing | None needed: the files were written under the destination's licence and keep it. |
+
 ## Placements
 
 | Unit | Pull request | Record at its placing commit |
 | --- | --- | --- |
 | 1 `computation-realization/relation` | #836 | this file, at the commit that merges #836 |
 | 2 `computation-quality/requirement` | #837 | this file, at the commit that merges that pull request |
-| 3 `realization-plan/check` | not yet placed | |
+| 3 `realization-plan/check` | #838 | this file, at the commit that merges that pull request |
 | 4 `realization-selection/select` | not yet placed | |
