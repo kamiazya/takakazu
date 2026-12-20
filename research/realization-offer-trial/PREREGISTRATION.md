@@ -1044,3 +1044,43 @@ prediction, falsifier, control or verdict rule is relaxed. Each fact below was c
    incomplete. This amendment adds no rule to resolve the conflict.
 
 **Amendment 1, added rule for merges (fixed before any run).** Besides the axiom shards, the merge rule now resolves one more kind of conflict: both sides add declarations or examples in the same region of the same file (in practice `Offer.lean` and `OfferExamples.lean`), and neither side changes or removes a line the other has. Such a conflict is resolved by keeping both sides, the side being merged into first, then the merged side, and then building. Any other conflict still stops the merge, and the combination is recorded as not merged. Each file resolved this way is listed in the run log, with the conflict as git printed it. With this rule, C5-fix and C6c are built as Amendment 1 states. If the build fails after such a resolution, the combination is recorded as not built, with the first errors, and is not edited further.
+
+### Amendment 2 (2026-12-20, before results; the trial code is written but not built or run)
+
+Reason: while the trial code was being written, three gaps in the wording were found. Each is
+settled here before any build of the trial package, any run of the harness, and any comparison
+with oracle A.
+
+1. **Mutations that stop the library from building.** M1 to M8 change definitions that
+   theorems of the library itself (for example `Candidate.profile_eq` and
+   `Candidate.profile_of_own_nil`) are proved about. Such a mutation stops the library from
+   building, so the trial package and its guards are never reached. Under the rule above
+   ("a mutation that does not build ... does not count as caught") every such mutation would
+   count as not caught, and S, O and F would be refuted by the control design rather than by
+   the code. This is a relaxation of a control, made before any result, so it is stated in full:
+   - For each mutation, the run records the set of declarations that report an error, as for a
+     combination that does not build.
+   - A mutation counts as **caught by proof** when that set contains a theorem that the text of
+     a prediction in its "Must fail" column names, or a theorem of the library whose statement
+     is about the mutated definition and which the run log quotes with its statement. The run
+     log lists, per mutation, each such theorem and its first error.
+   - A mutation whose error set contains only other declarations (for example a theorem proved
+     by `rfl` whose statement repeats the old definition, such as `Candidate.profile_eq`, with no
+     statement about the property the prediction names) is recorded as "not built", and does
+     not count as caught, as above.
+   - A mutation that builds is judged as registered: caught if a prediction in its "Must fail"
+     column fails.
+   - The review after the run checks each "caught by proof" judgement against the quoted
+     statement.
+2. **Least-change commits.** C3-min and C4-min edit the statements and proofs of product files,
+   as the least-change rule says; no definition is changed. The edits are made in a scratch
+   worktree of C3-raw and C4-raw, and committed by the person running the trial as the commit
+   that the tag `trial/realization-offer/C3-min` (resp. `C4-min`) names. These commits are never
+   pushed to a product branch.
+3. **Readings fixed now.** (a) P1: the declarations Lean generates for `Selection.Candidate` are
+   read through the names tool E lists for the structure, as P1 says. (b) P31: the flag is read
+   on the `checks` of each entry, without the gate that some callers apply. (c) P2(b): trial 2's
+   candidates are re-declared at C1 with the subject written as the same text literal as in
+   trial 2, as P2(b) says "re-declared candidates".
+
+Nothing else above is changed.
