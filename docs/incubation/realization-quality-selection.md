@@ -800,7 +800,9 @@ each as falling under a responsibility that trial 2 tried:
   least value when lower is better and the greatest otherwise, and `best_spec` (`:698-699`) and
   `AtLeastAsGood` (`:655-657`) state it with the same condition as `Metric.NoWorse`. Trial 2
   exercised it through `selectWith`, on lower-is-better objectives only (P2 to P7, P11). Unit 4
-  keeps its own statement of the condition and is not changed by #837.
+  keeps its own statement of the condition and is not changed by #837; #839, which places
+  unit 4, restates `AtLeastAsGood` and `best_spec` through `Metric.NoWorse` (see
+  [Mapping of unit 4](#mapping-of-unit-4)).
 - `Bound.admits_iff` and `Bound.admits_of_noWorse`: the meaning of `Bound.admits`, which
   trial 2 tried with bounds in both directions through `selectWith` (`hardExclusions`): `Q2`
   and `Q3` lower is better, `Q4` higher is better (P3 to P5), with a value equal to the limit on
