@@ -13,8 +13,10 @@ only among offers whose plan can pass `Plan.check`, in this order:
    the accuracy or the site of the need), and neither does an offer whose code is not
    generated;
 3. an offer whose site is not among the available ones gives no candidate
-   (`Offer.feasibleCandidate`). The product has no model of capabilities other than the site,
-   and none is added;
+   (`Offer.feasibleCandidate`). Such an offer is left out before the selection: it is in
+   neither the candidates considered nor the excluded ones of the record, and no reason is
+   recorded for it. The product has no model of capabilities other than the site, and none is
+   added;
 4. the own requirements of the candidate are the plan's requirements (`Plan.requirements`):
    the requirement on the realization's claim about the generated code, then the further
    requirements of the request, each as written, as `Plan.check` passes them;
@@ -37,14 +39,20 @@ selection. A tie is broken only under the rule `leastName`, never under `refuse`
 then is the least-named among the tied candidates, each of which passes `Plan.check`
 (`Offer.selectFeasible_tieBroken`). The result does not depend on the order of the offers
 (`Offer.selectFeasible_perm`). A candidate is feasible exactly when its plan passes the check,
-before the caller's profile and hard constraints (`Offer.feasible_iff_check`).
+before the caller's profile and hard constraints (`Offer.feasible_iff_check`). Only this
+direction is shown for the selection: an offer that passes `Plan.check` can still be excluded
+by the caller's profile `p` or hard constraints.
 
 **The further requirements are the same for every offer.** They are passed as written, with
 one list of claims, so they hold for every offer or for none: when one does not hold, no offer
 is returned (`Offer.selectFeasible_further`). An offer cannot be the only one that fails a
 further requirement.
 
-The profile `p` and the quality requirement `q` are the caller's, as for `Offer.select`. The
+The profile `p` and the quality requirement `q` are the caller's, as for `Offer.select`. `p` is
+asked in addition to the own requirements, each of its requirements that states no subject about
+the candidate's own subject (`Candidate.profile`); it is not where the request's further
+requirements go. Passing `req.further` in `p` as well asks them twice, once as written and once
+retargeted, and can refuse an offer whose plan passes `Plan.check`. The
 order of the reasons in the record of an excluded candidate is that of `selectWith`.
 
 The library builds this module by its globs. `Evidentc.lean` does not import it.
@@ -470,6 +478,41 @@ theorem Offer.selectFeasible_further {offers : List (Offer m need conv)} {f : Fu
     Offer.selectFeasible req b claims available name p q offers ≠ .ok s := fun h => by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hfur, _⟩ := Offer.selectFeasible_ok h
   exact hn (hfur f hf)
+
+/-- **A decision `chosen` on the feasible candidates returns an offer.** When `selectWith`
+chooses the name `n` among the feasible candidates, `Offer.selectFeasible` returns an offer
+with that name, without a tie rule. -/
+theorem Offer.selectFeasible_of_chosen {offers : List (Offer m need conv)} {n : String}
+    {d : Option Metric}
+    (hd : (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision
+      = .chosen n d) :
+    ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
+      s.offer.chosen.name = n ∧ s.tieRule = none := by
+  obtain ⟨c, hc, hn, _⟩ := selectWith_chosen_mem hd
+  obtain ⟨o, ho⟩ := Offer.findFeasible_isSome hc hn
+  obtain ⟨_, c', hc', hn'⟩ := Offer.findFeasible_spec ho
+  obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hc'
+  refine ⟨_, by unfold Offer.selectFeasible; rw [hd]; simp only [ho]; rfl, ?_, rfl⟩
+  exact hname.symm.trans hn'
+
+/-- **A tie broken by the rule `leastName` returns an offer.** When `selectWith` breaks a tie
+among the feasible candidates in favour of `n`, `Offer.selectFeasible` returns an offer with
+that name, with the rule recorded. -/
+theorem Offer.selectFeasible_of_tieBroken {offers : List (Offer m need conv)} {n : String}
+    {names : List String}
+    (hd : (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision
+      = .tieBroken n names) :
+    ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
+      s.offer.chosen.name = n ∧ s.tieRule = some .leastName := by
+  obtain ⟨ht, hmem, _, hall⟩ := selectWith_tieBroken hd
+  obtain ⟨c, hc, hn, _⟩ := hall n hmem
+  obtain ⟨o, ho⟩ := Offer.findFeasible_isSome hc hn
+  obtain ⟨_, c', hc', hn'⟩ := Offer.findFeasible_spec ho
+  obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hc'
+  refine ⟨_, by unfold Offer.selectFeasible; rw [hd]; simp only [ho]; rfl, ?_, ?_⟩
+  · exact hname.symm.trans hn'
+  · show some q.tie = some .leastName
+    rw [ht]
 
 /-- **The order of the offers does not matter.** -/
 theorem Offer.selectFeasible_perm {offers offers' : List (Offer m need conv)}
