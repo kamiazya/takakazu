@@ -1960,8 +1960,9 @@ structure AllowingRecord where
   /-- The candidate that the decision names (`chosen` or `tieBroken`), with the assumptions
   that its verdict may rest on (`Candidate.adopted`); `none` when the decision names none. An
   empty list means that the claims meet the profile under the plain `Assurance.check`
-  (`selectWithAllowing_unconditional`): no claim states an assumption. Assumptions that the
-  premises of a claim rest on and that the claim does not name are not seen. -/
+  (`selectWithAllowing_unconditional`): no claim that a requirement reads states an assumption
+  that the verdict rests on. Assumptions that the premises of a claim rest on and that the
+  claim does not name are not seen. -/
   adopted : Option (String × List String)
   deriving DecidableEq, Repr
 
