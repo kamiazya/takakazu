@@ -25,7 +25,7 @@ Each unit is placed by its own pull request.
 
 | # | Unit | Destination | Owner | Modules | Responsibility (one sentence) | Depends on | Placed by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `computation-realization/relation` | `evident-std-core` | `Evident.Computation.Realization` | `Evident.Computation.Realization` | The relation between a model and an implementation on representations, the accuracy a use requires, needs, and the fit of a realization to a need, with no evidence, no choice and no code generation. | Lean core | this pull request |
+| 1 | `computation-realization/relation` | `evident-std-core` | `Evident.Computation.Realization` | `Evident.Computation.Realization` | The relation between a model and an implementation on representations, the accuracy a use requires, needs, and the fit of a realization to a need, with no evidence, no choice and no code generation. | Lean core | #836 |
 | 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with no evaluation. | Lean core | not yet placed |
 | 3 | `realization-plan/check` | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples`, `Evidentc.Realization.Negative` | The compiler's side of a realization: a plan for a need at the compiler's sites, its lowering through the u32 frontend, and `Plan.check`, which binds the claim it checks to the printed generated code and its input range. | unit 1; `Evident.Verification.Assurance`; `Evidentc.Frontend` | not yet placed |
 | 4 | `realization-selection/select` (proposed name) | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Select`, `Evidentc.Realization.SelectControls` | `selectWith`: selecting one candidate by a quality requirement, with each candidate's evidence judged only by `Assurance.check` under one profile, and the record of the selection. | unit 2; `Evident.Verification.Assurance` | not yet placed |
@@ -147,7 +147,7 @@ repository licence. None of them is placed.
 | --- | --- |
 | Route | 3: a branch of this repository with a draft pull request |
 | Repository | `kamiazya/takakazu` |
-| Commit | `13ee2394d474d14096c2ba056fd78b6868150672`. It records the run of the trial commit `f685c4dfd1c8f6b3f4845afc0b0216919d9ac07a` (`results/f685c4d.log`) and changes only the README and the name of the log. The preregistration was committed alone before any trial code, at `a03398717361c228f5c35c94d65b9fc7099c2172`, whose parent is the result under trial `17710181a6e677fce05ec6b1340d617db38817f1`. |
+| Commit | `13ee2394d474d14096c2ba056fd78b6868150672`. It records the run of the trial commit `f685c4dfd1c8f6b3f4845afc0b0216919d9ac07a` (`results/f685c4d.log`) and changes the README and replaces the log by the run at `f685c4d` (a clean working tree); the earlier log, of `a033987` with the files uncommitted, differs from it only in its two header lines (`commit:` and `working tree:`). The preregistration was committed alone before any trial code, at `a03398717361c228f5c35c94d65b9fc7099c2172`, whose parent is the result under trial `17710181a6e677fce05ec6b1340d617db38817f1`. |
 | Kept reachable by | draft pull request #831 (branch `claude/realization-trial-product-path`, base `claude/quality-selection-1797652050`). The commit is an ancestor of its head `b29f55da636639159ef92b088112693568776365`, which applies the review's fixes to the README and the unit's scope text. There is no tag. |
 | Path | `experiments/realization-product-path/` |
 | Result at that commit | `std/Evident/Computation/Realization.lean`, blob `75afe0243bebc36a91a8edd491233e15c32e95c3`, the same blob at `17710181`, `f685c4d`, `13ee239` and `b29f55d`, and the blob that unit 1 places |
@@ -168,6 +168,12 @@ passed, and every returned text was byte-equal to its claim's literal. A plan `p
 exact need gives exactness; it was added after the result, is labelled post hoc and does not
 change the verdict. The P0 clause of P12 (not critical) is also falsified as worded. Every other
 critical prediction, and every control serving one, holds as reported.
+
+The trial's verdict rule is for the whole trial; only "incomplete" is defined per unit. The
+mapping of predictions to units is preregistered (`PREREGISTRATION.md` at `a033987`, which
+maps P1 to unit 1), and the per-unit table below is in the trial's README at `b29f55d`, added
+after the result in answer to the review. Reading the verdict per unit is therefore a reading
+made after the result, not a preregistered verdict per unit.
 
 | Unit | Predictions | Result |
 | --- | --- | --- |
@@ -192,8 +198,10 @@ critical prediction, and every control serving one, holds as reported.
 
 The realizations themselves (`direct`, `split`, `fixed`) and the interface `wordInterface` come
 from `Evidentc.Realization.Examples` and `Evidentc.Realization.Plan` at `17710181`, modules of
-unit 3 that this pull request does not place. The trial did not build a `Realization` of its
-own.
+unit 3 that #836 does not place; they were written with the result, not by the trial. No trial
+code built an `Interface` or a `Realization`: those values come from that fixture. What is
+placed is the module that defines them, whose `Need`, `Fit`, `Accuracy` and theorems the trial
+used with values it built.
 
 **Negative results.** The trial records that the function name is passed twice, to
 `Plan.code?` and to `Plan.check`, and nothing ties them together (unit 3); that an empty profile
@@ -278,7 +286,7 @@ No theorem is changed or new, so the check of [When incubation
 holds](../placement-policy.md#incubation) that a changed or new theorem stays within a tried
 responsibility does not arise for unit 1.
 
-**What the trials tried that is not placed by this pull request, and why.**
+**What the trials tried that is not placed by #836, and why.**
 
 | Tried | Not placed because |
 | --- | --- |
@@ -305,7 +313,7 @@ requests #779, #794 and #805. No file of them is copied into unit 1.
 
 | Unit | Pull request | Record at its placing commit |
 | --- | --- | --- |
-| 1 `computation-realization/relation` | this pull request | this file, at the commit that merges it |
+| 1 `computation-realization/relation` | #836 | this file, at the commit that merges #836 |
 | 2 `computation-quality/requirement` | not yet placed | |
 | 3 `realization-plan/check` | not yet placed | |
 | 4 `realization-selection/select` | not yet placed | |
