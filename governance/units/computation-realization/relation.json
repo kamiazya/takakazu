@@ -1,0 +1,16 @@
+{
+ "unit": "computation-realization/relation",
+ "owner": "Evident.Computation.Realization",
+ "modules": [
+  "Evident.Computation.Realization"
+ ],
+ "theorems": [
+  "Evident.Computation.Accuracy.implies_sound",
+  "Evident.Computation.Fit.meets",
+  "Evident.Computation.Fit.serves"
+ ],
+ "destinations": [
+  "evident-std-core"
+ ],
+ "scope": "The relation between a model, an ordinary Lean function m : α → Nat that the statement names as a term, and an implementation on representations, with the accuracy a use requires and the fit of a realization to a need, in Evident with Lean core only (Evident.Computation.Realization, imported by the root module Evident): Accuracy, exact or within an absolute natural tolerance t, with Accuracy.Holds and Accuracy.implies, proven sound (Accuracy.implies_sound); Realizes m readIn readOut domain g impl, which includes that every input of the domain has a representation; Interface α, the representations and their readings, which belong to the use; Realization κ m I, indexed by the model and the interface, at a compute site of the consumer's type κ, holding an implementation and its proof, no reading of its own, and the id of its claim as text that binds nothing by itself; Need κ α, the interface, the inputs the use supplies, the accuracy and the admissible sites, which names no realization and asks nothing of the evidence; and Fit need r, with Fit.meets and Fit.serves: a realization that fits gives the need's accuracy on every input the use supplies, read by the need's own readings; definitions and theorems only, naming no target, importing no Evident.Verification and stating no evidence level, no claim, no choice among realizations and no code generation, which are the consumer's (the compiler's in Evidentc.Realization, unit realization-plan/check); not claimed: that the readings of an interface are meaningful (an interface whose readOut computes the model makes the theorems weak, visibly in the need), a codomain other than Nat, a relative, input-dependent or one-sided error, or anything about a need that supplies no input, which every realization of admissible accuracy and site fits vacuously; Lean v4.36.0. Incubation: route 3, by the record docs/incubation/realization-quality-selection.md, which places this unit first of four; trial 1 (draft pull request #830, commit daaefe5d9049d3e946fbae2a340349b908c7159b, experiments/evidence-basis) used Fit.meets at exact accuracy only, and trial 2 (draft pull request #831, commit 13ee2394d474d14096c2ba056fd78b6868150672, experiments/realization-product-path), whose verdict is refuted as registered by a clause of P14 about the plan unit realization-plan/check, backs this unit by its prediction P1, which held: needs and fits built by the trial, within accuracy, two fits that must not exist, Fit.meets and Fit.serves; the module file placed is byte-identical to the file at both trial commits (blob 75afe0243beb). The realizations the trials used come from Evidentc.Realization.Examples of the draft, not placed here. Earlier research, from which no file is copied: the experiment realization-relations on the main branch and the draft pull requests #779, #794 and #805."
+}
