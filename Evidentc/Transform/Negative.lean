@@ -13,9 +13,10 @@ import Evidentc.Transform.Program
    end-to-end statement that such a composition would give, that the WGSL lowering keeps the
    value of every program, is refuted on `rotlZero` (`unchecked_wgsl_refuted`): the IR gives
    `1` on `[1]`, the WGSL AST no value, since its rotation by two shifts shifts by `32`.
-3. **Rejected legalization.** The checked chains refuse `rotlZero` with the existing diagnostic
-   `Ir.Program.uncheckedMessage` (`wgslChecked_rejects`, `rustChecked_rejects`), so no
-   end-to-end statement is made for it.
+3. **Rejected legalization.** With a `Target.validName` function name, the checked chains
+   refuse `rotlZero` with the existing diagnostic `Ir.Program.uncheckedMessage`
+   (`wgslChecked_rejects`, `rustChecked_rejects`), so no end-to-end statement is made for it.
+   (With another name they refuse every program, with `Target.invalidNameMessage`.)
 -/
 
 namespace Evidentc.Transform.Negative
@@ -86,14 +87,16 @@ theorem unchecked_wgsl_refuted :
 /-- The rewrite leaves `rotlZero` unchecked. -/
 theorem rotlZero_rewrite_not_checked : rotlZero.rewrite.1.checked = false := by decide
 
-theorem wgslChecked_rejects (name : String) :
+theorem wgslChecked_rejects (name : String) (hn : Target.validName name = true) :
     (wgslChecked name).run rotlZero = .error Ir.Program.uncheckedMessage := by
-  simp only [wgslChecked_run, Ir.Program.toWgsl?, rotlZero_rewrite_not_checked]
+  simp only [wgslChecked_run, Ir.Program.toWgsl?, Target.checkName_of_valid _ hn,
+    rotlZero_rewrite_not_checked]
   rfl
 
-theorem rustChecked_rejects (name : String) :
+theorem rustChecked_rejects (name : String) (hn : Target.validName name = true) :
     (rustChecked name).run rotlZero = .error Ir.Program.uncheckedMessage := by
-  simp only [rustChecked_run, Ir.Program.toRust?, rotlZero_rewrite_not_checked]
+  simp only [rustChecked_run, Ir.Program.toRust?, Target.checkName_of_valid _ hn,
+    rotlZero_rewrite_not_checked]
   rfl
 
 end Evidentc.Transform.Negative

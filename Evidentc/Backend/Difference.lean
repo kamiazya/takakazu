@@ -52,7 +52,7 @@ theorem uselessComparison_issues :
 returns. -/
 theorem rotlZero_rust :
     rustAdapter.emit rustAssumptions [] "rotl_zero" rotlZero = .ok (rotlZero.toRust "rotl_zero") :=
-  rustAdapter.emit_of_legal _ _ _ (by decide) (by decide)
+  rustAdapter.emit_of_legal _ _ _ (by decide) (by decide) (by decide)
 
 /-- **H5.** The WGSL adapter rejects `rotlZero` with one diagnostic: the rotation's emulation. -/
 theorem rotlZero_wgsl :
@@ -65,7 +65,7 @@ theorem rotlZero_wgsl :
 theorem uselessComparison_wgsl :
     wgslAdapter.emit wgslAssumptions [] "useless_comparison" uselessComparison =
       .ok (uselessComparison.toWgsl "useless_comparison") :=
-  wgslAdapter.emit_of_legal _ _ _ (by decide) (by decide)
+  wgslAdapter.emit_of_legal _ _ _ (by decide) (by decide) (by decide)
 
 /-- **H5.** The Rust adapter rejects `uselessComparison` with one diagnostic: the lint. -/
 theorem uselessComparison_rust :
