@@ -296,6 +296,11 @@ with no objective; two metrics with one name and opposite directions; any call o
 `Bound.admits`, or any reading of a requirement, by code outside unit 4; and the `Repr`
 instances. These parts are not incubated by the trial.
 
+The module documentation, kept byte-identical to the trial commits, names
+`Evidentc.Realization.Selection` (unit 4), which is not on `main` until unit 4 is placed. If
+unit 4 is never placed, item 5 of [A feature with several units](../placement-policy.md)
+applies: the maintainer decides whether this unit stays as assessed, and this record says which.
+
 ### Reproduction
 
 From a clean checkout of `13ee2394d474d14096c2ba056fd78b6868150672`:
