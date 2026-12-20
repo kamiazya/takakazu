@@ -3164,6 +3164,87 @@ What it still trusts, and does not contain:
 * the records of an id and a subject that no requirement of the profile reads. They are checked
   against no inventory, as under `checkComplete`;
 * whether the evidence of a record is what its status says, as everywhere in this module.
+
+Five roles are kept apart:
+
+1. *The expected inventory*, written by the issuer of the evidence: a `ContentInventory`, made
+   from the records as issued by `ContentInventory.ofClaims` with a chosen key. It is the one
+   input that must not come from the records under check: every list matches the inventory made
+   from itself (`Requirement.matchesContent_ofClaims`, `Requirement.matchesContent_ofClaims_perm`).
+2. *The collection of the actual evidence*: the list given to the check. The model does not say
+   where it comes from; the order in which it is read changes nothing (`checkContent_perm`), and
+   neither does the order in which the inventory lists its keys (`checkContent_inv_perm`).
+3. *Content matching*: `Requirement.MatchesContent`, for each id and subject that a requirement
+   reads, as a multiset of keys. It reads no status and judges nothing.
+4. *The assurance judgement*: `Requirement.Satisfied`, as under `check`. `checkContent` asks 3
+   and 4 of each requirement. The two are coupled through the key alone: the judgement on the
+   given records stands for the judgement on the issued ones when the key pins what the
+   judgement reads (`Requirement.SatisfiedContent.satisfied_of_matches`, and its form for
+   assumptions compared up to order, `Requirement.SatisfiedContent.satisfied_of_matches_perm`).
+5. *The review of a change to the expected inventory*: outside the model. Records and an
+   inventory changed together pass 3 and 4, so the diff of the inventory, read by someone other
+   than its author, is the only check of such a change.
+
+The pin of claim records (`scripts/claims-pin.py`, a unit's `claims.pin`) serves roles 1, 3 and 5
+for the manifests of a unit. It writes one line per record (its id and subject, digests of its
+range, evidence and scope, its status, its own assumptions sorted, its premises, and its entry in
+the assumption table) and compares the lines as a multiset, so it is a content inventory whose key
+pins every field the judgement reads, up to the collision resistance of the digest and the order
+of the assumptions, over every record of the manifests rather than the ids that a profile reads.
+It does not judge (role 4): the unit's own check does, on the records as generated. Its report
+names the kind of change (a record added or removed, a field replaced, a refuted record removed),
+which the content check does not: an unmet requirement is all it reports. A count of records per
+id written by hand is the counterpart of `ClaimInventory` for role 1, with its limit
+(`checkComplete_accepts_replaced_refutation`). The pin and the content inventory rest on the same
+boundary: either one changed together with the records passes, and role 5 is what remains.
+
+What a key that collides loses. A key need not be injective, and what holds depends on it:
+
+* for every key: the order of the records and of the inventory is not read; keys are counted with
+  their multiplicity, so a record given twice, or one copy of a record issued twice, is refused
+  (`Requirement.not_matchesContent_of_duplicate`,
+  `Requirement.not_matchesContent_of_dropped_duplicate`); a record left out, added, or moved to
+  another id or subject is refused (`Requirement.not_matchesContent_of_sublist`,
+  `Requirement.not_matchesContent_of_sublist_right`,
+  `Requirement.not_matchesContent_of_replace_unread`,
+  `Requirement.not_matchesContent_of_subject_ne`); records of the same id about another subject
+  are not read (`Requirement.matchesContent_cons_of_not_reads`,
+  `ContentInventory.ofClaims_cons_of_not_reads`); the content check implies the count check, and
+  removing records never turns "unmet" into "met";
+* what is lost: a record replaced by another with the same key that the requirement reads is not
+  seen (`Requirement.matchesContent_replace_same_key`), whatever else differs. When a refuted and
+  a proven record collide, the refutation replaced by the proof is accepted while the issued
+  records fail (`checkContent_accepts_replaced_refutation_of_collision`). The id as the key
+  (`Claim.id`, not the identity `id`) makes every two records of one id collide, and the content
+  check is then the count check (`Requirement.matchesContent_claimId_iff`,
+  `checkContent_claimId_accepts_replaced_refutation`). A key that leaves out the range, or the
+  assumptions, lets a refutation move elsewhere, or an assumption disappear, unseen (`#guard`s at
+  the end of this file);
+* the premise that keeps the verdict: two records that a requirement reads and that have one key
+  agree on the status, the assumptions and the range. Under it no list is "met" unless the issued
+  records are (with the assumptions compared up to order too), a refutation that applies is never
+  lost (`checkContent_ne_met_of_refutes`), and a changed range or changed assumptions are refused
+  (`Requirement.not_matchesContent_of_domain_ne`,
+  `Requirement.not_matchesContent_of_assumptions_ne`, in general
+  `Requirement.not_matchesContent_of_pins`). An injective key meets it, and tells any two
+  different claims of one id and subject apart
+  (`Requirement.not_matchesContent_of_replace_of_injective`). Records that differ only in
+  evidence, scope or premises may share a key without changing a verdict, but a change between
+  them is not seen.
+
+An empty entry and an absent one. `ContentInventory κ` is a total function: under every id and
+subject it lists keys, possibly none, and it cannot say "not inventoried". An empty list says that
+no record was issued, and it fails every requirement that reads it, whatever is given
+(`Requirement.matchesContent_nil_iff`, `Requirement.not_satisfiedContent_of_nil`,
+`checkContent_ne_met_of_nil`), since `Requirement.Satisfied` needs a record. An entry left out is
+therefore refused, but it is reported as an unmet requirement and not as a missing entry. The
+smallest type that tells the two apart lists an option, with `none` refused by the matching:
+
+    String → Option String → Option (List κ)
+
+A missing inventory as a whole is the use of `check` instead of `checkContent`, a choice of the
+caller that the model does not see. Nor does an inventory list which ids exist: a record of an id
+that no requirement reads is checked against nothing.
 -/
 
 /-- A content inventory: for each id and subject, the keys of the claims with that id and that
@@ -3481,6 +3562,270 @@ theorem checkComplete_accepts_replaced_refutation (x e s : String) :
       (Requirement.matchesContent_ofClaims id _ _) ⟨rfl, rfl⟩
       (by intro h; simp at h)
       (checkContent_met_iff.1 h _ (List.mem_singleton_self _)).1
+
+/-! ### Properties of the content check under a given key -/
+
+/-- The count does not see a replacement among the records that `r` reads: replacing one such
+record by another that `r` reads keeps the number. -/
+theorem Requirement.countP_replace {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    (hc : r.Reads c) (hd : r.Reads d) :
+    (l₁ ++ d :: l₂).countP r.reads = (l₁ ++ c :: l₂).countP r.reads := by
+  simp [List.countP_append, (r.reads_iff c).2 hc, (r.reads_iff d).2 hd]
+
+/-- Security, a changed record is detected on a profile: against an inventory that
+`l₁ ++ c :: l₂` matches on the key of a requirement `r` of `p` that reads `c`, the list with `c`
+replaced by a claim of another key is not "met", also when the number of records is the same
+(`Requirement.countP_replace`). -/
+theorem checkContent_ne_met_of_replace {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    {p : Profile} (hr : r ∈ p) (hm : r.MatchesContent key inv (l₁ ++ c :: l₂))
+    (hc : r.Reads c) (hk : key d ≠ key c) : checkContent key inv (l₁ ++ d :: l₂) p ≠ .met :=
+  fun h => Requirement.not_matchesContent_of_replace hm hc hk (checkContent_met_iff.1 h r hr).1
+
+/-- Matching does not depend on the order of the keys that the inventory lists. -/
+theorem Requirement.matchesContent_inv_perm {κ : Type} {key : Claim → κ}
+    {inv inv' : ContentInventory κ} {cs : List Claim} {r : Requirement}
+    (hp : (inv r.claim r.subject).Perm (inv' r.claim r.subject)) :
+    r.MatchesContent key inv cs ↔ r.MatchesContent key inv' cs :=
+  ⟨fun h => h.trans hp, fun h => h.trans hp.symm⟩
+
+/-- The verdict against a content inventory does not depend on the order of the keys it lists. -/
+theorem checkContent_inv_perm {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv inv' : ContentInventory κ} (hp : ∀ i s, (inv i s).Perm (inv' i s)) (cs : List Claim)
+    (p : Profile) : checkContent key inv cs p = checkContent key inv' cs p := by
+  have hf : (p.filter fun r => !r.holdsContent key inv cs) =
+      p.filter fun r => !r.holdsContent key inv' cs :=
+    List.filter_congr fun r _ => congrArg (!·) (Bool.eq_iff_iff.2 (by
+      rw [Requirement.holdsContent_iff, Requirement.holdsContent_iff, Requirement.SatisfiedContent,
+        Requirement.SatisfiedContent, Requirement.matchesContent_inv_perm (hp _ _)]))
+  unfold checkContent
+  rw [hf]
+
+/-- The issued claims, in any order, match the inventory made from them. -/
+theorem Requirement.matchesContent_ofClaims_perm {κ : Type} (key : Claim → κ)
+    {cs cs' : List Claim} (hp : cs.Perm cs') (r : Requirement) :
+    r.MatchesContent key (ContentInventory.ofClaims key cs) cs' :=
+  ((hp.filter r.reads).map key).symm
+
+/-- Security, a duplicate is counted, whatever the key: against an inventory that
+`l₁ ++ c :: l₂` matches on the key of `r`, where `r` reads `c`, the list with `c` given twice does
+not match. -/
+theorem Requirement.not_matchesContent_of_duplicate {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c : Claim} {r : Requirement}
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c) :
+    ¬ r.MatchesContent key inv (l₁ ++ c :: c :: l₂) := fun hm' => by
+  have := hm'.length_eq.trans hm.length_eq.symm
+  simp [List.filter_append, (r.reads_iff c).2 hc] at this
+
+/-- Security, a dropped copy is detected, whatever the key: against an inventory that lists a
+record twice (`l₁ ++ c :: c :: l₂` matches it on the key of `r`, where `r` reads `c`), the list
+with one copy does not match. The keys are a multiset, not a set. -/
+theorem Requirement.not_matchesContent_of_dropped_duplicate {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c : Claim} {r : Requirement}
+    (hm : r.MatchesContent key inv (l₁ ++ c :: c :: l₂)) (hc : r.Reads c) :
+    ¬ r.MatchesContent key inv (l₁ ++ c :: l₂) := fun hm' => by
+  have := hm.length_eq.trans hm'.length_eq.symm
+  simp [List.filter_append, (r.reads_iff c).2 hc] at this
+
+/-- Security, a missing refutation is detected: when the key pins the status, the assumptions and
+the range of the claims that `r` reads, and the claims `cs` that match the inventory contain a
+refutation that applies to `r` (a requirement of `p` that does not ask for `refuted`), no list
+is "met" against that inventory, whichever records it leaves out or replaces. -/
+theorem checkContent_ne_met_of_refutes {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : ContentInventory κ} {cs cs' : List Claim} {p : Profile} {r : Requirement} {c : Claim}
+    (hk : ∀ c d, r.Reads c → r.Reads d → key c = key d →
+      c.status = d.status ∧ c.assumptions = d.assumptions ∧ c.domain = d.domain)
+    (hm : r.MatchesContent key inv cs) (hr : r ∈ p) (hc : c ∈ cs) (hrf : r.Refutes c)
+    (hreq : r.required ≠ .refuted) : checkContent key inv cs' p ≠ .met := fun h =>
+  Requirement.not_satisfiedWith_of_refutes hc hrf hreq
+    ((checkContent_met_iff.1 h r hr).satisfied_of_matches hk hm)
+
+/-- Security, a record moved out of what `r` reads is detected, whatever the key: replacing a
+claim that `r` reads by one with another id or another subject changes the number of keys. -/
+theorem Requirement.not_matchesContent_of_replace_unread {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c) (hd : ¬ r.Reads d) :
+    ¬ r.MatchesContent key inv (l₁ ++ d :: l₂) := fun hm' => by
+  have hd' : r.reads d = false := Bool.eq_false_iff.2 fun h => hd ((r.reads_iff d).1 h)
+  have := hm'.length_eq.trans hm.length_eq.symm
+  simp [List.filter_append, (r.reads_iff c).2 hc, hd'] at this
+
+/-- Security, a changed field is detected when the key pins it: if two claims that `r` reads
+and that have one key agree on `f`, replacing a claim that `r` reads by one with another value
+of `f` does not match. -/
+theorem Requirement.not_matchesContent_of_pins {κ β : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    (f : Claim → β) (hf : ∀ c d, r.Reads c → r.Reads d → key c = key d → f c = f d)
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c) (hne : f d ≠ f c) :
+    ¬ r.MatchesContent key inv (l₁ ++ d :: l₂) := by
+  by_cases hd : r.Reads d
+  · exact not_matchesContent_of_replace hm hc fun hk => hne (hf d c hd hc hk)
+  · exact not_matchesContent_of_replace_unread hm hc hd
+
+/-- Security, a changed subject is detected, whatever the key: the inventory is partitioned by
+subject. -/
+theorem Requirement.not_matchesContent_of_subject_ne {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c)
+    (hne : d.subject ≠ c.subject) : ¬ r.MatchesContent key inv (l₁ ++ d :: l₂) :=
+  not_matchesContent_of_replace_unread hm hc fun hd => hne (hd.2.trans hc.2.symm)
+
+/-- Security, a changed range is detected when the key pins the range. -/
+theorem Requirement.not_matchesContent_of_domain_ne {κ : Type} [DecidableEq κ]
+    {key : Claim → κ} {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim}
+    {r : Requirement} (hf : ∀ c d, r.Reads c → r.Reads d → key c = key d → c.domain = d.domain)
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c)
+    (hne : d.domain ≠ c.domain) : ¬ r.MatchesContent key inv (l₁ ++ d :: l₂) :=
+  not_matchesContent_of_pins Claim.domain hf hm hc hne
+
+/-- Security, changed assumptions are detected when the key pins them. -/
+theorem Requirement.not_matchesContent_of_assumptions_ne {κ : Type} [DecidableEq κ]
+    {key : Claim → κ} {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim}
+    {r : Requirement}
+    (hf : ∀ c d, r.Reads c → r.Reads d → key c = key d → c.assumptions = d.assumptions)
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c)
+    (hne : d.assumptions ≠ c.assumptions) : ¬ r.MatchesContent key inv (l₁ ++ d :: l₂) :=
+  not_matchesContent_of_pins Claim.assumptions hf hm hc hne
+
+/-- Security, with an injective key two different claims are never taken for one another, also
+when they have the same id and the same subject. -/
+theorem Requirement.not_matchesContent_of_replace_of_injective {κ : Type} [DecidableEq κ]
+    {key : Claim → κ} (hinj : Function.Injective key) {inv : ContentInventory κ}
+    {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    (hm : r.MatchesContent key inv (l₁ ++ c :: l₂)) (hc : r.Reads c) (hne : d ≠ c) :
+    ¬ r.MatchesContent key inv (l₁ ++ d :: l₂) :=
+  not_matchesContent_of_replace hm hc fun hk => hne (hinj hk)
+
+/-- A claim that `r` does not read (another id, or the same id about another subject) changes
+nothing of the matching for `r`. -/
+theorem Requirement.matchesContent_cons_of_not_reads {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {cs : List Claim} {d : Claim} {r : Requirement}
+    (hd : ¬ r.Reads d) : r.MatchesContent key inv (d :: cs) ↔ r.MatchesContent key inv cs := by
+  have hd' : r.reads d = false := Bool.eq_false_iff.2 fun h => hd ((r.reads_iff d).1 h)
+  simp only [MatchesContent, List.filter_cons, hd', Bool.false_eq_true, ↓reduceIte]
+
+/-- An issued claim that `r` does not read is not listed under the id and the subject of `r`. -/
+theorem ContentInventory.ofClaims_cons_of_not_reads {κ : Type} (key : Claim → κ)
+    (cs : List Claim) {d : Claim} {r : Requirement} (hd : ¬ r.Reads d) :
+    ContentInventory.ofClaims key (d :: cs) r.claim r.subject =
+      ContentInventory.ofClaims key cs r.claim r.subject := by
+  have hd' : r.reads d = false := Bool.eq_false_iff.2 fun h => hd ((r.reads_iff d).1 h)
+  show ((d :: cs).filter r.reads).map key = (cs.filter r.reads).map key
+  simp only [List.filter_cons, hd', Bool.false_eq_true, ↓reduceIte]
+
+/-- The id as the key (`Claim.id`, not the identity `id`) pins nothing beyond the count: the
+claims match exactly when the inventory lists the id as many times as `r` reads claims. -/
+theorem Requirement.matchesContent_claimId_iff {inv : ContentInventory String}
+    {cs : List Claim} {r : Requirement} :
+    r.MatchesContent Claim.id inv cs ↔
+      (inv r.claim r.subject).length = cs.countP r.reads ∧
+        ∀ k ∈ inv r.claim r.subject, k = r.claim := by
+  have hrep : (cs.filter r.reads).map Claim.id = List.replicate (cs.countP r.reads) r.claim := by
+    refine List.eq_replicate_iff.2 ⟨by simp [List.countP_eq_length_filter], fun k hk => ?_⟩
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hk
+    exact ((r.reads_iff c).1 (List.mem_filter.1 hc).2).1
+  rw [MatchesContent, hrep, List.perm_comm, List.perm_replicate, List.eq_replicate_iff]
+
+/-- An inventory that lists no key under the id and the subject of `r` is matched exactly by the
+lists with no claim that `r` reads. -/
+theorem Requirement.matchesContent_nil_iff {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {cs : List Claim} {r : Requirement}
+    (h : inv r.claim r.subject = []) : r.MatchesContent key inv cs ↔ ∀ c ∈ cs, ¬ r.Reads c := by
+  rw [MatchesContent, h, List.perm_nil, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+  exact forall₂_congr fun c _ => by rw [← r.reads_iff c]
+
+/-- Fail-closed on an empty entry: a requirement under whose id and subject the inventory lists no
+key is not satisfied against it, whatever is given, since `Requirement.Satisfied` needs a claim
+that `r` reads. -/
+theorem Requirement.not_satisfiedContent_of_nil {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {cs : List Claim} {r : Requirement}
+    (h : inv r.claim r.subject = []) : ¬ r.SatisfiedContent key inv cs := fun ⟨hm, hs⟩ => by
+  obtain ⟨⟨c, hc, ⟨hrc, _⟩, _⟩, _⟩ := hs
+  exact (matchesContent_nil_iff h).1 hm c hc hrc
+
+/-- Fail-closed on an empty entry, on a profile. -/
+theorem checkContent_ne_met_of_nil {κ : Type} [DecidableEq κ] {key : Claim → κ}
+    {inv : ContentInventory κ} {cs : List Claim} {p : Profile} {r : Requirement} (hr : r ∈ p)
+    (h : inv r.claim r.subject = []) : checkContent key inv cs p ≠ .met := fun hm =>
+  Requirement.not_satisfiedContent_of_nil h (checkContent_met_iff.1 hm r hr)
+
+/-- What a colliding key loses: replacing a claim that `r` reads by one with the same key that
+`r` reads is not seen, whatever else differs. -/
+theorem Requirement.matchesContent_replace_same_key {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {l₁ l₂ : List Claim} {c d : Claim} {r : Requirement}
+    (hc : r.Reads c) (hd : r.Reads d) (hk : key d = key c) :
+    r.MatchesContent key inv (l₁ ++ d :: l₂) ↔ r.MatchesContent key inv (l₁ ++ c :: l₂) := by
+  simp only [MatchesContent, List.filter_append, List.filter_cons, (r.reads_iff c).2 hc,
+    (r.reads_iff d).2 hd, ↓reduceIte, List.map_append, List.map_cons, hk]
+
+/-- The counterexample for a key under which a refuted record and a proven one collide: of two
+records `x` with no subject, the refuted one replaced by a copy of the proven one. `check` of the
+issued records fails, and `checkContent` against their contents accepts the changed records. The
+premise that excludes it is a key that pins the status
+(`Requirement.SatisfiedContent.satisfied_of_matches`). -/
+theorem checkContent_accepts_replaced_refutation_of_collision {κ : Type} [DecidableEq κ]
+    (key : Claim → κ) (x e s : String)
+    (hk : key ⟨x, .proven, e, s, [], [], none, none⟩ =
+      key ⟨x, .refuted, e, s, [], [], none, none⟩) :
+    check [⟨x, .refuted, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩]
+        [⟨x, .proven, none, none⟩] ≠ .met ∧
+      checkContent key (ContentInventory.ofClaims key
+        [⟨x, .refuted, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩])
+        [⟨x, .proven, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩]
+        [⟨x, .proven, none, none⟩] = .met := by
+  refine ⟨(checkComplete_accepts_replaced_refutation x e s).1,
+    checkContent_met_iff.2 fun r hr => ?_⟩
+  rw [List.mem_singleton.1 hr]
+  refine ⟨(Requirement.matchesContent_replace_same_key (l₁ := []) ⟨rfl, rfl⟩ ⟨rfl, rfl⟩ hk).2
+    (Requirement.matchesContent_ofClaims key _ _), ?_⟩
+  exact ((checkComplete_met_iff.1 (checkComplete_accepts_replaced_refutation x e s).2.1) _
+    (List.mem_singleton_self _)).2
+
+/-- The same counterexample with the id as the key (`Claim.id`): every two records of one id
+collide. -/
+theorem checkContent_claimId_accepts_replaced_refutation (x e s : String) :
+    check [⟨x, .refuted, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩]
+        [⟨x, .proven, none, none⟩] ≠ .met ∧
+      checkContent Claim.id (ContentInventory.ofClaims Claim.id
+        [⟨x, .refuted, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩])
+        [⟨x, .proven, e, s, [], [], none, none⟩, ⟨x, .proven, e, s, [], [], none, none⟩]
+        [⟨x, .proven, none, none⟩] = .met :=
+  checkContent_accepts_replaced_refutation_of_collision Claim.id x e s rfl
+
+/-- `Requirement.SatisfiedContent.satisfied_of_matches` for a key that pins the assumptions only
+up to their order, as a key that sorts the names of the assumptions does: the verdict reads
+whether a claim carries an assumption, not in which order it names them. -/
+theorem Requirement.SatisfiedContent.satisfied_of_matches_perm {κ : Type} {key : Claim → κ}
+    {inv : ContentInventory κ} {cs cs' : List Claim} {r : Requirement}
+    (hk : ∀ c d, r.Reads c → r.Reads d → key c = key d →
+      c.status = d.status ∧ c.assumptions.Perm d.assumptions ∧ c.domain = d.domain)
+    (hm : r.MatchesContent key inv cs) (h : r.SatisfiedContent key inv cs') : r.Satisfied cs := by
+  have hp : ((cs'.filter r.reads).map key).Perm ((cs.filter r.reads).map key) := h.1.trans hm.symm
+  have pair : ∀ {l l' : List Claim},
+      ((l.filter r.reads).map key).Perm ((l'.filter r.reads).map key) →
+        ∀ x ∈ l, r.Reads x → ∃ y ∈ l', r.Reads y ∧ key x = key y := by
+    intro l l' hl x hx hrx
+    have hkx : key x ∈ (l.filter r.reads).map key :=
+      List.mem_map.2 ⟨x, List.mem_filter.2 ⟨hx, (r.reads_iff x).2 hrx⟩, rfl⟩
+    obtain ⟨y, hy, hyk⟩ := List.mem_map.1 (hl.mem_iff.1 hkx)
+    obtain ⟨hy, hry⟩ := List.mem_filter.1 hy
+    exact ⟨y, hy, (r.reads_iff y).1 hry, hyk.symm⟩
+  refine SatisfiedWith.of_paired (R := fun x y => r.Reads x ∧ r.Reads y ∧ key x = key y)
+    (fun x hx hrx => ?_) (fun y hy hry => ?_) (fun x y hxy => ?_) (fun x y hxy _ hg => ?_)
+    (fun x y hxy hy => ?_) h.2
+  · obtain ⟨y, hy, hry, hk'⟩ := pair hp x hx hrx
+    exact ⟨y, hy, hrx, hry, hk'⟩
+  · obtain ⟨x, hx, hrx, hk'⟩ := pair hp.symm y hy hry
+    exact ⟨x, hx, hrx, hry, hk'.symm⟩
+  · obtain ⟨hrx, hry, hkxy⟩ := hxy
+    exact ⟨hrx.1.trans hry.1.symm, hrx.2.trans hry.2.symm, (hk x y hrx hry hkxy).2.2⟩
+  · obtain ⟨hrx, hry, hkxy⟩ := hxy
+    obtain ⟨hs, ha, _⟩ := hk x y hrx hry hkxy
+    obtain ⟨hna, hnil⟩ := Claim.carried_eq_nil_iff.1 hg.2
+    exact ⟨hs ▸ hg.1, Claim.carried_eq_nil_iff.2
+      ⟨hs ▸ hna, by rw [hnil] at ha; exact ha.symm.eq_nil⟩⟩
+  · obtain ⟨hrx, hry, hkxy⟩ := hxy
+    exact (hk x y hrx hry hkxy).1.trans hy
 
 /-! ## Supports: independent evidence for one conclusion
 
@@ -6618,6 +6963,31 @@ private def testReplaced : List Claim := [testClaim "x" .proven, testClaim "x" .
 #guard testMetContent testReplaced testReplaced testRequirement
 #guard checkContent Claim.evidence (ContentInventory.ofClaims Claim.evidence testIssued)
   testReplaced [testRequirement] = .met
+-- A key that leaves out the range does not see the refutation over [3, 4] moved to [6, 8],
+-- provably elsewhere than the asked [2, 5]: the issued records fail, the moved ones are accepted.
+#guard !testMet [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted]
+    (testRequirementOver 2 5) &&
+  checkContent (fun c => { c with domain := none })
+    (ContentInventory.ofClaims (fun c => { c with domain := none })
+      [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted])
+    [testClaimOver 0 10 .proven, testClaimOver 6 8 .refuted] [testRequirementOver 2 5] = .met
+-- A key that leaves out the assumptions does not see a proof under the assumption `a` replaced
+-- by a proof under none: the issued record fails, the replaced one is accepted.
+#guard !testMet [{ testClaim "x" .proven with assumptions := ["a"] }] testRequirement &&
+  checkContent (fun c => { c with assumptions := [] })
+    (ContentInventory.ofClaims (fun c => { c with assumptions := [] })
+      [{ testClaim "x" .proven with assumptions := ["a"] }])
+    [testClaim "x" .proven] [testRequirement] = .met
+-- With the whole record as the key, both are refused.
+#guard !testMetContent [testClaimOver 0 10 .proven, testClaimOver 3 4 .refuted]
+    [testClaimOver 0 10 .proven, testClaimOver 6 8 .refuted] (testRequirementOver 2 5) &&
+  !testMetContent [{ testClaim "x" .proven with assumptions := ["a"] }] [testClaim "x" .proven]
+    testRequirement
+-- An empty entry and an absent one are the same function value: no record of `x` was issued,
+-- and the requirement is unmet whatever is given, the empty list included.
+#guard checkContent id (ContentInventory.ofClaims id []) [] [testRequirement] ≠ .met &&
+  checkContent id (ContentInventory.ofClaims id []) [testClaim "x" .proven] [testRequirement] ≠
+    .met
 -- Derivation. `derive` states no range and does not reuse evidence over one: with a premise
 -- over a range its conclusion is `unknown`, and `refuted` when that premise is refuted.
 #guard (derive "d" "" "" [testClaimOver 0 10 .proven, testClaim "q" .proven]).status = .unknown
