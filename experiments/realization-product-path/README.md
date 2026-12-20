@@ -37,9 +37,9 @@ P15-P19, and the critical clause of P21). This reading was formed after the resu
   `Evidentc/Realization/SelectControls.lean` `a698571d16d7`,
   `Evidentc/Realization/Examples.lean` `35389fd742cc`, `Evidentc/Realization/Negative.lean`
   `a9c191573793` (`git rev-parse HEAD:<path>`).
-- The reported run is `results/a033987-uncommitted.log`. It ran on HEAD `a033987`, with the
-  files of this directory present in the working tree but not yet committed. A run at the
-  trial commit should replace it under that commit's name.
+- The reported run is `results/f685c4d.log`, at the trial commit `f685c4d` with a clean
+  working tree for this directory and its unit. An earlier run on HEAD `a033987` with these
+  files uncommitted gave the same output after its three header lines.
 - Lean `v4.36.0` (no mathlib, no git dependency, `lake-manifest.json` committed); `rustc
   1.97.1 (8bab26f4f 2026-07-14)` with `RUSTUP_TOOLCHAIN=1.97.1`; naga-cli `30.0.2`; `python3
   -I`, Python 3.13.18.
@@ -78,7 +78,7 @@ These three kinds are kept apart. A guard and a measurement are not proofs.
   record is compared with `pinned`. `pinned` also checks that the record is not equal to any
   of five copies, each with one field changed (NC5). Refusal lists are compared with
   `refuses`, which also checks that the list is not equal to the list with one more element.
-- **Measured.** These come from `results/a033987-uncommitted.log`: the SHA-256 of the three
+- **Measured.** These come from `results/f685c4d.log`: the SHA-256 of the three
   texts, the run of the Rust on 65,537 inputs against the oracle, NC1, NC2, naga on the WGSL,
   and NC7.
 

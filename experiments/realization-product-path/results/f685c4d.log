@@ -1,6 +1,6 @@
 ==> versions
-commit: a03398717361c228f5c35c94d65b9fc7099c2172
-working tree: changes under experiments/realization-product-path or its unit (not committed)
+commit: f685c4dfd1c8f6b3f4845afc0b0216919d9ac07a
+working tree: clean for experiments/realization-product-path and its unit
 Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
 rustc 1.97.1 (8bab26f4f 2026-07-14)
 30.0.2
