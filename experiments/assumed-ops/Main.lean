@@ -17,6 +17,10 @@ import AssumedOps.Claims
 * `manifest`, `check SPEC`: the claims (`AssumedOps.Claims`) and the requirement check.
 * `assumptions`: the table of assumptions that `check` reads (`Claims.assumptionsOf`), one line
   per claim id (`Evidentc.assumptionTableLines`), which `check.sh` pins in `claims.pin`.
+* `subjects`, `domains`, `requires SPEC`: the subject table and the range table that `check`
+  reads (none for every id: `runCheckWith` reads no subject and no range), and the requirements
+  of `SPEC` (`Evidentc.subjectTableLines`, `domainTableLines`, `requirementLines`), which
+  `check.sh` pins in `claims.pin` too.
 
 It imports the core modules only, so it does not link mathlib.
 -/
@@ -96,7 +100,12 @@ def main (args : List String) : IO UInt32 := do
     pure 0
   | ["manifest"] => IO.println Claims.manifest; pure 0
   | ["assumptions"] => IO.print (← orFail (assumptionTableLines Claims.assumptionsOf Claims.all)); pure 0
+  -- `check` runs `runCheckWith`, which reads no subject and no range: these are its tables.
+  | ["subjects"] => IO.print (← orFail (subjectTableLines (fun _ => none) Claims.all)); pure 0
+  | ["domains"] => IO.print (← orFail (domainTableLines (fun _ => none) Claims.all)); pure 0
+  | ["requires", spec] => IO.print (← orFail (parseAllowingProfile spec >>= requirementLines)); pure 0
   | ["check", spec] => runCheckWith Claims.assumptionsOf Claims.all spec
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | rust-poly | vectors | manifest | assumptions | check SPEC)"
+    IO.eprintln ("usage: generate (rust | wesl | rust-poly | vectors | manifest | assumptions | " ++
+      "subjects | domains | requires SPEC | check SPEC)")
     pure 2
