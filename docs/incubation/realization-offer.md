@@ -195,8 +195,11 @@ not as one `./check.sh`; the PASS, FAIL and INCOMPLETE lines of each step are in
 
 ### Independent review
 
-«PENDING: link to a public review comment on the trial's draft pull request, by a reviewer that
-did not write the trial, naming the trial commit, with its finding per unit.»
+https://github.com/kamiazya/takakazu/pull/850#issuecomment-7895146639, by a reviewer that did
+not write the trial, naming the trial commit `3c92aab` and the record commit `9231f0d`, with its
+finding per unit: S refuted as registered (P4 and P3(c) falsified by M7 and M8, P1
+incomplete); O holds at C2 and at C6a; F holds at C6a; I as above. The review's two rounds of
+findings were fixed in `d8244d8` and `9231f0d`.
 
 ### Mapping
 
