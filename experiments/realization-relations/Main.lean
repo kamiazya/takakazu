@@ -108,9 +108,6 @@ example := @Evidentc.Ir.Program.toWgsl?_eval
 example := @Evident.Verification.Assurance.combineStatus_le
 example := @Evident.Verification.Assurance.le_combineStatus
 
-/-- A claim of the assurance model as a manifest claim. -/
-def ofStd (c : Evident.Verification.Assurance.Claim) : Claim := ⟨c.id, c.status, c.evidence, c.scope⟩
-
 def theoremClaims : List Claim := [
   ⟨"one_machine_type_several_domains", .proven,
     "RealizationRelations.mod32_add, RealizationRelations.mod32_mul, RealizationRelations.mod32_sub, RealizationRelations.natBelow_add, RealizationRelations.bits32_xor, RealizationRelations.bits32_and, RealizationRelations.f32_partial_many, RealizationRelations.one_word_four_readings",
@@ -161,7 +158,7 @@ def otherClaims (provenCount : Nat) : List Claim := [
     "not proven or not attempted: a record that bundles all operations and laws of a domain (preservation is stated per operation, and is vacuous for a relation that relates nothing); operations with other than two arguments in the exact case and other than one in the approximate case; preservation of predicates and of an order; transfer of laws other than commutativity; binary32 arithmetic as a realization of real or rational arithmetic; error terms that are not integers in a common unit (relative errors, ulps); realizations whose representation is a program state or a buffer; target types and APIs, which are left to planned separate experiments (docs/type-realization-plan.md)"⟩]
 
 def claims : List Claim :=
-  let proven := theoremClaims ++ (links.map ofStd) ++ [ofStd endToEnd]
+  let proven := theoremClaims ++ (links.map Evidentc.Claim.ofStd) ++ [Evidentc.Claim.ofStd endToEnd]
   proven ++ otherClaims (proven.filter (·.status == .proven)).length
 
 -- Every claim id is used once.
