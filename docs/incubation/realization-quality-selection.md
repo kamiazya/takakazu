@@ -26,7 +26,7 @@ Each unit is placed by its own pull request.
 | # | Unit | Destination | Owner | Modules | Responsibility (one sentence) | Depends on | Placed by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `computation-realization/relation` | `evident-std-core` | `Evident.Computation.Realization` | `Evident.Computation.Realization` | The relation between a model and an implementation on representations, the accuracy a use requires, needs, and the fit of a realization to a need, with no evidence, no choice and no code generation. | Lean core | #836 |
-| 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with no evaluation. | Lean core | the pull request that places unit 2 |
+| 2 | `computation-quality/requirement` (proposed name) | `evident-std-core` | `Evident.Computation.Quality` | `Evident.Computation.Quality` | The target-independent statement of a quality requirement over candidates (metrics with a direction, hard bounds, objectives in priority order, a tie rule), as data with no evaluation. | Lean core | #837 |
 | 3 | `realization-plan/check` | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Plan`, `Evidentc.Realization.Examples`, `Evidentc.Realization.Negative` | The compiler's side of a realization: a plan for a need at the compiler's sites, its lowering through the u32 frontend, and `Plan.check`, which binds the claim it checks to the printed generated code and its input range. | unit 1; `Evident.Verification.Assurance`; `Evidentc.Frontend` | not yet placed |
 | 4 | `realization-selection/select` (proposed name) | `evidentc-core` | `Evidentc.Realization` | `Evidentc.Realization.Select`, `Evidentc.Realization.SelectControls` | `selectWith`: selecting one candidate by a quality requirement, with each candidate's evidence judged only by `Assurance.check` under one profile, and the record of the selection. | unit 2; `Evident.Verification.Assurance` | not yet placed |
 
@@ -288,7 +288,7 @@ P19 is not met. None of these is about unit 1 or unit 2.
 `notLowerable`, the theorems and modules that its correspondence table does not list, and the
 features of newer drafts (`Offer`, a use's own requirements, allowed assumptions, `StaticCost`,
 `f32` realizations, `Environment`, capability preselection). None of them is placed by #836 or
-by the pull request that places unit 2. Of unit 2, the trial did not try: a requirement with
+by #837. Of unit 2, the trial did not try: a requirement with
 more than one hard bound; a value equal to the limit of a bound on a higher-is-better metric
 (the values against `inputBits` at least 30 are 29, 16 and 32); an objective on a
 higher-is-better metric (every objective of `Q1` to `Q6` is lower-is-better); a requirement
@@ -417,7 +417,7 @@ responsibility does not arise for unit 2. What the trials did with each declarat
 they did not try, is under trial 1 ("What it tried of unit 2") and trial 2 ("P2 to P7 and
 P11" and "Not incubated by this trial").
 
-**What the trials tried that is not placed by the pull request that places unit 2, and why.**
+**What the trials tried that is not placed by #837, and why.**
 
 | Tried | Not placed because |
 | --- | --- |
@@ -440,6 +440,6 @@ P11" and "Not incubated by this trial").
 | Unit | Pull request | Record at its placing commit |
 | --- | --- | --- |
 | 1 `computation-realization/relation` | #836 | this file, at the commit that merges #836 |
-| 2 `computation-quality/requirement` | the pull request that places unit 2 | this file, at the commit that merges that pull request |
+| 2 `computation-quality/requirement` | #837 | this file, at the commit that merges that pull request |
 | 3 `realization-plan/check` | not yet placed | |
 | 4 `realization-selection/select` | not yet placed | |
