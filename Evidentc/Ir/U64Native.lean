@@ -27,8 +27,11 @@ accepts the function `f` only where the pair program built back from it,
 holds, and every parameter and binding name of `f` is `Target.validName` (`namesValid`): the
 names `n` are the names of the halves without `_hi` and `_lo`, so halves `self_hi` and
 `self_lo`, valid names of the IR, would give a Rust parameter `self`, and a half `_hi` the empty
-name (`toNative?_namesValid`). Every other program is refused, among them a program with a shift by `32` or more,
-whose pair does not keep the half that it shifts out.
+name (`toNative?_namesValid`). `toNative?` does not call `ArrayProgram.checked`, so the names
+are checked for every input, including a program that never passed that check (halves such as
+`X_hi`, or with a newline or parentheses in the name, were printed verbatim before this check).
+Every other program is refused, among them a program with a shift by `32` or more, whose pair
+does not keep the half that it shifts out.
 
 ## The theorem
 
@@ -565,21 +568,32 @@ example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].al
 
 /-! The parameter and binding names: halves `self_hi`, `self_lo` and `type_hi`, `type_lo` are
 valid names of the IR (the pair program is `ArrayProgram.checked`), but they would give a Rust
-parameter `self` and a binding `type`; a parameter of halves `_hi`, `_lo` would be empty. Both
-programs are refused with `invalidLiftedNameMessage`; the same program with `x` and `y` is
-accepted. -/
+parameter `self` and a binding `type`; a parameter of halves `_hi`, `_lo` would be empty, and its
+pair program is `ArrayProgram.checked` too. Both programs are refused with
+`invalidLiftedNameMessage`, and so is the program with the valid parameter `x` and only the
+binding `type`; the same program with `x` and `y` is accepted. -/
 
 /-- `self ^ 1` bound to `type`, as a pair program. -/
 private def keywordPairs : ArrayProgram :=
   (⟨"f", ["self"], [("type", .xor (.var "self") (.lit 1))], [.var "type"]⟩ :
     Rust.FnDef).toPairProgram
 
+/-- `type = x ^ 1`: the parameter is valid, the binding is a keyword. -/
+private def keywordLetPairs : ArrayProgram :=
+  (⟨"f", ["x"], [("type", .xor (.var "x") (.lit 1))], [.var "type"]⟩ :
+    Rust.FnDef).toPairProgram
+
+/-- The identity on one `u64` parameter of the empty name, as a pair program. -/
+private def emptyPairs : ArrayProgram := (⟨"f", [""], [], [.var ""]⟩ : Rust.FnDef).toPairProgram
+
 /-- `y = x ^ 1`. -/
 private def validFn : Rust.FnDef := ⟨"f", ["x"], [("y", .xor (.var "x") (.lit 1))], [.var "y"]⟩
 
-example : keywordPairs.checked = true ∧ idPairs.checked = true := by decide +kernel
+example : keywordPairs.checked = true ∧ emptyPairs.checked = true ∧
+    keywordLetPairs.checked = true ∧ idPairs.checked = true := by
+  decide +kernel
 
-example : [keywordPairs, (⟨"f", [""], [], [.var ""]⟩ : Rust.FnDef).toPairProgram].all (fun p =>
+example : [keywordPairs, emptyPairs, keywordLetPairs].all (fun p =>
     match toNative? "f" p with
     | .error m => m == invalidLiftedNameMessage
     | .ok _ => false) = true := by
