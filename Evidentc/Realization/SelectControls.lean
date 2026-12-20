@@ -67,8 +67,9 @@ fixtures are those of `Evidentc.Realization.Example`.
 8. **Allowed assumptions** (`selectWithAllowing`). `splitSqrt` is `split` with a proof that
    names the assumption `sqrtModel`. Under every allowing profile `realizesAllowing allowed`
    whose list does not hold `sqrtModel`, the default `[]` among them, it is never chosen,
-   whatever the other candidates are (`sqrt_not_allowed_never_chosen`); with a claim that is
-   tested and names only `sqrtModel`, it is never chosen whatever is allowed
+   nor the name that a tie rule chose, whatever the other candidates are
+   (`sqrt_not_allowed_never_chosen`); with a claim that is tested and names only `sqrtModel`,
+   it is never chosen nor the name that a tie rule chose, whatever is allowed
    (`sqrt_tested_never_chosen`); with `sqrtModel` allowed, it is admitted
    (`sqrt_allowed_admitted`). The entry does not take `Selection.Facts` either.
 
@@ -567,14 +568,16 @@ theorem shared_subject_no_best :
 
 /-- **An assumption that is not allowed is never adopted.** For every allowed list without
 `sqrtModel`, `[]` among them, `splitSqrt`, whose proof names `sqrtModel`, is never chosen,
-whatever the other candidates are. -/
+and is not the name that a tie rule chose, whatever the other candidates are. -/
 theorem sqrt_not_allowed_never_chosen {ks : List Candidate} (h : splitSqrt ∈ ks)
-    {allowed : List String} (ha : "sqrtModel" ∉ allowed) (d : Option Quality.Metric) :
-    (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
-      .chosen "split" d :=
-  (selectRecordAllowing_not_allowed_not_chosen (c := splitSqrt) h (List.mem_singleton_self _)
-    (List.mem_singleton_self _) ⟨rfl, rfl⟩ (a := "sqrtModel") (by decide) ha
-    fun k hk _ => by rw [List.mem_singleton.1 hk]; exact Assurance.Claim.sameRange_refl _).1 d
+    {allowed : List String} (ha : "sqrtModel" ∉ allowed) :
+    (∀ d, (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
+      .chosen "split" d) ∧
+    ∀ names, (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
+      .tieBroken "split" names :=
+  selectRecordAllowing_not_allowed_not_chosen_of_no_domain (c := splitSqrt) h
+    (List.mem_singleton_self _) (by decide) (List.mem_singleton_self _) ⟨rfl, rfl⟩
+    (a := "sqrtModel") (by decide) ha
 
 /-- `splitSqrt` with a tested claim that names only `sqrtModel`. -/
 def splitSqrtTested : Candidate :=
@@ -583,16 +586,19 @@ def splitSqrtTested : Candidate :=
       status := .tested, assumptions := ["sqrtModel"] }] }
 
 /-- **Allowing does not make up for evidence.** A tested claim is below `proven`, so
-`splitSqrtTested` is never chosen, for every allowed list, `sqrtModel` included. -/
+`splitSqrtTested` is never chosen, and is not the name that a tie rule chose, for every
+allowed list, `sqrtModel` included. -/
 theorem sqrt_tested_never_chosen {ks : List Candidate} (h : splitSqrtTested ∈ ks)
-    (allowed : List String) (d : Option Quality.Metric) :
-    (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
-      .chosen "split" d :=
+    (allowed : List String) :
+    (∀ d, (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
+      .chosen "split" d) ∧
+    ∀ names, (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
+      .tieBroken "split" names :=
   (selectRecordAllowing_level_not_chosen (c := splitSqrtTested) h (List.mem_singleton_self _)
     (by
       show ¬ (retarget splitSqrtTested.subject
         { claim := "realizes", required := .proven }).SatisfiedLevel splitSqrtTested.claims
-      decide)).1 d
+      decide))
 
 /-- With `sqrtModel` allowed, `splitSqrt` has no reason to exclude it. -/
 theorem sqrt_allowed_admitted :

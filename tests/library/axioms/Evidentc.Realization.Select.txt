@@ -11,6 +11,7 @@
 'Evidentc.Realization.Candidate.mem_adopted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.mem_adopted_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.mem_allowingProfile' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Candidate.satisfiedAllowing_adopted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.Admitted.admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.Admitted.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.retarget_of_none' does not depend on any axioms
@@ -38,10 +39,10 @@
 'Evidentc.Realization.best_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.eq_of_map_nodup' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.exists_mem_admitted_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.findByName_of_mem' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.findByName_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.keptBy_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.keptBy_nil' does not depend on any axioms
-'Evidentc.Realization.lookup_of_mem' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.lookup_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.meets_of_exclusions_nil' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.mem_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_bestCandidates' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -57,15 +58,25 @@
 'Evidentc.Realization.selectRecordAllowing_not_allowed_not_chosen' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evidentc.Realization.selectRecordAllowing_not_allowed_not_chosen_of_no_domain' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evidentc.Realization.selectRecordAllowing_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectRecordAllowing_profile_eq_none_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evidentc.Realization.selectRecordAllowing_tieBroken' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectRecordAllowing_unknown_not_chosen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.selectRecordAllowing_unknown_not_chosen_of_no_domain' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evidentc.Realization.selectWithAllowing_adopted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWithAllowing_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWithAllowing_record' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWithAllowing_refusals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.selectWithAllowing_refusals_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWithAllowing_unconditional' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_chosen_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_chosen_best_first' depends on axioms: [propext, Classical.choice, Quot.sound]
