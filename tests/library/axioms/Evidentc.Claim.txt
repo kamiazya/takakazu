@@ -1,4 +1,6 @@
 'Evidentc.AssumptionTable.Forgets.weakens' does not depend on any axioms
+'Evidentc.AssumptionTable.joinNames_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.AssumptionTable.line_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Claim.ofStd_assumed' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_established' depends on axioms: [propext]
 'Evidentc.Claim.ofStd_of_assumptions_eq_nil' depends on axioms: [propext]
@@ -95,3 +97,5 @@
 '_private.Evidentc.Claim.0.Evidentc.exists_of_mem_mapM' depends on axioms: [propext, Quot.sound]
 '_private.Evidentc.Claim.0.Evidentc.forall_of_mapM' depends on axioms: [propext, Quot.sound]
 '_private.Evidentc.Claim.0.Evidentc.mapM_ok_map' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Claim.0.Evidentc.plainName_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Claim.0.Evidentc.sep_unique' depends on axioms: [propext]
