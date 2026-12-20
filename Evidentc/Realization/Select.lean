@@ -1402,14 +1402,18 @@ theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
   unfold Selection.retarget
   split <;> exact ⟨rfl, rfl, rfl⟩
 
+/-- The profile as it is asked of the candidate: its own requirements as written, then the
+requirements of `p`, each through `retarget` with the candidate's subject. -/
+theorem Candidate.profile_eq (p : Assurance.Profile) (c : Candidate) :
+    c.profile p = c.own ++ p.map (Selection.retarget c.subject) := rfl
+
 /-- **Without own requirements, the profile alone.** A candidate whose `own` is empty, as for
 every candidate written without the field, is asked the profile `p` alone, each requirement
 that states no subject about the candidate's own subject: the profile of the version before
 the field. -/
 theorem Candidate.profile_of_own_nil {c : Candidate} (h : c.own = []) :
     c.profile p = p.map (Selection.retarget c.subject) := by
-  unfold Candidate.profile
-  rw [h, List.nil_append]
+  rw [Candidate.profile_eq, h, List.nil_append]
 
 /-- Without own requirements, what is known of a candidate is what the version before the
 field computed: its name, its values and the verdict of `Assurance.check` on its claims for
@@ -1488,8 +1492,8 @@ theorem Candidate.facts_claims_perm {c c' : Candidate} (hn : c.name = c'.name)
     (hs : c.subject = c'.subject) (hv : c.values = c'.values) (ho : c.own = c'.own)
     (hc : c.claims.Perm c'.claims) :
     c.facts p = c'.facts p := by
-  unfold Candidate.facts Candidate.profile
-  rw [hn, hs, hv, ho, Assurance.check_perm hc]
+  unfold Candidate.facts
+  rw [Candidate.profile_eq, Candidate.profile_eq, hn, hs, hv, ho, Assurance.check_perm hc]
 
 /-- **The order of a candidate's claims does not matter.** Reordering the claims of each
 candidate, by any `f` that keeps the name, the subject, the values and the own requirements of
