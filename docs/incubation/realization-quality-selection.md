@@ -839,7 +839,7 @@ the files `Evidentc/Realization/Select.lean` and `SelectControls.lean`.
 every commit of trials 1 to 3 (blob `a698571d16d7`). `Select.lean` is the file at those commits
 (blob `c6171476d985`) with its module documentation changed, and nothing else
 ([The documentation of `Select`](#the-documentation-of-select)); the file placed is blob
-`edd462c8d422`. Every declaration therefore has the same full name and the same statement. They
+`3275eef6c297`. Every declaration therefore has the same full name and the same statement. They
 are built by the globs of the library `Evidentc` and are not imported by the root module
 `Evidentc`, as at `1771018`, where `Evidentc.lean` is the same blob as on the base of #839.
 `Select` imports `Evident.Computation.Quality` (unit 2) and `Evident.Verification.Assurance`,
@@ -892,9 +892,15 @@ functions above.
 - a weaker claim over a range other than that of a claim that meets the requirement: no trial
   builds one beside a proof; the corrected item 6 rests on `Assurance` and on the evaluation
   above, not on a trial;
+- a refuted claim among a candidate's claims (item 5 of "Changed in meaning"): no trial code
+  builds a claim with the status `refuted`;
+- a profile with more than one requirement: every profile that trial code passes to
+  `selectWith` has at most one (`Cases.lean:135-144` at `daaefe5`, `Fixture.lean:114-119` at
+  `b29f55d`);
 - the theorems marked "no" above, and the module `SelectControls`, which no trial imports (no
-  Lean file of a trial names it; the preregistrations and READMEs of trials 2 and 3 and trial
-  3's `check.sh` name its blob only).
+  Lean file of a trial names it; trial 2's preregistration names it as part of the unit, at
+  `PREREGISTRATION.md:18`, and the preregistrations and READMEs of trials 2 and 3 and trial 3's
+  `check.sh` name its blob, but no trial code runs it).
 
 The theorems marked "no", and those used only inside proofs, are placed with their modules; no
 trial code states anything with them, and the ones marked "no" are not incubated by a trial.

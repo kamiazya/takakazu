@@ -98,8 +98,8 @@ the same range also meets its level without an assumption (`Assurance.Requiremen
 `Assurance.Requirement.not_serves_of_not_good`). So a correct but weaker claim of a candidate,
 at a lower level or with an assumption, with the id and the subject that the requirement reads
 and over the same range as a claim that meets the requirement, makes the requirement unmet,
-and the candidate is excluded with `unmetAssurance`, although that claim alone meets the
-requirement. The example `twoClaims .proven .tested` below pins this, in either order
+unless a claim over another range serves it, and the candidate is then excluded with
+`unmetAssurance`, although that claim alone meets the requirement. The example `twoClaims .proven .tested` below pins this, in either order
 of the claims. A record over another range is not compared
 (`Assurance.Requirement.Serves.cons_of_other_range`): a weaker claim over a range that no
 supporting claim states leaves a met requirement met, when it is not a refutation that applies
@@ -377,7 +377,7 @@ neither stronger nor weaker than the reading by the requirement as written:
 6. a claim about the candidate's subject that carries an assumption, or is below the level
    asked, had no effect before and now counts, as such a claim that states no subject counted
    before: over the same range as a claim that meets the requirement, it makes the requirement
-   unmet, unless a claim over another range meets it; over a range that no supporting claim
+   unmet, unless a claim over another range serves it; over a range that no supporting claim
    states, it leaves a met requirement met, when its range is well-formed and it is not a
    refutation that applies (item 5).
 
