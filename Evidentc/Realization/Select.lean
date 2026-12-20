@@ -2139,11 +2139,13 @@ theorem Candidate.mem_allowingProfile {c : Candidate} {r : Assurance.AllowingReq
 
 /-- With nothing allowed, the verdict is that of `Assurance.check`
 (`Assurance.checkAllowing_nil`). -/
-theorem Candidate.factsAllowing_nil (p : Assurance.Profile) (c : Candidate) :
+theorem Candidate.factsAllowing_nil (p : Assurance.Profile) (c : Candidate)
+    (hown : c.own = []) :
     c.factsAllowing (p.map fun r => { toRequirement := r }) = c.facts p := by
   have hp : c.allowingProfile (p.map fun r => { toRequirement := r }) =
       (c.profile p).map fun r => { toRequirement := r } := by
-    unfold Candidate.allowingProfile Candidate.profile
+    rw [Candidate.profile_of_own_nil hown]
+    unfold Candidate.allowingProfile
     rw [List.map_map, List.map_map]
     rfl
   unfold Candidate.factsAllowing Candidate.facts Selection.allowingVerdict
@@ -2157,10 +2159,11 @@ theorem Candidate.factsAllowing_nil (p : Assurance.Profile) (c : Candidate) :
 with no allowed assumption, the record of `selectWithAllowing`, with its profile, exclusions,
 reasons, comparison and decision, is the record of `selectWith p`. -/
 theorem selectRecordAllowing_nil (p : Assurance.Profile) (q : Quality.Requirement)
-    (ks : List Candidate) :
+    (ks : List Candidate) (hown : ∀ c ∈ ks, c.own = []) :
     selectRecordAllowing (p.map fun r => { toRequirement := r }) q ks = selectWith p q ks := by
-  have hf : Candidate.factsAllowing (p.map fun r => { toRequirement := r }) =
-      Candidate.facts p := funext (Candidate.factsAllowing_nil p)
+  have hf : ks.map (Candidate.factsAllowing (p.map fun r => { toRequirement := r })) =
+      ks.map (Candidate.facts p) :=
+    List.map_congr_left fun c hc => Candidate.factsAllowing_nil p c (hown c hc)
   have hp : recordProfile (p.map fun r => ({ toRequirement := r } :
       Assurance.AllowingRequirement)) = some p := by
     unfold recordProfile
@@ -2233,11 +2236,11 @@ candidate meet `p` under `Assurance.checkAllowing` and no assumption is adopted,
 requirements of `p`, without their allowed lists, under the plain `Assurance.check`, which
 allows no assumption. -/
 theorem Candidate.check_met_of_adopted_nil {c : Candidate}
-    (hmet : (c.factsAllowing p).assurance = .met) (hnil : c.adopted p = []) :
+    (hmet : (c.factsAllowing p).assurance = .met) (hnil : c.adopted p = []) (hown : c.own = []) :
     Assurance.check c.claims (c.profile (p.map (·.toRequirement))) = .met := by
   have hall := Assurance.checkAllowing_eq_nil_iff.1 (allowingVerdict_eq_met_iff.1 hmet)
   refine Assurance.check_met_iff.2 fun r' hr' => ?_
-  unfold Candidate.profile at hr'
+  rw [Candidate.profile_of_own_nil hown] at hr'
   rw [List.map_map] at hr'
   obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hr'
   have hs := hall _ (Candidate.mem_allowingProfile (c := c) hr)
@@ -2510,7 +2513,7 @@ theorem selectWithAllowing_adopted {n : String}
 states the decided candidate with no adopted assumption, that candidate's claims meet the
 requirements of the profile, without their allowed lists, under the plain `Assurance.check`. -/
 theorem selectWithAllowing_unconditional {n : String}
-    (h : (selectWithAllowing p q ks).adopted = some (n, [])) :
+    (h : (selectWithAllowing p q ks).adopted = some (n, [])) (hown : ∀ c ∈ ks, c.own = []) :
     ∃ c ∈ ks, c.name = n ∧
       Assurance.check c.claims (c.profile (p.map (·.toRequirement))) = .met := by
   have hd : (selectRecordAllowing p q ks).decision.decided = some n := by
@@ -2526,7 +2529,8 @@ theorem selectWithAllowing_unconditional {n : String}
   obtain ⟨c, hc, rfl, he, hrec⟩ := selectWithAllowing_adopted hd
   rw [h] at hrec
   have hnil : c.adopted p = [] := (Prod.mk.inj (Option.some.inj hrec)).2.symm
-  exact ⟨c, hc, rfl, Candidate.check_met_of_adopted_nil (meets_of_exclusions_nil he).2.2 hnil⟩
+  exact ⟨c, hc, rfl,
+    Candidate.check_met_of_adopted_nil (meets_of_exclusions_nil he).2.2 hnil (hown c hc)⟩
 
 /-- **The reasons name the assumptions that are not allowed** (soundness). Each entry of the
 refusals is that of a candidate that was given, and lists exactly the requirements that
