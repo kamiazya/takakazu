@@ -77,10 +77,14 @@ code that issues the claims: it is written by hand and committed, and reviewed a
 `verify` fails when a claim id has no line or another number of records, and when a line names
 an id with no record. It is never written to the pin, and `--update` neither writes nor
 changes it: when the records differ from it, `--update` writes nothing and fails, so that a
-removed record (a refuted one included) cannot be accepted by regenerating the pin alone. A
-path whose first component is `out` or `.lake`, the path of PIN and the path of a manifest are
-refused. Nothing else checks that the file was written by hand: a unit could still generate
-it before calling the script, which is seen only by reading its check.
+removed record (a refuted one included) cannot be accepted by regenerating the pin alone. The
+path is resolved against the directory the script runs in (the unit's, which the manifest paths
+are relative to), symbolic links of its directories included, and refused when it is itself a
+symbolic link, when it resolves outside that directory or under a directory named `out` or
+`.lake` in any case, and when it is the same file as PIN or a manifest (by its resolved path,
+or as a hard link). Nothing else checks that the file was written by hand: a unit could still
+generate it under another name before calling the script, which is seen only by reading its
+check.
 
 The pin. The first line is `# claims-pin v1`, or `# claims-pin v2` when the pin has a line of
 a kind (below). Then one line per claim record and one per line of a kind, all sorted, each
@@ -517,10 +521,28 @@ def read_requires(path):
 def read_expect(path, pin, manifests):
     """The expected numbers of records at `path`, as {claim id: count}. The file is written by
     hand and committed; a path that names generated output is refused."""
-    norm = posixpath.normpath(path.replace("\\", "/"))
-    if norm.split("/")[0] in ("out", ".lake") or norm in {posixpath.normpath(p) for p in manifests + [pin]}:
-        raise Rejected(f"expectation {path}: names the pin, a manifest or generated output (out/, "
-                       ".lake/); the expectation is a file written by hand and committed")
+    # The unit's directory is the one this script runs in: the pin names the manifests by paths
+    # relative to it. The path is resolved (symbolic links of the directories included) before
+    # it is compared, so that no other spelling of a generated file passes.
+    if os.path.islink(path):
+        raise Rejected(f"expectation {path}: is a symbolic link; the expectation is a file written "
+                       "by hand and committed")
+    unit = os.path.realpath(os.getcwd())
+    real = os.path.realpath(path)
+    rel = os.path.relpath(real, unit)
+    parts = rel.replace("\\", "/").split("/")
+    if os.path.isabs(rel) or parts[0] == "..":
+        raise Rejected(f"expectation {path}: is outside the unit's directory {unit}")
+    if any(p.casefold() in ("out", ".lake") for p in parts[:-1]):
+        raise Rejected(f"expectation {path}: is generated output (under out/ or .lake/); the "
+                       "expectation is a file written by hand and committed")
+    for other in manifests + [pin]:
+        same = os.path.realpath(other) == real
+        if not same and os.path.exists(other) and os.path.exists(path):
+            same = os.path.samefile(other, path)
+        if same:
+            raise Rejected(f"expectation {path}: is the pin or a manifest ({other}); the expectation "
+                           "is a file written by hand and committed")
     expect = {}
     for number, line in enumerate(lines_of(read_text(path, "expectation")), 1):
         where = f"expectation {path}, line {number}"
@@ -1430,8 +1452,28 @@ CASES += [
       run(V2CHECK, 1, "domain of claim=matches_ref: replaced")]),
     ("v2: an expectation that is generated output, the pin or a manifest is refused",
      [w2(), run(PIN + V2[:-1] + ["out/expect.txt"] + M, 1, "generated output"),
-      run(PIN + V2[:-1] + ["pin.txt"] + M, 1, "generated output"),
+      run(PIN + V2[:-1] + ["pin.txt"] + M, 1, "is the pin or a manifest"),
       run(PIN + V2[:-1] + ["./out/a.json"] + M, 1, "generated output")]),
+    ("v2: an expectation under out/ by an absolute path, a symbolic link or another case",
+     [w2(), ("write", {"out/gen.expect": EXP}), V2UPDATE,
+      run(PIN + V2[:-1] + [lambda: os.path.abspath("out/gen.expect")] + M, 1, "generated output"),
+      ("symlink", "out/gen.expect", "link.expect"),
+      run(PIN + V2[:-1] + ["link.expect"] + M, 1, "is a symbolic link"),
+      ("symlink", "out", "gen"), run(PIN + V2[:-1] + ["gen/gen.expect"] + M, 1, "generated output"),
+      ("mkdir", "OUT"), ("write", {"OUT/x": EXP}), run(PIN + V2[:-1] + ["OUT/x"] + M, 1, "generated output"),
+      ("mkdir", ".Lake"), ("write", {".Lake/x": EXP}),
+      run(PIN + V2[:-1] + [".Lake/x"] + M, 1, "generated output"),
+      run(V2CHECK, 0)]),
+    ("v2: an expectation that is the pin or a manifest by another name, or outside the unit",
+     [w2(), V2UPDATE,
+      run(PIN + V2[:-1] + [lambda: os.path.abspath("pin.txt")] + M, 1, "is the pin or a manifest"),
+      ("hardlink", "out/a.json", "hard.expect"),
+      run(PIN + V2[:-1] + ["hard.expect"] + M, 1, "is the pin or a manifest (out/a.json)"),
+      ("hardlink", "pin.txt", "pin.expect"),
+      run(PIN + V2[:-1] + ["pin.expect"] + M, 1, "is the pin or a manifest (pin.txt)"),
+      ("write", {"../outside.expect": EXP}),
+      run(PIN + V2[:-1] + ["../outside.expect"] + M, 1, "outside the unit's directory"),
+      run(V2CHECK, 0)]),
     ("v2: an expectation without a claim's id, malformed, or empty",
      [w2(expect=without(EXP, "sum_exact")), run(V2CHECK, 1, "claim sum_exact: 1 record(s) and no expected count"),
       w2(expect=EXP.replace("sum_exact\t1", "sum_exact\t0")), run(V2CHECK, 1, "malformed"),
@@ -1469,6 +1511,12 @@ def self_test():
                         for name, text in step[1].items():
                             with open(name, "w", encoding="utf-8", newline="") as handle:
                                 handle.write(text)
+                    elif step[0] == "symlink":
+                        os.symlink(step[1], step[2])
+                    elif step[0] == "hardlink":
+                        os.link(step[1], step[2])
+                    elif step[0] == "mkdir":
+                        os.makedirs(step[1])
                     elif step[0] == "edit":
                         with open(step[1], encoding="utf-8", newline="") as handle:
                             before = handle.read()
@@ -1480,6 +1528,9 @@ def self_test():
                             handle.write(after)
                     else:
                         _, argv, code, present, absent = step
+                        # An argument may be a function, called here: an absolute path is only
+                        # known in the case's own directory.
+                        argv = [a() if callable(a) else a for a in argv]
                         got, text = call(argv)
                         missing = [p for p in present if p not in text]
                         extra = [a for a in absent if a in text]

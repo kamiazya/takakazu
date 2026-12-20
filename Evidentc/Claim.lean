@@ -2057,10 +2057,11 @@ theorem AssumptionTable.line_injective {id l : String} {e e' : Option (List Stri
     simp only [entryText, String.append_right_inj] at h'
     exact congrArg some (joinNames_injective p p' h'.symm)
 
-/-- A subject that a line of a printed subject table can hold: not empty, and without a tab or
-a line break. -/
+/-- A claim id or a subject that a printed subject table, range table or line of requirements
+can hold: not empty, not `-` (which stands for none), and without a tab or a line break. This is
+what `scripts/claims-pin.py` accepts, so that the printers refuse every value it rejects. -/
 def SubjectTable.plain (s : String) : Bool :=
-  s != "" && s.toList.all fun c => c != '\t' && c != '\n' && c != '\r'
+  s != "" && s != "-" && s.toList.all fun c => c != '\t' && c != '\n' && c != '\r'
 
 /-- An entry of a subject table as text: `none` for `none`, and `subject<TAB>s` for `some s`. -/
 def SubjectTable.entryText : Option String → String
@@ -2068,13 +2069,13 @@ def SubjectTable.entryText : Option String → String
   | some s => "subject\t" ++ s
 
 /-- The line of a printed subject table for the claim id `id` with the subject `subject`:
-`<id><TAB><entry text>` and a line break. An error for an id that is empty or has a tab or a
-line break, and for a subject that is not `SubjectTable.plain`, as `AssumptionTable.line`. -/
+`<id><TAB><entry text>` and a line break. An error for an id or a subject that is not
+`SubjectTable.plain`. -/
 def SubjectTable.line (id : String) (subject : Option String) : Except String String :=
-  if id == "" || id.toList.any (fun c => c == '\t' || c == '\n' || c == '\r') then
-    .error s!"subject table: the claim id {id.quote} is empty or has a tab or a line break"
+  if !plain id then
+    .error s!"subject table: the claim id {id.quote} is empty, - or has a tab or a line break"
   else if (subject.map plain).getD true then .ok (id ++ "\t" ++ entryText subject ++ "\n")
-  else .error s!"subject table: the subject of {id} is empty or has a tab or a line break"
+  else .error s!"subject table: the subject of {id} is empty, - or has a tab or a line break"
 
 /-- The subject table `subjectOf` (the table that `runCheckWithAbout`, `requirementMetOver` and
 `unmetProfileOver` read) printed for the ids of `claims`, one line per id
@@ -2083,8 +2084,8 @@ This is the format that `scripts/claims-pin.py verify --subjects` reads, so that
 the subjects that its check reads: the manifest has no field for them, and without this a
 subject changed in the table changes no file that a check compares. The line of an id
 determines its entry (`SubjectTable.line_injective`). As for `assumptionTableLines`, only the
-ids of `claims` are printed, and the script rejects more than this function refuses (a subject
-`-`). -/
+ids of `claims` are printed; unlike `assumptionTableLines`, this function refuses every id and
+subject that the script rejects. -/
 def subjectTableLines (subjectOf : String → Option String) (claims : List Claim) :
     Except String String :=
   String.join <$> (claims.map (·.id)).eraseDups.mapM fun id => SubjectTable.line id (subjectOf id)
@@ -2113,10 +2114,11 @@ theorem SubjectTable.line_injective {id l : String} {s s' : Option String}
     have t := congrArg String.toList h'
     simp [entryText] at t
 
-/-- A variable name that the JSON text of a range holds without an escape: not empty, and
-without `"`, `\` and a control character (below U+0020), which JSON would escape. -/
+/-- A variable name that the JSON text of a range holds without an escape: not empty, not `-`
+(which `scripts/claims-pin.py` rejects), and without `"`, `\` and a control character (below
+U+0020), which JSON would escape. -/
 def DomainTable.plainVar (s : String) : Bool :=
-  s != "" && s.toList.all fun c => c != '"' && c != '\\' && decide (0x20 ≤ c.toNat)
+  s != "" && s != "-" && s.toList.all fun c => c != '"' && c != '\\' && decide (0x20 ≤ c.toNat)
 
 /-- One constraint of a range as JSON, `{"hi":<hi>,"lo":<lo>,"var":"<name>"}`: the keys sorted,
 no space, the integers in decimal. For a name that is `DomainTable.plainVar` this is the
@@ -2141,12 +2143,12 @@ def DomainTable.entryText : Option Evident.Verification.Assurance.Domain → Str
   | some d => "range\t" ++ json d
 
 /-- The line of a printed range table for the claim id `id` with the range `domain`:
-`<id><TAB><entry text>` and a line break. An error for an id that is empty or has a tab or a
-line break, and for a range with a variable that is not `DomainTable.plainVar`. -/
+`<id><TAB><entry text>` and a line break. An error for an id that is not `SubjectTable.plain`,
+and for a range with a variable that is not `DomainTable.plainVar`. -/
 def DomainTable.line (id : String) (domain : Option Evident.Verification.Assurance.Domain) :
     Except String String :=
-  if id == "" || id.toList.any (fun c => c == '\t' || c == '\n' || c == '\r') then
-    .error s!"range table: the claim id {id.quote} is empty or has a tab or a line break"
+  if !SubjectTable.plain id then
+    .error s!"range table: the claim id {id.quote} is empty, - or has a tab or a line break"
   else if (domain.map fun d => d.constraints.all (plainVar ·.1)).getD true then
     .ok (id ++ "\t" ++ entryText domain ++ "\n")
   else .error s!"range table: a variable of the range of {id} is empty or has a \", a \\ or a control character"
@@ -2325,34 +2327,397 @@ theorem DomainTable.line_injective {id l : String}
     have t := congrArg String.toList h'
     simp [entryText] at t
 
+/-- The subject of a requirement in its line: `-` for none. -/
+def RequirementLine.subjectText : Option String → String
+  | none => "-"
+  | some s => s
+
+/-- The range of a requirement in its line: `-` for none, `DomainTable.json` otherwise. -/
+def RequirementLine.domainText : Option Evident.Verification.Assurance.Domain → String
+  | none => "-"
+  | some d => DomainTable.json d
+
+/-- The assumptions a requirement allows in its line: `-` for none, the names joined by `+` in
+their order otherwise. -/
+def RequirementLine.allowedText : List String → String
+  | [] => "-"
+  | a :: l => AssumptionTable.joinNames (a :: l)
+
+/-- A requirement's line without its line break. -/
+def RequirementLine.body (r : Evident.Verification.Assurance.AllowingRequirement) : String :=
+  "claim=" ++ r.claim ++ "\trequired=" ++ Status.text r.required ++ "\tsubject=" ++
+    subjectText r.subject ++ "\tdomain=" ++ domainText r.domain ++ "\tallowed=" ++
+    allowedText r.allowed
+
+/-- The requirements that `requirementLine` prints: an id and a subject that are
+`SubjectTable.plain`, a range whose variables are `DomainTable.plainVar`, and allowed names that
+are `AssumptionTable.plainName`, not `-`, and each given once. This is what
+`scripts/claims-pin.py` accepts. -/
+def RequirementLine.wellFormed (r : Evident.Verification.Assurance.AllowingRequirement) : Bool :=
+  SubjectTable.plain r.claim && (r.subject.map SubjectTable.plain).getD true &&
+    (r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true &&
+    r.allowed.all (fun a => AssumptionTable.plainName a && a != "-") && decide r.allowed.Nodup
+
 /-- A requirement as one line, `claim=<id><TAB>required=<status><TAB>subject=<s><TAB>
-domain=<json><TAB>allowed=<a>+<b>` and a line break, with `-` for no subject, no range
-(`DomainTable.json` otherwise) and no allowed assumption; the names allowed in their order.
-This is the format that `scripts/claims-pin.py verify --requires` reads, so that a unit can pin
-the requirements its check asks: which claim id, subject and range each one reads, and what it
-allows. An error for an id, a subject or an allowed name that is empty, `-` or has a tab or a
-line break (a name also with a `+`), and for a range with a variable that is not
-`DomainTable.plainVar`: such a line could be read in two ways. -/
+domain=<json><TAB>allowed=<a>+<b>` and a line break (`RequirementLine.body`), with `-` for no
+subject, no range (`DomainTable.json` otherwise) and no allowed assumption; the names allowed in
+their order. This is the format that `scripts/claims-pin.py verify --requires` reads, so that a
+unit can pin the requirements its check asks: which claim id, subject and range each one reads,
+and what it allows. An error for a requirement that is not `RequirementLine.wellFormed`, which
+is every requirement whose line the script rejects; the line of a requirement that is
+determines it (`requirementLine_injective`). -/
 def requirementLine (r : Evident.Verification.Assurance.AllowingRequirement) :
     Except String String :=
-  let bad (s : String) : Bool :=
-    s == "" || s == "-" || s.toList.any fun c => c == '\t' || c == '\n' || c == '\r'
-  if bad r.claim then
+  if !SubjectTable.plain r.claim then
     .error s!"requirements: the claim id {r.claim.quote} is empty, - or has a tab or a line break"
-  else if (r.subject.map bad).getD false then
+  else if !(r.subject.map SubjectTable.plain).getD true then
     .error s!"requirements: the subject of a requirement on {r.claim} is empty, - or has a tab or a line break"
   else if !(r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true then
-    .error s!"requirements: a variable of the range of a requirement on {r.claim} is empty or has a \", a \\ or a control character"
-  else if r.allowed.any fun a => !AssumptionTable.plainName a || a == "-" then
+    .error s!"requirements: a variable of the range of a requirement on {r.claim} is empty, - or has a \", a \\ or a control character"
+  else if !r.allowed.all (fun a => AssumptionTable.plainName a && a != "-") then
     .error s!"requirements: an assumption allowed by a requirement on {r.claim} is empty, - or has a +, a tab or a line break"
-  else
-    .ok s!"claim={r.claim}\trequired={Status.text r.required}\tsubject={r.subject.getD "-"}\tdomain={(r.domain.map DomainTable.json).getD "-"}\tallowed={if r.allowed.isEmpty then "-" else AssumptionTable.joinNames r.allowed}\n"
+  else if !decide r.allowed.Nodup then
+    .error s!"requirements: an assumption allowed by a requirement on {r.claim} is given twice"
+  else .ok (RequirementLine.body r ++ "\n")
 
 /-- The requirements of the profile `p`, one line each (`requirementLine`), in the order of `p`.
-A unit prints the profile that its check runs (`parseAllowingProfile` of the same spec). -/
+A unit prints the profile that its check runs (`parseAllowingProfile` of the same spec). An
+error for the empty profile, whose text the script rejects, and for the first requirement that
+`requirementLine` refuses. The text determines the profile (`requirementLines_injective`). -/
 def requirementLines (p : Evident.Verification.Assurance.AllowingProfile) :
     Except String String :=
-  String.join <$> p.mapM requirementLine
+  if p.isEmpty then .error "requirements: the profile has no requirement"
+  else String.join <$> p.mapM requirementLine
+
+/-- A text without a tab and without a line break. -/
+private def sepFree (s : String) : Bool := s.toList.all fun c => c != '\t' && c != '\n'
+
+private theorem sepFree_append (a b : String) : sepFree (a ++ b) = (sepFree a && sepFree b) := by
+  simp only [sepFree, String.toList_append, List.all_append]
+
+private theorem not_mem_of_sepFree {s : String} (h : sepFree s = true) :
+    '\t' ∉ s.toList ∧ '\n' ∉ s.toList := by
+  simp only [sepFree, List.all_eq_true] at h
+  exact ⟨fun m => by simpa using h _ m, fun m => by simpa using h _ m⟩
+
+private theorem sepFree_plain {s : String} (h : SubjectTable.plain s = true) : sepFree s = true := by
+  simp only [SubjectTable.plain, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  have := h.2 c hc
+  simp only [bne_iff_ne, ne_eq, Bool.and_eq_true] at this ⊢
+  exact ⟨this.1.1, this.1.2⟩
+
+private theorem sepFree_plainName {s : String} (h : AssumptionTable.plainName s = true) :
+    sepFree s = true := by
+  simp only [AssumptionTable.plainName, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  have := h.2 c hc
+  simp only [bne_iff_ne, ne_eq, Bool.and_eq_true] at this ⊢
+  exact ⟨this.1.1.2, this.1.2⟩
+
+private theorem sepFree_int (i : Int) : sepFree (toString i) = true := by
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  rcases int_chars i c hc with e | e
+  · subst e; decide
+  · simp only [bne_iff_ne, ne_eq, Bool.and_eq_true]
+    exact ⟨fun h => by subst h; revert e; decide, fun h => by subst h; revert e; decide⟩
+
+private theorem sepFree_plainVar {s : String} (h : DomainTable.plainVar s = true) :
+    sepFree s = true := by
+  simp only [DomainTable.plainVar, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [sepFree, List.all_eq_true]
+  intro c hc
+  have := (h.2 c hc).2
+  simp only [bne_iff_ne, ne_eq, Bool.and_eq_true]
+  exact ⟨fun e => by subst e; revert this; decide, fun e => by subst e; revert this; decide⟩
+
+private theorem sepFree_joinJson :
+    ∀ {l : List (String × Evident.Verification.Assurance.Interval)},
+    l.all (DomainTable.plainVar ·.1) = true → sepFree (DomainTable.joinJson l) = true
+  | [], _ => by decide
+  | [a], h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h
+    simp only [DomainTable.joinJson, DomainTable.constraintJson, sepFree_append, sepFree_int,
+      sepFree_plainVar h]
+    decide
+  | a :: b :: r, h => by
+    rw [List.all_cons, Bool.and_eq_true] at h
+    simp only [DomainTable.joinJson, DomainTable.constraintJson, sepFree_append, sepFree_int,
+      sepFree_plainVar h.1, sepFree_joinJson h.2]
+    decide
+
+private theorem sepFree_joinNames : ∀ {l : List String},
+    l.all AssumptionTable.plainName = true → sepFree (AssumptionTable.joinNames l) = true
+  | [], _ => by decide
+  | [a], h => by
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at h
+    exact sepFree_plainName h
+  | a :: b :: r, h => by
+    rw [List.all_cons, Bool.and_eq_true] at h
+    simp only [AssumptionTable.joinNames, sepFree_append, sepFree_plainName h.1,
+      sepFree_joinNames h.2]
+    decide
+
+private theorem status_text_injective {s s' : Status} (h : Status.text s = Status.text s') :
+    s = s' := by
+  cases s <;> cases s' <;> first | rfl | exact absurd h (by decide)
+
+private theorem sepFree_status (s : Status) : sepFree (Status.text s) = true := by
+  cases s <;> decide
+
+/-- What `RequirementLine.wellFormed` gives, field by field. -/
+private theorem wellFormed_parts {r : Evident.Verification.Assurance.AllowingRequirement}
+    (h : RequirementLine.wellFormed r = true) :
+    SubjectTable.plain r.claim = true ∧ (r.subject.map SubjectTable.plain).getD true = true ∧
+      (r.domain.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true ∧
+      r.allowed.all (fun a => AssumptionTable.plainName a && a != "-") = true ∧
+      r.allowed.Nodup := by
+  simp only [RequirementLine.wellFormed, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+
+private theorem sepFree_subjectText {s : Option String}
+    (h : (s.map SubjectTable.plain).getD true = true) :
+    sepFree (RequirementLine.subjectText s) = true := by
+  cases s with
+  | none => decide
+  | some s => exact sepFree_plain h
+
+private theorem sepFree_domainText {d : Option Evident.Verification.Assurance.Domain}
+    (h : (d.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true) :
+    sepFree (RequirementLine.domainText d) = true := by
+  cases d with
+  | none => decide
+  | some d =>
+    simp only [RequirementLine.domainText, DomainTable.json, sepFree_append,
+      sepFree_joinJson h]
+    decide
+
+private theorem allowed_plainName {l : List String}
+    (h : l.all (fun a => AssumptionTable.plainName a && a != "-") = true) :
+    l.all AssumptionTable.plainName = true :=
+  List.all_eq_true.2 fun x m => by
+    have := List.all_eq_true.1 h x m
+    simp only [Bool.and_eq_true] at this
+    exact this.1
+
+private theorem sepFree_allowedText {l : List String}
+    (h : l.all (fun a => AssumptionTable.plainName a && a != "-") = true) :
+    sepFree (RequirementLine.allowedText l) = true := by
+  cases l with
+  | nil => decide
+  | cons a l => exact sepFree_joinNames (allowed_plainName h)
+
+private theorem subjectText_injective {s s' : Option String}
+    (h : (s.map SubjectTable.plain).getD true = true)
+    (h' : (s'.map SubjectTable.plain).getD true = true)
+    (e : RequirementLine.subjectText s = RequirementLine.subjectText s') : s = s' := by
+  match s, s' with
+  | none, none => rfl
+  | some a, some b => exact congrArg some e
+  | none, some b =>
+    simp only [RequirementLine.subjectText] at e
+    subst e
+    revert h'
+    decide
+  | some a, none =>
+    simp only [RequirementLine.subjectText] at e
+    subst e
+    revert h
+    decide
+
+private theorem domainText_injective {d d' : Option Evident.Verification.Assurance.Domain}
+    (h : (d.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true)
+    (h' : (d'.map fun d => d.constraints.all (DomainTable.plainVar ·.1)).getD true = true)
+    (e : RequirementLine.domainText d = RequirementLine.domainText d') : d = d' := by
+  match d, d' with
+  | none, none => rfl
+  | some a, some b => exact congrArg some (DomainTable.json_injective h h' e)
+  | none, some _ | some _, none =>
+    have t := congrArg String.toList e
+    simp [RequirementLine.domainText, DomainTable.json] at t
+
+private theorem joinNames_ne_dash {a : String} {l : List String}
+    (h : (a :: l).all (fun a => AssumptionTable.plainName a && a != "-") = true) :
+    AssumptionTable.joinNames (a :: l) ≠ "-" := by
+  intro e
+  rw [List.all_cons, Bool.and_eq_true, Bool.and_eq_true] at h
+  cases l with
+  | nil =>
+    simp only [AssumptionTable.joinNames] at e
+    subst e
+    exact absurd h.1.2 (by decide)
+  | cons b r =>
+    have t := congrArg (fun s => s.toList.length) e
+    have hp := (plainName_ne h.1.1).1
+    simp only [AssumptionTable.joinNames, String.toList_append, List.length_append] at t
+    have := List.length_pos_iff.2 hp
+    simp at t
+    omega
+
+private theorem allowedText_injective {l l' : List String}
+    (h : l.all (fun a => AssumptionTable.plainName a && a != "-") = true)
+    (h' : l'.all (fun a => AssumptionTable.plainName a && a != "-") = true)
+    (e : RequirementLine.allowedText l = RequirementLine.allowedText l') : l = l' := by
+  match l, l' with
+  | [], [] => rfl
+  | [], a :: l => exact absurd e.symm (joinNames_ne_dash h')
+  | a :: l, [] => exact absurd e (joinNames_ne_dash h)
+  | a :: l, a' :: l' =>
+    exact AssumptionTable.joinNames_injective (allowed_plainName h) (allowed_plainName h') e
+
+/-- The body of the line of a well-formed requirement determines the requirement. -/
+theorem RequirementLine.body_injective {r r' : Evident.Verification.Assurance.AllowingRequirement}
+    (h : wellFormed r = true) (h' : wellFormed r' = true) (e : body r = body r') : r = r' := by
+  obtain ⟨hc, hs, hd, ha, -⟩ := wellFormed_parts h
+  obtain ⟨hc', hs', hd', ha', -⟩ := wellFormed_parts h'
+  obtain ⟨⟨c, q, s, d⟩, a⟩ := r
+  obtain ⟨⟨c', q', s', d'⟩, a'⟩ := r'
+  have t := congrArg String.toList e
+  simp only [body, String.toList_append, List.append_assoc,
+    show ("claim=" : String).toList = ['c', 'l', 'a', 'i', 'm', '='] by decide,
+    show ("\trequired=" : String).toList =
+      ['\t', 'r', 'e', 'q', 'u', 'i', 'r', 'e', 'd', '='] by decide,
+    show ("\tsubject=" : String).toList = ['\t', 's', 'u', 'b', 'j', 'e', 'c', 't', '='] by decide,
+    show ("\tdomain=" : String).toList = ['\t', 'd', 'o', 'm', 'a', 'i', 'n', '='] by decide,
+    show ("\tallowed=" : String).toList =
+      ['\t', 'a', 'l', 'l', 'o', 'w', 'e', 'd', '='] by decide,
+    List.cons_append, List.nil_append, List.cons.injEq, true_and] at t
+  obtain ⟨e1, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_plain hc)).1
+    (not_mem_of_sepFree (sepFree_plain hc')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  obtain ⟨e2, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_status q)).1
+    (not_mem_of_sepFree (sepFree_status q')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  obtain ⟨e3, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_subjectText hs)).1
+    (not_mem_of_sepFree (sepFree_subjectText hs')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  obtain ⟨e4, t⟩ := sep_unique (not_mem_of_sepFree (sepFree_domainText hd)).1
+    (not_mem_of_sepFree (sepFree_domainText hd')).1 t
+  simp only [List.cons.injEq, true_and] at t
+  have ec : c = c' := String.toList_inj.mp e1
+  have eq : q = q' := status_text_injective (String.toList_inj.mp e2)
+  have es : s = s' := subjectText_injective hs hs' (String.toList_inj.mp e3)
+  have ed : d = d' := domainText_injective hd hd' (String.toList_inj.mp e4)
+  have ea : a = a' := allowedText_injective ha ha' (String.toList_inj.mp t)
+  subst ec eq es ed ea
+  rfl
+
+private theorem requirementLine_ok {r : Evident.Verification.Assurance.AllowingRequirement}
+    {l : String} (h : requirementLine r = .ok l) :
+    RequirementLine.wellFormed r = true ∧ l = RequirementLine.body r ++ "\n" := by
+  unfold requirementLine at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  cases h
+  refine ⟨?_, rfl⟩
+  simp_all [RequirementLine.wellFormed]
+
+/-- The line of a requirement determines it. -/
+theorem requirementLine_injective {r r' : Evident.Verification.Assurance.AllowingRequirement}
+    {l : String} (h : requirementLine r = .ok l) (h' : requirementLine r' = .ok l) : r = r' := by
+  obtain ⟨w, rfl⟩ := requirementLine_ok h
+  obtain ⟨w', e⟩ := requirementLine_ok h'
+  rw [String.append_left_inj] at e
+  exact RequirementLine.body_injective w w' e
+
+private theorem not_mem_of_sepFree_body {r : Evident.Verification.Assurance.AllowingRequirement}
+    (w : RequirementLine.wellFormed r = true) : '\n' ∉ (RequirementLine.body r).toList := by
+  obtain ⟨hc, hs, hd, ha, -⟩ := wellFormed_parts w
+  intro m
+  simp only [RequirementLine.body, String.toList_append, List.mem_append] at m
+  rcases m with ((((((((m | m) | m) | m) | m) | m) | m) | m) | m) | m
+  all_goals first
+    | exact (not_mem_of_sepFree (sepFree_plain hc)).2 m
+    | exact (not_mem_of_sepFree (sepFree_status _)).2 m
+    | exact (not_mem_of_sepFree (sepFree_subjectText hs)).2 m
+    | exact (not_mem_of_sepFree (sepFree_domainText hd)).2 m
+    | exact (not_mem_of_sepFree (sepFree_allowedText ha)).2 m
+    | (revert m; decide)
+
+private theorem lines_append_injective {r r' : Evident.Verification.Assurance.AllowingRequirement}
+    {x x' : String} (w : RequirementLine.wellFormed r = true)
+    (w' : RequirementLine.wellFormed r' = true)
+    (e : RequirementLine.body r ++ "\n" ++ x = RequirementLine.body r' ++ "\n" ++ x') :
+    r = r' ∧ x = x' := by
+  have t := congrArg String.toList e
+  simp only [String.toList_append, List.append_assoc,
+    show ("\n" : String).toList = ['\n'] by decide, List.cons_append, List.nil_append] at t
+  obtain ⟨e1, e2⟩ := sep_unique (not_mem_of_sepFree_body w) (not_mem_of_sepFree_body w') t
+  exact ⟨RequirementLine.body_injective w w' (String.toList_inj.mp e1), String.toList_inj.mp e2⟩
+
+private theorem mapM_requirementLine :
+    ∀ {p : Evident.Verification.Assurance.AllowingProfile} {ls : List String},
+    p.mapM requirementLine = .ok ls →
+      ls = p.map (fun r => RequirementLine.body r ++ "\n") ∧
+        ∀ r ∈ p, RequirementLine.wellFormed r = true
+  | [], ls, h => by
+    simp only [List.mapM_nil, pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    simp
+  | x :: xs, ls, h => by
+    rw [List.mapM_cons] at h
+    cases hx : requirementLine x with
+    | error e => simp [hx, bind, Except.bind] at h
+    | ok b =>
+      cases hxs : xs.mapM requirementLine with
+      | error e => simp [hx, hxs, bind, Except.bind] at h
+      | ok bs =>
+        simp only [hx, hxs, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        obtain ⟨w, rfl⟩ := requirementLine_ok hx
+        obtain ⟨e, ws⟩ := mapM_requirementLine hxs
+        refine ⟨by simp [e], fun r hr => ?_⟩
+        rcases List.mem_cons.1 hr with rfl | hr
+        · exact w
+        · exact ws r hr
+
+private theorem joinLines_injective :
+    ∀ {p p' : Evident.Verification.Assurance.AllowingProfile},
+    (∀ r ∈ p, RequirementLine.wellFormed r = true) →
+    (∀ r ∈ p', RequirementLine.wellFormed r = true) →
+    (String.join (p.map fun r => RequirementLine.body r ++ "\n")).toList =
+      (String.join (p'.map fun r => RequirementLine.body r ++ "\n")).toList → p = p'
+  | [], [], _, _, _ => rfl
+  | [], r :: p, _, _, e | r :: p, [], _, _, e => by
+    simp [String.join_cons, String.toList_append] at e
+  | r :: p, r' :: p', w, w', e => by
+    have e := String.toList_inj.mp e
+    rw [List.map_cons, List.map_cons, String.join_cons, String.join_cons] at e
+    have := lines_append_injective (w r List.mem_cons_self) (w' r' List.mem_cons_self) e
+    rw [this.1, joinLines_injective (fun x m => w x (List.mem_cons_of_mem _ m))
+      (fun x m => w' x (List.mem_cons_of_mem _ m)) (congrArg String.toList this.2)]
+
+/-- The text of a profile determines the profile, the order of its requirements included. -/
+theorem requirementLines_injective {p p' : Evident.Verification.Assurance.AllowingProfile}
+    {l : String} (h : requirementLines p = .ok l) (h' : requirementLines p' = .ok l) : p = p' := by
+  unfold requirementLines at h h'
+  split at h
+  · cases h
+  split at h'
+  · cases h'
+  cases hm : p.mapM requirementLine with
+  | error e => simp [hm, Functor.map, Except.map] at h
+  | ok ls =>
+    cases hm' : p'.mapM requirementLine with
+    | error e => simp [hm', Functor.map, Except.map] at h'
+    | ok ls' =>
+      simp only [hm, hm', Functor.map, Except.map, Except.ok.injEq] at h h'
+      obtain ⟨e, w⟩ := mapM_requirementLine hm
+      obtain ⟨e', w'⟩ := mapM_requirementLine hm'
+      subst e e'
+      exact joinLines_injective w w' (congrArg String.toList (h.trans h'.symm))
+
 
 /-! There is no printer for an inventory (`Evident.Verification.Assurance.Inventory`,
 `ClaimInventory`): an inventory is a function, with no list of the ids it counts, and the
@@ -2875,11 +3240,12 @@ open Evidentc in
     [⟨"stability", .proven, "", ""⟩, ⟨"a", .tested, "", ""⟩, ⟨"stability", .refuted, "", ""⟩]
   matches .ok "stability\tsubject\tmodel\na\tnone\n"
 open Evidentc in
-#guard ["", "x\ty", "x\ny"].all fun s =>
+#guard ["", "-", "x\ty", "x\ny", "x\ry"].all fun s =>
   subjectTableLines (fun _ => some s) [⟨"a", .proven, "", ""⟩] matches .error _
 open Evidentc in
-#guard ["", "a\tb", "a\nb"].all fun id =>
-  subjectTableLines (fun _ => none) [⟨id, .proven, "", ""⟩] matches .error _
+#guard ["", "-", "a\tb", "a\nb", "a\rb"].all fun id =>
+  (subjectTableLines (fun _ => none) [⟨id, .proven, "", ""⟩] matches .error _) &&
+  (domainTableLines (fun _ => none) [⟨id, .proven, "", ""⟩] matches .error _)
 -- The printed range table: a range as canonical JSON (sorted keys, no space, negative bounds
 -- with `-`), no range, the range of every input, and the variables that are refused.
 open Evidentc in
@@ -2892,7 +3258,7 @@ open Evidentc in
 open Evidentc in
 #guard domainTableLines (fun _ => some ⟨[]⟩) [⟨"a", .proven, "", ""⟩] matches .ok "a\trange\t[]\n"
 open Evidentc in
-#guard ["", "x\"y", "x\\y", "x\ty", "x\x01y"].all fun v =>
+#guard ["", "-", "x\"y", "x\\y", "x\ty", "x\x01y"].all fun v =>
   domainTableLines (fun _ => some ⟨[(v, ⟨0, 1⟩)]⟩) [⟨"a", .proven, "", ""⟩] matches .error _
 -- The printed requirements: an id, a subject, allowed names in their order, a range, and the
 -- values that are refused.
@@ -2907,8 +3273,18 @@ open Evidentc in
     { claim := "a", required := .proven, subject := some "-" },
     { claim := "a", required := .proven, allowed := ["-"] },
     { claim := "a", required := .proven, allowed := ["x+y"] },
+    { claim := "a", required := .proven, allowed := ["x", "y", "x"] },
+    { claim := "a\rb", required := .proven },
+    { claim := "a", required := .proven, subject := some "s\rt" },
+    { claim := "a", required := .proven, domain := some ⟨[("-", ⟨0, 1⟩)]⟩ },
     { claim := "a", required := .proven, domain := some ⟨[("x\"", ⟨0, 1⟩)]⟩ }].all fun r =>
   requirementLines [r] matches .error _
+-- The empty profile is refused, as the script rejects a file with no requirement.
+open Evidentc in
+#guard requirementLines [] matches .error _
+-- A spec with an assumption allowed twice parses, and its line is refused.
+open Evidentc in
+#guard (parseAllowingProfile "a=proven/x+x" >>= requirementLines) matches .error _
 -- A proven claim that rests on a named assumption is written `unknown`, with the names in its
 -- scope, and meets no requirement read from the manifest; without the assumption it is written
 -- unchanged, and an `assumed` or `refuted` claim keeps its status.

@@ -17,9 +17,10 @@
 # After the generation, the claim records of the manifest and the assumption table, the subject
 # table, the range table and the requirements of the generator (generate assumptions, subjects,
 # domains, requires) must equal the committed claims.pin, and the number of records of each claim
-# id the committed claims.expect, which is written by hand (scripts/claims-pin.py), with four
-# negative controls on copies: an evidence replaced, the refuted record removed, an entry of the
-# table changed, and a record removed with its pin regenerated.
+# id the committed claims.expect, which is written by hand (scripts/claims-pin.py), with seven
+# negative controls on copies: an evidence replaced, the refuted record removed, a record removed
+# with its pin regenerated, an entry of the assumption table, of the subject table and of the
+# range table changed, and a requirement changed.
 #
 # The full sweep of H5 (run-rust-sweep.sh), the lavapipe run of H6 (run-gpu.sh) and the timing
 # (run-timing.sh) are run by hand; this script verifies the claims against their records. The
@@ -119,7 +120,7 @@ if grep -qF '.exp()' out/assumed_ops_poly.rs; then
   exit 1
 fi
 
-step "claims pin: the claim records, the assumption, subject and range tables and the requirements equal the committed claims.pin, the counts claims.expect (scripts/claims-pin.py); four negative controls"
+step "claims pin: the claim records, the assumption, subject and range tables and the requirements equal the committed claims.pin, the counts claims.expect (scripts/claims-pin.py); seven negative controls"
 pin="$PWD/../../scripts/claims-pin.py"
 # The requirements that the step "generate check" below asks; their lines are pinned.
 met_spec=exp_polynomial_error_bound=proven
@@ -194,6 +195,21 @@ pin_copies
 awk -F'\t' -v OFS='\t' '!done && $2 == "none" { $2 = "unknown"; done = 1 } { print }' out/assumptions.txt > out/claims-pin/out/assumptions.txt
 cmp -s out/assumptions.txt out/claims-pin/out/assumptions.txt && { echo "the negative control did not change the table" >&2; exit 1; }
 pin_control table-entry-changed "table none -> unknown"
+# The first entry of the subject table given a subject.
+pin_copies
+awk -F'\t' -v OFS='\t' 'NR == 1 { $2 = "subject"; $3 = "model" } { print }' out/subjects.txt > out/claims-pin/out/subjects.txt
+cmp -s out/subjects.txt out/claims-pin/out/subjects.txt && { echo "the negative control did not change the subject table" >&2; exit 1; }
+pin_control subject-changed "subject of claim=$(head -n 1 out/subjects.txt | cut -f1): - -> model"
+# The first entry of the range table given the range of every input.
+pin_copies
+awk -F'\t' -v OFS='\t' 'NR == 1 { $2 = "range"; $3 = "[]" } { print }' out/domains.txt > out/claims-pin/out/domains.txt
+cmp -s out/domains.txt out/claims-pin/out/domains.txt && { echo "the negative control did not change the range table" >&2; exit 1; }
+pin_control range-changed "domain of claim=$(head -n 1 out/domains.txt | cut -f1): replaced"
+# The first requirement asking tested instead of proven.
+pin_copies
+sed '1s/\trequired=proven\t/\trequired=tested\t/' out/requires.txt > out/claims-pin/out/requires.txt
+cmp -s out/requires.txt out/claims-pin/out/requires.txt && { echo "the negative control did not change the requirements" >&2; exit 1; }
+pin_control requirement-changed $'requirement removed: kind=require\tclaim=exp_polynomial_error_bound\trequired=proven'
 
 step "every theorem named by a proven claim is listed in Axioms.lean, or in ../binary32-real/Axioms.lean, or is in the bound layer and its claim names takakazu-retained"
 python3 - Axioms.lean ../binary32-real/Axioms.lean out/manifest.json <<'PY'
