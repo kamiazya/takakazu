@@ -256,7 +256,8 @@ theorem divRecip_id_refuted :
     Ir.F32Program.rewriteDivRecip_checked _ (by decide)
   have hf : divRecipThird.rewriteDivRecip.1.toRust? "f" =
       .ok (divRecipThird.rewriteDivRecip.1.toRust "f") := by
-    simp only [Ir.F32Program.toRust?, hc, ite_true]
+    simp only [Ir.F32Program.toRust?, Target.checkName_of_valid (name := "f") _ (by decide), hc,
+      ite_true]
   refine ⟨divRecipThird, "f", _, hf, [.inr 0x40A00000], ?_⟩
   rw [Ir.F32Program.rewriteDivRecip_toRust?_eval Binary32.rne Ir.rne_recipLitOk "f" _ _ hf,
     divRecipThird_divRecipResult_evalWith_five, divRecipThird_evalWith_five]

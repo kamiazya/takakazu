@@ -44,7 +44,8 @@ theorem U32ParamProgram.typed_toWgsl (ps : List String) :
 /-! ## Rust -/
 
 /-- A program with parameters as a Rust function: the library's lowering of the core program,
-with the parameters after the array. -/
+with the parameters after the array.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toRust?`. -/
 def U32ParamProgram.toRust (name state : String) (p : U32ParamProgram) : Rust.U32PFnDef where
   fn := p.core.toRust name state
   params := p.params
@@ -77,14 +78,22 @@ theorem U32ParamProgram.toRust_run (name state : String) (p : U32ParamProgram)
     (p.toRust name state).run args s = p.run args s :=
   p.toRust_runWith name state h args s
 
-/-- The checked lowering: refuses a program that does not pass `U32ParamProgram.stateChecked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that does not pass `U32ParamProgram.stateChecked`. -/
 def U32ParamProgram.toRust? (name state : String) (p : U32ParamProgram) : Except String Rust.U32PFnDef :=
-  if p.stateChecked state then .ok (p.toRust name state) else .error U32ParamProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.stateChecked state then .ok (p.toRust name state) else .error U32ParamProgram.uncheckedMessage
+
+/-- What `toRust?` emits has a `Target.validName` function name. -/
+theorem U32ParamProgram.toRust?_validName {name state : String} {p} {f}
+    (h : U32ParamProgram.toRust? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold U32ParamProgram.toRust? at h; exact h)
 
 theorem U32ParamProgram.toRust?_runWith (name state : String) (p : U32ParamProgram)
     (f : Rust.U32PFnDef) (hf : p.toRust? name state = .ok f) (args s : List (BitVec 32)) :
     f.run args s = p.runWith Oob.trap args s := by
   unfold U32ParamProgram.toRust? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -105,7 +114,8 @@ theorem U32ParamProgram.toRust_nil (name state : String) (c : IndexedProgram)
 /-! ## WGSL -/
 
 /-- A program with parameters as a WGSL function: the library's lowering of the core program,
-with the parameters after the array pointer. -/
+with the parameters after the array pointer.
+Unchecked: prints `name` verbatim; pass a `Target.validName` name, or use `toWgsl?`. -/
 def U32ParamProgram.toWgsl (name state : String) (p : U32ParamProgram) : Wgsl.U32PFnDef where
   fn := p.core.toWgsl name state
   params := p.params
@@ -144,14 +154,22 @@ theorem U32ParamProgram.toWgsl_noConstArith (name state : String) (p : U32ParamP
   obtain ⟨-, hb, -⟩ := U32ParamProgram.checked_parts h
   exact Ir.iStmtsToWgsl_noConstArith p.core.len [] [] p.core.body hb
 
-/-- The checked lowering: refuses a program that does not pass `U32ParamProgram.stateChecked`. -/
+/-- The checked lowering: refuses a function name that is not `Target.validName`
+(`Target.checkName`), and a program that does not pass `U32ParamProgram.stateChecked`. -/
 def U32ParamProgram.toWgsl? (name state : String) (p : U32ParamProgram) : Except String Wgsl.U32PFnDef :=
-  if p.stateChecked state then .ok (p.toWgsl name state) else .error U32ParamProgram.uncheckedMessage
+  Target.checkName name <|
+    if p.stateChecked state then .ok (p.toWgsl name state) else .error U32ParamProgram.uncheckedMessage
+
+/-- What `toWgsl?` emits has a `Target.validName` function name. -/
+theorem U32ParamProgram.toWgsl?_validName {name state : String} {p} {f}
+    (h : U32ParamProgram.toWgsl? name state p = .ok f) : Target.validName name = true :=
+  Target.checkName_validName (by unfold U32ParamProgram.toWgsl? at h; exact h)
 
 theorem U32ParamProgram.toWgsl?_runWith (name state : String) (p : U32ParamProgram)
     (f : Wgsl.U32PFnDef) (hf : p.toWgsl? name state = .ok f) (o : Oob) (args s : List (BitVec 32)) :
     f.run o args s = p.runWith Oob.trap args s := by
   unfold U32ParamProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -161,6 +179,7 @@ theorem U32ParamProgram.toWgsl?_runWith (name state : String) (p : U32ParamProgr
 theorem U32ParamProgram.toWgsl?_noConstArith (name state : String) (p : U32ParamProgram)
     (f : Wgsl.U32PFnDef) (hf : p.toWgsl? name state = .ok f) : f.noConstArith = true := by
   unfold U32ParamProgram.toWgsl? at hf
+  replace hf := (Target.checkName_eq_ok.1 hf).2
   split at hf
   · next h =>
     cases hf
@@ -216,5 +235,26 @@ private def scaleShift : U32ParamProgram :=
 -- Through the clamp `min(k, 1)`, the same read is accepted.
 #guard (U32ParamProgram.mk ["k"] ⟨2, [.load "x" (.select .lt (.var "k") (.lit 2) (.var "k") (.lit 1)),
   .store (.lit 0) (.var "x")]⟩).checked
+
+
+/-! ## Refused function names
+
+The function name is printed verbatim, so the checked lowerings refuse a name that is not
+`Target.validName` (`Target.checkName`), before they check the program. Each `example` below
+is checked by the kernel, on a program that the lowering accepts with a valid name: a name
+that would end the function and start another, the empty name, two keywords and a name with
+upper case letters are refused with `Target.invalidNameMessage`, and with a valid name the
+checked lowering returns the unchecked one. -/
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    (match scaleShift.toRust? n "state" with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false) &&
+    (match scaleShift.toWgsl? n "state" with
+      | .error m => m == Target.invalidNameMessage
+      | .ok _ => false)) = true := by
+  decide +kernel
+example : scaleShift.toRust? "scale_shift" "state" = .ok (scaleShift.toRust "scale_shift" "state") := rfl
+example : scaleShift.toWgsl? "scale_shift" "state" = .ok (scaleShift.toWgsl "scale_shift" "state") := rfl
 
 end Evidentc.Ir

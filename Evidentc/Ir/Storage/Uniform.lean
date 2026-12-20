@@ -245,4 +245,24 @@ def uPerCellMessage : String :=
 def toUKernel? (name : String) (p : UProgram) : Except String UKernel :=
   if uPerCellChecked p && uEntryNameOk name p then .ok (toUKernel name p) else .error uPerCellMessage
 
+
+/-! ## Refused entry point names
+
+As for `toKernel?` (`uEntryNameOk` includes `entryNameOk`, which requires `Target.validName`),
+checked by the kernel on a program that the lowering accepts with a valid name. -/
+
+namespace NameTest
+
+/-- `b[i] = a[i] * s` for `i < 3`, with an `f32` parameter `s`. -/
+private def scale : UProgram :=
+  ⟨[("s", .f32)], ⟨3, [("a", false), ("b", true)],
+    [.loop "i" 3 [.load "x" 0 (.var "i"), .store 1 (.var "i") (.mul (.var "x") (.var "s"))]]⟩⟩
+
+example : ["f(x: u32) -> u32 { 0 }\npub fn g", "", "fn", "loop", "CamelCase"].all (fun n =>
+    !(toUKernel? n scale).toBool) = true := by
+  decide +kernel
+example : (toUKernel? "scale" scale).toBool = true := by decide +kernel
+
+end NameTest
+
 end Evidentc.Ir.Storage
