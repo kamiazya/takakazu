@@ -64,8 +64,15 @@ fixtures are those of `Evidentc.Realization.Example`.
    does not elaborate. `admitted` gives no candidate from the pair of section 6b, which
    share a subject (`shared_subject_not_admitted`), and `bestCandidates` gives none from it
    either (`shared_subject_no_best`).
+8. **Allowed assumptions** (`selectWithAllowing`). `splitSqrt` is `split` with a proof that
+   names the assumption `sqrtModel`. Under every allowing profile `realizesAllowing allowed`
+   whose list does not hold `sqrtModel`, the default `[]` among them, it is never chosen,
+   whatever the other candidates are (`sqrt_not_allowed_never_chosen`); with a claim that is
+   tested and names only `sqrtModel`, it is never chosen whatever is allowed
+   (`sqrt_tested_never_chosen`); with `sqrtModel` allowed, it is admitted
+   (`sqrt_allowed_admitted`). The entry does not take `Selection.Facts` either.
 
-**What is checked by the kernel, and what is evaluated.** The theorems of sections 3 to 7
+**What is checked by the kernel, and what is evaluated.** The theorems of sections 3 to 8
 are checked by the kernel: the reasons to exclude a candidate (`exclusions`, by `decide`),
 and through the theorems of the selection, that an excluded candidate is never chosen and
 that the only candidate without a reason is chosen. The `#guard`s compare whole records, or
@@ -555,5 +562,61 @@ from it, so neither can be called best on the one claim of `split`. -/
 theorem shared_subject_no_best :
     bestCandidates realizesOver accuracyFirst [directAsSplit, splitWith [splitClaim]] = [] :=
   bestCandidates_eq_nil_of_duplicateSubjects (by decide)
+
+/-! ## 8. Allowed assumptions -/
+
+/-- **An assumption that is not allowed is never adopted.** For every allowed list without
+`sqrtModel`, `[]` among them, `splitSqrt`, whose proof names `sqrtModel`, is never chosen,
+whatever the other candidates are. -/
+theorem sqrt_not_allowed_never_chosen {ks : List Candidate} (h : splitSqrt ∈ ks)
+    {allowed : List String} (ha : "sqrtModel" ∉ allowed) (d : Option Quality.Metric) :
+    (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
+      .chosen "split" d :=
+  (selectRecordAllowing_not_allowed_not_chosen (c := splitSqrt) h (List.mem_singleton_self _)
+    (List.mem_singleton_self _) ⟨rfl, rfl⟩ (a := "sqrtModel") (by decide) ha
+    fun k hk _ => by rw [List.mem_singleton.1 hk]; exact Assurance.Claim.sameRange_refl _).1 d
+
+/-- `splitSqrt` with a tested claim that names only `sqrtModel`. -/
+def splitSqrtTested : Candidate :=
+  { splitSqrt with
+    claims := [{ provenAbout (code "split") "realizes" with
+      status := .tested, assumptions := ["sqrtModel"] }] }
+
+/-- **Allowing does not make up for evidence.** A tested claim is below `proven`, so
+`splitSqrtTested` is never chosen, for every allowed list, `sqrtModel` included. -/
+theorem sqrt_tested_never_chosen {ks : List Candidate} (h : splitSqrtTested ∈ ks)
+    (allowed : List String) (d : Option Quality.Metric) :
+    (selectWithAllowing (realizesAllowing allowed) accuracyFirst ks).record.decision ≠
+      .chosen "split" d :=
+  (selectRecordAllowing_level_not_chosen (c := splitSqrtTested) h (List.mem_singleton_self _)
+    (by
+      show ¬ (retarget splitSqrtTested.subject
+        { claim := "realizes", required := .proven }).SatisfiedLevel splitSqrtTested.claims
+      decide)).1 d
+
+/-- With `sqrtModel` allowed, `splitSqrt` has no reason to exclude it. -/
+theorem sqrt_allowed_admitted :
+    exclusions accuracyFirst (splitSqrt.factsAllowing (realizesAllowing ["sqrtModel"])) = [] := by
+  decide
+
+/-- With nothing allowed, it has one. -/
+theorem sqrt_not_allowed_excluded :
+    exclusions accuracyFirst (splitSqrt.factsAllowing (realizesAllowing [])) ≠ [] := by
+  decide
+
+/--
+error: Application type mismatch: The argument
+  { name := "split", values := split.values, assurance := Assurance.Verdict.met }
+has type
+  Facts
+but is expected to have type
+  Candidate
+in the application
+  List.cons { name := "split", values := split.values, assurance := Assurance.Verdict.met }
+-/
+#guard_msgs in
+example :=
+  selectWithAllowing (realizesAllowing []) accuracyFirst
+    [({ name := "split", values := split.values, assurance := .met } : Facts)]
 
 end Evidentc.Realization.SelectControls
