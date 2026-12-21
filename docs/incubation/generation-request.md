@@ -159,6 +159,72 @@ See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1). The f
 `research/generation-request/` carry no SPDX line and are under the repository licence. None of
 them is placed.
 
+## Trial 2: `research/per-target-exports` (change to unit 1)
+
+This trial is of a change to the placed unit `generation-request/check`: exports are identified
+per output target. Under [Updating a placed unit](../placement-policy.md#updating-a-placed-unit)
+the change is not an update: it changes the result of `check` for requests with several output
+targets that were accepted before, which retires the earlier `check_eq_nil_iff` for those inputs.
+The change to the unit's file is therefore a change to the policy, approved by the maintainer on
+its own, and is made by the pull request that adds this section, together with the code.
+
+### Location
+
+| | |
+| --- | --- |
+| Route | 3: a branch of this repository with a draft pull request |
+| Repository | `kamiazya/takakazu` |
+| Commit | `0ed9332354f7c2a7ceb755c96171a56529df356a`, the trial commit: the module, its axiom shard and the trial directory, on `main` at `ffff998ced64671ad689bcaca2f32cf1d352cb73`. Its descendants on the branch change the trial directory only: `29427bb04ee27becd94826a3564a1c68f74e48ac` its `README.md`, and `f6dfae3be072d71d39b7e74d6e63772367074da8` its `lakefile.toml` (one library per module, in the form the placement collector reads). |
+| Kept reachable by | draft pull request #857 (branch `research/per-target-exports`, base `main`), whose head is `f6dfae3` |
+| Path | `research/per-target-exports/` (`PerTarget.lean`, `Earlier.lean`, `Compat.lean`, `mutants.sh`, `PREDICTION.md`, `PREDICTION-2.md`, `PREDICTION-3.md`, `README.md`, and the Lake files of the trial package) |
+| Result at that commit | `Evidentc/GenerationRequest.lean`, blob `9d3d2349e4df1409cb05b0652e9643f498621a75`, and `tests/library/axioms/Evidentc.GenerationRequest.txt`, blob `d34b2042ac700acee158ad40d0514210bcd182cd`; both the same at `29427bb` and `f6dfae3` |
+
+### Results
+
+Preregistered in `PREDICTION.md`, `PREDICTION-2.md` and `PREDICTION-3.md` (hashes and times in the
+trial's README), each before the change it predicts. On x86_64 Linux, Lean v4.36.0:
+
+- `PerTarget.lean`: a neutral two-target fixture; 5 accepted cases (L2, a recorded limit, among
+  them) and negative controls N1 to N12, each giving exactly the predicted list.
+- `Earlier.lean`: the 19 requests of trial 1, the same lists, with one mechanical change (N16
+  names the target).
+- `Compat.lean`: a request whose files all have one target gives `[]` exactly when trial 1's
+  `Valid` holds (proven, standard axioms).
+- `mutants.sh`: four mutants, each killed by a proof and by the trial at exactly the predicted
+  cases, with an unmutated control.
+- `tests/library/check.sh`: exit 0, 2279 theorems; only this module's shard changed.
+
+**Negative results.** The first prediction that mutant M2 would survive the proofs was refuted
+(`boundGlue_sameTarget` kills it); the first axiom-shard prediction was refuted in part (three
+projections of `Valid` changed from no axiom to the standard three). The first independent review
+found that an enforcer name could bind glue in two other targets at once and be accepted; the
+change rejects it (`ambiguousEnforcer`, N11), and rejects glue of one contract in two other
+targets on purpose (N12).
+
+### Reproduction
+
+At `0ed9332`: `lake build && bash tests/library/check.sh`, then
+`cd research/per-target-exports && lake build && bash mutants.sh`.
+
+### Independent review
+
+https://github.com/kamiazya/takakazu/pull/857#issuecomment-7899277707 (accept, after one round of
+fixes; the last round, documentation and case N12, was not re-reviewed). The reviewer read the
+code and the logs of the builds and runs; it did not run the builds itself.
+
+### Mapping
+
+The axiom shard at the trial commit is placed unchanged. The module at the trial commit is placed
+with one paragraph of its module documentation rewritten, to state what a request states and what
+the check does not show (output target, execution, dependency, data flow and enforcement kept
+apart; the identity of a contract kept apart from the identity of the glue that enforces it). No
+declaration, statement, proof or example changed.
+
+### Licence and provenance
+
+As for trial 1: written in this repository by the author `Claude`, an AI coding agent, under the
+repository licence; no third-party code. None of the trial directory is proposed for placement.
+
 ## The documentation of `GenerationRequest`
 
 The file placed is the trial blob `6cf42bf41ed7` with two passages of its module documentation
@@ -248,4 +314,5 @@ incubated by a trial.
 
 | Unit | Pull request | Record at its placing commit |
 | --- | --- | --- |
-| 1 `generation-request/check` | the pull request that adds this file | this file, at the commit that merges that pull request |
+| 1 `generation-request/check` | #854 | this file, at the commit that merges #854 |
+| 1 `generation-request/check`, per-target exports (trial 2) | the pull request that adds trial 2 | this file, at the commit that merges that pull request |
