@@ -69,14 +69,17 @@ request-wide, so one glue item emitted to two targets is a duplicate. B-H4's rel
 work-around a request needs today, not a recommendation; per-target identity of exports is tried
 separately on branch `research/per-target-exports`.
 
-### A forgotten override is caught only by an independent record
+### An independent record is needed, and not always enough
 
 With a derived hand-written list, no ownership error can remain: that is the module's theorem
-`check_derived` [proof], and A-H2 shows the consequence [test]. When an item override is forgotten,
+`check_derived` [proof], and A-H2 shows the consequence [meas]. When an item override is forgotten,
 the real generated file it should have produced is absorbed into the derived hand-written list, and
-`check` is silent. The misplacement is caught only by a record kept independently of the
-derivation: a stated hand-written list, or the generator's own list of the files it wrote. The
-scheme must therefore not be the only record of the boundary.
+`check` is silent. A record kept independently of the derivation (a stated hand-written list, or
+the generator's own list of the files it wrote) catches it only when the forgotten override is the
+only one that produces its file. When two overrides send items to one file and one of them is
+forgotten, that file still exists, the item silently returns to its unit's file, and the record,
+the tree and `check` all agree [code, not run]. The independent record is necessary, not
+sufficient; the scheme must not be the only record of the boundary.
 
 ## The six questions, as corrected by the review
 
@@ -85,9 +88,9 @@ Items 4 to 6 rest on the downstream study and its review.
 
 | Item | Verdict | Basis |
 | --- | --- | --- |
-| 1 per-file exports | derivable from the Layout, with an item override for each glue item placed away from its unit's file | [test] A-H1, B-H3; downstream: 1 override for 16 placements in one project, 0 for 200 in the other (reported) |
-| 2 list of generated files | derivable from target templates, unit-level explicit paths and extra data files | [test] A-H1, B-H3 |
-| 3 generated/hand-written boundary | derivable (`handWrittenOf`), but must not be the only record | [proof] `handWrittenOf_partition`, `check_derived`; [test] A-H2 |
+| 1 per-file exports | derivable from the Layout, with an item override for each glue item placed away from its unit's file | [meas] A-H1, B-H3; downstream: 1 override for 16 placements in one project, 0 for 200 in the other (reported) |
+| 2 list of generated files | derivable from target templates, unit-level explicit paths and extra data files | [meas] A-H1, B-H3 |
+| 3 generated/hand-written boundary | derivable (`handWrittenOf`), but must not be the only record | [proof] `handWrittenOf_partition`, `check_derived`; [meas] A-H2 |
 | 4 dependencies between modules | **not derivable** from names or Lean references. In both downstream outputs there were 0 calls between generated files (every call came from a hand-written file); they are decided by lowering. That the Lean closure is an upper bound is a hypothesis (the closure was limited to the unit prefixes) | downstream, measured and reviewed |
 | 5 declarations used only internally | **refuted.** The declarations the study counted were Lean-side helpers that build the IR (constants, IR builders), not declarations of the generated library; the generated code had no non-public, non-test function. Not derivable from the Lean closure; empty under the current lowering (all inlined); decided by lowering | downstream, review finding |
 | 6 shareable computation units | **weakened.** Lean-reachable declarations can be enumerated, but the candidates include constants and IR data; whether one is a shareable computation unit needs type filtering and a lowering decision | downstream, review finding |
@@ -109,7 +112,8 @@ mechanically from the reference request's lists.
 
 ## What a user must state, and what is derived
 
-Stated (minimal, as measured on these shapes):
+Stated, on these shapes (not shown to be minimal: no entry was removed one at a time to see that
+the derivation then fails):
 
 - the Export: for each root its emitted name, source, targets, and per target its role and
   `enforcedBy`; the order of the roots;
@@ -118,8 +122,11 @@ Stated (minimal, as measured on these shapes):
   unit departs from the template, an explicit path per target and its extra data files;
 - an item override for each placement that leaves its unit's file (in practice, a contract-glue
   item that shares a contract with another);
-- an independent record of generated files (written by the generator, or stated), to catch a
-  forgotten override.
+- an independent record of generated files (written by the generator, or stated), which catches
+  a forgotten override only when that override alone produces its file.
+
+Some of this is stated twice: an override path or an extra-file path repeats its unit's `dir` and
+`stem` (for example the host-side override and the test-vector files of shape A).
 
 Derived by the scheme: the unit of each root (longest prefix), the path of each placement, the
 list and order of generated files, the exports of each file in order, the hand-written list from
@@ -136,6 +143,15 @@ module dependencies, pruning and sharing decisions (lowering).
 - A unit rule with no roots produces empty code files without a derivation error (B-N8); only the
   tree check reports them.
 - Unit order and root order are inputs; template filling is plain text replacement.
+- A catch-all prefix hides a missing rule: shape B's rule for `Lib` takes every `Lib.*` root, so a
+  root whose own rule was forgotten is placed in that unit's files with no `noUnit` error. A-N2
+  catches a missing rule only because shape A has no catch-all [code, not run].
+- Two overrides to one file, one of them forgotten, are caught by nothing (above).
+- `derive` itself accepts a target id a unit lists but the Layout does not declare (a file with
+  path `""`), a mistyped key of a unit's explicit paths (ignored), and a root name given twice;
+  only the tree check reports the result.
+- B-H3 and B-H4 compare (path, emitted name) only; roles, sources and `enforcedBy` of shape B are
+  not compared. A-H1's `handWrittenOf tree d.2 == hand` follows from its other two guards.
 - No CI job builds this directory, and `scripts/lint-experiments.py` reads `experiments/` only, so
   its exit 0 says nothing about this directory. The checks are run by hand (below).
 
