@@ -98,7 +98,7 @@ What those fixes change in the modules of S and O is listed under
 
 | Prediction | Tag | Kind of evidence | Status | Evidence at `3c92aab` (the trial code of `c82823c` with deviations D1 to D9; log `research/realization-offer-trial/results/c82823c.log`) |
 | --- | --- | --- | --- | --- |
-| P1 the changed declarations are exactly the listed ones | S | statement diff (tool E) | incomplete | tool E at 7a527f6 and C1: 18 differing constants, every one listed or generated for `Selection.Candidate` (after deviation D3, `mk._flat_ctor`); tool E's self-test failed at step 4 (the expected text predicted `Eq a b`, the tool prints `a = b`; the difference found is exactly the scratch change), so the row is incomplete. Reading P1 as passing needs deviation D3, a change to the classifier made after its output was seen (post hoc); with the committed classifier P1 fails on `mk._flat_ctor` |
+| P1 the changed declarations are exactly the listed ones | S | statement diff (tool E) | incomplete | tool E at 7a527f6 and C1: 18 differing constants, every one listed or generated for `Selection.Candidate` (after deviation D3, `mk._flat_ctor`); tool E's self-test failed at step 4 (the expected text predicted the infix form `a = b`, the tool prints Lean's `Eq a b`; the difference found is exactly the scratch change; this direction was stated the other way round until the correction below), so the row is incomplete. Reading P1 as passing needs deviation D3, a change to the classifier made after its output was seen (post hoc); with the committed classifier P1 fails on `mk._flat_ctor` |
 | P2 conservativity for `own = []` | S | proof; single cases; exhaustive check | holds | (a) 12 theorem instances (`OfferTrial/S.lean`); (b) trial 2's guards with literal subjects (24 guards, 24 twins caught); (c) twins' records at 7a527f6 and C1 byte-equal (30,720 lines) |
 | P3 an own requirement is asked as written | S | single cases; proof | falsified by a control (P3(c): M8 not caught; Controls, first rule); P3(a), P3(b) hold | guards P3.a, P3.b, P3.c (twins caught); `Candidate.excluded_of_no_own_claim_about` instantiated (`P3b_excluded`) |
 | P4 own requirements beside a profile of two | S | single cases | falsified by a control (M7 not caught; Controls, first rule); its guards hold | 8 guards, 8 twins caught |
@@ -154,8 +154,9 @@ error, and the other columns read "not built".
    holds. The review found the strict reading to be the one Amendment 2 fixes: its example
    `Candidate.profile_eq` has the form of `Candidate.profile_of_own_nil`, which stops M7 and
    stays true under it, and M8's Must-fail entry names P3(c) alone.
-2. (S) Tool E's self-test failed: the expected text predicted Lean's `Eq a b`, the tool prints
-   `a = b`; the difference it found is exactly the scratch change. P1 is therefore incomplete.
+2. (S) Tool E's self-test failed: the expected text predicted the infix form `a = b`, the tool
+   prints Lean's `Eq a b`; the difference it found is exactly the scratch change. P1 is
+   therefore incomplete. (Corrected; see Correction below.)
 3. (none) P32(d): when `Select` fails, Lake does not elaborate `SelectChecks`, so a merge of
    both raw pull requests shows only #829's errors.
 4. (none) P32(b) at C6b-fix: renumbered private matcher constants count as differences under
@@ -200,6 +201,15 @@ not write the trial, naming the trial commit `3c92aab` and the record commit `92
 finding per unit: S refuted as registered (P4 and P3(c) falsified by M7 and M8, P1
 incomplete); O holds at C2 and at C6a; F holds at C6a; I as above. The review's two rounds of
 findings were fixed in `d8244d8` and `9231f0d`.
+
+### Correction
+
+Until this correction, the P1 row and negative result 2 stated the direction of tool E's
+self-test failure the other way round. `oracle/stmtdiff/selftest.sh` runs
+`diff "$expected" "$tmp/diff"`, so in `results/c82823c.log` (step 4) the `<` lines are the
+expected text and show the infix form `… = …`, and the `>` lines are the tool's output and show
+`Eq … …`. The tool prints `Eq a b` and the expected text had `a = b`. The verdict (P1
+incomplete) and every other result are unchanged; the evidence is unchanged.
 
 ### Mapping
 
