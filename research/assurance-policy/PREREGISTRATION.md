@@ -436,3 +436,38 @@ records the oracle's hash and the recount, as the text above says.
   to 6 (here 607), so that consecutive selected cells step through every `R` kind. Everything
   else in the rule is unchanged, and the harness still prints the number, `k` and the hash of
   the list. This adds cells with every `R` kind; it removes no check.
+
+### Amendment 1 (2026-12-21, before results)
+
+Committed after the oracle (`f4907bc`) and before any trial Lean file or any implementation of
+the design. Nothing below changes a prediction, a falsifier, a control or a verdict rule.
+
+- **The oracle.** `oracle/policy_oracle.py`, SHA-256
+  `600973868ca83f064d8fa7d5168dd3e6044913a2fb50d01571865642f6d13175`, written from sections 3
+  and 4 and Amendment 0 only. Its self-test passes: E1–E13 13 of 13, O14 holds on E1–E13, the
+  version without O5's allowed test fails exactly E2, E4, E5, E6 and E12, and the version
+  without O7 fails exactly E13, as registered.
+- **What was run before this amendment.** Only the oracle: its self-test, the grid (637,632
+  rows, not stored) and the subset (606,720 cells with two different `D` records, `k` = 607,
+  1,000 cells, SHA-256 of the list
+  `936b2e30bc17eeb3b68b3a6b41a517b5ea173c574233d9f751f3ba0f2d13bad4`, every `R` kind 166 or
+  167 times, all 32 policies). No implementation exists, so no result of the trial was seen.
+- **Recount at B0** (the registered grep, `04d801f`): theorems Plan 26, Select 148,
+  SelectControls 41, Offer 14, Feasible 19, Examples 10, OfferExamples 3, FeasibleExamples 0,
+  Negative 36, SelectChecks 51, total 348; `#guard`/`#guard_msgs` lines 0, 45, 18, 0, 0, 3,
+  25, 24, 39, 21, total 175. No difference from section 5.
+- **Readings fixed with the oracle, stated so that they cannot move later.**
+  1. The field `strictView` is not an O rule; it is taken from P0's wording and is decided by
+     whether the policy is strict, in every cell, including cells whose selection is refused.
+  2. "refused with X" in the tables means the list of refusal reasons is exactly `[X]`.
+  3. The rule-removed versions are made by two switches of the oracle's rules, not by copies of
+     the file.
+  4. The `D`-list "absent" is index 80, the 81st, in the grid's order; this affects only the
+     order of the whole grid, not the subset.
+  5. The subset's hash is of the concatenation of the lines `index,policy,a,b,r\n`.
+  6. A tie on every objective raises an error in the oracle. It does not occur on this
+     fixture; if the implementation meets one, the cell is reported, not judged.
+- **PlanV0.** `PlanV0.lean` (namespace `AssurancePolicyTrial.PlanV0`) is the body of
+  `Plan.check` at M0 copied verbatim; it is committed after this amendment. At B0 it
+  elaborates on `propext`, `Classical.choice` and `Quot.sound` only and equals B0's
+  `Plan.check` by `rfl`.
