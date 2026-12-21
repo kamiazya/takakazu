@@ -1,8 +1,8 @@
 # Preregistration (draft): telling exhausted search, budget stops, unsupported candidates, unmet evidence and unguaranteed optimality apart
 
-Status: **draft for design review, revision 4 (after the independent review and two re-reviews). Written before any trial code, any implementation and any run.** Date: 2026-12-21.
+Status: **draft for design review, revision 5 (after the independent review, two re-reviews and a review of the survey and draft). Written before any trial code, any implementation and any run.** Date: 2026-12-21.
 
-This draft is for [Distinguish exhausted search from infeasibility and replay only authorized plan alternatives (#862)](https://github.com/kamiazya/takakazu/issues/862). It runs the issue's "small discriminating trial" against today's selection interfaces. The survey it rests on is `p1-862-survey.md`. The review findings and what changed are listed under [Changes after review](#changes-after-review). Later changes are appended under [Amendments](#amendments) only.
+This draft is for [Distinguish exhausted search from infeasibility and replay only authorized plan alternatives (#862)](https://github.com/kamiazya/takakazu/issues/862). It runs the issue's "small discriminating trial" against today's selection interfaces. The survey it rests on is [`SURVEY.md`](SURVEY.md). The review findings and what changed are listed under [Changes after review](#changes-after-review). Later changes are appended under [Amendments](#amendments) only.
 
 **Hold.** The trial stays at design and preregistration until both of these have finished:
 
@@ -50,7 +50,7 @@ The licence is fixed now (section 2), not by Amendment 0.
 
 - It adds no module, unit, placement or public name to the library.
 - It changes no file under `Evidentc/`, `std/`, `governance/`, `docs/assurance-policy.md` or `research/assurance-policy/`.
-- It is not proposed for `main`. If its results are ever to be kept on `main`, that is a new `experiments/<name>/` with `check.sh`, `README.md`, `Axioms.lean`, `ci.json` and a package unit, within the A-resources limits of `docs/experiment-acceptance-policy.md`. A path outside `experiments/` would be class X there.
+- It is not proposed for `main`. If its results are ever to be kept on `main`, that is a new `experiments/<name>/` with `check.sh`, `README.md`, `Axioms.lean`, `ci.json` and a package unit, within the A-resources limits of `docs/experiment-acceptance-policy.md`. At the scale of this trial (about 115 to 350 minutes) it would not meet them (the time limit is 60 minutes), so that would need a reduced design. A path outside `experiments/` would be class X there.
 
 **Licence.** Every file of the package, the oracle included, is under the repository's root licence, with no SPDX line, like the experiments on `main` and the trial under `research/` on the assurance-policy branch (#856).
 
@@ -349,6 +349,12 @@ The estimate assumes about 100 ms per call of `Plan.code?`, from #856's measurem
   - **The parallel plan.** Disjoint contiguous ranges of cells in registered order, one process each, merged in registered order. For the stop rule, a mutant's first caught cell is the earliest caught cell over all ranges. Every process runs the listed named cases.
   - **What Amendment 2 may not change.** The cases, grids, fields, predictions, controls and verdict rules. It may change only the limit, the number of processes and the ranges.
   - **Until Amendment 2.** No registered run may start.
+- **Disk, fixed now.** This machine had about 1.4 GB free when this was written.
+  - `W`, the zero mutant, the mutants and the oracle never write a full output per cell. Each writes, per cell in registered order, one line with the cell's key and the SHA-256 of its canonical projection; the comparison streams the two files and writes the full projections only of disagreeing cells, at most the first 1,000.
+  - The library at T is built once, in its own worktree, with one build at a time.
+  - The timing pilot also prints the disk used by the build, by the trial package and by its digest files, and projects the registered run's disk use. Amendment 2 fixes a disk limit of at most 1.5 times that projection.
+  - The run stops before each build and before each grid if free disk is under 350 MB; the parts not run are reported **incomplete**.
+  - If the projection does not fit in the free disk with 350 MB left, the grid is not run on this machine: Amendment 2 records it as not feasible here.
 - **Over the limit.** If the registered run takes more than the limit fixed in Amendment 2, the run is reported **incomplete**. It is not shortened after the fact, and no later amendment may reduce a grid once any outcome has been printed.
 
 ## 5. The oracle
@@ -380,6 +386,12 @@ The oracle models claims as (offer, status) pairs. It does not model text, range
 
 - **Quality.** A bound `metric ≤ k` excludes when the value is above `k`. One reason is kept per violated bound.
 - **Objectives.** The objectives are lexicographic, lower is better. With one survivor, it is chosen. A remaining tie is a tie under `refuse`. With no objective and two or more survivors, the result is a tie.
+- **Ties.** The names of a tie are listed in name order.
+- **Refusals of a replay recheck.** The oracle writes them by this rule, fixed now. It restates the documented contract of `Plan.check` at T, so this is the one rule of the oracle that follows the interface's documentation and not an independent model; that is recorded as limit L7.
+  - If the offer's site is not in `sites'`: one `siteUnavailable`.
+  - Then, if the offer's code is not generated: its generation refusal only, and no claim is examined.
+  - Otherwise: one `unmetAssurance` for each own requirement whose verdict fails, then one for each further requirement of the effective request whose verdict fails.
+  - **Compared as a multiset** of (constructor, kind, subject or requirement). Their order is not compared.
 - **Everything else.** Reasons and kinds, evidence status, precedence, alternatives, suggestions, replay and revision differences are as in steps 1 to 7 of section 4.
 
 **Precondition row.** It is not counted as agreement. If any part fails, every row is incomplete.
@@ -545,6 +557,7 @@ These are not critical. Each is reported as confirmed or not.
   - `tieBroken`;
   - `replayUnfit`;
   - `checkFailed`, which is also predicted never to occur.
+- **L7.** The oracle's rule for the refusals of a replay recheck (section 5) restates the documented contract of `Plan.check` at T. An error shared by that contract and `Plan.check` would not be found by the comparison of refusals; other fields of a replay do not depend on it.
 
 ## 7. Counting rules
 
@@ -654,7 +667,7 @@ It writes the log under `results/`, named with the commit, with the wall-clock t
 
 ## Changes after review
 
-The independent review (`review-p1-862-prereg.md`) had 14 findings. No rule was loosened.
+The independent review of the first draft had 14 findings; its records are not published, and its findings and what changed are summarized below. No rule was loosened.
 
 | # | Severity | Finding | What changed |
 | --- | --- | --- | --- |
@@ -698,6 +711,18 @@ The second re-review found no blocker. It raised two items, both addressed befor
 | R2-1 | major | The cost totals did not follow from the table, and an over-time run would print outcomes before a re-registration | Totals corrected from the table: about 95 min before mutants (79 with `V0` at 30), about 115 min expected, and about 350 min worst case. `V0` is now 45–50 min expected and up to about 97 (`selectFeasible` stays unmemoized inside, since it is the function measured). An outcome-free timing pilot is mandatory. Amendment 2 then fixes the time limit or a parallel plan of at most 4 processes, disjoint ranges merged in registered order, from the pilot and before any outcome is printed. The fixed 120-minute limit is replaced by that amendment's limit, and no registered run may start before it. The order of steps in the hold section now includes the pilot and Amendment 2 |
 | R2-2 | minor | "Repeat" was not defined against the compared fields | The harness counts distinct cells mechanically, by equality of the full projection on every compared field. The `V_unl` and budget-0 statements are now only expected checks of that count. The budget-0 cells are corrected to repeat across claim vectors only |
 | licence wording | minor | The precedent wording | "like the experiments on `main` and the trial under `research/` on the assurance-policy branch (#856)" |
+
+### Review of the survey and the draft (revision 5)
+
+A further independent review of `SURVEY.md` and this file (accept with fixes) had five findings. No rule was loosened.
+
+| # | Severity | Finding | What changed |
+| --- | --- | --- | --- |
+| 15 | major | the oracle could not write the refusals of a replay, or the order of tie names, from this file alone | Section 5 fixes tie names in name order and a rule for the refusals of a replay recheck, compared as a multiset. The rule restates `Plan.check`'s documented contract, recorded as L7 |
+| 16 | major | no disk estimate (up to about 5 million replays; about 1.4 GB free) | Per-cell digests and a streamed comparison; the pilot measures disk; Amendment 2 fixes a disk limit; the 350 MB stop; not feasible here if the projection does not fit |
+| 17 | minor | references to files that are not in the repository | The survey is `SURVEY.md`; the first review's records are stated as not published |
+| 18 | minor | survey line numbers | `SURVEY.md` cites the guard line of `FeasibleExamples.lean` and the same range of `Offer.toCandidate` as section 3 |
+| 19 | minor | moving to `experiments/` would not fit A-resources | Stated under Placement |
 
 ## Amendments
 
