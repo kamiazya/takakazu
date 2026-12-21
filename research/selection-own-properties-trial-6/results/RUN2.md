@@ -1,6 +1,6 @@
 # Run 2 (supplementary, descriptive)
 
-- Trial commit: `ad89026`, started with `git status --porcelain` empty, 13:47Z to 13:52Z on
+- Trial commit: `ad89026`, started with `git status --porcelain` empty, 13:49Z to 13:52Z (the log starts at 13:49:39Z) on
   2026-12-21. Log: [`ad89026.log`](ad89026.log), SHA-256
   `5f77dc07a96750c2f34a32a0c525f1e7b09bdc8497f0e9406b77befc8e4358cb`, unchanged.
 - Summary line: `PASS: 168  FAIL: 0  INCOMPLETE: 0`.
@@ -29,7 +29,7 @@ counting rule or expected file changed.
 |---|---|
 | critical pairs (L6, P3), (L6, P4), (L6, P8), (L7, P4), (L8, P3(c)), (L8, P8) | 6 of 6 CAUGHT |
 | held-out K1 (P4); K2 (P3(c), P8, P4) | 4 of 4 CAUGHT (descriptive) |
-| held-out K3 (P3, P4, P8) | 3 of 3 NOT CAUGHT: no negation theorem is registered for K3 (expected) |
+| held-out K3 (P3, P4, P8) | 3 of 3 NOT CAUGHT: no negation theorem is registered for K3 (see below) |
 | soundness Spec_T3x, T3m, T4a, T4b, T8 | elaborate, on the three standard axioms; SC reports nothing |
 | SC negative controls (direct, transitive) | both flagged |
 | IS of the five; IS negative controls | five agree; three controls rejected |
@@ -39,11 +39,16 @@ counting rule or expected file changed.
 
 Read with care:
 
-- These rows say the trial as designed would have held, had its code elaborated in run 1.
-  They are not the trial's verdict.
-- A caught pair means the mutated statement is shown false by a proved counterexample, not only
-  that its proof breaks; this is what run 1 could not show.
+- **Post hoc, descriptive only.** Run 2 ran trial code with two fixes made after run 1, so its
+  code is not run 1's. In run 2, every registered row passed. This is not the trial's verdict,
+  and it is not an assurance of E′ or of the product.
+- A caught pair means the statement of the theorem, with `Candidate.facts` replaced by the
+  wrapper copy `factsVia profileMk` of the mutated definition, is shown false by a proved
+  counterexample, and not only that its proof breaks. The wrapper copy is tied to the mutant by
+  the text identity check of the wrappers (a PASS row of `integrity`). Run 1 could not show this.
 - COR and soundness rest on the specification's nominal independence: they guard against the
   docstring and the body drifting apart, not against an error they share.
-- K3 (`own` duplicated) is not detected by the five theorems: they do not determine
-  `Candidate.profile` (PREREGISTRATION.md, "What the five do not state").
+- K3 (`own` duplicated): no negation theorem is registered, so its pairs are not caught. Under
+  K3 the five theorems are in the library's error set (their proofs break). Whether their
+  statements stay true under K3 was computed by hand only, and was not checked. `NCOR_K3`
+  elaborates, so K3 differs from the specification; that is class C and is counted apart.

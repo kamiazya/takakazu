@@ -9,17 +9,22 @@
 **Run 1 refutes trial 6 as registered.** The counting rule is applied as written; nothing is
 re-read.
 
-- Part (b) is falsified: `OfferTrial/T6.lean` does not build, so P50 and every negation,
-  selectivity, StmtEq, soundness, COR and NCOR theorem of the trial package fails its row
-  ("does not elaborate on the three axioms").
+- Part (b) is falsified. Two P50 instances, `P50_T3m_P3a` and `P50_T8_P8c`, do not elaborate;
+  this alone falsifies part (b). In addition, every other row of the trial package fails: P2(a),
+  P3(b), P7, P8, P40, B1, D0 to D8-P8, N6-P3, the rest of P50, and the negation, selectivity,
+  StmtEq, soundness, COR and NCOR theorems (log lines 350 to 379 and after). For all of these but
+  the three declarations below, what failed is the check of their axioms, which needs
+  `OfferTrial/T6.olean`: the log does not show whether each would have elaborated.
 - The six critical pairs (L6, P3), (L6, P4), (L6, P8), (L7, P4), (L8, P3(c)), (L8, P8) are
   **NOT CAUGHT**: their negation and selectivity theorems are in the failed module (conditions 3
   and 5), and the negative control of selectivity fails.
 - IS, SC and DP are **INCOMPLETE**: `mains/T6Meta.lean` imports the failed module.
+- The log's line `Correspondence COR at E′: DOES NOT HOLD` (line 1261) means COR was not shown
+  (its module was not built), not that COR is false.
 
 ## What failed, as observed (not a verdict)
 
-One build failure explains every FAIL row of the trial package. Three declarations of
+One build failure explains every FAIL row of the log of the trial package. Three declarations of
 `OfferTrial/T6.lean` stop with `maximum recursion depth has been reached`:
 
 | declaration | line | step |
@@ -31,7 +36,12 @@ One build failure explains every FAIL row of the trial package. Three declaratio
 So `OfferTrial/T6.olean` is not written, and every later step that imports it fails: the twins
 `B2.K1` and `B2.T4aL8`, the axiom check of the trial's theorems (which lists trial 5's
 unchanged theorems as well), and `mains/T6Meta.lean`. This is a defect of the trial code (the
-depth of kernel reduction under `decide`), not evidence about the five theorems.
+elaborator's recursion limit, `maxRecDepth`, reached under `decide`), not evidence about the five
+theorems.
+
+A second defect was not reached: `OfferTrial/T6Scratch.lean`, which imports `OfferTrial.T6`, did
+not parse (the indentation of one structure field). Had `OfferTrial/T6.lean` built, IS, SC and
+DP would still have been INCOMPLETE. Both are described in [`RUN2.md`](RUN2.md).
 
 What still ran and is recorded: E′ builds, `tests/library/check.sh` passes at E′, the five are on
 the three standard axioms, the specification `T6Spec` elaborates, the integrity and self-test
