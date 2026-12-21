@@ -196,7 +196,9 @@ independent of a forgotten override when the generator consumed the derived requ
 model; the read-back itself is not built, hyp].
 
 What a different source can give, without a second statement by the user, is narrower than
-intent: **a regression of an already approved item is always caught; nothing here checks intent.**
+intent: **when the file of an already approved item changes, that is always reported [proof
+`misplaced_mem`; exh Q1-c, Q2-c]; a change of its role, source or `enforcedBy` is not, since the
+comparison reads names per file only; nothing here checks intent.**
 
 - The previously approved output (a reviewed generation, or a hand-written request being
   replaced), projected to the Export's names per file. For an item present when the output was
@@ -259,7 +261,7 @@ and a unit with no roots (R-f) [exh].
 | units | per unit: prefix, `dir`, `stem`, targets; `catchAll` where meant | the unit of each root | `nestedUnderUnit`, `undeclaredTarget`, `unknownPathKey`, `emptyCodeFile` (Layout and Export alone) |
 | targets | id, template, whether it carries exports, `nsDepth` | default paths | extensions of bound paths against the template (Layout alone) |
 | overrides | per item leaving its unit's file: name, target, and a relation or a path (not both: `overrideRelAndPath`) | the path | per-file names against the approved output (physical): change since approval for approved items only; an override target must be declared (`undeclaredTarget`) |
-| extra data files | per unit: a relation or a path | the path | extension in the known set and a declared target for a relation (Layout alone); the record of files (physical) |
+| extra data files | per unit: a relation or a path | the path | extension in the known set and a declared target for a relation (Layout alone); a relation to a target that is declared but not among the unit's targets is not reported; the record of files (physical) |
 | hand-written files | nothing (or a stated list) | `handWrittenOf tree` | the tree check, which cannot see absorption (`check_derived`) |
 | names across crates | nothing beyond `nsDepth` | the namespace of each item | duplicates and enforcers within a namespace |
 
