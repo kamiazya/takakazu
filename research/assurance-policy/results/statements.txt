@@ -1,0 +1,102 @@
+== Plan: B0 theorems 26 guards 0; T theorems 48 guards 0
+  changed definition: Evidentc.Realization.Plan.check (in the registered list)
+  changed definition: Evidentc.Realization.Plan.admits (in the registered list)
+  changed definition: Evidentc.Realization.Plan.toRust? (in the registered list)
+  changed definition: Evidentc.Realization.Plan.toWgsl? (in the registered list)
+  added at T: structure Evidentc.Realization.AllowingFurther
+  added at T: structure Evidentc.Realization.Policy
+  added at T: def Evidentc.Realization.Policy.request
+  added at T: def Evidentc.Realization.Request.strict
+  added at T: def Evidentc.Realization.Policy.Strict
+  added at T: theorem Evidentc.Realization.Request.strict_request
+  added at T: theorem Evidentc.Realization.Request.strict_Strict
+  added at T: theorem Evidentc.Realization.Policy.eq_strict_of_Strict
+  added at T: def Evidentc.Realization.Plan.policyRequirements
+  added at T: theorem Evidentc.Realization.Plan.policyRequirements_toRequirement
+  added at T: theorem Evidentc.Realization.Plan.policyRequirements_strict
+  added at T: structure Evidentc.Realization.Generated
+  added at T: def Evidentc.Realization.Plan.checkUnder
+  added at T: theorem Evidentc.Realization.Plan.check_eq
+  added at T: def Evidentc.Realization.Plan.admitsUnder
+  added at T: def Evidentc.Realization.Plan.toRustUnder?
+  added at T: def Evidentc.Realization.Plan.toWgslUnder?
+  added at T: theorem Evidentc.Realization.Plan.toRust?_eq
+  added at T: theorem Evidentc.Realization.Plan.toWgsl?_eq
+  added at T: theorem Evidentc.Realization.Level.toStatus_guarantee
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_ok_iff
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_code
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_strict_adopted
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_adopted_allowed
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_own_adopted
+  added at T: theorem Evidentc.Realization.Plan.toRustUnder?_adopted
+  added at T: theorem Evidentc.Realization.Plan.toWgslUnder?_adopted
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_evidence
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_foreign
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_not_refuted
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_no_claim
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_level
+  added at T: theorem Evidentc.Realization.Plan.checkUnder_admits
+  guards of B0 present at T with the same text: 0 of 0
+== Select: B0 theorems 148 guards 45; T theorems 162 guards 45
+  changed definition: Evidentc.Realization.selectWith (in the registered list)
+  changed definition: Evidentc.Realization.Selection.Candidate.adopted (in the registered list)
+  changed definition: Evidentc.Realization.selectRecordAllowing (in the registered list)
+  changed definition: Evidentc.Realization.selectWithAllowing (in the registered list)
+  added at T: def Evidentc.Realization.Selection.Candidate.allowingProfileWith
+  added at T: def Evidentc.Realization.allowsOwn
+  added at T: def Evidentc.Realization.selectRecordWith
+  added at T: def Evidentc.Realization.selectWithAllowingWith
+  added at T: theorem Evidentc.Realization.allowsOwn_lift
+  added at T: theorem Evidentc.Realization.selectRecordAllowing_eq
+  added at T: theorem Evidentc.Realization.selectWithAllowing_eq
+  added at T: theorem Evidentc.Realization.factsAllowing_lift
+  added at T: theorem Evidentc.Realization.recordProfile_lift
+  added at T: theorem Evidentc.Realization.selectWith_def
+  added at T: theorem Evidentc.Realization.selectWith_eq
+  added at T: theorem Evidentc.Realization.Candidate.adopted_eq
+  added at T: theorem Evidentc.Realization.selectWithAllowingWith_record
+  added at T: theorem Evidentc.Realization.selectRecordWith_profile
+  added at T: theorem Evidentc.Realization.selectRecordWith_congr
+  added at T: theorem Evidentc.Realization.selectRecordWith_decision_select
+  added at T: theorem Evidentc.Realization.selectRecordWith_decided
+  added at T: theorem Evidentc.Realization.selectWithAllowingWith_adopted
+  guards of B0 present at T with the same text: 45 of 45
+== SelectControls: B0 theorems 41 guards 18; T theorems 41 guards 18
+  guards of B0 present at T with the same text: 18 of 18
+== Offer: B0 theorems 14 guards 0; T theorems 14 guards 0
+  guards of B0 present at T with the same text: 0 of 0
+== Feasible: B0 theorems 19 guards 0; T theorems 31 guards 0
+  changed definition: Evidentc.Realization.Offer.selectFeasible (in the registered list)
+  added at T: def Evidentc.Realization.Offer.selectFrom
+  added at T: theorem Evidentc.Realization.Offer.selectFeasible_eq
+  added at T: def Evidentc.Realization.Policy.lists
+  added at T: def Evidentc.Realization.Policy.shaped
+  added at T: def Evidentc.Realization.Policy.strict?
+  added at T: theorem Evidentc.Realization.Policy.strict?_iff
+  added at T: def Evidentc.Realization.Policy.allowOwn
+  added at T: structure Evidentc.Realization.Offer.PolicySelected
+  added at T: def Evidentc.Realization.Offer.selectUnder
+  added at T: def Evidentc.Realization.Offer.generateUnder
+  added at T: theorem Evidentc.Realization.policyRequirements_allowed
+  added at T: theorem Evidentc.Realization.Offer.feasibleCandidate_allowOwn
+  added at T: theorem Evidentc.Realization.allowingProfileWith_allowOwn
+  added at T: theorem Evidentc.Realization.Offer.selectUnder_spec
+  added at T: theorem Evidentc.Realization.Offer.selectUnder_policy
+  added at T: theorem Evidentc.Realization.Offer.selectUnder_check
+  added at T: theorem Evidentc.Realization.Offer.feasibleCandidate_no_unmetAssurance
+  added at T: theorem Evidentc.Realization.Offer.selectUnder_strict
+  added at T: theorem Evidentc.Realization.Offer.selectUnder_profile
+  added at T: theorem Evidentc.Realization.Offer.generateUnder_adopted
+  guards of B0 present at T with the same text: 0 of 0
+== Examples: B0 theorems 10 guards 3; T theorems 10 guards 3
+  guards of B0 present at T with the same text: 3 of 3
+== OfferExamples: B0 theorems 3 guards 25; T theorems 3 guards 25
+  guards of B0 present at T with the same text: 25 of 25
+== FeasibleExamples: B0 theorems 0 guards 24; T theorems 0 guards 24
+  guards of B0 present at T with the same text: 24 of 24
+== Negative: B0 theorems 36 guards 39; T theorems 36 guards 39
+  guards of B0 present at T with the same text: 39 of 39
+== SelectChecks: B0 theorems 51 guards 21; T theorems 51 guards 21
+  guards of B0 present at T with the same text: 21 of 21
+total: B0 theorems 348 guards 175; T theorems 396 guards 175
+P1b statement diff: as predicted

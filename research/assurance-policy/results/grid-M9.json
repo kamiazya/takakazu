@@ -1,0 +1,54 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M9",
+   "cells": 967,
+   "strictViewNotCompared": 0,
+   "failingCells": {
+    "P0": 1,
+    "P1": 1,
+    "P2": 1,
+    "P5": 1,
+    "P6": 1
+   },
+   "firstFailure": {
+    "P0": {
+     "index": 966,
+     "why": "selection"
+    },
+    "P1": {
+     "index": 966,
+     "why": "P1d (i) direct"
+    },
+    "P2": {
+     "index": 966,
+     "why": "number of requirements"
+    },
+    "P5": {
+     "index": 966,
+     "why": "direct passes on split or half records only"
+    },
+    "P6": {
+     "index": 966,
+     "why": "direct passes with a refuted record or none about its text"
+    }
+   },
+   "p0DifferingCells": [
+    966
+   ],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 966,
+  "failed": {
+   "P0": "selection",
+   "P1": "P1d (i) direct",
+   "P2": "number of requirements",
+   "P5": "direct passes on split or half records only",
+   "P6": "direct passes with a refuted record or none about its text"
+  }
+ }
+}

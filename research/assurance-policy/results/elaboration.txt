@@ -1,0 +1,24 @@
+Copy.Path    663e3b8bc8c2832d elaborates
+Mutants.M1   eb2156dcf68f582d elaborates
+error: Mutants/M2.lean:117:36: unexpected token '('; expected '}'
+error: build failed
+Mutants.M2   a4d5856538ffea3e not elaborated
+Mutants.M3   5fdc47783361eea9 elaborates
+error: Mutants/M4.lean:76:49: unexpected identifier; expected '}'
+error: build failed
+Mutants.M4   b31e09b24e5e36e0 not elaborated
+Mutants.M5   e253d768ab05453a elaborates
+Mutants.M6   162ce265b8ac2813 elaborates
+Mutants.M7   57082b840ba3e5b9 elaborates
+Mutants.M8   c03bf9c0812ce3b9 elaborates
+Mutants.M9   47b5b9e3a9b40846 elaborates
+error: Mutants/M10.lean:178:76: unexpected token '('; expected '}'
+error: build failed
+Mutants.M10  fdc53c29253e0793 not elaborated
+error: Mutants/M11.lean:80:66: unexpected token '('; expected '}'
+error: Mutants/M11.lean:104:66: unexpected token '('; expected '}'
+error: build failed
+Mutants.M11  05ca0ff8be037fe6 not elaborated
+Mutants.M12  916e127bc7e718fa elaborates
+Mutants.M13  ae98184198b88fd2 elaborates
+Mutants.M14  70451da83a19ff38 elaborates

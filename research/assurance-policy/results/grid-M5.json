@@ -1,0 +1,42 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M5",
+   "cells": 39854,
+   "strictViewNotCompared": 16606,
+   "failingCells": {
+    "P0": 1,
+    "P2": 1,
+    "P4": 1
+   },
+   "firstFailure": {
+    "P0": {
+     "index": 39853,
+     "why": "plan direct"
+    },
+    "P2": {
+     "index": 39853,
+     "why": "adopted differs from O9"
+    },
+    "P4": {
+     "index": 39853,
+     "why": "record adopted differs from adoptedNames of Generated"
+    }
+   },
+   "p0DifferingCells": [
+    39853
+   ],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 39853,
+  "failed": {
+   "P0": "plan direct",
+   "P2": "adopted differs from O9",
+   "P4": "record adopted differs from adoptedNames of Generated"
+  }
+ }
+}

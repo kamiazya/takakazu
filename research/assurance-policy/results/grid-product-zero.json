@@ -1,0 +1,26 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-product",
+   "cells": 637632,
+   "strictViewNotCompared": 345384,
+   "failingCells": {},
+   "firstFailure": {},
+   "p0DifferingCells": [],
+   "unreachableCells": []
+  },
+  {
+   "path": ".lake/build/bin/grid-zero",
+   "cells": 637632,
+   "strictViewNotCompared": 345384,
+   "failingCells": {},
+   "firstFailure": {},
+   "p0DifferingCells": [],
+   "unreachableCells": []
+  }
+ ],
+ "complete": true,
+ "stoppedAt": null,
+ "pathsDisagreeOn": []
+}

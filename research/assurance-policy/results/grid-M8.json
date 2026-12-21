@@ -1,0 +1,42 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M8",
+   "cells": 385,
+   "strictViewNotCompared": 0,
+   "failingCells": {
+    "P0": 1,
+    "P1": 1,
+    "P6": 1
+   },
+   "firstFailure": {
+    "P0": {
+     "index": 384,
+     "why": "selection"
+    },
+    "P1": {
+     "index": 384,
+     "why": "P1d (i) direct"
+    },
+    "P6": {
+     "index": 384,
+     "why": "direct passes with a refuted record or none about its text"
+    }
+   },
+   "p0DifferingCells": [
+    384
+   ],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 384,
+  "failed": {
+   "P0": "selection",
+   "P1": "P1d (i) direct",
+   "P6": "direct passes with a refuted record or none about its text"
+  }
+ }
+}

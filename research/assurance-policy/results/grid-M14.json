@@ -1,0 +1,48 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M14",
+   "cells": 19927,
+   "strictViewNotCompared": 0,
+   "failingCells": {
+    "P0": 1,
+    "P1": 1,
+    "P3": 1,
+    "P6": 1
+   },
+   "firstFailure": {
+    "P0": {
+     "index": 19926,
+     "why": "selection"
+    },
+    "P1": {
+     "index": 19926,
+     "why": "P1d (i) direct"
+    },
+    "P3": {
+     "index": 19926,
+     "why": "chosen offer's plan refused"
+    },
+    "P6": {
+     "index": 19926,
+     "why": "a plan passes with R refuted or absent"
+    }
+   },
+   "p0DifferingCells": [
+    19926
+   ],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 19926,
+  "failed": {
+   "P0": "selection",
+   "P1": "P1d (i) direct",
+   "P3": "chosen offer's plan refused",
+   "P6": "a plan passes with R refuted or absent"
+  }
+ }
+}

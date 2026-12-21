@@ -1,0 +1,58 @@
+{
+ "mode": "subset",
+ "leanHeader": [
+  "cells with two different D records: 606720",
+  "stride k: 607",
+  "subset cells: 1000"
+ ],
+ "oracleHeader": [
+  "cells with two different D records: 606720",
+  "stride k: 607",
+  "subset cells: 1000",
+  "subset sha256: 936b2e30bc17eeb3b68b3a6b41a517b5ea173c574233d9f751f3ba0f2d13bad4"
+ ],
+ "headersMatch": true,
+ "leanSubsetSha256": "936b2e30bc17eeb3b68b3a6b41a517b5ea173c574233d9f751f3ba0f2d13bad4",
+ "shaMatchesOracle": true,
+ "shaMatchesRegistered": true,
+ "cellsLean": 1000,
+ "cellsOracle": 1000,
+ "path": {
+  "path": ".lake/build/bin/grid-M8",
+  "cells": 1000,
+  "strictViewNotCompared": 538,
+  "failingCells": {
+   "P0": 11,
+   "P6": 3,
+   "P1": 4
+  },
+  "firstFailure": {
+   "P0": {
+    "index": 203395,
+    "why": "selection"
+   },
+   "P6": {
+    "index": 203395,
+    "why": "direct passes with a refuted record or none about its text"
+   },
+   "P1": {
+    "index": 279396,
+    "why": "P1d (i) direct"
+   }
+  },
+  "p0DifferingCells": [
+   203395,
+   279396,
+   281265,
+   359135,
+   407439,
+   445743,
+   538396,
+   542134,
+   568179,
+   586700,
+   620004
+  ],
+  "unreachableCells": []
+ }
+}

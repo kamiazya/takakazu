@@ -1,0 +1,98 @@
+Assurance-policy trial: results of the registered run (PREREGISTRATION.md, Amendments 0-3)
+
+Run: check.sh at research commit 59c8a22 (trial files uncommitted), T = f6dfa9c (tree 03fd883e),
+log check-59c8a22.log, 2026-12-21 02:18-08:28 UTC. Lean 4.36.0, Python 3.13.18.
+
+OVERALL VERDICT: incomplete. No critical prediction is refuted. Rows incomplete: the mutants M2,
+M4, M10 and M11 did not elaborate (section 6: neither caught nor missed); the strictView
+sub-check of P0 is not compared in the cells whose selection is refused (Amendment 3, item 5).
+
+Integrity
+- Oracle SHA-256 600973868ca8...3d175 matches Amendment 1; self-test PASS (13 of 13, O14 holds,
+  both weakened copies fail exactly the registered cases).
+- Oracle tamper control: flagged (byte 100 changed; hash check fails; self-test not run).
+
+Elaboration table (elaboration.txt, mutants.txt; before any grid cell)
+- Copy.Path elaborates. M1, M3, M5, M6, M7, M8, M9, M12, M13, M14 elaborate.
+- M2, M4, M10, M11: every hunk applied (one match each), result differs from the zero copy, but
+  the file does not parse ("expected '}'"): not elaborated. Not corrected (section 6 allows a
+  correction only by an amendment after results).
+
+Reference check (references.txt): passes for the zero copy and every elaborated mutant; no
+copied definition reaches a library counterpart.
+Dependency check (dependency.txt): Plan.checkUnder_strict uses Plan.policyRequirements_strict,
+transitively (5,532 constants reached).
+
+Axiom report (axioms.txt): 990 theorems of the ten modules, Adopted, PolicyExamples and the
+trial package; none uses an axiom outside propext, Classical.choice, Quot.sound.
+- Extra-axiom control: flagged (Plan.checkUnder_strict reports sorryAx).
+- Declared-axiom control: flagged (Plan.checkUnder_strict reports trialControlAxiom).
+
+Predictions
+- P0 (exhaustive), product: 637,632 grid cells and 1,000 subset cells, no differing field.
+  strictView not compared in 345,384 grid cells and 538 subset cells (refused selection, no
+  record); P0 cannot hold for those cells. Holds on every field compared in the other cells.
+  PlanV0's input, built by the trial package, equals the oracle's request in every cell.
+- P1a (proof): AssurancePolicyTrial.Plan.checkUnder_strict, axioms propext, Classical.choice,
+  Quot.sound. Holds.
+- P1b (proof, statement diff, statements.txt): the 348 theorems and 175 guards of B0 are present
+  at T with the same statement and text (recount 348 / 175); guards hold (T builds). Changed
+  definitions: Plan.check, Plan.admits, Plan.toRust?, Plan.toWgsl?, selectWith,
+  Candidate.adopted, selectRecordAllowing, selectWithAllowing, Offer.selectFeasible, all in the
+  registered list. 71 declarations added at T, listed in statements.txt (not changes,
+  Amendment 2). Holds.
+- P1c (proof): Plan.checkUnder_strict_adopted, selectWith_eq, Offer.selectUnder_strict: three
+  standard axioms. Holds.
+- P1d (exhaustive): no failing cell, product and zero copy, grid and subset. Holds.
+- P2a, P3a, P4a, P5a, P6a (proof): Plan.checkUnder_adopted_allowed, Plan.checkUnder_own_adopted,
+  Offer.selectUnder_check, Offer.feasibleCandidate_no_unmetAssurance, Offer.generateUnder_adopted,
+  Plan.toRustUnder?_adopted, Plan.checkUnder_evidence, Plan.checkUnder_foreign,
+  Plan.checkUnder_not_refuted, Plan.checkUnder_no_claim, Plan.checkUnder_level: three standard
+  axioms each. Hold.
+- P2b, P3b, P4b, P5b, P6b (exhaustive): no failing cell, product, grid and subset. The
+  unreachable branch of generateUnder is reached in no cell. Hold.
+- Single cases (twins.txt): 18 guards pass on the product; 18 twins fail on their guard. Per
+  prediction, guards = failing twins: P2c 3, P3c 2, P4c 3, P5c 2, P6c 4, oracle cases 3, limits 5.
+- Limits L2 to L6: each accepted by the product, as predicted (confirmed). No verdict changes.
+
+Zero copy: agrees with the product on every grid cell (field by field); on the subset both
+equal the oracle on every compared field (no direct comparison of the two on the subset).
+
+Mutants (grid in cell order until the first failing registered check, Amendment 3; then the
+subset in full). First cell and failing checks there:
+- M1  caught, cell 39853 (P0)                 subset failing: P0 170
+- M2  not elaborated
+- M3  caught, cell 39854 (P0, P3)             subset: P0 108, P3 95
+- M4  not elaborated
+- M5  caught, cell 39853 (P0, P2, P4)         subset: P0 368, P2 357, P4 346
+- M6  caught, cell 0 (P0; also P2)            subset in subset-M6.json
+- M7  caught, cell 39853 (P0, P4)             subset in subset-M7.json
+- M8  caught, cell 384 (P0, P6; also P1)      subset in subset-M8.json
+- M9  caught, cell 966 (P0, P6; also P1, P2, P5)
+- M10 not elaborated
+- M11 not elaborated
+- M12 caught, cell 24 (P1)
+- M13 caught, cell 19929 (P3; also P0)        subset: P0 139, P3 83
+- M14 caught, cell 19926 (P0, P3; also P1, P6)
+Every elaborated mutant is caught. Per-mutant counts of failing grid cells are not reported
+(Amendment 3, item 2).
+
+Deviations and disclosures
+- Decided before outputs (Amendment 3): reuse of the strict and PlanV0 results, selection read
+  from generateUnder, PlanV0's input built by the trial package, copies inline
+  feasibleCandidates and findFeasible, up to four harness processes on disjoint ranges.
+- The copy writes every projection by name, not only the copied functions (decided before
+  outputs).
+- A "pass" of direct in P5b and P6b is its plan returning code or the selection choosing it
+  (decided before outputs).
+- Development run against T before the registered order (Amendment 3, item 7). The comparator
+  was tested before the run on lines derived from the oracle itself, not on T.
+- After outputs, harness bugs fixed (not patches): two earlier runs of check.sh were stopped
+  (stopped-run-1.log, stopped-run-2.log). In run 2 the inspection tool read no theorem values
+  (ConstantInfo.value? is none for theorems), so the dependency check reported false, and it
+  looked up the copy of Plan.check under the wrong name, so the reference check failed. The
+  axiom controls also failed to compile, because Lean resolves a module prefix to one search
+  path entry. All three were fixed in tools/Inspect.lean and check.sh, and the full run was
+  repeated. Its elaboration table equals run 2's. Run 2 also printed the E1-E13 runtime cases of
+  each mutant before it was stopped at the start of the grid. No grid comparison was made in
+  either stopped run.
