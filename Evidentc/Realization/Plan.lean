@@ -5,6 +5,7 @@ import Evidentc.Claim
 import Evidentc.Frontend.Translate
 import Evidentc.Target.Identifier
 import Evidentc.Transform.Refusal
+import Evidentc.Realization.Adopted
 
 /-!
 # Checking a plan and generating code from it
@@ -377,26 +378,165 @@ def Plan.requirements (req : Request) (p : Plan m need) (l : Lowering conv p.cho
     (b : Bounds need conv) (code : Code) : Assurance.Profile :=
   p.claimRequirement req l b code :: req.further.map (·.requirement)
 
-/-- **Check a plan.** It generates the function of the chosen realization at the plan's site
-(`Plan.code?`) and checks the claims against the plan's requirements about that function. It
-returns the function, or every refusal: the site first when it is not available; then the
-refusal of the generation, and nothing about the claims, since there is then no code for a
-claim to be about; or the unmet requirements, that on the chosen realization's claim before
-those of the request. -/
-def Plan.check (req : Request) (claims : List Assurance.Claim) (available : List Site)
+/-! ## The assurance policy
+
+The mandatory assurance requirements of a use, and for each the assumptions that it allows, are
+one explicit value, `Policy`, read by the check of a plan (`Plan.checkUnder`) and by the
+selection under a policy (`Offer.selectUnder`). The strict policy of a request
+(`Request.strict`) allows nothing; `Plan.check` is `Plan.checkUnder` under it. -/
+
+/-- A further requirement of a use, with the assumptions it allows. -/
+structure AllowingFurther extends Further where
+  /-- The assumptions a claim read for this requirement may carry. Empty unless written. -/
+  allowed : List String := []
+
+/-- **The assurance policy of a use.** The mandatory assurance requirements and, for each, the
+assumptions it allows. It is passed explicitly; it is not an instance, and its lists have no
+default but `[]`. -/
+structure Policy where
+  /-- The level asked of the chosen realization's own claim. -/
+  evidence : Level
+  /-- The assumptions the chosen realization's own claim may carry. Empty unless written. -/
+  ownAllowed : List String := []
+  /-- The further requirements, each with what it allows. -/
+  further : List AllowingFurther
+
+/-- The request of the policy: its requirements without the allowed lists. -/
+def Policy.request (pol : Policy) : Request :=
+  { evidence := pol.evidence, further := pol.further.map (·.toFurther) }
+
+/-- The strict policy of a request: every allowed list empty. The only policy obtained without
+writing a name. -/
+def Request.strict (req : Request) : Policy :=
+  { evidence := req.evidence, further := req.further.map fun f => { toFurther := f } }
+
+/-- Every allowed list of the policy is empty. -/
+def Policy.Strict (pol : Policy) : Prop :=
+  pol.ownAllowed = [] ∧ ∀ f ∈ pol.further, f.allowed = []
+
+theorem Request.strict_request (req : Request) : req.strict.request = req := by
+  obtain ⟨e, fs⟩ := req
+  simp only [Request.strict, Policy.request, List.map_map]
+  exact congrArg _ (List.map_id fs)
+
+theorem Request.strict_Strict (req : Request) : req.strict.Strict := by
+  refine ⟨rfl, fun f hf => ?_⟩
+  obtain ⟨_, _, rfl⟩ := List.mem_map.1 hf
+  rfl
+
+theorem Policy.eq_strict_of_Strict {pol : Policy} (h : pol.Strict) : pol = pol.request.strict := by
+  obtain ⟨e, own, fs⟩ := pol
+  obtain ⟨ho, hf⟩ := h
+  simp only at ho hf
+  subst ho
+  simp only [Policy.request, Request.strict, List.map_map, Policy.mk.injEq, true_and]
+  refine (List.map_id fs).symm.trans (List.map_congr_left fun f hfm => ?_)
+  obtain ⟨f0, a⟩ := f
+  have ha : a = [] := hf _ hfm
+  subst ha
+  rfl
+
+/-- What a plan requires under the policy: the own-claim requirement with `pol.ownAllowed`,
+then each further requirement with its own list. -/
+def Plan.policyRequirements (pol : Policy) (p : Plan m need) (l : Lowering conv p.chosen)
+    (b : Bounds need conv) (code : Code) : Assurance.AllowingProfile :=
+  { toRequirement := p.claimRequirement pol.request l b code, allowed := pol.ownAllowed } ::
+    pol.further.map fun f => { toRequirement := f.requirement, allowed := f.allowed }
+
+theorem Plan.policyRequirements_toRequirement (pol : Policy) (p : Plan m need)
+    (l : Lowering conv p.chosen) (b : Bounds need conv) (code : Code) :
+    (p.policyRequirements pol l b code).map (·.toRequirement) =
+      p.requirements pol.request l b code := by
+  simp [Plan.policyRequirements, Plan.requirements, Policy.request, List.map_map,
+    Function.comp_def]
+
+/-- Under the strict policy of a request, the requirements of the plan are those of
+`Plan.requirements`, each allowing nothing. With `Assurance.checkAllowing_nil` this turns every
+statement under a policy into the strict one. -/
+theorem Plan.policyRequirements_strict (req : Request) (p : Plan m need)
+    (l : Lowering conv p.chosen) (b : Bounds need conv) (code : Code) :
+    p.policyRequirements req.strict l b code =
+      (p.requirements req l b code).map fun r => { toRequirement := r } := by
+  unfold Plan.policyRequirements
+  rw [Request.strict_request]
+  simp [Plan.requirements, Request.strict, List.map_map, Function.comp_def]
+
+/-- The result of a plan that passed: the code, the policy it was checked under, and the
+assumptions adopted for each requirement (`adoptedBy`). -/
+structure Generated where
+  /-- The generated function. -/
+  code : Code
+  /-- The policy that the plan was checked under. -/
+  policy : Policy
+  /-- For each requirement of the plan under the policy, the allowed assumptions that a claim
+  it reads carries. -/
+  adopted : List (Assurance.AllowingRequirement × List String)
+
+/-- **Check a plan under a policy.** It generates the function of the chosen realization at the
+plan's site (`Plan.code?`) and checks the claims against the plan's requirements about that
+function under the policy (`Plan.policyRequirements`), with `Assurance.checkAllowing`. It
+returns the function with the policy and the adopted assumptions, or every refusal: the site
+first when it is not available; then the refusal of the generation, and nothing about the
+claims, since there is then no code for a claim to be about; or the unmet requirements, that on
+the chosen realization's claim before those of the policy. -/
+def Plan.checkUnder (pol : Policy) (claims : List Assurance.Claim) (available : List Site)
     (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
-    Except (List Refusal) Code :=
+    Except (List Refusal) Generated :=
   let site := if available.contains p.chosen.site then [] else [.siteUnavailable p.chosen.site]
   match p.code? l name with
   | .error r => .error (site ++ [r])
   | .ok code =>
-    let assurance :=
-      match Assurance.check claims (p.requirements req l b code) with
-      | .met => []
-      | .unmet failing => failing.map .unmetAssurance
-    match site ++ assurance with
-    | [] => .ok code
+    let asked := p.policyRequirements pol l b code
+    match site ++ (Assurance.checkAllowing claims asked).map (.unmetAssurance ·.toRequirement) with
+    | [] => .ok { code, policy := pol, adopted := adoptedBy claims asked }
     | refusals => .error refusals
+
+/-- **Check a plan.** The strict entry: `Plan.checkUnder` under the strict policy of the
+request, which allows no assumption. It generates the function of the chosen realization at
+the plan's site (`Plan.code?`) and checks the claims against the plan's requirements about that
+function. It returns the function, or every refusal: the site first when it is not available;
+then the refusal of the generation, and nothing about the claims, since there is then no code
+for a claim to be about; or the unmet requirements, that on the chosen realization's claim
+before those of the request (`Plan.check_eq`). -/
+def Plan.check (req : Request) (claims : List Assurance.Claim) (available : List Site)
+    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    Except (List Refusal) Code :=
+  (Plan.checkUnder req.strict claims available p l b name).map (·.code)
+
+/-- **The strict entry, unfolded.** `Plan.check` is the check of the plan's requirements with
+`Assurance.check`, which allows no assumption: under the strict policy, `checkAllowing` reports
+what `check` reports (`Plan.policyRequirements_strict`, `Assurance.checkAllowing_nil`). -/
+theorem Plan.check_eq (req : Request) (claims : List Assurance.Claim) (available : List Site)
+    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    Plan.check req claims available p l b name =
+      let site := if available.contains p.chosen.site then [] else [.siteUnavailable p.chosen.site]
+      match p.code? l name with
+      | .error r => .error (site ++ [r])
+      | .ok code =>
+        let assurance :=
+          match Assurance.check claims (p.requirements req l b code) with
+          | .met => []
+          | .unmet failing => failing.map .unmetAssurance
+        match site ++ assurance with
+        | [] => .ok code
+        | refusals => .error refusals := by
+  unfold Plan.check Plan.checkUnder
+  cases p.code? l name with
+  | error r => rfl
+  | ok code =>
+    have hl : (Assurance.checkAllowing claims (p.policyRequirements req.strict l b code)).map
+        (fun r => Refusal.unmetAssurance r.toRequirement) =
+        match Assurance.check claims (p.requirements req l b code) with
+        | .met => []
+        | .unmet failing => failing.map .unmetAssurance := by
+      rw [Plan.policyRequirements_strict, Assurance.checkAllowing_nil, List.map_map,
+        Assurance.check_eq]
+      by_cases hf : Assurance.failing claims (p.requirements req l b code) = []
+      · simp [hf]
+      · simp [hf, Function.comp_def]
+    simp only
+    rw [hl]
+    split <;> simp_all [Except.map]
 
 /-- A plan passes the check with the function `code` exactly when `code` is the function
 generated for it, its site is available and the claims meet its requirements about `code`. -/
@@ -406,7 +546,7 @@ theorem Plan.check_ok_iff {req : Request} {claims : List Assurance.Claim}
     Plan.check req claims available p l b name = .ok code ↔
       p.code? l name = .ok code ∧ p.chosen.site ∈ available ∧
         Assurance.check claims (p.requirements req l b code) = .met := by
-  unfold Plan.check
+  rw [Plan.check_eq]
   cases hcode : p.code? l name with
   | error r => simp
   | ok c =>
@@ -538,17 +678,25 @@ theorem aboutSite_subject (site : Site) (code : String) :
   rw [List.isPrefixOf_iff_prefix, String.toList_append (s := siteName site ++ ": ")]
   exact List.prefix_append _ _
 
+/-- **The test of a claim that does not depend on the printed text, under a policy.** The
+claim has the id of the chosen realization's claim, a subject that begins with the plan's site,
+a status at the level asked, no assumption that it rests on outside the policy's list for the
+own claim, and a range that the asked one is inside. `Plan.admits` is its strict case. -/
+def Plan.admitsUnder (pol : Policy) (p : Plan m need) (l : Lowering conv p.chosen)
+    (b : Bounds need conv) (claim : Assurance.Claim) : Bool :=
+  claim.id == p.chosen.claim && claim.subject.any (aboutSite p.chosen.site) &&
+    pol.evidence.satisfiedBy claim.status && claim.carried.all (pol.ownAllowed.contains ·) &&
+    match claim.domain with
+    | some E => (l.range b.intervals).sub E
+    | none => false
+
 /-- **The test of a claim that does not depend on the printed text.** The claim has the id of
 the chosen realization's claim, a subject that begins with the plan's site, a status at the
 level asked, no assumption that it rests on, and a range that the asked one is inside. It is
 what `Plan.check` requires of the claim, but for the text of the function in the subject. -/
 def Plan.admits (req : Request) (p : Plan m need) (l : Lowering conv p.chosen)
     (b : Bounds need conv) (claim : Assurance.Claim) : Bool :=
-  claim.id == p.chosen.claim && claim.subject.any (aboutSite p.chosen.site) &&
-    req.evidence.satisfiedBy claim.status && claim.carried.isEmpty &&
-    match claim.domain with
-    | some E => (l.range b.intervals).sub E
-    | none => false
+  Plan.admitsUnder req.strict p l b claim
 
 /-- A plan passes the check only with a claim at hand that the test admits. -/
 theorem Plan.check_admits {req : Request} {claims : List Assurance.Claim}
@@ -559,7 +707,8 @@ theorem Plan.check_admits {req : Request} {claims : List Assurance.Claim}
   obtain ⟨c, hc, hid, hsubj, hlevel, hcar, _, E, hE, hsub, _⟩ := Plan.check_evidence h
   refine ⟨c, hc, ?_⟩
   have hl : req.evidence.satisfiedBy c.status = true := (Level.satisfiedBy_iff _ _).2 hlevel
-  simp [Plan.admits, hid, hsubj, aboutSite_subject, hl, hcar, hE, hsub]
+  simp [Plan.admits, Plan.admitsUnder, Request.strict, hid, hsubj, aboutSite_subject, hl, hcar,
+    hE, hsub]
 
 /-- **A plan is refused when the test admits no claim at hand**, for every list of sites and
 every name: whatever text the printer gives, no function is returned. -/
@@ -600,23 +749,73 @@ theorem Plan.check_refused_site {req : Request} {claims : List Assurance.Claim}
     Plan.check req claims available p l b name ≠ .ok code :=
   fun hok => h (Plan.check_ok_iff.1 hok).2.1
 
-/-- The Rust function of a plan that passes the check, when the plan's site is Rust. -/
+/-- The Rust function of a plan that passes the check under the policy, with the result of the
+check (`Generated`), when the plan's site is Rust. -/
+def Plan.toRustUnder? (pol : Policy) (claims : List Assurance.Claim) (available : List Site)
+    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    Except (List Refusal) (Rust.U32FnDef × Generated) :=
+  match Plan.checkUnder pol claims available p l b name with
+  | .error refusals => .error refusals
+  | .ok g =>
+    match g.code with
+    | .rust f => .ok (f, g)
+    | .wgsl _ => .error [.siteMismatch .wgsl .rust]
+
+/-- The WGSL function of a plan that passes the check under the policy, with the result of the
+check (`Generated`), when the plan's site is WGSL. -/
+def Plan.toWgslUnder? (pol : Policy) (claims : List Assurance.Claim) (available : List Site)
+    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    Except (List Refusal) (Wgsl.U32FnDef × Generated) :=
+  match Plan.checkUnder pol claims available p l b name with
+  | .error refusals => .error refusals
+  | .ok g =>
+    match g.code with
+    | .wgsl f => .ok (f, g)
+    | .rust _ => .error [.siteMismatch .rust .wgsl]
+
+/-- The Rust function of a plan that passes the check, when the plan's site is Rust: the strict
+case of `Plan.toRustUnder?` (`Plan.toRust?_eq`). -/
 def Plan.toRust? (req : Request) (claims : List Assurance.Claim) (available : List Site)
     (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
     Except (List Refusal) Rust.U32FnDef :=
-  match Plan.check req claims available p l b name with
-  | .error refusals => .error refusals
-  | .ok (.rust f) => .ok f
-  | .ok (.wgsl _) => .error [.siteMismatch .wgsl .rust]
+  (Plan.toRustUnder? req.strict claims available p l b name).map (·.1)
 
-/-- The WGSL function of a plan that passes the check, when the plan's site is WGSL. -/
+/-- The WGSL function of a plan that passes the check, when the plan's site is WGSL: the strict
+case of `Plan.toWgslUnder?` (`Plan.toWgsl?_eq`). -/
 def Plan.toWgsl? (req : Request) (claims : List Assurance.Claim) (available : List Site)
     (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
     Except (List Refusal) Wgsl.U32FnDef :=
-  match Plan.check req claims available p l b name with
-  | .error refusals => .error refusals
-  | .ok (.wgsl f) => .ok f
-  | .ok (.rust _) => .error [.siteMismatch .rust .wgsl]
+  (Plan.toWgslUnder? req.strict claims available p l b name).map (·.1)
+
+/-- `Plan.toRust?`, unfolded: the Rust function with which the plan passes `Plan.check`. -/
+theorem Plan.toRust?_eq (req : Request) (claims : List Assurance.Claim) (available : List Site)
+    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    Plan.toRust? req claims available p l b name =
+      match Plan.check req claims available p l b name with
+      | .error refusals => .error refusals
+      | .ok (.rust f) => .ok f
+      | .ok (.wgsl _) => .error [.siteMismatch .wgsl .rust] := by
+  unfold Plan.toRust? Plan.toRustUnder? Plan.check
+  cases Plan.checkUnder req.strict claims available p l b name with
+  | error rs => rfl
+  | ok g =>
+    obtain ⟨code, _, _⟩ := g
+    cases code <;> rfl
+
+/-- `Plan.toWgsl?`, unfolded: the WGSL function with which the plan passes `Plan.check`. -/
+theorem Plan.toWgsl?_eq (req : Request) (claims : List Assurance.Claim) (available : List Site)
+    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    Plan.toWgsl? req claims available p l b name =
+      match Plan.check req claims available p l b name with
+      | .error refusals => .error refusals
+      | .ok (.wgsl f) => .ok f
+      | .ok (.rust _) => .error [.siteMismatch .rust .wgsl] := by
+  unfold Plan.toWgsl? Plan.toWgslUnder? Plan.check
+  cases Plan.checkUnder req.strict claims available p l b name with
+  | error rs => rfl
+  | ok g =>
+    obtain ⟨code, _, _⟩ := g
+    cases code <;> rfl
 
 /-- The value read from the frontend model's result relates to the model's value as the need
 requires. -/
@@ -637,7 +836,7 @@ the plan passed the check. -/
 theorem Plan.toRust?_checked {f : Rust.U32FnDef}
     (h : Plan.toRust? req claims available p l b name = .ok f) :
     Plan.check req claims available p l b name = .ok (.rust f) := by
-  unfold Plan.toRust? at h
+  rw [Plan.toRust?_eq] at h
   split at h
   · cases h
   · next heq => cases h; exact heq
@@ -648,7 +847,7 @@ the plan passed the check. -/
 theorem Plan.toWgsl?_checked {f : Wgsl.U32FnDef}
     (h : Plan.toWgsl? req claims available p l b name = .ok f) :
     Plan.check req claims available p l b name = .ok (.wgsl f) := by
-  unfold Plan.toWgsl? at h
+  rw [Plan.toWgsl?_eq] at h
   split at h
   · cases h
   · next heq => cases h; exact heq
@@ -723,8 +922,7 @@ theorem Plan.check_invalidName (req : Request) (claims : List Assurance.Claim)
     unfold Plan.code?
     rw [h]
     rfl
-  unfold Plan.check
-  rw [hcode]
+  rw [Plan.check_eq, hcode]
   exact ⟨_, rfl, by simp⟩
 
 /-- Code for a target that is not the plan's site is refused: a plan that passes the check
@@ -732,17 +930,248 @@ with a WGSL function gives no Rust function. -/
 theorem Plan.toRust?_wgsl {g : Wgsl.U32FnDef}
     (h : Plan.check req claims available p l b name = .ok (.wgsl g)) :
     Plan.toRust? req claims available p l b name = .error [.siteMismatch .wgsl .rust] := by
-  unfold Plan.toRust?
-  rw [h]
+  rw [Plan.toRust?_eq, h]
 
 /-- Code for a target that is not the plan's site is refused: a plan that passes the check
 with a Rust function gives no WGSL function. -/
 theorem Plan.toWgsl?_rust {g : Rust.U32FnDef}
     (h : Plan.check req claims available p l b name = .ok (.rust g)) :
     Plan.toWgsl? req claims available p l b name = .error [.siteMismatch .rust .wgsl] := by
-  unfold Plan.toWgsl?
-  rw [h]
+  rw [Plan.toWgsl?_eq, h]
 
 end Generated
+
+/-! ## The check under a policy -/
+
+/-- A level asks `proven` or `tested`. -/
+theorem Level.toStatus_guarantee (lv : Level) :
+    lv.toStatus = .proven ∨ lv.toStatus = .tested := by
+  cases lv
+  · exact .inl rfl
+  · exact .inr rfl
+
+section Under
+
+variable {pol : Policy} {claims : List Assurance.Claim} {available : List Site}
+  {p : Plan m need} {l : Lowering conv p.chosen} {b : Bounds need conv} {name : String}
+  {g : Generated}
+
+/-- A plan passes the check under a policy exactly when its function is generated, its site is
+available and the claims meet its requirements under the policy, by `Assurance.checkAllowing`;
+the result is then the code, the policy and the adopted assumptions (`adoptedBy`). -/
+theorem Plan.checkUnder_ok_iff :
+    Plan.checkUnder pol claims available p l b name = .ok g ↔
+      ∃ code, p.code? l name = .ok code ∧ p.chosen.site ∈ available ∧
+        Assurance.checkAllowing claims (p.policyRequirements pol l b code) = [] ∧
+        g = { code, policy := pol,
+              adopted := adoptedBy claims (p.policyRequirements pol l b code) } := by
+  unfold Plan.checkUnder
+  cases hcode : p.code? l name with
+  | error r => simp
+  | ok c =>
+    by_cases hs : p.chosen.site ∈ available
+    · cases hc : Assurance.checkAllowing claims (p.policyRequirements pol l b c) with
+      | nil =>
+        simp only [List.contains_eq_mem, hs, decide_true, ↓reduceIte, hc, List.map_nil,
+          List.nil_append]
+        constructor
+        · intro h
+          cases h
+          refine ⟨c, rfl, ?_, ?_, rfl⟩ <;> simp_all
+        · rintro ⟨c', hc', _, _, rfl⟩
+          cases hc'
+          rfl
+      | cons r rs =>
+        simp only [List.contains_eq_mem, hs, decide_true, ↓reduceIte, hc, List.map_cons,
+          List.nil_append]
+        constructor
+        · intro h
+          cases h
+        · rintro ⟨c', hc', _, hnil, _⟩
+          cases hc'
+          rw [hc] at hnil
+          cases hnil
+    · simp [hs]
+
+/-- What a plan that passed the check under a policy states: its code is the function generated
+for it, its site is available, the claims meet its requirements under the policy, the policy is
+the one it was checked under, and the adopted assumptions are those of `adoptedBy`. -/
+theorem Plan.checkUnder_code (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    p.code? l name = .ok g.code ∧ p.chosen.site ∈ available ∧
+      Assurance.checkAllowing claims (p.policyRequirements pol l b g.code) = [] ∧
+      g.policy = pol ∧ g.adopted = adoptedBy claims (p.policyRequirements pol l b g.code) := by
+  obtain ⟨code, hc, hs, hm, rfl⟩ := Plan.checkUnder_ok_iff.1 h
+  exact ⟨hc, hs, hm, rfl, rfl⟩
+
+/-- **Under the strict policy, nothing is adopted.** -/
+theorem Plan.checkUnder_strict_adopted (req : Request)
+    (h : Plan.checkUnder req.strict claims available p l b name = .ok g) :
+    ∀ e ∈ g.adopted, e.2 = [] := by
+  obtain ⟨_, _, _, _, hadopt⟩ := Plan.checkUnder_code h
+  intro e he
+  rw [hadopt] at he
+  obtain ⟨hr, hall⟩ := mem_adoptedBy he
+  rw [Plan.policyRequirements_strict] at hr
+  obtain ⟨r, _, hr⟩ := List.mem_map.1 hr
+  exact List.eq_nil_iff_forall_not_mem.2 fun a ha => by
+    have hmem := (hall a ha).1
+    rw [← hr] at hmem
+    cases hmem
+
+/-- **No assumption outside the policy is adopted.** Each adopted entry is a requirement of the
+plan under the policy, with names that this requirement allows; and the claims meet every
+requirement of the plan under its own allowed list. -/
+theorem Plan.checkUnder_adopted_allowed
+    (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    (∀ e ∈ g.adopted, e.1 ∈ p.policyRequirements pol l b g.code ∧ ∀ a ∈ e.2, a ∈ e.1.allowed) ∧
+    ∀ r ∈ p.policyRequirements pol l b g.code,
+      r.toRequirement.SatisfiedAllowing r.allowed claims := by
+  obtain ⟨_, _, hm, _, hadopt⟩ := Plan.checkUnder_code h
+  refine ⟨fun e he => ?_, Assurance.checkAllowing_eq_nil_iff.1 hm⟩
+  rw [hadopt] at he
+  obtain ⟨hr, hall⟩ := mem_adoptedBy he
+  exact ⟨hr, fun a ha => (hall a ha).1⟩
+
+/-- **Scope: the own claim adopts only names of `pol.ownAllowed`.** -/
+theorem Plan.checkUnder_own_adopted
+    (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    ∀ a ∈ (g.adopted.head?.map (·.2)).getD [], a ∈ pol.ownAllowed := by
+  obtain ⟨_, _, _, _, hadopt⟩ := Plan.checkUnder_code h
+  intro a ha
+  rw [hadopt] at ha
+  have hhead : ((adoptedBy claims (p.policyRequirements pol l b g.code)).head?.map (·.2)).getD [] =
+      ((claims.filter (p.claimRequirement pol.request l b g.code).reads).flatMap fun k =>
+        k.carried.filter (pol.ownAllowed.contains ·)).eraseDups := rfl
+  rw [hhead] at ha
+  simp only [List.mem_eraseDups, List.mem_flatMap, List.mem_filter, List.contains_iff_mem] at ha
+  obtain ⟨_, _, _, har⟩ := ha
+  exact har
+
+/-- **The adopted assumptions reach the generated Rust function.** A function returned under a
+policy comes with the result of `Plan.checkUnder` under that policy. -/
+theorem Plan.toRustUnder?_adopted {f : Rust.U32FnDef}
+    (h : Plan.toRustUnder? pol claims available p l b name = .ok (f, g)) :
+    g.code = .rust f ∧ Plan.checkUnder pol claims available p l b name = .ok g := by
+  unfold Plan.toRustUnder? at h
+  cases hc : Plan.checkUnder pol claims available p l b name with
+  | error rs => rw [hc] at h; cases h
+  | ok g' =>
+    rw [hc] at h
+    obtain ⟨code, pol', ad⟩ := g'
+    cases code with
+    | rust f' => cases h; exact ⟨rfl, rfl⟩
+    | wgsl _ => cases h
+
+/-- **The adopted assumptions reach the generated WGSL function.** As
+`Plan.toRustUnder?_adopted`. -/
+theorem Plan.toWgslUnder?_adopted {f : Wgsl.U32FnDef}
+    (h : Plan.toWgslUnder? pol claims available p l b name = .ok (f, g)) :
+    g.code = .wgsl f ∧ Plan.checkUnder pol claims available p l b name = .ok g := by
+  unfold Plan.toWgslUnder? at h
+  cases hc : Plan.checkUnder pol claims available p l b name with
+  | error rs => rw [hc] at h; cases h
+  | ok g' =>
+    rw [hc] at h
+    obtain ⟨code, pol', ad⟩ := g'
+    cases code with
+    | wgsl f' => cases h; exact ⟨rfl, rfl⟩
+    | rust _ => cases h
+
+/-- **The claim that lets a plan pass under a policy is about the code that is returned.** As
+`Plan.check_evidence`, with the assumptions of the claim inside the policy's list for the own
+claim in place of none. -/
+theorem Plan.checkUnder_evidence
+    (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    ∃ k ∈ claims, k.id = p.chosen.claim ∧
+      k.subject = some (subject p.chosen.site g.code.print) ∧
+      pol.evidence.toStatus ≤ k.status ∧ (∀ a ∈ k.carried, a ∈ pol.ownAllowed) ∧
+      (k.status = .proven ∨ k.status = .tested) ∧
+      ∃ E, k.domain = some E ∧ (l.range b.intervals).sub E = true ∧
+        ∀ x : need.interface.ρ, need.space (need.interface.readIn x) →
+          E.Holds (assignment l.model.params (conv.args x)) := by
+  obtain ⟨hcode, _, hm, _, _⟩ := Plan.checkUnder_code h
+  have hsat : (p.claimRequirement pol.request l b g.code).SatisfiedAllowing pol.ownAllowed
+      claims :=
+    Assurance.checkAllowing_eq_nil_iff.1 hm _ (List.mem_cons_self ..)
+  obtain ⟨⟨c, hc, ⟨hreads, hcov⟩, hgood, _⟩, _⟩ := hsat
+  obtain ⟨program, hprogram, _⟩ := Plan.code?_checked hcode
+  have hlevel : pol.evidence.toStatus ≤ c.status := hgood.1
+  have hstatus : c.status = .proven ∨ c.status = .tested := by
+    revert hlevel
+    generalize pol.evidence = lv
+    generalize c.status = st
+    cases lv <;> cases st <;> decide
+  cases hd : c.domain with
+  | none => simp [Assurance.Requirement.covers, Plan.claimRequirement, hd] at hcov
+  | some E =>
+    have hsub : (l.range b.intervals).sub E = true := by
+      simpa [Assurance.Requirement.covers, Plan.claimRequirement, hd] using hcov
+    exact ⟨c, hc, hreads.1, hreads.2, hlevel, hgood.2, hstatus, E, hd, hsub, fun x hx =>
+      Assurance.Domain.sub_sound hsub _
+        (assignment_holds (checked_params_nodup hprogram) (b.inside x hx))⟩
+
+/-- **No evidence of another realization or another input range.** When no claim with the id of
+the chosen realization's claim is both about `code` and over a range that covers the asked one,
+no result of the check under the policy has the code `code`. -/
+theorem Plan.checkUnder_foreign {code : Code}
+    (h : ∀ k ∈ claims, k.id = p.chosen.claim →
+      k.subject ≠ some (subject p.chosen.site code.print) ∨
+      (p.claimRequirement pol.request l b code).covers k = false) :
+    ∀ g, Plan.checkUnder pol claims available p l b name = .ok g → g.code ≠ code := by
+  intro g hg hcode
+  obtain ⟨k, hk, hid, hsub, _, _, _, E, hE, hsubE, _⟩ := Plan.checkUnder_evidence hg
+  rcases h k hk hid with hs | hc
+  · rw [hcode] at hsub
+    exact hs hsub
+  · simp [Assurance.Requirement.covers, Plan.claimRequirement, hE, hsubE] at hc
+
+/-- **A refutation is never assurance.** When a plan passes the check under a policy, no
+requirement of the plan under the policy has a refutation among the claims: no mandatory
+requirement asks `refuted`. -/
+theorem Plan.checkUnder_not_refuted
+    (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    ∀ r ∈ p.policyRequirements pol l b g.code, ∀ k ∈ claims,
+      r.toRequirement.Refutes k → False := by
+  intro r hr k hk hrk
+  have hreq := ((Plan.checkUnder_adopted_allowed h).2 r hr).2.1 k hk hrk
+  have hlv : r.required = .proven ∨ r.required = .tested := by
+    unfold Plan.policyRequirements at hr
+    rcases List.mem_cons.1 hr with rfl | hr
+    · exact Level.toStatus_guarantee pol.evidence
+    · obtain ⟨f, _, rfl⟩ := List.mem_map.1 hr
+      exact f.asks_guarantee
+  rcases hlv with h' | h' <;> rw [h'] at hreq <;> cases hreq
+
+/-- **Missing evidence is never assurance.** When no claim is read by the requirement on the
+chosen realization's claim about `code`, no result of the check under the policy has the code
+`code`. -/
+theorem Plan.checkUnder_no_claim {code : Code}
+    (h : ∀ k ∈ claims, ¬ (p.claimRequirement pol.request l b code).Reads k) :
+    ∀ g, Plan.checkUnder pol claims available p l b name = .ok g → g.code ≠ code := by
+  intro g hg hcode
+  obtain ⟨k, hk, hid, hsub, _⟩ := Plan.checkUnder_evidence hg
+  rw [hcode] at hsub
+  exact h k hk ⟨hid, hsub⟩
+
+/-- **Allowing names never lowers the level.** When a plan passes the check under a policy,
+every requirement of the plan under the policy is met at its level
+(`Assurance.Requirement.SatisfiedAllowing.satisfiedLevel`). -/
+theorem Plan.checkUnder_level
+    (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    ∀ r ∈ p.policyRequirements pol l b g.code, r.toRequirement.SatisfiedLevel claims :=
+  fun r hr => ((Plan.checkUnder_adopted_allowed h).2 r hr).satisfiedLevel
+
+/-- A plan passes the check under a policy only with a claim at hand that the test under the
+policy admits. -/
+theorem Plan.checkUnder_admits
+    (h : Plan.checkUnder pol claims available p l b name = .ok g) :
+    ∃ claim ∈ claims, p.admitsUnder pol l b claim = true := by
+  obtain ⟨c, hc, hid, hsubj, hlevel, hcar, _, E, hE, hsub, _⟩ := Plan.checkUnder_evidence h
+  refine ⟨c, hc, ?_⟩
+  have hl : pol.evidence.satisfiedBy c.status = true := (Level.satisfiedBy_iff _ _).2 hlevel
+  simp [Plan.admitsUnder, hid, hsubj, aboutSite_subject, hl, hE, hsub]
+  exact hcar
+
+end Under
 
 end Evidentc.Realization

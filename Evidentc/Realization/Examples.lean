@@ -334,7 +334,7 @@ theorem scale_plan_nonvacuous :
   have hf :
       Plan.toRust? askProven [ownClaim planFull splitLowering boundsFull (.rust f)] [.rust, .wgsl]
       planFull splitLowering boundsFull "scale" = .ok f := by
-    unfold Plan.toRust?
+    refine (Plan.toRust?_eq _ _ _ _ _ _ _).trans ?_
     rw [hcheck]
   obtain ⟨w, hw, hv⟩ := planFull_rust_meets hf 1000
   refine ⟨_, f, hf, ?_⟩

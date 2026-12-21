@@ -99,29 +99,72 @@ def Offer.findFeasible (req : Request) (b : Bounds need conv)
     (offers : List (Offer m need conv)) (n : String) : Option (Offer m need conv) :=
   offers.find? fun o => (o.feasibleCandidate req b claims available name).any (·.name == n)
 
+/-- **One body for choosing an offer from a selection**: the offer whose feasible candidate the
+decision names, with the tie rule if one was applied. For a decision `chosen`, the offer of that
+candidate; for a decision `tieBroken`, the offer of the candidate that the rule chose, with the
+rule of `q` recorded; any other decision as it is. `Offer.selectFeasible` is it with
+`selectWith p q`, and `Offer.selectUnder` with the record under the policy. -/
+def Offer.selectFrom (req : Request) (b : Bounds need conv)
+    (claims : List Assurance.Claim) (available : List Site) (name : String)
+    (q : Quality.Requirement) (decide : List Candidate → Decision)
+    (offers : List (Offer m need conv)) : Except Decision (Offer m need conv × Option TieRule) :=
+  match decide (Offer.feasibleCandidates req b claims available name offers) with
+  | .chosen n d =>
+    match Offer.findFeasible req b claims available name offers n with
+    | some o => .ok (o, none)
+    | none => .error (.chosen n d)
+  | .tieBroken n names =>
+    match Offer.findFeasible req b claims available name offers n with
+    | some o => .ok (o, some q.tie)
+    | none => .error (.tieBroken n names)
+  | d => .error d
+
 /-- **The selection among the offers that can pass the check.** `selectWith` decides on the
 feasible candidates; for a decision `chosen`, the offer of that candidate; for a decision
 `tieBroken`, which only the rule `leastName` gives, the offer of the candidate that the rule
-chose, with the rule recorded; any other decision as it is. -/
+chose, with the rule recorded; any other decision as it is (`Offer.selectFrom`,
+`Offer.selectFeasible_eq`). -/
 def Offer.selectFeasible (req : Request) (b : Bounds need conv)
     (claims : List Assurance.Claim) (available : List Site) (name : String)
     (p : Assurance.Profile) (q : Quality.Requirement) (offers : List (Offer m need conv)) :
     Except Decision (Offer.Selected m need conv) :=
-  match (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision
-  with
-  | .chosen n d =>
-    match Offer.findFeasible req b claims available name offers n with
-    | some o =>
-      .ok { offer := o, tieRule := none,
-            record := selectWith p q (Offer.feasibleCandidates req b claims available name offers) }
-    | none => .error (.chosen n d)
-  | .tieBroken n names =>
-    match Offer.findFeasible req b claims available name offers n with
-    | some o =>
-      .ok { offer := o, tieRule := some q.tie,
-            record := selectWith p q (Offer.feasibleCandidates req b claims available name offers) }
-    | none => .error (.tieBroken n names)
-  | d => .error d
+  (Offer.selectFrom req b claims available name q (fun cs => (selectWith p q cs).decision)
+      offers).map fun r =>
+    { offer := r.1, tieRule := r.2,
+      record := selectWith p q (Offer.feasibleCandidates req b claims available name offers) }
+
+/-- `Offer.selectFeasible`, unfolded. -/
+theorem Offer.selectFeasible_eq (req : Request) (b : Bounds need conv)
+    (claims : List Assurance.Claim) (available : List Site) (name : String)
+    (p : Assurance.Profile) (q : Quality.Requirement) (offers : List (Offer m need conv)) :
+    Offer.selectFeasible req b claims available name p q offers =
+      match (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision
+      with
+      | .chosen n d =>
+        match Offer.findFeasible req b claims available name offers n with
+        | some o =>
+          .ok { offer := o, tieRule := none,
+                record := selectWith p q
+                  (Offer.feasibleCandidates req b claims available name offers) }
+        | none => .error (.chosen n d)
+      | .tieBroken n names =>
+        match Offer.findFeasible req b claims available name offers n with
+        | some o =>
+          .ok { offer := o, tieRule := some q.tie,
+                record := selectWith p q
+                  (Offer.feasibleCandidates req b claims available name offers) }
+        | none => .error (.tieBroken n names)
+      | d => .error d := by
+  unfold Offer.selectFeasible Offer.selectFrom
+  dsimp only
+  cases (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision with
+  | chosen n d =>
+    dsimp only
+    cases Offer.findFeasible req b claims available name offers n <;> rfl
+  | tieBroken n names =>
+    dsimp only
+    cases Offer.findFeasible req b claims available name offers n <;> rfl
+  | _ => rfl
 
 variable {req : Request} {b : Bounds need conv} {claims : List Assurance.Claim}
   {available : List Site} {name : String} {p : Assurance.Profile} {q : Quality.Requirement}
@@ -364,7 +407,7 @@ theorem Offer.selectFeasible_ok {offers : List (Offer m need conv)}
       ((∃ d, s.record.decision = .chosen c.name d ∧ s.tieRule = none) ∨
         (∃ names, s.record.decision = .tieBroken c.name names ∧ q.tie = .leastName ∧
           s.tieRule = some .leastName)) := by
-    unfold Offer.selectFeasible at h
+    rw [Offer.selectFeasible_eq] at h
     split at h
     · next n d hd =>
       split at h
@@ -420,10 +463,8 @@ theorem Offer.selectFeasible_code {offers : List (Offer m need conv)}
     rw [hfit]
     simp only [hcode]
   · cases code
-    · unfold Plan.toRust?
-      rw [hchk]
-    · unfold Plan.toWgsl?
-      rw [hchk]
+    · rw [Plan.toRust?_eq, hchk]
+    · rw [Plan.toWgsl?_eq, hchk]
 
 /-- **Under the default, a tie is refused.** Under the rule `refuse`, the offer returned was
 chosen without a tie, and no tie rule was applied. -/
@@ -492,7 +533,7 @@ theorem Offer.selectFeasible_of_chosen {offers : List (Offer m need conv)} {n : 
   obtain ⟨o, ho⟩ := Offer.findFeasible_isSome hc hn
   obtain ⟨_, c', hc', hn'⟩ := Offer.findFeasible_spec ho
   obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hc'
-  refine ⟨_, by unfold Offer.selectFeasible; rw [hd]; simp only [ho]; rfl, ?_, rfl⟩
+  refine ⟨_, by rw [Offer.selectFeasible_eq, hd]; simp only [ho]; rfl, ?_, rfl⟩
   exact hname.symm.trans hn'
 
 /-- **A tie broken by the rule `leastName` returns an offer.** When `selectWith` breaks a tie
@@ -509,7 +550,7 @@ theorem Offer.selectFeasible_of_tieBroken {offers : List (Offer m need conv)} {n
   obtain ⟨o, ho⟩ := Offer.findFeasible_isSome hc hn
   obtain ⟨_, c', hc', hn'⟩ := Offer.findFeasible_spec ho
   obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hc'
-  refine ⟨_, by unfold Offer.selectFeasible; rw [hd]; simp only [ho]; rfl, ?_, ?_⟩
+  refine ⟨_, by rw [Offer.selectFeasible_eq, hd]; simp only [ho]; rfl, ?_, ?_⟩
   · exact hname.symm.trans hn'
   · show some q.tie = some .leastName
     rw [ht]
@@ -522,7 +563,7 @@ theorem Offer.selectFeasible_perm {offers offers' : List (Offer m need conv)}
   have hrec : selectWith p q (Offer.feasibleCandidates req b claims available name offers) =
       selectWith p q (Offer.feasibleCandidates req b claims available name offers') :=
     selectWith_perm (hp.filterMap _)
-  unfold Offer.selectFeasible
+  rw [Offer.selectFeasible_eq, Offer.selectFeasible_eq]
   rw [hrec]
   cases hd : (selectWith p q
     (Offer.feasibleCandidates req b claims available name offers')).decision with
@@ -535,5 +576,348 @@ theorem Offer.selectFeasible_perm {offers offers' : List (Offer m need conv)}
     simp only
     rw [Offer.findFeasible_perm hp hnd]
   | _ => rfl
+
+/-! ## The selection and the generation under a policy
+
+`Offer.selectUnder pol` selects among the feasible candidates of `pol.request`, with each own
+requirement allowing the list that `pol` gives it (`Policy.allowOwn`) and no caller profile;
+`Offer.generateUnder pol` then checks the chosen offer's plan under the same policy
+(`Plan.checkUnder`). The functions that read the policy for the selection are private to this
+module and are used only on candidates built here. -/
+
+/-- The allowed lists of the policy, in the order of the plan's requirements: the own claim's,
+then each further requirement's. -/
+private def Policy.lists (pol : Policy) : List (List String) :=
+  pol.ownAllowed :: pol.further.map (·.allowed)
+
+/-- `c.own` has the shape of the plan's requirements under `pol`: a first requirement about
+`c.subject`, at `pol.evidence`, over a range; then exactly the further requirements of `pol`. -/
+private def Policy.shaped (pol : Policy) (c : Candidate) : Bool :=
+  match c.own with
+  | r :: rs => r.subject == some c.subject && r.required == pol.evidence.toStatus &&
+      r.domain.isSome && rs == pol.further.map (·.requirement)
+  | [] => false
+
+/-- Every list of the policy is empty, computed (`Policy.strict?_iff`). -/
+def Policy.strict? (pol : Policy) : Bool :=
+  pol.ownAllowed.isEmpty && pol.further.all (·.allowed.isEmpty)
+
+theorem Policy.strict?_iff (pol : Policy) : pol.strict? = true ↔ pol.Strict := by
+  simp [Policy.strict?, Policy.Strict, List.isEmpty_iff, List.all_eq_true]
+
+/-- The own requirements of `c` with the allowed lists of `pol`, when `c.own` has the shape of
+the plan's requirements under `pol`; otherwise every list is empty. -/
+private def Policy.allowOwn (pol : Policy) (c : Candidate) : Assurance.AllowingProfile :=
+  if Policy.shaped pol c then
+    (c.own.zip (Policy.lists pol)).map fun (r, a) => { toRequirement := r, allowed := a }
+  else c.own.map fun r => { toRequirement := r }
+
+/-- The result of a selection under a policy. -/
+structure Offer.PolicySelected (m : α → Nat) (need : Need Site α)
+    (conv : Convention need.interface) where
+  /-- The offer chosen. -/
+  offer : Offer m need conv
+  /-- The policy of the selection. -/
+  policy : Policy
+  /-- The record of the selection, with no caller profile. -/
+  record : Selection.AllowingRecord
+  /-- The tie rule that was applied, if any. -/
+  tieRule : Option TieRule
+
+/-- **Select under the policy.** The candidates are `Offer.feasibleCandidate pol.request`; the
+record is `selectWithAllowingWith (Policy.allowOwn pol) [] q`, with no caller profile, so every
+requirement it asks is one that `Plan.checkUnder pol` asks, with the same list. `q` holds the
+preferences and ranking only. -/
+def Offer.selectUnder (pol : Policy) (q : Quality.Requirement) (b : Bounds need conv)
+    (claims : List Assurance.Claim) (available : List Site) (name : String)
+    (offers : List (Offer m need conv)) : Except Decision (Offer.PolicySelected m need conv) :=
+  (Offer.selectFrom pol.request b claims available name q
+      (fun cs => (selectWithAllowingWith (Policy.allowOwn pol) [] q cs).record.decision)
+      offers).map fun r =>
+    { offer := r.1, policy := pol, tieRule := r.2,
+      record := selectWithAllowingWith (Policy.allowOwn pol) [] q
+        (Offer.feasibleCandidates pol.request b claims available name offers) }
+
+/-- **From the offers to code, under one policy.** One policy, one claim list, one name, one
+set of bounds and sites for both steps: `Offer.selectUnder pol`, then `Plan.checkUnder pol` on
+the chosen offer's plan. The last branch, an offer that does not fit, is never taken: the
+selection returns only offers that fit (`Offer.selectUnder_check`). -/
+def Offer.generateUnder (pol : Policy) (q : Quality.Requirement) (b : Bounds need conv)
+    (claims : List Assurance.Claim) (available : List Site) (name : String)
+    (offers : List (Offer m need conv)) :
+    Except (Decision ⊕ List Refusal) (Offer.PolicySelected m need conv × Generated) :=
+  match Offer.selectUnder pol q b claims available name offers with
+  | .error d => .error (.inl d)
+  | .ok s =>
+    match s.offer.fit with
+    | .fits hf =>
+      match Plan.checkUnder pol claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name with
+      | .ok g => .ok (s, g)
+      | .error rs => .error (.inr rs)
+    | .unfit _ _ => .error (.inr [])
+
+section Under
+
+variable {pol : Policy} {q : Quality.Requirement} {b : Bounds need conv}
+  {claims : List Assurance.Claim} {available : List Site} {name : String}
+
+/-- The allowed lists of a plan's requirements under a policy are the policy's lists. -/
+private theorem policyRequirements_allowed (p : Plan m need) (l : Lowering conv p.chosen)
+    (code : Code) :
+    (Plan.policyRequirements pol p l b code).map (·.allowed) = Policy.lists pol := by
+  simp [Plan.policyRequirements, Policy.lists, List.map_map, Function.comp_def]
+
+/-- **The derived candidates of the offers have the shape that `Policy.allowOwn` asks**, and
+the policy's lists are then those of the plan's requirements under the policy. -/
+private theorem Offer.feasibleCandidate_allowOwn {o : Offer m need conv} {c : Candidate}
+    (hc : o.feasibleCandidate pol.request b claims available name = some c) :
+    ∃ (hf : Fit need o.chosen) (code : Code),
+      o.fit = .fits hf ∧ Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .ok code ∧
+      o.chosen.site ∈ available ∧ c.name = o.chosen.name ∧ c.claims = claims ∧
+      Policy.allowOwn pol c = Plan.policyRequirements pol ⟨o.chosen, hf⟩ o.lowering b code := by
+  obtain ⟨hf, code, hfit, hcode, hs, _, hn, hsub, _, hcl, hown⟩ := Offer.feasibleCandidate_spec hc
+  refine ⟨hf, code, hfit, hcode, hs, hn, hcl, ?_⟩
+  have hshape : Policy.shaped pol c = true := by
+    unfold Policy.shaped
+    rw [hown]
+    simp [Plan.requirements, Plan.claimRequirement, hsub, Policy.request]
+  unfold Policy.allowOwn
+  rw [ite_eq_left hshape, hown, ← policyRequirements_allowed (pol := pol) (b := b)
+    ⟨o.chosen, hf⟩ o.lowering code, ← Plan.policyRequirements_toRequirement]
+  generalize Plan.policyRequirements pol ⟨o.chosen, hf⟩ o.lowering b code = rs
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    simp only [List.map_cons, List.zip_cons_cons]
+    exact congrArg _ ih
+
+/-- What a candidate is asked under `Policy.allowOwn` with no caller profile. -/
+private theorem allowingProfileWith_allowOwn (c : Candidate) :
+    c.allowingProfileWith (Policy.allowOwn pol) [] = Policy.allowOwn pol c := by
+  simp [Selection.Candidate.allowingProfileWith]
+
+/-- The offer and the record of a selection under a policy, with the facts of the offer's
+feasible candidate. -/
+private theorem Offer.selectUnder_spec {offers : List (Offer m need conv)}
+    {s : Offer.PolicySelected m need conv}
+    (h : Offer.selectUnder pol q b claims available name offers = .ok s) :
+    s.policy = pol ∧ s.offer ∈ offers ∧
+      s.record = selectWithAllowingWith (Policy.allowOwn pol) [] q
+        (Offer.feasibleCandidates pol.request b claims available name offers) ∧
+      ∃ (c : Candidate) (hf : Fit need s.offer.chosen) (code : Code),
+        c ∈ Offer.feasibleCandidates pol.request b claims available name offers ∧
+        s.offer.fit = .fits hf ∧ Plan.code? ⟨s.offer.chosen, hf⟩ s.offer.lowering name = .ok code ∧
+        s.offer.chosen.site ∈ available ∧ c.name = s.offer.chosen.name ∧ c.claims = claims ∧
+        Policy.allowOwn pol c =
+          Plan.policyRequirements pol ⟨s.offer.chosen, hf⟩ s.offer.lowering b code ∧
+        s.record.record.decision.decided = some c.name ∧
+        ((Offer.feasibleCandidates pol.request b claims available name offers).map
+          (·.name)).Nodup ∧
+        Assurance.checkAllowing claims
+          (Plan.policyRequirements pol ⟨s.offer.chosen, hf⟩ s.offer.lowering b code) = [] := by
+  unfold Offer.selectUnder at h
+  cases hsel : Offer.selectFrom pol.request b claims available name q
+      (fun cs => (selectWithAllowingWith (Policy.allowOwn pol) [] q cs).record.decision)
+      offers with
+  | error d => rw [hsel] at h; cases h
+  | ok r =>
+    rw [hsel] at h
+    cases h
+    obtain ⟨o, t⟩ := r
+    -- The decision names the feasible candidate of the offer found.
+    have key : ∃ c, o ∈ offers ∧
+        o.feasibleCandidate pol.request b claims available name = some c ∧
+        (selectWithAllowingWith (Policy.allowOwn pol) [] q
+          (Offer.feasibleCandidates pol.request b claims available name offers)).record.decision.decided
+          = some c.name := by
+      unfold Offer.selectFrom at hsel
+      dsimp only at hsel
+      split at hsel
+      · next n d hd =>
+        split at hsel
+        · next o' hfind =>
+          cases hsel
+          obtain ⟨ho, c, hc, hn⟩ := Offer.findFeasible_spec hfind
+          refine ⟨c, ho, hc, ?_⟩
+          rw [hd]
+          exact congrArg some hn.symm
+        · cases hsel
+      · next n names hd =>
+        split at hsel
+        · next o' hfind =>
+          cases hsel
+          obtain ⟨ho, c, hc, hn⟩ := Offer.findFeasible_spec hfind
+          refine ⟨c, ho, hc, ?_⟩
+          rw [hd]
+          exact congrArg some hn.symm
+        · cases hsel
+      · cases hsel
+    obtain ⟨c, ho, hc, hdec⟩ := key
+    have hcm : c ∈ Offer.feasibleCandidates pol.request b claims available name offers :=
+      List.mem_filterMap.2 ⟨o, ho, hc⟩
+    obtain ⟨hnd, c0, hc0, hn0, hm0⟩ := selectRecordWith_decided hdec
+    have hcc : c0 = c := eq_of_map_nodup hnd hc0 hcm hn0
+    rw [hcc] at hm0
+    obtain ⟨hf, code, hfit, hcode, hs, hn, hcl, hallow⟩ := Offer.feasibleCandidate_allowOwn hc
+    rw [allowingProfileWith_allowOwn, hallow, hcl] at hm0
+    exact ⟨rfl, ho, rfl, c, hf, code, hcm, hfit, hcode, hs, hn, hcl, hallow, hdec, hnd, hm0⟩
+
+/-- The policy of a selection under a policy is that policy. -/
+theorem Offer.selectUnder_policy {offers : List (Offer m need conv)}
+    {s : Offer.PolicySelected m need conv}
+    (h : Offer.selectUnder pol q b claims available name offers = .ok s) : s.policy = pol :=
+  (Offer.selectUnder_spec h).1
+
+/-- **Selected under a policy is not refused at plan time on assurance.** The offer that
+`Offer.selectUnder pol` returns is one of the offers, it fits, and its plan passes
+`Plan.checkUnder pol` with the same claims, sites, bounds and name. -/
+theorem Offer.selectUnder_check {offers : List (Offer m need conv)}
+    {s : Offer.PolicySelected m need conv}
+    (h : Offer.selectUnder pol q b claims available name offers = .ok s) :
+    s.policy = pol ∧ s.offer ∈ offers ∧
+    ∃ (hf : Fit need s.offer.chosen) (g : Generated), s.offer.fit = .fits hf ∧
+      Plan.checkUnder pol claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name = .ok g := by
+  obtain ⟨hpol, ho, _, _, hf, code, _, hfit, hcode, hs, _, _, _, _, _, hm⟩ :=
+    Offer.selectUnder_spec h
+  exact ⟨hpol, ho, hf, _, hfit, Plan.checkUnder_ok_iff.2 ⟨code, hcode, hs, hm, rfl⟩⟩
+
+/-- **The per-requirement form, for a candidate admitted without being chosen.** For a feasible
+candidate of an offer whose claims meet the plan's requirements under the policy (the verdict
+that the selection gives it, by `Offer.feasibleCandidate_allowOwn`), the check of its plan under
+the policy refuses it on no assurance requirement. -/
+theorem Offer.feasibleCandidate_no_unmetAssurance {o : Offer m need conv} {c : Candidate}
+    {f : Fit need o.chosen} {code : Code}
+    (hc : o.feasibleCandidate pol.request b claims available name = some c)
+    (hcode : Plan.code? ⟨o.chosen, f⟩ o.lowering name = .ok code)
+    (hm : Assurance.checkAllowing claims
+      (Plan.policyRequirements pol ⟨o.chosen, f⟩ o.lowering b code) = []) (hf : o.fit = .fits f) :
+    ∀ rs, Plan.checkUnder pol claims available ⟨o.chosen, f⟩ o.lowering b name = .error rs →
+      ∀ r ∈ rs, ∀ q, r ≠ .unmetAssurance q := by
+  obtain ⟨f', _, hfit, _, hs, _⟩ := Offer.feasibleCandidate_spec hc
+  rw [hf] at hfit
+  cases hfit
+  intro rs hrs
+  rw [Plan.checkUnder_ok_iff.2 ⟨code, hcode, hs, hm, rfl⟩] at hrs
+  cases hrs
+
+/-- **The empty policy selects as the strict feasible selection.** Under the strict policy of
+a request, the offer selected is the offer that `Offer.selectFeasible` selects with no caller
+profile. -/
+theorem Offer.selectUnder_strict (req : Request) (offers : List (Offer m need conv)) :
+    (Offer.selectUnder req.strict q b claims available name offers).map (·.offer) =
+      (Offer.selectFeasible req b claims available name [] q offers).map (·.offer) := by
+  have hown : ∀ c ∈ Offer.feasibleCandidates req.strict.request b claims available name offers,
+      Policy.allowOwn req.strict c = c.own.map fun r => { toRequirement := r } := by
+    intro c hc
+    obtain ⟨o, _, hoc⟩ := List.mem_filterMap.1 hc
+    obtain ⟨_, code, _, hcode, _, _, _, hallow⟩ := Offer.feasibleCandidate_allowOwn hoc
+    obtain ⟨_, code', _, hcode', _, _, _, _, _, _, hown'⟩ := Offer.feasibleCandidate_spec hoc
+    rw [hcode] at hcode'
+    cases hcode'
+    rw [hallow, Plan.policyRequirements_strict, hown', Request.strict_request]
+  have hdec : (selectWithAllowingWith (Policy.allowOwn req.strict) [] q
+      (Offer.feasibleCandidates req.strict.request b claims available name offers)).record.decision =
+      (selectWith [] q
+        (Offer.feasibleCandidates req.strict.request b claims available name offers)).decision := by
+    rw [selectWithAllowingWith_record, selectRecordWith_congr hown]
+    rfl
+  unfold Offer.selectUnder Offer.selectFeasible
+  have hsel : Offer.selectFrom req.strict.request b claims available name q
+      (fun cs => (selectWithAllowingWith (Policy.allowOwn req.strict) [] q cs).record.decision)
+      offers =
+      Offer.selectFrom req.strict.request b claims available name q
+        (fun cs => (selectWith [] q cs).decision) offers := by
+    unfold Offer.selectFrom
+    dsimp only
+    rw [hdec]
+  rw [hsel, Request.strict_request]
+  cases Offer.selectFrom req b claims available name q (fun cs => (selectWith [] q cs).decision)
+    offers <;> rfl
+
+/-- **The strict view of the record is `some []` exactly when the policy is strict.** -/
+theorem Offer.selectUnder_profile {offers : List (Offer m need conv)}
+    {s : Offer.PolicySelected m need conv}
+    (h : Offer.selectUnder pol q b claims available name offers = .ok s) :
+    s.record.record.profile = some [] ↔ pol.Strict := by
+  obtain ⟨_, _, hrec, c, _, _, hcm, _⟩ := Offer.selectUnder_spec h
+  have hlists : ∀ c' ∈ Offer.feasibleCandidates pol.request b claims available name offers,
+      (Policy.allowOwn pol c').any (!·.allowed.isEmpty) = !pol.strict? := by
+    intro c' hc'
+    obtain ⟨o', _, hoc'⟩ := List.mem_filterMap.1 hc'
+    obtain ⟨_, _, _, _, _, _, _, hallow'⟩ := Offer.feasibleCandidate_allowOwn hoc'
+    have hall : ∀ fs : List AllowingFurther,
+        (fs.any fun x => !x.allowed.isEmpty) = !fs.all fun x => x.allowed.isEmpty := by
+      intro fs
+      induction fs with
+      | nil => rfl
+      | cons f fs ih => simp [ih]
+    rw [hallow']
+    simp [Plan.policyRequirements, Policy.strict?, List.any_map, Function.comp_def, hall]
+  have hany : allowsOwn (Policy.allowOwn pol)
+      (Offer.feasibleCandidates pol.request b claims available name offers) = !pol.strict? := by
+    unfold allowsOwn
+    cases hv : pol.strict?
+    · exact List.any_eq_true.2 ⟨c, hcm, by simp [hlists c hcm, hv]⟩
+    · exact List.any_eq_false.2 fun c' hc' => by simp [hlists c' hc', hv]
+  rw [hrec, selectWithAllowingWith_record, selectRecordWith_profile, hany, ← Policy.strict?_iff]
+  cases pol.strict? <;> simp [recordProfile]
+
+/-- **The adopted assumptions reach the generated result.** When `Offer.generateUnder` returns a
+selection and a result: the result states the policy of the selection, which is `pol`; the
+selection record states the chosen offer with the names of the result's adopted assumptions;
+each requirement of the result is met with only its adopted names allowed; and when none is
+adopted, its requirements are met by the plain `Assurance.check`. -/
+theorem Offer.generateUnder_adopted {offers : List (Offer m need conv)}
+    {s : Offer.PolicySelected m need conv} {g : Generated}
+    (h : Offer.generateUnder pol q b claims available name offers = .ok (s, g)) :
+    g.policy = pol ∧ g.policy = s.policy ∧
+    s.record.adopted = some (s.offer.chosen.name, adoptedNames g.adopted) ∧
+    (∀ e ∈ g.adopted, e.1.toRequirement.SatisfiedAllowing e.2 claims) ∧
+    ((∀ e ∈ g.adopted, e.2 = []) →
+      Assurance.check claims (g.adopted.map (·.1.toRequirement)) = .met) := by
+  unfold Offer.generateUnder at h
+  cases hs : Offer.selectUnder pol q b claims available name offers with
+  | error d => rw [hs] at h; cases h
+  | ok s' =>
+    rw [hs] at h
+    obtain ⟨hpol, _, hrec, c, hf, code, hcm, hfit, hcode, _, hn, hcl, hallow, hdec, hnd, _⟩ :=
+      Offer.selectUnder_spec hs
+    simp only [hfit] at h
+    cases hg : Plan.checkUnder pol claims available ⟨s'.offer.chosen, hf⟩ s'.offer.lowering b name
+      with
+    | error rs => rw [hg] at h; cases h
+    | ok g' =>
+      rw [hg] at h
+      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+      obtain ⟨hs', hg'⟩ := h
+      rw [← hs', ← hg']
+      obtain ⟨hcode', _, hm, hgpol, hadopt⟩ := Plan.checkUnder_code hg
+      rw [hcode] at hcode'
+      cases hcode'
+      have hsat := (Plan.checkUnder_adopted_allowed hg).2
+      have h4 : ∀ e ∈ g'.adopted, e.1.toRequirement.SatisfiedAllowing e.2 claims := by
+        intro e he
+        rw [hadopt] at he
+        unfold adoptedBy at he
+        obtain ⟨r, hr, rfl⟩ := List.mem_map.1 he
+        exact Assurance.Requirement.SatisfiedWith.imp (fun k hk hrk hgood => ⟨hgood.1,
+          fun a ha => by
+            simp only [List.mem_eraseDups, List.mem_flatMap, List.mem_filter,
+              List.contains_iff_mem]
+            exact ⟨k, ⟨hk, (Assurance.Requirement.reads_iff _ _).2 hrk⟩, ha, hgood.2 a ha⟩⟩)
+          (hsat r hr)
+      refine ⟨hgpol, hgpol.trans hpol.symm, ?_, h4, fun hnil =>
+        Assurance.check_met_iff.2 fun r hr => ?_⟩
+      · rw [hrec] at hdec ⊢
+        obtain ⟨c0, hc0, hn0, _, had⟩ := selectWithAllowingWith_adopted hdec
+        have hcc : c0 = c := eq_of_map_nodup hnd hc0 hcm hn0
+        rw [hcc] at had
+        rw [had, allowingProfileWith_allowOwn, hallow, hcl, hn, hadopt]
+      · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hr
+        have hse := h4 e he
+        rw [hnil e he] at hse
+        exact Assurance.Requirement.satisfied_iff_satisfiedAllowing_nil.2 hse
+
+end Under
 
 end Evidentc.Realization
