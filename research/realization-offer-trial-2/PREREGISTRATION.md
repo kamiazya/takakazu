@@ -1,6 +1,6 @@
 # Preregistration: trial 5, a supplementary trial of the change to `realization-selection/select`, and the mapping of `realization-offer/select` to later heads
 
-Status: **draft, not committed, not run.** Date: 2026-12-21.
+Status: see [Amendment 1](#amendment-1-2026-12-21-before-any-run) (committed at `d495026`, not run). Date: 2026-12-21.
 
 This file is committed together with exactly the files of `expected/` and the README of this
 directory, and with nothing else, before any trial code of this directory exists and before any outcome of
@@ -695,4 +695,87 @@ export RUSTUP_TOOLCHAIN=1.97.1 LEAN_NUM_THREADS=1
 
 ## Amendments
 
-None.
+### Amendment 1 (2026-12-21, before any run)
+
+Status after this amendment: **the preregistration was committed at
+`d495026` (draft pull request #855). Amendment 1 is committed before any trial code of this
+directory exists and before any run.** No outcome of this trial has been observed. The text above
+is not rewritten, except line 3, which now points here. Line numbers below are those of the file
+at `d495026`.
+
+Reason: the review of record found that the overriding rule (lines 419 to 430) needs a theorem's
+statement to be false under the mutation but does not say how that is shown, and three smaller
+points. Each is fixed here, before any run. Nothing is loosened: without item 1, the pair
+L6 and P3 could not be judged mechanically at all, and every other change below states which of
+two outcomes applies or gives a reason.
+
+1. **The evidence that a statement is false under a mutation.**
+   - **Rule.** For the overriding rule (lines 419 to 430), a theorem T in an L mutant's error set
+     has a statement that is "false under the mutation" only when the trial registers, here, a
+     **negation theorem**: a theorem of the trial package that proves
+     `¬ (T's statement with the mutated definition in place of Candidate.profile)`, which
+     elaborates in the unmutated library at E without `sorry`, and whose axioms (by
+     `#print axioms`, in the trial's axiom report) are a subset of `propext`,
+     `Classical.choice`, `Quot.sound`. A negation theorem that does not elaborate, or depends on
+     another axiom, makes its pair **Incomplete** (not decidable), not caught.
+   - **Registered now: N6-P3.** The theorem listed at line 569 to 572 as "F2 for
+     `excluded_of_no_own_claim_about` under L6" is taken **out of rule F** and becomes this
+     registered evidence for the pair L6 and P3, under the name N6-P3, with the inputs fixed
+     there: `c = x3 [r3] [k3own]`, `r = r3`, `s = about "rust" L_split`, `p = []`, `q = QA`, and
+     `factsVia profileM6` in place of `c.facts p`. Its definition `profileM6` is subject to the
+     identity check (line 510, "Identity check (fixed now)").
+   - **L6 is caught for P3** exactly when `excluded_of_no_own_claim_about` is in L6's error set,
+     quoted with its statement and first error, **and** N6-P3 elaborates as above.
+   - **Every (mutation, prediction) pair of the L table (line 410 to 412):**
+
+     | Pair | Negation theorem registered | How it can be caught |
+     | --- | --- | --- |
+     | L6, P3 | **N6-P3** (`excluded_of_no_own_claim_about`) | by the error set and N6-P3, as above |
+     | L6, P4 | none | only if L6 builds and a guard of P4 fails against it |
+     | L6, P8 | none (`selectWith_chosen_supported`, named by P8, stays true under L6) | only if L6 builds and a guard or theorem of P8 fails against it |
+     | L7, P4 | none (`Candidate.profile_eq` does not count, by Amendment 2's example) | only if L7 builds and a guard of P4 fails against it |
+     | L8, P3(c) | none (`Candidate.profile_eq` does not count) | only if L8 builds and a guard of P3(c) fails against it |
+
+     Where no negation theorem is registered, the pair can be caught only by a library that
+     builds under the mutation and a guard or theorem of the prediction that then fails. None of
+     L6, L7, L8 is expected to build.
+   - **Consistency with the text above.** Read the following with this item:
+     - Lines 455 to 462 (the expected outcome for L6): "L6 is expected caught for P3" now rests
+       on N6-P3, as above; "not caught for P4 and for P8" is unchanged.
+     - Lines 464 to 467 (the heading and label of rule F): rule F stays a post hoc analysis that
+       enters no verdict, **except** that its theorem for `excluded_of_no_own_claim_about` under
+       L6 is no longer part of it: it is N6-P3, registered evidence. The row of line 478 (L6,
+       `excluded_of_no_own_claim_about`, class F) is kept in rule F's table as a description;
+       its counting is item 1.
+     - Lines 484 to 488 ("F2 holds trivially"): this applies to the F2 theorems about
+       `Candidate.profile_eq`, which remain in rule F and enter no verdict. It does not apply to
+       N6-P3, whose statement is about the property P3 names (an own requirement with a subject
+       and no claim about it excludes the candidate), not a restatement of the definition.
+     - Lines 569 to 572: the bullet "F2 theorems (rule F, not counted)" now covers only the three
+       negations of `Candidate.profile_eq` for k = 6, 7, 8. N6-P3 is listed with the registered
+       theorems; the list of line 574 ("exactly D0, D0-P8, D6, D7, D8, D6-P8 and D8-P8") is of
+       discrimination theorems and is unchanged; N6-P3 is in addition to it, with the outcome
+       stated above (Incomplete if it does not elaborate).
+     - Verdict (a), lines 602 to 606: "L6 is caught for P3" is read with this item.
+   - **Overall expectation, restated.** L6 is expected caught for P3; L6 for P4 and for P8, L7 for
+     P4 and L8 for P3(c) are expected **not caught** (none is expected to build, and no negation
+     theorem is registered for them). By verdict (a), **S is still expected to be refuted as
+     registered.**
+
+2. **Status.** As at the head of this amendment.
+
+3. **"Does not hold" (lines 276 to 277 and 347), in the sense of line 630.** Where the text
+   says that a failure makes the unit 5 mapping (or U3) "not hold":
+   - a mismatch found (a text check that differs, a non-auxiliary tool E difference, a shard that
+     differs, a build or `tests/library/check.sh` that fails, an `rfl` theorem of U3 that does not
+     elaborate because the values differ) makes it **Refuted**;
+   - a check that is not run or cannot be decided (a pinned commit missing, tool E's self-test
+     failing, a tool unfit) makes it **Incomplete**.
+   Where both occur, the stricter outcome, Refuted, applies.
+
+4. **P13 and L6 (line 410).** Trial 4's M6 listed P13 in its column "Must fail". P13 is a
+   prediction of tag O (unit 5), outside this trial's scope for S; this trial does not run P13.
+   So L6's column "Serves" lists P3, P4 and P8 only. This narrows the predictions L6 serves in
+   this trial; it does not count L6 as caught for anything trial 4 asked of M6.
+
+Nothing else above is changed.

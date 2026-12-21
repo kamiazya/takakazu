@@ -1,8 +1,9 @@
 # Trial 5: own requirements at the head of #828, and unit 5 at later heads
 
 A supplementary trial of the feature recorded in `docs/incubation/realization-offer.md`. Its
-preregistration is [PREREGISTRATION.md](PREREGISTRATION.md), to be committed together with
-exactly the files of `expected/` and this README, before any trial code: «PENDING: preregistration commit».
+preregistration is [PREREGISTRATION.md](PREREGISTRATION.md), committed together with exactly the
+files of `expected/` and this README at `d495026`, before any trial code. Its Amendment 1 is
+committed before any trial code and before any run.
 
 Trial 4 (`../realization-offer-trial/`) stays as recorded: the change to
 `realization-selection/select` refuted as registered at `140d63b`, P1 incomplete. This trial
@@ -14,8 +15,9 @@ M7 and M8 (here L7 and L8) are judged by trial 4's strict reading, applied more 
 trial 4 applied it: a theorem that stays true under a mutation never catches it, even if a
 prediction names it, and each prediction a mutation serves must be caught on its own. Under
 this rule they are expected "not built, not caught" again, so the change is expected to stay
-refuted as registered; the preregistration states this before the run. Rule F is a post hoc
-analysis that adds information only.
+refuted as registered; the preregistration states this before the run (and Amendment 1 restates
+it). Rule F is a post hoc analysis that adds information only; Amendment 1 takes one of its
+theorems, the negation for L6 and P3 (N6-P3), out of it as registered evidence.
 
 Nothing in this directory is a result yet. No trial code exists.
 
@@ -40,4 +42,4 @@ plan is under "Reproduction and resources" in the preregistration: one Lean buil
 
 ## Draft pull request
 
-«PENDING: #, branch `claude/realization-offer-trial-2`.»
+#855, branch `claude/realization-offer-trial-2`.
