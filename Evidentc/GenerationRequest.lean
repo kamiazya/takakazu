@@ -17,17 +17,49 @@ writes about its own generator:
   text that enforces part of a named contract on the host side, such as a parameter type that
   excludes a value), its role (`Role`: part of the supported API, or kept for tests only), and
   the contract-glue items that enforce its precondition for its callers (`Export.enforcedBy`),
-  named by their emitted names, which are unique among the contract glue of a request;
+  named by their emitted names, which are unique among the contract glue of an output target;
 * the files of the tree that are written by hand.
 
+Output targets. A file's output target is the extension of its path (`File.target`: `rs`,
+`wgsl`, `wesl`), so the target is stated once, by the path that the generator writes. It names
+the language of the file, not where its code runs: Rust host code may drive a shader's execution.
+One logical export, identified by its emitted name and its source, may be emitted to several
+targets, as one `Export` in a file of each, with its role stated per file and therefore per
+target. Contract-glue names are unique per target. A name in `enforcedBy` of an export of a file
+of target `t` binds to the contract glue of that name in files of `t` when there is any, and
+otherwise to the contract glue of that name in the other targets (`boundGlue`), such as a Rust
+buffer builder that enforces the precondition of a shader item. Contract glue of a name in the
+export's own target therefore shadows glue of that name in every other target. A name that binds
+across targets must find its glue in one other target only: glue of that name in files of two or
+more other targets is rejected (`ambiguousEnforcer`), since the link would not say which of them
+enforces the precondition. This holds by design even when every such glue names the same
+contract: roles may differ per target, so it is still not decided which glue guards the
+precondition. To state such a link, emit the glue in the export's own target, or rename it.
+The precondition of a logical export is its source's, which does not depend on the target; so
+when two emissions of one logical export in files of two different targets both bind enforcers,
+the contracts of those enforcers must be the same (otherwise `enforcerMismatch`). An emission
+that binds no enforcer is not compared with one that does: its enforcer is missing from the
+request, not mismatched, and nothing requires it to be stated.
+Emissions in files of one target are not compared, so a request whose files all have one target
+is judged as when contract-glue names were unique request-wide.
+
+The direction of a cross-target link is not checked: glue of a shader target that is named as the
+enforcer of a Rust export is accepted like a Rust buffer builder named for a shader item. Whether
+the glue stands between the export and its callers (which code runs first, and where data flows)
+is not in a request, and the choice is the author's. Nor is the extension checked against a list
+of languages: a mistyped or unknown extension (`.RS`, `.wgls`, `.txt`, or none) is an output
+target of its own.
+
 `check has tree r` lists every violation (`Error`): a path generated twice or listed twice as
-hand-written, a name exported twice by one file, a contract-glue name used twice in the request,
-a declaration or contract for which `has` answers `false`, a generated or hand-written file
-missing from the tree, a file claimed by both owners, a file of the tree that no owner claims,
-an enforcer named by `enforcedBy` that is not a contract-glue export of the request, a
-test-only enforcer of an `api` export, and a contract-glue export that names itself as its
-enforcer. A violation rejects the whole request: `check` never narrows it, and nothing here
-repairs it. An element that occurs `k` times is reported `k` times.
+hand-written, a name exported twice by one file, a contract-glue name used twice in one output
+target, a declaration or contract for which `has` answers `false`, a generated or hand-written
+file missing from the tree, a file claimed by both owners, a file of the tree that no owner
+claims, an enforcer named by `enforcedBy` that binds to no contract-glue export, an `api` export
+whose enforcer binds only to test-only glue, a contract-glue export that names itself as its
+enforcer, two emissions of one logical export in different targets whose enforcers enforce
+different contracts, and an enforcer name that binds across targets to glue in two or more of
+them. A violation rejects the whole request: `check` never narrows it, and
+nothing here repairs it. An element that occurs `k` times is reported `k` times.
 
 Paths are compared as strings and not normalised (`src/a.rs`, `./src/a.rs` and `src//a.rs` are
 three paths). A mismatch of spellings between the request and the tree therefore falls on the
@@ -67,12 +99,16 @@ What is proven:
   (`handWrittenOf`, the files of the tree that the request does not generate) gives every file
   of the tree exactly one owner;
 * `check_derived`: with the derived hand-written list, no violation of ownership is left (a file
-  of both owners, an unowned file, a missing hand-written file).
+  of both owners, an unowned file, a missing hand-written file);
+* `boundGlue_spec` and `boundGlue_sameTarget`: an enforcer name binds only to contract glue of
+  that name, and only to glue of the export's own target when that target has glue of that name.
 
 What is not proven, and stays with the consumer: that `exportable` is the right notion of a
 declaration a generator may lower (it is tested on the examples below, not proven); that a
-generated file contains the items the request states (no file content is read); and that an
-`enforcedBy` link is right (it is stated, not derived from the contract).
+generated file contains the items the request states (no file content is read); that an
+`enforcedBy` link is right (it is stated, not derived from the contract), in particular that
+glue of another target really stands between the export and its callers; and that the extension
+of a path is the language of the file (`.WESL` and `.wesl` are two targets).
 
 This module depends on Lean core only.
 -/
@@ -114,11 +150,16 @@ structure Export where
   enforcedBy : List String := []
   deriving Repr, BEq, DecidableEq
 
-/-- One generated file. A file with no exports is a data file (vectors, a manifest). -/
+/-- One generated file. A file with no exports is a data file (vectors, a manifest). Its output
+target is the suffix of its path (`File.target`). -/
 structure File where
   path : String
   exports : List Export := []
   deriving Repr, BEq, DecidableEq
+
+/-- The output target of a file: the extension of its path (`rs`, `wgsl`, `wesl`), or `""` when
+the path has none. It names the language the file is written in, not where its code runs. -/
+def File.target (f : File) : String := (System.FilePath.mk f.path).extension.getD ""
 
 end Evidentc.GenerationRequest
 
@@ -154,6 +195,29 @@ def glueNames (r : GenerationRequest) : List String :=
 def apiGlueNames (r : GenerationRequest) : List String :=
   (r.exports.filter fun e => e.source.isGlue ∧ e.role = .api).map (·.name)
 
+/-- The output targets of the generated files, each once, in order of first occurrence. -/
+def targets (r : GenerationRequest) : List String := (r.generated.map (·.target)).eraseDups
+
+/-- The contract-glue exports of the files of target `t`. -/
+def glueIn (r : GenerationRequest) (t : String) : List Export :=
+  (r.generated.filter (·.target = t)).flatMap fun f => f.exports.filter (·.source.isGlue)
+
+/-- The names of the contract-glue exports of the files of target `t`. -/
+def glueNamesIn (r : GenerationRequest) (t : String) : List String := (r.glueIn t).map (·.name)
+
+/-- The contract-glue exports that the enforcer name `g` of an export of a file of target `t`
+binds to: the contract glue named `g` in files of `t` when there is any, and otherwise the
+contract glue named `g` in the other targets (host-side glue, such as a buffer builder for a
+shader item). -/
+def boundGlue (r : GenerationRequest) (t g : String) : List Export :=
+  if ((r.glueIn t).filter (·.name = g)).isEmpty then
+    r.exports.filter fun e => e.source.isGlue ∧ e.name = g
+  else (r.glueIn t).filter (·.name = g)
+
+/-- The contracts of the contract glue that the enforcers of `e`, an export of `f`, bind to. -/
+def contractsOf (r : GenerationRequest) (f : File) (e : Export) : List Lean.Name :=
+  e.enforcedBy.flatMap fun g => (r.boundGlue f.target g).map (·.source.name)
+
 /-- The elements of `l` that occur more than once, each as often as it occurs. -/
 def dups (l : List String) : List String := l.filter fun x => l.count x > 1
 
@@ -165,8 +229,8 @@ inductive Error where
   | duplicateHand (path : String)
   /-- The file exports this name twice. -/
   | duplicateName (file name : String)
-  /-- Two contract-glue exports of the request have this name. -/
-  | duplicateGlue (name : String)
+  /-- Two contract-glue exports in files of the output target `target` have this name. -/
+  | duplicateGlue (target name : String)
   /-- The name is not exportable: not in the environment, not a definition, or a declaration
   that Lean generates for its own use (`exportable`). -/
   | notExportable (name : Lean.Name)
@@ -178,14 +242,21 @@ inductive Error where
   | unowned (path : String)
   /-- A hand-written file is not in the tree. -/
   | missingHand (path : String)
-  /-- The export `name` of `file` names `enforcer` in `enforcedBy`, and no contract-glue export
-  of the request has that name. -/
+  /-- The export `name` of `file` names `enforcer` in `enforcedBy`, and it binds to no
+  contract-glue export (`boundGlue`): no contract-glue export of the request has that name. -/
   | missingEnforcer (file name enforcer : String)
-  /-- The `api` export `name` of `file` names `enforcer`, a test-only contract-glue export. -/
+  /-- The `api` export `name` of `file` names `enforcer`, and every contract-glue export it
+  binds to is test-only. -/
   | testOnlyEnforcer (file name enforcer : String)
   /-- The contract-glue export `name` of `file` names itself in `enforcedBy`. Only this
   self-loop is rejected: a cycle through two or more contract-glue items is accepted. -/
   | selfEnforcer (file name : String)
+  /-- The export `name` of `file` and an export of the same name and source in a file of
+  another output target both bind enforcers, and the contracts of those enforcers differ. -/
+  | enforcerMismatch (file name : String)
+  /-- The export `name` of `file` names `enforcer`, its own output target has no contract glue
+  of that name, and contract glue of that name is in files of two or more other targets. -/
+  | ambiguousEnforcer (file name enforcer : String)
   deriving Repr, BEq, DecidableEq
 
 /-- Whether the error is about who owns a file of the tree. -/
@@ -193,16 +264,20 @@ def Error.isOwnership : Error → Bool
   | .bothOwners _ | .unowned _ | .missingHand _ => true
   | _ => false
 
-/-- The enforcers that `enforcedBy` names and that are not contract-glue exports. -/
+/-- The contract-glue names used twice within one output target. -/
+def duplicateGlues (r : GenerationRequest) : List Error :=
+  r.targets.flatMap fun t => (dups (r.glueNamesIn t)).map (.duplicateGlue t)
+
+/-- The enforcers that `enforcedBy` names and that bind to no contract-glue export. -/
 def missingEnforcers (r : GenerationRequest) : List Error :=
   r.generated.flatMap fun f => f.exports.flatMap fun e =>
-    (e.enforcedBy.filter (· ∉ r.glueNames)).map (.missingEnforcer f.path e.name)
+    (e.enforcedBy.filter (r.boundGlue f.target · = [])).map (.missingEnforcer f.path e.name)
 
-/-- The test-only contract-glue enforcers of `api` exports. -/
+/-- The enforcers of `api` exports that bind only to test-only contract glue. -/
 def testOnlyEnforcers (r : GenerationRequest) : List Error :=
   r.generated.flatMap fun f => f.exports.flatMap fun e =>
-    (e.enforcedBy.filter fun g => e.role = .api ∧ g ∈ r.glueNames ∧ g ∉ r.apiGlueNames).map
-      (.testOnlyEnforcer f.path e.name)
+    (e.enforcedBy.filter fun g => e.role = .api ∧ r.boundGlue f.target g ≠ [] ∧
+      ∀ b ∈ r.boundGlue f.target g, b.role ≠ .api).map (.testOnlyEnforcer f.path e.name)
 
 /-- The contract-glue exports that name themselves as their enforcer. -/
 def selfEnforcers (r : GenerationRequest) : List Error :=
@@ -210,13 +285,37 @@ def selfEnforcers (r : GenerationRequest) : List Error :=
     (f.exports.filter fun e => e.source.isGlue ∧ e.name ∈ e.enforcedBy).map
       fun e => .selfEnforcer f.path e.name
 
+/-- Whether two lists of contracts hold the same elements. -/
+abbrev sameContracts (a b : List Lean.Name) : Prop := (∀ c ∈ a, c ∈ b) ∧ ∀ c ∈ b, c ∈ a
+
+/-- The exports whose bound enforcers' contracts differ from those of the same logical export
+(the same name and source) in a file of another output target, each reported once. -/
+def enforcerMismatches (r : GenerationRequest) : List Error :=
+  r.generated.flatMap fun f =>
+    (f.exports.filter fun e => r.contractsOf f e ≠ [] ∧
+      ∃ f' ∈ r.generated, ∃ e' ∈ f'.exports, f'.target ≠ f.target ∧ e'.name = e.name ∧
+        e'.source = e.source ∧ r.contractsOf f' e' ≠ [] ∧
+        ¬ sameContracts (r.contractsOf f e) (r.contractsOf f' e')).map
+      fun e => .enforcerMismatch f.path e.name
+
+/-- Whether the file exports contract glue named `g`. -/
+abbrev hasGlue (f : File) (g : String) : Prop := ∃ b ∈ f.exports, b.source.isGlue ∧ b.name = g
+
+/-- The enforcer names that bind across targets to contract glue in files of two or more
+targets. -/
+def ambiguousEnforcers (r : GenerationRequest) : List Error :=
+  r.generated.flatMap fun f => f.exports.flatMap fun e =>
+    (e.enforcedBy.filter fun g => (∀ b ∈ r.glueIn f.target, b.name ≠ g) ∧
+      ∃ f₁ ∈ r.generated, ∃ f₂ ∈ r.generated, hasGlue f₁ g ∧ hasGlue f₂ g ∧
+        f₁.target ≠ f₂.target).map (.ambiguousEnforcer f.path e.name)
+
 /-- Every violation of `r` against the declarations for which `has` answers `true` and the
 files of `tree`; `[]` means the request agrees with both (`check_eq_nil_iff`). -/
 def check (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest) : List Error :=
   (dups r.paths).map .duplicatePath ++
   (dups r.handWritten).map .duplicateHand ++
   r.generated.flatMap (fun f => (dups (f.exports.map (·.name))).map (.duplicateName f.path)) ++
-  (dups r.glueNames).map .duplicateGlue ++
+  duplicateGlues r ++
   (r.decls.filter (! has ·)).map .notExportable ++
   (r.paths.filter (· ∉ tree)).map .missingFile ++
   (r.paths.filter (· ∈ r.handWritten)).map .bothOwners ++
@@ -224,23 +323,34 @@ def check (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest
   (r.handWritten.filter (· ∉ tree)).map .missingHand ++
   missingEnforcers r ++
   testOnlyEnforcers r ++
-  selfEnforcers r
+  selfEnforcers r ++
+  enforcerMismatches r ++
+  ambiguousEnforcers r
 
 /-- The conditions that `check` decides, each as a proposition, in the order of its clauses. -/
 structure Valid (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest) : Prop where
   pathsNodup : r.paths.Nodup
   handNodup : r.handWritten.Nodup
   namesNodup : ∀ f ∈ r.generated, (f.exports.map (·.name)).Nodup
-  glueNodup : r.glueNames.Nodup
+  glueNodup : ∀ f ∈ r.generated, (r.glueNamesIn f.target).Nodup
   declsExportable : ∀ n ∈ r.decls, has n = true
   generatedPresent : ∀ p ∈ r.paths, p ∈ tree
   disjoint : ∀ p ∈ r.paths, p ∉ r.handWritten
   covered : ∀ p ∈ tree, p ∈ r.paths ∨ p ∈ r.handWritten
   handPresent : ∀ p ∈ r.handWritten, p ∈ tree
-  enforced : ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy, g ∈ r.glueNames
+  enforced : ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
+    r.boundGlue f.target g ≠ []
   apiEnforcedByApi : ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
-    e.role = .api → g ∈ r.glueNames → g ∈ r.apiGlueNames
+    e.role = .api → r.boundGlue f.target g ≠ [] → ∃ b ∈ r.boundGlue f.target g, b.role = .api
   notSelfEnforced : ∀ f ∈ r.generated, ∀ e ∈ f.exports, e.source.isGlue → e.name ∉ e.enforcedBy
+  enforcersAgree : ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ f' ∈ r.generated, ∀ e' ∈ f'.exports,
+    f'.target ≠ f.target → e'.name = e.name → e'.source = e.source →
+    r.contractsOf f e ≠ [] → r.contractsOf f' e' ≠ [] →
+    sameContracts (r.contractsOf f e) (r.contractsOf f' e')
+  enforcerUnambiguous : ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
+    (∀ b ∈ r.glueIn f.target, b.name ≠ g) →
+    ∀ f₁ ∈ r.generated, ∀ f₂ ∈ r.generated, hasGlue f₁ g → hasGlue f₂ g →
+      f₁.target = f₂.target
 
 theorem dups_eq_nil_iff (l : List String) : dups l = [] ↔ l.Nodup := by
   unfold dups
@@ -252,21 +362,32 @@ theorem dups_eq_nil_iff (l : List String) : dups l = [] ↔ l.Nodup := by
     simp at h1; omega
   · intro h a ha; simp [h a ha]
 
+theorem duplicateGlues_eq_nil_iff (r : GenerationRequest) : duplicateGlues r = [] ↔
+    ∀ f ∈ r.generated, (r.glueNamesIn f.target).Nodup := by
+  simp only [duplicateGlues, targets, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
+    dups_eq_nil_iff, List.mem_eraseDups, List.mem_map]
+  constructor
+  · intro h f hf; exact h _ ⟨f, hf, rfl⟩
+  · rintro h _ ⟨f, hf, rfl⟩; exact h f hf
+
 theorem missingEnforcers_eq_nil_iff (r : GenerationRequest) : missingEnforcers r = [] ↔
-    ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy, g ∈ r.glueNames := by
+    ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy, r.boundGlue f.target g ≠ [] := by
   simp only [missingEnforcers, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
-    List.filter_eq_nil_iff, decide_eq_true_eq, Classical.not_not]
+    List.filter_eq_nil_iff, decide_eq_true_eq]
 
 theorem testOnlyEnforcers_eq_nil_iff (r : GenerationRequest) : testOnlyEnforcers r = [] ↔
     ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
-      e.role = .api → g ∈ r.glueNames → g ∈ r.apiGlueNames := by
+      e.role = .api → r.boundGlue f.target g ≠ [] →
+        ∃ b ∈ r.boundGlue f.target g, b.role = .api := by
   simp only [testOnlyEnforcers, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
     List.filter_eq_nil_iff, decide_eq_true_eq]
   constructor
   · intro h f hf e he g hg ha hn
-    exact Classical.byContradiction fun hc => h f hf e he g hg ⟨ha, hn, hc⟩
+    exact Classical.byContradiction fun hc =>
+      h f hf e he g hg ⟨ha, hn, fun b hb hr => hc ⟨b, hb, hr⟩⟩
   · intro h f hf e he g hg ⟨ha, hn, hc⟩
-    exact hc (h f hf e he g hg ha hn)
+    obtain ⟨b, hb, hr⟩ := h f hf e he g hg ha hn
+    exact hc b hb hr
 
 theorem selfEnforcers_eq_nil_iff (r : GenerationRequest) : selfEnforcers r = [] ↔
     ∀ f ∈ r.generated, ∀ e ∈ f.exports, e.source.isGlue → e.name ∉ e.enforcedBy := by
@@ -278,27 +399,80 @@ theorem selfEnforcers_eq_nil_iff (r : GenerationRequest) : selfEnforcers r = [] 
   · intro h f hf e he ⟨hg, hm⟩
     exact h f hf e he hg hm
 
+theorem enforcerMismatches_eq_nil_iff (r : GenerationRequest) : enforcerMismatches r = [] ↔
+    ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ f' ∈ r.generated, ∀ e' ∈ f'.exports,
+      f'.target ≠ f.target → e'.name = e.name → e'.source = e.source →
+      r.contractsOf f e ≠ [] → r.contractsOf f' e' ≠ [] →
+      sameContracts (r.contractsOf f e) (r.contractsOf f' e') := by
+  simp only [enforcerMismatches, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
+    List.filter_eq_nil_iff, decide_eq_true_eq]
+  constructor
+  · intro h f hf e he f' hf' e' he' ht hn hs hc hc'
+    exact Classical.byContradiction fun hm => h f hf e he ⟨hc, f', hf', e', he', ht, hn, hs, hc', hm⟩
+  · intro h f hf e he ⟨hc, f', hf', e', he', ht, hn, hs, hc', hm⟩
+    exact hm (h f hf e he f' hf' e' he' ht hn hs hc hc')
+
+theorem ambiguousEnforcers_eq_nil_iff (r : GenerationRequest) : ambiguousEnforcers r = [] ↔
+    ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
+      (∀ b ∈ r.glueIn f.target, b.name ≠ g) →
+      ∀ f₁ ∈ r.generated, ∀ f₂ ∈ r.generated, hasGlue f₁ g → hasGlue f₂ g →
+        f₁.target = f₂.target := by
+  simp only [ambiguousEnforcers, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
+    List.filter_eq_nil_iff, decide_eq_true_eq]
+  constructor
+  · intro h f hf e he g hg hn f₁ h₁ f₂ h₂ hg₁ hg₂
+    exact Classical.byContradiction fun ht => h f hf e he g hg ⟨hn, f₁, h₁, f₂, h₂, hg₁, hg₂, ht⟩
+  · intro h f hf e he g hg ⟨hn, f₁, h₁, f₂, h₂, hg₁, hg₂, ht⟩
+    exact ht (h f hf e he g hg hn f₁ h₁ f₂ h₂ hg₁ hg₂)
+
 theorem check_eq_nil_iff (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest) :
     check has tree r = [] ↔ Valid has tree r := by
   simp only [check, List.append_eq_nil_iff, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
     List.filter_eq_nil_iff, dups_eq_nil_iff, decide_eq_true_eq, Bool.not_eq_true',
-    Bool.not_eq_false, missingEnforcers_eq_nil_iff, testOnlyEnforcers_eq_nil_iff,
-    selfEnforcers_eq_nil_iff, and_assoc]
+    Bool.not_eq_false, duplicateGlues_eq_nil_iff, missingEnforcers_eq_nil_iff,
+    testOnlyEnforcers_eq_nil_iff, selfEnforcers_eq_nil_iff, enforcerMismatches_eq_nil_iff,
+    ambiguousEnforcers_eq_nil_iff, and_assoc]
   constructor
-  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
     refine ⟨h1, h2, h3, h4, h5, fun p hp => by simpa using h6 p hp, h7, fun p hp => ?_,
-      fun p hp => by simpa using h9 p hp, h10, h11, h12⟩
+      fun p hp => by simpa using h9 p hp, h10, h11, h12, h13, h14⟩
     have := h8 p hp
     by_cases hg : p ∈ r.paths
     · exact .inl hg
     · exact .inr (Classical.byContradiction fun hh => this ⟨hg, hh⟩)
-  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
     refine ⟨h1, h2, h3, h4, h5, fun p hp => by simpa using h6 p hp, h7, ?_,
-      fun p hp => by simpa using h9 p hp, h10, h11, h12⟩
+      fun p hp => by simpa using h9 p hp, h10, h11, h12, h13, h14⟩
     intro p hp ⟨hg, hh⟩
     rcases h8 p hp with h | h
     · exact hg h
     · exact hh h
+
+/-- Every export that an enforcer name binds to is contract glue of that name. -/
+theorem boundGlue_spec (r : GenerationRequest) (t g : String) :
+    ∀ b ∈ r.boundGlue t g, b.source.isGlue ∧ b.name = g := by
+  intro b hb
+  unfold boundGlue at hb
+  split at hb
+  · simp only [List.mem_filter, decide_eq_true_eq] at hb
+    exact hb.2
+  · simp only [glueIn, List.mem_filter, List.mem_flatMap, decide_eq_true_eq] at hb
+    obtain ⟨⟨_, _, _, hg⟩, hn⟩ := hb
+    exact ⟨hg, hn⟩
+
+/-- An enforcer name binds within its target when the target has contract glue of that name:
+every export it binds to is then contract glue of a file of that target. -/
+theorem boundGlue_sameTarget (r : GenerationRequest) (t g : String)
+    (h : ∃ b ∈ r.glueIn t, b.name = g) : ∀ b ∈ r.boundGlue t g, b ∈ r.glueIn t := by
+  intro b hb
+  unfold boundGlue at hb
+  split at hb
+  · rename_i hs
+    obtain ⟨c, hc, hn⟩ := h
+    have : c ∈ (r.glueIn t).filter (·.name = g) := by simp [hc, hn]
+    simp only [List.isEmpty_iff] at hs
+    simp [hs] at this
+  · exact (List.mem_filter.mp hb).1
 
 /-- The hand-written files a tree implies: every file of the tree that the request does not
 generate. -/
@@ -325,7 +499,8 @@ theorem check_derived (has : Lean.Name → Bool) (tree : List String) (r : Gener
       e.isOwnership = false := by
   intro e he
   simp only [check, List.mem_append] at he
-  rcases he with ((((((((((he | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he
+  rcases he with
+    ((((((((((((he | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he
   all_goals first
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.mp he; rfl)
     | (obtain ⟨_, _, h⟩ := List.mem_flatMap.mp he; obtain ⟨_, _, rfl⟩ := List.mem_map.mp h; rfl)
@@ -410,10 +585,10 @@ private def exWith (exports : List Export) : GenerationRequest :=
     { name := "step", source := .decl `M.step }]) ==
   [.duplicateName "gen.rs" "step", .duplicateName "gen.rs" "step"]
 
--- duplicateGlue: two contract-glue exports of one name, in different files
+-- duplicateGlue: two contract-glue exports of one name, in different files of one target
 #guard check exHas (exTree ++ ["host.rs"]) { exOk with generated := exOk.generated ++
     [{ path := "host.rs", exports := [{ name := "seed", source := .contractGlue `M.contract }] }] } ==
-  [.duplicateGlue "seed", .duplicateGlue "seed"]
+  [.duplicateGlue "rs" "seed", .duplicateGlue "rs" "seed"]
 
 -- notExportable: a lowered declaration, and a contract, for which `has` answers `false`
 #guard check (fun n => n == `M.step) exTree exOk == [.notExportable `M.contract]
@@ -457,6 +632,37 @@ private def exSeed (role : Role := .api) (enforcedBy : List String := []) : Expo
 -- selfEnforcer: contract glue that names itself as its enforcer
 #guard check exHas exTree (exWith [exStep, exSeed .api ["seed"]]) ==
   [.selfEnforcer "gen.rs" "seed"]
+
+/-- `exOk` with a shader file `gen.wesl` (output target `wesl`) that exports `exports`. -/
+private def exShader (exports : List Export) : GenerationRequest :=
+  { exOk with generated := exOk.generated ++ [{ path := "gen.wesl", exports }] }
+
+private def exShaderTree : List String := exTree ++ ["gen.wesl"]
+
+#guard (exShader []).targets == ["rs", "txt", "wesl"]
+
+-- Per target: the same `step` and `seed` emitted to a second target are accepted, the roles of
+-- one name may differ between targets, and a shader `step` with no shader `seed` binds the Rust
+-- one (host-side glue)
+#guard check exHas exShaderTree (exShader [exStep, exSeed]) == []
+#guard check exHas exShaderTree (exShader [exStep .testOnly, exSeed .testOnly]) == []
+#guard check exHas exShaderTree (exShader [exStep]) == []
+
+-- An enforcer binds within its target first: the shader `step` binds the shader `seed`, which is
+-- test-only, although the Rust `seed` is `api`
+#guard check exHas exShaderTree (exShader [exStep, exSeed .testOnly]) ==
+  [.testOnlyEnforcer "gen.wesl" "step" "seed"]
+
+-- enforcerMismatch: the shader `step` is enforced by glue for another contract than the Rust one
+#guard check (fun _ => true) exShaderTree
+    (exShader [exStep, { name := "seed", source := .contractGlue `M.other }]) ==
+  [.enforcerMismatch "gen.rs" "step", .enforcerMismatch "gen.wesl" "step"]
+
+-- ambiguousEnforcer: a WGSL `step` has no WGSL `seed`, and `seed` is glue in two other targets
+#guard check exHas (exShaderTree ++ ["gen.wgsl"])
+    { exShader [exSeed] with generated := (exShader [exSeed]).generated ++
+      [{ path := "gen.wgsl", exports := [exStep] }] } ==
+  [.ambiguousEnforcer "gen.wgsl" "step" "seed"]
 
 /-- Fails unless every name is in the environment and `exportable` answers `expected` for it. -/
 private def guardExportable (cases : List (Lean.Name × Bool)) :
