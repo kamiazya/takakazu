@@ -72,7 +72,7 @@ The licence is fixed now (section 2), not by Amendment 0.
 **Re-implemented code, registered here.**
 
 - **(R1) Candidates at every site.** `Offer.feasibleCandidate` returns `none` for an unavailable site (`Feasible.lean:74-80` at T). The trial therefore builds the candidate of every offer whose code is generated, whatever its site. It uses `Offer.toCandidate` and appends `req.further.map (·.requirement)` to `own`, which is the body of `Offer.feasibleCandidate` without its site test. Mutant M6 restores the site test, and with it the behaviour of `Offer.feasibleCandidates`.
-- **(R2) Memoized candidates.** `Offer.toCandidate` evaluates `o.code? name` on every call (`Offer.lean:200-208` at T). It is therefore memoized, so that the real function is still called, once per key.
+- **(R2) Memoized candidates.** `Offer.toCandidate` evaluates `o.code? name` on every call (`Offer.lean:200-206` at T). It is therefore memoized, so that the real function is still called, once per key.
   - **The key.** (offer, request, claim list). That is at most 4 offers × 2 requests × 54 claim lists = 432 keys.
   - **The 54 claim lists.** They are the 27 vectors, plus the 27 lists with exactly one offer's record `Ref` and the other two in `{none, P, Tst}`.
   - **Who uses them.** The second set occurs only in replays, and only M3c runs `W` there.
@@ -80,7 +80,7 @@ The licence is fixed now (section 2), not by Amendment 0.
   The code, subject and values of an offer are read from the memoized candidate. They depend only on the offer and the name `"scale"`.
 - **(R3) Memoized checks.** `Offer.check` depends only on (offer, claim list, sites, request). Its results are memoized under that key. That is at most 3 × 54 × 4 × 2 = 1,296 keys.
 - **(R4) Memoized baseline.** The baseline `V0` is memoized under its key (section 6, H0).
-- **(R5) Projection.** A projection `project : Outcome → Json` maps the Lean outcome into the oracle's schema. Refusals are written by constructor and argument, and requirements by claim id, level and subject.
+- **(R5) Projection.** A projection `project : Outcome → Json` maps the Lean outcome into the oracle's schema. Refusals are written by constructor and argument, and requirements by claim id, level and subject. **Subjects are written as symbols**: the subject of an offer's code is written `subject(<offer name>)`, and a site as its name. The printed code never enters the projection. That the symbol stands for the real subject is checked once, in P1.
 
 The precondition row (section 5) checks R2 to R5 against recomputation.
 
@@ -350,7 +350,8 @@ The estimate assumes about 100 ms per call of `Plan.code?`, from #856's measurem
   - **What Amendment 2 may not change.** The cases, grids, fields, predictions, controls and verdict rules. It may change only the limit, the number of processes and the ranges.
   - **Until Amendment 2.** No registered run may start.
 - **Disk, fixed now.** This machine had about 1.4 GB free when this was written.
-  - `W`, the zero mutant, the mutants and the oracle never write a full output per cell. Each writes, per cell in registered order, one line with the cell's key and the SHA-256 of its canonical projection; the comparison streams the two files and writes the full projections only of disagreeing cells, at most the first 1,000.
+  - `W`, the zero mutant, the mutants and the oracle never write a full output per cell. Each writes one SHA-256 per **block** of 10,000 consecutive cells in registered order, over the canonical projections of the block's cells; that is about 500 lines for the replay grid. The comparison compares the block digests. For a block whose digests differ, both sides compute that block again (they are deterministic) and the comparison is made per cell through a pipe, with no file of per-cell output. The full projections of disagreeing cells are written, at most the first 1,000.
+  - Digest files of a comparison that has finished are kept (they are small); nothing else per cell is kept.
   - The library at T is built once, in its own worktree, with one build at a time.
   - The timing pilot also prints the disk used by the build, by the trial package and by its digest files, and projects the registered run's disk use. Amendment 2 fixes a disk limit of at most 1.5 times that projection.
   - The run stops before each build and before each grid if free disk is under 350 MB; the parts not run are reported **incomplete**.
@@ -396,7 +397,7 @@ The oracle models claims as (offer, status) pairs. It does not model text, range
 
 **Precondition row.** It is not counted as agreement. If any part fails, every row is incomplete.
 
-- **(P1) Values and subjects.** For each offer, the values and subject that `W` derives equal the oracle's table. The three subjects are distinct. `narrow` has no code.
+- **(P1) Values and subjects.** For each offer, the values that `W` derives equal the oracle's table, and its subject equals `subject site (code.print)` of its R1 candidate. The three subjects are distinct, so the symbols of R5 name them one to one. `narrow` has no code.
 - **(P2) Verdicts.** For each of `split`, `fixed` and `direct` and each status in `{none, P, Tst, Ref}`, the verdict of `Assurance.check` on the R1 candidate's own requirement is compared with the verdict table, under `R_p` and under `R_t`. That is 24 comparisons, which pin the `Tst` and `Ref` facts that no guard of T pins.
 - **(P3) Memoization.** For every key used by a named case, and for every 50th key in key order, the memo entry equals a fresh call of the real function. This covers the R2 entries (`Offer.toCandidate` under (offer, request, claim list), at most 432 keys), the R3 entries (`Offer.check`, at most 1,296 keys) and the R4 entries (`V0`, at most 6,480 keys).
 - **(P4) Projection.** `project` (R5) of `W` on S3, S8 and S17 equals hand-written values, which are this file's table entries. A projection twin with the kind of one reason swapped must fail.
@@ -557,7 +558,7 @@ These are not critical. Each is reported as confirmed or not.
   - `tieBroken`;
   - `replayUnfit`;
   - `checkFailed`, which is also predicted never to occur.
-- **L7.** The oracle's rule for the refusals of a replay recheck (section 5) restates the documented contract of `Plan.check` at T. An error shared by that contract and `Plan.check` would not be found by the comparison of refusals; other fields of a replay do not depend on it.
+- **L7.** The oracle's rule for the refusals of a replay recheck (section 5) restates the documented contract of `Plan.check` at T. An error shared by that contract and `Plan.check` would not be found by the comparison of refusals. The replay class (`replayOk` or `replayRejected`) is decided by the same rule, through whether its refusals are empty; but that depends only on whether the site is present and on the verdict table, which the oracle models independently.
 
 ## 7. Counting rules
 
@@ -714,7 +715,7 @@ The second re-review found no blocker. It raised two items, both addressed befor
 
 ### Review of the survey and the draft (revision 5)
 
-A further independent review of `SURVEY.md` and this file (accept with fixes) had five findings. No rule was loosened.
+A further independent review of `SURVEY.md` and this file (accept with fixes) had five findings, and its re-review four more. No rule was loosened.
 
 | # | Severity | Finding | What changed |
 | --- | --- | --- | --- |
@@ -723,6 +724,10 @@ A further independent review of `SURVEY.md` and this file (accept with fixes) ha
 | 17 | minor | references to files that are not in the repository | The survey is `SURVEY.md`; the first review's records are stated as not published |
 | 18 | minor | survey line numbers | `SURVEY.md` cites the guard line of `FeasibleExamples.lean` and the same range of `Offer.toCandidate` as section 3 |
 | 19 | minor | moving to `experiments/` would not fit A-resources | Stated under Placement |
+| 20 | major (re-review) | per-cell digest lines would themselves exceed the free disk (about 500 MB per file for the replay grid) | Digests per block of 10,000 cells; a differing block is recomputed and compared per cell through a pipe |
+| 21 | major (re-review) | the projection held the printed subject, which the oracle does not model | Subjects are symbols in R5; P1 checks once that each symbol stands for the real subject |
+| 22 | minor (re-review) | L7 overstated what does not depend on the refusal rule | L7 states that the replay class uses the same rule, and why it is still independently decided |
+| 23 | minor (re-review) | line ranges | `Offer.toCandidate` is cited as `:200-206`; the guard line is `:137` |
 
 ## Amendments
 
