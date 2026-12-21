@@ -13,7 +13,7 @@ re-read.
   this alone falsifies part (b). In addition, every other row of the trial package fails: P2(a),
   P3(b), P7, P8, P40, B1, D0 to D8-P8, N6-P3, the rest of P50, and the negation, selectivity,
   StmtEq, soundness, COR and NCOR theorems (log lines 350 to 379 and after). For all of these but
-  the three declarations below, what failed is the check of their axioms, which needs
+  `P50_T3m_P3a` and `P50_T8_P8c` (and the held-out `NK1_T4a`, which is in no row of part (b)), what failed is the check of their axioms, which needs
   `OfferTrial/T6.olean`: the log does not show whether each would have elaborated.
 - The six critical pairs (L6, P3), (L6, P4), (L6, P8), (L7, P4), (L8, P3(c)), (L8, P8) are
   **NOT CAUGHT**: their negation and selectivity theorems are in the failed module (conditions 3
@@ -60,5 +60,5 @@ commit; nothing else was changed. SHA-256 of the log as written by `run.sh`:
 ## What follows
 
 A later run is supplementary, and a post hoc fix changes no verdict (PREREGISTRATION.md,
-"Resources"). A supplementary run with the three proofs fixed is recorded separately, and its
+"Resources"). A supplementary run with the three proofs and one indentation fixed is recorded separately, and its
 results are descriptive.
