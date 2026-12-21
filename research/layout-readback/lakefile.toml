@@ -1,0 +1,23 @@
+# Research: reading the placement of a generated library back from the files a generator wrote,
+# on a neutral fixture. Uses the lowerings and printers of tests/generation and evidentc. Not
+# placed.
+name = "layout-readback-research"
+defaultTargets = ["Fixture", "gen"]
+
+# The reference consumer of the repository (its Reference and Constructs libraries), which
+# requires evidentc and evident by path.
+[[require]]
+name = "generation"
+path = "../../tests/generation"
+
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# One library with only a name (its root is the module of that name).
+[[lean_lib]]
+name = "Fixture"
+
+[[lean_exe]]
+name = "gen"
+root = "Gen"

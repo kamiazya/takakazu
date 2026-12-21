@@ -1,0 +1,15 @@
+# Research tool of the layout-readback study: target-specific read-back of generated files.
+# Uses only crates that tests/generation already pins (syn 2.0.119 in printer-check, naga
+# 30.0.2 and wesl 0.6.0 in expected/ and link-check). Not distributed, not a product dependency.
+[package]
+name = "layout-readback-tool"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+publish = false
+
+[dependencies]
+syn = { version = "=2.0.119", default-features = false, features = ["full", "parsing", "printing"] }
+quote = "1"
+naga = { version = "=30.0.2", features = ["wgsl-in"] }
+wesl = "=0.6.0"

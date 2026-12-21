@@ -1,0 +1,10 @@
+# Written by hand: the neutral fixture crate of the layout-readback study. Every other file of
+# the crate except src/lib.rs and src/api.rs is written by the research generator (Gen.lean).
+[package]
+name = "layout_fixture"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
