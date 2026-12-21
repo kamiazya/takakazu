@@ -32,11 +32,14 @@ buffer builder that enforces the precondition of a shader item. Contract glue of
 export's own target therefore shadows glue of that name in every other target. A name that binds
 across targets must find its glue in one other target only: glue of that name in files of two or
 more other targets is rejected (`ambiguousEnforcer`), since the link would not say which of them
-enforces the precondition. The precondition of a logical export is its source's, which does not
-depend on the target; so when two emissions of one logical export in files of two different
-targets both bind enforcers, the contracts of those enforcers must be the same (otherwise
-`enforcerMismatch`). An emission that binds no enforcer is not compared with one that does: its
-enforcer is missing from the request, not mismatched, and nothing requires it to be stated.
+enforces the precondition. This holds by design even when every such glue names the same
+contract: roles may differ per target, so it is still not decided which glue guards the
+precondition. To state such a link, emit the glue in the export's own target, or rename it.
+The precondition of a logical export is its source's, which does not depend on the target; so
+when two emissions of one logical export in files of two different targets both bind enforcers,
+the contracts of those enforcers must be the same (otherwise `enforcerMismatch`). An emission
+that binds no enforcer is not compared with one that does: its enforcer is missing from the
+request, not mismatched, and nothing requires it to be stated.
 Emissions in files of one target are not compared, so a request whose files all have one target
 is judged as when contract-glue names were unique request-wide.
 

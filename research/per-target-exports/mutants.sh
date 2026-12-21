@@ -16,7 +16,7 @@
 #                                exactly N5, N6 and N9; Earlier.lean passes.
 #   M4: the clause `ambiguousEnforcers r` removed from `check` (PREDICTION-2.md).
 #                                Expected: first error in check_eq_nil_iff; PerTarget.lean fails at
-#                                exactly N11; Earlier.lean passes.
+#                                exactly N11 and N12 (PREDICTION-3.md); Earlier.lean passes.
 #
 # For each mutant: (a) the mutated module elaborates or fails as stated, its first error inside
 # the stated theorem; (b) the mutated module with its theorems and examples removed is compiled,
@@ -131,7 +131,8 @@ all="$all;${P}N6 WESL glue for another contract;${P}N7 api WESL step, test-only 
 all="$all;${P}N8 WESL glue enforcing itself;${P}N9 WESL glue with an unknown contract"
 all="$all;${P}N10 the WESL file renamed to Rust"
 all="$all;${P}P2 own-target glue shadows the other targets;${P}N11 enforcer ambiguous across targets"
-n11="${P}N11 enforcer ambiguous across targets"
+all="$all;${P}N12 same contract in two other targets"
+n11="${P}N11 enforcer ambiguous across targets;${P}N12 same contract in two other targets"
 n4="${P}N4 own-target glue test-only"
 n5="${P}N5 host glue for another contract"
 n6="${P}N6 WESL glue for another contract"

@@ -14,6 +14,7 @@ route is 3, a branch of this repository with a draft pull request. The base is
 | `mutants.sh` | the mutation check: four mutants of the per-target rules, and a control |
 | `PREDICTION.md` | the prediction, written before the module was changed (hash and time below) |
 | `PREDICTION-2.md` | the prediction for the second run (ambiguous cross-target links, cases P2 and N11, mutant M4), written before that change |
+| `PREDICTION-3.md` | the prediction for case N12 (one contract in two other targets), written before the case was added |
 | `lakefile.toml`, `lake-manifest.json`, `lean-toolchain` | the Lake package of the trial; it requires evidentc at the repository root by path |
 
 ## The change
@@ -44,6 +45,9 @@ route is 3, a branch of this repository with a draft pull request. The base is
   in every other target (case P2). A name that binds across targets must find its glue in one
   other target only; glue of that name in two or more other targets is rejected
   (`ambiguousEnforcer`, case N11), since the link would not say which enforces the precondition.
+  This holds by design even when all that glue names the same contract (case N12): roles may
+  differ per target, so it is still not decided which glue guards the precondition. Emit the glue
+  in the export's own target, or rename it.
 
 ## Known limits (the author's judgement)
 
@@ -61,13 +65,14 @@ route is 3, a branch of this repository with a draft pull request. The base is
 | file | sha256 | recorded at (UTC) |
 | --- | --- | --- |
 | `PREDICTION.md` | `204736245195999dafb6b68b0c0a4e7194c529aeaccef42674e1cfe8744a3083` | 2026-12-21T01:41:44Z |
-
 | `PREDICTION-2.md` | `c02788ef869c6e00a48d0700c04f9098f434bfe36cc06df29091ea82476e648f` | 2026-12-21T01:57:34Z |
+| `PREDICTION-3.md` | `56eee34349ca7c9487a55a2bfe040cecbea684981fe7eb2fc76040801100b24b` | 2026-12-21T02:04:46Z |
 
 `PREDICTION.md` was written and recorded before the module was changed and before any file of
 this directory was compiled. It was not changed afterwards. `PREDICTION-2.md` was written after an
 independent review of the first run (at `9a09140`) and recorded before the rejection of ambiguous
-cross-target links was implemented.
+cross-target links was implemented. `PREDICTION-3.md` was written after the re-review of the
+second run (at `3b8b217`) and recorded before case N12 was added.
 
 Changes after the record, none to a case or an expected list:
 
@@ -109,6 +114,15 @@ working tree.
 | mutants | M0 passes; M1 (now failing at all 16 cases and `Earlier` N16), M2 (N4, N6, N9), M3 (N5, N6, N9) as before; M4 (ambiguity clause removed): first error in `check_eq_nil_iff`, trial fails at exactly N11. 4 of 4 killed by the proof and by the trial | as predicted |
 | library suite | `check.sh --update` then `check.sh`: exit 0, 2279 theorems; only the module's shard changed, by 2 lines (`ambiguousEnforcers_eq_nil_iff`, `Valid.enforcerUnambiguous`), standard axioms | as predicted |
 | root build, lint | success; exit 0 | as predicted |
+| downstream requests | the two downstream requests run before were run again outside this repository against this module, and gave the predicted results | as predicted |
+
+### Third run (`PREDICTION-3.md`)
+
+| Prediction | Outcome | Status |
+| --- | --- | --- |
+| N12 | glue `seed_lo` of one contract in a Rust and a WESL file, and a WGSL `rng_next` naming it: exactly `[ambiguousEnforcer "src/k.wgsl" "rng_next" "seed_lo"]`; the 16 earlier cases and the 19 of `Earlier.lean` unchanged; `Compat.lean` proven | as predicted |
+| mutants | 4 of 4 killed by the proof and by the trial; M1 fails at all 17 cases of `PerTarget.lean` and `Earlier` N16, M4 at N11 and N12, M2 and M3 as before | as predicted |
+| library suite | `bash tests/library/check.sh`: exit 0, 2279 theorems, no shard changed (the module changed in its documentation only) | as predicted |
 
 The module imports `Lean` only.
 

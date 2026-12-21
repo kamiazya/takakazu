@@ -149,4 +149,11 @@ def ambiguous : GenerationRequest :=
 #eval expect "N11 enforcer ambiguous across targets" ambiguous
   [.ambiguousEnforcer "src/c.wgsl" "X" "g"]
 
+/-! Addendum 3 (`PREDICTION-3.md`): the same contract in two other targets is still ambiguous. -/
+
+def kWgsl : File := { path := "src/k.wgsl", exports := [rngNext] }
+
+#eval expect "N12 same contract in two other targets" { good with generated := good.generated ++ [kWgsl] }
+  [.ambiguousEnforcer "src/k.wgsl" "rng_next" "seed_lo"]
+
 end PerTarget
