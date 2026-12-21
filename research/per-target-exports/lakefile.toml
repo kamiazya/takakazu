@@ -1,0 +1,13 @@
+# The trial of per-target exports in Evidentc.GenerationRequest: code outside the module that
+# uses it. Not placed.
+name = "per-target-exports-trial"
+defaultTargets = ["PerTargetTrial"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "PerTargetTrial"
+roots = ["PerTarget", "Earlier", "Compat"]
