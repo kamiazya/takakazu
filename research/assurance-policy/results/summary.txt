@@ -217,3 +217,14 @@ Other disclosures
     directory), <scratch> (the scratch directory) and <T worktree>. It still contains the local
     toolchain path in four lines; it is left as it is, because the record does not change logs.
   - stopped-run-1.log and check-59c8a22.log contained no local path, and were not changed.
+
+Notes after the re-review of the record
+- The dependency gate of check.sh never takes effect: the `if lake env lean ... | tee ...; then
+  DEPS_OK=1` line takes its status from `tee` (no pipefail), so DEPS_OK is always 1 and the
+  registered rule "if the dependency is not found, the axiom controls are not run" was not
+  enforced. This is why run 2 ran both controls although its dependency check was false. No
+  verdict changes: the controls are not met in runs 1 and 2 either way.
+- Run 2, under the registered script, already decides these sub-predictions: P1a, P1c and P2a
+  to P6a (proofs, three standard axioms) hold; P2c to P6c (single cases) hold; limits L2 to L6
+  are each confirmed. Every exhaustive row and every mutant row stays incomplete, so the
+  registered verdict stays incomplete.
