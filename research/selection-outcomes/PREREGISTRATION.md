@@ -80,7 +80,7 @@ The licence is fixed now (section 2), not by Amendment 0.
   The code, subject and values of an offer are read from the memoized candidate. They depend only on the offer and the name `"scale"`.
 - **(R3) Memoized checks.** `Offer.check` depends only on (offer, claim list, sites, request). Its results are memoized under that key. That is at most 3 × 54 × 4 × 2 = 1,296 keys.
 - **(R4) Memoized baseline.** The baseline `V0` is memoized under its key (section 6, H0).
-- **(R5) Projection.** A projection `project : Outcome → Json` maps the Lean outcome into the oracle's schema. Refusals are written by constructor and argument, and requirements by claim id, level and subject. **Subjects are written as symbols**: the subject of an offer's code is written `subject(<offer name>)`, and a site as its name. The printed code never enters the projection. That the symbol stands for the real subject is checked once, in P1.
+- **(R5) Projection.** A projection `project : Outcome → Json` maps the Lean outcome into the oracle's schema. Refusals are written by constructor and argument, and requirements by claim id, level and subject. **Subjects are written as symbols**: the subject of an offer's code is written `subject(<offer name>)`, and a site as its name. The printed code never enters the projection. A subject string is turned into its symbol by looking it up in P1's table of the three subjects, never by the offer being processed; a string not in that table is not turned into a symbol, and the cell is incomplete. That each symbol stands for the real subject is checked once, in P1.
 
 The precondition row (section 5) checks R2 to R5 against recomputation.
 
@@ -350,7 +350,7 @@ The estimate assumes about 100 ms per call of `Plan.code?`, from #856's measurem
   - **What Amendment 2 may not change.** The cases, grids, fields, predictions, controls and verdict rules. It may change only the limit, the number of processes and the ranges.
   - **Until Amendment 2.** No registered run may start.
 - **Disk, fixed now.** This machine had about 1.4 GB free when this was written.
-  - `W`, the zero mutant, the mutants and the oracle never write a full output per cell. Each writes one SHA-256 per **block** of 10,000 consecutive cells in registered order, over the canonical projections of the block's cells; that is about 500 lines for the replay grid. The comparison compares the block digests. For a block whose digests differ, both sides compute that block again (they are deterministic) and the comparison is made per cell through a pipe, with no file of per-cell output. The full projections of disagreeing cells are written, at most the first 1,000.
+  - `W`, the zero mutant, the mutants and the oracle never write a full output per cell. Each writes one SHA-256 per **block** of 10,000 consecutive cells in registered order, blocks numbered over the whole grid (so the ranges of a parallel plan start at multiples of 10,000), over the canonical projections of the block's cells; that is about 500 lines for the replay grid. The comparison compares the block digests. For a block whose digests differ, both sides compute that block again (they are deterministic) and the comparison is made per cell through a pipe, with no file of per-cell output. The full projections of disagreeing cells are written, at most the first 1,000.
   - Digest files of a comparison that has finished are kept (they are small); nothing else per cell is kept.
   - The library at T is built once, in its own worktree, with one build at a time.
   - The timing pilot also prints the disk used by the build, by the trial package and by its digest files, and projects the registered run's disk use. Amendment 2 fixes a disk limit of at most 1.5 times that projection.
@@ -722,11 +722,12 @@ A further independent review of `SURVEY.md` and this file (accept with fixes) ha
 | 15 | major | the oracle could not write the refusals of a replay, or the order of tie names, from this file alone | Section 5 fixes tie names in name order and a rule for the refusals of a replay recheck, compared as a multiset. The rule restates `Plan.check`'s documented contract, recorded as L7 |
 | 16 | major | no disk estimate (up to about 5 million replays; about 1.4 GB free) | Per-cell digests and a streamed comparison; the pilot measures disk; Amendment 2 fixes a disk limit; the 350 MB stop; not feasible here if the projection does not fit |
 | 17 | minor | references to files that are not in the repository | The survey is `SURVEY.md`; the first review's records are stated as not published |
-| 18 | minor | survey line numbers | `SURVEY.md` cites the guard line of `FeasibleExamples.lean` and the same range of `Offer.toCandidate` as section 3 |
+| 18 | minor | survey line numbers | `SURVEY.md` cites the guard line of `FeasibleExamples.lean` and the same range of `Offer.toCandidate` as R2 |
 | 19 | minor | moving to `experiments/` would not fit A-resources | Stated under Placement |
 | 20 | major (re-review) | per-cell digest lines would themselves exceed the free disk (about 500 MB per file for the replay grid) | Digests per block of 10,000 cells; a differing block is recomputed and compared per cell through a pipe |
 | 21 | major (re-review) | the projection held the printed subject, which the oracle does not model | Subjects are symbols in R5; P1 checks once that each symbol stands for the real subject |
 | 22 | minor (re-review) | L7 overstated what does not depend on the refusal rule | L7 states that the replay class uses the same rule, and why it is still independently decided |
+| 24 | minor (second re-review, accept) | how symbols are made; block boundaries under a parallel plan; a table reference | Symbols by lookup in P1's table, else incomplete; blocks numbered over the whole grid; R2 named |
 | 23 | minor (re-review) | line ranges | `Offer.toCandidate` is cited as `:200-206`; the guard line is `:137` |
 
 ## Amendments
