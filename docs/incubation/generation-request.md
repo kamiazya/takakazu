@@ -209,7 +209,8 @@ At `0ed9332`: `lake build && bash tests/library/check.sh`, then
 ### Independent review
 
 https://github.com/kamiazya/takakazu/pull/857#issuecomment-7899277707 (accept, after one round of
-fixes; the last round, documentation and case N12, was not re-reviewed).
+fixes; the last round, documentation and case N12, was not re-reviewed). The reviewer read the
+code and the logs of the builds and runs; it did not run the builds itself.
 
 ### Mapping
 

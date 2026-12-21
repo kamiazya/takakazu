@@ -43,8 +43,9 @@ request, not mismatched, and nothing requires it to be stated.
 Emissions in files of one target are not compared, so a request whose files all have one target
 is judged as when contract-glue names were unique request-wide.
 
-What a request states, and what it does not. A request states five things apart, and this check
-reads only the first and the last: the output target (the language of a file, from its path);
+What a request states, and what it does not. Five things are kept apart, and a request states,
+and this check reads, only the first and the last: the output target (the language of a file,
+from its path);
 where code executes (host or device), which a request does not state; dependencies between
 generated items, which it does not state; data flow between them, which it does not state; and
 enforcement, which contract glue a request names as enforcing an export's precondition
