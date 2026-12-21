@@ -19,12 +19,18 @@ refuted as registered; the preregistration states this before the run (and Amend
 it). Rule F is a post hoc analysis that adds information only; Amendment 1 takes one of its
 theorems, the negation for L6 and P3 (N6-P3), out of it as registered evidence.
 
-The trial code was written after Amendment 2 and run on 2026-12-21; the results, the verdicts
-and the deviations are in [results/RESULTS.md](results/RESULTS.md), and the log of the reported run
-is `results/5dfdbac+worktree.log`.
-In short: S (trial 5) is **refuted as registered**, as stated in advance (L6 is caught for P3;
-L6 for P4 and P8, L7 for P4 and L8 for P3(c) are not built, not caught; every other part holds);
-the unit 5 mapping and U3 hold, with deviation D3 flagged in the results.
+The trial code was written after Amendment 2 and run on 2026-12-21. The results, the verdicts
+and the deviations are in [results/RESULTS.md](results/RESULTS.md). The registered run is run 1,
+`results/5dfdbac+worktree.run1.log`. Runs 2 (`results/5dfdbac+worktree.log`) and 3
+(`results/56b28f9.log`, from the commit) are supplementary, after a post hoc harness fix (D3).
+
+The results in short:
+
+- S (trial 5) is **refuted as registered**, as stated in advance. L6 is caught for P3. L6 for P4
+  and P8, L7 for P4, and L8 for P3(c) are not built, not caught.
+- The unit 5 mapping and U3 are **Incomplete** in the registered run: their git-diff text checks
+  were not decided (D3).
+- Supplementary, after D3: they hold in runs 2 and 3.
 
 ## Layout
 

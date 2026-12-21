@@ -1,27 +1,41 @@
 # Trial 5: results
 
-The reported run is `results/5dfdbac+worktree.log` (run 2): the trial code as listed with its
-SHA-256 at the head of that log, in the working tree at `5dfdbac` (the preregistration with
-Amendments 1 and 2), not yet committed (D2). Run 1, `results/5dfdbac+worktree.run1.log`, is kept: it
-differs from run 2 only where D3 and D4 changed the trial code (diff of the two logs with the times,
-hashes and free-disk lines removed: the four text checks of integrity, one descriptive line of W6-P8,
-build times, the summary).
+**The registered run is run 1**, `results/5dfdbac+worktree.run1.log`: the first run of the trial
+code, from the working tree at `5dfdbac` (D2). **Verdicts are taken from run 1.** Runs 2 and 3 are
+supplementary information, made after run 1's output was seen and after the post hoc harness fixes
+D3 and D4; a post hoc fix changes no verdict (PREREGISTRATION.md, "Reproduction and resources").
+
+- Run 2, `results/5dfdbac+worktree.log`: the same working tree after D3 and D4.
+- Run 3, `results/56b28f9.log`: the committed trial code at `56b28f9`, from a clean working tree
+  (section "Run 3" below).
+
+**Which run is reported.** The rule for which run is reported was not fixed before the run.
+Reporting run 2 in the first version of this file, and adding run 3 from the commit, were decided
+after outputs were seen. The registered run is run 1; runs 2 and 3 do not change any verdict.
+
+Run 1 differs from run 2 only where D3 and D4 changed the trial code (diff of the two logs with the
+times, hashes and free-disk lines removed: the four text checks of integrity, one descriptive line of
+W6-P8, build times, the summary). Run 1's summary: `PASS: 105  FAIL: 8  INCOMPLETE: 0`; its four extra
+FAIL lines are the four text checks of D3. Runs 2 and 3: `PASS: 109  FAIL: 4  INCOMPLETE: 0`.
 
 Pinned objects: main `357c838`, E `eb2b02f`, C1 `140d63b`, C2 `5033e80`, C6a `c97b816`, H2 `2ae12ed`,
 H3 `3cfcbcb`, M51 `f33f1d8`, all present (integrity). Lean `v4.36.0`, `LEAN_NUM_THREADS=1`, one build
 at a time, no Mathlib.
 
-Every line `PASS`/`FAIL` below is quoted from the reported log; "log L<n>" is its line number.
-Summary line of the log: `PASS: 109  FAIL: 4  INCOMPLETE: 0`. The four FAIL lines are the
-library mutations not caught under the registered counting rule.
+"log L<n>" below is a line number of the run-2 log (`5dfdbac+worktree.log`); run 1's log has the
+same content at other line numbers, except the rows of D3 and D4, and run 3's log is line for line
+the same as run 2's apart from the lines listed under "Run 3". The four FAIL lines common to all
+runs are the library mutations not caught under the registered counting rule.
 
 ## Verdicts
 
 | Tag | Verdict |
 | --- | --- |
-| **S (trial 5)** | **Refuted as registered.** Part (a) is falsified: L6 is caught for P3 only; L6 for P4, L6 for P8, L7 for P4 and L8 for P3(c) are **not built, not caught**. Part (b) holds in every row. This is the outcome the preregistration stated in advance. |
-| **Unit 5 mapping** | **Holds** (P1b, U1, U2 hold; tool E's self-test passes), with the caveat of D3 below: the text checks P1b(a), U1(a), U2(a) and U3(a) pass in run 2 only, after a post hoc fix of how the script ran them. Trial 4's "O holds at C2", "O holds at C6a" and "F holds at C6a" map to H2 (O) and H3 (O, F) in the scope of the preregistration. |
-| **U3** | **Holds**: `Metrics.maxError`, `Metrics.divisions` are renamed-same (same full names, same type lines, the same values by `rfl` at E and M51). |
+| **S (trial 5)** | **Refuted as registered.** Part (a) is falsified: L6 is caught for P3 only; L6 for P4, L6 for P8, L7 for P4 and L8 for P3(c) are **not built, not caught**. Part (b) holds in every row except P1b(a), which is **Incomplete** in run 1 (D3; PASS in runs 2 and 3, supplementary, after D3). S is refuted by (a) regardless. This is the outcome the preregistration stated in advance. |
+| **Unit 5 mapping** | **Incomplete** (run 1): the text checks P1b(a), U1(a) and U2(a) were not decided (D3). No mismatch was found, so not Refuted. Every other part of P1b, U1 and U2 holds in run 1, and tool E's self-test passes. |
+| | Supplementary, after D3: in runs 2 and 3 the four text checks PASS, and every part of P1b, U1, U2 holds. Had they held in the registered run, trial 4's "O holds at C2", "O holds at C6a" and "F holds at C6a" would map to H2 (O) and H3 (O, F). They do not map on this trial's verdict. |
+| **U3** | **Incomplete** (run 1): U3(a) was not decided (D3); U3(b), (c), (d) hold in run 1. |
+| | Supplementary, after D3: in runs 2 and 3 U3(a) PASS. `Metrics.maxError` and `Metrics.divisions` then show as renamed-same: same full names, same type lines, same values by `rfl` at E and M51. |
 | U4, P6, P9, P41(ii), exact error sets, exact W sets | Descriptive (below). |
 | Rule F | Post hoc, enters no verdict (own section below). |
 
@@ -58,7 +72,7 @@ Unlike trial 4 at C1, `Candidate.profile_of_own_nil` and `Candidate.facts_claims
 error set at E: both now rewrite with `Candidate.profile_eq`, which Lean adds (with `sorryAx`) after its
 own failure.
 
-## S, part (b) (all hold)
+## S, part (b) (all hold except P1b(a), Incomplete in run 1 by D3)
 
 | Row | Kind | Evidence (log) | Result |
 | --- | --- | --- | --- |
@@ -66,7 +80,7 @@ own failure.
 | Classifier's self-test (i) to (v) | instrument | L142 to L150 | PASS |
 | Blob table, full blobs of S, R1, `lean-toolchain` | text check | L48 to L81 | PASS |
 | **P1** | statement diff (tool E, main vs E, `Select`, `SelectControls`) | L566 to L589: 19 differing constants; 10 listed (every entry of `P1.txt`, `own._default` to `own`), 9 generated for `Selection.Candidate` (`casesOn`, `mk`, `mk._flat_ctor`, `mk.inj`, `mk.injEq`, `mk.noConfusion`, `mk.sizeOf_spec`, `rec`, `recOn`), none not listed, no equation lemma | PASS |
-| **P1b** | (a) text check (L90); (b) tool E C1 vs E | (b) L590 to L599: one differing constant, `Candidate.profile_eq` (added) | PASS |
+| **P1b** | (a) text check; (b) tool E C1 vs E | (a) run 1: not decided (D3), **Incomplete**; runs 2 and 3: PASS (L90), supplementary, after D3. (b) L590 to L599: one differing constant, `Candidate.profile_eq` (added), in every run | (a) Incomplete; (b) PASS |
 | **P2** | (a) 12 theorem instances; (b) 24 guards with twins; (c) exhaustive | (a) L331 to L342; (b) guards elaborate (L266), twins L270 to L284; (c) L544: twins' records at main and E byte-equal, 30,720 lines, sha256 `864517fe…f6f5` (the same as trial 4's at `7a527f6` and C1) | PASS |
 | **P3** | guards (4) and theorem `P3b_excluded` | trial 4's `S.lean`, unchanged, at E | PASS |
 | **P4** | 8 guards | as above | PASS |
@@ -110,8 +124,10 @@ L8), because no such library builds.
 
 | Row | Evidence (log) | Result |
 | --- | --- | --- |
-| P1b(a) | L90 (run 2) | PASS (D3) |
-| U1(a), U2(a), U3(a) | L91 to L93 (run 2) | PASS (D3) |
+| P1b(a) | run 1: not decided (D3) | **Incomplete** |
+| | runs 2 and 3: L90 | PASS, supplementary, after D3 |
+| U1(a), U2(a), U3(a) | run 1: not decided (D3) | **Incomplete** |
+| | runs 2 and 3: L91 to L93 | PASS, supplementary, after D3 |
 | U1(b) | L790 to L810: tool E on `Offer`, `OfferExamples` at C2 and H2, 197 lines each, same sha256 `8ac24542…`; 0 differing constants; the value line of `Selection.Candidate.profile` is the same | PASS |
 | U1(c), U2(c), U3(d) shards | L94 to L101 | PASS |
 | U1(d) | H2 builds; `tests/library/check.sh` passes (2270 theorems) | PASS |
@@ -167,18 +183,28 @@ discriminate no property. Trial 4's M6, read by this registration, would not be 
 - **D2 (before any run).** The implementer of the run may not commit. The run is from the working
   tree at `5dfdbac` with the trial code uncommitted, not from a clean working tree at a trial commit;
   the log is named `5dfdbac+worktree.log` and lists the SHA-256 of every trial file at its head. A
-  commit of these files with the same hashes is the code that ran. README.md and this file were
-  written after the run.
-- **D3 (post hoc, after run 1's output was seen).** In run 1 the four text checks P1b(a), U1(a),
-  U2(a), U3(a) ran `git diff <A> <B> -- <paths>` from the trial directory, where the repository paths
-  match nothing; the diff was empty and the four checks printed FAIL. `check.sh` was changed to run
-  them from the top of the repository (`git -C <top>`), and run 2 printed PASS for all four. The
-  registered command, with the repository's paths, was not run in run 1; so run 1's FAIL lines are not
-  observations of a differing text. The same commands were also run by hand from the top of the
-  repository before run 1, while the trial code was written, and were byte-equal (not logged). Under
-  the rule that a post hoc deviation changes no verdict, a reviewer may hold these four rows, and with
-  them the unit 5 mapping and U3, **incomplete** rather than holding; this file reports them as
-  holding on run 2 and flags the dependence.
+  commit of these files with the same hashes is the code that ran, with two exceptions: the
+  `.gitignore` hash in the run-2 log (log line 5, `30e0260d…`) differs from the committed file
+  (`55fd6ee8…`), because `__pycache__/` was added at commit time; and the `README.md` hash (log line
+  12, `dcfde9f6…`) differs from the committed file (`93442d78…`), because README.md was edited after
+  run 2. This file was written after run 2. Every other file hash in the run-2 log equals the
+  committed file at `56b28f9`. Run 3 removes D2 for its own log: it ran from the commit, with a clean
+  working tree.
+- **D3 (post hoc, after run 1's output was seen).** Stated under a strict reading. Run 1 is the
+  first registered run. Its four git-diff text checks P1b(a), U1(a), U2(a) and U3(a) ran
+  `git diff <A> <B> -- <paths>` from the trial directory. There the repository paths match nothing,
+  so the diffs were empty and compared nothing, and the four checks printed FAIL. Those FAIL lines are
+  not observations of a differing text. So in run 1, P1b(a), U1(a) to U3(a), and therefore the unit 5
+  mapping and U3, were **not decided: Incomplete**. They are not Refuted, because no mismatch was
+  found (Amendment 1 item 3). `check.sh` was then changed to run the diffs from the top of the
+  repository (`git -C <top>`). With that harness fix, made after run 1 was seen, the four checks
+  PASS in runs 2 and 3. These rows hold only in those supplementary runs, and the fix changes no
+  verdict.
+  - Both readings: on run 1 alone (the verdict), Incomplete. With the post hoc fix (runs 2 and 3,
+    information only), they hold.
+  - Not evidence for the verdict: the same commands were also run by hand from the top of the
+    repository before run 1, while the trial code was written, and were byte-equal. That was not
+    logged.
 - **D4 (post hoc, after run 1's output was seen).** `tools/judge.py` wrote the descriptive expected
   difference set of W6-P8 as {P8.a} (from the W table's "fails on P3(b)'s candidate"), not as the P8
   table's {P8.a, P8.b}; run 1 reported the observed {P8.a, P8.b} as "a different set (finding)". It
@@ -190,6 +216,43 @@ discriminate no property. Trial 4's M6, read by this registration, would not be 
   tools `modules.py`, `twins.py`, `errset.py`, `shards.py`, `imports.py`, `mutate.py` (M6 to M8 are
   L6 to L8's text; its printed label "commit C1" is relabelled in the log). Instruments and fixtures
   only; no result of trial 4 enters a verdict here.
+
+## Tool finding about trial 4: `errset.py` attribution
+
+Trial 4's `tools/errset.py` (in `../realization-offer-trial/`) attributes each error of a build log to
+the nearest declaration line above it. At E, under L6, L7 and L8, Lean reports an error at
+`Evidentc/Realization/Select.lean:1403:0` (`Not a definitional equality: the left-hand side
+Candidate.profile p c is not definitionally equal to the right-hand side c.own ++ List.map
+(Selection.retarget c.subject) p`). Line 1403 is the first line of the docstring of
+`Candidate.profile_eq`, which is declared at line 1405. `errset.py` attributes the error to
+`Selection.retarget_same`, declared at line 1396. So an error on a docstring line is attributed to
+the previous declaration. This is a finding about trial 4's tool, recorded here; trial 4's files
+were not edited. In this trial it affects only the descriptive error sets; no pair or verdict depends
+on it (see part (a)). Whether it affected any error set of trial 4 was not checked.
+
+## Run 3 (from 56b28f9)
+
+- Run: `./run.sh` from `56b28f9`. `git status --porcelain` was empty in the worktree before the run,
+  and HEAD was `56b28f9`. Log: `results/56b28f9.log`. Same machine, build cache, `TRIAL_TMPDIR` and
+  rules as runs 1 and 2.
+- Totals: `PASS: 109  FAIL: 4  INCOMPLETE: 0`. The four FAIL lines are the same as run 2's: L6 for P4,
+  L6 for P8, L7 for P4, and L8 for P3(c), each not built, not caught.
+- Comparison with run 2, line by line. Timestamps, durations, `[n/n]` job counters and the
+  free-disk lines were ignored; paths are already replaced in both logs. The only differing lines:
+  1. the `trial commit:` line and the `commit:` line of integrity (`5dfdbac` vs `56b28f9`);
+  2. run 2's note "the working tree under this directory is not clean", absent in run 3;
+  3. the SHA-256 of `.gitignore` and of `README.md` in the list of trial files (see D2).
+- Every other line is equal. That includes every PASS/FAIL line, every count, all tool E line counts
+  and hashes, the twins' record hash, the error sets, the axiom reports and the W results. **Every
+  verdict and every count of run 3 equals run 2's.**
+- One line looks clean but is not: integrity's line "working tree: changes under this directory
+  (not committed)" appears in run 3 too. It comes from the log's own temporary file
+  `results/56b28f9.log.tmp`, which `run.sh` writes during the run and which that line counts. It is
+  not trial code. `run.sh`'s own cleanliness check, made before the log is written, found the tree
+  clean.
+- After run 3: `./check.sh integrity` printed 25 PASS lines, no FAIL and no INCOMPLETE (the
+  working-tree line reports the new, uncommitted log). `python3 scripts/lint-experiments.py
+  --strict` exited 0, with no finding about this directory.
 
 **Not deviations, recorded.** (i) While the trial code was written, the trial package was compiled
 at E and `mains/T5W.lean`, `mains/T5Print.lean` were run once with their output discarded (exit code

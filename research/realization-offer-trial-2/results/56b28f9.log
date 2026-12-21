@@ -1,0 +1,887 @@
+trial commit: 56b28f9fd00b71ab8f3471b831726b84b7cf7c42
+2026-12-21T01:04:25Z
+== the trial files of this run (SHA-256)
+55fd6ee8357db55ad816fbfcf034ef6452f850fd7cd1d5697e164945800ea83b  .gitignore
+d2483df7755272737966dfa400d5850061ec2896337a73a593a2cda536e105c9  OfferTrial/T5Cands.lean
+7533d4cacfcd5d8bbc9a2ed42e85348b0d1f84fe4c2d6e588c4f855032347621  OfferTrial/T5Repr.lean
+be93dd465f2c093ad748f9ef43360194749e739793844a7bb793098579e03cb8  OfferTrial/T5Repr0.lean
+c0b6a2dea426aac461490d623a39de34228173533229b56617d5106884d82277  OfferTrial/T5S.lean
+e694e7ccaceba75171bafda15e410aa690c90bd39bab5be765b3bb2d407fed03  OfferTrial/T5U3.lean
+0b83d471248b4a2a92a7fd55988ec2f9d53c84b2d65d6cd4c87b3ca5106e18dd  PREREGISTRATION.md
+93442d788b69bec0f6585c1d5975ba7185e4fb7ec263e63e8bf4f302fb62bd48  README.md
+be6a713bef86b450aad26498469854a9a30f14edda292bd48086c663b157e69e  check.sh
+7c41a188f5ee5290724f3a693df82c3794dfb0b86e9b1d34e7aad807530ba8b4  expected/P1-generated.txt
+9c99f6c3e3eb882596d6aa378a3ac541e51eed84dd66a6de1a0453342c0e2b60  expected/P1.txt
+271bb0dd64eff73d542037601d47645d850a91d78a529bd60a0b475cd4f4fbf8  expected/hunks-C1-eb2b02f.diff
+d9c124b98887bb9baa045544fd1c4c2de882cd5e397a7f0a9b622351d52c7f90  expected/hunks-C2-2ae12ed.diff
+449206f5d059d02bb4fd00f569764ce00775a4596b674b00b5a2014a7f538a15  expected/hunks-C6a-3cfcbcb.diff
+cfe9197e58b8b906bed111aa9034d5f400feaf4367e24e24102e28dc44ce33b1  expected/hunks-eb2b02f-f33f1d8.diff
+c3327b81d95a3d77444b51c2889c481d27f09fc3c9cb1829d3ac387fef15adb9  expected/stmtdiff_selftest.diff
+934f1fd79dd704d7bfb17302254f620fe5848b1c88d41e10281e3a2729bbbe47  mains/T5Print.lean
+5884d910a428cbaef6827d9769419d4e8de02dbf2bbb8578977aa15379c7d7b0  mains/T5W.lean
+892c108b0911d8743c9c8745b5c004b4252ac06067d766761997dbeae1bbacd2  run.sh
+36d713df6052ea375985eae33f484afcee505e5111a8340de4efcefa4efd571a  tools/classify.py
+ba1532b08a9e3fa43c26f357782398999065b87e9044cfb68cd9f50e482611ef  tools/identity.py
+93e3b23168d30373f07c349401007b8029a64e4e1a629524930cd6daf6895242  tools/judge.py
+db1883ccd4aeafc5c8c5ddb421e71b9e6b796772c7267c8150be7551a18e6847  tools/package.py
+
+### check.sh integrity  (01:04:25Z)
+commit: 56b28f9fd00b71ab8f3471b831726b84b7cf7c42
+working tree: changes under this directory (not committed)
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+Python 3.13.18
+== the preregistration and expected/ unchanged since Amendment 2 (5dfdbac)
+PASS preregistration and expected/ unchanged
+== tool E: unchanged since trial 4's preregistration commit, and its SHA-256
+stmtdiff/StmtDiff.lean: OK
+stmtdiff/selftest.sh: OK
+stmtdiff/README.md: OK
+PASS tool E hashes
+== a copy of StmtDiff.lean with one byte changed fails the hash check
+PASS changed tool E copy fails the hash check
+== expected/stmtdiff_selftest.diff
+PASS the self-test's expected file
+== trial 4's reused files unchanged since this trial's preregistration commit
+PASS trial 4's directory unchanged since d495026
+== the pinned commits
+main 357c838655ef32fc438a1c6545add3d042545d65 present
+E eb2b02f8156515ef665b7b2bde70d38dd0d526eb present
+C1 140d63b9212e8b6d8ec798c681d7fd10f7749b9a present
+C2 5033e8012ef3e1d66ef24fbc33b1fa04e2b94c2f present
+C6a c97b816dae44866d933214413355db09cd3775d0 present
+H2 2ae12ed8f98ef34e114afcee6dc6f12dff10e013 present
+H3 3cfcbcb5f058f7cc3421fc404466fe61053a1e3d present
+M51 f33f1d83165ec5fae0b0169529ce8dd58ffe291f present
+PASS every pinned commit is present
+== the blob table
+Select.lean: ec2f2b94debb 901c1f1973cc eef01c020130 901c1f1973cc eef01c020130 901c1f1973cc eef01c020130 23e5a732f665
+SelectControls.lean: a698571d16d7 1feca24f7ec2 1feca24f7ec2 1feca24f7ec2 1feca24f7ec2 1feca24f7ec2 1feca24f7ec2 00fc2d2228b8
+Offer.lean: — e79ed8f1ea6d 65cb679ae7a5 5a78d7ea0ad0 56a8a2a1aadd 5a78d7ea0ad0 56a8a2a1aadd 77b7bcbb458f
+OfferExamples.lean: — 2d35b4cbeb8e 2d35b4cbeb8e c0c26935cdf1 c0c26935cdf1 c0c26935cdf1 c0c26935cdf1 2d35b4cbeb8e
+Feasible.lean: — — — — — cafd815948eb 8c9931896090 —
+FeasibleExamples.lean: — — — — — 7b5a70162ad9 7b5a70162ad9 —
+Metrics.lean: — — — — — — — 2de7d9df170f
+PASS the blob table and the full blobs of S
+== R1: the reused blobs at main, E, H2, H3, M51; lean-toolchain at every pinned commit
+Evidentc/Realization/Plan.lean a418474b667c at main E H2 H3 M51
+Evidentc/Realization/Examples.lean 35389fd742cc at main E H2 H3 M51
+Evidentc/Realization/Negative.lean a9c191573793 at main E H2 H3 M51
+Evidentc/Backend/Count.lean f73e04f72bd9 at main E H2 H3 M51
+std/Evident/Computation/Quality.lean 5923a7e798ec at main E H2 H3 M51
+std/Evident/Computation/Realization.lean 75afe0243beb at main E H2 H3 M51
+std/Evident/Verification/Assurance.lean 00c1a8a98b82 at main E H2 H3 M51
+lake-manifest.json d84184521a0e at main E H2 H3 M51
+std/lake-manifest.json fb0bf700f7a0 at main E H2 H3 M51
+tests/library/check.sh 961fa2bb53cc at main E H2 H3 M51
+scripts/check-axioms.py 1bea7d6e2640 at main E H2 H3 M51
+PASS R1
+== main and trial 4's base 7a527f6: only AGENTS.md, docs/placement-policy.md and governance/ differ
+PASS 7a527f6..main touches no library file
+== the unfoldings of Candidate.profile (P1's expectation, reported, not judged)
+main Select.lean: 1439:  unfold Candidate.facts Candidate.profile 
+main SelectControls.lean: 
+C1 Select.lean: 1409:  unfold Candidate.profile 1489:  unfold Candidate.facts Candidate.profile 
+C1 SelectControls.lean: 
+E Select.lean: 
+E SelectControls.lean: 
+== the expected git diff texts (P1b(a), U1(a), U2(a), U3(a))
+PASS P1b(a): git diff C1..E equals expected/hunks-C1-eb2b02f.diff
+PASS U1(a): git diff C2..H2 equals expected/hunks-C2-2ae12ed.diff
+PASS U2(a): git diff C6a..H3 equals expected/hunks-C6a-3cfcbcb.diff
+PASS U3(a): git diff E..M51 equals expected/hunks-eb2b02f-f33f1d8.diff
+== the committed shards (U1(c), U2(c), U3(d))
+PASS U1(c): the shard of Offer is byte-equal at C2 and H2 (13 theorems)
+PASS U1(c): the shard of OfferExamples is byte-equal at C2 and H2 (2 theorems)
+PASS U2(c): the shard of Offer is byte-equal at C6a and H3 (13 theorems)
+PASS U2(c): the shard of OfferExamples is byte-equal at C6a and H3 (2 theorems)
+PASS U2(c): the shard of Feasible is byte-equal at C6a and H3 (19 theorems)
+PASS U3(d): the shard of Offer is byte-equal at E and M51 (10 theorems)
+PASS U3(d): the shard of OfferExamples is byte-equal at E and M51 (2 theorems)
+== trial 2's sources at 13ee239 (P2(b))
+PREREGISTRATION.md 81f81cf937c1300413f47a3e982afa535a9009337cc1369cb67422da9506e150
+README.md 97de388335ba0d4149b80e2b4da33ba20075a86bb00db60e7da53c2366eff229
+results/f685c4d.log 866339f2ee3dfd7f4717c0e4f47fd42b0267df4863bbb037e134c4c8aba45436
+ProductPath/Fixture.lean 3d7ec10fa566feb70041a3a09e4b967ccfa9c2586b4fb7a9fc24e6424433bf4f
+ProductPath/Selection.lean f4f63115e6f9215352353ec92eeb72274373a84987fbe82b52618323e962ac6a
+PASS trial 2's sources (P2(b))
+== the identity check of profileM6, profileM7, profileM8
+PASS identity check of profileM6: 'p.map (retarget c.subject)'
+PASS identity check of profileM7: 'p.map (retarget c.subject) ++ c.own'
+PASS identity check of profileM8: 'c.own.map (retarget c.subject) ++ p.map (retarget c.subject)'
+== files changed since the preregistration commit are under this directory
+PASS no file outside the trial is changed
+
+### check.sh tool-e-selftest  (01:04:25Z)
+cache: moved from <cache> to <trial>/.work/main
+disk: 395 MB free
+disk: 381 MB free
+diff --git a/Evidentc/Realization/Select.lean b/Evidentc/Realization/Select.lean
+index ec2f2b9..4a772fc 100644
+--- a/Evidentc/Realization/Select.lean
++++ b/Evidentc/Realization/Select.lean
+@@ -1337,7 +1337,7 @@ private theorem selectWith_decision_select {dec : Decision}
+ 
+ /-- The record states the profile that the verdicts were computed under. -/
+ theorem selectWith_profile (p : Assurance.Profile) (q : Quality.Requirement)
+-    (ks : List Candidate) : (selectWith p q ks).profile = some p := by
++    (ks : List Candidate) : some p = (selectWith p q ks).profile := by
+   unfold selectWith
+   split <;> rfl
+ 
+files of ENV_A's build changed by ENV_B's build: 0
+ok   1 two runs on ENV_A are identical
+ok   2 output is sorted, tabbed, with 23 value lines
+ok   3 missing constants: error naming them, empty output
+ok   4 ENV_A vs ENV_B gives exactly the expected lines
+PASS tool E self-test
+cache: returned to <cache>
+disk: 409 MB free
+
+### check.sh classifier-selftest  (01:04:42Z)
+ok   (i) equal inputs: no difference
+ok   (ii) a changed type line of a listed constant is listed
+ok   (iii) a changed line of Selection.Candidate.mk._flat_ctor is generated
+ok   (iv) a changed line of Selection.Candidate.name is not listed
+ok   (v) an added Selection.Candidate.profile.eq_1 is attributed to Selection.Candidate.profile
+classifier self-test: PASS
+PASS classifier self-test
+
+### check.sh comb main  (01:04:42Z)
+== main at 357c838655ef32fc438a1c6545add3d042545d65
+disk: 409 MB free
+cache: moved from <cache> to <trial>/.work/main
+blob main Evidentc/Realization/Select.lean ec2f2b94debbdddc24a6ac34267933f340740e35
+blob main Evidentc/Realization/SelectControls.lean a698571d16d7e40cb0db8b437f49389a95e3e8bf
+blob main Evidentc/Realization/Offer.lean absent
+blob main Evidentc/Realization/OfferExamples.lean absent
+PASS main: Select and SelectControls build
+tool E on Evidentc.Realization.Select Evidentc.Realization.SelectControls: 609 lines, sha256 1c40f4df6ca3cc70d6e18cb756faf9e1939aaab42ba764769f614e5d7a8e8dd8
+main: modules Base Twins; mains Twins; feasible False
+main: trial 4's modules Base Twins ; trial 5's modules T5Cands T5Repr0; trial 5's mains T5Print
+== main: lake build of the trial package
+Build completed successfully (80 jobs).
+error set: 0 declarations
+PASS main: every guard and theorem of the trial package elaborates
+== main: the guard twins (trial 4's tools/twins.py)
+P41: 1 guards, 1 twins
+total: 1 guards, 1 twins
+PASS main: as many twins as guards per prediction
+twins at main: 1 caught, 0 not
+PASS main: every twin caught
+== main: the axioms of the trial's theorems
+<trial>/out/main/trial-axioms.txt: 0 theorems; 0 with another axiom
+PASS main: the trial's theorems on the three axioms
+== main: P41, the printed forms (mains/T5Print.lean)
+== xr
+{ name := "a", subject := "s", values := [], claims := [] }
+== cD
+{ name := "direct",
+  subject := "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}",
+  values := [({ name := "maxError", lowerIsBetter := true }, 0),
+             ({ name := "divisions", lowerIsBetter := true }, 1),
+             ({ name := "inputBits", lowerIsBetter := false }, 29)],
+  claims := [{ id := "scale.realizes",
+               status := Evident.Verification.Assurance.Status.proven,
+               evidence := "",
+               scope := "",
+               premises := [],
+               assumptions := [],
+               subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}",
+               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }] }
+== cS
+{ name := "split",
+  subject := "rust: pub fn scale(x: u32) -> u32 {\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}",
+  values := [({ name := "maxError", lowerIsBetter := true }, 0),
+             ({ name := "divisions", lowerIsBetter := true }, 3),
+             ({ name := "inputBits", lowerIsBetter := false }, 32)],
+  claims := [{ id := "scale.realizes",
+               status := Evident.Verification.Assurance.Status.proven,
+               evidence := "",
+               scope := "",
+               premises := [],
+               assumptions := [],
+               subject := some "rust: pub fn scale(x: u32) -> u32 {\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}",
+               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }] }
+== cF
+{ name := "fixed",
+  subject := "wgsl: fn scale(x: u32) -> u32 {\n    return (x * 45875u) >> 16u;\n}",
+  values := [({ name := "maxError", lowerIsBetter := true }, 2),
+             ({ name := "divisions", lowerIsBetter := true }, 0),
+             ({ name := "inputBits", lowerIsBetter := false }, 16)],
+  claims := [{ id := "scale.realizes",
+               status := Evident.Verification.Assurance.Status.proven,
+               evidence := "",
+               scope := "",
+               premises := [],
+               assumptions := [],
+               subject := some "wgsl: fn scale(x: u32) -> u32 {\n    return (x * 45875u) >> 16u;\n}",
+               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }] }
+== main: P2(c), the twins' records (trial 4's executable twins, compiled)
+disk: 394 MB free
+twins' records at main: 30720 lines, sha256 864517fe495ca8c02c742eb4abb97c4314c3b56edf421481127dd5b6f4c9f6f5
+disk: 388 MB free
+cache: returned to <cache>
+
+### check.sh comb E  (01:04:51Z)
+== E at eb2b02f8156515ef665b7b2bde70d38dd0d526eb
+disk: 409 MB free
+cache: moved from <cache> to <trial>/.work/E
+blob E Evidentc/Realization/Select.lean eef01c020130270207bcb00c6cea703484f4af9f
+blob E Evidentc/Realization/SelectControls.lean 1feca24f7ec2e26beabf265ed1c664eec2dbad0e
+blob E Evidentc/Realization/Offer.lean 65cb679ae7a50417bb09fdf3ca8debe1acc4fb53
+blob E Evidentc/Realization/OfferExamples.lean 2d35b4cbeb8ea844f5ceb83a30c9d8ce417d03c7
+== E: lake build of the library
+✔ [249/251] Built Evidentc.Realization.OfferExamples (690ms)
+Build completed successfully (251 jobs).
+error set: 0 declarations
+PASS P10: the library builds at E
+== E: tests/library/check.sh
+disk: 394 MB free
+-- 5. teeth: case 1 fails with either half of discovery disabled
+discovery: an unimported module is built and listed, an unregistered theorem, a forbidden axiom and a module that does not compile are rejected, and case 1 fails with either half of discovery disabled
+library: boundary, build and the axioms of 2267 theorems checked
+PASS P10: tests/library/check.sh at E
+== E: the shards
+<trial>/.work/E/tests/library/axioms/Evidentc.Realization.Select.txt: 103 theorems; 0 with another axiom
+<trial>/.work/E/tests/library/axioms/Evidentc.Realization.SelectControls.txt: 37 theorems; 0 with another axiom
+<trial>/.work/E/tests/library/axioms/Evidentc.Realization.Offer.txt: 10 theorems; 0 with another axiom
+<trial>/.work/E/tests/library/axioms/Evidentc.Realization.OfferExamples.txt: 2 theorems; 0 with another axiom
+PASS P10: the shard of Select lists 103 theorems, each on the three axioms at most
+PASS P10: the shard of SelectControls lists 37 theorems
+theorems of Select at E not at main: Evidentc.Realization.Candidate.excluded_of_no_own_claim_about Evidentc.Realization.Candidate.facts_of_own_nil Evidentc.Realization.Candidate.profile_eq Evidentc.Realization.Candidate.profile_of_own_nil 
+theorems of Select at main not at E: 
+PASS P10: main's 99 theorems and the four new ones
+PASS P10: Candidate.profile_eq and Candidate.profile_of_own_nil depend on no axiom
+== E: imports
+Evidentc.Realization.Select imports none of ['Evidentc.Realization.Plan', 'Evidentc.Realization.Offer', 'Evidentc.Realization.Feasible']
+Evidentc.Realization.SelectControls imports none of ['Evidentc.Realization.Plan', 'Evidentc.Realization.Offer', 'Evidentc.Realization.Feasible']
+PASS P10: imports at E
+== E: tool E
+tool E on Evidentc.Realization.Select Evidentc.Realization.SelectControls: 615 lines, sha256 221a5a441e091ce3513d00b79211d66b0802166d492f29e240d50f701def72cb
+tool E on Evidentc.Realization.Offer Evidentc.Realization.OfferExamples: 164 lines, sha256 0f4041b1dd263db86c60f6c0549ab356e8e8e6cd235394c125ed8084d84350f6
+main: modules Base Twins; mains Twins; feasible False
+E: trial 4's modules Base Twins Fixture S; trial 5's modules T5Cands T5Repr T5S T5U3; trial 5's mains T5Print T5W
+== E: lake build of the trial package
+Build completed successfully (108 jobs).
+error set: 0 declarations
+PASS E: every guard and theorem of the trial package elaborates
+== E: the guard twins (trial 4's tools/twins.py)
+B2: 15 guards, 15 twins
+P2: 24 guards, 24 twins
+P3: 4 guards, 4 twins
+P4: 8 guards, 8 twins
+P41: 1 guards, 1 twins
+P5: 2 guards, 2 twins
+P6: 1 guards, 1 twins
+P7: 1 guards, 1 twins
+P8: 3 guards, 3 twins
+P9: 1 guards, 1 twins
+total: 60 guards, 60 twins
+PASS E: as many twins as guards per prediction
+twins at E: 60 caught, 0 not
+PASS E: every twin caught
+== E: the axioms of the trial's theorems
+'OfferTrial.fixed_not_fit_needExact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.fixed_not_fit_rustOnly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.split_not_fit_wgsl' depends on axioms: [propext, Quot.sound]
+'OfferTrial.P2a_profile_cD' depends on axioms: [propext]
+'OfferTrial.P2a_profile_cS' depends on axioms: [propext]
+'OfferTrial.P2a_profile_cF' depends on axioms: [propext]
+'OfferTrial.P2a_profile_hD' depends on axioms: [propext]
+'OfferTrial.P2a_profile_hS' depends on axioms: [propext]
+'OfferTrial.P2a_profile_hF' depends on axioms: [propext]
+'OfferTrial.P2a_facts_cD' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P2a_facts_cS' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P2a_facts_cF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P2a_facts_hD' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P2a_facts_hS' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P2a_facts_hF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P3b_excluded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P6_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P7_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P8_chosen_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P8_admitted_meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P8_supported' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P41_cD_same' depends on axioms: [propext]
+'OfferTrial.P41_cS_same' depends on axioms: [propext]
+'OfferTrial.P41_cF_same' depends on axioms: [propext]
+'OfferTrial.B1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.D0' does not depend on any axioms
+'OfferTrial.D0_P8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.D6' depends on axioms: [propext]
+'OfferTrial.D7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.D8' depends on axioms: [propext, Quot.sound]
+'OfferTrial.k3own_not_about' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.D6_P8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.D8_P8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.N6_P3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.F2_6' depends on axioms: [propext]
+'OfferTrial.F2_7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.F2_8' depends on axioms: [propext]
+'OfferTrial.P40_facts_claims_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P40_selectWith_claims_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P40_realizesAbout_as_written' does not depend on any axioms
+'OfferTrial.U3_maxError' does not depend on any axioms
+'OfferTrial.U3_divisions' does not depend on any axioms
+<trial>/out/E/trial-axioms.txt: 42 theorems; 0 with another axiom
+PASS E: the trial's theorems on the three axioms
+== E: the registered theorems
+PASS P2(a): P2a_profile_cD elaborates, on the three axioms at most
+PASS P2(a): P2a_profile_cS elaborates, on the three axioms at most
+PASS P2(a): P2a_profile_cF elaborates, on the three axioms at most
+PASS P2(a): P2a_profile_hD elaborates, on the three axioms at most
+PASS P2(a): P2a_profile_hS elaborates, on the three axioms at most
+PASS P2(a): P2a_profile_hF elaborates, on the three axioms at most
+PASS P2(a): P2a_facts_cD elaborates, on the three axioms at most
+PASS P2(a): P2a_facts_cS elaborates, on the three axioms at most
+PASS P2(a): P2a_facts_cF elaborates, on the three axioms at most
+PASS P2(a): P2a_facts_hD elaborates, on the three axioms at most
+PASS P2(a): P2a_facts_hS elaborates, on the three axioms at most
+PASS P2(a): P2a_facts_hF elaborates, on the three axioms at most
+PASS P3(b): P3b_excluded elaborates, on the three axioms at most
+PASS P6: P6_profile elaborates, on the three axioms at most
+PASS P7: P7_perm elaborates, on the three axioms at most
+PASS P8: P8_chosen_meets elaborates, on the three axioms at most
+PASS P8: P8_admitted_meets elaborates, on the three axioms at most
+PASS P8: P8_supported elaborates, on the three axioms at most
+PASS P40: P40_facts_claims_perm elaborates, on the three axioms at most
+PASS P40: P40_selectWith_claims_perm elaborates, on the three axioms at most
+PASS P40: P40_realizesAbout_as_written elaborates, on the three axioms at most
+PASS B1: B1 elaborates, on the three axioms at most
+PASS discrimination: D0 elaborates, on the three axioms at most
+PASS discrimination: D0_P8 elaborates, on the three axioms at most
+PASS discrimination: D6 elaborates, on the three axioms at most
+PASS discrimination: D7 elaborates, on the three axioms at most
+PASS discrimination: D8 elaborates, on the three axioms at most
+PASS discrimination: D6_P8 elaborates, on the three axioms at most
+PASS discrimination: D8_P8 elaborates, on the three axioms at most
+PASS N6-P3 (Amendment 1): N6_P3 elaborates, on the three axioms at most
+RULE-F rule F (post hoc, not counted): F2_6 elaborates, on the three axioms at most
+RULE-F rule F (post hoc, not counted): F2_7 elaborates, on the three axioms at most
+RULE-F rule F (post hoc, not counted): F2_8 elaborates, on the three axioms at most
+PASS U3(c) at E: U3_maxError elaborates, on the three axioms at most
+PASS U3(c) at E: U3_divisions elaborates, on the three axioms at most
+PASS P41(ii) (descriptive): P41_cD_same elaborates, on the three axioms at most
+PASS P41(ii) (descriptive): P41_cS_same elaborates, on the three axioms at most
+PASS P41(ii) (descriptive): P41_cF_same elaborates, on the three axioms at most
+== E: the identity check
+PASS identity check of profileM6: 'p.map (retarget c.subject)'
+PASS identity check of profileM7: 'p.map (retarget c.subject) ++ c.own'
+PASS identity check of profileM8: 'c.own.map (retarget c.subject) ++ p.map (retarget c.subject)'
+PASS identity check of profileM6, profileM7, profileM8
+== E: the W controls (mains/T5W.lean)
+product P3.a holds
+product P3.b holds
+product P3.c.about holds
+product P3.c.bare holds
+product P4.ttt holds
+product P4.ftt holds
+product P4.tft holds
+product P4.ttf holds
+product P4.fft holds
+product P4.ftf holds
+product P4.tff holds
+product P4.fff holds
+product P8.a holds
+product P8.b holds
+product P8.c holds
+M6 P3.a holds
+M6 P3.b FAILS
+M6 P3.c.about FAILS
+M6 P3.c.bare holds
+M6 P4.ttt holds
+M6 P4.ftt FAILS
+M6 P4.tft holds
+M6 P4.ttf holds
+M6 P4.fft FAILS
+M6 P4.ftf FAILS
+M6 P4.tff holds
+M6 P4.fff FAILS
+M6 P8.a FAILS
+M6 P8.b FAILS
+M6 P8.c holds
+M7 P3.a holds
+M7 P3.b holds
+M7 P3.c.about holds
+M7 P3.c.bare holds
+M7 P4.ttt holds
+M7 P4.ftt holds
+M7 P4.tft holds
+M7 P4.ttf holds
+M7 P4.fft FAILS
+M7 P4.ftf FAILS
+M7 P4.tff holds
+M7 P4.fff FAILS
+M7 P8.a holds
+M7 P8.b holds
+M7 P8.c holds
+M8 P3.a holds
+M8 P3.b holds
+M8 P3.c.about FAILS
+M8 P3.c.bare FAILS
+M8 P4.ttt holds
+M8 P4.ftt holds
+M8 P4.tft holds
+M8 P4.ttf holds
+M8 P4.fft holds
+M8 P4.ftf holds
+M8 P4.tff holds
+M8 P4.fff holds
+M8 P8.a holds
+M8 P8.b FAILS
+M8 P8.c holds
+reasons product P4.ttt []
+reasons product P4.ftt [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons product P4.tft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons product P4.ttf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons product P4.fft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons product P4.ftf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons product P4.tff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons product P4.fff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M6 P4.ttt []
+reasons M6 P4.ftt []
+reasons M6 P4.tft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M6 P4.ttf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M6 P4.fft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M6 P4.ftf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M6 P4.tff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M6 P4.fff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M7 P4.ttt []
+reasons M7 P4.ftt [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M7 P4.tft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M7 P4.ttf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M7 P4.fft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M7 P4.ftf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }, { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M7 P4.tff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M7 P4.fff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }, { claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M8 P4.ttt []
+reasons M8 P4.ftt [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M8 P4.tft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M8 P4.ttf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M8 P4.fft [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }]]
+reasons M8 P4.ftf [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M8 P4.tff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+reasons M8 P4.fff [Evidentc.Realization.Selection.Exclusion.unmetAssurance [{ claim := "scale.direct.realizes", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.nowrap", required := Evident.Verification.Assurance.Status.proven, subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}", domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }, { claim := "scale.reviewed", required := Evident.Verification.Assurance.Status.proven, subject := some "scale", domain := none }]]
+PASS product: all 15 registered values hold under the product's profile
+W6 (M6): values that fail under it (all 15 evaluated): ['P3.b', 'P3.c.about', 'P4.fff', 'P4.fft', 'P4.ftf', 'P4.ftt', 'P8.a', 'P8.b']
+W6 for P3: caught (failing: ['P3.b', 'P3.c.about'])
+W6 for P4: caught (failing: ['P4.ftt', 'P4.fft', 'P4.ftf', 'P4.fff'])
+W6: expected difference set ['P3.b', 'P3.c.about', 'P4.fff', 'P4.fft', 'P4.ftf', 'P4.ftt']; the same
+PASS W6 caught
+W7 (M7): values that fail under it (all 15 evaluated): ['P4.fff', 'P4.fft', 'P4.ftf']
+W7 for P4: caught (failing: ['P4.fft', 'P4.ftf', 'P4.fff'])
+W7: expected difference set ['P4.fff', 'P4.fft', 'P4.ftf']; the same
+PASS W7 caught
+W8 (M8): values that fail under it (all 15 evaluated): ['P3.c.about', 'P3.c.bare', 'P8.b']
+W8 for P3(c): caught (failing: ['P3.c.about', 'P3.c.bare'])
+W8: expected difference set ['P3.c.about', 'P3.c.bare']; the same
+PASS W8 caught
+W6-P8 (M6): values that fail under it (all 15 evaluated): ['P3.b', 'P3.c.about', 'P4.fff', 'P4.fft', 'P4.ftf', 'P4.ftt', 'P8.a', 'P8.b']
+W6-P8 for P8: caught (failing: ['P8.a', 'P8.b'])
+W6-P8: expected difference set ['P8.a', 'P8.b']; the same
+PASS W6-P8 caught
+W8-P8 (M8): values that fail under it (all 15 evaluated): ['P3.c.about', 'P3.c.bare', 'P8.b']
+W8-P8 for P8: caught (failing: ['P8.b'])
+W8-P8: expected difference set ['P8.b']; the same
+PASS W8-P8 caught
+== E: P41, the printed forms (mains/T5Print.lean)
+== xr
+{ name := "a", subject := "s", values := [], claims := [], own := [] }
+== cD
+{ name := "direct",
+  subject := "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}",
+  values := [({ name := "maxError", lowerIsBetter := true }, 0),
+             ({ name := "divisions", lowerIsBetter := true }, 1),
+             ({ name := "inputBits", lowerIsBetter := false }, 29)],
+  claims := [{ id := "scale.realizes",
+               status := Evident.Verification.Assurance.Status.proven,
+               evidence := "",
+               scope := "",
+               premises := [],
+               assumptions := [],
+               subject := some "rust: pub fn scale(x: u32) -> u32 {\n    x.wrapping_mul(7u32) / 10u32\n}",
+               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }],
+  own := [] }
+== cS
+{ name := "split",
+  subject := "rust: pub fn scale(x: u32) -> u32 {\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}",
+  values := [({ name := "maxError", lowerIsBetter := true }, 0),
+             ({ name := "divisions", lowerIsBetter := true }, 3),
+             ({ name := "inputBits", lowerIsBetter := false }, 32)],
+  claims := [{ id := "scale.realizes",
+               status := Evident.Verification.Assurance.Status.proven,
+               evidence := "",
+               scope := "",
+               premises := [],
+               assumptions := [],
+               subject := some "rust: pub fn scale(x: u32) -> u32 {\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\n}",
+               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }],
+  own := [] }
+== cF
+{ name := "fixed",
+  subject := "wgsl: fn scale(x: u32) -> u32 {\n    return (x * 45875u) >> 16u;\n}",
+  values := [({ name := "maxError", lowerIsBetter := true }, 2),
+             ({ name := "divisions", lowerIsBetter := true }, 0),
+             ({ name := "inputBits", lowerIsBetter := false }, 16)],
+  claims := [{ id := "scale.realizes",
+               status := Evident.Verification.Assurance.Status.proven,
+               evidence := "",
+               scope := "",
+               premises := [],
+               assumptions := [],
+               subject := some "wgsl: fn scale(x: u32) -> u32 {\n    return (x * 45875u) >> 16u;\n}",
+               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }],
+  own := [] }
+== E: P2(c), the twins' records (trial 4's executable twins, compiled)
+disk: 390 MB free
+twins' records at E: 30720 lines, sha256 864517fe495ca8c02c742eb4abb97c4314c3b56edf421481127dd5b6f4c9f6f5
+disk: 384 MB free
+cache: returned to <cache>
+
+### check.sh p2c  (01:06:31Z)
+PASS P2(c): the twins' records at main and E are byte-equal (30720 lines)
+trial 4's records at 7a527f6 and C1 had sha256 864517fe495ca8c02c742eb4abb97c4314c3b56edf421481127dd5b6f4c9f6f5 (context)
+
+### check.sh p41  (01:06:31Z)
+P41(i) is judged by the guards P41.main (comb main) and P41.E (comb E) and their twins.
+P41(ii) xr at main: '{ name := "a", subject := "s", values := [], claims := [] }'
+P41(ii) xr at E:    '{ name := "a", subject := "s", values := [], claims := [], own := [] }'
+P41(ii) xr: E with ', own := []' removed EQUALS main
+P41(ii) xr: with white space runs as one space, E with ', own := []' removed EQUALS main
+P41(ii) cD at main: '{ name := "direct",\n  subject := "rust: pub fn scale(x: u32) -> u32 {\\n    x.wrapping_mul(7u32) / 10u32\\n}",\n  values := [({ name := "maxError", lowerIsBetter := true }, 0),\n             ({ name := "divisions", lowerIsBetter := true }, 1),\n             ({ name := "inputBits", lowerIsBetter := false }, 29)],\n  claims := [{ id := "scale.realizes",\n               status := Evident.Verification.Assurance.Status.proven,\n               evidence := "",\n               scope := "",\n               premises := [],\n               assumptions := [],\n               subject := some "rust: pub fn scale(x: u32) -> u32 {\\n    x.wrapping_mul(7u32) / 10u32\\n}",\n               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }] }'
+P41(ii) cD at E:    '{ name := "direct",\n  subject := "rust: pub fn scale(x: u32) -> u32 {\\n    x.wrapping_mul(7u32) / 10u32\\n}",\n  values := [({ name := "maxError", lowerIsBetter := true }, 0),\n             ({ name := "divisions", lowerIsBetter := true }, 1),\n             ({ name := "inputBits", lowerIsBetter := false }, 29)],\n  claims := [{ id := "scale.realizes",\n               status := Evident.Verification.Assurance.Status.proven,\n               evidence := "",\n               scope := "",\n               premises := [],\n               assumptions := [],\n               subject := some "rust: pub fn scale(x: u32) -> u32 {\\n    x.wrapping_mul(7u32) / 10u32\\n}",\n               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }],\n  own := [] }'
+P41(ii) cD: E with ', own := []' removed differs from main
+P41(ii) cD: with white space runs as one space, E with ', own := []' removed EQUALS main
+P41(ii) cS at main: '{ name := "split",\n  subject := "rust: pub fn scale(x: u32) -> u32 {\\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\\n}",\n  values := [({ name := "maxError", lowerIsBetter := true }, 0),\n             ({ name := "divisions", lowerIsBetter := true }, 3),\n             ({ name := "inputBits", lowerIsBetter := false }, 32)],\n  claims := [{ id := "scale.realizes",\n               status := Evident.Verification.Assurance.Status.proven,\n               evidence := "",\n               scope := "",\n               premises := [],\n               assumptions := [],\n               subject := some "rust: pub fn scale(x: u32) -> u32 {\\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\\n}",\n               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }] }'
+P41(ii) cS at E:    '{ name := "split",\n  subject := "rust: pub fn scale(x: u32) -> u32 {\\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\\n}",\n  values := [({ name := "maxError", lowerIsBetter := true }, 0),\n             ({ name := "divisions", lowerIsBetter := true }, 3),\n             ({ name := "inputBits", lowerIsBetter := false }, 32)],\n  claims := [{ id := "scale.realizes",\n               status := Evident.Verification.Assurance.Status.proven,\n               evidence := "",\n               scope := "",\n               premises := [],\n               assumptions := [],\n               subject := some "rust: pub fn scale(x: u32) -> u32 {\\n    (x / 10u32).wrapping_mul(7u32).wrapping_add((x % 10u32).wrapping_mul(7u32) / 10u32)\\n}",\n               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }],\n  own := [] }'
+P41(ii) cS: E with ', own := []' removed differs from main
+P41(ii) cS: with white space runs as one space, E with ', own := []' removed EQUALS main
+P41(ii) cF at main: '{ name := "fixed",\n  subject := "wgsl: fn scale(x: u32) -> u32 {\\n    return (x * 45875u) >> 16u;\\n}",\n  values := [({ name := "maxError", lowerIsBetter := true }, 2),\n             ({ name := "divisions", lowerIsBetter := true }, 0),\n             ({ name := "inputBits", lowerIsBetter := false }, 16)],\n  claims := [{ id := "scale.realizes",\n               status := Evident.Verification.Assurance.Status.proven,\n               evidence := "",\n               scope := "",\n               premises := [],\n               assumptions := [],\n               subject := some "wgsl: fn scale(x: u32) -> u32 {\\n    return (x * 45875u) >> 16u;\\n}",\n               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }] }'
+P41(ii) cF at E:    '{ name := "fixed",\n  subject := "wgsl: fn scale(x: u32) -> u32 {\\n    return (x * 45875u) >> 16u;\\n}",\n  values := [({ name := "maxError", lowerIsBetter := true }, 2),\n             ({ name := "divisions", lowerIsBetter := true }, 0),\n             ({ name := "inputBits", lowerIsBetter := false }, 16)],\n  claims := [{ id := "scale.realizes",\n               status := Evident.Verification.Assurance.Status.proven,\n               evidence := "",\n               scope := "",\n               premises := [],\n               assumptions := [],\n               subject := some "wgsl: fn scale(x: u32) -> u32 {\\n    return (x * 45875u) >> 16u;\\n}",\n               domain := some { constraints := [("x", { lo := 0, hi := 65535 })] } }],\n  own := [] }'
+P41(ii) cF: E with ', own := []' removed differs from main
+P41(ii) cF: with white space runs as one space, E with ', own := []' removed EQUALS main
+
+### check.sh p1  (01:06:31Z)
+P1 listed: Evidentc.Realization.Candidate.excluded_of_no_own_claim_about (added) -> Candidate.excluded_of_no_own_claim_about
+P1 listed: Evidentc.Realization.Candidate.facts_claims_perm (type) -> Candidate.facts_claims_perm
+P1 listed: Evidentc.Realization.Candidate.facts_of_own_nil (added) -> Candidate.facts_of_own_nil
+P1 listed: Evidentc.Realization.Candidate.profile_eq (added) -> Candidate.profile_eq
+P1 listed: Evidentc.Realization.Candidate.profile_of_own_nil (added) -> Candidate.profile_of_own_nil
+P1 listed: Evidentc.Realization.SelectControls.realizesAbout_as_written (type) -> SelectControls.realizesAbout_as_written
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.casesOn (type) -> S.casesOn
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.mk (type) -> S.mk
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.mk._flat_ctor (type) -> S.mk._flat_ctor
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.mk.inj (type) -> S.mk.inj
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.mk.injEq (type) -> S.mk.injEq
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.mk.noConfusion (type) -> S.mk.noConfusion
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.mk.sizeOf_spec (type) -> S.mk.sizeOf_spec
+P1 listed: Evidentc.Realization.Selection.Candidate.own (added) -> Selection.Candidate.own
+P1 listed: Evidentc.Realization.Selection.Candidate.own._default (added) -> Selection.Candidate.own
+P1 listed: Evidentc.Realization.Selection.Candidate.profile (value) -> Selection.Candidate.profile
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.rec (type) -> S.rec
+P1 generated for Selection.Candidate: Evidentc.Realization.Selection.Candidate.recOn (type) -> S.recOn
+P1 listed: Evidentc.Realization.selectWith_claims_perm (type) -> selectWith_claims_perm
+P1 Selection.Candidate (the structure): differs through a generated constant
+p1: 19 differing constants; PASS
+PASS P1
+
+### check.sh p1b  (01:06:31Z)
+disk: 407 MB free
+cache: moved from <cache> to <trial>/.work/C1
+tool E on Evidentc.Realization.Select Evidentc.Realization.SelectControls: 614 lines, sha256 e00940216c4ecd3884d7ba644b752111d1cb9378395d23923cb733e35dc91a58
+cache: returned to <cache>
+P1b(a) is the text check of integrity.
+P1b(b) expected: Evidentc.Realization.Candidate.profile_eq (added)
+p1b: 1 differing constants; PASS
+PASS P1b(b)
+
+### check.sh mutation L6  (01:06:37Z)
+disk: 407 MB free
+cache: moved from <cache> to <trial>/.work/L6
+L6: trial 4's tools/mutate.py M6 (the same replacement text), applied to a worktree of E
+L6 (trial 4's M6; its label 'commit C1' is trial 4's, the worktree is E), file Evidentc/Realization/Select.lean; must fail: P3, P4, P8, P13
+diff --git a/Evidentc/Realization/Select.lean b/Evidentc/Realization/Select.lean
+index eef01c0..844104b 100644
+--- a/Evidentc/Realization/Select.lean
++++ b/Evidentc/Realization/Select.lean
+@@ -520,7 +520,7 @@ def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirem
+ (`Candidate.own`), as written, then the requirements of `p`, each that states no subject about
+ the candidate's own subject, and the others as written. -/
+ def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
+-  c.own ++ p.map (retarget c.subject)
++  p.map (retarget c.subject)
+ 
+ /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
+ of `Assurance.check` on its claims for `p` as it is asked of the candidate
+error set: Candidate.excluded_of_no_claim_about (Evidentc/Realization/Select.lean)
+    | theorem Candidate.excluded_of_no_claim_about {c : Candidate} {r : Assurance.Requirement}
+    |     (hr : r ∈ p) (hs : r.subject = none)
+    |     (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some c.subject) :
+    |     exclusions q (c.facts p) ≠ [] :=
+    first error: error: Evidentc/Realization/Select.lean:1760:40: Application type mismatch: The argument
+error set: Candidate.excluded_of_no_own_claim_about (Evidentc/Realization/Select.lean)
+    | theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.Requirement}
+    |     (hr : r ∈ c.own) {s : String} (hs : r.subject = some s)
+    |     (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some s) :
+    |     exclusions q (c.facts p) ≠ [] :=
+    first error: error: Evidentc/Realization/Select.lean:1771:40: Application type mismatch: The argument
+error set: Candidate.profile_eq (Evidentc/Realization/Select.lean)
+    | theorem Candidate.profile_eq (p : Assurance.Profile) (c : Candidate) :
+    |     c.profile p = c.own ++ p.map (Selection.retarget c.subject) := rfl
+    first error: error: Evidentc/Realization/Select.lean:1406:67: Type mismatch
+error set: Selection.retarget_same (Evidentc/Realization/Select.lean)
+    | theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
+    |     (Selection.retarget subject r).claim = r.claim ∧
+    |       (Selection.retarget subject r).required = r.required ∧
+    |       (Selection.retarget subject r).domain = r.domain := by
+    first error: error: Evidentc/Realization/Select.lean:1403:0: Not a definitional equality: the left-hand side
+error set: selectWith_chosen_supported (Evidentc/Realization/Select.lean)
+    | theorem selectWith_chosen_supported {n : String} {d : Option Metric}
+    |     (h : (selectWith p q ks).decision = .chosen n d) :
+    |     ∃ c ∈ ks, c.name = n ∧ ∀ r ∈ p, ∃ k ∈ c.claims,
+    |       (Selection.retarget c.subject r).Supports k ∧ r.required ≤ k.status ∧ k.carried = [] ∧
+    |       ((r.subject = none ∧ k.subject = some c.subject) ∨
+    |         ∃ s, r.subject = some s ∧ k.subject = some s) := by
+    first error: error: Evidentc/Realization/Select.lean:1822:37: Application type mismatch: The argument
+error set: 5 declarations
+L6: the library does not build at E with L6.
+PASS L6 for P3: not built; Candidate.excluded_of_no_own_claim_about is in the error set and N6-P3 elaborates on the three axioms: caught (Amendment 1 item 1, Amendment 2 item 2(a))
+FAIL L6 for P4: the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+FAIL L6 for P8: the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+cache: returned to <cache>
+
+### check.sh mutation L7  (01:06:40Z)
+disk: 410 MB free
+cache: moved from <cache> to <trial>/.work/L7
+L7: trial 4's tools/mutate.py M7 (the same replacement text), applied to a worktree of E
+L7 (trial 4's M7; its label 'commit C1' is trial 4's, the worktree is E), file Evidentc/Realization/Select.lean; must fail: P4
+diff --git a/Evidentc/Realization/Select.lean b/Evidentc/Realization/Select.lean
+index eef01c0..7355b91 100644
+--- a/Evidentc/Realization/Select.lean
++++ b/Evidentc/Realization/Select.lean
+@@ -520,7 +520,7 @@ def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirem
+ (`Candidate.own`), as written, then the requirements of `p`, each that states no subject about
+ the candidate's own subject, and the others as written. -/
+ def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
+-  c.own ++ p.map (retarget c.subject)
++  p.map (retarget c.subject) ++ c.own
+ 
+ /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
+ of `Assurance.check` on its claims for `p` as it is asked of the candidate
+error set: Candidate.excluded_of_no_claim_about (Evidentc/Realization/Select.lean)
+    | theorem Candidate.excluded_of_no_claim_about {c : Candidate} {r : Assurance.Requirement}
+    |     (hr : r ∈ p) (hs : r.subject = none)
+    |     (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some c.subject) :
+    |     exclusions q (c.facts p) ≠ [] :=
+    first error: error: Evidentc/Realization/Select.lean:1760:65: Application type mismatch: The argument
+error set: Candidate.excluded_of_no_own_claim_about (Evidentc/Realization/Select.lean)
+    | theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.Requirement}
+    |     (hr : r ∈ c.own) {s : String} (hs : r.subject = some s)
+    |     (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some s) :
+    |     exclusions q (c.facts p) ≠ [] :=
+    first error: error: Evidentc/Realization/Select.lean:1771:64: Application type mismatch: The argument
+error set: Candidate.profile_eq (Evidentc/Realization/Select.lean)
+    | theorem Candidate.profile_eq (p : Assurance.Profile) (c : Candidate) :
+    |     c.profile p = c.own ++ p.map (Selection.retarget c.subject) := rfl
+    first error: error: Evidentc/Realization/Select.lean:1406:67: Type mismatch
+error set: Selection.retarget_same (Evidentc/Realization/Select.lean)
+    | theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
+    |     (Selection.retarget subject r).claim = r.claim ∧
+    |       (Selection.retarget subject r).required = r.required ∧
+    |       (Selection.retarget subject r).domain = r.domain := by
+    first error: error: Evidentc/Realization/Select.lean:1403:0: Not a definitional equality: the left-hand side
+error set: selectWith_chosen_supported (Evidentc/Realization/Select.lean)
+    | theorem selectWith_chosen_supported {n : String} {d : Option Metric}
+    |     (h : (selectWith p q ks).decision = .chosen n d) :
+    |     ∃ c ∈ ks, c.name = n ∧ ∀ r ∈ p, ∃ k ∈ c.claims,
+    |       (Selection.retarget c.subject r).Supports k ∧ r.required ≤ k.status ∧ k.carried = [] ∧
+    |       ((r.subject = none ∧ k.subject = some c.subject) ∨
+    |         ∃ s, r.subject = some s ∧ k.subject = some s) := by
+    first error: error: Evidentc/Realization/Select.lean:1822:62: Application type mismatch: The argument
+error set: 5 declarations
+L7: the library does not build at E with L7.
+FAIL L7 for P4: the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+cache: returned to <cache>
+
+### check.sh mutation L8  (01:06:42Z)
+disk: 410 MB free
+cache: moved from <cache> to <trial>/.work/L8
+L8: trial 4's tools/mutate.py M8 (the same replacement text), applied to a worktree of E
+L8 (trial 4's M8; its label 'commit C1' is trial 4's, the worktree is E), file Evidentc/Realization/Select.lean; must fail: P3(c)
+diff --git a/Evidentc/Realization/Select.lean b/Evidentc/Realization/Select.lean
+index eef01c0..f8c1ee0 100644
+--- a/Evidentc/Realization/Select.lean
++++ b/Evidentc/Realization/Select.lean
+@@ -520,7 +520,7 @@ def retarget (subject : String) (r : Assurance.Requirement) : Assurance.Requirem
+ (`Candidate.own`), as written, then the requirements of `p`, each that states no subject about
+ the candidate's own subject, and the others as written. -/
+ def Candidate.profile (p : Assurance.Profile) (c : Candidate) : Assurance.Profile :=
+-  c.own ++ p.map (retarget c.subject)
++  c.own.map (retarget c.subject) ++ p.map (retarget c.subject)
+ 
+ /-- What is known of a candidate under the profile `p`: its name, its values, and the verdict
+ of `Assurance.check` on its claims for `p` as it is asked of the candidate
+error set: Candidate.excluded_of_no_own_claim_about (Evidentc/Realization/Select.lean)
+    | theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.Requirement}
+    |     (hr : r ∈ c.own) {s : String} (hs : r.subject = some s)
+    |     (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some s) :
+    |     exclusions q (c.facts p) ≠ [] :=
+    first error: error: Evidentc/Realization/Select.lean:1771:64: Application type mismatch: The argument
+error set: Candidate.profile_eq (Evidentc/Realization/Select.lean)
+    | theorem Candidate.profile_eq (p : Assurance.Profile) (c : Candidate) :
+    |     c.profile p = c.own ++ p.map (Selection.retarget c.subject) := rfl
+    first error: error: Evidentc/Realization/Select.lean:1406:67: Type mismatch
+error set: Selection.retarget_same (Evidentc/Realization/Select.lean)
+    | theorem Selection.retarget_same (subject : String) (r : Assurance.Requirement) :
+    |     (Selection.retarget subject r).claim = r.claim ∧
+    |       (Selection.retarget subject r).required = r.required ∧
+    |       (Selection.retarget subject r).domain = r.domain := by
+    first error: error: Evidentc/Realization/Select.lean:1403:0: Not a definitional equality: the left-hand side
+error set: 3 declarations
+L8: the library does not build at E with L8.
+FAIL L8 for P3(c): the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+cache: returned to <cache>
+
+### check.sh rule-f  (01:06:44Z)
+RULE F (post hoc; built after the error sets of L7 and L8 were known; enters no verdict)
+rule F L6: Candidate.excluded_of_no_claim_about: class B
+rule F L6: Candidate.excluded_of_no_own_claim_about: class F; shown by N6_P3 (registered evidence, Amendment 1): elaborates, axioms ['propext', 'Classical.choice', 'Quot.sound']
+rule F L6: Candidate.profile_eq: class F; shown by F2_6: elaborates, axioms ['propext']
+rule F L6: Selection.retarget_same: class unclassified (not in rule F's table)
+rule F L6: selectWith_chosen_supported: class B
+rule F L7: Candidate.excluded_of_no_claim_about: class B
+rule F L7: Candidate.excluded_of_no_own_claim_about: class B
+rule F L7: Candidate.profile_eq: class F; shown by F2_7: elaborates, axioms ['propext', 'Classical.choice', 'Quot.sound']
+rule F L7: Selection.retarget_same: class unclassified (not in rule F's table)
+rule F L7: selectWith_chosen_supported: class B
+rule F L8: Candidate.excluded_of_no_own_claim_about: class B
+rule F L8: Candidate.profile_eq: class F; shown by F2_8: elaborates, axioms ['propext']
+rule F L8: Selection.retarget_same: class unclassified (not in rule F's table)
+rule F: F2 for Candidate.profile_eq holds trivially (it restates the definition); it discriminates no property.
+
+### check.sh extra-axiom  (01:06:44Z)
+disk: 410 MB free
+cache: moved from <cache> to <trial>/.work/extra-axiom
+diff --git a/Evidentc/Realization/Select.lean b/Evidentc/Realization/Select.lean
+index eef01c0..8277dcb 100644
+--- a/Evidentc/Realization/Select.lean
++++ b/Evidentc/Realization/Select.lean
+@@ -2183,3 +2183,11 @@ def twoClaims (first second : Assurance.Status) : Candidate :=
+ end Example
+ 
+ end Evidentc.Realization
++
++namespace Evidentc.Realization
++
++axiom trialScratchAxiom : True
++
++theorem trialScratchUsesAxiom : True := trialScratchAxiom
++
++end Evidentc.Realization
+2549:+'Evidentc.Realization.trialScratchUsesAxiom' depends on axioms: [Evidentc.Realization.trialScratchAxiom]
+  Quot.sound]
+shard tests/library/axioms/Evidentc.Realization.Select.txt differs (above, - committed, + now)
+The axioms of the libraries differ from the shards in tests/library/axioms/ (above). Review the change, then run tests/library/check.sh --update.
+PASS extra axiom at E: flagged by tests/library/check.sh (exit 1)
+cache: returned to <cache>
+
+### check.sh u C2 H2  (01:06:57Z)
+disk: 406 MB free
+cache: moved from <cache> to <trial>/.work/C2
+tool E on Evidentc.Realization.Offer Evidentc.Realization.OfferExamples: 197 lines, sha256 8ac2454248aec47a04db26e0ff106f779ee8da23bcac45497ef33f7f7fb1ca01
+cache: returned to <cache>
+disk: 406 MB free
+cache: moved from <cache> to <trial>/.work/H2
+✔ [249/251] Built Evidentc.Realization.OfferExamples (1.6s)
+Build completed successfully (251 jobs).
+PASS U1(d): H2 builds
+disk: 391 MB free
+-- 5. teeth: case 1 fails with either half of discovery disabled
+discovery: an unimported module is built and listed, an unregistered theorem, a forbidden axiom and a module that does not compile are rejected, and case 1 fails with either half of discovery disabled
+library: boundary, build and the axioms of 2270 theorems checked
+PASS U1(d): tests/library/check.sh at H2
+tool E on Evidentc.Realization.Offer Evidentc.Realization.OfferExamples: 197 lines, sha256 8ac2454248aec47a04db26e0ff106f779ee8da23bcac45497ef33f7f7fb1ca01
+cache: returned to <cache>
+aux the value line of Selection.Candidate.profile is the same: fun p c => instHAppendOfAppend.hAppend c.own (List.map (Evidentc.Realization.Selection.retarget c.subject) p)
+aux: 0 differing constants, 0 not auxiliary; PASS
+PASS U1(b): only auxiliary constants differ between C2 and H2
+
+### check.sh u C6a H3  (01:08:06Z)
+disk: 405 MB free
+cache: moved from <cache> to <trial>/.work/C6a
+tool E on Evidentc.Realization.Offer Evidentc.Realization.OfferExamples Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples: 281 lines, sha256 aea2ab5d50b66494881ed42abcf2f933d66a8be59b9ef3bceea996faa86c4ab5
+cache: returned to <cache>
+disk: 405 MB free
+cache: moved from <cache> to <trial>/.work/H3
+✔ [253/255] Built Evidentc.Realization.FeasibleExamples (1.9s)
+Build completed successfully (255 jobs).
+PASS U2(d): H3 builds
+disk: 391 MB free
+-- 5. teeth: case 1 fails with either half of discovery disabled
+discovery: an unimported module is built and listed, an unregistered theorem, a forbidden axiom and a module that does not compile are rejected, and case 1 fails with either half of discovery disabled
+library: boundary, build and the axioms of 2289 theorems checked
+PASS U2(d): tests/library/check.sh at H3
+tool E on Evidentc.Realization.Offer Evidentc.Realization.OfferExamples Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples: 281 lines, sha256 aea2ab5d50b66494881ed42abcf2f933d66a8be59b9ef3bceea996faa86c4ab5
+cache: returned to <cache>
+aux the value line of Selection.Candidate.profile is the same: fun p c => instHAppendOfAppend.hAppend c.own (List.map (Evidentc.Realization.Selection.retarget c.subject) p)
+aux: 0 differing constants, 0 not auxiliary; PASS
+PASS U2(b): only auxiliary constants differ between C6a and H3
+
+### check.sh u3  (01:09:19Z)
+disk: 404 MB free
+cache: moved from <cache> to <trial>/.work/M51
+✔ [251/253] Built Evidentc.Realization.OfferExamples (665ms)
+Build completed successfully (253 jobs).
+PASS U3(d): M51 builds
+disk: 391 MB free
+-- 5. teeth: case 1 fails with either half of discovery disabled
+discovery: an unimported module is built and listed, an unregistered theorem, a forbidden axiom and a module that does not compile are rejected, and case 1 fails with either half of discovery disabled
+library: boundary, build and the axioms of 2267 theorems checked
+PASS U3(d): tests/library/check.sh at M51
+tool E on Evidentc.Realization.Offer Evidentc.Realization.OfferExamples Evidentc.Realization.Metrics: 164 lines, sha256 0f4041b1dd263db86c60f6c0549ab356e8e8e6cd235394c125ed8084d84350f6
+tool E on Evidentc.Realization.Select: 555 lines, sha256 384152c22abf4c42ff7e4e5d94af28acb6d58970e5459569ccd6f1435f1257f2
+tool E on Evidentc.Realization.Select Evidentc.Realization.Metrics: 557 lines, sha256 446bb88389ad989fa9b6909db1ffa86ccffcba4a93dc1405e3964de0a2aa32f8
+tool E on Evidentc.Realization.Select Evidentc.Realization.SelectControls: 613 lines, sha256 ae87e2821bf39e2eb409555578596df0feea427d2583d20cf7ec22b53646414e
+main: modules Base Twins; mains Twins; feasible False
+M51: trial 4's modules Base Twins ; trial 5's modules T5U3; trial 5's mains 
+== M51: lake build of the trial package
+Build completed successfully (92 jobs).
+error set: 0 declarations
+PASS M51: every guard and theorem of the trial package elaborates
+== M51: the guard twins (trial 4's tools/twins.py)
+total: 0 guards, 0 twins
+PASS M51: as many twins as guards per prediction
+twins at M51: 0 caught, 0 not
+PASS M51: every twin caught
+== M51: the axioms of the trial's theorems
+'OfferTrial.U3_maxError' does not depend on any axioms
+'OfferTrial.U3_divisions' does not depend on any axioms
+out/M51/trial-axioms.txt: 2 theorems; 0 with another axiom
+PASS M51: the trial's theorems on the three axioms
+PASS U3(c) at M51: U3_maxError elaborates, on the three axioms at most
+PASS U3(c) at M51: U3_divisions elaborates, on the three axioms at most
+cache: returned to <cache>
+== U3(b): tool E on Offer, OfferExamples at E and on Offer, OfferExamples, Metrics at M51
+u3: 0 differing constants, 0 not auxiliary; PASS
+PASS U3(b): the two sets of lines are equal apart from auxiliary constants
+only in B: Evidentc.Realization.Metrics.divisions	Evident.Computation.Quality.Metric
+only in B: Evidentc.Realization.Metrics.maxError	Evident.Computation.Quality.Metric
+only in B: 2 constants, 2 not auxiliary: Evidentc.Realization.Metrics.divisions Evidentc.Realization.Metrics.maxError
+PASS U3(b): Metrics declares exactly Metrics.maxError and Metrics.divisions (apart from auxiliary constants)
+== U4 (descriptive): tool E on Select and SelectControls at E and at M51
+differs: Evidentc.Realization.Example.divisions (removed)
+    A: Evident.Computation.Quality.Metric
+differs: Evidentc.Realization.Example.maxError (removed)
+    A: Evident.Computation.Quality.Metric
+list: 2 differing constants
+
+### check.sh cache-return  (01:10:28Z)
+cache: returned to <cache>
+
+### summary
+PASS: 109  FAIL: 4  INCOMPLETE: 0
+FAIL L6 for P4: the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+FAIL L6 for P8: the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+FAIL L7 for P4: the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
+FAIL L8 for P3(c): the library does not build and no negation theorem is registered for the pair: not built, NOT CAUGHT
