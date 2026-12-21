@@ -1,0 +1,19 @@
+# Research: deriving the file placement of a generated library from Lean declaration names and a
+# Layout, on neutral fixtures. Code outside Evidentc that uses Evidentc.GenerationRequest. Not placed.
+name = "file-placement-research"
+defaultTargets = ["FilePlacement", "ShapeA", "ShapeB"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# One library per module, each with only a name (its root is the module of that name).
+[[lean_lib]]
+name = "FilePlacement"
+
+[[lean_lib]]
+name = "ShapeA"
+
+[[lean_lib]]
+name = "ShapeB"
