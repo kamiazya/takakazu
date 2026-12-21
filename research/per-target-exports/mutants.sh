@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation check of the per-target rules of Evidentc.GenerationRequest: three mutants, each made
+# Mutation check of the per-target rules of Evidentc.GenerationRequest: four mutants, each made
 # in a scratch copy of the module (the module itself is not changed), and a control.
 #
 #   M0: no mutation (control).   Expected: the copy elaborates; both trial files pass.
@@ -14,6 +14,9 @@
 #   M3: the clause `enforcerMismatches r` removed from `check`.
 #                                Expected: first error in check_eq_nil_iff; PerTarget.lean fails at
 #                                exactly N5, N6 and N9; Earlier.lean passes.
+#   M4: the clause `ambiguousEnforcers r` removed from `check` (PREDICTION-2.md).
+#                                Expected: first error in check_eq_nil_iff; PerTarget.lean fails at
+#                                exactly N11; Earlier.lean passes.
 #
 # For each mutant: (a) the mutated module elaborates or fails as stated, its first error inside
 # the stated theorem; (b) the mutated module with its theorems and examples removed is compiled,
@@ -127,6 +130,8 @@ all="$all;${P}N4 own-target glue test-only;${P}N5 host glue for another contract
 all="$all;${P}N6 WESL glue for another contract;${P}N7 api WESL step, test-only host glue"
 all="$all;${P}N8 WESL glue enforcing itself;${P}N9 WESL glue with an unknown contract"
 all="$all;${P}N10 the WESL file renamed to Rust"
+all="$all;${P}P2 own-target glue shadows the other targets;${P}N11 enforcer ambiguous across targets"
+n11="${P}N11 enforcer ambiguous across targets"
 n4="${P}N4 own-target glue test-only"
 n5="${P}N5 host glue for another contract"
 n6="${P}N6 WESL glue for another contract"
@@ -141,8 +146,12 @@ run_mutant M2 "if ((r.glueIn t).filter (·.name = g)).isEmpty then" "if true the
   boundGlue_sameTarget \
   "$n4;$n6;$n9" || status=1
 run_mutant M3 "  selfEnforcers r ++
-  enforcerMismatches r
-" "  selfEnforcers r
+  enforcerMismatches r ++
+" "  selfEnforcers r ++
 " check_eq_nil_iff "$n5;$n6;$n9" || status=1
-if [ "$status" -eq 0 ]; then echo "mutants: 3 of 3 killed by the proof and by the trial"; fi
+run_mutant M4 "  enforcerMismatches r ++
+  ambiguousEnforcers r
+" "  enforcerMismatches r
+" check_eq_nil_iff "$n11" || status=1
+if [ "$status" -eq 0 ]; then echo "mutants: 4 of 4 killed by the proof and by the trial"; fi
 exit "$status"

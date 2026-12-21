@@ -28,12 +28,24 @@ targets, as one `Export` in a file of each, with its role stated per file and th
 target. Contract-glue names are unique per target. A name in `enforcedBy` of an export of a file
 of target `t` binds to the contract glue of that name in files of `t` when there is any, and
 otherwise to the contract glue of that name in the other targets (`boundGlue`), such as a Rust
-buffer builder that enforces the precondition of a shader item. The precondition of a logical
-export is its source's, which does not depend on the target; so when two emissions of one
-logical export in files of two different targets both bind enforcers, the contracts of those
-enforcers must be the same (otherwise `enforcerMismatch`). Emissions in files of one target are
-not compared, so a request whose files all have one target is judged as when contract-glue names
-were unique request-wide.
+buffer builder that enforces the precondition of a shader item. Contract glue of a name in the
+export's own target therefore shadows glue of that name in every other target. A name that binds
+across targets must find its glue in one other target only: glue of that name in files of two or
+more other targets is rejected (`ambiguousEnforcer`), since the link would not say which of them
+enforces the precondition. The precondition of a logical export is its source's, which does not
+depend on the target; so when two emissions of one logical export in files of two different
+targets both bind enforcers, the contracts of those enforcers must be the same (otherwise
+`enforcerMismatch`). An emission that binds no enforcer is not compared with one that does: its
+enforcer is missing from the request, not mismatched, and nothing requires it to be stated.
+Emissions in files of one target are not compared, so a request whose files all have one target
+is judged as when contract-glue names were unique request-wide.
+
+The direction of a cross-target link is not checked: glue of a shader target that is named as the
+enforcer of a Rust export is accepted like a Rust buffer builder named for a shader item. Whether
+the glue stands between the export and its callers (which code runs first, and where data flows)
+is not in a request, and the choice is the author's. Nor is the extension checked against a list
+of languages: a mistyped or unknown extension (`.RS`, `.wgls`, `.txt`, or none) is an output
+target of its own.
 
 `check has tree r` lists every violation (`Error`): a path generated twice or listed twice as
 hand-written, a name exported twice by one file, a contract-glue name used twice in one output
@@ -41,8 +53,9 @@ target, a declaration or contract for which `has` answers `false`, a generated o
 file missing from the tree, a file claimed by both owners, a file of the tree that no owner
 claims, an enforcer named by `enforcedBy` that binds to no contract-glue export, an `api` export
 whose enforcer binds only to test-only glue, a contract-glue export that names itself as its
-enforcer, and two emissions of one logical export in different targets whose enforcers enforce
-different contracts. A violation rejects the whole request: `check` never narrows it, and
+enforcer, two emissions of one logical export in different targets whose enforcers enforce
+different contracts, and an enforcer name that binds across targets to glue in two or more of
+them. A violation rejects the whole request: `check` never narrows it, and
 nothing here repairs it. An element that occurs `k` times is reported `k` times.
 
 Paths are compared as strings and not normalised (`src/a.rs`, `./src/a.rs` and `src//a.rs` are
@@ -238,6 +251,9 @@ inductive Error where
   /-- The export `name` of `file` and an export of the same name and source in a file of
   another output target both bind enforcers, and the contracts of those enforcers differ. -/
   | enforcerMismatch (file name : String)
+  /-- The export `name` of `file` names `enforcer`, its own output target has no contract glue
+  of that name, and contract glue of that name is in files of two or more other targets. -/
+  | ambiguousEnforcer (file name enforcer : String)
   deriving Repr, BEq, DecidableEq
 
 /-- Whether the error is about who owns a file of the tree. -/
@@ -279,6 +295,17 @@ def enforcerMismatches (r : GenerationRequest) : List Error :=
         ¬ sameContracts (r.contractsOf f e) (r.contractsOf f' e')).map
       fun e => .enforcerMismatch f.path e.name
 
+/-- Whether the file exports contract glue named `g`. -/
+abbrev hasGlue (f : File) (g : String) : Prop := ∃ b ∈ f.exports, b.source.isGlue ∧ b.name = g
+
+/-- The enforcer names that bind across targets to contract glue in files of two or more
+targets. -/
+def ambiguousEnforcers (r : GenerationRequest) : List Error :=
+  r.generated.flatMap fun f => f.exports.flatMap fun e =>
+    (e.enforcedBy.filter fun g => (∀ b ∈ r.glueIn f.target, b.name ≠ g) ∧
+      ∃ f₁ ∈ r.generated, ∃ f₂ ∈ r.generated, hasGlue f₁ g ∧ hasGlue f₂ g ∧
+        f₁.target ≠ f₂.target).map (.ambiguousEnforcer f.path e.name)
+
 /-- Every violation of `r` against the declarations for which `has` answers `true` and the
 files of `tree`; `[]` means the request agrees with both (`check_eq_nil_iff`). -/
 def check (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest) : List Error :=
@@ -294,7 +321,8 @@ def check (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest
   missingEnforcers r ++
   testOnlyEnforcers r ++
   selfEnforcers r ++
-  enforcerMismatches r
+  enforcerMismatches r ++
+  ambiguousEnforcers r
 
 /-- The conditions that `check` decides, each as a proposition, in the order of its clauses. -/
 structure Valid (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest) : Prop where
@@ -316,6 +344,10 @@ structure Valid (has : Lean.Name → Bool) (tree : List String) (r : GenerationR
     f'.target ≠ f.target → e'.name = e.name → e'.source = e.source →
     r.contractsOf f e ≠ [] → r.contractsOf f' e' ≠ [] →
     sameContracts (r.contractsOf f e) (r.contractsOf f' e')
+  enforcerUnambiguous : ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
+    (∀ b ∈ r.glueIn f.target, b.name ≠ g) →
+    ∀ f₁ ∈ r.generated, ∀ f₂ ∈ r.generated, hasGlue f₁ g → hasGlue f₂ g →
+      f₁.target = f₂.target
 
 theorem dups_eq_nil_iff (l : List String) : dups l = [] ↔ l.Nodup := by
   unfold dups
@@ -377,24 +409,37 @@ theorem enforcerMismatches_eq_nil_iff (r : GenerationRequest) : enforcerMismatch
   · intro h f hf e he ⟨hc, f', hf', e', he', ht, hn, hs, hc', hm⟩
     exact hm (h f hf e he f' hf' e' he' ht hn hs hc hc')
 
+theorem ambiguousEnforcers_eq_nil_iff (r : GenerationRequest) : ambiguousEnforcers r = [] ↔
+    ∀ f ∈ r.generated, ∀ e ∈ f.exports, ∀ g ∈ e.enforcedBy,
+      (∀ b ∈ r.glueIn f.target, b.name ≠ g) →
+      ∀ f₁ ∈ r.generated, ∀ f₂ ∈ r.generated, hasGlue f₁ g → hasGlue f₂ g →
+        f₁.target = f₂.target := by
+  simp only [ambiguousEnforcers, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
+    List.filter_eq_nil_iff, decide_eq_true_eq]
+  constructor
+  · intro h f hf e he g hg hn f₁ h₁ f₂ h₂ hg₁ hg₂
+    exact Classical.byContradiction fun ht => h f hf e he g hg ⟨hn, f₁, h₁, f₂, h₂, hg₁, hg₂, ht⟩
+  · intro h f hf e he g hg ⟨hn, f₁, h₁, f₂, h₂, hg₁, hg₂, ht⟩
+    exact ht (h f hf e he g hg hn f₁ h₁ f₂ h₂ hg₁ hg₂)
+
 theorem check_eq_nil_iff (has : Lean.Name → Bool) (tree : List String) (r : GenerationRequest) :
     check has tree r = [] ↔ Valid has tree r := by
   simp only [check, List.append_eq_nil_iff, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
     List.filter_eq_nil_iff, dups_eq_nil_iff, decide_eq_true_eq, Bool.not_eq_true',
     Bool.not_eq_false, duplicateGlues_eq_nil_iff, missingEnforcers_eq_nil_iff,
     testOnlyEnforcers_eq_nil_iff, selfEnforcers_eq_nil_iff, enforcerMismatches_eq_nil_iff,
-    and_assoc]
+    ambiguousEnforcers_eq_nil_iff, and_assoc]
   constructor
-  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
     refine ⟨h1, h2, h3, h4, h5, fun p hp => by simpa using h6 p hp, h7, fun p hp => ?_,
-      fun p hp => by simpa using h9 p hp, h10, h11, h12, h13⟩
+      fun p hp => by simpa using h9 p hp, h10, h11, h12, h13, h14⟩
     have := h8 p hp
     by_cases hg : p ∈ r.paths
     · exact .inl hg
     · exact .inr (Classical.byContradiction fun hh => this ⟨hg, hh⟩)
-  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
     refine ⟨h1, h2, h3, h4, h5, fun p hp => by simpa using h6 p hp, h7, ?_,
-      fun p hp => by simpa using h9 p hp, h10, h11, h12, h13⟩
+      fun p hp => by simpa using h9 p hp, h10, h11, h12, h13, h14⟩
     intro p hp ⟨hg, hh⟩
     rcases h8 p hp with h | h
     · exact hg h
@@ -452,7 +497,7 @@ theorem check_derived (has : Lean.Name → Bool) (tree : List String) (r : Gener
   intro e he
   simp only [check, List.mem_append] at he
   rcases he with
-    (((((((((((he | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he
+    ((((((((((((he | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he) | he
   all_goals first
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.mp he; rfl)
     | (obtain ⟨_, _, h⟩ := List.mem_flatMap.mp he; obtain ⟨_, _, rfl⟩ := List.mem_map.mp h; rfl)
@@ -609,6 +654,12 @@ private def exShaderTree : List String := exTree ++ ["gen.wesl"]
 #guard check (fun _ => true) exShaderTree
     (exShader [exStep, { name := "seed", source := .contractGlue `M.other }]) ==
   [.enforcerMismatch "gen.rs" "step", .enforcerMismatch "gen.wesl" "step"]
+
+-- ambiguousEnforcer: a WGSL `step` has no WGSL `seed`, and `seed` is glue in two other targets
+#guard check exHas (exShaderTree ++ ["gen.wgsl"])
+    { exShader [exSeed] with generated := (exShader [exSeed]).generated ++
+      [{ path := "gen.wgsl", exports := [exStep] }] } ==
+  [.ambiguousEnforcer "gen.wgsl" "step" "seed"]
 
 /-- Fails unless every name is in the environment and `exportable` answers `expected` for it. -/
 private def guardExportable (cases : List (Lean.Name × Bool)) :

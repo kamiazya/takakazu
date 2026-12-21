@@ -89,6 +89,9 @@ def without (i : Nat) (name : String) : GenerationRequest :=
     { path := "src/a.rs", exports := [⟨"only", .decl ``Demo.Rng.next, .api, ["seed_lo"]⟩] },
     { path := "src/b.rs", exports := [⟨"only", .decl ``Demo.Rng.next, .api, ["step_seed"]⟩] }] }
   []
+-- L2 is a known limit, recorded as accepted: the module does not check the direction of a
+-- cross-target link (here WESL glue named as the enforcer of a Rust `api` function) or data
+-- flow; whether such glue stands between the export and its callers is the author's judgement.
 #eval expect "L2 Rust rng_next binds the WESL seed_lo" (without 0 "seed_lo") []
 
 -- negative controls
@@ -126,5 +129,24 @@ def without (i : Nat) (name : String) : GenerationRequest :=
 #eval expect "N10 the WESL file renamed to Rust" (withFile 2 fun f => { f with path := "src/rng.rs" })
   [.duplicateGlue "rs" "seed_lo", .duplicateGlue "rs" "seed_hi", .duplicateGlue "rs" "seed_lo",
     .duplicateGlue "rs" "seed_hi"]
+
+/-! Addendum 2 (`PREDICTION-2.md`): glue `g` in two targets, for two contracts and two roles. -/
+
+def gA : Export := glue "g" ``Demo.Rng.seedContract .testOnly
+def gB : Export := glue "g" ``Demo.Range.contract
+def x : Export := ⟨"X", .decl ``Demo.Rng.next, .api, ["g"]⟩
+
+def aRs : File := { path := "src/a.rs", exports := [gA] }
+
+def shadowed : GenerationRequest :=
+  { generated := [aRs, { path := "src/b.wesl", exports := [gB, x] }], handWritten := [] }
+
+def ambiguous : GenerationRequest :=
+  { generated := [aRs, { path := "src/b.wesl", exports := [gB] },
+      { path := "src/c.wgsl", exports := [x] }], handWritten := [] }
+
+#eval expect "P2 own-target glue shadows the other targets" shadowed []
+#eval expect "N11 enforcer ambiguous across targets" ambiguous
+  [.ambiguousEnforcer "src/c.wgsl" "X" "g"]
 
 end PerTarget

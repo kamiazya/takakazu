@@ -3,6 +3,7 @@
 'Evidentc.GenerationRequest.Valid.declsExportable' does not depend on any axioms
 'Evidentc.GenerationRequest.Valid.disjoint' does not depend on any axioms
 'Evidentc.GenerationRequest.Valid.enforced' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.GenerationRequest.Valid.enforcerUnambiguous' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.GenerationRequest.Valid.enforcersAgree' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.GenerationRequest.Valid.generatedPresent' does not depend on any axioms
 'Evidentc.GenerationRequest.Valid.glueNodup' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -11,6 +12,7 @@
 'Evidentc.GenerationRequest.Valid.namesNodup' does not depend on any axioms
 'Evidentc.GenerationRequest.Valid.notSelfEnforced' does not depend on any axioms
 'Evidentc.GenerationRequest.Valid.pathsNodup' does not depend on any axioms
+'Evidentc.GenerationRequest.ambiguousEnforcers_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.GenerationRequest.boundGlue_sameTarget' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.GenerationRequest.boundGlue_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.GenerationRequest.checkEnv_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

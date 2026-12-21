@@ -8,11 +8,12 @@ route is 3, a branch of this repository with a draft pull request. The base is
 
 | File | What it is |
 | --- | --- |
-| `PerTarget.lean` | a neutral two-target fixture (Rust and WESL), 4 accepted cases and the negative controls N1 to N10; its build fails unless each case gives exactly the expected list of violations |
+| `PerTarget.lean` | a neutral two-target fixture (Rust and WESL), 5 accepted cases (L2 is a recorded limit) and the negative controls N1 to N11; its build fails unless each case gives exactly the expected list of violations |
 | `Earlier.lean` | the trial of draft pull request #841 (`research/generation-request/Trial.lean` at `b54f31d`), with one mechanical change (N16's list names the target) |
 | `Compat.lean` | the theorem that a request whose files all have one target is accepted exactly when the earlier `Valid` holds |
-| `mutants.sh` | the mutation check: three mutants of the per-target rules, and a control |
+| `mutants.sh` | the mutation check: four mutants of the per-target rules, and a control |
 | `PREDICTION.md` | the prediction, written before the module was changed (hash and time below) |
+| `PREDICTION-2.md` | the prediction for the second run (ambiguous cross-target links, cases P2 and N11, mutant M4), written before that change |
 | `lakefile.toml`, `lake-manifest.json`, `lean-toolchain` | the Lake package of the trial; it requires evidentc at the repository root by path |
 
 ## The change
@@ -37,7 +38,23 @@ route is 3, a branch of this repository with a draft pull request. The base is
   the contracts of those enforcers differ (`enforcerMismatch`): the precondition of a logical
   export is its source's, which does not depend on the target, so glue that enforces another
   contract in one target is not enforcing that export's precondition. Emissions in files of one
-  target are not compared.
+  target are not compared, and an emission whose enforcers are not stated is not compared with
+  one whose are: its enforcer is missing, not mismatched.
+- **Shadowing and ambiguity.** Glue of a name in the export's own target shadows glue of that name
+  in every other target (case P2). A name that binds across targets must find its glue in one
+  other target only; glue of that name in two or more other targets is rejected
+  (`ambiguousEnforcer`, case N11), since the link would not say which enforces the precondition.
+
+## Known limits (the author's judgement)
+
+- **Direction of a cross-target link.** The module does not check which way a cross-target link
+  goes, or data flow: case L2 (WESL glue named as the enforcer of a Rust `api` function) is
+  accepted and recorded as such. Whether glue in another target stands between an export and its
+  callers is left to the author of the request; the module encodes no execution site and no
+  host/device distinction.
+- **Extensions.** The target is the extension as written: a mistyped or unknown extension (`.RS`,
+  `.wgls`, `.txt`, or none) is a target of its own. A rejection was not added, since it would
+  change the result for requests whose files all have one target.
 
 ## Pre-registration
 
@@ -45,9 +62,12 @@ route is 3, a branch of this repository with a draft pull request. The base is
 | --- | --- | --- |
 | `PREDICTION.md` | `204736245195999dafb6b68b0c0a4e7194c529aeaccef42674e1cfe8744a3083` | 2026-12-21T01:41:44Z |
 
+| `PREDICTION-2.md` | `c02788ef869c6e00a48d0700c04f9098f434bfe36cc06df29091ea82476e648f` | 2026-12-21T01:57:34Z |
+
 `PREDICTION.md` was written and recorded before the module was changed and before any file of
-this directory was compiled. It was not changed afterwards. Two runs of downstream requests,
-outside this repository, were pre-registered at the same time in a record that is not published.
+this directory was compiled. It was not changed afterwards. `PREDICTION-2.md` was written after an
+independent review of the first run (at `9a09140`) and recorded before the rejection of ambiguous
+cross-target links was implemented.
 
 Changes after the record, none to a case or an expected list:
 
@@ -57,6 +77,10 @@ Changes after the record, none to a case or an expected list:
 - `Compat.lean`: one `simp` call needed `and_assoc`; the statements did not change.
 - `mutants.sh`: the expectation for M2 was changed after its first run refuted the prediction
   (below).
+- Second run (`PREDICTION-2.md`): the first build of `PerTarget.lean` stopped at a parse error in
+  the literals of P2 and N11 (a structure literal continued on a line indented less than its
+  brace), before they ran; they were rewritten as two definitions for the same requests. The
+  mutation patterns of M3 were adapted to the new last clause of `check`.
 
 ## Results
 
@@ -73,6 +97,18 @@ working tree.
 | mutant M2 | first error in `boundGlue_sameTarget`; the trial fails at exactly N4, N6, N9 | **refuted in part**: `PREDICTION.md` predicted that the proof would not kill M2; `boundGlue_sameTarget` states the same-target preference that M2 removes, so it does. The trial cases were as predicted. `mutants.sh` now expects this |
 | library suite | `bash tests/library/check.sh --update`: exit 0, 2277 theorems (the base's shards list 2272); only the shard `Evidentc.GenerationRequest.txt` changed: 5 lines added (`duplicateGlues_eq_nil_iff`, `enforcerMismatches_eq_nil_iff`, `boundGlue_spec`, `boundGlue_sameTarget`, `Valid.enforcersAgree`), every axiom standard. Then `bash tests/library/check.sh`: exit 0 | **refuted in part**: three existing lines also changed, the projections `Valid.glueNodup`, `Valid.enforced` and `Valid.apiEnforcedByApi`, from no axiom to `[propext, Classical.choice, Quot.sound]` (their statements now mention `boundGlue` and `glueNamesIn`); the prediction said the shard only gains 5 lines |
 | lint | `python3 -I scripts/lint-experiments.py --strict .`: exit 0 | as predicted |
+
+### Second run (`PREDICTION-2.md`), with `ambiguousEnforcer`
+
+| Prediction | Outcome | Status |
+| --- | --- | --- |
+| module | builds; a new `#guard`: a WGSL `step` whose `seed` is glue in Rust and in WESL gives `[ambiguousEnforcer "gen.wgsl" "step" "seed"]`; new theorem `ambiguousEnforcers_eq_nil_iff`, folded into `Valid` (`enforcerUnambiguous`) and `check_eq_nil_iff` | as predicted |
+| `PerTarget.lean` | the 14 earlier cases unchanged; P2 (own-target glue shadows) `[]`; N11 (glue `g` in a Rust and a WESL file, a WGSL `api` export naming `g`) `[ambiguousEnforcer "src/c.wgsl" "X" "g"]` | as predicted; 16 cases |
+| `Earlier.lean` | the 19 cases unchanged | as predicted |
+| `Compat.lean` | `valid_iff_old`, `check_eq_nil_iff_old` proven again with the new field; standard axioms | as predicted |
+| mutants | M0 passes; M1 (now failing at all 16 cases and `Earlier` N16), M2 (N4, N6, N9), M3 (N5, N6, N9) as before; M4 (ambiguity clause removed): first error in `check_eq_nil_iff`, trial fails at exactly N11. 4 of 4 killed by the proof and by the trial | as predicted |
+| library suite | `check.sh --update` then `check.sh`: exit 0, 2279 theorems; only the module's shard changed, by 2 lines (`ambiguousEnforcers_eq_nil_iff`, `Valid.enforcerUnambiguous`), standard axioms | as predicted |
+| root build, lint | success; exit 0 | as predicted |
 
 The module imports `Lean` only.
 

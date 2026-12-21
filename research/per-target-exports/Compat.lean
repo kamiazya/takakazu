@@ -88,7 +88,7 @@ theorem valid_iff_old (has : Lean.Name → Bool) (tree : List String)
       exact (hapi g).mp (this ((hmem g).mpr hgl))
   · intro v
     refine ⟨v.pathsNodup, v.handNodup, v.namesNodup, hglue.mpr v.glueNodup, v.declsExportable,
-      v.generatedPresent, v.disjoint, v.covered, v.handPresent, ?_, ?_, v.notSelfEnforced, ?_⟩
+      v.generatedPresent, v.disjoint, v.covered, v.handPresent, ?_, ?_, v.notSelfEnforced, ?_, ?_⟩
     · intro f hf e he g hg
       rw [h f hf]; exact (hmem g).mpr (v.enforced f hf e he g hg)
     · intro f hf e he g hg ha hne
@@ -96,6 +96,8 @@ theorem valid_iff_old (has : Lean.Name → Bool) (tree : List String)
       exact (hapi g).mpr (v.apiEnforcedByApi f hf e he g hg ha ((hmem g).mp hne))
     · intro f hf _ _ f' hf' _ _ ht
       exact absurd ((h f' hf').trans (h f hf).symm) ht
+    · intro _ _ _ _ _ _ _ f₁ h₁ f₂ h₂ _ _
+      exact (h f₁ h₁).trans (h f₂ h₂).symm
 
 /-- For a request whose generated files all have one output target, `check` accepts exactly the
 requests that `Valid` described before per-target exports. -/
