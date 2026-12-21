@@ -471,3 +471,31 @@ the design. Nothing below changes a prediction, a falsifier, a control or a verd
   `Plan.check` at M0 copied verbatim; it is committed after this amendment. At B0 it
   elaborates on `propext`, `Classical.choice` and `Quot.sound` only and equals B0's
   `Plan.check` by `rfl`.
+
+### Amendment 2 (2026-12-21, before results)
+
+Names T, as section 1 requires, before any grid, comparison or control is run against it.
+
+- **T** is commit `f6dfa9cea42aee6228ea9835e89c692baf9d3eb0` on the branch
+  `claude/assurance-policy-T`: B0 (`04d801f`) with stage 2 of the design, tree
+  `03fd883e331cf04efce00e08d2559e7ceba5306f`. It changes `Plan.lean`, `Select.lean`,
+  `Feasible.lean` and one proof line of `Examples.lean`, and adds `Adopted.lean` (`adoptedBy`)
+  and `PolicyExamples.lean`, all under `Evidentc/Realization/`. At T, `lake build` succeeds; the
+  new theorems' axioms are within `propext`, `Classical.choice`, `Quot.sound`. Nothing else was
+  run against T.
+- **The trial package refers to T by that commit**, checked out in a worktree; the research
+  branch, which starts from `main`, holds only the preregistration, the oracle, `PlanV0` and,
+  later, the harness and results.
+- **`Plan.checkUnder_strict` (P1a)** states equality with `PlanV0.check`, so it is a theorem of
+  the trial package, not of T. T has `Plan.check_eq`, whose proof uses
+  `Plan.policyRequirements_strict`. The dependency check of section 6 is applied to
+  `Plan.checkUnder_strict` in the trial package and must find `Plan.policyRequirements_strict`
+  among the constants it uses (directly or through `Plan.check_eq`); the `sorry` and
+  declared-axiom controls stay in `Plan.policyRequirements_strict` at T, as registered.
+- **New declarations.** T adds public lemmas the design does not name (equation lemmas `*_eq`,
+  `selectRecordWith_decided` and others) and private lemmas. P1b is about changed definitions
+  and statements; an added declaration is not a change, and is listed in the results. Every
+  added theorem's axioms are reported with the others.
+- **`Offer.generateUnder`** returns `.error (.inr [])` on the branch where the selected offer
+  does not match; `selectUnder_check` at T shows that branch is not reached. If a cell reaches
+  it, the cell is reported and P3 fails for it.
