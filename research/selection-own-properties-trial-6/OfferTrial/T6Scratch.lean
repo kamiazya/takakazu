@@ -46,7 +46,7 @@ theorem SCneg_direct : Stmt4a factsSpec := by
 theorem SCneg_h : factsSpec = fun p c => c.facts p := by
   funext p c
   show ({ name := c.name, values := c.values,
-      assurance := Assurance.check c.claims (Trial6.profileSpec c.own p c.subject) } :
+          assurance := Assurance.check c.claims (Trial6.profileSpec c.own p c.subject) } :
         Selection.Facts) =
     { name := c.name, values := c.values, assurance := Assurance.check c.claims (c.profile p) }
   rw [COR]
