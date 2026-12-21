@@ -3,3 +3,4 @@ target/
 out/
 # The root .gitignore ignores Cargo.lock; the read-back tool pins its dependencies.
 !readback/Cargo.lock
+!hand/Cargo.lock
