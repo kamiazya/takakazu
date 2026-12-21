@@ -60,6 +60,17 @@ MUTANTS = {
           "        files := files")],
         ["Q7-a"],
     ),
+    # The targets of relational extra files are not checked.
+    "extraRel-targets-unchecked": (
+        [("((u.targets ++ u.extraRel.map (·.1)).filter", "((u.targets).filter")],
+        ["F2-a"],
+    ),
+    # An override with both `rel` and `path` is not reported.
+    "rel-and-path-unchecked": (
+        [("(l.overrides.filter fun o => o.rel.isSome && o.path != \"\")",
+          "(l.overrides.filter fun _ => false)")],
+        ["F2-c"],
+    ),
 }
 
 ERROR = re.compile(r"^[^\n]*?:(\d+):\d+: error", re.M)

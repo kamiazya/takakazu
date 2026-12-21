@@ -57,7 +57,8 @@ structure UnitRule where
   deriving Repr
 
 /-- A per-item override: the placement of emitted name `name` on `target` goes to `path`, or, when
-`rel` is given, to that path relative to the unit's default file of `target`. -/
+`rel` is given, to that path relative to the unit's default file of `target`. With both, `derive`
+uses `rel` and `audit` reports `overrideRelAndPath`. -/
 structure Override where
   name : String
   target : String
@@ -270,7 +271,11 @@ def shape (r : GenerationRequest) : List (String × List String) :=
 inductive AuditError where
   /-- Two roots with the same (source name, emitted name). -/
   | duplicateRoot (source : Lean.Name) (name : String)
+  /-- A target a unit lists (in `targets` or `extraRel`), or an override names, that the Layout
+  does not declare; an override belongs to no unit and is reported with the anonymous name. -/
   | undeclaredTarget (unit : Lean.Name) (target : String)
+  /-- An override with both `rel` and `path`; `derive` would use `rel` and ignore `path`. -/
+  | overrideRelAndPath (name target : String)
   /-- A key of a unit's explicit paths that is not one of the unit's targets. -/
   | unknownPathKey (unit : Lean.Name) (key : String)
   /-- The root's declaration is below, not directly in, its unit's namespace, and the unit is not
@@ -302,10 +307,14 @@ def audit (l : Layout) (roots : List Root) : List AuditError :=
                 else []
     | none => []
   (dupsBy (roots.map fun r => (r.source.name, r.name))).map (fun (s, n) => .duplicateRoot s n) ++
-  l.units.flatMap (fun u => (u.targets.filter fun t => (tgt t).isNone).map
+  l.units.flatMap (fun u => ((u.targets ++ u.extraRel.map (·.1)).filter fun t => (tgt t).isNone).map
     (.undeclaredTarget u.pfx)) ++
+  ((l.overrides.map (·.target)).filter fun t => (tgt t).isNone).map
+    (.undeclaredTarget .anonymous) ++
   l.units.flatMap (fun u => ((u.paths.map (·.1)).filter (· ∉ u.targets)).map
     (.unknownPathKey u.pfx)) ++
+  (l.overrides.filter fun o => o.rel.isSome && o.path != "").map
+    (fun o => .overrideRelAndPath o.name o.target) ++
   roots.filterMap (fun r => match unitOf l r.source.name with
     | some u => if !u.catchAll && r.source.name.getPrefix != u.pfx then
         some (.nestedUnderUnit r.name r.source.name u.pfx) else none

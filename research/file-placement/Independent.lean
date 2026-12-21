@@ -322,11 +322,74 @@ def refExports : List Export := exports ShapeA.reference
 #guard sameMultiset (exports ShapeA.n4.2) refExports
 #guard sameMultiset (exports q6a.2) refExports
 #guard sameMultiset (exports a2f.2) (refExports ++ [ShapeA.glue "buffer_len"])
+-- `intended` is built with the same `exportOf` as `derive`, so this compares multiplicity only;
+-- the contents of shape B's exports are compared against a literal only for `seed_lo` (below).
 #guard sameMultiset (exports ShapeB.dB.2) (intended (ShapeB.roots true))
 #guard ((exports ShapeB.dB.2).filter (·.name == "seed_lo")).map (·.source) ==
   [.contractGlue `Lib.seedContract, .decl `Lib.seedContract]
 
 -- case: Q7-c
 #guard !sameMultiset (exports ShapeA.n2.2) refExports
+
+/-! ## Round 3: the review of the follow-up (`PREDICTION-3.md`) -/
+
+/-! An item new since approval: with and without its override, one `notPrinted` each, differing
+only in path. The approved output does not say which is meant. -/
+
+-- case: F1-a
+#guard manifestCheck namesA2 a2.2 manifestA == [.notPrinted "src/random/prng/host.rs" "buffer_len"]
+
+-- case: F1-b
+#guard manifestCheck namesA2 a2f.2 manifestA == [.notPrinted "src/random/prng.rs" "buffer_len"]
+
+-- case: F2-a
+def typoRel : Layout := { relLayout with units := ShapeA.mapUnit `Demo.Tile fun u =>
+  { u with extra := [], extraRel := [("vce", .beside "vectors_masked.txt"), ("vec", .beside "vectors_pixel.txt")] } }
+#guard (derive typoRel ShapeA.roots).1 == []
+#guard (paths (derive typoRel ShapeA.roots).2).contains "vectors_masked.txt"
+#guard ShapeA.chk (derive typoRel ShapeA.roots).2 ==
+  [.missingFile "vectors_masked.txt", .unowned "src/image/tile/vectors_masked.txt"]
+#guard audit typoRel ShapeA.roots == [.undeclaredTarget `Demo.Tile "vce"]
+
+-- case: F2-b
+def rzLayout : Layout := { relLayout with overrides := [{ relHost with target := "rz" }] }
+#guard (derive rzLayout ShapeA.roots).1 == [.unusedOverride "buffer_seed" "rz"]
+#guard audit rzLayout ShapeA.roots == [.undeclaredTarget .anonymous "rz"]
+
+-- case: F2-c
+def bothLayout : Layout := { relLayout with overrides := [{ relHost with path := "src/x.rs" }] }
+#guard (derive bothLayout ShapeA.roots).1 == []
+#guard (derive bothLayout ShapeA.roots).2.generated == ShapeA.reference.generated
+#guard audit bothLayout ShapeA.roots == [.overrideRelAndPath "buffer_seed" "rs"]
+
+/-! One `nsDepth` per target: crates at different depths, and targets with different depths. -/
+
+def crates3 (depth : Nat) : Layout where
+  targets := [{ id := "rs", template := "{dir}/{stem}.rs", nsDepth := depth }]
+  units := [
+    { pfx := `A.Prng, dir := "a", stem := "prng", targets := ["rs"] },
+    { pfx := `B.Prng, dir := "crates/b/src", stem := "prng", targets := ["rs"] },
+    { pfx := `C.Prng, dir := "crates/c/src", stem := "prng", targets := ["rs"] }]
+  overrides := [{ name := "seed_a", target := "rs", rel := some (.under "host.rs") }]
+
+def roots3 : List Root := [
+  { name := "step", source := .decl `A.Prng.step, places := [{ target := "rs", enforcedBy := ["seed_a"] }] },
+  { name := "seed_a", source := .contractGlue `A.Prng.c, places := [{ target := "rs" }] },
+  { name := "step", source := .decl `B.Prng.step, places := [{ target := "rs" }] },
+  { name := "step", source := .decl `C.Prng.step, places := [{ target := "rs" }] }]
+
+-- case: F3-a
+#guard (derive (crates3 1) roots3).1 == []
+#guard audit (crates3 1) roots3 == [.duplicateInNamespace "rs" "crates" "step"]
+
+-- case: F3-b
+#guard audit (crates3 2) roots3 == [.missingEnforcerInNamespace "a/prng.rs" "step" "seed_a"]
+
+-- case: F3-c
+def twoDepths : Layout := { ShapeA.layout with targets := ShapeA.targets.map fun t =>
+  if t.id == "rs" then { t with nsDepth := 1 } else if t.id == "wesl" then { t with nsDepth := 2 }
+  else t }
+#guard audit twoDepths ShapeA.roots ==
+  [.missingEnforcerInNamespace "src/shaders" "prng_step" "buffer_seed"]
 
 end Independent
