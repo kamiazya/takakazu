@@ -1,0 +1,25 @@
+# P1′ (trial 6): the constants that tool E must report as differing between main e810e5f and
+# E′ = b64ae72, on Evidentc.Realization.Select and Evidentc.Realization.SelectControls
+# (PREREGISTRATION.md, P1′): trial 5's nine entries, unchanged, and the five theorems of E′.
+# Trial 5's header, kept below, states how an entry is matched.
+# One entry per line, relative to Evidentc.Realization. A differing constant is attributed to an
+# entry when its name is the entry or begins with the entry and a dot (for example
+# Selection.Candidate.own._default to Selection.Candidate.own, or an equation lemma
+# Selection.Candidate.profile.eq_1 to Selection.Candidate.profile). Constants that Lean generates
+# for the structure Selection.Candidate are accepted by the rules of P1-generated.txt; together
+# they stand for the entry "the structure Selection.Candidate", which must differ through at least
+# one of them.
+Selection.Candidate.own
+Selection.Candidate.profile
+Candidate.facts_claims_perm
+selectWith_claims_perm
+SelectControls.realizesAbout_as_written
+Candidate.profile_of_own_nil
+Candidate.facts_of_own_nil
+Candidate.excluded_of_no_own_claim_about
+Candidate.profile_eq
+Candidate.excluded_of_own_unsatisfied
+Candidate.assurance_met_of_satisfied
+Candidate.unmet_own_first
+Candidate.unmet_profile_last
+Candidate.own_met_of_exclusions_nil
