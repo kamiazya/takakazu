@@ -8,14 +8,17 @@ fixtures. It uses `Evidentc/GenerationRequest.lean` as placed on `main` at
 
 | File | What it is |
 | --- | --- |
-| `FilePlacement.lean` | the scratch scheme: `Target`, `UnitRule` (the prefix default), `Override` (per item), `Layout`, `Root` and `Placement` (the Export), `DeriveError`, and `derive`. Lean core and evidentc only |
+| `FilePlacement.lean` | the scratch scheme: `Target`, `UnitRule` (the prefix default), `Override` (per item), `Layout`, `Root` and `Placement` (the Export), `DeriveError`, and `derive`; for the follow-up, relational paths, `audit`, `manifestCheck`, `lockDiff`, and four theorems. Lean core and evidentc only |
 | `ShapeA.lean` | shape A: 3 targets, 4 unit rules, 2 extra data files, 1 item override, two contract-glue items of one contract in different files; the control H2 and the negative controls N1 to N6, U1 |
 | `ShapeB.lean` | shape B: 27 roots, 7 unit rules, 0 item overrides; the negative controls N7, N8 |
-| `PREDICTION.md` | the prediction, written before the Lean files existed (hash and time below) |
+| `Independent.lean` | the follow-up: checks of the placement that do not come from the derivation (`audit`, `manifestCheck`, a lock), relational paths, two crates in one target, and the Export across placement; one `-- case:` marker per case of `PREDICTION-2.md` |
+| `mutants.py` | six mutants of `FilePlacement.lean`, each of which must be rejected in the cases it names |
+| `PREDICTION.md`, `PREDICTION-2.md` | the predictions of the study and of the follow-up, each written before the files it predicts (hashes and times below) |
 | `lakefile.toml`, `lake-manifest.json`, `lean-toolchain` | the Lake package; it requires evidentc at the repository root by path |
 
 Every case is a `#guard`, so `lake build` here fails unless each one gives exactly what
-`PREDICTION.md` states. The reference requests are written out literally, not built with `derive`.
+`PREDICTION.md` and `PREDICTION-2.md` state, except one recorded deviation (Q6-d, below). The
+reference requests and manifests are written out literally, not built with `derive`.
 
 ## The question and where it comes from
 
@@ -78,8 +81,9 @@ the real generated file it should have produced is absorbed into the derived han
 the generator's own list of the files it wrote) catches it only when the forgotten override is the
 only one that produces its file. When two overrides send items to one file and one of them is
 forgotten, that file still exists, the item silently returns to its unit's file, and the record,
-the tree and `check` all agree [code, not run]. The independent record is necessary, not
-sufficient; the scheme must not be the only record of the boundary.
+the tree and `check` all agree (run in the follow-up as Q2-b) [exh]. The independent record is
+necessary, not sufficient; the scheme must not be the only record of the boundary. The follow-up
+below shows what does catch it.
 
 ## The six questions, as corrected by the review
 
@@ -137,23 +141,150 @@ module dependencies, pruning and sharing decisions (lowering).
 
 ## Known limits
 
-- `derive` has no theorem. Every statement about it is a test on these two fixtures.
+The limits as the first study left them. Those marked "(follow-up)" are addressed below, by
+checks beside `derive`; `derive` itself still accepts every one of them.
+
+- The file-assembly step of `derive` has no theorem. Resolution has one (follow-up:
+  `resolve_exports`); every other statement about `derive` is a test on the fixtures.
 - The errors `unknownTarget`, `targetNotInUnit`, `exportOnDataTarget` and `duplicateOverride` are
   not exercised by any case.
 - A unit rule with no roots produces empty code files without a derivation error (B-N8); only the
-  tree check reports them.
+  tree check reports them (follow-up: `emptyCodeFile`, R-f).
 - Unit order and root order are inputs; template filling is plain text replacement.
 - A catch-all prefix hides a missing rule: shape B's rule for `Lib` takes every `Lib.*` root, so a
-  root whose own rule was forgotten is placed in that unit's files with no `noUnit` error. A-N2
-  catches a missing rule only because shape A has no catch-all [code, not run].
-- Two overrides to one file, one of them forgotten, are caught by nothing (above).
+  root whose own rule was forgotten is placed in that unit's files with no `noUnit` error
+  (follow-up: Q3-a shows it; `nestedUnderUnit`, Q3-b).
+- Two overrides to one file, one of them forgotten, are caught by no check of paths (follow-up:
+  Q2-b shows it; a manifest from an independent source catches it, Q2-c).
 - `derive` itself accepts a target id a unit lists but the Layout does not declare (a file with
   path `""`), a mistyped key of a unit's explicit paths (ignored), and a root name given twice;
-  only the tree check reports the result.
+  only the tree check reports the result (follow-up: R-c, R-d, R-e).
 - B-H3 and B-H4 compare (path, emitted name) only; roles, sources and `enforcedBy` of shape B are
-  not compared. A-H1's `handWrittenOf tree d.2 == hand` follows from its other two guards.
+  not compared there (follow-up: Q7-b compares shape B's exports as multisets). A-H1's
+  `handWrittenOf tree d.2 == hand` follows from its other two guards.
 - No CI job builds this directory, and `scripts/lint-experiments.py` reads `experiments/` only, so
   its exit 0 says nothing about this directory. The checks are run by hand (below).
+
+## Follow-up: checking the placement independently of the derivation
+
+`PREDICTION-2.md` asks seven questions about the review's findings. The question underneath them:
+when the list of generated files is not enough, how can the correspondence between declarations
+and output locations be checked independently, without the user stating the same thing twice?
+
+### Logical and physical information
+
+| | known | examples | who produces it |
+| --- | --- | --- | --- |
+| logical | before generation | emitted names, the Export (sources, roles, `enforcedBy`, targets), the Layout, declared Lean names | the user (Export, Layout); the Lean environment (declarations) |
+| physical | only after lowering | file contents, the item names a file actually prints, internal helpers | the generator |
+
+`audit` reads logical information only. `manifestCheck` compares the derived request with a
+`Manifest` (per file, the names it prints), which is physical; it compares on the Export's names
+only, so helpers are ignored. `lockDiff` compares content digests per file.
+
+### The central finding: independence comes from the source, not the form
+
+A check is independent of the derivation only if its comparator is produced by something other
+than the Layout. A manifest written by a generator that follows the derived request always agrees
+with it, whatever the Layout says, provided no helper has a name of the Export:
+`manifestCheck_realize` [proof]. Such a manifest checks realization (the generator obeyed the
+request), not intent (the Layout says what was meant). Q1-e is the instance on the forgotten
+override [exh]. So a per-file manifest and reading the printed item names back from the files
+are the same check, differing only in whether the generator's self-report is trusted; neither is
+independent of a forgotten override when the generator consumed the derived request [proof for the
+model; the read-back itself is not built, hyp].
+
+What does supply an independent source without a second statement by the user:
+
+- the previously accepted output (a reviewed generation, or a hand-written request being replaced),
+  projected to the Export's names per file. Q1-c and Q2-c: a forgotten override is reported as
+  `notPrinted` in the file the item fell into and `misplaced` in the file it left [exh]; the
+  general statement is `misplaced_mem` [proof]. A helper renamed by a lowering change does not
+  change the projection (Q1-g) [exh];
+- a content digest per file, by contrast, fires on both (Q1-f, Q2-e for the forgotten override,
+  Q1-g for the renamed helper) and does not say which item moved [exh]. It is a cheaper lock with
+  false alarms on lowering changes, not a placement check.
+
+Neither catches a forgotten override on a first generation with nothing accepted before it; that
+case is left to review of the diff [hyp].
+
+### The seven questions
+
+| # | question | answer | basis |
+| --- | --- | --- | --- |
+| 1 | a forgotten item override | no logical check can see it: the layout without the override is valid (Q1-a: `derive` and `audit` both `[]`). The record of generated files catches it when the override alone produces its file (A-H2); a manifest of the accepted output catches it always (Q1-c). A manifest from a generator that consumed the derived request never does (Q1-e) | [exh] Q1-a, Q1-c, Q1-e; [proof] `misplaced_mem`, `manifestCheck_realize` |
+| 2 | one of several overrides to one file forgotten | the list of paths, the tree check and `audit` all agree with it (Q2-b: paths equal shape A's record, `chk` `[]`, `audit` `[]`). The per-file names of the accepted output report exactly the moved item (Q2-c) | [exh] Q2-b, Q2-c; [proof] `misplaced_mem` |
+| 3 | a catch-all prefix | Q3-a reproduces the review's case: the forgotten `Lib.Tri` rule sends three roots into `src/lib.rs` with no error. A rule that accepts only declarations directly in its namespace unless marked `catchAll` reports them (Q3-b) and accepts both shapes (P0); marking `Lib` catch-all silences it by choice (Q3-c). Direct-namespace matching is stricter than longest prefix: a unit whose declarations sit in sub-namespaces needs the flag or more rules | [exh] Q3-a to Q3-c, P0 |
+| 4 | repetition of `dir`/`stem` in override and extra paths | relational paths (`under f`: in the directory named by the unit's default file of the target without its extension; `beside f`: in that file's directory) reproduce shape A byte for byte with 0 literal paths instead of 3 (Q4-a, Q4-b). With a renamed stem the literal override stays at the old path with no error, the relational one follows (Q4-d) | [exh] Q4-a, Q4-b, Q4-d |
+| 5 | several crates in one target | placement needs nothing new: a crate is a path prefix (`dir`) (Q5-a). Identity does: emitted names repeat across crates. The module's request-wide glue rule reports a false `duplicateGlue` (Q5-b), and resolves `enforcedBy` across crates, so a missing enforcer in one crate is hidden by the other's (Q5-d, module `check` `[]`). Keying a root by (source, name) and checking names and enforcers within a namespace taken from the path (`nsDepth`, one number per target) removes both (Q5-c, Q5-d). An override keyed by (name, target) is ambiguous across crates (Q5-f: one override moves both crates' `seed` into one path, giving a duplicate path) | [exh] Q5-a to Q5-f; the module's rule is on `main` and not changed here |
+| 6 | unknown or mistyped extensions | checkable without a new statement: a path bound to a target must have the extension of the target's template (Q6-a, Q6-c), an extra file one of the templates' extensions (Q6-b, Q6-d). Not caught: a wrong extension inside the known set (Q6-d2), and a mistyped template, which defines the known set itself (Q6-e); the tree check catches both | [exh] Q6-a to Q6-e, Q6-d2 |
+| 7 | the Export across placement | resolution copies the Export: every resolved placement carries exactly `exportOf r p` (`resolveOne_export`), and with no derivation error the resolved exports are the Export's, in order (`resolve_exports`). The file-assembly step is checked as multiset equality on the fixtures: shape A, its variants (no override, relational, two path typos, A2 with an override forgotten) and shape B with per-target sources (Q7-a, Q7-b). With a missing rule the exports are not preserved (Q7-c), and `derive` reports `noUnit` | [proof] `resolveOne_export`, `resolve_exports`; [exh] Q7-a to Q7-c |
+
+The review's other counterexamples, each accepted by `derive` and reported by `audit` by name:
+an undeclared target id (R-c, where the tree check reports only `missingFile ""`), a mistyped
+path key (R-d), a duplicate root (R-e; the tree check reports it as a duplicate name in a file),
+and a unit with no roots (R-f) [exh].
+
+### Candidates for the independent check, compared
+
+| candidate | catches Q1 | catches Q2 | user states more | independent of a Layout error | label |
+| --- | --- | --- | --- | --- | --- |
+| list of generated files (record) | only if the override alone makes its file | no | no | yes, if written by another run | [exh] A-H2, Q2-b |
+| per-file manifest written by the generator | yes, from the accepted output | yes, from the accepted output | no | no, if the generator consumed the derived request | [proof] `manifestCheck_realize`; [exh] Q1-c, Q1-e, Q2-c |
+| item names read back from the files | as the manifest | as the manifest | no | as the manifest; also checks the printer | [hyp] not built |
+| content digest per file | yes, without naming the item | yes, without naming the item | no | from the accepted output; false alarms on lowering changes | [exh] Q1-f, Q1-g, Q2-e |
+| relational override | no (a forgotten relation is forgotten) | no | no, less: removes the repeated `dir`/`stem` | n/a | [exh] Q4-a, Q4-d |
+| exhaustive prefixes, explicit catch-all | n/a | n/a | one flag per catch-all | n/a | [exh] Q3-b, Q3-c |
+
+### What the user states, what is derived, what is checked independently
+
+| | stated by the user | derived | checked independently (source) |
+| --- | --- | --- | --- |
+| Export | emitted names, sources, roles, `enforcedBy`, targets per root, root order | nothing; copied into the request unchanged (`resolve_exports`) | multiset of exports per request against the accepted request [exh] |
+| units | per unit: prefix, `dir`, `stem`, targets; `catchAll` where meant | the unit of each root | `nestedUnderUnit`, `undeclaredTarget`, `unknownPathKey`, `emptyCodeFile` (Layout and Export alone) |
+| targets | id, template, whether it carries exports, `nsDepth` | default paths | extensions of bound paths against the template (Layout alone) |
+| overrides | per item leaving its unit's file: name, target, and a relation or a path | the path | per-file names against the accepted output (physical) |
+| extra data files | per unit: a relation or a path | the path | extension in the known set (Layout alone); the record of files (physical) |
+| hand-written files | nothing (or a stated list) | `handWrittenOf tree` | the tree check, which cannot see absorption (`check_derived`) |
+| names across crates | nothing beyond `nsDepth` | the namespace of each item | duplicates and enforcers within a namespace |
+
+### Mutants
+
+`mutants.py` mutates `FilePlacement.lean` six times; the unmutated concatenation compiles with no
+error, and each mutant is rejected with errors in every case it names [exh, run once]:
+
+| mutant | named cases | errors | in |
+| --- | --- | --- | --- |
+| misplaced clause dropped from `manifestCheck` | `misplaced_mem`, Q1-c, Q2-c | 4 | those, and `manifestCheck_realize`, whose proof depends on the clause structure |
+| `enforcedBy` dropped in `resolveOne` | `resolveOne_export`, Q7-a | 12 | also ShapeA, Q4-a, Q5-d, Q7-b; not ShapeB, whose guards compare names only |
+| every rule a catch-all | Q3-b | 1 | Q3-b |
+| `under` computed as `beside` | Q4-a | 2 | Q4-a, Q4-d |
+| override extension check off | Q6-a | 2 | Q6-a, Q6-c |
+| override files dropped in `derive` | Q7-a | 35 | 17 cases |
+
+### Deviation from `PREDICTION-2.md`
+
+One prediction was wrong. Q6-d expected `audit` `[]` for an extra file `.json` in shape A,
+meant as a wrong extension inside the known set; but shape A has no `json` template, so it is
+outside the known set and `audit` reports `unknownExtension` [exh]. The guard records the observed
+value with a comment; the case the prediction meant was added after the build as Q6-d2 (`.rs`),
+where `audit` is `[]`. Every other case gave exactly the predicted value on the first build that
+parsed; the first two builds failed on fixture syntax (field and argument indentation), before any
+guard was evaluated as predicted. All four theorems compiled as stated in `PREDICTION-2.md`, and
+use the axioms `propext`, `Classical.choice`, `Quot.sound`. `resolve` was rewritten without loops
+for the theorems; every guard of `ShapeA.lean` and `ShapeB.lean` holds unchanged (P0).
+
+### Limits of the follow-up
+
+- Everything except the four theorems is a test on the fixtures. The manifests are written by
+  hand as what a generator would print; no generator was run and no generated file was read.
+- `manifestCheck_realize` models a generator that follows the request exactly. Whether a real
+  generator's printed names equal the export names is not checked here.
+- The accepted output as comparator is a hypothesis about the workflow; it does not exist for a
+  first generation.
+- `nsDepth` assumes a namespace is a path prefix (true of a Rust crate directory, not of a module
+  tree declared by hand). Enforcers are matched across targets within a namespace.
+- `audit` is a scratch check beside `derive`; no Layout DSL or public API is proposed.
 
 ## Reproduce
 
@@ -161,6 +292,7 @@ From a checkout of the branch, with elan installed:
 
 ```bash
 cd research/file-placement && lake build
+python3 -I mutants.py <scratch directory>
 cd ../.. && python3 -I scripts/lint-experiments.py --strict .
 ```
 
@@ -169,6 +301,7 @@ cd ../.. && python3 -I scripts/lint-experiments.py --strict .
 | file | sha256 | recorded at (UTC) |
 | --- | --- | --- |
 | `PREDICTION.md` | `d139d48ab24b17835ff010b04a3260783ecd7e33d3a2e53456cf4c85cdb84b84` | 2026-12-21T02:11:39Z |
+| `PREDICTION-2.md` | `ba6c02f0c1987827e6a410f3accd56817f9efd6c45cc779a5c142dc8b4cd9edd` | 2026-12-21T05:19:39Z |
 
 `PREDICTION.md` was written and its hash recorded before any Lean file or Lake file of this
 directory existed and before anything was compiled. It was not changed afterwards. The time is
@@ -176,5 +309,10 @@ self-reported; no third party witnessed it.
 
 Changes after the record, none to a case or an expected list: the `[[lean_lib]]` entries of
 `lakefile.toml` were split into one library per module with a name only, because the placement
-collector accepts no `roots` key; the two mutants above and the probe were added as checks and are
-not in the prediction. The first build gave every predicted result.
+collector accepts no `roots` key; the two hand-run mutants of the first study and the probe were
+added as checks and are not in the prediction. The first build gave every predicted result.
+
+`PREDICTION-2.md` was written and its hash recorded before any change to `FilePlacement.lean`,
+before `Independent.lean` and `mutants.py` existed, and before any new build. It was not changed
+afterwards; the time is self-reported. Changes after the record: the guard of Q6-d records the
+observed value instead of the predicted one, and case Q6-d2 was added (see the deviation above).
