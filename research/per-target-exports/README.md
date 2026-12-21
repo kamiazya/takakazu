@@ -4,11 +4,13 @@ This directory is research. It is the trial, in the sense of the placement polic
 Incubation, of a change to the module `Evidentc/GenerationRequest.lean` on this branch: exports are
 identified per output target. Nothing here is placed, and nothing on `main` builds on it. The
 route is 3, a branch of this repository with a draft pull request. The base is
-`6e531c70cece6e6f861e179bffc7575d46e41d98`, the module as on the branch that places it.
+`6e531c70cece6e6f861e179bffc7575d46e41d98`, the module as on the branch that placed it; its tree is the
+tree of `main` at `ffff998ced64671ad689bcaca2f32cf1d352cb73`, where #854 placed it, onto which the
+trial's commits were moved before they were pushed.
 
 | File | What it is |
 | --- | --- |
-| `PerTarget.lean` | a neutral two-target fixture (Rust and WESL), 5 accepted cases (L2 is a recorded limit) and the negative controls N1 to N11; its build fails unless each case gives exactly the expected list of violations |
+| `PerTarget.lean` | a neutral two-target fixture (Rust and WESL), 5 accepted cases (L2 is a recorded limit) and the negative controls N1 to N12; its build fails unless each case gives exactly the expected list of violations |
 | `Earlier.lean` | the trial of draft pull request #841 (`research/generation-request/Trial.lean` at `b54f31d`), with one mechanical change (N16's list names the target) |
 | `Compat.lean` | the theorem that a request whose files all have one target is accepted exactly when the earlier `Valid` holds |
 | `mutants.sh` | the mutation check: four mutants of the per-target rules, and a control |
