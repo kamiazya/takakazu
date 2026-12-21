@@ -150,7 +150,7 @@ pre-registration, whose original is not published.
 ### Mapping
 
 See [Mapping of unit 1](#mapping-of-unit-1). The module file of the trial commit is the file
-placed with two passages of its module documentation changed
+placed with two passages of its module documentation changed and two wordings corrected
 ([The documentation of `GenerationRequest`](#the-documentation-of-generationrequest)).
 
 ### Licence and provenance
@@ -239,7 +239,7 @@ incubated by a trial.
 | Licence of the placed file | no SPDX line; under the repository licence, `AGPL-3.0-only` with the takakazu Output Exception, as the other files of `Evidentc/` |
 | Licence of the trial | the same: the files of the trial commit carry no SPDX line and are under the repository licence |
 | Licence of the destination | the same (`Evidentc/`, the repository licence) |
-| Copied, adapted or written anew | Adapted (documentation only). `Evidentc/GenerationRequest.lean` is the trial blob `6cf42bf41ed7` with two passages of its module documentation changed by the placing pull request; no code, statement, proof, docstring or example changed. The axiom shard is copied unchanged (blob `35e4b44c0c05`). No code of the trial directory is copied or adapted. The trial's README says that the module was adapted from an unpublished scratch prototype by the same author, written outside this repository; this record cannot check that prototype. |
+| Copied, adapted or written anew | Adapted (documentation only). `Evidentc/GenerationRequest.lean` is the trial blob `6cf42bf41ed7` with two passages of its module documentation changed and two wordings corrected (the docstring of `exportable`, and the sentence on `partial def`) by the placing pull request (now blob `b0cf3847b471`); no code, statement, proof or example changed. The axiom shard is copied unchanged (blob `35e4b44c0c05`). No code of the trial directory is copied or adapted. The trial's README says that the module was adapted from an unpublished scratch prototype by the same author, written outside this repository; this record cannot check that prototype. |
 | Authors | The commits that wrote the files (`fb39baa`, amended into `b863296`, and `b54f31d`) have the author `Claude`, an AI coding agent, and were pushed under the repository owner's account. The change of the module documentation is made by the placing pull request. |
 | Third-party code | None. |
 | Relicensing | None needed: the files were written under the destination's licence and keep it. |
