@@ -779,3 +779,19 @@ two outcomes applies or gives a reason.
    this trial; it does not count L6 as caught for anything trial 4 asked of M6.
 
 Nothing else above is changed.
+
+## Amendment 2 (before any run)
+
+Two clarifications from the review of record of `a6f7c26`, committed before any trial code or
+run. Neither changes a prediction, and the first makes one outcome stricter.
+
+1. **N6-P3 came from rule F.** Its statement and inputs were written in the post hoc section of
+   rule F at `d495026` (lines 569 to 572), before any run; Amendment 1 made it registered
+   evidence. Rule F was written after the error sets of L7 and L8 were known; the error set of L6
+   was derived by reading its proofs.
+2. **The pair L6 and P3, stated in full.** It is caught if either holds: (a) L6 does not build,
+   `excluded_of_no_own_claim_about` is in its error set, and N6-P3 elaborates as Amendment 1 item 1
+   requires; or (b) L6 builds and a guard or theorem of P3 then fails (line 439, unchanged).
+   Otherwise it is **not caught**. In particular, when N6-P3 does not elaborate, the pair is
+   recorded as **not caught**, not Incomplete. This replaces the outcome "Incomplete" for this
+   pair in Amendment 1 item 1; it is the stricter of the two.
