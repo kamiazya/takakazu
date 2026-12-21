@@ -499,3 +499,35 @@ Names T, as section 1 requires, before any grid, comparison or control is run ag
 - **`Offer.generateUnder`** returns `.error (.inr [])` on the branch where the selected offer
   does not match; `selectUnder_check` at T shows that branch is not reached. If a cell reaches
   it, the cell is reported and P3 fails for it.
+
+### Amendment 3 (2026-12-21, before results)
+
+The registered grid cannot be run in this environment as written. Measured on T before any
+registered step: about 108 ms per cell (47 ms with the reuse of item 3 below), mostly
+`Plan.code?`; 637,632 cells for each of 16 paths would take about 133 CPU hours. This amendment
+changes how much is run, not what any verdict means.
+
+1. **Product and zero copy:** every cell of the grid and of the subset, as registered.
+2. **Mutants:** each mutant runs the grid in the registered cell order and stops at the first
+   cell in which a registered check fails for it; it is then caught, which is what a full run
+   would also record. A mutant that is not caught runs every cell. Nothing is judged caught that
+   a full run would not judge caught. The per-mutant counts of failing cells, which a full run
+   would give, are not reported.
+3. **Reuse inside the harness:** the strict result and `PlanV0`'s result are computed once for
+   each distinct pair of requirement list and claim list and reused across cells; the selection
+   is read from the value `generateUnder` returns. Both are decided before outputs, and the
+   reused values are the same computation.
+4. **`PlanV0`'s input is built by the trial package**, from the cell's policy, by its own
+   construction, not by T's `Policy.request`; the construction is checked against the oracle's
+   request in every cell. Otherwise the strict reference would depend on T.
+5. **`strictView` in refused cells.** T returns no record when the selection is refused, so the
+   field cannot be compared there. In those cells that sub-check of P0 is **not compared**, and
+   P0's verdict states the number of such cells; it cannot hold for them. If the design requires
+   the field there, that is a finding against T, reported as such.
+6. **Copies inline `feasibleCandidates` and `findFeasible`**, so that the reference check of
+   section 6 does not reach their library versions.
+7. **Disclosed: a development run against T before the registered order.** `Guards` (18 pass),
+   the single cases E1–E13 (all pass against T), and about 2,500 grid cells printed but not
+   compared with the oracle. No mutant, control or comparison was run.
+8. **Processes:** up to four harness processes at a time, on disjoint ranges of cells, merged in
+   cell order; builds stay one at a time.
