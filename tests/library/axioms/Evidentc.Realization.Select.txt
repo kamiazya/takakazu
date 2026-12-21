@@ -1,13 +1,18 @@
+'Evidentc.Realization.Candidate.assurance_met_of_satisfied' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.excluded_of_no_claim_about' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.excluded_of_no_own_claim_about' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evidentc.Realization.Candidate.excluded_of_own_unsatisfied' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.excluded_of_unmet' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.facts_claims_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.facts_of_own_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.meets_of_exclusions_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Candidate.own_met_of_exclusions_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.profile_eq' does not depend on any axioms
 'Evidentc.Realization.Candidate.profile_of_own_nil' does not depend on any axioms
+'Evidentc.Realization.Candidate.unmet_own_first' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Candidate.unmet_profile_last' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.Admitted.admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.Admitted.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.retarget_of_none' does not depend on any axioms

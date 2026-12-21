@@ -1,0 +1,16 @@
+/dev/vda          258020 68843      1552  98% /
+(first E build killed by the agent's own 600 s background limit at 195/251; resumed)
+lake build
+  rc=0 wall=273s peak_total_rss=1.97GiB peak_single=1.86GiB killed=False
+lake env lean --run <scratch>/tk-t2/research/realization-offer-trial/oracle/stmtdiff/StmtDiff.lean Evidentc.Realization.Select Evidentc.Realization.SelectControls
+  rc=0 wall=28s peak_total_rss=2.38GiB peak_single=2.28GiB killed=False
+lake build Evidentc.Realization.Select
+  rc=0 wall=3s peak_total_rss=0.66GiB peak_single=0.55GiB killed=False
+lake build
+  rc=0 wall=3s peak_total_rss=0.90GiB peak_single=0.79GiB killed=False
+lake env lean --run <scratch>/tk-t2/research/realization-offer-trial/oracle/stmtdiff/StmtDiff.lean Evidentc.Realization.Select Evidentc.Realization.SelectControls
+  rc=0 wall=2s peak_total_rss=2.39GiB peak_single=2.29GiB killed=False
+bash tests/library/check.sh --update
+  rc=0 wall=65s peak_total_rss=0.05GiB peak_single=0.02GiB killed=False
+lake env lean <work>/out/OfferTrial/T6Spec.lean
+  rc=0 wall=2s peak_total_rss=0.46GiB peak_single=0.36GiB killed=False

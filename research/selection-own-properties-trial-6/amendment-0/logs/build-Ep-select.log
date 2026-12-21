@@ -1,0 +1,14 @@
+⚠ [5/8] Replayed Evident.Verification.Assurance
+warning: Evident/Verification/Assurance.lean:1197:83: This simp argument is unused:
+  ha
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [combineAssumptions, List.mem_flatMap, Claim.carried, List.mem_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+✔ [7/8] Built Evidentc.Realization.Select (2.4s)
+Build completed successfully (8 jobs).

@@ -1,0 +1,7 @@
+# Axioms of the five theorems at E′ (tests/library/check.sh --update, shard tests/library/axioms/Evidentc.Realization.Select.txt; 2272 theorems checked, check-axioms.py accepted the aggregate)
+'Evidentc.Realization.Candidate.assurance_met_of_satisfied' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Candidate.excluded_of_own_unsatisfied' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Candidate.own_met_of_exclusions_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Candidate.unmet_own_first' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Candidate.unmet_profile_last' depends on axioms: [propext, Classical.choice, Quot.sound]
+# Allowed: propext, Classical.choice, Quot.sound. Other axioms (sorryAx among them): none.

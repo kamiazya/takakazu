@@ -1,0 +1,169 @@
+# Tool E (trial 4 oracle/stmtdiff/StmtDiff.lean, sha256 02a5566a…777f, from 5511130) on
+# Evidentc.Realization.Select Evidentc.Realization.SelectControls, at E (eb2b02f) and E′ (eb2b02f + changes (i)-(iii), uncommitted).
+# Label: checked before registration (feasibility).
+# Regex over the full constant names of tool E's lines (component-wise):
+#   (^|\.)(eq_[0-9]+|eq_def|eq_unfold|match_[0-9]+(_[0-9]+)?|splitter|_proof_[0-9]+|proof_[0-9]+|_auxLemma[^.]*|_sparseCasesOn_[0-9]+|«?_aux_[^»]*»?)(\.|$)
+# E: 152 names; E′: 152 names; identical: yes
+# None of them belongs to the five theorems (no name with prefix of the five at E′).
+# Count by last component (E, equal at E′):
+#       88 _proof_<n>
+#        4 _sparseCasesOn_<n>
+#        4 else_eq
+#       18 eq_<n>
+#       17 match_1_<n>
+#       14 match_<n>
+#        6 splitter
+#        1 «_aux_Evidentc_Realization_SelectControls___elabRules_Evidentc_Realization_SelectControls_command#private_names_exist_[_,,]_1»
+# --- names (E = E′):
+Evidentc.Realization.SelectControls.unclaimed_not_admitted.match_1_1
+Evidentc.Realization.SelectControls.«_aux_Evidentc_Realization_SelectControls___elabRules_Evidentc_Realization_SelectControls_command#private_names_exist_[_,,]_1»
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_1
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_10
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_11
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_12
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_13
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_14
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_15
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_16
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_17
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_18
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_19
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_2
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_20
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_21
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_22
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_23
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_24
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_25
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_26
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_27
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_28
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_29
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_3
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_30
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_31
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_32
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_33
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_34
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_35
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_36
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_37
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_38
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_39
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_4
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_40
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_41
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_42
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_43
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_44
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_45
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_46
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_47
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_48
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_49
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_5
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_50
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_51
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_52
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_53
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_54
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_55
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_56
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_57
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_6
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_7
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_8
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq._proof_9
+Evidentc.Realization.Selection.instDecidableEqDecision.decEq.match_1
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_1
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_10
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_11
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_12
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_13
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_14
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_15
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_16
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_17
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_18
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_19
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_2
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_20
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_21
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_3
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_4
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_5
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_6
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_7
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_8
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq._proof_9
+Evidentc.Realization.Selection.instDecidableEqExclusion.decEq.match_1
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq._proof_1
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq._proof_2
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq._proof_3
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq._proof_4
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq._proof_5
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq._proof_6
+Evidentc.Realization.Selection.instDecidableEqRecord.decEq.match_1
+Evidentc.Realization.Selection.instDecidableEqStep.decEq._proof_1
+Evidentc.Realization.Selection.instDecidableEqStep.decEq._proof_2
+Evidentc.Realization.Selection.instDecidableEqStep.decEq._proof_3
+Evidentc.Realization.Selection.instDecidableEqStep.decEq._proof_4
+Evidentc.Realization.Selection.instDecidableEqStep.decEq.match_1
+Evidentc.Realization.Selection.instReprDecision.repr.match_1
+Evidentc.Realization.Selection.instReprExclusion.repr.match_1
+Evidentc.Realization.Selection.retarget.match_1
+Evidentc.Realization.applyTie._sparseCasesOn_1
+Evidentc.Realization.applyTie._sparseCasesOn_1.else_eq
+Evidentc.Realization.applyTie._sparseCasesOn_2
+Evidentc.Realization.applyTie._sparseCasesOn_2.else_eq
+Evidentc.Realization.applyTie.match_1
+Evidentc.Realization.assuranceExclusions.match_1
+Evidentc.Realization.eq_of_map_nodup.match_1_1
+Evidentc.Realization.exclusions._sparseCasesOn_1
+Evidentc.Realization.exclusions._sparseCasesOn_1.else_eq
+Evidentc.Realization.exclusions.match_1
+Evidentc.Realization.hardExclusions.match_1
+Evidentc.Realization.keptBy.eq_1
+Evidentc.Realization.keptBy.eq_2
+Evidentc.Realization.keptBy_equal.match_1_1
+Evidentc.Realization.keptBy_nil.match_1_1
+Evidentc.Realization.mem_of_mem_keptBy.match_1_1
+Evidentc.Realization.selectWith_refused_iff.match_1_1
+Evidentc.Realization.selectWith_refused_iff.match_1_3
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.Selection.retarget.match_1.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.Selection.retarget.match_1.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.Selection.retarget.match_1.splitter
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.applyTie.match_1.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.applyTie.match_1.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.applyTie.match_1.splitter
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.assuranceExclusions.match_1.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.assuranceExclusions.match_1.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.assuranceExclusions.match_1.splitter
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives._sparseCasesOn_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives._sparseCasesOn_1.else_eq
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.match_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.match_1.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.match_1.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.match_1.splitter
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives.match_4
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_chosen_mem.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_chosen_unique.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_duplicateNames.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_duplicateSubjects.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_refused.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_ne_tieBroken.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_tie_mem.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.compareByObjectives_tie_of_kept.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors.match_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors.match_1.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors.match_1.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors.match_1.eq_3
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.decideSurvivors.match_1.splitter
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.eq_singleton_of_nodup.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.exclusions.match_1.eq_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.exclusions.match_1.eq_2
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.exclusions.match_1.splitter
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.keptBy_singleton.match_1_1
+_private.Evidentc.Realization.Select.0.Evidentc.Realization.survivors.eq_1
