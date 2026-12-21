@@ -1,0 +1,18 @@
+# P1: the constants that tool E must report as differing between main 357c838 and E = eb2b02f,
+# on Evidentc.Realization.Select and Evidentc.Realization.SelectControls (PREREGISTRATION.md, P1).
+# One entry per line, relative to Evidentc.Realization. A differing constant is attributed to an
+# entry when its name is the entry or begins with the entry and a dot (for example
+# Selection.Candidate.own._default to Selection.Candidate.own, or an equation lemma
+# Selection.Candidate.profile.eq_1 to Selection.Candidate.profile). Constants that Lean generates
+# for the structure Selection.Candidate are accepted by the rules of P1-generated.txt; together
+# they stand for the entry "the structure Selection.Candidate", which must differ through at least
+# one of them.
+Selection.Candidate.own
+Selection.Candidate.profile
+Candidate.facts_claims_perm
+selectWith_claims_perm
+SelectControls.realizesAbout_as_written
+Candidate.profile_of_own_nil
+Candidate.facts_of_own_nil
+Candidate.excluded_of_no_own_claim_about
+Candidate.profile_eq

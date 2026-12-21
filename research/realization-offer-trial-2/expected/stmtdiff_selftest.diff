@@ -1,0 +1,2 @@
+- Evidentc.Realization.selectWith_profile	∀ (p : Evident.Verification.Assurance.Profile) (q : Evident.Computation.Quality.Requirement) (ks : List Evidentc.Realization.Selection.Candidate), Eq (Evidentc.Realization.selectWith p q ks).profile (Option.some p)
++ Evidentc.Realization.selectWith_profile	∀ (p : Evident.Verification.Assurance.Profile) (q : Evident.Computation.Quality.Requirement) (ks : List Evidentc.Realization.Selection.Candidate), Eq (Option.some p) (Evidentc.Realization.selectWith p q ks).profile

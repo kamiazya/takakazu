@@ -1,0 +1,115 @@
+diff --git a/Evidentc/Realization/Metrics.lean b/Evidentc/Realization/Metrics.lean
+new file mode 100644
+index 0000000..2de7d9d
+--- /dev/null
++++ b/Evidentc/Realization/Metrics.lean
+@@ -0,0 +1,40 @@
++import Evident.Computation.Quality
++
++/-!
++# The compiler's metrics of a realization
++
++The metrics under which the compiler states the values of a candidate realization, defined
++once here. `Evident.Computation.Quality.Metric` is the general notion (a name and a
++direction), and this module only names two of its values:
++
++* `Metrics.maxError`: the bound of the error that a realization's accuracy states, as a
++  natural number in the unit of the model's value. Lower is better.
++* `Metrics.divisions`: a static count of the division and remainder operations written in an
++  implementation. It is a count, not a measurement of speed. Lower is better.
++
++The values themselves are given elsewhere: `Evidentc.Realization.Offer` computes them from a
++realization (`errorBound` of its accuracy, and `StaticCost.divisions` of its checked program),
++and the examples of `Evidentc.Realization.Select` write them by hand. The other static counts
++(`Metrics.selections`, `Metrics.loops`, `Metrics.operations`) are defined in
++`Evidentc.Realization.Offer`, their only user.
++-/
++
++namespace Evidentc.Realization.Metrics
++
++open Evident.Computation.Quality (Metric)
++
++/-- The bound of the error that a realization's accuracy states: `0` when exact, `t` when the
++result is within `t` of the model's value, in the unit of that value. A proved bound, the
++accuracy of a candidate as a metric. Lower is better. -/
++def maxError : Metric := { name := "maxError", lowerIsBetter := true }
++
++/-- A static count of the division and remainder operations written in an implementation
++(for a derived candidate, `StaticCost.divisions` of its checked program). A count, not a
++measurement of speed. Lower is better. -/
++def divisions : Metric := { name := "divisions", lowerIsBetter := true }
++
++-- The names and directions are the ones the selection reads and records.
++#guard maxError == { name := "maxError", lowerIsBetter := true }
++#guard divisions == { name := "divisions", lowerIsBetter := true }
++
++end Evidentc.Realization.Metrics
+diff --git a/Evidentc/Realization/Offer.lean b/Evidentc/Realization/Offer.lean
+index 65cb679..77b7bcb 100644
+--- a/Evidentc/Realization/Offer.lean
++++ b/Evidentc/Realization/Offer.lean
+@@ -1,4 +1,5 @@
+ import Evidentc.Backend.Count
++import Evidentc.Realization.Metrics
+ import Evidentc.Realization.Plan
+ import Evidentc.Realization.Select
+ 
+@@ -105,11 +106,7 @@ structure Offer (m : α → Nat) (need : Need Site α) (conv : Convention need.i
+ 
+ namespace Metrics
+ 
+-/-- The bound of the error that the realization's accuracy states. Lower is better. -/
+-def maxError : Metric := { name := "maxError", lowerIsBetter := true }
+-
+-/-- The static count of division and remainder operations (`StaticCost.divisions`). -/
+-def divisions : Metric := { name := "divisions", lowerIsBetter := true }
++-- `Metrics.maxError` and `Metrics.divisions` are defined in `Evidentc.Realization.Metrics`.
+ 
+ /-- The static count of selections (`StaticCost.selections`). -/
+ def selections : Metric := { name := "selections", lowerIsBetter := true }
+diff --git a/Evidentc/Realization/Select.lean b/Evidentc/Realization/Select.lean
+index eef01c0..23e5a73 100644
+--- a/Evidentc/Realization/Select.lean
++++ b/Evidentc/Realization/Select.lean
+@@ -1,5 +1,6 @@
+ import Evident.Computation.Quality
+ import Evident.Verification.Assurance
++import Evidentc.Realization.Metrics
+ 
+ /-!
+ # Selecting a candidate by a quality requirement, with the record of the selection
+@@ -322,7 +323,8 @@ Relative to the second version, where `select` was a public entry beside `select
+ 
+ ## The examples
+ 
+-The examples at the end use three metrics. `maxError` is a proved bound of the error, the
++The examples at the end use three metrics. `maxError` (`Metrics.maxError`, defined with
++`divisions` in `Evidentc.Realization.Metrics`) is a proved bound of the error, the
+ accuracy of a candidate as a metric. `divisions` is a static count of division and remainder
+ operations in the implementation's text: it is not a measurement of speed, and "fewest
+ divisions first" below is not "fastest first". `inputBits`, where more is better, is the
+@@ -1935,11 +1937,7 @@ theorem selectWith_tieBroken_admitted {n : String} {names : List String}
+ 
+ namespace Example
+ 
+-/-- A proved bound of the error: the accuracy of a candidate, as a metric. -/
+-def maxError : Metric := { name := "maxError", lowerIsBetter := true }
+-
+-/-- A static count of division and remainder operations, not a measurement of speed. -/
+-def divisions : Metric := { name := "divisions", lowerIsBetter := true }
++open Metrics (maxError divisions)
+ 
+ /-- The width of the inputs served: more is better. -/
+ def inputBits : Metric := { name := "inputBits", lowerIsBetter := false }
+diff --git a/Evidentc/Realization/SelectControls.lean b/Evidentc/Realization/SelectControls.lean
+index 1feca24..00fc2d2 100644
+--- a/Evidentc/Realization/SelectControls.lean
++++ b/Evidentc/Realization/SelectControls.lean
+@@ -83,6 +83,7 @@ namespace Evidentc.Realization.SelectControls
+ 
+ open Evident.Computation Evident.Verification
+ open Evidentc.Realization Evidentc.Realization.Selection Evidentc.Realization.Example
++open Evidentc.Realization.Metrics (maxError divisions)
+ 
+ /-! ## 1. The comparison on given verdicts is not reachable -/
+ 

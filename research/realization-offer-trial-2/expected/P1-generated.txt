@@ -1,0 +1,71 @@
+# The names that Lean v4.36.0 generates for a structure, fixed before any run of trial 5.
+#
+# Source: the Lean sources of the pinned toolchain (leanprover/lean4:v4.36.0, the files under
+# src/lean of the elan toolchain), read on 2026-12-21. Not taken from the output of trial 4.
+# The rules apply to the structure S = Evidentc.Realization.Selection.Candidate, with
+# constructor S.mk. A line is: a pattern, a tab, the source that generates the name.
+# `<n>` stands for a natural number, `<field>` for a field name of S.
+#
+# Inductive auxiliary constructions: Lean/Elab/MutualInductive.lean, mkAuxConstructions
+# (lines 1546-1562), names from Lean/AuxRecursor.lean (lines 16-24), Meta/Constructions/CtorIdx.lean
+# (mkCtorIdxName), Meta/Constructions/CtorElim.lean (mkCtorElimName, mkCtorElimTypeName),
+# Meta/Constructions/NoConfusion.lean (mkNoConfusionTypeName, and `noConfusion` at line 211;
+# the constructor's `noConfusion` at line 294); the list of reserved suffixes in Lean/AutoDecl.lean
+# (lines 38-45).
+S.rec	the recursor of the inductive type (kernel)
+S.casesOn	mkCasesOn
+S.recOn	mkRecOn
+S.ctorIdx	mkCtorIdx
+S.ctorElim	mkCtorElim
+S.ctorElimType	mkCtorElim
+S.noConfusionType	mkNoConfusion
+S.noConfusion	mkNoConfusion
+S.below	mkBelow
+S.below_<n>	mkBelow, nested occurrences (AutoDecl.lean line 41)
+S.brecOn	mkBRecOn
+S.brecOn_<n>	mkBRecOn, nested occurrences (AutoDecl.lean line 41)
+S.ndrec	reserved suffix (AutoDecl.lean line 43)
+S.ndrecOn	reserved suffix (AutoDecl.lean line 43)
+S.ofNat	reserved suffix (AutoDecl.lean line 43)
+S.toCtorIdx	reserved suffix (AutoDecl.lean line 43)
+#
+# The constructor: the kernel adds S.mk; Lean/Meta/Injective.lean mkInjectiveTheoremNameFor
+# (line 105) and mkInjectiveEqTheoremNameFor (line 122); Lean/Meta/SizeOf.lean
+# mkSizeOfSpecLemmaName (line 189); AutoDecl.lean line 38 (`elim`, `noConfusion` of a
+# constructor); Lean/Structure.lean mkFlatCtorOfStructCtorName (line 245), added by
+# Lean/Elab/Structure.lean mkFlatCtor (lines 1230-1241).
+S.mk	the constructor (kernel)
+S.mk.inj	mkInjectiveTheorems
+S.mk.injEq	mkInjectiveTheorems
+S.mk.sizeOf_spec	mkSizeOfInstances
+S.mk.elim	reserved suffix of a constructor (AutoDecl.lean line 38)
+S.mk.noConfusion	mkNoConfusion (constructor form)
+S.mk._flat_ctor	mkFlatCtor (the flat constructor used by structure instance notation)
+#
+# sizeOf: Lean/Meta/SizeOf.lean, `_sizeOf` functions (line 170) and the instance (line 439).
+S._sizeOf_<n>	mkSizeOfFns
+S._sizeOf_inst	mkSizeOfInstances
+#
+# Fields: projections are not generated names here. The projection of the new field is the
+# listed entry Selection.Candidate.own; the projections of the other fields must not differ.
+# Default values: Lean/Structure.lean lines 297 and 303.
+S.<field>._default	the default value of a field (only `own` has one)
+S.<field>._inherited_default	an inherited default value (S has no parent; expected absent)
+#
+# `deriving Repr`: Lean/Elab/Deriving/Util.lean mkInstName (lines 95-101, name `inst` + class +
+# type, here `instReprCandidate`, in the namespace where the structure is declared) and
+# mkContext (lines 103-115, the auxiliary function `<instance>.repr`, prefix "repr" from
+# Lean/Elab/Deriving/Repr.lean line 116).
+<ns>.instReprCandidate	the derived instance; <ns> is the namespace current at `deriving`, a prefix of Evidentc.Realization.Selection (expected: that namespace itself)
+<ns>.instReprCandidate.repr	its auxiliary function
+#
+# Equation lemmas, for every constant (generated or listed): Lean/Meta/Eqns.lean lines 52-65
+# (`eq_<n>`, `eq_def`, `eq_unfold`). They are attributed to the constant they are about, after
+# removing a prefix `_private.<module>.0.` (Lean/Meta/Eqns.lean mkEqLikeNameFor).
+<constant>.eq_<n>	equation lemma
+<constant>.eq_def	unfolding lemma
+<constant>.eq_unfold	unfolding lemma
+#
+# Note. Tool E prints the type of every constant, and the value only of its 23 listed constants.
+# The value of instReprCandidate.repr is not printed, so tool E cannot see that the printed form
+# of a candidate changes. That change is checked by P41, not by P1.
