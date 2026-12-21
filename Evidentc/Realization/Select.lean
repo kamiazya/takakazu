@@ -409,8 +409,11 @@ Relative to the fourth version, where a candidate was asked the profile alone:
   `selectWith_chosen_meets` and `Selection.Admitted.meets` are unchanged in statement, and the
   profile they state includes the own requirements; `selectWith_chosen_supported` is
   unchanged in statement and covers the requirements of `p` only;
-* new: `Candidate.profile_of_own_nil`, `Candidate.facts_of_own_nil` and
-  `Candidate.excluded_of_no_own_claim_about`.
+* new: `Candidate.profile_of_own_nil`, `Candidate.facts_of_own_nil`,
+  `Candidate.excluded_of_no_own_claim_about`, and the statements of what the own requirements
+  do: `Candidate.excluded_of_own_unsatisfied`, `Candidate.assurance_met_of_satisfied`,
+  `Candidate.unmet_own_first`, `Candidate.unmet_profile_last` and
+  `Candidate.own_met_of_exclusions_nil`.
 
 The order of the exclusion steps and the rule that an excluded candidate is recorded with the
 reasons of the first step that excludes it are unchanged. An own requirement that is unmet is
@@ -1769,6 +1772,60 @@ theorem Candidate.excluded_of_no_own_claim_about {c : Candidate} {r : Assurance.
   Candidate.excluded_of_unmet fun hmet =>
     Assurance.Requirement.not_satisfied_of_no_claim_about hs h
       (Assurance.check_met_iff.1 hmet _ (List.mem_append_left _ hr))
+
+/-- **An own requirement unsatisfied as written excludes the candidate**, whatever the profile.
+It does not need the requirement to state a subject; it subsumes
+`Candidate.excluded_of_no_own_claim_about`, which is kept as it is. -/
+theorem Candidate.excluded_of_own_unsatisfied {c : Candidate} {r : Assurance.Requirement}
+    (hr : r ∈ c.own) (h : ¬ Assurance.Requirement.Satisfied c.claims r) :
+    exclusions q (c.facts p) ≠ [] := by
+  intro he
+  have hm := (Evidentc.Realization.meets_of_exclusions_nil he).2.2
+  change Assurance.check c.claims (c.own ++ p.map (Selection.retarget c.subject)) = .met at hm
+  exact h (Assurance.check_met_iff.1 hm r (List.mem_append_left _ hr))
+
+/-- **Own requirements satisfied as written, and `p` satisfied as asked, give `met`.** -/
+theorem Candidate.assurance_met_of_satisfied {c : Candidate}
+    (hown : ∀ r ∈ c.own, Assurance.Requirement.Satisfied c.claims r)
+    (hp : ∀ r ∈ p, Assurance.Requirement.Satisfied c.claims (Selection.retarget c.subject r)) :
+    (c.facts p).assurance = .met := by
+  show Assurance.check c.claims (c.own ++ p.map (Selection.retarget c.subject)) = .met
+  apply Assurance.check_met_iff.2
+  intro r hr
+  rcases List.mem_append.1 hr with ho | hm
+  · exact hown r ho
+  · obtain ⟨r', hr', rfl⟩ := List.mem_map.1 hm
+    exact hp r' hr'
+
+/-- **The unmet own requirements come first, as written.** -/
+theorem Candidate.unmet_own_first {c : Candidate} {f : List Assurance.Requirement}
+    (h : (c.facts p).assurance = .unmet f) : Assurance.failing c.claims c.own <+: f := by
+  change Assurance.check c.claims (c.own ++ p.map (Selection.retarget c.subject)) = .unmet f at h
+  obtain ⟨rfl, -⟩ := Assurance.check_unmet_iff.1 h
+  change c.own.filter (fun r => !r.holds c.claims) <+:
+    (c.own ++ p.map (Selection.retarget c.subject)).filter (fun r => !r.holds c.claims)
+  rw [List.filter_append]
+  exact List.prefix_append _ _
+
+/-- **The unmet requirements of `p`, as asked, come last, in the order of `p`.** -/
+theorem Candidate.unmet_profile_last {c : Candidate} {f : List Assurance.Requirement}
+    (h : (c.facts p).assurance = .unmet f) :
+    Assurance.failing c.claims (p.map (Selection.retarget c.subject)) <:+ f := by
+  change Assurance.check c.claims (c.own ++ p.map (Selection.retarget c.subject)) = .unmet f at h
+  obtain ⟨rfl, -⟩ := Assurance.check_unmet_iff.1 h
+  change (p.map (Selection.retarget c.subject)).filter (fun r => !r.holds c.claims) <:+
+    (c.own ++ p.map (Selection.retarget c.subject)).filter (fun r => !r.holds c.claims)
+  rw [List.filter_append]
+  exact List.suffix_append _ _
+
+/-- **A candidate without a reason to exclude it meets its own requirements.** -/
+theorem Candidate.own_met_of_exclusions_nil {c : Candidate}
+    (h : exclusions q (c.facts p) = []) : Assurance.check c.claims c.own = .met := by
+  have hm := (Evidentc.Realization.meets_of_exclusions_nil h).2.2
+  change Assurance.check c.claims (c.own ++ p.map (Selection.retarget c.subject)) = .met at hm
+  apply Assurance.check_met_iff.2
+  intro r hr
+  exact Assurance.check_met_iff.1 hm r (List.mem_append_left _ hr)
 
 /-- **A candidate with a reason to exclude it is never selected**, whatever the other
 candidates are: its name is not chosen, and is not the name that a tie rule chose. -/
