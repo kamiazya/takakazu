@@ -2,8 +2,8 @@
 
 A supplementary trial of the feature recorded in `docs/incubation/realization-offer.md`. Its
 preregistration is [PREREGISTRATION.md](PREREGISTRATION.md), committed together with exactly the
-files of `expected/` and this README at `d495026`, before any trial code. Its Amendment 1 is
-committed before any trial code and before any run.
+files of `expected/` and this README at `d495026`, before any trial code. Its Amendments 1 and 2
+are committed before any trial code and before any run (`a6f7c26`, `5dfdbac`).
 
 Trial 4 (`../realization-offer-trial/`) stays as recorded: the change to
 `realization-selection/select` refuted as registered at `140d63b`, P1 incomplete. This trial
@@ -19,7 +19,12 @@ refuted as registered; the preregistration states this before the run (and Amend
 it). Rule F is a post hoc analysis that adds information only; Amendment 1 takes one of its
 theorems, the negation for L6 and P3 (N6-P3), out of it as registered evidence.
 
-Nothing in this directory is a result yet. No trial code exists.
+The trial code was written after Amendment 2 and run on 2026-12-21; the results, the verdicts
+and the deviations are in [results/RESULTS.md](results/RESULTS.md), and the log of the reported run
+is `results/5dfdbac+worktree.log`.
+In short: S (trial 5) is **refuted as registered**, as stated in advance (L6 is caught for P3;
+L6 for P4 and P8, L7 for P4 and L8 for P3(c) are not built, not caught; every other part holds);
+the unit 5 mapping and U3 hold, with deviation D3 flagged in the results.
 
 ## Layout
 
@@ -30,15 +35,35 @@ Nothing in this directory is a result yet. No trial code exists.
 | `expected/P1.txt` | the declarations P1 lists as changed |
 | `expected/P1-generated.txt` | the names Lean v4.36.0 generates for a structure, with the source lines |
 | `expected/hunks-*.diff` | `git diff` texts between the commits compared (C1 to E, C2 to #844, C6a to #847, E to #851) |
+| `OfferTrial/T5Cands.lean` | `xr` (P41(i)) and trial 2's `cD`, `cS`, `cF` without `Offer` (P41(ii)); builds at main and E |
+| `OfferTrial/T5Repr0.lean`, `T5Repr.lean` | P41(i): the guard at main, the guard at E |
+| `OfferTrial/T5S.lean` | at E: P8's single cases, P40, B1, B2, `factsVia`, `profileM6` to `profileM8`, the registered expected values evaluated by the W controls, D0 to D8-P8, N6-P3, the F2 theorems |
+| `OfferTrial/T5U3.lean` | U3(c): the values of `Metrics.maxError` and `Metrics.divisions` by `rfl` (E and M51) |
+| `mains/T5W.lean`, `mains/T5Print.lean` | the W controls; the printed forms of P41 (run with `lake env lean --run`) |
+| `tools/package.py` | assembles the trial package for main, E or M51 (trial 4's `modules.py` first, then the modules) |
+| `tools/classify.py` | P1's classifier and its self-test; P1b(b); the auxiliary rule of U1 to U3; U4's list |
+| `tools/identity.py` | the identity check of `profileM6`, `profileM7`, `profileM8` |
+| `tools/judge.py` | the W controls, the counting rule for L6 to L8 (Amendments 1 and 2), rule F's table |
+| `check.sh`, `run.sh` | one step at a time; every step in the registered order, logged to `results/` |
+| `results/` | the logs of the runs and `RESULTS.md` |
 
-Tool E is used by path from `../realization-offer-trial/oracle/stmtdiff/`, unchanged and
-checked by hash.
+Reused from trial 4 by path, unchanged (checked against `d495026` by `check.sh integrity`): tool E
+(`../realization-offer-trial/oracle/stmtdiff/`), the package templates, `OfferTrial/Base.lean`,
+`Twins.lean`, `Fixture.lean`, `S.lean` (P2(a), P2(b), P3 to P9), `mains/Twins.lean`, and the tools
+`modules.py`, `twins.py`, `errset.py`, `shards.py`, `imports.py`, `mutate.py`.
 
 ## Running
 
-Not yet possible: `check.sh` and `run.sh` are written after the preregistration commit. The
-plan is under "Reproduction and resources" in the preregistration: one Lean build at a time,
-`LEAN_NUM_THREADS=1`, the build cache of trial 4 moved through the worktrees.
+```bash
+export RUSTUP_TOOLCHAIN=1.97.1 LEAN_NUM_THREADS=1
+export TRIAL_CACHE_HOME=<dir with .lake and std/.lake>   # the build cache, moved into each worktree
+export TRIAL_TMPDIR=<dir for temporary copies>           # optional (deviation D1)
+./check.sh integrity      # hashes, pinned commits, blobs, R1, the expected text checks
+./run.sh                  # every step in order; the log goes to results/
+```
+
+`check.sh` uses worktrees under `.work/` and writes outputs under `out/` (both ignored). One Lean
+build at a time; no Mathlib.
 
 ## Draft pull request
 
