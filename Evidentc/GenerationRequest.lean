@@ -43,12 +43,20 @@ request, not mismatched, and nothing requires it to be stated.
 Emissions in files of one target are not compared, so a request whose files all have one target
 is judged as when contract-glue names were unique request-wide.
 
-The direction of a cross-target link is not checked: glue of a shader target that is named as the
-enforcer of a Rust export is accepted like a Rust buffer builder named for a shader item. Whether
-the glue stands between the export and its callers (which code runs first, and where data flows)
-is not in a request, and the choice is the author's. Nor is the extension checked against a list
-of languages: a mistyped or unknown extension (`.RS`, `.wgls`, `.txt`, or none) is an output
-target of its own.
+What a request states, and what it does not. A request states five things apart, and this check
+reads only the first and the last: the output target (the language of a file, from its path);
+where code executes (host or device), which a request does not state; dependencies between
+generated items, which it does not state; data flow between them, which it does not state; and
+enforcement, which contract glue a request names as enforcing an export's precondition
+(`enforcedBy`). The check is about the request as stated. It does not show that the glue runs
+before the export, that it stands between the export and its callers, or that the contract is
+enforced when the code runs: a cross-target link is accepted in either direction (glue of a shader
+target named as the enforcer of a Rust export is accepted like a Rust buffer builder named for a
+shader item), and the choice is the author's. The identity of a contract and the identity of the
+glue that enforces it are kept apart: two glue items of one contract in two other targets are two
+enforcers, and naming them by one name is ambiguous (`ambiguousEnforcer`). Nor is the extension
+checked against a list of languages: a mistyped or unknown extension (`.RS`, `.wgls`, `.txt`, or
+none) is an output target of its own.
 
 `check has tree r` lists every violation (`Error`): a path generated twice or listed twice as
 hand-written, a name exported twice by one file, a contract-glue name used twice in one output

@@ -159,13 +159,14 @@ See [Licence and provenance of unit 1](#licence-and-provenance-of-unit-1). The f
 `research/generation-request/` carry no SPDX line and are under the repository licence. None of
 them is placed.
 
-## Trial 2: `research/per-target-exports` (proposed change to unit 1)
+## Trial 2: `research/per-target-exports` (change to unit 1)
 
 This trial is of a change to the placed unit `generation-request/check`: exports are identified
-per output target. It is proposed by the pull request that adds this section; by its reading of
-[Updating a placed unit](../placement-policy.md#updating-a-placed-unit) the change is not an
-update (it changes the result of `check` for multi-target requests that were accepted before), so
-the change to the unit's file needs the maintainer's own approval, as a change to the policy.
+per output target. Under [Updating a placed unit](../placement-policy.md#updating-a-placed-unit)
+the change is not an update: it changes the result of `check` for requests with several output
+targets that were accepted before, which retires the earlier `check_eq_nil_iff` for those inputs.
+The change to the unit's file is therefore a change to the policy, approved by the maintainer on
+its own, and is made by the pull request that adds this section, together with the code.
 
 ### Location
 
@@ -212,7 +213,11 @@ fixes; the last round, documentation and case N12, was not re-reviewed).
 
 ### Mapping
 
-The module and its axiom shard at the trial commit are the files proposed, unchanged.
+The axiom shard at the trial commit is placed unchanged. The module at the trial commit is placed
+with one paragraph of its module documentation rewritten, to state what a request states and what
+the check does not show (output target, execution, dependency, data flow and enforcement kept
+apart; the identity of a contract kept apart from the identity of the glue that enforces it). No
+declaration, statement, proof or example changed.
 
 ### Licence and provenance
 
@@ -308,4 +313,5 @@ incubated by a trial.
 
 | Unit | Pull request | Record at its placing commit |
 | --- | --- | --- |
-| 1 `generation-request/check` | the pull request that adds this file | this file, at the commit that merges that pull request |
+| 1 `generation-request/check` | #854 | this file, at the commit that merges #854 |
+| 1 `generation-request/check`, per-target exports (trial 2) | the pull request that adds trial 2 | this file, at the commit that merges that pull request |
