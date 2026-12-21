@@ -41,7 +41,7 @@ visible to a generator outside its module), a matcher, an auxiliary recursor (`c
 `recOn`, `brecOn`, `below`), `noConfusion` or `noConfusionType`. A theorem, an axiom, a
 recursor, a constructor, an inductive type and an `opaque` constant are not definitions and are
 rejected: an `opaque` constant has no value that a generator could unfold and lower. A
-`partial def` is an `opaque` constant (its value is the compiled implementation only), and so is
+`partial def` is an `opaque` constant (its Lean body is not its value in the environment), and so is
 an `@[extern]` `opaque`: both are rejected. A `def` keeps its value, its Lean body, when it
 also carries `@[implemented_by]` or `@[extern]`, and at this stage the declaration check accepts
 it because it has that body. How a generator realizes such a definition (from its Lean body, or
@@ -345,7 +345,7 @@ theorem check_derived (has : Lean.Name → Bool) (tree : List String) (r : Gener
     simp only [List.mem_filter, decide_eq_true_eq, handWrittenOf] at hp
     exact absurd hp.1.1 hp.2
 
-/-- Whether `n` names a declaration a generator may lower: a definition of the environment that
+/-- Whether `n` names a declaration the request may export: a definition of the environment that
 Lean does not generate for its own use (see the module documentation). `partial def` and
 `opaque` constants are rejected; a `def` with `@[implemented_by]` or `@[extern]`, a definition by
 well-founded recursion, an instance and a structure projection are accepted. -/

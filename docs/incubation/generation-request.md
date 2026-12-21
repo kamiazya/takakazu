@@ -32,7 +32,7 @@ The feature has one unit: it has one module, in `Evidentc`, and no part in `Evid
 | Route | 3: a branch of this repository with a draft pull request |
 | Repository | `kamiazya/takakazu` |
 | Commit | `b86329645b59d18bdee8c31c52e6043b386dc925`, the trial commit: the module, its axiom shard and the trial directory, on the base `f6cc8eb9998a114293828d98643cbb09abeb73a5`. Its only child on the branch, `b54f31d8de53004ecceec41066d7f8e6a3dafb7b`, changes the trial's `README.md` only (it records the trial commit, the draft pull request and the review). `b863296` amends `fb39baa70971837857b317c97b9e54a868ead2a4`, the commit the review read, in documentation only: the module's documentation (two paragraphs and two docstrings, no code, statement or proof) and the trial's README. |
-| Kept reachable by | draft pull request #841 (branch `research/generation-request`, base `main`), whose head is `b54f31d`; `b863296` is its parent. There is no tag. `fb39baa` is not an ancestor of that head. |
+| Kept reachable by | draft pull request #841 (branch `research/generation-request`, base `main`), whose head is `b54f31d`; `b863296` is its parent. There is no tag. `fb39baa` is not an ancestor of that head, and it was never pushed: the review's reading of it is checked by the review of the placing pull request, which compared `fb39baa` with `b863296` locally and found documentation changes only. |
 | Path | `research/generation-request/` (`Trial.lean`, `mutants.sh`, `PREDICTION.md`, `PREDICTION-2.md`, `README.md`, and the Lake files of the trial package) |
 | Result at that commit | `Evidentc/GenerationRequest.lean`, blob `6cf42bf41ed78e03309f29bbf5464ab22e77e0cc` (the same at `b54f31d`), and `tests/library/axioms/Evidentc.GenerationRequest.txt`, blob `35e4b44c0c05610ee5e03b15a3bb198816b5af46` (the same at `fb39baa`, `b863296` and `b54f31d`). The root module `Evidentc.lean` does not import the module; the library's globs build it. |
 
@@ -162,9 +162,13 @@ them is placed.
 ## The documentation of `GenerationRequest`
 
 The file placed is the trial blob `6cf42bf41ed7` with two passages of its module documentation
-changed, to state two design decisions of the author; the file placed is blob `9894272a69c883add3ca2962e9e6c7837b474803`.
-No declaration, statement, proof, docstring or example changed, and the axiom shard is the
-trial's blob `35e4b44c0c05`.
+changed, to state two design decisions of the author, and, after the placing pull request's
+review, two wordings corrected: the docstring of `exportable` says "a declaration the request may
+export" instead of "a declaration a generator may lower", and the module documentation says that
+a `partial def`'s Lean body is not its value in the environment instead of "its value is the
+compiled implementation only". The file placed is blob `b0cf3847b471ea72173763fd7bf7a50acc10b922`.
+No declaration, statement or proof changed, and the axiom shard is the trial's blob
+`35e4b44c0c05`.
 
 - **A `def` with `@[implemented_by]` or `@[extern]`.** The trial's text said that such a `def`
   "is accepted: a generator lowers that value, not the compiled implementation". It now says
