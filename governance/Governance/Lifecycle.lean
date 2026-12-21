@@ -134,12 +134,19 @@ structure PullRequest where
   changesOtherEvidence : Bool
   /-- The results whose units the pull request adds to `governance/units/`. -/
   unitsAdded : List ResultId := []
-  /-- The pull request changes or removes a unit that `governance/units/` already has. The
-  change that places its own result is not counted: in the unit of that result, the owner set
-  to the destination's owner, and the key `experiment` removed with the experiment, and, for a
-  result moved into `Evident` or `Evidentc`, its modules and theorems renamed to where it now
-  lies and its key `manifests` removed (`docs/placement-policy.md`, Before 0.1, condition 5);
-  whether a change is only that is read by the independent reviewer, as an added unit is. -/
+  /-- The pull request changes or removes a unit that `governance/units/` already has. Two
+  changes to the unit of the result it places are not counted. One is the change that places
+  that result: the owner set to the destination's owner, and the key `experiment` removed with
+  the experiment, and, for a result moved into `Evident` or `Evidentc`, its modules and theorems
+  renamed to where it now lies and its key `manifests` removed (`docs/placement-policy.md`,
+  Before 0.1, condition 5). The other is the change to the file of that placed unit that an
+  update makes, as `docs/placement-policy.md`, Updating a placed unit, defines one: a change of
+  its kinds 1 to 4 or 5a, within the unit's responsibility of reference, that drops no theorem or
+  guarantee and changes no other unit's file. Every other change to an existing unit is
+  counted, a change to its responsibility (kind 5b), a retirement and a change to the files of
+  more than one unit among them, since that section leaves those to a change to the policy
+  approved on its own. Whether a change is only one of the two is read by the independent
+  reviewer, as an added unit is. -/
   changesUnits : Bool := false
   /-- The author of the pull request (a person or an agent). -/
   author : String := ""
