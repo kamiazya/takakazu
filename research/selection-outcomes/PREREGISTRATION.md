@@ -727,8 +727,8 @@ A further independent review of `SURVEY.md` and this file (accept with fixes) ha
 | 20 | major (re-review) | per-cell digest lines would themselves exceed the free disk (about 500 MB per file for the replay grid) | Digests per block of 10,000 cells; a differing block is recomputed and compared per cell through a pipe |
 | 21 | major (re-review) | the projection held the printed subject, which the oracle does not model | Subjects are symbols in R5; P1 checks once that each symbol stands for the real subject |
 | 22 | minor (re-review) | L7 overstated what does not depend on the refusal rule | L7 states that the replay class uses the same rule, and why it is still independently decided |
-| 24 | minor (second re-review, accept) | how symbols are made; block boundaries under a parallel plan; a table reference | Symbols by lookup in P1's table, else incomplete; blocks numbered over the whole grid; R2 named |
 | 23 | minor (re-review) | line ranges | `Offer.toCandidate` is cited as `:200-206`; the guard line is `:137` |
+| 24 | minor (second re-review, accept) | how symbols are made; block boundaries under a parallel plan; a table reference | Symbols by lookup in P1's table, else incomplete; blocks numbered over the whole grid; R2 named |
 
 ## Amendments
 
