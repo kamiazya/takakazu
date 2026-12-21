@@ -173,10 +173,10 @@ the change to the unit's file needs the maintainer's own approval, as a change t
 | --- | --- |
 | Route | 3: a branch of this repository with a draft pull request |
 | Repository | `kamiazya/takakazu` |
-| Commit | `0ed9332354f7c2a7ceb755c96171a56529df356a`, the trial commit: the module, its axiom shard and the trial directory, on `main` at `ffff998ced64671ad689bcaca2f32cf1d352cb73`. Its child `29427bb04ee27becd94826a3564a1c68f74e48ac` changes the trial's `README.md` only. |
-| Kept reachable by | draft pull request #857 (branch `research/per-target-exports`, base `main`) |
+| Commit | `0ed9332354f7c2a7ceb755c96171a56529df356a`, the trial commit: the module, its axiom shard and the trial directory, on `main` at `ffff998ced64671ad689bcaca2f32cf1d352cb73`. Its descendants on the branch change the trial directory only: `29427bb04ee27becd94826a3564a1c68f74e48ac` its `README.md`, and `f6dfae3be072d71d39b7e74d6e63772367074da8` its `lakefile.toml` (one library per module, in the form the placement collector reads). |
+| Kept reachable by | draft pull request #857 (branch `research/per-target-exports`, base `main`), whose head is `f6dfae3` |
 | Path | `research/per-target-exports/` (`PerTarget.lean`, `Earlier.lean`, `Compat.lean`, `mutants.sh`, `PREDICTION.md`, `PREDICTION-2.md`, `PREDICTION-3.md`, `README.md`, and the Lake files of the trial package) |
-| Result at that commit | `Evidentc/GenerationRequest.lean`, blob `9d3d2349e4df1409cb05b0652e9643f498621a75`, and `tests/library/axioms/Evidentc.GenerationRequest.txt`, blob `d34b2042ac700acee158ad40d0514210bcd182cd`; both the same at `29427bb` |
+| Result at that commit | `Evidentc/GenerationRequest.lean`, blob `9d3d2349e4df1409cb05b0652e9643f498621a75`, and `tests/library/axioms/Evidentc.GenerationRequest.txt`, blob `d34b2042ac700acee158ad40d0514210bcd182cd`; both the same at `29427bb` and `f6dfae3` |
 
 ### Results
 
