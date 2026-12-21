@@ -409,7 +409,9 @@ where they stay within that responsibility, and the redefinitions of kind 5a onl
 input accepted before keeps its meaning. A change that extends a unit's responsibility (kind
 5b), such as a plan check that adopts allowed assumptions if the responsibility of reference
 does not include it, is not an update: it is a change to the policy, put to the maintainer and
-approved on its own before the code that relies on it.
+approved on its own before the code that relies on it. An update changes the files of one
+unit only (placement policy, "Updating a placed unit"), so stage 2 is two update pull
+requests, one per unit, the plan check first.
 
 1. Add `AllowingFurther`, `Policy`, `Request.strict`, `Plan.policyRequirements`, `adoptedBy`,
    `Generated`, `Plan.checkUnder`, `Plan.admitsUnder`.

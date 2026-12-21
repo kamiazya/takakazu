@@ -423,3 +423,16 @@ selection and plan (#843); targets other than the fixture's; any placement of a 
 
 Appended only, each dated and marked "before results" or "after results", with its reason.
 No prediction, falsifier, control or verdict rule above is relaxed after a result.
+
+### Amendment 0 (2026-12-21, before results, before any implementation)
+
+From the review of record of `e377ccf`. It is numbered 0 so that Amendment 1 stays the one that
+records the oracle's hash and the recount, as the text above says.
+
+- **Reverse-order subset (section 3, "Cells").** The registered stride gives, with 606,720 cells
+  whose two `D` records differ, `k` = 606. That is divisible by the six `R` kinds, and `R` is
+  the innermost index, so every selected cell would have `R` absent. The stride is now the least
+  integer at least the integer part of the number of such cells divided by 1,000 that is coprime
+  to 6 (here 607), so that consecutive selected cells step through every `R` kind. Everything
+  else in the rule is unchanged, and the harness still prints the number, `k` and the hash of
+  the list. This adds cells with every `R` kind; it removes no check.
