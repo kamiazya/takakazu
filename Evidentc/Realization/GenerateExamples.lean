@@ -109,7 +109,7 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
 -- Without the code link, the selection refuses, and the subject is a reference.
 #guard match
     Offer.generate (input [directAt .rust] [provenAbout "direct" .rust directRust 0 65535]) with
-  | .error (.selection _ dr) =>
+  | .error (.selection _ dr _) =>
       dropSubjects dr == [Offer.subjectRef (subject .rust directRust)] &&
         (dropSubjects dr).all (·.startsWith "sha256:")
   | _ => false

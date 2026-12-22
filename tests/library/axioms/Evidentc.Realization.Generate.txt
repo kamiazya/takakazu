@@ -1,3 +1,5 @@
+'Evidentc.Realization.Collected.of_error_iff' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Collected.of_ok' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Offer.checkedCode_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.collect_of_nodup' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Offer.dropReason?_ambiguous' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -81,9 +83,6 @@
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.levelSpec_iff' depends on axioms: [propext]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.no_fits' depends on axioms: [propext, Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.profile_nil_of_ne' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.refused_record' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.reportRequirement_subject' depends on axioms: [propext,
