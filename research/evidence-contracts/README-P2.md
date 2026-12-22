@@ -93,7 +93,7 @@ Three things are pinned only by check C1, that is, by the product being the one 
 
 - the order of `emit`'s checks and of its refusals, compared with `Plan.check`;
 - `codeRust?`/`codeWgsl?`;
-- the agreement of the G1 conclusion's text.
+- the printed form of the product's G1 conclusion (its proposition is pinned by type, below).
 
 The G1 conclusion is pinned by type. `MeetsConcl` states it once, as one proposition. Two
 `example`s in `Controls.lean` derive it, one from the product's `Plan.toWgsl?_meets` and one from
@@ -205,8 +205,9 @@ counts (55 and 52) were predicted inventories; no tool counted the names actuall
 
 ## 5. Checks (`p2/check.sh`): exit 0
 
-Run record: `bash p2/check.sh`, Lean v4.36.0, on 2026-12-22. The run was on the tree of `b5838319`
-with this review response's edits applied (§8). It exited 0 and printed `P2 check: all passed`.
+Run record: `bash p2/check.sh`, Lean v4.36.0, on 2026-12-22. It exited 0 and printed
+`P2 check: all passed`. The P2 files it checked are those of commit `e19d9348`. The log has no
+commit line: the commit was made after the run, from the checked tree.
 
 - **C3:** no `native_decide`, `bv_decide`, `implemented_by`, `extern`, `unsafe`, `partial`,
   `set_option` or `axiom` (as a word) in any `.lean` file of `p2/`, and no `sorry` outside
@@ -214,16 +215,19 @@ with this review response's edits applied (§8). It exited 0 and printed `P2 che
 - **C1:** everything outside `research/` is unchanged against `fee578ce`.
 - **C2:** the parent package is unchanged against `369d6829`. The `:(glob)` pathspec lists exactly
   the four top-level `.lean` files.
-- **S7:** no line `Built Evidentc.`/`Built Evident.` in the build log, and the sha256 over the
+- **S7:** no line matching `Built (Evidentc|Evident)([. ]|$)` in the build log, and the sha256 over the
   product's `.olean` files is the same before and after the build. The parent research modules were
   not rebuilt.
 - **C5:** 21 `#guard` lines elaborated.
 - **C4:** `check-axioms.py check --count 107` accepted 107 reports: 87 theorems and 20 proof-carrying
   definitions. Each depends on a subset of `propext`, `Classical.choice` and `Quot.sound`. The listed
   theorems equal the declared ones, and every listed definition is declared.
-- **Control H:** a `sorry` proof that `directModel`'s code computes `fixedImpl` is reported as
-  `'forged_computes' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]`, and
-  `check-axioms.py` rejects it.
+- **Control H:** a `sorry` proof that `directModel`'s code computes `fixedImpl` is rejected.
+  - In the check log: `control H: the sorry proof is reported with sorryAx and rejected`. That line
+    is printed only after the report has matched the `sorryAx` pattern.
+  - check.sh does not echo the report itself. Running `lake env lean NegAxiom.lean` by hand on the
+    same day printed `'forged_computes' depends on axioms: [propext, sorryAx, Classical.choice,
+    Quot.sound]`.
 - **Audit (N9):** 7 theorems mention an accuracy or `Realizes`, and none lacks a proven hypothesis or
   a negation:
   - `P2_2_not_realizes`, `P2_2_M2`, `P2_5_meets`;
@@ -256,6 +260,10 @@ with this review response's edits applied (§8). It exited 0 and printed `P2 che
    At a tested level with other parameters, bounds or allowed names it is not proved. That case would
    need the product's refutation semantics (`Requirement.Refutes` over an arbitrary range), and it was
    not attempted. It was missing from the first results and is reported here after review.
+
+Note: the build prints a deprecation hint for `if_pos` at `p2/EvidenceGen/Controls.lean:53`
+(`rw [if_pos hg]`; the suggested name is `ite_eq_left`). It is a warning only, and it was left
+unchanged so that the checked source stays the one recorded in §5.
 
 ## 7. What stays an author decision
 
@@ -296,7 +304,7 @@ F11–F13). Each is answered below. The Lean and script changes were re-checked 
 | F10: process or private wording | Fixed: deviation 4 reworded; "the IR/lowering area" in §7 |
 | F11: the S1 baseline row and its fixture | Added the row to §2; `S1_code?_computes` is listed under "not shown non-vacuous" |
 | F12: "the same field" | Reworded: "the same statement as `Lowering.agrees` (round trips `rfl`)" |
-| F13: which run | §5 names the run, and it will be replaced by the re-run |
+| F13: which run | §5 names the re-run, with the commit whose P2 files it checked |
 
 ## 9. Out of scope (unchanged from the pre-registration)
 
