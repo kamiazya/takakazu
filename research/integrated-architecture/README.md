@@ -834,6 +834,19 @@ Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
     does not change a claim. Positional comparison is used only between two forms indexed by the
     same convention (the range check). A check that reads claims by position must convert names to
     positions by the model's parameter order.
+28. **Q-o, how collisions are narrowed.** The plan (§5.2 O2) makes a collision one CandidateId, one
+    contract marker and `fits` beside `unfit`. Draft step 6 refuses wider: any difference of claim
+    id, fit tag, proof presence or accuracy is a collision. Without a contract marker (Q-i3) two
+    entries cannot be shown to be one contract, so merging them on a narrower rule would be an
+    unchecked judgement. Narrow to the plan's rule once the marker exists; a claim id is not used as
+    a marker, since equal ids do not show one contract.
+29. **Q-r, the own-requirements extension.** The rebuild checks each offer's asks and further by
+    `Assurance.check` before selection and passes the survivors to `selectWith` under an empty
+    profile, so the placed selection unit keeps judging under one profile. The earlier proposal to
+    widen that unit to a candidate's own requirements is then not needed on this path.
+30. **Q-e, the error metric.** `errorMetric` (step 5) is the first product metric named
+    `"maxError"`; main's `Selection.Example.maxError` is an example. They are equal, and a theorem
+    should tie them so the two cannot drift.
 
 ---
 
@@ -856,3 +869,6 @@ independently verified here.
 | Fd-8 | A plan record needs: references to its stages and their order; the site of each stage that has a choice; an index argument when it is ambiguous; the time at which the site was chosen when two sites are possible; the allowed alternatives; and the allowed capabilities (absent means none) | reported, not verified here | `GenerationPath` (Gn). Capabilities absent means none: no capability is assumed by default |
 | Fd-9 | Errors in stage order and in indices passed the transforms, and CPU and GPU agreed with each other. Only a reference built without reading the plan caught them | reported, not verified here | Rebuild step 9: the trial must include a reference independent of the plan (`docs/architecture.md:37-39`) |
 | Fd-10 | Identifiers are lookup keys only. Acceptance is by contract implication, because today the weakest record with the same id wins (`Requirement.Serves`, `Assurance.lean:1824`; Rs-2) | partly checked here: `Assurance.lean:1824`, `:2298-2302` (main); #867 `P10_limit` (Draft, `8884eb3`) | Lookup keys are derived from the EvidenceId parts (§2.4); `Realization.claim` is removed (§5.3). Acceptance on the product path stays `Assurance.check` until the maintainer decides Rs-1 and Rs-2 (Q4, Q5) |
+| Fd-11 | When only some stages of a plan move from GPU to CPU, neither the public type nor the count of sites run shows it | reported, not verified here | `GenerationPath` records the site of each stage (Fd-8), not only of the plan |
+| Fd-12 | With the same function body, adding one `mod` line and an unlisted file to a generated crate changes the values | reported, not verified here | A function's guarantee and a generated library's guarantee are separate subjects; generation records the full file list and checks the files against it |
+| Fd-13 | The WGSL linker used downstream orders functions differently between runs; the set of lines is the same | reported, not verified here | Records distinguish byte equality, equality after a stated normalisation, and semantic equality, and say which one a check used |
