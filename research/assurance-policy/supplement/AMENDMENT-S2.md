@@ -1,0 +1,1020 @@
+## 15. Amendment S2 (2026-12-22, before S, before any run): decisions, run ceiling, unrunnable shards, disk per file system, preflight
+
+Status: **draft, written before S, before any run of this supplement and before the preflight
+of 15.9.** It was revised after an independent review (15.15). It is to be reviewed again before
+S (15.14) and listed in sections 12 and 13 with the outcome. Like Amendment S1 (section 14), it
+is part of this preregistration, so its text is in S and hashed in `supplement/MANIFEST.sha256`.
+
+**Three choices are not settled here.** They are put to the maintainer as options, each marked
+«PENDING maintainer»:
+
+- 15.3a, the record channel;
+- 15.3b, a nonce in each result;
+- 15.6a, time reserved for the repeats. Until the
+maintainer chooses, 15.3 and 15.4 describe (P1).
+
+**Reason.**
+
+- Section 14 left three choices to the maintainer (14.10, 14.4a, 14.11). The maintainer has made
+  them (15.1).
+- An independent review of section 14's estimate found two gaps before any time budget is
+  widened:
+  - **Disk.** The bound of 14.8 is one number for one file system. Its fixed terms alone (`G` and
+    the 1 GB reserve) need about 1.6 GB with 4 KB lines, and about 2.3 GB with 8 KB lines, before
+    builds, executables, control copies and results. A free space reported for one place does not
+    show that the run can start.
+  - **A shard that never fits.** 14.7 has no rule for a shard that cannot fit even a fresh
+    invocation. Such a shard is paused for ever, and every resume ends without progress.
+- The same review asked that the costs that can be known **without any result** be measured
+  first, and that the first decision on the run's length be made from them. Under section 14,
+  that decision would wait for the first single-path shard, about 5 h in.
+
+**What it does not change.**
+
+- No prediction, falsifier, control, check, must-fail column, stop rule of section 5, count,
+  first cell, row, or definition of "caught" or "incomplete" in sections 0–14 changes.
+- The order of section 7 and the shard list of 14.2 are kept. A cell is checked by the same code
+  whether the run is split or not.
+- No rule of sections 8 or 14 is loosened, with two exceptions listed for review in 15.13:
+  - the resume correction of 14.8 (15.8);
+  - the driver's own deadline, an interruption rather than an `error` (15.7).
+
+  Where this amendment and an earlier section differ on run discipline, the stricter applies,
+  except for the decisions of 15.1.
+- The registered trial's verdict (**incomplete**) and every registered row stay. Decision (R)
+  applies to this supplement's run only. It does not reach back to the registered trial's
+  runs 1–3: their stops stay stops, and run 3 stays supplementary.
+- No file outside `supplement/` changes, beyond Amendment 4 of section 9. No result of this or of
+  any other study is deleted (15.12). No existing protection or security feature is changed or
+  disabled (15.4).
+
+**Symbols.** To avoid a clash with 8.3 (`W` workers) and 14.8 (`F` the disk bound), this
+amendment uses:
+
+| Symbol | Meaning |
+| --- | --- |
+| `BUD` | the invocation budget of 14.7 (100 min) |
+| `UP` | the start allowance |
+| `FRESH` | the fresh window |
+| `CEIL` | the run ceiling |
+
+### 15.1 The maintainer's decisions, fixed now
+
+| Item | Decision | Section 14 options |
+| --- | --- | --- |
+| D1 | A run that meets the conditions of 14.9 is the **registered run of this supplement**, however many invocations it takes | 14.10: (R) chosen, (K) struck |
+| D2 | The external tool `age` is **not used**. No result is sealed | 14.11: the seal is struck |
+| D3 | Records go to a **protected, dedicated branch**, (P1) preferred | 14.4a: (P1) preferred. Its CI cost is returned to the maintainer in 15.3a |
+| D4 | The run has a **ceiling of about 60 h**, fixed here as `CEIL` = 216,000 s of used time | new (15.6) |
+
+These decisions are not open to the operator, and they do not change during a run.
+
+### 15.2 14.10 resolved: (R)
+
+- 14.10 is replaced by its option (R), unchanged in its text, and option (K) is struck.
+- The registered run is the first run (14.9) whose manifest hash was posted as 14.3 says, over
+  all its invocations, up to its end (15.11).
+- An invocation that ends by pause, signal, crash, driver deadline (15.7) or operator stop,
+  followed by further invocations under the same manifest, is not a restart. Interrupted shards
+  are recomputed (14.5).
+- **Section 8.1 for this supplement.** Two of its items are replaced: "Detached from the start"
+  (with its "never as a background task") and "a restart is a supplementary run". They are
+  replaced by 14.5, 14.9 and this section. Every other item of 8.1 stays, in full:
+  - the run begins when step 1 starts. A refusal at step 0, or a retryable refusal of 14.5, is not
+    a run;
+  - the first run is registered, and any later run is supplementary;
+  - everything is committed and hashed before the run. The script prints `git rev-parse HEAD`,
+    the manifest's SHA-256 and every file's hash, and no file is edited between S and the last
+    shard (14.10);
+  - the log is the script's own, now one per invocation (14.7);
+  - a stop needs a recorded reason, in `RUN_DIR/stops.md`, and the `trap` writes the signal and
+    the shard into the log;
+  - strict counting, as registered and nothing looser.
+- An invocation may be started detached, or as a background task of the experimenter's tool. In
+  both cases the budget `BUD` and the driver's deadline (15.7) apply. The deadline lies below the
+  tool's two-hour stop of a background task.
+- A run that is void (14.9) ends there. A new run is supplementary.
+
+### 15.3 The record channel under (P1)
+
+**The branch.** `run-ledger/<run id>` in the repository that carries S. Its rules, fixed now:
+
+- **History.** It is an **orphan** branch. Its first commit has no parent, and no commit of the
+  branch shares history with `main` or with the branch of S.
+- **Contents.** Every commit of the branch holds exactly two files at its root, and nothing else:
+  - `ledger`: a byte copy of `RUN_DIR/ledger` up to the head being published;
+  - `MANIFEST-SHA256`: one line, the manifest's SHA-256 (the same in every commit).
+
+  No shard result, no log, no manifest body, no file under `.github/`, no source or manifest file
+  of any language, and no other path is ever committed to it. The driver checks the tree of each
+  commit before it pushes. A tree with any other path is not pushed, and the invocation ends with
+  `paused`.
+- **Commits.** One commit per published head, made in `RUN_DIR/ledger-git/`, never in the run's
+  checkout. The commit message is `<run id> <n> <h>`.
+- **Push.** Only with an explicit refspec: `git push origin HEAD:refs/heads/run-ledger/<run id>`.
+  Never `--all`, `--mirror`, `--tags` or `--force`. A failed push pauses the run (step 6 of 14.4).
+
+**Protection.** Before S, the maintainer adds **one new ruleset** targeting
+`refs/heads/run-ledger/**`. It is active, has no bypass actor, and has exactly the rules
+`deletion` and `non_fast_forward`.
+
+- It adds protection. It does not change, narrow or replace either existing ruleset (the default
+  branch's and the tags').
+- It must **not** contain `pull_request` or `required_status_checks`. The first would refuse
+  direct pushes. The second would make each push wait for a check.
+- **The check.** Before step 1 and at the start of every invocation, the driver reads the rules
+  that apply to the branch name (`GET /repos/{owner}/{repo}/rules/branches/{branch}`), and checks
+  that both rules apply. If they do not, or the read fails, that is a **retryable refusal**
+  (14.5). No shard runs, and nothing is pushed.
+- The ruleset's id and the hash of the read's response are recorded in the manifest.
+
+**Pull request comments.** 14.4a's rule stays. The operator posts the start and the end head of
+each invocation on the pull request that carries S, together with the manifest hash and the run
+ID of 14.3.
+
+**What a third party checks at the end.** The branch's commits against the ledger, and the push
+times in the repository's activity record against the ledger's times. Commit dates are written
+by the client, so they are not used as evidence.
+
+**What the published ledger discloses**, before `complete`, without a seal (15.5). It discloses
+no outcome member of a result, but it discloses these:
+
+1. **Where a stop-rule path stopped.** The sequence of shard IDs shows it: after the stopping
+   grid shard, the path's next grid shard is absent and the subset follows.
+2. **Where a path ended.** There is no `error` event in the ledger: the `status` of a result is
+   only in its file. But a path that ended on an `error` or `infeasible` result shows the same
+   gap in the shard IDs. An `infeasible` line (15.11) names the shard.
+3. **About where in its block a stop fell.** The `start` and `done` times of a grid shard give
+   its duration. A shard that recorded a stop at cell `c` of its block is shorter than a full
+   block, roughly in proportion to `c`.
+4. **A test of a guessed body.** The `done` line carries the result's `sha256`, the hash of a
+   canonical body. When a body is predictable (for example a `pz` block whose S3 counts and
+   tallies were calibrated from run 3, section 3), anyone can serialize the guessed body and
+   compare its hash with the published one. A match confirms the guess before `complete`.
+
+Items 1–3 are disclosed in the report. Item 4 is closed only by the nonce of 15.3b. Without it,
+item 4 is disclosed as well.
+
+#### 15.3a «PENDING maintainer»: CodeQL and the record channel
+
+**The finding.** The repository has CodeQL **default setup** configured: the dynamic workflow
+`dynamic/github-code-scanning/codeql`, languages `actions`, `python` and `rust`, on a weekly
+schedule. Default setup scans on push to the default branch **and to protected branches**, and on
+pull requests. A branch covered by the ruleset of 15.3 is likely to count as protected. If so,
+**every record push would start a CodeQL run**: about 330 runs for one run. Each is a run that
+the study does not need.
+
+**Fixed now, whatever is chosen:**
+
+- CodeQL is not disabled, paused or reconfigured, and its languages are not changed. That would
+  weaken an existing protection.
+- No workflow file and no dynamic workflow is edited.
+- If a workflow run starts on a record branch during the run, and it is not **exempt** under the
+  chosen option (the column "Exempt from the pause" below), the driver ends the invocation with
+  `paused` and appends `record-ci <workflow> <run id>`. It cancels nothing. The maintainer is told
+  before the next invocation.
+- **The exemption**, where an option has one, covers exactly one kind of run, matched on all of:
+  - workflow name `CodeQL`;
+  - workflow path `dynamic/github-code-scanning/codeql`;
+  - event `dynamic`, the event that this repository's CodeQL runs carry;
+  - head branch equal to the run's own record branch.
+
+  Nothing else is exempt: no other workflow, event or branch. An exempt run is appended as
+  `record-ci-exempt <run id>`, is not cancelled, and is counted by `complete`.
+- Without an exemption, (P1) and (P1-batch) would pause at their first push whenever CodeQL runs,
+  and the run could not proceed.
+
+**Options for the maintainer:**
+
+| Option | What it is | CI | Exempt from the pause | Protection of the record | Cost |
+| --- | --- | --- | --- | --- | --- |
+| (P1) | the protected branch of 15.3, one push per shard | likely one CodeQL run per push | **yes**, the CodeQL runs matched as above; every other run pauses | force-push and deletion forbidden; server push times | about 330 unneeded runs |
+| (P1-test) | the preflight first pushes one orphan commit to `run-ledger/preflight-check` under the new ruleset, and watches for 30 min. If no run starts, the run uses (P1); if CodeQL runs, it uses (P2). If any run other than CodeQL starts, 15.3a is revised before S | measured before S | as the option it leads to: (P1) with **no** exemption, since no run is expected, or (P2) | as (P1), or as (P2) | one permanent branch (deletion is forbidden), and one push before S |
+| (P1-batch) | as (P1), but one push per invocation, at its end | about 36 runs at most, if CodeQL runs | **yes**, as for (P1) | as (P1), but the unprotected tail of 14.4 grows to a whole invocation | wider exposure (14.4) |
+| (P2) | a dedicated issue, one comment per shard (14.4a) | none: no workflow has an `issues` or `issue_comment` trigger | **no**: no run is expected, so any run pauses | comments are server-timed; edits keep a visible history; the maintainer can delete a comment | notifications to the issue's subscribers |
+| (P0) | an unprotected orphan branch, with no ruleset | none: an unprotected branch is outside default setup, and no workflow of `main` matches | **no** | none against force-push or deletion; the activity record still shows a force-push | weaker record |
+
+**Recommendation.** (P1-test). It uses (P1) if no run starts, and (P2) otherwise. It measures the
+behaviour instead of assuming it, and it does so before S, without results. The other options
+are kept as fallbacks, in this order: (P2), then (P1-batch). (P0) is not recommended: it lacks
+the protection that D3 asks for.
+
+The choice is written into section 12 before S, and it never changes during a run. A run whose
+channel differs from the one in S is void.
+
+#### 15.3b «PENDING maintainer»: a nonce in each result
+
+- **Option N.** Each result's `body` gains a member `nonce`: 32 bytes from `os.urandom`, in hex,
+  drawn when the shard starts. It is kept only in the result file, which is never published
+  before `complete`. A guessed body then cannot be tested against the published `sha256`
+  (15.3, item 4).
+  - No external tool is needed.
+  - `complete` and the repeats compare bodies **without** `nonce`, as they already do without
+    `warm` (14.6).
+- **Option 0.** No nonce. Item 4 of 15.3 is disclosed.
+- **Recommendation: N.** It costs one member, and it removes the one disclosure that can confirm
+  an outcome exactly.
+
+### 15.4 No CI from the record branch
+
+No workflow file is edited. The rules below rest on the workflows read for this draft. The
+preflight (15.10, item C) reads them again before S.
+
+**What triggers each workflow:**
+
+| Workflow | `push` | `pull_request` | Other |
+| --- | --- | --- | --- |
+| `acceptance.yml` | `branches: [main]`, with paths | with paths | — |
+| `experiments.yml` | `branches: [main]`, with paths | every pull request | `schedule`, `workflow_dispatch` |
+| `gpu-conformance.yml` | `branches: [main]`, with paths | with paths | `workflow_dispatch` |
+| `commit-messages.yml` | none | every pull request (opened, synchronize, reopened, edited) | — |
+| `lean-upstream.yml` | none | with paths | `schedule`, `workflow_dispatch` |
+| CodeQL (dynamic, default setup) | the default branch **and protected branches** | pull requests | weekly schedule |
+| Dependabot Updates, Dependency Graph (dynamic) | the default branch only (dependency manifests) | — | Dependabot's schedule |
+
+**Why a push to the record branch runs none of the five files:**
+
+1. A `push` event runs the workflow files found in the pushed commit's own tree. The record
+   branch is an orphan whose trees hold only `ledger` and `MANIFEST-SHA256`, so it has no
+   workflow file.
+2. Even with `main`'s files, every `push` trigger is limited to `branches: [main]`, which
+   `run-ledger/<run id>` does not match. `schedule` runs only on the default branch, and
+   `workflow_dispatch` runs only when started by hand.
+
+**The dynamic workflows** do not come from the tree, so reason 1 does not apply to them:
+
+- Dependabot and the dependency graph act only on the default branch.
+- CodeQL is the open case, settled by 15.3a.
+
+**Rules, fixed now:**
+
+- No pull request is ever opened from or to a record branch. `experiments.yml`,
+  `commit-messages.yml` and CodeQL run on every pull request.
+- No tag is created on a record commit. No workflow is started by hand for a record branch.
+- Comments on the pull request of S, or on an issue under (P2), are not triggers: no workflow has
+  an `issue_comment`, `issues` or `pull_request_review` trigger.
+- **The check.** After the first push of each invocation, and at `complete`, the driver lists the
+  workflow runs of the branch (`GET /repos/{owner}/{repo}/actions/runs?branch=run-ledger/<run id>`).
+  A run found pauses the run, as 15.3a says. `complete` prints the count.
+- If the preflight finds any trigger changed, or a trigger that can match `run-ledger/**`, S is
+  not made until this section and 15.3a are revised.
+
+The final copy of `RUN_DIR` into `supplement/results/run-<run id>/` (14.1) is one later commit
+on the branch of S. That branch's pull request runs its usual checks once for it. It is not a
+record push.
+
+### 15.5 14.11 resolved: no seal
+
+- **Struck.** 14.11's guard is struck: there is no `age`, no public key, no ciphertext and no
+  `ct_sha256`. Struck with it:
+  - the `ct_sha256` member and field of 14.4 (the `done` line is `done <shard id> <sha256>`);
+  - the sealed case in "Verification" (14.4) and in 14.6;
+  - "the optional sealing of 14.11" in 14.13;
+  - the `age` items of 14.3 and 14.5.
+- **What remains**, fixed now:
+  - The driver and its logs print only what 14.5 allows.
+  - No tool of the run reads an outcome member of a result. The one exception is `shards.py`,
+    which reads `observed`, the stop flag and `prev`, because the next shard needs them.
+  - Result files are written with mode `0400`, in a directory of mode `0700`.
+  - The operator records in `RUN_DIR/stops.md`, and in the report, that no result body was opened
+    before `complete`.
+- **Disclosure.** That outcomes were not read before completion rests on the operator's record
+  only. The report says so, in these words, together with the disclosures of 15.3.
+
+### 15.6 The run ceiling
+
+**Clocks**, fixed now:
+
+- A shard's time is recorded on both clocks. `CLOCK_MONOTONIC` does not advance while the machine
+  is suspended; `CLOCK_BOOTTIME` does.
+- **For the start decision and `est_max`**, a shard's wall time is the **larger** of its two
+  measurements. A suspend therefore never makes a wall time smaller than S1's wall time.
+- **For the labels** of an unrunnable shard (`need_2`, `need_1`) and for the watch on induced ends
+  (15.7), the `CLOCK_MONOTONIC` time alone is used, so that a suspend cannot make a shard look
+  long.
+- An invocation's **elapsed time** `e` and the run's **used time** `A` are measured on
+  `CLOCK_BOOTTIME`, which does advance during a suspend. A suspend therefore counts against the
+  budget and the ceiling.
+- The driver records both clocks in the fields of its `start`, `done`, `interrupted`, `overrun`,
+  `paused` and `invocation-end` lines. The UTC time of each line is for reading only.
+- Every duration is rounded **up** to whole seconds.
+
+**Used time** `A` is the sum over the run's invocations of each one's elapsed time:
+
+- An invocation with an `invocation-end` line counts up to that line.
+- An invocation without one (killed, or the machine lost) counts up to the later of two times:
+  its last ledger line, and its last heartbeat. The driver writes the heartbeat to
+  `RUN_DIR/heartbeat` every 60 s, with both clocks and the UTC time. To that it adds 60 s. The
+  heartbeat file is not in the ledger and is used for this sum only.
+- A refused invocation counts like any other.
+- Time between invocations does not count.
+
+**The ceiling** `CEIL` = 216,000 s (60 h), fixed now and recorded in the manifest. It is tested
+before each shard (15.7, test 2).
+
+**What reaching it means:**
+
+- The run ends with `ended-ceiling` (15.11). Every unrun shard is not run, and every row that
+  rests on one is incomplete, with the reason "run ceiling".
+- The order of section 7 decides which rows are cut first: the last paths of step 7 (M2c, M4c,
+  M10c, M11c) and the repeats of step 8. Whether time is reserved for the repeats is
+  decided in 15.6a.
+- This is a stop fixed before the run. It is reported as "ceiling reached", subject to 15.7's
+  rule on induced ends.
+
+#### 15.6a «PENDING maintainer»: time reserved for the repeats
+
+- **Option H (reserve).** Before every shard of step 7, test 2 of 15.7 also requires
+  `A + need_max + need(8.repeat.pz) + need(8.repeat.SV) ≤ CEIL`, with the estimates of the
+  `repeat` kind. Step 7 is then cut earlier, but the reproducibility control of 14.6 is kept.
+- **Option 0 (no reserve).** As written in 15.7. A run that reaches the ceiling in step 7 loses
+  both repeats, and the reproducibility row is incomplete.
+- **Recommendation: H.** Without the repeats, no grid row can be shown free of cache effects
+  (14.6).
+
+**The time report of 14.7** is kept, as information only. No decision is asked for at that
+point. A stop by the maintainer is still possible only as a stop of section 8.1. It is recorded in
+`stops.md` and by a `stopped` ledger line (15.11), and it is reported as a stop after a result was
+seen (14.7, unchanged).
+
+**Against section 14's estimate.** 14.7 estimates about 16 h (A), about 40 h (B planned) and about
+57 h (B worst). That is without the cold-cache cost of each resume and without an unmeasured
+build of T. The preflight projection (15.10, item P) compares `CEIL` with the measured parts
+before S.
+
+### 15.7 Before each shard: start, pause, unrunnable, or ceiling
+
+**Constants**, recorded in the manifest:
+
+| Name | Value |
+| --- | --- |
+| `BUD` | the invocation budget of 14.7: 6,000 s (100 min) |
+| `DEAD` | the driver's deadline: `BUD` + 600 s = 6,600 s, below the tool's 7,200 s stop of a background task |
+| `UP` | the start allowance: the largest startup time measured by the preflight (15.10, item T5), times 2, rounded up to a whole minute, and at least 300 s. Written into `MEASURED.md` before S |
+| `FRESH` | the fresh window: `BUD − UP` |
+| `CEIL` | 216,000 s (15.6) |
+
+**Kinds**, fixed now. Each kind has a planned estimate, used until verified shards replace it:
+
+| Kind | Shards | Planned estimate |
+| --- | --- | --- |
+| each shard of steps 1–5 | one kind per shard ID | 10 min (14.7) |
+| `build` | `2.build.*`, `6.build.pz`, `7.p.build` | from the preflight (15.10, item B) |
+| `oracle-range` | `6.oracle.range`: the oracle lines of block `b00`, cells `0 ≤ i < 19,926`, against the first 19,926 lines of `policy_oracle.py grid` | 10 min |
+| `pz-grid` | `6.pz.grid.b00` … `b31`: cells `NN · 19,926 ≤ i < (NN + 1) · 19,926` | 7.4 min (14.7) |
+| `path-grid` | `7.p.grid.bNN` for every path `p`, same ranges | 12 min (14.7) |
+| `subset` | `*.subset`: the 1,000 subset cells | 1 min (14.7) |
+| `repeat` | `8.repeat.pz` and `8.repeat.SV`: the one block chosen by 14.6, its range as above, in fresh processes | the estimate of `pz-grid` (for `pz`) or `path-grid` (for SV), plus 10 min for cold starts |
+
+**Measured values.** For the next expected shard `x` of kind `k`, there are four sources:
+
+- `P`: `k`'s planned estimate;
+- `V`: the wall times of the verified shards of kind `k` (15.6: the larger of the two clocks for
+  `est_max`, `CLOCK_MONOTONIC` alone for the labels);
+- `O`: the elapsed times of `x`'s own **overruns** (the driver's deadline, below);
+- `S`: the elapsed times of `x`'s own **other interruptions**: a signal to the invocation, or the
+  loss of the machine. Each is known from its `start` line and the last heartbeat.
+
+**Estimates.**
+
+- `est_max = max(P, V, O, S)`. This is S1's estimate (the largest wall time of the kind),
+  extended by `x`'s own interruptions. `need_max = ⌈3 · est_max / 2⌉`, in whole seconds.
+- For the **label** of an unrunnable shard only, three further needs are computed in the same
+  way:
+  - `need_P` from `P` alone;
+  - `need_2` from the second-largest value of `V ∪ O`, or from `P` if `V ∪ O` has fewer than two
+    values;
+  - `need_1` from `max(P, V, O)`.
+
+  `S` never enters `need_P`, `need_2` or `need_1`.
+
+**The decision.** Before each shard, the driver applies these tests in this order and takes the
+first that holds. `e` is the current invocation's elapsed time. `A` is the used time of 15.6,
+**including** the current invocation's elapsed time. `≤` includes equality.
+
+1. **Cannot start in any invocation**, if `need_max > FRESH`, or if `x` has two overruns. The
+   shard is handled as below ("An unrunnable shard").
+2. **Ceiling**, if `A + need_max > CEIL`.
+3. **Start**, if `e + need_max ≤ BUD` and, when `x` has one overrun, no shard has started in this
+   invocation. This is S1's start rule (14.7), unchanged, with the overrun condition added.
+4. **Pause**, otherwise.
+
+A shard therefore starts only if 1.5 times the largest estimate fits the time left. No smaller
+estimate is ever used to start a shard.
+
+**The driver's deadline.** If a shard is still running when `e` reaches `DEAD`:
+
+- the driver ends it: `SIGTERM` to its process group, then `SIGKILL` after 30 s;
+- it deletes the partial output **unread**;
+- it appends `overrun <shard id> <elapsed>`, and ends the invocation with `paused`.
+
+This is an **interruption** caused by the driver's timer, not a failure of the child. It is not an
+`error` (14.4, B3), and the shard is recomputed. Fixed now:
+
+- **One overrun:** `x` may start again only as the **first** shard of an invocation (test 3).
+  Its elapsed time enters `O`, and so `est_max`.
+- **Two overruns** of the same shard: the shard cannot start (test 1), with the label
+  `overruns`, wherever in its invocations the two overruns began. A shard that started late and
+  overran after about 20 min is covered too. Its first retry started at the beginning of an
+  invocation, so its second overrun shows that it does not fit a fresh window.
+
+**Other interruptions** (`S`) feed only `est_max`, so they can delay a start but never shorten
+one.
+
+- If a shard cannot start **only** because of `S`, that is, `need_max > FRESH` but
+  `need_1 ≤ FRESH`, the shard is given the label `signal`.
+- An end with the label `signal` is reported as a **stop after a result was seen**, never as
+  "unrunnable".
+
+**A stalled start.** An invocation whose first decision is a pause has run no shard. Its startup
+took longer than `UP`.
+
+- It ends with `paused stalled <shard id> <e>`, and the ledger line carries the duration of each
+  phase of its startup (15.10, item T5).
+- A stalled start never makes a shard unrunnable, and never makes a row incomplete by itself.
+- After **three** consecutive stalled starts for the same shard, the driver refuses (retryably) to
+  start a fourth until the operator appends to `stops.md` a cause for the slow starts. The cause
+  is reported.
+- Stalled starts count toward `A`, so the ceiling bounds them.
+
+**An unrunnable shard**, fixed now. Test 1 gives it one label, the first that applies:
+
+| Label | Condition | Reported as |
+| --- | --- | --- |
+| `planned` | `need_P > FRESH` | unrunnable |
+| `overruns` | two overruns of `x` | unrunnable, subject to "Induced ends" |
+| `two-measurements` | `need_2 > FRESH` | unrunnable, subject to "Induced ends" |
+| `one-measurement` | `need_1 > FRESH` | unrunnable, subject to "Induced ends", with the note "rests on one measurement" |
+| `signal` | none of the above (only `S` exceeds) | a stop after a result was seen |
+
+- The driver writes the shard a final result with `status: infeasible`, by the procedure of 14.4.
+  Its `body` holds:
+  - the shard ID and the manifest hash;
+  - the label;
+  - `need_max`, `need_P`, `need_2` and `need_1`;
+  - the values that set them, by shard ID, `overrun`, `signal` or `planned`;
+  - `BUD`, `UP` and `FRESH`.
+
+  It holds no outcome. It verifies like any result, and it is never recomputed.
+- The ledger gets `infeasible <shard id> <label> <need_max> <FRESH>`.
+- **Its scope:**
+  - in steps 1–5, every later shard depends on it, so the run ends with `ended-infeasible`;
+  - in step 6 (`pz`) or step 7 (a path `p`), that path ends. Its later shards are not expected,
+    as after an `error` (14.2), and the run goes on with the next path;
+  - in step 8, that repeat's control is "not met" (14.6), and the other repeat still runs.
+- Every row that rests on an unrun shard is **incomplete**, with the reason "unrunnable shard
+  `<id>` (`<label>`)".
+- `BUD`, `DEAD`, `UP` and the factor 1.5 are never changed during a run.
+- **Under S1 these shards would be paused for ever.** S2 gives them an end, and starts nothing
+  that S1 would not start.
+
+**Induced ends.** Load or a suspend could lengthen measured times. An operator who has seen
+results could cause that on purpose, and so record a results-driven stop as "unrunnable" or
+"ceiling".
+
+- **The guard.** Each shard's `done` and `overrun` lines record:
+  - the suspend time during the shard (`CLOCK_BOOTTIME` minus `CLOCK_MONOTONIC`);
+  - the 1-minute load average at its start and its end;
+  - the number of other processes above 10 % CPU at its end.
+- **The rule.** An `infeasible` or `ended-ceiling` end is **reported as a stop after a result was
+  seen** when any shard whose time it rests on shows one of these:
+  - a suspend of more than 60 s;
+  - a load average above `WORKERS · 2`;
+  - another process above 10 % CPU.
+
+  The same holds, whatever the load, for an end labelled `signal`.
+
+  Only an end with none of these is reported as "unrunnable" or "ceiling reached".
+- The rows are incomplete in both cases. The rule changes only the label, and it is disclosed.
+
+**A pause** stays as in 14.7: `paused`, status 0, and a later invocation goes on with the same
+shard. A pause never changes a row.
+
+**Boundary cases**, fixed now. They use `BUD` = 100 min and, as an example, `UP` = 5 min, so
+`FRESH` = 95 min, and the largest estimate that can start is 63 min 20 s. The preflight repeats
+these cases with its own `UP` (15.10, item T1).
+
+| Planned | Measured (`V`, `O`, `S`) | `need_max` | `e` | `A` | First shard of the invocation? | Decision |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 min | — | 45 | 54 min | small | no | start (99 ≤ 100) |
+| 30 min | — | 45 | 55 min | small | no | start (100 ≤ 100) |
+| 30 min | — | 45 | 56 min | small | no | pause (101 > 100; fits fresh) |
+| 30 min | — | 45 | 56 min | small | yes | pause, `stalled` |
+| 63 min 20 s | — | 95 | 5 min | small | yes | start (100 ≤ 100) |
+| 63 min 21 s | — | 95 min 2 s | 0 | small | yes | unrunnable, `planned` (95:02 > 95) |
+| 66 min 40 s | — | 100 | 0 | small | yes | unrunnable, `planned` (100 > 95; no invocation starts at 0) |
+| 70 min | — | 105 | 0 | small | yes | unrunnable, `planned` |
+| 12 min | `V` = {75} | 112:30 | 3 min | small | yes | unrunnable, `one-measurement` |
+| 12 min | `V` = {75, 70} | 112:30 | any | small | any | unrunnable, `two-measurements` |
+| 12 min | `V` = {14}, `O` = {20} (started late, overran) | 30 | 3 min | small | yes | start (first shard) |
+| 12 min | `V` = {14}, `O` = {20} | 30 | 40 min | small | no | pause (one overrun: first shard only) |
+| 12 min | `O` = {20, 104} | 156 | any | small | any | unrunnable, `overruns` |
+| 12 min | `V` = {14}, `S` = {70} | 105 | any | small | any | cannot start, `signal`: a stop after a result was seen |
+| 12 min | `V` = {14}, `S` = {50} | 75 | 3 min | small | yes | start (78 ≤ 100) |
+| 30 min | — | 45 | 10 min | 59 h 15 min 1 s | no | ceiling |
+| 30 min | — | 45 | 10 min | 59 h 15 min | no | start (= 60 h) |
+| 70 min | — | 105 | 0 | 59 h 30 min | yes | unrunnable, `planned` (test 1 before test 2) |
+
+### 15.8 Disk, per file system
+
+This replaces the single bound `F` of 14.8 and the bound of section 8.3's step 0. Their terms
+(`B_T`, `B_P`, `B_S`, `E`, `C`, `G`, `R`, `L`) and their meanings are kept.
+
+**Areas and items.** Each byte that the run writes belongs to one **item**, and each item to one
+**area**:
+
+| Area | Path | Items (need) |
+| --- | --- | --- |
+| `T` | T's worktree | T's `.lake/build` (`B_T`) |
+| `WORK` | the checkout of S | `research/assurance-policy/.lake` (`B_P`) and `supplement/.lake` (`B_S`), each **without** the grid executables' paths (`.lake/build/bin/`); each grid executable, on its own path (`E` each, at most two at once) |
+| `RUN` | `RUN_DIR`, with `SCRATCH` inside | `RUN_DIR` without `scratch/` and `ledger-git/` (`R`), `scratch/` chunks (`G`), `scratch/` control copy (`C`), `ledger-git/` (`K`) |
+| `TMP` | `$TMPDIR`, or `/tmp` when unset | the temporary files of `lean`, `lake`, the C compiler and `python3` (`Q`) |
+| `OTHER` | any other directory that the preflight's builds were seen to write (15.10, item D2), for example a Lake cache | its measured growth |
+
+- `K` is the size of `RUN_DIR/ledger-git/`, measured by the preflight on a local clone made the
+  way the driver makes it. No push is made for this.
+- `Q` is the largest use of `TMP` seen during the preflight's builds.
+- `B_S` is **estimated**, not measured, as 15.10, item B3 says. The corrected mutants and SV may
+  not be built before S. This changes section 8.3, which says "measured" (15.13).
+- With `L` unmeasured, `L` = 8,192 bytes, which section 8.3 allows as "8 KB". Then
+  `G = 4 · 2 · 19,926 · 8,192 = 1,305,870,336` bytes.
+
+**File systems.** Two areas share a file system when `stat -c %d` gives the same device for their
+paths. For each file system `f`:
+
+- `need(f)`: the sum of the needs of all items in the areas on `f`;
+- `margin(f) = max(1 GiB, ⌈0.25 · need(f)⌉)`, with 1 GiB = 1,073,741,824 bytes, computed on the
+  **total** `need(f)`;
+- `avail(f)`: `df -B1 --output=avail` on one of its paths, which is the space available to an
+  unprivileged user, without the reserved blocks.
+
+A size is measured as the larger of `du -sB1` and `du -sB1 --apparent-size`.
+
+**The rule**, the same everywhere, fixed now:
+
+- `held(i)`: the bytes that item `i` holds now. It is measured by `du` on **that item's own
+  path(s)** (for example `scratch/` alone, or one executable's file), never on a whole file
+  system, and capped at the item's own need.
+- `remaining(f) = need(f) − Σ held(i)`, summed over the items on `f`.
+- `required(f) = remaining(f) + margin(f)`.
+- **Check:** `avail(f) ≥ required(f)` for every file system `f`.
+
+**When it is checked:**
+
+1. In the preflight, **before any build** (15.10, item D3). Nothing is held yet, so
+   `required(f) = need(f) + margin(f)`.
+2. At the start of every invocation.
+3. Before every shard, including the build shards (`2.build.*`, `6.build.pz`, `7.p.build`). At a
+   build shard, the item it builds may already hold some bytes from an interrupted try. Those
+   bytes are in `held`, so they are not required again.
+
+**The correction of 14.8**, stated for review. 14.8 asked for the full `F` at every invocation.
+That counted twice the bytes already written, for example T's build at every resume.
+
+- The rule above is a **change from S1's number**: at a resume it asks for less free space than
+  14.8.
+- It never asks for less than the true need:
+  - every item is capped at its own need, so an item that has grown beyond it lowers nothing;
+  - the margin is computed on the total `need(f)`, not on what remains;
+  - items are measured on their own paths, so bytes that do not belong to the run are never
+    counted as held.
+
+- **Products left by the preflight.** At the run's first invocation, T's build and the registered
+  package's build may already exist from the preflight (8.2, item 1). They are counted as held,
+  like any other bytes on the items' own paths. This does not go below the true need: those bytes
+  are already on the disk, and what remains to be written is still required, with the full
+  margin.
+- **With nothing held**, every file system needs at least 14.8's `F`. With every area on one file
+  system, `margin ≥ 1 GiB > 1 GB`, and `Q`, `K` and `OTHER` are added.
+
+**Shortage.** If any file system is short:
+
+- in the preflight, nothing is built. The preflight prints the table below and the shortfall, and
+  exits with status 4;
+- in the run, it is a **retryable refusal** (14.5): no shard starts, and the driver prints the
+  table.
+
+In both cases the needed size is reported to the maintainer, per file system.
+
+**Local file system.** `RUN_DIR` must be on a local file system, because `flock` (14.5) is not
+reliable on a network file system. The type given by `stat -f -c %T` must not be `nfs`, `cifs`,
+`smb2` or `fuse.*`. Otherwise it is a retryable refusal.
+
+**Printed table** (preflight and refusal). One row per file system:
+
+- the area labels on it and the file-system type, but not the device or the mount path (15.9,
+  redaction);
+- `need`, `held`, `margin`, `required`, `avail`, and the shortfall `max(0, required − avail)`,
+  all in bytes.
+
+**Not covered.** A child that gets `ENOSPC` during a shard is still an `error` result (14.4, B3).
+The checks above are there so that this does not happen. It is listed for review (15.14).
+
+### 15.9 The preflight: purpose and limits
+
+The **preflight** is a set of measurements made **before S**, on the machine that will run S,
+within section 8.2. It is not a run, and it creates nothing of a run. Its purpose:
+
+- to measure every cost that can be known without a result;
+- to give the maintainer, before S, the projection of the run against the ceiling and the window.
+
+**It may:**
+
+- build T and the registered package, and one grid executable (8.2, item 1);
+- parse every new Lean file with `tools/Parse.lean` (8.2, item 2);
+- elaborate the control files RC1–RC5 and `GateControl`, without running either inspection mode
+  on them (8.2, item 3);
+- build one scratch control copy (section 8.3's `C`), without running any inspection mode on it;
+- hash the files of `research/assurance-policy/`;
+- run the driver's decision, ledger and lock code on **dummy shards** (15.10, item T);
+- read the repository's workflow files, dynamic workflows, code-scanning setup, rulesets and
+  branch rules, read-only;
+- under (P1-test) only, push one orphan commit to `run-ledger/preflight-check` (15.3a).
+
+**It must not:**
+
+- elaborate or build M2c, M4c, M10c, M11c or SV;
+- run `refs`, `libs`, `axioms` or `deps` on any copy or on T;
+- run the oracle's `grid` or `subset`, `oracle_range.py`, any harness cell, `compare_supp.py`, or
+  any comparison;
+- create a run manifest or a run ID, write into any `RUN_DIR`, or post a comment;
+- push anything, except the one commit allowed under (P1-test);
+- change or disable any repository setting, ruleset or security feature;
+- delete anything other than `PREFLIGHT_DIR/work/` and the scratch control copy it made. It never
+  deletes its own records (below), T's worktree, the registered `results/`, or any other study's
+  files;
+- use any paid machine or paid service. The preflight and the run are made on the maintainer's
+  own machine, and no continuous-integration runner is used for either.
+
+**What it prints.** Only these:
+
+- sizes in bytes, free bytes, wall times and peak memory;
+- the exit statuses of **builds and of its own tests**;
+- versions, input hashes and area labels;
+- the pass/fail of the driver's tests on dummy shards;
+- the trigger and rule data of item C.
+
+Every printed line is one of the forms of 15.10.
+
+It prints **no outcome, comparison or verdict**: no cell, tally, first cell, count of a check,
+elaboration status of a corrected mutant or SV, inspection output, or row. The parse and the
+control elaboration (8.2, items 2 and 3) are pre-S checks that section 8.2 already allows. Their
+pass/fail is printed, and every change they lead to is listed in section 12.
+
+**Redaction**, fixed now. It applies to everything written to `MEASURED.md`, to the preflight log,
+to the manifest, to the ledger and to every log of the run, because they are published:
+
+- an absolute path is written relative to its area's root, as `<T>/…`, `<WORK>/…`, `<RUN>/…`,
+  `<TMP>/…` or `<OTHER-n>/…`;
+- the home directory, user names, host names, mount paths and device names are never written.
+  The machine is identified only by an app-specific ID, for the machine-move rule of 14.9:
+  `systemd-id128 machine-id --app-specific=a2bdec6fef9d419896e1b00aa7a761af`. That application
+  ID is fixed now. The raw machine ID, or a plain hash of it, is never written;
+- the manifest records the areas' roots only as these labels. The driver keeps the real paths in
+  `RUN_DIR/paths.local`, which is not copied into `supplement/results/` (14.1).
+
+**Caps**, fixed now unless the maintainer changes them before the preflight starts:
+
+- the whole preflight: at most 8 h of wall time;
+- each build: at most 4 h, under `timeout`;
+- during each build, `avail(f)` is sampled every 30 s for each file system. If it falls below
+  `margin(f)`, the build is stopped.
+
+A build stopped by a cap is printed as "exceeds `<cap>`". Its time is then known only to exceed
+the cap, and its shard is treated as unrunnable in the projection (item P).
+
+**Its records**, kept:
+
+- `PREFLIGHT_DIR/log/preflight.log`, never deleted by the preflight or the run;
+- `supplement/MEASURED.md` (section 2);
+- `supplement/preflight/preflight.log`, a byte copy of the log, redacted as above.
+
+The last two are committed in S and hashed in `MANIFEST.sha256`. `MEASURED.md` records the
+SHA-256 of every driver file it tested (`check-supp.sh`, `tools/shards.py`). If any of them
+differs in S, the tests of item T are repeated on the files of S before S, and the new record
+replaces the old.
+
+### 15.10 What the preflight measures and prints
+
+Items are printed in this order. "Print" means one line `<item> <name> <value>`.
+
+**E. Environment**
+
+1. Machine: CPU model and count, memory and swap totals, kernel and OS release, and the SHA-256 of
+   the app-specific machine ID of 15.9.
+2. Versions: `lean`, `lake` (from T's `lean-toolchain`), `python3`, the C compiler used by Lake,
+   `git`, `gh`.
+3. `WORKERS` and `LEAN_NUM_THREADS`, as they will be in the manifest.
+4. Whether `journalctl -k` or `dmesg` can be read, which 14.4's OOM rule needs. If not, it prints
+   "OOM kills will be `error`".
+5. Whether `CLOCK_BOOTTIME` and `CLOCK_MONOTONIC` are available, and the suspend time since boot.
+
+**D. Disk, before any build**
+
+1. For each area of 15.8: its label, its file-system type, which areas share a file system, and
+   whether `RUN_DIR`'s parent is local.
+2. `avail(f)` for every local file system, before and after each build. A file system that holds
+   no area and grows by more than 64 MiB during a build is printed as `OTHER-n`, with its growth.
+3. The table of 15.8, with the needs still unmeasured taken at **planned upper values**:
+
+   | Need | Planned upper value |
+   | --- | --- |
+   | `B_T` | 20 GiB |
+   | `B_P` | 10 GiB |
+   | `B_S` | 10 GiB |
+   | `E` | 1 GiB |
+   | `C` | 10 GiB |
+   | `Q` | 5 GiB |
+   | `K` | 64 MiB |
+
+   If any file system is short with these values, the preflight stops here (15.8), prints the
+   shortfall, and builds nothing. These values are only a gate before any byte is built. They are
+   replaced by the measured values in D4.
+4. After the builds, the same table with the measured values. This table is the one recorded in
+   `MEASURED.md` and in the manifest.
+
+**B. Builds**
+
+For each build: its time, its peak resident memory (from `/usr/bin/time -v`), its exit status and
+its size.
+
+1. T from nothing: wall time, peak memory and `B_T`. Then a second `lake build` with nothing
+   changed, and its wall time.
+2. The registered package, `Harness.Grid` and one grid executable: wall time, peak memory, `B_P`
+   and `E`.
+3. `B_S` and the build time of the supplement's modules, **estimated without building the
+   corrected mutants or SV**:
+   - `B_S` is the measured build of RC1–RC5 and `GateControl`, plus 10 times the largest
+     per-module build size among the registered mutants M1–M14;
+   - the build time is the measured control build time, plus 10 times the largest per-mutant
+     time.
+
+   The registered mutants are built only if the registered package's build already builds them.
+   Otherwise their sizes are taken from item B2's per-module sizes. Which of the two applies is
+   printed.
+4. One scratch control copy (section 8.3's `C`): its size and its build time. No inspection is run
+   on it, and it is deleted afterwards.
+5. `Q`, the peak use of `TMP` over B1–B4, and `K`.
+
+The planned estimate of the `build` kind (15.7) is the largest of B1's time from nothing, B2 and
+B3. A time from nothing is used even though the run may find the preflight's build products,
+because nothing in the run checks that those products are unchanged.
+
+**T. Tests of the stop rules on dummy shards** (no Lean, no oracle, no harness)
+
+These run in `PREFLIGHT_DIR/work/` with a dummy shard list. The IDs are prefixed `pf.`, and the
+work is `sleep`. Time is scaled: 1 test second stands for 1 minute. Each test prints only `pass`
+or `fail`, with its expected and actual decision.
+
+1. Every row of 15.7's boundary table, with the measured `UP` in place of the example, by the
+   decision function of `shards.py` on a fake clock.
+2. The same rules end to end, with real (scaled) sleeps:
+   - a pause, then a fresh invocation that starts the shard;
+   - a shard with `need_max > FRESH`, which becomes `infeasible` with the right label and no
+     pause;
+   - one overrun, after which the shard starts only as the first shard of an invocation;
+   - a signal interruption that blocks a start, which gives the label `signal`;
+   - two overruns of one shard (the deadline `DEAD`), which become `infeasible` (`overruns`);
+   - three stalled starts, which become a retryable refusal until a cause is recorded;
+   - the ceiling, which gives `ended-ceiling`;
+   - the induced-end labels of 15.7, with an injected suspend and an injected load.
+3. The other rules of section 14, on dummy shards:
+   - a held lock exits with status 3;
+   - `kill -9` during a shard leaves an interrupted shard, which is recomputed;
+   - a deleted verified result voids the run;
+   - a disk shortage, from an injected `avail`, gives a retryable refusal with the table, and a
+     held item is not required twice;
+   - a failed push, to a local bare repository that stands in for the remote, gives `paused`;
+   - a record tree with an extra path is not pushed.
+4. The accounting of `A` (15.6) over a killed invocation, with its heartbeat, and over a suspend.
+5. **Startup time.** The wall time from an invocation's start to its first decision, in phases, at
+   the **end-of-run size**, on the real files of the pre-S tree:
+   - the manifest check;
+   - `sha256sum -c MANIFEST.sha256`;
+   - `git status --porcelain research/assurance-policy`;
+   - the ledger chain check on a dummy ledger of **1,100 lines**: 331 results with `start` and
+     `done` lines, a `posted` line for each, and the invocation lines of about 40 invocations;
+   - the verification of **331 dummy results** of the largest body size of 14.8 (about 0.16 MB
+     for each grid shard), to about 51 MB in all;
+   - `du` of every item of 15.8 at its measured size;
+   - the scratch wipe of a `scratch/` filled to `G`;
+   - one read of the branch rules;
+   - the publication of a ledger tail: a commit in a local clone, and a push to a local bare
+     repository, plus one `git ls-remote` of the real remote for the network time. Nothing is
+     pushed to the real remote.
+
+   It is repeated five times. The largest total and each phase's largest are printed. `UP` is set
+   from the total (15.7).
+
+The OOM path of 14.4 is not tested, because it needs a kernel OOM kill. It is printed as
+"not tested".
+
+**C. Record channel and CI** (read only, except the one push under (P1-test))
+
+1. The triggers of every workflow file on `main`, as in the table of 15.4, and whether any `push`
+   trigger can match `run-ledger/**`.
+2. The dynamic workflows (`GET /repos/{owner}/{repo}/actions/workflows`) and the code-scanning
+   default setup (`GET /repos/{owner}/{repo}/code-scanning/default-setup`): its state, languages
+   and schedule.
+3. The rules that apply to `run-ledger/preflight-check`: `deletion` and `non_fast_forward`
+   present, `pull_request` and `required_status_checks` absent, and the ruleset's id.
+4. Under (P1-test) only: one orphan commit with the two-file tree of 15.3, pushed to
+   `run-ledger/preflight-check`. The preflight then waits 30 min and prints the workflow runs of
+   that branch, by name. Under any other option: `git push --dry-run` only, for the permission.
+
+**P. Projection, without results**
+
+1. For each kind of 15.7: its planned estimate, `need`, and whether `need ≤ FRESH`. Each kind with
+   `need > FRESH` is printed as "unrunnable in advance".
+2. The run's projected used time `A`, for 14.7's cases A, B planned and B worst, with:
+   - the measured build times in place of 14.7's 30 min;
+   - `UP` per invocation;
+   - the number of invocations each case needs.
+3. Each case against `CEIL`. If a case is above it, the preflight prints the shard at which the
+   ceiling would end the run under that case, and the rows that would be cut.
+4. What stays unmeasured, printed as "not measured":
+   - the per-cell harness time;
+   - the cold-cache cost of a resume;
+   - the cause of the step 9/step 10 gap of 14.7;
+   - the harness line length `L`;
+   - the build of the corrected mutants and SV.
+
+**After the preflight.** The maintainer reads items E, D, B, T, C and P, which contain no result.
+Before S, the maintainer either:
+
+- confirms the run as written, with the measured values in `MEASURED.md`; or
+- changes this amendment before S, for example over a kind that is unrunnable in advance, a
+  projection above the ceiling, or a CodeQL run in C4. Such a change is listed in section 12, with
+  the item that led to it.
+
+After S, none of the constants of 15.6–15.8 changes.
+
+### 15.11 Ledger events, end states and totals
+
+**Ledger events** added to the list of 14.4:
+
+- `infeasible`;
+- `overrun`;
+- `ceiling-reached`;
+- `paused stalled` (a `paused` line with the field `stalled` and the startup phases);
+- `record-ci` (a workflow run found on the record branch, 15.3a) and `record-ci-exempt` (an exempt
+  CodeQL run, 15.3a);
+- `stopped <UTC time of the stops.md entry> <SHA-256 of that entry>`, appended by
+  `shards.py stop` after the operator has written `stops.md`. An operator stop without this line
+  is still a stop (8.1), and `complete` reports the line as missing.
+
+**A run ends in exactly one of these states**, printed by `shards.py complete`:
+
+| State | When |
+| --- | --- |
+| `complete` | every expected shard has a verified result with status `ok` or `error`, and **no** shard is `infeasible` |
+| `finished-with-unrunnable` | every expected shard has a verified result, and at least one is `infeasible` (a path of steps 6–7, or a repeat) |
+| `ended-infeasible` | a shard of steps 1–5 is unrunnable (15.7) |
+| `ended-ceiling` | the ceiling is reached (15.6) |
+| `stopped` | the operator stops the run under section 8.1 |
+| `void` | a condition of 14.5 or 14.9 |
+
+`ended-infeasible` and `ended-ceiling` carry the label of 15.7's rule on induced ends.
+
+**Totals**, fixed now:
+
+- An `infeasible` result contributes **nothing** to any total:
+  - no cell, no count, no failing count;
+  - no first cell, no S3 count, no stop.
+
+  Its cells are "not checked", never zero failures and never a pass. The same holds for every
+  shard that is not run.
+- A row that rests on an `infeasible` or unrun shard is **incomplete**, in every end state. A
+  row's "held", "caught" or "not caught" is computed only when every shard it rests on is `ok`.
+- `complete` prints, for each row, the shards it rests on that are `infeasible` or not run, with
+  their reason.
+
+**At the end**, `complete` checks the run as 14.6 says, with these changes:
+
+- The expected set is cut at the end point. A shard after it is listed as "not run (ceiling)",
+  "not run (infeasible `<id>`)" or "not run (stopped)", and is not counted as missing.
+- A shard of a path ended by an unrunnable shard is listed as "not run (infeasible `<id>`)".
+
+Every other check of 14.6 is unchanged. `complete` is run in every end state except `void`, so
+that the verified shards are still checked and reported.
+
+### 15.12 What stays, and what is never deleted
+
+- The registered trial's verdict (**incomplete**), its rows, its stops (runs 1 and 2) and run 3's
+  status (supplementary) stay. Nothing in sections 14 or 15 re-reads them.
+- No rule of sections 0–14 is loosened, except the two listed in 15.13 for review. 15.7 starts a shard
+  only when S1's rule would start it. It ends shards that S1 would pause for ever. 15.8 asks for
+  less free space at a resume than 14.8 did, which is the listed correction. It never asks for
+  less than the true need.
+- The run and the preflight delete only:
+  - `SCRATCH`;
+  - `PREFLIGHT_DIR/work/`;
+  - the scratch control copies;
+  - the grid executables after their path (14.8).
+
+  They never delete the preflight's records, the registered `results/`, a record branch, a
+  `RUN_DIR`, a void run's verified shards, or any file of another study.
+- No existing protection or security feature is changed or disabled, CodeQL included. At most
+  one ruleset is added (15.3).
+- No workflow file is edited. No paid machine or paid service is used (15.9).
+
+### 15.13 Changes to sections 8, 11, 12 and 14
+
+| Section | Change |
+| --- | --- |
+| 8.1 | two items replaced for this supplement by 15.2; every other item listed there stays |
+| 8.3 | the bound of step 0 is replaced by 15.8. **`B_S` changes from "measured" to estimated** (15.10, item B3), because the corrected mutants and SV may not be built before S. `MEASURED.md` also records the preflight items of 15.10 |
+| 11 | the cost table is superseded by 14.7, 15.6 and the preflight projection (15.10, item P) |
+| 12 | lists the preflight's record (no outcome), any change it leads to, and the choices of 15.3a, 15.3b and 15.6a |
+| 14.3 | the manifest also records: `BUD`, `DEAD`, `UP`, `FRESH`, `CEIL` and the factor 1.5; the kinds of 15.7 with their planned estimates; the disk table of 15.8; the record channel, the ruleset id and the hash of the rules read; the clocks of 15.6. Paths are redacted (15.9). The `age` items are struck |
+| 14.4 | `ct_sha256` struck. `status` may be `ok`, `error` or `infeasible`. `nonce` added under 15.3b's option N. Step 6 publishes by the channel of 15.3a |
+| 14.4a | (P1) preferred, made precise by 15.3. The final channel is chosen in 15.3a |
+| 14.5 | the retryable refusals also include: the branch rules missing (15.3), a disk shortage per file system (15.8), `RUN_DIR` not on a local file system, and three stalled starts without a recorded cause (15.7) |
+| 14.6 | the sealed check is struck. The end states, totals and cut expected set of 15.11 are added. Bodies are compared without `nonce` |
+| 14.7 | the start rule becomes 15.7. The time report carries no decision (15.6). The kinds and their planned estimates are those of 15.7 |
+| 14.8 | the single bound is replaced by 15.8. **Correction, a change from S1's number:** at a resume, the bytes the run's own items already hold are not required again. It never goes below the true need (15.8) |
+| 14.10 | (R) chosen, (K) struck (15.2) |
+| 14.11 | struck, and replaced by 15.5 |
+| 14.13 | `shards.py`: "the optional sealing of 14.11" is struck. It gains `preflight` (15.10, items T and P) and `stop` (15.11). `supplement/preflight/preflight.log` is added to section 2 |
+| 14.1 | the copy of `RUN_DIR` into `supplement/results/run-<run id>/` excludes `scratch/` (as before), `paths.local` (15.9) and `ledger-git/` (15.3) |
+| 14.4, B3 | **New interruption:** the driver's deadline (15.7) ends a shard as an interruption, not as an `error`. Listed for review |
+
+### 15.14 Review before S
+
+This amendment is reviewed independently again before S, together with section 14. The review
+checks at least:
+
+- that no rule of sections 0–14 is loosened, other than the 14.8 correction and the driver's
+  deadline, and that those two are acceptable;
+- that 15.7 starts nothing that S1's rule would not start, and checks the decision order, the
+  labels, the deadline, the stalled-start rule, the scope of an unrunnable shard and every row of
+  the boundary table;
+- the rule on induced ends and its thresholds (15.7);
+- that the record channel chosen in 15.3a triggers no unneeded workflow, and that the ruleset adds
+  protection and removes none;
+- that the preflight's allowed and forbidden lists (15.9) stay within section 8.2, in particular
+  item B3 and the (P1-test) push;
+- the disclosures of 15.3 and 15.5, and the choice of 15.3b;
+- the redaction rule (15.9).
+
+The outcome of the review is listed in section 13.
+
+### 15.15 Changes after review
+
+An independent review of the first draft of this amendment asked for the following.
+
+- **Critical 1, CodeQL.** The repository's CodeQL default setup scans protected branches, so the
+  ruleset of 15.3 would likely start a scan on every record push. Item C now reads the dynamic
+  workflows and the default setup. CodeQL is never disabled (15.3a, 15.4, 15.12). The record
+  channel is returned to the maintainer with options and a recommendation (15.3a).
+- **Critical 2, unrunnable from one slow shard.** In the first revision:
+  - a second measurement and a "start fresh" test were added. The re-review removed both, because
+    they loosened S1's start rule (below);
+  - times are on `CLOCK_MONOTONIC`, and the budget is on `CLOCK_BOOTTIME`;
+  - stalled starts no longer make a shard unrunnable, and three in a row need a recorded cause;
+  - induced ends are labelled as stops after a result was seen (15.7).
+- **Important 3, 4.** One disk rule now applies everywhere, build shards included, with items
+  measured on their own paths and capped at their needs. The 14.8 correction is stated as a change
+  from S1's number that never goes below the true need (15.8).
+- **Important 5.** The startup measurement uses the end-of-run sizes: 1,100 ledger lines,
+  331 results, `du` of every item, `git status`, and a tail publication (15.10, item T5).
+- **Important 6.** Interruption times feed the shard's estimates. The driver's deadline `DEAD`
+  ends a shard before the tool's two-hour stop, and two overruns make it unrunnable (15.7).
+- **Important 7.** `6.oracle.range` and `8.repeat.*` have kinds, ranges and planned estimates
+  (15.7).
+- **Important 8.** 15.3 now discloses the durations of stopped shards and the test of a guessed
+  body against the `done` hash, and no longer refers to an `error` event. A nonce is offered
+  (15.3b).
+- **Important 9.** The change of `B_S` to an estimate is listed (15.13). The preflight's log is
+  kept and committed (15.9).
+- **Important 10.** `complete` requires that no shard be `infeasible`. `finished-with-unrunnable`
+  is added, and an `infeasible` shard counts as nothing in any total (15.11).
+- **Low.**
+  - The symbols are now `BUD`, `UP` and `FRESH`.
+  - Durations are rounded up to whole seconds.
+  - 15.2 lists every item of 8.1 that stays.
+  - A `stopped` event is added.
+  - A redaction rule covers paths, user and host names (15.9).
+
+A re-review of the revised draft found no critical issue, and asked for the following.
+
+- **Important 1.** The "start fresh" test and the start on a smaller estimate are removed.
+  - S1's start rule is restored: start only if `e + ⌈1.5 · est_max⌉ ≤ BUD`.
+  - A shard that can never meet it is unrunnable.
+  - The second-largest measurement now sets only the label (`two-measurements` or
+    `one-measurement`), not the decision.
+  - 15.12 now states the 15.8 correction instead of "never less".
+- **Important 2.** Two overruns of the same shard make it unrunnable, explicitly. After one
+  overrun, a shard may start only as the first shard of an invocation (15.7).
+- **Important 3.** Signal interruptions feed only `est_max`. A shard blocked only by them is
+  labelled `signal`, and is reported as a stop after a result was seen (15.7).
+- **Important 4.** The options table of 15.3a states, for each option, whether CodeQL runs are
+  exempt from the pause, and the exemption is matched exactly (15.3a).
+- **Low.**
+  - The preflight's build products count as held.
+  - Executable paths are excluded from `B_P` and `B_S`.
+  - The machine is identified by an app-specific ID.
+  - The 14.1 copy's exclusions are listed.
+  - In 15.11, a row's result is computed only from its shards.
+  - `A` includes the current invocation.
+  - The repeat reservation is a «PENDING» choice in 15.6a.

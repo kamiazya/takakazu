@@ -1,0 +1,122 @@
+# Notes on Amendment S2
+
+Sources, all read on 2026-12-22:
+
+- the branch of the supplement at `1759daf`: `supplement/PREREGISTRATION.md` (sections 8.1–8.3),
+  `supplement/AMENDMENT-S1.md` and `supplement/RESUME-NOTES.md`;
+- the workflow files of `main`;
+- the repository's rulesets, dynamic workflows and code-scanning default setup.
+
+`STAGING.md` is a design note on staging mandatory conditions. It has nothing to do with running
+the trial, and S2 does not use it.
+
+This version applies an independent review of the first S2 draft and a re-review of the revised
+draft (15.15). The re-review found no critical issue.
+
+## Changes against S1, with reasons
+
+| # | Change | Section | Reason |
+| --- | --- | --- | --- |
+| 1 | (R) chosen, (K) struck, for this supplement only. Every item of 8.1 that stays is listed | 15.2 | Maintainer's decision. Under (K) the registered part would be only the run up to its first interruption |
+| 2 | (P1) preferred and made precise: an orphan branch, a two-file tree, an explicit refspec, a new ruleset checked before every invocation. The final channel is left to 15.3a | 15.3, 15.3a | Maintainer's decision. The review found that CodeQL default setup scans protected branches, so (P1) may cost about 330 CI runs |
+| 3 | No CodeQL change of any kind. A workflow run on a record branch pauses the run, and nothing is cancelled. Under (P1) and (P1-batch) only, CodeQL runs on the run's own record branch are exempt, matched by name, path, event `dynamic` and branch | 15.3a, 15.4 | Disabling or narrowing CodeQL would weaken a protection. Without the exemption, (P1) would pause at its first push |
+| 4 | `age` seal struck, with `ct_sha256` and every sealed case. The disclosure of operator discipline, and result files at mode 0400 | 15.5 | Maintainer's decision (no external tool) |
+| 5 | Disclosures of the public ledger: stop position from the shard IDs, path ends, stop timing from durations, and the test of a guessed body against the `done` hash. Optional nonce (15.3b) | 15.3, 15.3b | Review. Without a seal these leak before `complete` |
+| 6 | Ceiling `CEIL` = 216,000 s of used time, on `CLOCK_BOOTTIME`, with a heartbeat for killed invocations. `ended-ceiling` | 15.6 | Maintainer's decision. A ceiling needs an end rule |
+| 7 | The 14.7 time report carries no decision | 15.6 | The review found it too late for the first cost decision. The preflight takes that decision before S |
+| 8 | Decision order: cannot start (`need_max > FRESH`, or two overruns), then ceiling, then start, then pause. S1's start rule (`e + ⌈1.5 · est_max⌉ ≤ BUD`) is kept exactly. Fresh window `FRESH = BUD − UP` | 15.7 | Without it, a shard with `1.5 · est > BUD` is paused for ever. The re-review removed a "start fresh" test that loosened S1 |
+| 9 | Labels of an unrunnable shard (`planned`, `overruns`, `two-measurements`, `one-measurement`, `signal`). Wall times on `CLOCK_MONOTONIC`. Load, suspend and other processes are recorded. Induced-looking ends, and every `signal` end, are reported as stops after a result was seen | 15.7 | Review: a slow or induced shard must not disguise a results-driven stop |
+| 10 | Stalled starts never make a shard unrunnable. Three in a row need a recorded cause | 15.7 | Review: the earlier "two stalled starts" rule could end paths with no recorded cause |
+| 11 | The driver's deadline `DEAD` (110 min) ends a shard as an interruption. After one overrun, the shard starts only as the first shard of an invocation. Two overruns make it unrunnable. Signal interruptions feed only `est_max`, never a label other than `signal` | 15.7 | Review: the tool's 2-hour stop could cut the same shard again and again, and an operator could inflate estimates by killing late |
+| 12 | Kinds, ranges and planned estimates for `6.oracle.range` and `8.repeat.*` | 15.7 | Review: they had none |
+| 13 | Disk per file system: items within areas (executable paths separate from `B_P` and `B_S`), a margin of the larger of 1 GiB and 25 % on the total, and one rule everywhere (`remaining + margin`), build shards included. The preflight's products count as held | 15.8 | Review: one number for one place is not enough, and the first draft's rule 1 reintroduced the double count at build shards |
+| 14 | Correction of 14.8, stated as a change from S1's number that never goes below the true need | 15.8, 15.13 | 14.8 counted the bytes already written twice at every resume |
+| 15 | Preflight with allowed and forbidden lists, caps, redaction, and the items E, D, B, T, C, P. T5 uses end-of-run sizes | 15.9, 15.10 | Review: measure what can be known without results, before S |
+| 16 | `B_S` changes from "measured" to estimated. The preflight's log is kept and committed | 15.9, 15.13 | Review: the change was not listed, and the log would have been deleted |
+| 17 | End states: `complete` only with no `infeasible` shard; `finished-with-unrunnable` added. An `infeasible` shard counts as nothing in any total. A `stopped` event | 15.11 | Review: a run could have been `complete` with unrun cells |
+| 18 | Redaction: area labels instead of paths, no user, host, mount or device names, and an app-specific machine ID. The 14.1 copy excludes `paths.local` and `ledger-git/` | 15.9, 15.13 | Review, and public-repository hygiene |
+| 19 | Time reserved for the repeats is a «PENDING» choice in the amendment itself | 15.6a | Re-review |
+
+## Open questions for the maintainer
+
+1. **Record channel (15.3a).** The options are:
+   - (P1), with likely about 330 CodeQL runs;
+   - (P1-test), which pushes once under the ruleset before S and watches for runs;
+   - (P1-batch), one push per invocation;
+   - (P2), a dedicated issue;
+   - (P0), an unprotected branch.
+
+   **Recommended: (P1-test), then (P2) if any run starts.** It leaves one permanent branch,
+   `run-ledger/preflight-check`.
+2. **Nonce (15.3b).** Option N adds 32 random bytes to each body, so that a guessed body cannot be
+   confirmed from the published hash. Option 0 discloses that it can. **Recommended: N.**
+3. **A build shard unrunnable in advance.** If T's build from nothing gives
+   `1.5 · time > FRESH`, the run would end at step 2. The options are:
+   - a longer window for build shards, run detached;
+   - using the preflight's no-op rebuild time, after a check that T's build products are
+     unchanged;
+   - Lake's own resumption, treating the build as progressive.
+
+   **Recommended: the second**, with the check made by **content hash**: the SHA-256 of every
+   file under T's `.lake/build`, recorded by the preflight and compared at `2.build.T`. Sizes or
+   file lists are not enough. This is a change to S1, so it needs review.
+4. **`B_S` without building the mutants.** Is building the registered mutants before S inside
+   section 8.2, item 1? Their elaboration is already recorded. **Recommended: yes, and say so in
+   section 12.**
+5. **Ceiling and the repeats (15.6a).** Option H reserves the two repeats' `need` before every
+   step 7 shard, so that the reproducibility control is kept and step 7 is cut earlier. Option 0
+   does not reserve. **Recommended: H.**
+6. **One-measurement unrunnable.** Under S1's restored start rule, a single slow verified shard
+   of a kind (for example one 75-minute `path-grid` shard) makes every later shard of that kind
+   unrunnable. The run then ends each remaining path of step 7 at once. The label and the
+   induced-end rule disclose it, but the rows are lost. The options are:
+   - keep it as written (strict);
+   - exclude from `V`, before S, a shard whose own record shows a suspend or load above the
+     thresholds. This loosens S1's estimate, so it needs review.
+
+   **Recommended: keep as written**, and check before S, with the preflight's projection, that
+   `path-grid` leaves room under `FRESH` in every one of these cases:
+   - the planned 12 min: 1.5 × 12 = 18 min;
+   - step 10's worst rate of 14.7, about 36 ms per compared cell, so about 12 min per block;
+   - a cold-cache allowance for the first block of each invocation. That cost is unmeasured, so
+     a planned value (for example 10 min, as for the repeats) is printed as an assumption.
+7. **The driver's deadline (15.7). Needs the maintainer's approval.** It treats a shard that runs
+   past 110 min as an interruption, not as an `error`. Formally this **loosens S1's B3**, under
+   which a child's abnormal end is an outcome. The alternative is to make an overrun an `error`,
+   which is stricter but can end a path on a slow machine. **Recommended: as written, if the
+   maintainer approves it, and with review.**
+8. **The thresholds** of the induced-end rule (60 s suspend, load above `WORKERS · 2`, another
+   process above 10 % CPU), of `UP` (×2, at least 5 min), of the 25 % margin, of the preflight
+   caps (8 h, 4 h), of the planned disk values of D3, and the three stalled starts.
+9. **`ENOSPC` during a shard** stays a permanent `error` under S1's B3. S2 does not loosen that.
+10. **Pull request comments.** Two per invocation give up to about 72 comments. Are these
+   acceptable, or should the record channel alone carry them?
+11. **Calendar time.** The ceiling counts invocation time only. Should there also be a calendar
+    limit for a paused run?
+12. **Moving machines (14.9).** Should items E, D and B of the preflight be repeated on the new
+    machine?
+
+## Needs an independent review before registration
+
+- **15.7 in full:**
+  - that it starts nothing S1 would not start;
+  - the labels, the deadline and the overrun rules;
+  - signal interruptions, stalled starts and the induced-end rule;
+  - the scope of an unrunnable shard, and each boundary row.
+- **The two exceptions to "nothing loosened":** the 14.8 correction (15.8) and the deadline as an
+  interruption (15.7).
+- **15.3–15.4 and 15.3a:**
+  - that the chosen channel starts no unneeded workflow, CodeQL included;
+  - that the ruleset adds protection only;
+  - the (P1-test) push before S.
+- **15.9–15.10:**
+  - that every preflight item stays within section 8.2, in particular B3;
+  - the scratch control copy built without inspection;
+  - that nothing printed can carry an outcome;
+  - the redaction rule.
+- **15.3 and 15.5:** the disclosures, and the nonce choice.
+- **15.11:** the end states and the totals rule.
+- **15.2:** that (R) is limited to this supplement, and that the registered trial's
+  **incomplete** verdict and stops stay.
+- Questions 1–7 must be answered before S. Questions 8–12 may stay as written if the reviewer
+  agrees.
