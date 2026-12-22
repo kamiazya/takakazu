@@ -55,15 +55,18 @@ it is shown.
    (`small_site_unavailable`), with `siteUnavailable`, of kind `capability`, reported together
    with an unmet requirement (evaluated).
    `Plan.toRust?` refuses a plan sited in WGSL.
-5. **Another realization than the one named.** A plan generates code from a lowering of its
-   chosen realization only: the lowering of `direct` is rejected for `planFull`, which chose
-   `split`. The lowering of `split` is accepted for both plans that chose it.
+5. **Another realization than the one named.** A plan generates code from a lowering of the
+   implementation of its chosen realization only: the lowering of `direct` is rejected for
+   `planFull`, which chose `split`. The lowering of `split` is accepted for both plans that
+   chose it.
 6. **The same name and claim id with another meaning.** `impostor` is `direct` under the label
    of `split`, and the plan that chose it states the claim id of `split`. A label does not
    identify a realization: `impostor` does not
    fit the full range (`impostor_not_fit_full`), the fit proved for `split` is rejected for
    it, and a plan that chose it (`planImpostor`, for the small range) does not take the
-   lowering of `split`. **The claim of `split` does not let the impostor pass**: that claim
+   lowering of `split`. It takes the lowering of `direct` (`directLowering`), since a lowering
+   is indexed by the implementation function and not by the label, so the refusal below rests
+   on the subject alone. **The claim of `split` does not let the impostor pass**: that claim
    is about the text of `split`, and the check requires a claim about the text generated for
    the impostor (`planImpostor_evidence`, for every list of claims; the refusal with the
    claims of `Examples` depends on the printed text and is evaluated). The label plays no part
@@ -436,7 +439,7 @@ theorem siteMismatch_kind (a b : Site) : (Refusal.siteMismatch a b).kind = .capa
 
 /-! ## 5. Another realization than the one named -/
 
--- The lowering of the chosen realization is accepted, for each plan that chose `split`.
+-- The lowering of the chosen implementation is accepted, for each plan that chose `split`.
 example := Plan.toRust? askProven claims [.rust] planFull splitLowering boundsFull "scale"
 example := Plan.toRust? askProven claims [.rust] planSmallSplit splitLowering boundsSmall "scale"
 
@@ -444,9 +447,9 @@ example := Plan.toRust? askProven claims [.rust] planSmallSplit splitLowering bo
 error: Application type mismatch: The argument
   directLowering
 has type
-  Lowering wordConvention direct
+  Lowering wordConvention direct.impl.impl
 but is expected to have type
-  Lowering wordConvention planFull.chosen
+  Lowering wordConvention planFull.chosen.impl.impl
 in the application
   Plan.toRust? askProven claims [Backend.Target.rust] planFull directLowering
 -/
@@ -497,9 +500,9 @@ theorem impostor_named_split :
 error: Application type mismatch: The argument
   splitLowering
 has type
-  Lowering wordConvention split
+  Lowering wordConvention split.impl.impl
 but is expected to have type
-  Lowering wordConvention planImpostor.chosen
+  Lowering wordConvention planImpostor.chosen.impl.impl
 in the application
   Plan.toRust? askProven claims [Backend.Target.rust] planImpostor splitLowering
 -/
@@ -508,23 +511,21 @@ example :=
   Plan.toRust? askProven (conv := wordConvention) claims [.rust] planImpostor splitLowering
     boundsSmall "scale"
 
-/-- The lowering of `impostor`: the frontend model of `direct`, whose implementation it has. -/
-def impostorLowering : Lowering wordConvention planImpostor.chosen where
-  model := directModel
-  arity := fun _ => rfl
-  agrees := directModel.denote_eq
+-- The lowering of `direct` serves the plan that chose `impostor`: a lowering is indexed by the
+-- implementation function, and the label is not part of it.
+example : Lowering wordConvention planImpostor.chosen.impl.impl := directLowering
 
 -- The claim of `split` does not let the impostor pass, although its plan states the
 -- claim id of `split`: the claim is about the text of `split`, and the check requires a
 -- claim about the text generated for the impostor, which is that of `direct`.
 #guard refuses
   (Plan.check askProven [provenAbout "scale.split.realizes" .rust splitRust 0 4294967295] [.rust]
-    planImpostor impostorLowering boundsSmall "scale")
+    planImpostor directLowering boundsSmall "scale")
   [unmet "scale.split.realizes" .rust directRust 0 65535]
 
 -- Nor with every claim of `Examples` at hand.
 #guard refuses
-  (Plan.check askProven claims [.rust] planImpostor impostorLowering boundsSmall "scale")
+  (Plan.check askProven claims [.rust] planImpostor directLowering boundsSmall "scale")
   [unmet "scale.split.realizes" .rust directRust 0 65535]
 
 /-- For every list of claims and of sites: when the plan that chose `impostor` passes the
@@ -533,7 +534,7 @@ the implementation of `impostor`. A claim about another text does not serve, wha
 id. -/
 theorem planImpostor_evidence {cs : List Assurance.Claim} {available : List Site}
     {name : String} {code : Code}
-    (h : Plan.check askProven cs available planImpostor impostorLowering boundsSmall name =
+    (h : Plan.check askProven cs available planImpostor directLowering boundsSmall name =
       .ok code) :
     ∃ claim ∈ cs, claim.id = "scale.split.realizes" ∧
       claim.subject = some (subject .rust code.print) := by
@@ -544,7 +545,7 @@ theorem planImpostor_evidence {cs : List Assurance.Claim} {available : List Site
 -- issued about the text generated for `impostor`, lets the plan pass.
 #guard passes
   (Plan.check askProven [provenAbout "scale.split.realizes" .rust directRust 0 65535] [.rust]
-    planImpostor impostorLowering boundsSmall "scale")
+    planImpostor directLowering boundsSmall "scale")
 
 /-! ## 7. A reading chosen by the implementer -/
 
@@ -555,7 +556,7 @@ model_frontend idModel from idImpl
 /-- (a) For the plain convention, no lowering of `split` has the identity as its frontend
 model: at `10` the identity returns `10`, and `split` returns `7`. -/
 theorem identity_not_lowering_of_split :
-    ¬ ∃ l : Lowering wordConvention split, l.model = idModel := fun ⟨l, h⟩ => by
+    ¬ ∃ l : Lowering wordConvention split.impl.impl, l.model = idModel := fun ⟨l, h⟩ => by
   have := l.agrees (10 : BitVec 32)
   rw [h] at this
   have h10 : idModel.denote [(10 : BitVec 32)] = splitImpl 10 := this
@@ -571,7 +572,7 @@ but is expected to have type
   ∀ (x : wordInterface.ρ), wordConvention.read (idModel.denote (wordConvention.args x)) = split.impl.impl x
 -/
 #guard_msgs in
-example : Lowering wordConvention split where
+example : Lowering wordConvention split.impl.impl where
   model := idModel
   arity := fun _ => rfl
   agrees := idModel.denote_eq

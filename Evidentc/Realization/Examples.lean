@@ -168,17 +168,17 @@ model_frontend directModel from directImpl
 model_frontend splitModel from splitImpl
 model_frontend fixedModel from fixedImpl
 
-def directLowering : Lowering wordConvention direct where
+def directLowering : Lowering wordConvention direct.impl.impl where
   model := directModel
   arity := fun _ => rfl
   agrees := directModel.denote_eq
 
-def splitLowering : Lowering wordConvention split where
+def splitLowering : Lowering wordConvention split.impl.impl where
   model := splitModel
   arity := fun _ => rfl
   agrees := splitModel.denote_eq
 
-def fixedLowering : Lowering wordConvention fixed where
+def fixedLowering : Lowering wordConvention fixed.impl.impl where
   model := fixedModel
   arity := fun _ => rfl
   agrees := fixedModel.denote_eq
@@ -286,7 +286,7 @@ variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention n
 claim id that the plan states, about `code` at the plan's site, over the range of the bounds.
 A fixture: its subject is the term of the generated function's text, not a text that an
 issuer wrote, and nothing in the library issues claims. -/
-def ownClaim (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv)
+def ownClaim (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (b : Bounds need conv)
     (code : Code) : Assurance.Claim :=
   { id := p.claim, status := .proven, evidence := "", scope := "", premises := [],
     assumptions := [], subject := some (subject p.site code.print),
@@ -295,7 +295,7 @@ def ownClaim (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need con
 /-- **The check is not vacuous.** A plan whose function is generated, whose site is
 available and whose range is well formed passes the check with the one claim that its
 requirement asks for, at either level, when the request has no further requirement. -/
-theorem check_ownClaim {req : Request} {p : Plan m need} {l : Lowering conv p.chosen}
+theorem check_ownClaim {req : Request} {p : Plan m need} {l : Lowering conv p.chosen.impl.impl}
     {b : Bounds need conv} {name : String} {code : Code} {available : List Site}
     (hcode : p.code? l name = .ok code) (hs : p.site ∈ available)
     (hwf : (l.range b.intervals).wellFormed = true) (hp : req.further = []) :
