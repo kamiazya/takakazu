@@ -427,3 +427,26 @@ stand:
 
 - Q1/Q3: the registered `issue` with `KD` and the plan rule of §2.
 - Q4: `Transport` against `Blind`, left to the author's reading at tier 3.
+
+## Re-review response (registered before any build)
+
+The re-review found no blocking item. Four corrections and one nit:
+
+- **cell5_issue_table (B2 follow-up).** The prediction "refused" holds only when s2's whole record set
+  is `{P44}`. "s2's cpu records restricted to P44" would leave s2's gpu records, and the four
+  assignments with s2 = gpu would issue (1 at GGG/CGG, 0 at GCG/CCG). The fixture is registered as
+  s2's record set = `{P44}`; nothing else changes.
+- **MsepDrop (S2 follow-up).** A claim built from run parts that does not name `tool:separable` is
+  read as an unconditional upper-bound claim, not as an estimate asserting nothing. Under this
+  reading MsepDrop's output is a false unconditional bound on KD and is killed at tier 1.
+- **kind_monotone vs MkindMax (S3 follow-up).** MkindMax is monotone in each argument and so does not
+  flip `kind_monotone`. The property it flips is registered in its place as `kind_no_promotion`: a
+  composite's kind is never stronger than its weakest part's. `kind_monotone` stays, as a helper.
+  The registered count is unchanged.
+- **H2b's falsification condition.** It reads: H2b is refuted if the rule as built issues a
+  separable claim whose assumption holds, with the failing point inside its condition set and range.
+  STAGECOND, FUSE and RUNCOVER issue no such claim by design.
+- **Nit.** `plan_records_true` lists seven maxima: 0, 0, 1, 0, 0, 4, 5.
+
+The registered count stays 133 (Q1 36, Q2 17, Q3 29, Q4 32, Q5 16, vacuity 3), with 20 mutants.
+This amendment is pinned at the commit that adds this section.
