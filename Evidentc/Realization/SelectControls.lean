@@ -108,7 +108,8 @@ open Evidentc.Realization Evidentc.Realization.Selection Evidentc.Realization.Ex
 
 /-- error: Unknown identifier `select` -/
 #guard_msgs in
-example := select accuracyFirst [{ name := "direct", values := direct.values, assurance := .met }]
+example :=
+  select .string accuracyFirst [{ key := "direct", values := direct.values, assurance := .met }]
 
 open Lean Elab Command in
 /-- `#private_names_exist M [a, b]`: each name is that of a private declaration of the
@@ -131,40 +132,40 @@ elab "#private_names_exist " m:ident " [" names:ident,* "]" : command => do
 
 /-- error: `assurance` is not a field of structure `Candidate` -/
 #guard_msgs in
-example : Candidate := { direct with assurance := Assurance.Verdict.met }
+example : Candidate String := { direct with assurance := Assurance.Verdict.met }
 
 /--
 error: Application type mismatch: The argument
-  { name := "direct", values := direct.values, assurance := Assurance.Verdict.met }
+  { key := "direct", values := direct.values, assurance := Assurance.Verdict.met }
 has type
-  Facts
+  Facts String
 but is expected to have type
-  Candidate
+  Candidate String
 in the application
-  List.cons { name := "direct", values := direct.values, assurance := Assurance.Verdict.met }
+  List.cons { key := "direct", values := direct.values, assurance := Assurance.Verdict.met }
 -/
 #guard_msgs in
 example :=
-  selectWith realizesProven accuracyFirst
-    [({ name := "direct", values := direct.values, assurance := .met } : Facts)]
+  selectWith .string realizesProven accuracyFirst
+    [({ key := "direct", values := direct.values, assurance := .met } : Facts String)]
 
 /-! ## 3. Evidence that is absent or does not meet the profile -/
 
 /-- A candidate whose claims do not meet the profile as it is asked of the candidate is never
 chosen, whatever the other candidates are. -/
-theorem never_chosen {p : Assurance.Profile} {q : Quality.Requirement} {c : Candidate}
-    (h : exclusions q (c.facts p) ≠ []) {ks : List Candidate} (hc : c ∈ ks)
-    (d : Option Quality.Metric) : (selectWith p q ks).decision ≠ .chosen c.name d :=
+theorem never_chosen {p : Assurance.Profile} {q : Quality.Requirement} {c : Candidate String}
+    (h : exclusions q (c.facts p) ≠ []) {ks : List (Candidate String)} (hc : c ∈ ks)
+    (d : Option Quality.Metric) : (selectWith .string p q ks).decision ≠ .chosen c.key d :=
   (selectWith_excluded_not_chosen hc h).1 d
 
 /-- Of two candidates with different names and different subjects, one without a reason to
 exclude it and one with a reason, the first is chosen, in either order. -/
-theorem chosen_of_pair {p : Assurance.Profile} {q : Quality.Requirement} {a b : Candidate}
-    (hn : a.name ≠ b.name) (hs : a.subject ≠ b.subject) (ha : exclusions q (a.facts p) = [])
+theorem chosen_of_pair {p : Assurance.Profile} {q : Quality.Requirement} {a b : Candidate String}
+    (hn : a.key ≠ b.key) (hs : a.subject ≠ b.subject) (ha : exclusions q (a.facts p) = [])
     (hb : exclusions q (b.facts p) ≠ []) :
-    (selectWith p q [a, b]).decision = .chosen a.name none ∧
-      (selectWith p q [b, a]).decision = .chosen a.name none := by
-  have h : (selectWith p q [a, b]).decision = .chosen a.name none :=
+    (selectWith .string p q [a, b]).decision = .chosen a.key none ∧
+      (selectWith .string p q [b, a]).decision = .chosen a.key none := by
+  have h : (selectWith .string p q [a, b]).decision = .chosen a.key none :=
     selectWith_chosen_of_only (by simp [hn]) (by simp [hs]) (List.mem_cons_self ..) ha
       fun c' hc' hne => by
       rcases List.mem_cons.1 hc' with rfl | hc'
@@ -174,18 +175,18 @@ theorem chosen_of_pair {p : Assurance.Profile} {q : Quality.Requirement} {a b : 
   exact ⟨h, selectWith_perm (List.Perm.swap a b []) ▸ h⟩
 
 /-- `direct` without any claim. -/
-def directUnclaimed : Candidate := { direct with claims := [] }
+def directUnclaimed : Candidate String := { direct with claims := [] }
 
 /-- `direct` without any claim is never chosen under a profile that requires one. -/
-theorem unclaimed_never_chosen {ks : List Candidate} (h : directUnclaimed ∈ ks)
+theorem unclaimed_never_chosen {ks : List (Candidate String)} (h : directUnclaimed ∈ ks)
     (d : Option Quality.Metric) :
-    (selectWith realizesProven accuracyFirst ks).decision ≠ .chosen "direct" d :=
+    (selectWith .string realizesProven accuracyFirst ks).decision ≠ .chosen "direct" d :=
   never_chosen (c := directUnclaimed) (by decide) h d
 
 /-- `split` with a tested claim is never chosen where the profile requires it proven. -/
-theorem tested_never_chosen {ks : List Candidate} (h : splitTested ∈ ks)
+theorem tested_never_chosen {ks : List (Candidate String)} (h : splitTested ∈ ks)
     (d : Option Quality.Metric) :
-    (selectWith realizesProven accuracyFirst ks).decision ≠ .chosen "split" d :=
+    (selectWith .string realizesProven accuracyFirst ks).decision ≠ .chosen "split" d :=
   never_chosen (c := splitTested) (by decide) h d
 
 /-! ## 4. A requirement that states its subject is asked as written -/
@@ -206,16 +207,16 @@ def claimAbout (subject : String) (lo hi : Int) : Assurance.Claim :=
   { proven "realizes" with subject := some subject, domain := some (inputs lo hi) }
 
 /-- `direct` with the claims given. -/
-def directWith (claims : List Assurance.Claim) : Candidate := { direct with claims }
+def directWith (claims : List Assurance.Claim) : Candidate String := { direct with claims }
 
 /-- `split` with the claims given. -/
-def splitWith (claims : List Assurance.Claim) : Candidate := { split with claims }
+def splitWith (claims : List Assurance.Claim) : Candidate String := { split with claims }
 
 /-- `split` with a claim about `scale` on every word. -/
-def splitScale : Candidate := splitWith [claimAbout "scale" 0 4294967295]
+def splitScale : Candidate String := splitWith [claimAbout "scale" 0 4294967295]
 
 /-- The requirement is asked as written: the subject of the candidate is not put in. -/
-theorem realizesAbout_as_written (c : Candidate) : c.profile realizesAbout = realizesAbout :=
+theorem realizesAbout_as_written (c : Candidate String) : c.profile realizesAbout = realizesAbout :=
   rfl
 
 /-- The reasons to exclude `direct` with the claims given, under `realizesAbout`. -/
@@ -262,38 +263,38 @@ theorem scale_two_ranges :
 
 /-- A candidate whose claim is right and about another subject is never chosen, whatever the
 other candidates are. -/
-theorem other_subject_never_chosen {ks : List Candidate}
+theorem other_subject_never_chosen {ks : List (Candidate String)}
     (h : directWith [claimAbout "half" 0 613566756] ∈ ks) (d : Option Quality.Metric) :
-    (selectWith realizesAbout accuracyFirst ks).decision ≠ .chosen "direct" d :=
+    (selectWith .string realizesAbout accuracyFirst ks).decision ≠ .chosen "direct" d :=
   never_chosen (c := directWith [claimAbout "half" 0 613566756]) (by decide) h d
 
 /-- A candidate whose claim is over a range that does not cover the asked one is never
 chosen, whatever the other candidates are. -/
-theorem narrow_range_never_chosen {ks : List Candidate}
+theorem narrow_range_never_chosen {ks : List (Candidate String)}
     (h : directWith [claimAbout "scale" 0 100] ∈ ks) (d : Option Quality.Metric) :
-    (selectWith realizesAbout accuracyFirst ks).decision ≠ .chosen "direct" d :=
+    (selectWith .string realizesAbout accuracyFirst ks).decision ≠ .chosen "direct" d :=
   never_chosen (c := directWith [claimAbout "scale" 0 100]) (by decide) h d
 
 /-- With `direct` excluded for its claim about another subject, `split` is chosen, in either
 order of the two. -/
 theorem split_chosen_direct_other_subject :
-    (selectWith realizesAbout accuracyFirst
+    (selectWith .string realizesAbout accuracyFirst
         [splitScale, directWith [claimAbout "half" 0 613566756]]).decision =
         .chosen "split" none ∧
-      (selectWith realizesAbout accuracyFirst
+      (selectWith .string realizesAbout accuracyFirst
         [directWith [claimAbout "half" 0 613566756], splitScale]).decision =
         .chosen "split" none :=
   chosen_of_pair (by decide) (by decide) (by decide) (by decide)
 
 -- Evaluated: the whole record of that selection, with the reason.
-#guard selectWith realizesAbout accuracyFirst [directWith [claimAbout "half" 0 613566756],
+#guard selectWith .string realizesAbout accuracyFirst [directWith [claimAbout "half" 0 613566756],
     splitScale] ==
   { profile := some realizesAbout, considered := ["direct", "split"],
     excluded := [("direct", [.unmetAssurance [realizesScale]])],
     comparison := [], decision := .chosen "split" none }
 
 -- Evaluated: the positive case with two admitted candidates, which are compared.
-#guard selectWith realizesAbout accuracyFirst [directWith [claimAbout "scale" 0 613566756],
+#guard selectWith .string realizesAbout accuracyFirst [directWith [claimAbout "scale" 0 613566756],
     splitScale] ==
   { profile := some realizesAbout, considered := ["direct", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] },
@@ -324,7 +325,7 @@ on the inputs from `lo` to `hi`. -/
 def own (name : String) (lo hi : Int) : Assurance.Claim := claimAbout (code name) lo hi
 
 /-- The reasons to exclude a candidate under `realizesOver`. -/
-def ownReasons (c : Candidate) : List Exclusion :=
+def ownReasons (c : Candidate String) : List Exclusion :=
   exclusions accuracyFirst (c.facts realizesOver)
 
 /-- The claim of `direct`, and the claim of `split`. -/
@@ -373,54 +374,58 @@ theorem own_borrowed :
 `split` holds none: `split` is excluded and `direct` is chosen, in either order of the
 two. -/
 theorem direct_chosen_split_unclaimed :
-    (selectWith realizesOver accuracyFirst [directWith [directClaim], splitWith []]).decision =
+    (selectWith .string realizesOver accuracyFirst
+      [directWith [directClaim], splitWith []]).decision =
         .chosen "direct" none ∧
-      (selectWith realizesOver accuracyFirst [splitWith [], directWith [directClaim]]).decision =
+      (selectWith .string realizesOver accuracyFirst
+        [splitWith [], directWith [directClaim]]).decision =
         .chosen "direct" none :=
   chosen_of_pair (by decide) (by decide) (by decide) (by decide)
 
 /-- The mirrored case: `split` holds its claim and `direct` holds none. -/
 theorem split_chosen_direct_unclaimed :
-    (selectWith realizesOver accuracyFirst [splitWith [splitClaim], directWith []]).decision =
+    (selectWith .string realizesOver accuracyFirst
+      [splitWith [splitClaim], directWith []]).decision =
         .chosen "split" none ∧
-      (selectWith realizesOver accuracyFirst [directWith [], splitWith [splitClaim]]).decision =
+      (selectWith .string realizesOver accuracyFirst
+        [directWith [], splitWith [splitClaim]]).decision =
         .chosen "split" none :=
   chosen_of_pair (by decide) (by decide) (by decide) (by decide)
 
 /-- `split` holds a copy of the claim of `direct`, which would serve `direct`: `split` is
 excluded and `direct` is chosen. -/
 theorem direct_chosen_split_borrowing :
-    (selectWith realizesOver accuracyFirst
+    (selectWith .string realizesOver accuracyFirst
         [directWith [directClaim], splitWith [directClaim]]).decision = .chosen "direct" none ∧
-      (selectWith realizesOver accuracyFirst
+      (selectWith .string realizesOver accuracyFirst
         [splitWith [directClaim], directWith [directClaim]]).decision = .chosen "direct" none :=
   chosen_of_pair (by decide) (by decide) (by decide) (by decide)
 
 /-- The mirrored case: `direct` holds a copy of the claim of `split`. -/
 theorem split_chosen_direct_borrowing :
-    (selectWith realizesOver accuracyFirst
+    (selectWith .string realizesOver accuracyFirst
         [splitWith [splitClaim], directWith [splitClaim]]).decision = .chosen "split" none ∧
-      (selectWith realizesOver accuracyFirst
+      (selectWith .string realizesOver accuracyFirst
         [directWith [splitClaim], splitWith [splitClaim]]).decision = .chosen "split" none :=
   chosen_of_pair (by decide) (by decide) (by decide) (by decide)
 
 /-- A candidate that holds only the claim of another candidate is never chosen, whatever the
 other candidates are: the instance of `selectWith_other_subject_not_chosen`. -/
-theorem borrowing_never_chosen {ks : List Candidate} (h : splitWith [directClaim] ∈ ks)
+theorem borrowing_never_chosen {ks : List (Candidate String)} (h : splitWith [directClaim] ∈ ks)
     (d : Option Quality.Metric) :
-    (selectWith realizesOver accuracyFirst ks).decision ≠ .chosen "split" d :=
+    (selectWith .string realizesOver accuracyFirst ks).decision ≠ .chosen "split" d :=
   (selectWith_other_subject_not_chosen (c := splitWith [directClaim]) h
     (r := realizesRanged) (List.mem_singleton_self _) rfl (by decide)).1 d
 
 -- Evaluated: the whole record, with the requirement as it was asked of `split`.
-#guard selectWith realizesOver accuracyFirst
+#guard selectWith .string realizesOver accuracyFirst
     [directWith [directClaim], splitWith [directClaim]] ==
   { profile := some realizesOver, considered := ["direct", "split"],
     excluded := [("split", [.unmetAssurance [rangedFor "split"]])],
     comparison := [], decision := .chosen "direct" none }
 
 -- Evaluated: each with the claim of the other, and nothing is left.
-#guard selectWith realizesOver accuracyFirst
+#guard selectWith .string realizesOver accuracyFirst
     [directWith [splitClaim], splitWith [directClaim]] ==
   { profile := some realizesOver, considered := ["direct", "split"],
     excluded := [("direct", [.unmetAssurance [rangedFor "direct"]]),
@@ -428,7 +433,7 @@ theorem borrowing_never_chosen {ks : List Candidate} (h : splitWith [directClaim
     comparison := [], decision := .refused }
 
 -- Evaluated: the positive case with two admitted candidates, which are compared.
-#guard (selectWith realizesOver accuracyFirst
+#guard (selectWith .string realizesOver accuracyFirst
     [directWith [directClaim], splitWith [splitClaim]]).decision ==
   .chosen "direct" (some divisions)
 
@@ -436,34 +441,34 @@ theorem borrowing_never_chosen {ks : List Candidate} (h : splitWith [directClaim
 
 /-- `accuracyOnly` states no tie rule: no decision breaks a tie, for every list of
 candidates and every profile. -/
-theorem tie_refused_by_default (p : Assurance.Profile) (ks : List Candidate) (n : String)
+theorem tie_refused_by_default (p : Assurance.Profile) (ks : List (Candidate String)) (n : String)
     (names : List String) :
-    (selectWith p accuracyOnly ks).decision ≠ .tieBroken n names :=
+    (selectWith .string p accuracyOnly ks).decision ≠ .tieBroken n names :=
   selectWith_tie_not_broken rfl n names
 
 /-- Whenever `accuracyOnly` leaves two candidates or more, with distinct names, distinct
 subjects and a value of the error for each candidate without a reason, the decision is their
 tie: `selectWith_tie` for this requirement, for every profile and every list of candidates. -/
-theorem tie_is_the_decision (p : Assurance.Profile) {ks : List Candidate}
-    (hn : (ks.map (·.name)).Nodup) (hs : (ks.map (·.subject)).Nodup)
+theorem tie_is_the_decision (p : Assurance.Profile) {ks : List (Candidate String)}
+    (hn : (ks.map (·.key)).Nodup) (hs : (ks.map (·.subject)).Nodup)
     (hv : ∀ c ∈ ks, exclusions accuracyOnly (c.facts p) = [] →
       ∀ m ∈ accuracyOnly.objectives, ((c.facts p).value? m).isSome)
-    (hk : 2 ≤ (bestCandidates p accuracyOnly ks).length) :
-    (selectWith p accuracyOnly ks).decision =
-      .tie ((bestCandidates p accuracyOnly ks).map (·.name)) :=
+    (hk : 2 ≤ (bestCandidates .string p accuracyOnly ks).length) :
+    (selectWith .string p accuracyOnly ks).decision =
+      .tie ((bestCandidates .string p accuracyOnly ks).map (·.key)) :=
   selectWith_tie hn hs rfl hv hk
 
 /-- The two fixtures of the tie: `direct` and `split`, each with the claim about its own
 subject. -/
-def tied : List Candidate := [directWith [directClaim], splitWith [splitClaim]]
+def tied : List (Candidate String) := [directWith [directClaim], splitWith [splitClaim]]
 
 /-- The objective leaves both fixtures: `bestCandidates` puts them in the order of their names
 with `List.mergeSort`, which the kernel does not reduce, so the order is given by
 `List.mergeSort_of_pairwise` (the fixtures are already in that order), and the rest is
 evaluated by the kernel. -/
-theorem tied_best : (bestCandidates realizesOver accuracyOnly tied).map (·.name) =
+theorem tied_best : (bestCandidates .string realizesOver accuracyOnly tied).map (·.key) =
     ["direct", "split"] := by
-  unfold bestCandidates sortByName
+  unfold bestCandidates sortByKey
   rw [ite_eq_left (by decide), List.mergeSort_of_pairwise (by decide)]
   decide
 
@@ -472,19 +477,20 @@ the names and the subjects are distinct, the rule is `refuse`, each candidate wi
 reason has a value of the error, and the objective leaves two of them. So the decision is
 their tie. -/
 theorem tied_decision :
-    (selectWith realizesOver accuracyOnly tied).decision = .tie ["direct", "split"] := by
+    (selectWith .string realizesOver accuracyOnly tied).decision = .tie ["direct", "split"] := by
   rw [← tied_best]
   exact tie_is_the_decision realizesOver (by decide) (by decide) (by decide)
-    (by rw [← List.length_map (f := (·.name)), tied_best]; decide)
+    (by rw [← List.length_map (f := (·.key)), tied_best]; decide)
 
 -- Evaluated as well, by compiled code.
-#guard (selectWith realizesOver accuracyOnly tied).decision == .tie ["direct", "split"]
+#guard (selectWith .string realizesOver accuracyOnly tied).decision == .tie ["direct", "split"]
 
 /-! ## 6b. Two candidates with one subject -/
 
 /-- `direct` under the subject of `split`, with the claim of `split`. The subject is the
 caller's statement: nothing here computes it from code. -/
-def directAsSplit : Candidate := { direct with subject := code "split", claims := [splitClaim] }
+def directAsSplit : Candidate String :=
+  { direct with subject := code "split", claims := [splitClaim] }
 
 /-- Each of the two would be admitted on its own: the one claim about the subject of `split`
 counts for both. -/
@@ -496,9 +502,11 @@ theorem shared_claim_admits_both :
 of `split` is that of both, so the decision is `duplicateSubjects` and nothing is evaluated,
 in either order. -/
 theorem shared_subject_refused :
-    (selectWith realizesOver accuracyFirst [directAsSplit, splitWith [splitClaim]]).decision =
+    (selectWith .string realizesOver accuracyFirst
+      [directAsSplit, splitWith [splitClaim]]).decision =
         .duplicateSubjects (repeated (sortNames [code "split", code "split"])) ∧
-      (selectWith realizesOver accuracyFirst [splitWith [splitClaim], directAsSplit]).decision =
+      (selectWith .string realizesOver accuracyFirst
+        [splitWith [splitClaim], directAsSplit]).decision =
         .duplicateSubjects (repeated (sortNames [code "split", code "split"])) :=
   ⟨selectWith_duplicateSubjects_iff.2 ⟨by decide, by decide, rfl⟩,
     selectWith_duplicateSubjects_iff.2 ⟨by decide, by decide, rfl⟩⟩
@@ -506,20 +514,21 @@ theorem shared_subject_refused :
 /-- No candidate is chosen from a list that holds both, whatever else it holds, under every
 profile and every requirement. -/
 theorem shared_subject_never_chosen {p : Assurance.Profile} {q : Quality.Requirement}
-    {ks : List Candidate} (ha : directAsSplit ∈ ks) (hb : splitWith [splitClaim] ∈ ks)
-    (n : String) (d : Option Quality.Metric) : (selectWith p q ks).decision ≠ .chosen n d := by
+    {ks : List (Candidate String)} (ha : directAsSplit ∈ ks) (hb : splitWith [splitClaim] ∈ ks)
+    (n : String) (d : Option Quality.Metric) :
+    (selectWith .string p q ks).decision ≠ .chosen n d := by
   have hne : directAsSplit ≠ splitWith [splitClaim] := fun h =>
-    absurd (congrArg Candidate.name h) (by decide)
-  by_cases hn : (ks.map (·.name)).Nodup
+    absurd (congrArg Candidate.key h) (by decide)
+  by_cases hn : (ks.map (·.key)).Nodup
   · have hs : ¬ (ks.map (·.subject)).Nodup := fun hs =>
       hne (eq_of_map_nodup hs ha hb (by decide))
     rw [selectWith_duplicateSubjects_iff.2 ⟨hn, hs, rfl⟩]
-    exact Decision.noConfusion
-  · rw [selectWith_duplicateNames_iff.2 ⟨hn, rfl⟩]
-    exact Decision.noConfusion
+    exact (fun h => nomatch h)
+  · rw [selectWith_duplicateKeys_iff.2 ⟨hn, rfl⟩]
+    exact (fun h => nomatch h)
 
 -- Evaluated: the whole record. Nothing is excluded or compared.
-#guard selectWith realizesOver accuracyFirst [directAsSplit, splitWith [splitClaim]] ==
+#guard selectWith .string realizesOver accuracyFirst [directAsSplit, splitWith [splitClaim]] ==
   { profile := some realizesOver, considered := ["direct", "split"], excluded := [],
     comparison := [], decision := .duplicateSubjects [code "split"] }
 
@@ -527,7 +536,7 @@ theorem shared_subject_never_chosen {p : Assurance.Profile} {q : Quality.Require
 
 /-- No admitted candidate is `direct` without its claim. -/
 theorem unclaimed_not_admitted :
-    ¬ ∃ a : Admitted realizesProven accuracyFirst, a.candidate = directUnclaimed :=
+    ¬ ∃ a : Admitted String realizesProven accuracyFirst, a.candidate = directUnclaimed :=
   fun ⟨a, h⟩ =>
     Candidate.excluded_of_unmet (q := accuracyFirst) (c := a.candidate) (by rw [h]; decide)
       a.admitted
@@ -538,11 +547,11 @@ error: Tactic `decide` proved that the proposition
 is false
 -/
 #guard_msgs in
-example : Admitted realizesProven accuracyFirst := ⟨directUnclaimed, by decide⟩
+example : Admitted String realizesProven accuracyFirst := ⟨directUnclaimed, by decide⟩
 
 -- With its claim, `direct` is admitted, and `admitted` keeps it.
 #guard (admitted realizesProven accuracyFirst [direct, splitWith []]).map
-    (·.candidate.name) == ["direct"]
+    (·.candidate.key) == ["direct"]
 
 /-- **No candidate is admitted from the shared-subject pair**, so a strategy over the
 admitted candidates cannot choose `direct` on the one claim of `split`. -/
@@ -553,7 +562,8 @@ theorem shared_subject_not_admitted :
 /-- **The shared-subject pair has no best candidates** either: `bestCandidates` gives none
 from it, so neither can be called best on the one claim of `split`. -/
 theorem shared_subject_no_best :
-    bestCandidates realizesOver accuracyFirst [directAsSplit, splitWith [splitClaim]] = [] :=
+    bestCandidates .string realizesOver accuracyFirst
+      [directAsSplit, splitWith [splitClaim]] = [] :=
   bestCandidates_eq_nil_of_duplicateSubjects (by decide)
 
 end Evidentc.Realization.SelectControls
