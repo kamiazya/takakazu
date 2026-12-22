@@ -10,7 +10,8 @@ On the fixtures of `Evidentc.Realization.FeasibleExamples`:
   the Rust function that `Plan.toRust?` returns, and the record lists the code link and the
   entry's claim, each with one supporting claim, and the path `collect`, `selectFeasible`,
   `Plan.check`, `Plan.toRust?`;
-* two offers with one `CandidateId` and one summary are merged, and generation goes on;
+* two offers with one `CandidateId` and one summary are merged into the least label, in either
+  order; so are `direct` and `narrowOffer`, whose contracts differ (`contracts_differ`);
 * two offers with one `CandidateId` and different summaries refuse as `collisions`;
 * without the code link, the refusal is `selection`, and the subject of the failing requirement
   is the reference `sha256:…`, not the generated text; so is the message of a printer.
@@ -40,9 +41,57 @@ open Evidentc Evident.Computation Evident.Verification Evidentc.Realization.Exam
     | _, _ => false
   | .error _ => false
 
--- One `CandidateId` with one summary is merged.
-#guard match Offer.generate (input [directAt .rust, directCopy] directClaims) with
-  | .ok g => g.chosen.offer.label == "direct"
+-- One `CandidateId` with one summary is merged into the least label, in either order.
+#guard [[directAt .rust, directCopy], [directCopy, directAt .rust]].all fun os =>
+  match Offer.generate (input os directClaims) with
+  | .ok g => g.chosen.offer.label == "copy"
+  | .error _ => false
+
+/-- A contract with a narrower domain than `direct`'s, still covering `needSmall`. -/
+def narrowContract : Contract scale needSmall.interface :=
+  { domain := fun a => a < 65536, accuracy := .exact }
+
+/-- The implementation of `direct`, with another label. -/
+def narrowImpl : Implementation needSmall.interface := { direct.impl with label := "narrow-impl" }
+
+theorem narrow_holds : narrowContract.Holds narrowImpl.impl :=
+  ⟨fun a (h : a < 65536) => representable a (by omega),
+   fun x (h : x.toNat < 65536) => direct_realizes.2 x (show 7 * x.toNat < 2 ^ 32 by omega)⟩
+
+/-- An entry of `narrowImpl` in Rust with the narrow contract and the claim id of `direct`. -/
+def narrowEntry : Entry scale needSmall narrowImpl .rust where
+  contract := narrowContract
+  fit := .fits ⟨fun _ h => h, rfl, rfl⟩
+  proof := some ⟨narrow_holds⟩
+  claim := "direct"
+
+/-- An offer with the `CandidateId` and the summary of `direct` in Rust, and another contract and
+labels. -/
+def narrowOffer : Offer scale needSmall wordConvention where
+  impl := narrowImpl
+  lowering := directLowering
+  site := .rust
+  entries := [narrowEntry]
+  label := "narrow"
+
+/-- The two contracts differ: 100000 is in the domain of `direct` and not in the narrow one. -/
+theorem contracts_differ : direct.contract ≠ narrowContract := by
+  intro h
+  have : direct.contract.domain 100000 = narrowContract.domain 100000 := by rw [h]
+  have h1 : direct.contract.domain 100000 := show 7 * 100000 < 2 ^ 32 by decide
+  rw [this] at h1
+  exact absurd (show (100000 : Nat) < 65536 from h1) (by decide)
+
+-- One `CandidateId`, one summary: merged, no collision.
+#guard narrowOffer.candidateId == (directAt .rust).candidateId &&
+  narrowOffer.summary == (directAt .rust).summary
+
+-- Either order returns `direct` in Rust, with its contract (its entry is `direct`'s, the labels
+-- are those of `direct`), not `narrowOffer` with `narrowContract`.
+#guard [[directAt .rust, narrowOffer], [narrowOffer, directAt .rust]].all fun os =>
+  match Offer.generate (input os directClaims) with
+  | .ok g => g.chosen.offer.label == "direct" && g.chosen.plan.chosen.impl.label ==
+      (directAt .rust).impl.label && g.record.chosen == (directAt .rust).candidateId
   | .error _ => false
 
 -- One `CandidateId` with different summaries refuses, naming it.

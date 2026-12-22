@@ -6,8 +6,9 @@ import Evidentc.Sha256
 
 `Offer.generate input` is the one entry from offers to code:
 
-1. `Offer.collect` on the offers of the input. Collisions give the refusal `collisions`, which
-   names each `CandidateId` (`generate_collision`);
+0. `Offer.sorted`: the offers in the order of (`CandidateId`, label) (`offerOrder`);
+1. `Offer.collect` on the sorted offers. Collisions give the refusal `collisions`, which
+   names each `CandidateId` (`generate_collision`), its labels in the sorted order;
 2. `Offer.selectFeasible` on the collected offers (`Evidentc.Realization.Feasible`). A refusal of
    the selection gives the refusal `selection`, with the record of the selection and the offers
    dropped, each reported by reference;
@@ -62,12 +63,19 @@ These state that each field is read, not that every change of it changes the res
 assumption serves no requirement of `Plan.check`. Accepting allowed assumptions is a separate
 research entry, outside this module.
 
+**The representative of merged offers.** Offers with one `CandidateId` and one summary are
+merged by `Offer.collect` into the first; after sorting, that is the least by (`CandidateId`,
+label), whatever the order of the input. Merged offers may differ outside the summary: in the
+contract (its domain), the proof, and the labels of the offer and of the implementation
+(`GenerateExamples`: `directAt .rust` and `narrowOffer`). Only the representative's contract
+and proof are returned; those of the other offers are not kept in the result or the record.
+`generate_perm` states that the result, a refusal included, is the same under every permutation
+of offers whose (`CandidateId`, label) pairs are distinct (`generate_perm_of_nodup` for distinct
+`CandidateId`s). Offers with one `CandidateId` and one label but different contracts still
+depend on the order of the input: telling them apart needs a tag of the contract (Q-i3).
+
 **Removed relative to the earlier draft.** `generate_meets_profile`: the input has no profile
-(Q-p), so no caller's profile is asked. `generate_perm` is stated for offers with distinct
-`CandidateId`s only: when the input repeats a `CandidateId`, `Offer.collect` keeps the first
-offer, which depends on the order, and the general statement (the same code, `CandidateId` and
-selection whichever offer is kept) needs a theorem on the order of `collect`, not proved here.
-So it is weaker than the earlier draft's, which had no merging step.
+(Q-p), so no caller's profile is asked.
 
 **Kept from the earlier draft**, over `DropReason` of `Evidentc.Realization.Feasible`: the
 meaning of each drop reason (`Offer.feasible?_error`, `Offer.dropReason?_*`,
@@ -290,7 +298,8 @@ structure Offer.GenerationPath where
 
 /-- The path of code generated at the site `s`. -/
 def Offer.GenerationPath.at (s : Site) : Offer.GenerationPath :=
-  ⟨["Offer.collect", "Offer.selectFeasible", "Plan.check", printerStage s], s, "offer"⟩
+  ⟨["Offer.sorted", "Offer.collect", "Offer.selectFeasible", "Plan.check", printerStage s], s,
+    "offer"⟩
 
 /-- **The record of a generation.** -/
 structure Offer.GenerationRecord where
@@ -361,10 +370,88 @@ def Offer.checkedCode (input : GenerationInput m need conv) (s : Offer.Selected 
   | .ok code => code
   | .error _ => absurd (hp.symm.trans hc) (fun h => nomatch h)
 
+/-! ## The order of the offers -/
+
+/-- **The lexicographic order of pairs**: by the first component, then by the second. -/
+def lexOrder {A B : Type} [DecidableEq A] (o : Selection.KeyOrder A) (p : Selection.KeyOrder B) :
+    Selection.KeyOrder (A × B) where
+  le a b := if a.1 = b.1 then p.le a.2 b.2 else o.le a.1 b.1
+  trans a b c hab hbc := by
+    by_cases h1 : a.1 = b.1 <;> by_cases h2 : b.1 = c.1
+    · simp only [h1, ↓reduceIte] at hab
+      simp only [h2, ↓reduceIte] at hbc
+      simp only [h1.trans h2, ↓reduceIte]
+      exact p.trans _ _ _ hab hbc
+    · simp only [h2, ↓reduceIte] at hbc
+      simp only [h1, h2, ↓reduceIte]
+      exact hbc
+    · simp only [h1, ↓reduceIte] at hab
+      have h3 : a.1 ≠ c.1 := h2 ▸ h1
+      simp only [h3, ↓reduceIte]
+      rw [← h2]
+      exact hab
+    · simp only [h1, ↓reduceIte] at hab
+      simp only [h2, ↓reduceIte] at hbc
+      by_cases h3 : a.1 = c.1
+      · exact absurd (o.antisymm _ _ hab (h3 ▸ hbc)) h1
+      · simp only [h3, ↓reduceIte]; exact o.trans _ _ _ hab hbc
+  total a b := by
+    by_cases h : a.1 = b.1
+    · simp only [h, ↓reduceIte]; exact p.total _ _
+    · simp only [h, Ne.symm h, ↓reduceIte]; exact o.total _ _
+  antisymm a b hab hba := by
+    by_cases h : a.1 = b.1
+    · simp only [h, ↓reduceIte] at hab hba
+      exact Prod.ext h (p.antisymm _ _ hab (by simpa [h] using hba))
+    · simp only [h, Ne.symm h, ↓reduceIte] at hab hba
+      exact absurd (o.antisymm _ _ hab hba) h
+
+/-- The key an offer is sorted by: its `CandidateId`, then its label. -/
+def Offer.sortKey (o : Offer m need conv) : CandidateId × String := (o.candidateId, o.label)
+
+/-- The order of offers: `CandidateId.order`, then the order of labels. -/
+def offerOrder : Selection.KeyOrder (CandidateId × String) :=
+  lexOrder CandidateId.order Selection.KeyOrder.string
+
+/-- **The offers in the order of their keys**, so that the offer `Offer.collect` keeps for a
+`CandidateId` is the least by (`CandidateId`, label), whatever the order of the input. -/
+def Offer.sorted (offers : List (Offer m need conv)) : List (Offer m need conv) :=
+  offers.mergeSort fun a b => offerOrder.le a.sortKey b.sortKey
+
+/-- The sorted offers are the offers. -/
+theorem Offer.sorted_perm (offers : List (Offer m need conv)) :
+    (Offer.sorted offers).Perm offers :=
+  List.mergeSort_perm _ _
+
+/-- **Offers with distinct keys have one sorted order**, whatever order they are given in. -/
+theorem Offer.sorted_eq_of_perm {offers offers' : List (Offer m need conv)}
+    (hn : (offers.map Offer.sortKey).Nodup) (hp : offers.Perm offers') :
+    Offer.sorted offers = Offer.sorted offers' := by
+  have hle : ∀ l : List (Offer m need conv),
+      (Offer.sorted l).Pairwise fun a b => offerOrder.le a.sortKey b.sortKey = true := fun l =>
+    List.pairwise_mergeSort (le := fun a b => offerOrder.le a.sortKey b.sortKey)
+      (fun a b c hab hbc => offerOrder.trans a.sortKey b.sortKey c.sortKey hab hbc)
+      (fun a b => by rcases offerOrder.total a.sortKey b.sortKey with h | h <;> simp [h]) l
+  refine List.Perm.eq_of_pairwise (fun a b ha hb hab hba => ?_) (hle offers) (hle offers')
+    ((Offer.sorted_perm offers).trans (hp.trans (Offer.sorted_perm offers').symm))
+  have hkey := offerOrder.antisymm _ _ hab hba
+  have ha' := (Offer.sorted_perm offers).subset ha
+  have hb' := hp.symm.subset ((Offer.sorted_perm offers').subset hb)
+  clear ha hb hab hba hle hp
+  induction offers with
+  | nil => cases ha'
+  | cons x xs ih =>
+    rw [List.map_cons, List.nodup_cons] at hn
+    rcases List.mem_cons.1 ha' with rfl | hxa <;> rcases List.mem_cons.1 hb' with rfl | hxb
+    · rfl
+    · exact absurd (hkey ▸ List.mem_map_of_mem hxb) hn.1
+    · exact absurd (hkey.symm ▸ List.mem_map_of_mem hxa) hn.1
+    · exact ih hn.2 hxa hxb
+
 /-- **From the offers to the code.** -/
 def Offer.generate (input : GenerationInput m need conv) :
     Except Offer.GenerationRefusal (Offer.Generated m need conv) :=
-  match Offer.collect input.offers with
+  match Offer.collect (Offer.sorted input.offers) with
   | .error cs => .error (.collisions cs)
   | .ok os =>
     match hs : Offer.selectFeasible (input.withOffers os) with
@@ -808,7 +895,7 @@ theorem Offer.checkedCode_eq {s : Offer.Selected m need conv} (hc) :
 /-- **The result of a selection**: when the offers collect to `os` and the selection on them
 returns `s`, the result is its feasible offer, its code and the record. -/
 theorem Offer.generate_eq_ok {os : List (Offer m need conv)} {s : Offer.Selected m need conv}
-    (hos : Offer.collect input.offers = .ok os)
+    (hos : Offer.collect (Offer.sorted input.offers) = .ok os)
     (hs : Offer.selectFeasible (input.withOffers os) = .ok s) :
     Offer.generate input = .ok ⟨s.chosen, s.chosen.code, Offer.recordOf input s s.chosen.code⟩ := by
   unfold Offer.generate
@@ -824,7 +911,7 @@ theorem Offer.generate_eq_ok {os : List (Offer m need conv)} {s : Offer.Selected
 /-- **The refusal of a selection**: when the offers collect to `os` and the selection on them
 refuses with `r`, the refusal is `selection` with its record and drops reported by reference. -/
 theorem Offer.generate_eq_error {os : List (Offer m need conv)} {r : Offer.Refused}
-    (hos : Offer.collect input.offers = .ok os)
+    (hos : Offer.collect (Offer.sorted input.offers) = .ok os)
     (hs : Offer.selectFeasible (input.withOffers os) = .error r) :
     Offer.generate input =
       .error (.selection (Offer.report r.record) (Offer.reportDrops r.dropped)) := by
@@ -844,7 +931,7 @@ support: each requirement checked of the claims (the code link, the entry's clai
 further requirements, in that order), with a claim at hand that serves it, and only such claims,
 each meeting the independent specification `ServesSpec`. -/
 theorem Offer.generate_ok {g : Offer.Generated m need conv} (h : Offer.generate input = .ok g) :
-    ∃ os s, Offer.collect input.offers = .ok os ∧
+    ∃ os s, Offer.collect (Offer.sorted input.offers) = .ok os ∧
       Offer.selectFeasible (input.withOffers os) = .ok s ∧
       g.chosen = s.chosen ∧ g.code = s.chosen.code ∧ g.record = Offer.recordOf input s g.code ∧
       Plan.check input.request input.claims input.available g.chosen.plan g.chosen.offer.lowering
@@ -893,7 +980,7 @@ theorem Offer.generate_ok {g : Offer.Generated m need conv} (h : Offer.generate 
 
 /-- **Every offer that the feasible selection returns gives a result**, with that offer. -/
 theorem Offer.generate_of_selectFeasible {os : List (Offer m need conv)}
-    {s : Offer.Selected m need conv} (hos : Offer.collect input.offers = .ok os)
+    {s : Offer.Selected m need conv} (hos : Offer.collect (Offer.sorted input.offers) = .ok os)
     (hs : Offer.selectFeasible (input.withOffers os) = .ok s) :
     ∃ g, Offer.generate input = .ok g ∧ g.chosen = s.chosen ∧ g.code = s.chosen.code := by
   exact ⟨_, Offer.generate_eq_ok hos hs, rfl, rfl⟩
@@ -902,7 +989,7 @@ theorem Offer.generate_of_selectFeasible {os : List (Offer m need conv)}
 offer. -/
 theorem Offer.generate_ok_iff :
     (∃ g, Offer.generate input = .ok g) ↔
-      ∃ os s, Offer.collect input.offers = .ok os ∧
+      ∃ os s, Offer.collect (Offer.sorted input.offers) = .ok os ∧
         Offer.selectFeasible (input.withOffers os) = .ok s := by
   constructor
   · rintro ⟨g, h⟩
@@ -925,8 +1012,8 @@ private theorem refused_record {input : GenerationInput m need conv} {r : Offer.
 /-- **A refusal** is a collision of `collect`, or a selection that chose nothing, reported by
 reference. -/
 theorem Offer.generate_error {e : Offer.GenerationRefusal} (h : Offer.generate input = .error e) :
-    (∃ cs, Offer.collect input.offers = .error cs ∧ e = .collisions cs) ∨
-      ∃ os r, Offer.collect input.offers = .ok os ∧
+    (∃ cs, Offer.collect (Offer.sorted input.offers) = .error cs ∧ e = .collisions cs) ∨
+      ∃ os r, Offer.collect (Offer.sorted input.offers) = .ok os ∧
         Offer.selectFeasible (input.withOffers os) = .error r ∧
         e = .selection (Offer.report r.record) (Offer.reportDrops r.dropped) := by
   unfold Offer.generate at h
@@ -940,18 +1027,20 @@ theorem Offer.generate_error {e : Offer.GenerationRefusal} (h : Offer.generate i
 /-- **A collision refuses**, naming each `CandidateId` with offers of different summaries, and
 no code is generated. -/
 theorem Offer.generate_collision {cs : List Collision}
-    (h : Offer.collect input.offers = .error cs) :
+    (h : Offer.collect (Offer.sorted input.offers) = .error cs) :
     Offer.generate input = .error (.collisions cs) ∧
       ∀ c ∈ cs, ∃ o ∈ input.offers, ∃ o' ∈ input.offers, o.candidateId = c.id ∧
         o'.candidateId = c.id ∧ o.summary ≠ o'.summary := by
-  refine ⟨?_, fun c hc => Offer.collect_error_mem h hc⟩
-  unfold Offer.generate
-  rw [h]
+  refine ⟨?_, fun c hc => ?_⟩
+  · unfold Offer.generate
+    rw [h]
+  · obtain ⟨o, ho, o', ho', hrest⟩ := Offer.collect_error_mem h hc
+    exact ⟨o, (Offer.sorted_perm _).subset ho, o', (Offer.sorted_perm _).subset ho', hrest⟩
 
 /-- **The path of the code**: collect, the feasible selection, `Plan.check`, and the printer of
-the site of the offer chosen; the site was chosen with the offer. -/
+the site of the offer chosen, after the offers are sorted; the site was chosen with the offer. -/
 theorem Offer.generate_path {g : Offer.Generated m need conv} (h : Offer.generate input = .ok g) :
-    g.record.path = ⟨["Offer.collect", "Offer.selectFeasible", "Plan.check",
+    g.record.path = ⟨["Offer.sorted", "Offer.collect", "Offer.selectFeasible", "Plan.check",
       printerStage g.chosen.offer.site], g.chosen.offer.site, "offer"⟩ := by
   obtain ⟨os, s, -, -, hc, -, hr, -⟩ := Offer.generate_ok h
   rw [hr, hc]
@@ -964,23 +1053,39 @@ theorem Offer.generate_further {r : Further} (hr : r ∈ input.request.further)
   obtain ⟨os, s, -, hs, -⟩ := Offer.generate_ok h
   exact Offer.selectFeasible_further (input := input.withOffers os) hr hn s hs
 
-/-- **The order of the offers does not matter** for offers with distinct `CandidateId`s, as
-`Offer.collect` returns them: the result is the same, a refusal included. -/
+/-- **The order of the offers does not matter** for offers with distinct (`CandidateId`,
+label) pairs: the result is the same, a refusal included, and so are its code, its
+`CandidateId`, the plan returned (contract and proof) and the record. -/
 theorem Offer.generate_perm {offers' : List (Offer m need conv)}
+    (hn : (input.offers.map Offer.sortKey).Nodup) (hp : input.offers.Perm offers') :
+    Offer.generate { input with offers := offers' } = Offer.generate input := by
+  have hsort : Offer.sorted offers' = Offer.sorted input.offers :=
+    (Offer.sorted_eq_of_perm hn hp).symm
+  cases hos : Offer.collect (Offer.sorted input.offers) with
+  | error cs =>
+    have hos' : Offer.collect (Offer.sorted { input with offers := offers' }.offers) =
+        .error cs := by
+      show Offer.collect (Offer.sorted offers') = _
+      rw [hsort, hos]
+    rw [(Offer.generate_collision hos).1, (Offer.generate_collision hos').1]
+  | ok os =>
+    have hos' : Offer.collect (Offer.sorted { input with offers := offers' }.offers) =
+        .ok os := by
+      show Offer.collect (Offer.sorted offers') = _
+      rw [hsort, hos]
+    cases hs : Offer.selectFeasible (input.withOffers os) with
+    | ok s =>
+      rw [Offer.generate_eq_ok hos hs, Offer.generate_eq_ok hos' hs]
+      rfl
+    | error r => rw [Offer.generate_eq_error hos hs, Offer.generate_eq_error hos' hs]
+
+/-- In particular for offers with distinct `CandidateId`s. -/
+theorem Offer.generate_perm_of_nodup {offers' : List (Offer m need conv)}
     (hn : (input.offers.map Offer.candidateId).Nodup) (hp : input.offers.Perm offers') :
     Offer.generate { input with offers := offers' } = Offer.generate input := by
-  have hn' : (offers'.map Offer.candidateId).Nodup := (hp.map _).nodup_iff.1 hn
-  have hsel : Offer.selectFeasible ({ input with offers := offers' }.withOffers offers') =
-      Offer.selectFeasible (input.withOffers input.offers) :=
-    Offer.selectFeasible_perm (input := input) hn hp
-  have hos := Offer.collect_of_nodup hn
-  have hos' : Offer.collect { input with offers := offers' }.offers = .ok offers' :=
-    Offer.collect_of_nodup hn'
-  cases hs : Offer.selectFeasible (input.withOffers input.offers) with
-  | ok s =>
-    rw [Offer.generate_eq_ok hos hs, Offer.generate_eq_ok hos' (hsel.trans hs)]
-    rfl
-  | error r => rw [Offer.generate_eq_error hos hs, Offer.generate_eq_error hos' (hsel.trans hs)]
+  refine Offer.generate_perm ?_ hp
+  rw [List.Nodup, List.pairwise_map] at hn ⊢
+  exact hn.imp fun h he => h (congrArg Prod.fst he)
 
 /-! ## The evidence of the result -/
 
@@ -1063,7 +1168,7 @@ theorem Offer.generate_refuse (ht : input.quality.tie = .refuse)
 /-- **A tie refuses**: when the selection on the collected feasible offers ends in a tie, the
 refusal is `selection` with that record, whose decision is the same tie. -/
 theorem Offer.generate_tie {os : List (Offer m need conv)} {ks : List CandidateId}
-    (hos : Offer.collect input.offers = .ok os)
+    (hos : Offer.collect (Offer.sorted input.offers) = .ok os)
     (ht : (Offer.feasibleRecord (input.withOffers os)).decision = .tie ks) :
     ∃ r dr, Offer.generate input = .error (.selection r dr) ∧ r.decision = .tie ks := by
   cases hs : Offer.selectFeasible (input.withOffers os) with
@@ -1161,7 +1266,7 @@ facts, or the result's is at least as good. -/
 theorem Offer.generate_best_first {mt : Metric} {ms : List Metric}
     (ht : input.quality.tie = .refuse) (hq : input.quality.objectives = mt :: ms)
     {g : Offer.Generated m need conv} (h : Offer.generate input = .ok g) :
-    ∃ os, Offer.collect input.offers = .ok os ∧
+    ∃ os, Offer.collect (Offer.sorted input.offers) = .ok os ∧
       ∀ c' ∈ Offer.feasibleCandidates (input.withOffers os),
         exclusions input.quality (c'.facts []) = [] →
           c'.facts [] = (g.chosen.candidate input.claims).facts [] ∨
@@ -1177,7 +1282,7 @@ theorem Offer.generate_best_first {mt : Metric} {ms : List Metric}
 
 /-- **The only candidate without a reason to exclude it is the result**, without a tie rule. -/
 theorem Offer.generate_of_only {os : List (Offer m need conv)} {f : FeasibleOffer m need conv}
-    (hos : Offer.collect input.offers = .ok os)
+    (hos : Offer.collect (Offer.sorted input.offers) = .ok os)
     (hf : f ∈ Offer.feasibleOffers (input.withOffers os))
     (hn : ((Offer.feasibleCandidates (input.withOffers os)).map (·.key)).Nodup)
     (hsub : ((Offer.feasibleCandidates (input.withOffers os)).map (·.subject)).Nodup)
@@ -1204,7 +1309,7 @@ drops are the reports of those of the selection on the collected offers, whose p
 every subject they state is a reference (`Offer.report_subjects`, `Offer.reportDrops_subjects`). -/
 theorem Offer.generate_selection_refusal {r : Record CandidateId}
     {dr : List (CandidateId × DropReason)} (h : Offer.generate input = .error (.selection r dr)) :
-    ∃ os rf, Offer.collect input.offers = .ok os ∧
+    ∃ os rf, Offer.collect (Offer.sorted input.offers) = .ok os ∧
       Offer.selectFeasible (input.withOffers os) = .error rf ∧
       r = Offer.report rf.record ∧ dr = Offer.reportDrops rf.dropped ∧
       rf.record = Offer.feasibleRecord (input.withOffers os) ∧ r.profile = some [] := by
