@@ -1,0 +1,14 @@
+# Bridge: composite condition sets computed from per-stage execution records
+# (PREREG-BRIDGE.md, its "Review response" section included).
+# Requires the corrected-rule study by path, which brings the composed-guarantee, location and
+# weakest-record studies and the parent research package; reuses their modules and changes none of
+# them. Reads the product and changes none of it. No mathlib.
+name = "evidence-contracts-bridge"
+defaultTargets = ["Bridge"]
+
+[[require]]
+name = "evidence-contracts-compose2"
+path = "../compose2"
+
+[[lean_lib]]
+name = "Bridge"
