@@ -1,0 +1,13 @@
+The cache manifest check after the stopped run (CONFIRMATION-3.md, D3 and PR4.2).
+Made at 2026-12-22T08:59Z, after run.sh had stopped (no lean, lake or run.sh process was running).
+
+command: python3 confirmation-3/cachecheck.py manifest <cache>   (from T6/, at R3 = f809184)
+  <cache> = TRIAL_CACHE_HOME of D3, t6c3-cache-Ep-b64ae72 at its registered location
+exit: 0
+lines: 992
+SHA-256 of the output: 86747ca8c4a0b4c0ce904cd434bacec82b451a786db360601b072429ad49f54b
+SHA-256 of confirmation-3/cache-manifest.txt: 86747ca8c4a0b4c0ce904cd434bacec82b451a786db360601b072429ad49f54b
+cmp <output> confirmation-3/cache-manifest.txt: exit 0 (byte-identical)
+
+Result: the cache is unchanged. run.sh never received TRIAL_CACHE_HOME, so check.sh never moved
+the cache into a worktree (each step printed "cache: no TRIAL_CACHE_HOME; building without a cache").

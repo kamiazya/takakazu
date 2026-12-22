@@ -1,0 +1,188 @@
+prerun attempt 20261222T075701Z
+caller's LC_ALL: 'C'; LANG: ''
+PRE PASS the caller's locale is LC_ALL=C (run.sh's sort -z then lists the files in C order)
+names of GIT_ variables in the caller's environment: none
+PRE PASS no GIT_ variable is set (GIT_DIFF_OPTS, GIT_CONFIG_* and the like change or evade what git prints)
+PRE PASS no global excludes file: core.excludesFile is unset and the default global ignore file is absent
+== PR1: the registration commit R3 and the commits before it (D, REC2, R2, L, the first registration)
+HEAD (R3) f8091841e6183ba9baa957ce6d46ac36d82c08c6
+git version 2.43.0
+parents of R3: 55953fd2861dd3761a1e7b2a502c4ec1e8d78568 
+PRE PASS R3's only parent is D 55953fd, the pushed draft of this registration
+PRE PASS D's only parent is REC2 38660b8, the record of registration 2's run
+PRE PASS REC2's only parent is R2 8abcd30
+PRE PASS R2's only parent is L dd97768
+PRE PASS L's only parent is the first registration a2b0752
+PRE PASS the first registration's only parent is dae0344
+REC2 changes 14 paths
+PRE PASS REC2 changes only paths under results/
+A	research/selection-own-properties-trial-6/CONFIRMATION-3.md
+A	research/selection-own-properties-trial-6/confirmation-3/LakeHash.lean
+A	research/selection-own-properties-trial-6/confirmation-3/cache-manifest.txt
+A	research/selection-own-properties-trial-6/confirmation-3/cachecheck.py
+A	research/selection-own-properties-trial-6/confirmation-3/fresh-clone-prerun.txt
+A	research/selection-own-properties-trial-6/confirmation-3/make-cache.sh
+A	research/selection-own-properties-trial-6/confirmation-3/postrun.sh
+A	research/selection-own-properties-trial-6/confirmation-3/prerun.sh
+PRE PASS D only adds CONFIRMATION-3.md and files under confirmation-3/
+M	research/selection-own-properties-trial-6/CONFIRMATION-3.md
+M	research/selection-own-properties-trial-6/confirmation-3/fresh-clone-prerun.txt
+M	research/selection-own-properties-trial-6/confirmation-3/prerun.sh
+PRE PASS R3 only changes CONFIRMATION-3.md and files under confirmation-3/, and changes CONFIRMATION-3.md
+PRE PASS R3's CONFIRMATION-3.md is registered: its title has no '(DRAFT)' and its Status line is 'Status: **REGISTERED.**'
+== PR1: the files of confirmation-3/, confirmation-2/ and confirmation/ (each against its registration's table)
+confirmation-3/LakeHash.lean: 4aed457ec3ba4f20bf05d856943fd74c0f708b18546ccd36ca3ee14dec727114 ok
+confirmation-3/cache-manifest.txt: 86747ca8c4a0b4c0ce904cd434bacec82b451a786db360601b072429ad49f54b ok
+confirmation-3/cachecheck.py: 253ff4d4af359b4497e4223fe64a0b63da47b0e41c1494cc08c55da82908d851 ok
+confirmation-3/fresh-clone-prerun.txt: b837cacc937037ccabb96cb3f64512f32c6a2f5f50f39532a1a791332cd4a75b ok
+confirmation-3/make-cache.sh: 88329a9349d34c00adda192972b685f747e4829594fb0153d7113570ca843701 ok
+confirmation-3/postrun.sh: 03c50f58800f619132077f52e443ca194004468ac9fdc15c0c82345ffe04a589 ok
+confirmation-3/prerun.sh: 61efccdee9408d4d206fccd642e55c418cb11dd2e5eac74c7938227c54bb3a6d ok
+PRE PASS every file of confirmation-3/ is listed in CONFIRMATION-3.md with its SHA-256, and matches
+confirmation-2/fix-52eec87-ad89026.full-index.diff: 6536ff8ab98db89b4155a49a7c0a3c43943ab2916e65bae75b54c8a287737037 ok
+confirmation-2/fresh-clone-prerun.txt: a97e80f9c24ad389b2fdb76af630f54a47d790e60e486118112caee288ca3121 ok
+confirmation-2/postrun.sh: ef96ef6130438656f036ec8c8e006bb7ee4bd1f89c0d097189032b1272edc8ef ok
+confirmation-2/prerun.sh: f92e24eec37a0600ad9eeb5075ed30ad8216cdae05934d5205623884c68805af ok
+PRE PASS every file of confirmation-2/ is listed in CONFIRMATION-2.md with its SHA-256, and matches
+confirmation/ANALYSIS.md: feab91ea5beaca1471a03fe04564959a42b6f2c37148ecbef95f96361fd52ee2 ok
+confirmation/FixNeutral.lean: 084a3300e8f0cab80d5da02691f707914d91ad7ee378ec8bb8050116e4dd8dad ok
+confirmation/ParseOnly.lean: bb9343c4e6e1258e7f66c7015e60332ecf9c13bfbe5191946019bce2492e6b8d ok
+confirmation/fix-52eec87-ad89026.diff: 6bf0fb8b378c16eb5f9be2129c318e29890c616f23fcf0e540bd935c3ab8b4f7 ok
+confirmation/lean/Calibrate.lean: 752ddbb1af21c5837fd1da9a80135b295ed0817b4a7ca9207bce27cfe1daacd6 ok
+confirmation/lean/Calibrate.out: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ok
+confirmation/lean/K3.lean: f27ddf731509fc97cb184ad4997a4054465e32895cb535c80f23949ed99b1726 ok
+confirmation/lean/K3.out: 7f9a29a37e5549492e23650f9c34dcc394193f892cb7e38bf456ae1b599e638c ok
+confirmation/lean/MaxRec.lean: 0e4a8449c9435832e02b97c25780d6821acf749f557c6c25f64e1923cf23dc29 ok
+confirmation/lean/MaxRec.out: cbec627c27b77f4411abc508634b09d51b209ce7308582f27bd6886160b78654 ok
+confirmation/lean/ParseOnly.lean: 11d8385c9ccbd3d407c35c4ae2073f878e777422780502f62217389c11520ebd ok
+confirmation/lean/ParseOnly.out: 3feb11d3bfb3473c9b6a3f5ef6f5b09543817c32ef5658047e1b0add9b236423 ok
+confirmation/lean/PlanClosure.lean: 2fddae596d403cfc9cd3eb0e8919597fa22d566460163437d47f2d1143157cac ok
+confirmation/lean/PlanClosure.out: 4947c8458ecf56476326d457a77ba2699f8726900ed5b9b67795ab12d96d9b4e ok
+confirmation/postrun.sh: 163ee5f0c057c7d02199bea2ec0f89ef8f392beba7b882f75534ba607a9e5c7b ok
+confirmation/prerun.sh: 6b46a2deeaf1e5effbb26a31f27c40d4a53a85e0248f2fba61d9baa56b348f89 ok
+confirmation/tools/bodycmp.py: 2f7f003afc16aec59fbe0c305bfb0604c58193481ff8838ec7912fbc04a8e7c5 ok
+confirmation/tools/memrun.py: 930fc58cc5dc242960933ada5b2bcb548efbd2f63ddb634d833ecaeecf73de79 ok
+confirmation/tools/sections.py: 474a3028d282c549e51b7d804703235e3aca01084ecc27bd6becfe36f959220a ok
+PRE PASS every file of confirmation/ is listed in CONFIRMATION.md with its SHA-256, and matches
+PRE PASS confirmation/ is unchanged since the first registration
+PRE PASS confirmation-2/ and CONFIRMATION-2.md are unchanged since R2
+PRE PASS CONFIRMATION.md is unchanged since L
+== PR1: the 41 trial-code blobs (equal to ad89026's)
+PRE PASS the trial-code blobs at R3 are the registered list
+PRE PASS the trial-code blobs at R3 equal those at ad89026
+PRE PASS outside the trial directory, R3's tree equals ad89026's
+PRE PASS check.sh has its pinned SHA-256
+PRE PASS run.sh has its pinned SHA-256
+== PR1: FX1 to FX3, the four-line fix
+PRE PASS FX1: git diff --full-index 52eec87 ad89026 of the trial code equals confirmation-2/fix-52eec87-ad89026.full-index.diff
+PRE PASS FX1: its SHA-256 is 6536ff8a…
+PRE PASS FX1: nothing outside the trial directory changed between 52eec87 and ad89026
+PRE PASS FX2: the judgment files are equal at 52eec87 and R3
+PRE PASS FX3: T6.lean only gains three 'set_option maxRecDepth 8192 in' lines
+PRE PASS FX3: git diff -w of T6Scratch.lean between 52eec87 and ad89026 is empty
+P50_T3m_P3a: T6.lean '((x3 [r3] [k3split]).facts p0).assurance = .met'; FixNeutral.lean '((x3 [r3] [k3split]).facts p0).assurance = .met': equal
+P50_T8_P8c: T6.lean 'Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met'; FixNeutral.lean 'Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met': equal
+NK1_T4a: T6.lean '¬ Stmt4a (factsVia profileK1)'; FixNeutral.lean '¬ Stmt4a (factsVia profileK1)': equal
+PRE PASS F1's statement texts in confirmation/FixNeutral.lean equal T6.lean's (white space runs as one space)
+== PR1: commits, toolchain, clean start, remote
+PRE PASS the pinned commits are present, and E′'s parent is E
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+Python 3.13.18
+PRE PASS lean --version is the pinned line
+PRE PASS lake --version is the pinned line
+PRE PASS python3 is 3.13.18
+PRE PASS LEAN_NUM_THREADS=1
+git status --porcelain:
+git status --porcelain --ignored -- .:
+git worktree list:
+<clone>  f809184 (detached HEAD)
+PRE PASS git status --porcelain is empty
+PRE PASS nothing ignored exists in the trial directory (no out/, .work/, .lake/)
+PRE PASS git worktree list shows the clone only
+== PR1: git settings that change the text check.sh compares (P1b′'s hunks, the logged diffs)
+settings that could change diff, status, grep or colour output:
+file:.git/config	core.abbrev 7
+PRE PASS no git setting of diff, colour, grep, status, log or format is in effect
+PRE PASS core.abbrev is 7, set in the clone's own configuration (check.sh's diffs abbreviate blob ids)
+abbreviation of eef01c020130270207bcb00c6cea703484f4af9f: eef01c0
+abbreviation of aac7d40736077505544d78e54fdfa58970e12d9c: aac7d40
+abbreviation of ba445c5a9e7068d8a2821e7dd6db26fd405c2ac9: ba445c5
+abbreviation of 2fc628e6695730e0faca5299f96be1aa75bbc6a4: 2fc628e
+PRE PASS the four blob ids in the index lines of expected/hunks-E-E′.diff abbreviate to 7 characters here
+remote head of the research branch: f8091841e6183ba9baa957ce6d46ac36d82c08c6
+PRE PASS the remote research branch answers, with E′ as an ancestor
+PRE PASS R3 is on the remote research branch (it was pushed before the run)
+== PR2: the parse-only gate
+PRE PASS the syntax declared in the library at E′ is the known list
+PRE PASS no file of trials 4, 5 and 6 declares syntax
+PRE PASS no parsed file uses the library's syntax
+OfferTrial/T6.lean: 98 commands parsed, 0 parse errors
+OfferTrial/T6Scratch.lean: 16 commands parsed, 0 parse errors
+OfferTrial/T6Spec.lean: 5 commands parsed, 0 parse errors
+mains/T6Meta.lean: 36 commands parsed, 0 parse errors
+confirmation/FixNeutral.lean: 17 commands parsed, 0 parse errors
+PRE PASS the parse-only gate reports no parse error (exit 0)
+== PR4: the warm build cache (CONFIRMATION-3.md, "The cache")
+names of LAKE_ variables in the caller's environment: none
+PRE PASS no LAKE_ variable is set (LAKE_ARTIFACT_CACHE, LAKE_CACHE_DIR and the like would let Lake fetch outputs from elsewhere)
+names of ELAN_ variables in the caller's environment: none
+PRE PASS no ELAN_ variable is set (ELAN_HOME and ELAN_TOOLCHAIN would move the toolchain and its Lake cache directory)
+PRE PASS Lake's artifact cache directories do not exist (the toolchain's lake/ and the system cache's lake/)
+PRE PASS E′'s lakefiles do not configure Lake's artifact cache
+TRIAL_CACHE_HOME's name: t6c3-cache-Ep-b64ae72
+PRE PASS TRIAL_CACHE_HOME is named t6c3-cache-Ep-b64ae72
+PRE PASS TRIAL_CACHE_HOME is the registered location <cache>
+PRE PASS confirmation-3/cache-manifest.txt has the SHA-256 recorded in this script and in CONFIRMATION-3.md
+the cache's manifest: 992 files, SHA-256 86747ca8c4a0b4c0ce904cd434bacec82b451a786db360601b072429ad49f54b, exit 0
+PRE PASS the cache equals the registered cache byte for byte (its manifest equals confirmation-3/cache-manifest.txt)
+PRE PASS the cache holds .lake and std/.lake, and nothing else at its top (check.sh moves exactly these)
+E′ extracted under <tmp>: 1195 files
+PRE PASS the six registered mutations and the probe each change E′'s Select.lean
+Lake's hashes: 503 of 503 files, exit 0
+PRE PASS Lake's hash of every file was computed (LakeHash.lean, exit 0)
+OK the 7 mutated and probe texts of Select.lean have distinct Lake hashes
+OK each of the 124 module traces records, as its source, Lake's hash of the file at E′
+OK no module trace records the hash of a mutated or probe text of Select.lean
+OK every output a module trace names is the hash of the artifact on disk
+OK each of the 372 .hash files holds Lake's hash of its artifact
+OK no path of the cache belongs to a trial package (OfferTrial, research/)
+OK every module trace is of a module of evidentc or evident
+PRE PASS (b) every output in the cache was produced from E′'s sources and from no mutated or probe text
+free disk with the probe's copy: 1457 MB
+All targets up-to-date (251 jobs).
+lake build --no-build on the copy at E′: exit 0; lines 'Built': 0
+PRE PASS (a) on a copy of the cache, Lake finds every target of E′ up to date (lake build --no-build, exit 0)
+Build completed successfully (251 jobs).
+lake build on the copy with the probe change: exit 0, 4 s
+PRE PASS (a) the probe build ran (exit 0)
+compiled by the probe build: 4 modules; Select and its importers at E′: 4
+OK the probe build compiled exactly Select and every module that imports it
+PRE PASS (a) Lake compiled the changed Select.lean and every module importing it, and nothing else
+the copy's Select.trace after the probe records source hash 966c527c1ad6caa7; Lake's hash of the probe text is 966c527c1ad6caa7
+PRE PASS (c) after the probe build, the copy's trace of Select records the changed text, not E′'s (Lake re-elaborated it)
+PRE PASS the cache is unchanged by PR4 (its manifest equals confirmation-3/cache-manifest.txt again)
+PRE PASS Lake's artifact cache directories still do not exist
+== PR3: resources
+free disk at /: 1597 MB
+PRE PASS at least 1000 MB free at /
+free disk at <trial>: 1597 MB
+PRE PASS at least 1000 MB free at <trial>
+free disk at <cache>: 1597 MB
+PRE PASS at least 1000 MB free at <cache>
+free disk at <tmp>: 1597 MB
+PRE PASS at least 1000 MB free at <tmp>
+PRE PASS df -m / prints one data line (check.sh's disk stop reads its second line, field 4)
+MemAvailable: 15682320 kB
+PRE PASS MemAvailable is at least 4 GiB
+lean or lake processes:
+none
+PRE PASS no other Lean build is running on the machine
+== recorded (descriptive)
+TRIAL_CACHE_HOME: <cache>
+115	<cache>/.lake
+11	<cache>/std/.lake
+TRIAL_TMPDIR: <tmp>
+Linux 6.18.44-fc-v4990 x86_64
+
+PRERUN: PASS
