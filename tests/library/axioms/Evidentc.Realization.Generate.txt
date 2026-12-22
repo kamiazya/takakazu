@@ -39,6 +39,7 @@
 'Evidentc.Realization.Offer.generate_selection_refusal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_shared_proof' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_tie' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_tie_of_checks' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_within' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.mem_dropped' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.reportDecision_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

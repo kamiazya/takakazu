@@ -1097,6 +1097,19 @@ theorem Offer.selectFeasible_error {r : Offer.Refused}
   · obtain ⟨hrec, -, hn1, hn2⟩ := selectAmong_error ha
     exact ⟨hdr, hn1, hn2, fun _ => hrec, fun hn => absurd (selectAmong_reason ha) hn⟩
 
+/-- **When the checks pass, a refusal is the selection's own**: with an empty profile, no
+reserved further claim id and no missing objective, the reason is `notChosen` and the record is
+that of the feasible candidates. -/
+theorem Offer.selectFeasible_error_notChosen {r : Offer.Refused} (hp : input.profile = [])
+    (hr : Offer.reservedClaims input = [])
+    (hm : Offer.missingObjective (input.withOffers c.offers) = none)
+    (h : Offer.selectFeasible input c = .error r) :
+    r.reason = .notChosen ∧ r.record = Offer.feasibleRecord (input.withOffers c.offers) := by
+  have hp' : (input.withOffers c.offers).profile = [] := hp
+  unfold Offer.selectFeasible at h
+  rw [selectChecked_eq hp' hr hm] at h
+  exact ⟨selectAmong_reason h, (selectAmong_error h).1⟩
+
 /-- **A non-empty profile refuses** (Q-p): the reason is `profileUnsupported`, and the record
 says that no selection was run. -/
 theorem Offer.selectFeasible_profile (hp : input.profile ≠ []) :

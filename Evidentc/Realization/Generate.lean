@@ -1339,6 +1339,32 @@ theorem Offer.generate_tie {os : Collected (Offer.sorted input.offers)} {ks : Li
       rw [(hc h').2]
       rfl
 
+/-- **A tie refuses with that tie, when the checks pass**: with an empty profile, no reserved
+further claim id and no missing objective, the refusal is `selection` with the record of the
+selection, whose decision is the same tie. -/
+theorem Offer.generate_tie_of_checks {os : Collected (Offer.sorted input.offers)}
+    {ks : List CandidateId} (hp : input.profile = [])
+    (hr : Offer.reservedClaims input = [])
+    (hm : Offer.missingObjective ((Offer.sortedInput input).withOffers os.offers) = none)
+    (hos : Collected.of (Offer.sorted input.offers) = .ok os)
+    (ht : (Offer.feasibleRecord ((Offer.sortedInput input).withOffers os.offers)).decision =
+      .tie ks) :
+    ∃ r dr, Offer.generate input = .error (.selection r dr .notChosen) ∧ r.decision = .tie ks := by
+  cases hs : Offer.selectFeasible (Offer.sortedInput input) os with
+  | ok s =>
+    have hok := Offer.selectFeasible_ok hs
+    rw [← hok.2.2.1] at ht
+    rcases hok.2.2.2.2.1 with ⟨_, hd, _⟩ | ⟨_, hd, _⟩ <;> rw [ht] at hd <;> cases hd
+  | error r =>
+    obtain ⟨hn, hrec⟩ := Offer.selectFeasible_error_notChosen
+      (input := Offer.sortedInput input) (c := os) hp hr hm hs
+    refine ⟨Offer.report r.record, Offer.reportDrops r.dropped, ?_, ?_⟩
+    · rw [← hn]
+      exact Offer.generate_eq_error hp hos hs
+    · show Offer.reportDecision r.record.decision = _
+      rw [hrec, ht]
+      rfl
+
 private theorem eq_of_nodup_map' {β γ : Type} {f : β → γ} :
     ∀ {l : List β}, (l.map f).Nodup → ∀ {x y}, x ∈ l → y ∈ l → f x = f y → x = y
   | [], _, _, _, hx, _, _ => by cases hx
