@@ -1,0 +1,18 @@
+# EvidenceContracts: research prototype of evidence held against structural contracts
+# (claim identification schemes A-D, misuse controls, tied error values). Lean core and
+# evidentc only (no mathlib). Reads the product and changes none of it.
+name = "evidence-contracts"
+defaultTargets = ["RealizationEvidence", "EvidenceContracts"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+# Files copied byte for byte from the previous research package (see PREREG.md section 0).
+[[lean_lib]]
+name = "RealizationEvidence"
+
+# The modules of this study.
+[[lean_lib]]
+name = "EvidenceContracts"
