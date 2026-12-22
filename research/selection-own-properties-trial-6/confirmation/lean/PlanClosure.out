@@ -1,0 +1,4 @@
+Plan.check reaches 5488 constants in 118 modules
+modules reached under Evidentc.Realization: [Evidentc.Realization.Plan]
+constants of Evidentc.Realization.Select reached: 0 []
+Candidate.profile reached: false; Candidate.facts reached: false

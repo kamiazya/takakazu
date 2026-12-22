@@ -1,0 +1,17 @@
+== <scratch>/t6conf/T6Scratch-52eec87.lean
+<scratch>/t6conf/T6Scratch-52eec87.lean:48:45: error: unexpected identifier; expected '}'
+
+<scratch>/t6conf/T6Scratch-52eec87.lean: 16 commands parsed, 1 parse errors
+exit 1
+== <trial>/OfferTrial/T6Scratch.lean
+<trial>/OfferTrial/T6Scratch.lean: 16 commands parsed, 0 parse errors
+exit 0
+== <scratch>/t6conf/T6-52eec87.lean
+<scratch>/t6conf/T6-52eec87.lean: 98 commands parsed, 0 parse errors
+exit 0
+== <trial>/OfferTrial/T6.lean
+<trial>/OfferTrial/T6.lean: 98 commands parsed, 0 parse errors
+exit 0
+== <trial>/mains/T6Meta.lean
+<trial>/mains/T6Meta.lean: 36 commands parsed, 0 parse errors
+exit 0

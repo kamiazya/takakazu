@@ -1,0 +1,41 @@
+diff --git a/research/selection-own-properties-trial-6/OfferTrial/T6.lean b/research/selection-own-properties-trial-6/OfferTrial/T6.lean
+index 90c2d23..e50cbd4 100644
+--- a/research/selection-own-properties-trial-6/OfferTrial/T6.lean
++++ b/research/selection-own-properties-trial-6/OfferTrial/T6.lean
+@@ -215,6 +215,7 @@ theorem P50_T3x_P3c_about : exclusions QA ((x3 [r3c] [k3cAbout]).facts p0) ≠ [
+     (Assurance.Requirement.not_satisfied_of_only_claims_about (r := r3c) rfl
+       k3cAbout_only_about)
+ 
++set_option maxRecDepth 8192 in
+ theorem P50_T3m_P3a : ((x3 [r3] [k3split]).facts p0).assurance = .met :=
+   Evidentc.Realization.Candidate.assurance_met_of_satisfied (p := p0) (c := x3 [r3] [k3split])
+     (fun r hr => by
+@@ -291,6 +292,7 @@ theorem P50_T4b_fff : Assurance.failing (c4 false false false).claims
+   Evidentc.Realization.Candidate.unmet_profile_last (p := pAB) (c := c4 false false false)
+     (f := [r4, rA', rB]) (by decide)
+ 
++set_option maxRecDepth 8192 in
+ theorem P50_T8_P8c :
+     Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met :=
+   Evidentc.Realization.Candidate.own_met_of_exclusions_nil (q := QA) (p := p0)
+@@ -347,6 +349,7 @@ theorem N8_T4a : ¬ Stmt4a (factsVia profileM8) := fun h => by
+   have h1 := h (p := pAB) (c := x3 [r3c] [k3cAbout]) (f := [rA', rB]) (by decide)
+   exact absurd h1 (by decide)
+ 
++set_option maxRecDepth 8192 in
+ theorem NK1_T4a : ¬ Stmt4a (factsVia profileK1) := fun h => by
+   have h1 := h (p := p0) (c := x3 [r4, r3] []) (f := [r3, r4]) (by decide)
+   exact absurd h1 (by decide)
+diff --git a/research/selection-own-properties-trial-6/OfferTrial/T6Scratch.lean b/research/selection-own-properties-trial-6/OfferTrial/T6Scratch.lean
+index 741caa0..68ef090 100644
+--- a/research/selection-own-properties-trial-6/OfferTrial/T6Scratch.lean
++++ b/research/selection-own-properties-trial-6/OfferTrial/T6Scratch.lean
+@@ -46,7 +46,7 @@ theorem SCneg_direct : Stmt4a factsSpec := by
+ theorem SCneg_h : factsSpec = fun p c => c.facts p := by
+   funext p c
+   show ({ name := c.name, values := c.values,
+-      assurance := Assurance.check c.claims (Trial6.profileSpec c.own p c.subject) } :
++          assurance := Assurance.check c.claims (Trial6.profileSpec c.own p c.subject) } :
+         Selection.Facts) =
+     { name := c.name, values := c.values, assurance := Assurance.check c.claims (c.profile p) }
+   rw [COR]

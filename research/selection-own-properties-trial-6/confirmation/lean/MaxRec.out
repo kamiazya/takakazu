@@ -1,0 +1,29 @@
+'OfferTrial.P50_T3m_P3a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.P50_T8_P8c' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OfferTrial.NK1_T4a' depends on axioms: [propext, Classical.choice, Quot.sound]
+OfferTrial.P50_T3m_P3a: type == default-option statement: true; hashes 1096926220 1096926220
+OfferTrial.P50_T3m_P3a vs OfferTrial.P50_T3m_P3a_2048: type equal true, value equal false, value eqv true; value hashes 370833043 370833043; constants of the value equal true
+  constants of OfferTrial.P50_T3m_P3a: []; of OfferTrial.P50_T3m_P3a_2048: []
+OfferTrial.P50_T3m_P3a vs OfferTrial.P50_T3m_P3a_65536: type equal true, value equal false, value eqv true; value hashes 370833043 370833043; constants of the value equal true
+  constants of OfferTrial.P50_T3m_P3a: []; of OfferTrial.P50_T3m_P3a_65536: []
+OfferTrial.P50_T3m_P3a: maxRecDepth in this scope = 512, debug.skipKernelTC = false
+OfferTrial.P50_T3m_P3a: kernel re-check of the stored term, maxRecDepth 512: accepted
+OfferTrial.P50_T3m_P3a: kernel re-check of the stored term, maxRecDepth 128: accepted
+OfferTrial.P50_T3m_P3a: kernel re-check, maxRecDepth 32: REJECTED: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+OfferTrial.P50_T3m_P3a: kernel re-check, maxRecDepth 8: REJECTED: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+OfferTrial.P50_T8_P8c: type == default-option statement: true; hashes 371821946 371821946
+OfferTrial.P50_T8_P8c vs OfferTrial.P50_T8_P8c_2048: type equal true, value equal true, value eqv true; value hashes 1422194934 1422194934; constants of the value equal true
+OfferTrial.P50_T8_P8c vs OfferTrial.P50_T8_P8c_65536: type equal true, value equal true, value eqv true; value hashes 1422194934 1422194934; constants of the value equal true
+OfferTrial.P50_T8_P8c: maxRecDepth in this scope = 512, debug.skipKernelTC = false
+OfferTrial.P50_T8_P8c: kernel re-check of the stored term, maxRecDepth 512: accepted
+OfferTrial.P50_T8_P8c: kernel re-check of the stored term, maxRecDepth 128: accepted
+OfferTrial.P50_T8_P8c: kernel re-check, maxRecDepth 32: REJECTED: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+OfferTrial.P50_T8_P8c: kernel re-check, maxRecDepth 8: REJECTED: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+OfferTrial.NK1_T4a: type == default-option statement: true; hashes 2096260871 2096260871
+OfferTrial.NK1_T4a vs OfferTrial.NK1_T4a_2048: type equal true, value equal true, value eqv true; value hashes 1803150930 1803150930; constants of the value equal true
+OfferTrial.NK1_T4a vs OfferTrial.NK1_T4a_65536: type equal true, value equal true, value eqv true; value hashes 1803150930 1803150930; constants of the value equal true
+OfferTrial.NK1_T4a: maxRecDepth in this scope = 512, debug.skipKernelTC = false
+OfferTrial.NK1_T4a: kernel re-check of the stored term, maxRecDepth 512: accepted
+OfferTrial.NK1_T4a: kernel re-check of the stored term, maxRecDepth 128: accepted
+OfferTrial.NK1_T4a: kernel re-check, maxRecDepth 32: REJECTED: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+OfferTrial.NK1_T4a: kernel re-check, maxRecDepth 8: REJECTED: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit

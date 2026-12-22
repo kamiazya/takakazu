@@ -1,0 +1,96 @@
+<scratch>/t6conf/lean/K3.lean:145:15: warning: This simp argument is unused:
+  hA
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+<scratch>/t6conf/lean/K3.lean:148:15: warning: This simp argument is unused:
+  hA
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+<scratch>/t6conf/lean/K3.lean:151:17: warning: This simp argument is unused:
+  hH
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+<scratch>/t6conf/lean/K3.lean:154:17: warning: This simp argument is unused:
+  hH
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+<scratch>/t6conf/lean/K3.lean:246:42: warning: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+<scratch>/t6conf/lean/K3.lean:264:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+<scratch>/t6conf/lean/K3.lean:264:19: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+<scratch>/t6conf/lean/K3.lean:265:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+<scratch>/t6conf/lean/K3.lean:265:19: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+<scratch>/t6conf/lean/K3.lean:273:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+<scratch>/t6conf/lean/K3.lean:276:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+<scratch>/t6conf/lean/K3.lean:304:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+<scratch>/t6conf/lean/K3.lean:310:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+'K3Check.selectWithK3_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.selectWithK3_excluded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.exclusionsK3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt3x' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt3m' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt4a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt4b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt3x'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt3m'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt4a'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt4b'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.K3_Stmt8'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_record_differs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_trial_K3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.selectWithK3_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.selectWithK3_decision' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.selectWithK3_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.selectWithK3_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.survivorsK3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.exclusionsK3_eq_nil_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.exclusionsK3_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.exclusionsK3_of_own_met' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.factsK3_eq_of_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_exclusions_K3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_exclusions_E' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_excluded_K3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_excluded_E' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_decision_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_trial_E' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.selectWithVia_product' depends on axioms: [propext, Classical.choice, Quot.sound]
+'K3Check.ex_trial_P4fff_K3' depends on axioms: [propext, Classical.choice, Quot.sound]
