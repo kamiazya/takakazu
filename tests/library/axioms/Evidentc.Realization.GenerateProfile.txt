@@ -1,0 +1,27 @@
+'Evidentc.Realization.Offer.asFurther_requirement' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Offer.chosen_kept' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.profileKept_covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.profileKept_met' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.profiledCode_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.generateProfiled_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.generateProfiled_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.generateProfiled_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.generateProfiled_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.generateProfiled_unsupported' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.profiled_check_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Realization.GenerateProfile.0.Evidentc.Realization.drops_keys_sublist' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.GenerateProfile.0.Evidentc.Realization.filterMap_asFurther' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.GenerateProfile.0.Evidentc.Realization.generateProfiled_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.GenerateProfile.0.Evidentc.Realization.generateProfiled_of_collision' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.GenerateProfile.0.Evidentc.Realization.generateProfiled_of_unsupported' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.GenerateProfile.0.Evidentc.Realization.profileDrop?_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

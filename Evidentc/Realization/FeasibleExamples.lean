@@ -59,6 +59,7 @@ def reasonName : DropReason → String
   | .noProof => "noProof"
   | .notGenerated _ => "notGenerated"
   | .unmetAssurance _ => "unmetAssurance"
+  | .profileDomain _ => "profileDomain"
 
 -- `direct` in Rust is chosen; `split` is dropped for its evidence and `direct` in WGSL as unfit.
 #guard match sel (input [splitRust, directAt .wgsl, directAt .rust] directClaims) with

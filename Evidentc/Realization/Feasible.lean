@@ -137,6 +137,9 @@ inductive DropReason where
   | noProof
   | notGenerated (r : Refusal)
   | unmetAssurance (failing : List Assurance.Requirement)
+  /-- A requirement of the caller's profile whose domain is not shown to contain the input range
+  the offer is used over (`Evidentc.Realization.GenerateProfile`, a research prototype). -/
+  | profileDomain (r : Assurance.Requirement)
 
 /-- A feasible offer: its one fitting entry, the proof of the entry's contract, and its code. -/
 structure FeasibleOffer (m : α → Nat) (need : Need Site α) (conv : Convention need.interface)
