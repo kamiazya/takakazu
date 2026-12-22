@@ -30,10 +30,15 @@ What is proved, for every input:
   record and tie rule; the offer fits, and its plan passes `Plan.check` with the code returned,
   which `Plan.toRust?` or `Plan.toWgsl?` returns by its site; the record's result of the check
   is that code; the requirements listed in the support are `Plan.requirements` for that code,
-  and each lists a claim at hand that serves it. `Offer.generate_ok_iff`: a result exists
-  exactly when `Offer.selectFeasible` returns an offer whose plan passes `Plan.check`; the
-  conjunct on `Plan.check` adds nothing to the existence of the offer, since it follows from
-  `Offer.selectFeasible_ok`.
+  and each lists a claim at hand that serves it, and only claims that meet `ServesSpec`.
+  `Offer.generate_ok_iff`: a result exists exactly when `Offer.selectFeasible` returns an offer
+  whose plan passes `Plan.check`; the conjunct on `Plan.check` adds nothing to the existence of
+  the offer, since it follows from `Offer.selectFeasible_ok`.
+* `mem_supportingClaims_iff_spec`: on a requirement whose ranges are well-formed
+  (`Requirement.WellRanged`, which every satisfied requirement meets), the supporting claims are
+  exactly the claims at hand that meet `ServesSpec`, a specification written from the fields
+  of the claim and the requirement and the meaning of a range, without the library's test.
+  `servesSpec_illFormed`: on a range that is not well-formed the two differ.
 * `Offer.generate_error`: a refusal occurs only when `Offer.selectFeasible` returns no offer.
 * `Offer.dropped_names`: the offers left out are exactly those without a feasible candidate,
   in their order; `Offer.dropReason?_eq_none_iff` and `Offer.dropReason?_refused` say what a
@@ -100,9 +105,9 @@ def Offer.dropped (available : List Site) (name : String) (offers : List (Offer 
 /-- The claims at hand that serve the requirement `r` as `Requirement.Satisfied` reads it: a
 claim that `r` supports, at the level asked and without an assumption, such that every claim
 that `r` reads over the same range is so too (`Requirement.Serves`). It filters with the
-library's own test `Requirement.serves`, with the condition of `Requirement.holds`: it is the
-same judgment as the check, not a check against an independent specification. What
-`supportingClaims_ne_nil` adds is only that a satisfied requirement lists a claim. -/
+library's own test `Requirement.serves`, with the condition of `Requirement.holds`, so that it is
+the same judgment as the check; `mem_supportingClaims_iff_spec` checks it against the independent
+specification `ServesSpec`. -/
 def supportingClaims (claims : List Assurance.Claim) (r : Assurance.Requirement) :
     List Assurance.Claim :=
   claims.filter (r.serves (fun c => r.required.ble c.status && c.carried.isEmpty) claims)
@@ -281,6 +286,119 @@ theorem supportingClaims_ne_nil {r : Assurance.Requirement} (h : r.Satisfied cla
   obtain ⟨⟨k, hk, hserve⟩, _⟩ := h
   exact List.ne_nil_of_mem (mem_supportingClaims.2 ⟨hk, hserve⟩)
 
+/-! ## The supporting claims against an independent specification
+
+`ServesSpec` states what it is for a claim to serve a requirement, as `Evident.Verification`
+documents it, from the fields of the claim and of the requirement and from the meaning of a
+range (`Domain.Holds`) only. It calls none of `Requirement.serves`, `Requirement.Serves`,
+`Requirement.Supports`, `Requirement.Reads`, `Requirement.covers`, `Claim.sameRange`,
+`Domain.sub`, `Domain.same`, `Status.ble` and `Claim.carried`. The two agree on every
+requirement whose ranges are well-formed (`mem_supportingClaims_iff_spec`), which every
+satisfied requirement is (`Requirement.WellRanged`). On a range that is not well-formed they
+differ (`servesSpec_illFormed`): `Domain.sub` is a sufficient test of inclusion only. -/
+
+/-- The status `s` reaches the level `l`, written from the diagram documented on `Status`:
+every status reaches `refuted`, every status but `refuted` reaches `unknown`, `tested` and
+`proven` reach `tested`, `assumed` and `proven` reach `assumed`, and only `proven` reaches
+`proven`. -/
+def LevelSpec : Assurance.Status → Assurance.Status → Prop
+  | .refuted, _ => True
+  | .unknown, s => s ≠ .refuted
+  | .tested, s => s = .tested ∨ s = .proven
+  | .assumed, s => s = .assumed ∨ s = .proven
+  | .proven, s => s = .proven
+
+/-- The range `stated` of a claim covers the range `asked` of a requirement: neither is given,
+or both are and every input of `asked` is an input of `stated`. -/
+def CoversSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
+  | none, none => True
+  | some D, some E => ∀ x, D.Holds x → E.Holds x
+  | _, _ => False
+
+/-- Two ranges are the same: neither is given, or both are and they have the same inputs. -/
+def SameRangeSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
+  | none, none => True
+  | some D, some E => ∀ x, D.Holds x ↔ E.Holds x
+  | _, _ => False
+
+/-- The claim `c` meets what `r` asks of each record: its status reaches the level of `r`, it is
+not `assumed`, and it names no assumption. -/
+def GoodSpec (r : Assurance.Requirement) (c : Assurance.Claim) : Prop :=
+  LevelSpec r.required c.status ∧ c.status ≠ .assumed ∧ c.assumptions = []
+
+/-- **The claim `c` serves the requirement `r` among `claims`**, stated from the fields: `c` has
+the claim id and the subject of `r`, its range covers the asked one, it meets what `r` asks, and
+so does every claim of `claims` with that id and subject over the same range as `c`. -/
+def ServesSpec (claims : List Assurance.Claim) (r : Assurance.Requirement)
+    (c : Assurance.Claim) : Prop :=
+  c.id = r.claim ∧ c.subject = r.subject ∧ CoversSpec r.domain c.domain ∧ GoodSpec r c ∧
+    ∀ d ∈ claims, d.id = r.claim → d.subject = r.subject →
+      SameRangeSpec d.domain c.domain → GoodSpec r d
+
+private theorem levelSpec_iff (l s : Assurance.Status) : LevelSpec l s ↔ l ≤ s := by
+  cases l <;> cases s <;> simp only [LevelSpec] <;> decide
+
+private theorem goodSpec_iff (r : Assurance.Requirement) (c : Assurance.Claim) :
+    GoodSpec r c ↔ r.required ≤ c.status ∧ c.carried = [] := by
+  rw [Assurance.Claim.carried_eq_nil_iff, GoodSpec, levelSpec_iff]
+
+private theorem coversSpec_iff {r : Assurance.Requirement} {c : Assurance.Claim}
+    (hr : Assurance.Domain.wellFormedOpt r.domain = true) :
+    CoversSpec r.domain c.domain ↔ r.covers c = true := by
+  unfold Assurance.Requirement.covers
+  cases hrd : r.domain <;> cases hcd : c.domain <;> simp only [CoversSpec, hrd] at hr ⊢ <;>
+    try decide
+  exact ⟨Assurance.Domain.sub_complete hr, fun h x => Assurance.Domain.sub_sound h x⟩
+
+private theorem sameRangeSpec_iff {c d : Assurance.Claim}
+    (hc : Assurance.Domain.wellFormedOpt c.domain = true)
+    (hd : Assurance.Domain.wellFormedOpt d.domain = true) :
+    SameRangeSpec d.domain c.domain ↔ d.sameRange c = true := by
+  unfold Assurance.Claim.sameRange
+  cases hdd : d.domain <;> cases hcd : c.domain <;>
+    simp only [SameRangeSpec, hdd, hcd] at hc hd ⊢ <;> try decide
+  exact (Assurance.Domain.same_iff_of_wellFormed hd hc).symm
+
+/-- **The supporting claims are those that the specification names**, on well-formed ranges. -/
+theorem mem_supportingClaims_iff_spec {r : Assurance.Requirement} {k : Assurance.Claim}
+    (hw : r.WellRanged claims) :
+    k ∈ supportingClaims claims r ↔ k ∈ claims ∧ ServesSpec claims r k := by
+  rw [mem_supportingClaims]
+  refine and_congr_right fun hk => ?_
+  obtain ⟨hwr, hwc⟩ := hw
+  simp only [Assurance.Requirement.Serves, Assurance.Requirement.Supports,
+    Assurance.Requirement.Reads, ServesSpec, ← goodSpec_iff]
+  constructor
+  · rintro ⟨⟨⟨hid, hsub⟩, hcov⟩, hgood, hall⟩
+    have hkw := hwc k hk ⟨hid, hsub⟩
+    exact ⟨hid, hsub, (coversSpec_iff hwr).2 hcov, hgood, fun d hd hdi hds hsame =>
+      hall d hd ⟨hdi, hds⟩ ((sameRangeSpec_iff hkw (hwc d hd ⟨hdi, hds⟩)).1 hsame)⟩
+  · rintro ⟨hid, hsub, hcov, hgood, hall⟩
+    have hkw := hwc k hk ⟨hid, hsub⟩
+    exact ⟨⟨⟨hid, hsub⟩, (coversSpec_iff hwr).1 hcov⟩, hgood,
+      fun d hd ⟨hdi, hds⟩ hsame =>
+        hall d hd hdi hds ((sameRangeSpec_iff hkw (hwc d hd ⟨hdi, hds⟩)).2 hsame)⟩
+
+/-- **The two judgments differ on a range that is not well-formed.** A requirement over the
+empty range `20 ≤ x ≤ 10` and a claim over `0 ≤ x ≤ 1`: by the meaning of a range the claim
+covers it (an empty range is inside every range), and `ServesSpec` holds; `Domain.sub` answers
+`false`, and `supportingClaims` lists nothing. The library documents this answer as the
+conservative one, and refuses such a range (`Requirement.WellRanged`). -/
+theorem servesSpec_illFormed :
+    let r : Assurance.Requirement :=
+      { claim := "c", required := .proven, domain := some ⟨[("x", ⟨20, 10⟩)]⟩ }
+    let k : Assurance.Claim :=
+      { id := "c", status := .proven, evidence := "", scope := "", premises := [],
+        assumptions := [], domain := some ⟨[("x", ⟨0, 1⟩)]⟩ }
+    ServesSpec [k] r k ∧ supportingClaims [k] r = [] := by
+  refine ⟨⟨rfl, rfl, fun x hx => ?_, ⟨rfl, by decide, rfl⟩, ?_⟩, by decide⟩
+  · have := hx _ (List.mem_singleton.2 rfl)
+    simp only [Assurance.Interval.Mem] at this
+    omega
+  · intro d hd _ _ _
+    rw [List.mem_singleton.1 hd]
+    exact ⟨rfl, by decide, rfl⟩
+
 /-! ## The result -/
 
 /-- **A result is the selected offer whose plan passes the check.** When `Offer.generate`
@@ -289,7 +407,8 @@ record holds the record of the selection and the tie rule of `s`, and the offers
 offer fits; its plan passes `Plan.check` with `g.code`, and the record's result of the check is
 that code; `Plan.toRust?` or `Plan.toWgsl?` returns the function of `g.code`, by its site. The
 requirements of the support are `Plan.requirements` for that code, in their order, and each
-lists a claim at hand that serves it, and only such claims. -/
+lists a claim at hand that serves it, and only such claims, each of which meets the independent
+specification `ServesSpec`. -/
 theorem Offer.generate_ok {offers : List (Offer m need conv)} {g : Offer.Generated m need conv}
     (h : Offer.generate req b claims available name p q offers = .ok g) :
     ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
@@ -302,7 +421,8 @@ theorem Offer.generate_ok {offers : List (Offer m need conv)} {g : Offer.Generat
           Plan.requirements req ⟨g.offer.chosen, hf⟩ g.offer.lowering b g.code ∧
         (∀ e ∈ g.record.support, e.2 ≠ [] ∧
           ∀ k ∈ e.2, k ∈ claims ∧
-            e.1.Serves (fun c => e.1.required ≤ c.status ∧ c.carried = []) claims k) ∧
+            e.1.Serves (fun c => e.1.required ≤ c.status ∧ c.carried = []) claims k ∧
+            ServesSpec claims e.1 k) ∧
         match g.code with
         | .rust f =>
           Plan.toRust? req claims available ⟨g.offer.chosen, hf⟩ g.offer.lowering b name = .ok f
@@ -328,7 +448,9 @@ theorem Offer.generate_ok {offers : List (Offer m need conv)} {g : Offer.Generat
         · exact hcr
         · obtain ⟨f, hfu, rfl⟩ := hr
           exact hfur f hfu
-      exact ⟨supportingClaims_ne_nil hsat, fun k hk => mem_supportingClaims.1 hk⟩
+      exact ⟨supportingClaims_ne_nil hsat, fun k hk =>
+        ⟨(mem_supportingClaims.1 hk).1, (mem_supportingClaims.1 hk).2,
+          ((mem_supportingClaims_iff_spec hsat.2.2).1 hk).2⟩⟩
     · cases code
       · unfold Plan.toRust?
         rw [hchk]
@@ -408,7 +530,7 @@ theorem Offer.generate_own_support {offers : List (Offer m need conv)}
     refine ⟨e.2, ?_, hne, fun k hk => ?_⟩
     · rw [List.head?_cons]
       exact congrArg some (Prod.ext hreq.1 rfl)
-    · obtain ⟨hkc, ⟨⟨hid, hsub⟩, _⟩, _⟩ := hks k hk
+    · obtain ⟨hkc, _, hid, hsub, _⟩ := hks k hk
       rw [hreq.1] at hid hsub
       exact ⟨hkc, hid, hsub⟩
 

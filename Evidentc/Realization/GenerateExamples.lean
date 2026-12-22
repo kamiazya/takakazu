@@ -19,9 +19,12 @@ that hold for every input are those of `Evidentc.Realization.Generate`.
 | another realization's evidence (the impostor) | beside `split`: `split`, the impostor excluded; alone: refused |
 | a further requirement that no claim meets | refused, every candidate excluded, no code |
 | a tie, default rule | refused with `tie ["direct", "split"]` |
+| the support against `ServesSpec` | the claim of `direct` meets it; a claim about another text, the claim of `split` for the impostor's requirement `impostorAsked`, a weaker one, one over a narrower range, and the claim of `direct` beside a weaker record over its range do not, and `supportingClaims` lists none of them |
 
-No new data: the offers, the claims and the requirements are those of `OfferExamples` and
-`FeasibleExamples`.
+The offers, the claims and the requirements are those of `OfferExamples` and
+`FeasibleExamples`; the section on `ServesSpec` adds the requirement `directAsked` and claims
+one field away from the claim of `direct`. Its statements on `ServesSpec` are `example`s
+checked by the kernel; those on `supportingClaims` are `#guard`s.
 -/
 
 namespace Evidentc.Realization.GenerateExamples
@@ -136,5 +139,81 @@ def summary (g : Offer.Generated scale needBoth wordConvention) :
 #guard match gen askProven claims [.rust, .wgsl] (errorOnly .leastName) offers with
   | .ok g => g.offer.chosen.name == "direct" && g.record.tieRule == some .leastName
   | .error _ => false
+
+/-! ## The support against its specification -/
+
+/-- The requirement on the claim of `direct` about its Rust text, over the bounds: the first entry
+of the support when `direct` is returned. -/
+def directAsked : Assurance.Requirement :=
+  { claim := "scale.direct.realizes", required := .proven,
+    subject := some (subject .rust directRust), domain := some (inputs 0 65535) }
+
+/-- The claim of `direct` in `claims`. -/
+def directClaim : Assurance.Claim :=
+  provenAbout "scale.direct.realizes" .rust directRust 0 613566756
+
+/-- The claim of `direct`, about the text of `split`. -/
+def otherTextClaim : Assurance.Claim :=
+  { directClaim with subject := some (subject .rust splitRust) }
+
+/-- The claim of `direct`, tested only. -/
+def weakerClaim : Assurance.Claim := { directClaim with status := .tested }
+
+/-- The claim of `direct`, over the inputs below `11` only. -/
+def narrowerClaim : Assurance.Claim := { directClaim with domain := some (inputs 0 10) }
+
+-- The computed support: the claim of `direct`, and none of the others.
+#guard (supportingClaims claims directAsked).map (·.id) == ["scale.direct.realizes"]
+#guard [otherTextClaim, weakerClaim, narrowerClaim].all fun k =>
+  (supportingClaims [k] directAsked).isEmpty
+#guard (supportingClaims [directClaim, weakerClaim] directAsked).isEmpty
+#guard (supportingClaims [splitClaim] impostorAsked).isEmpty
+
+-- The claim of `direct` meets the specification among `claims`.
+example : ServesSpec claims directAsked directClaim := by
+  refine ⟨rfl, rfl, fun x hx => ?_, ⟨rfl, by decide, rfl⟩, fun d hd hid _ _ => ?_⟩
+  · intro q hq
+    simp only [inputs, List.mem_singleton] at hq
+    subst hq
+    have := hx _ (List.mem_singleton.2 rfl)
+    simp only [Assurance.Interval.Mem] at this ⊢
+    omega
+  · simp only [claims, List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl | rfl
+    · exact ⟨rfl, by decide, rfl⟩
+    · exact absurd hid (by decide)
+    · exact absurd hid (by decide)
+
+-- Another subject: the claim is about the text of `split`.
+example : ¬ ServesSpec [otherTextClaim] directAsked otherTextClaim := fun h => by
+  have h2 := h.2.1
+  simp [otherTextClaim, directClaim, provenAbout, directAsked, subject, splitRust, directRust,
+    siteName] at h2
+
+-- The impostor of `OfferExamples`: the claim of `split` is about another text than the one
+-- that the impostor asks for.
+example : ¬ ServesSpec [splitClaim] impostorAsked splitClaim := fun h => by
+  have h2 := h.2.1
+  simp [splitClaim, provenAbout, impostorAsked, subject, splitRust, directRust, siteName] at h2
+
+-- A weaker level: `tested` does not reach `proven`.
+example : ¬ ServesSpec [weakerClaim] directAsked weakerClaim := fun h =>
+  nomatch h.2.2.2.1.1
+
+-- Another range: the input `11` is asked for and not claimed.
+example : ¬ ServesSpec [narrowerClaim] directAsked narrowerClaim := fun h => by
+  have hcov := h.2.2.1 (fun _ => 11) (fun q hq => by
+    simp only [inputs, List.mem_singleton] at hq
+    subst hq
+    simp only [Assurance.Interval.Mem]
+    omega)
+  have := hcov _ (List.mem_singleton.2 rfl)
+  simp only [Assurance.Interval.Mem] at this
+  omega
+
+-- A weaker record over the same range defeats the claim of `direct`.
+example : ¬ ServesSpec [directClaim, weakerClaim] directAsked directClaim := fun h =>
+  nomatch (h.2.2.2.2 weakerClaim (List.mem_cons_of_mem _ (List.mem_singleton.2 rfl)) rfl rfl
+    fun _ => Iff.rfl).1
 
 end Evidentc.Realization.GenerateExamples

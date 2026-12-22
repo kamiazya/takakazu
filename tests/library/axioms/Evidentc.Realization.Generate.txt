@@ -15,7 +15,14 @@
 'Evidentc.Realization.Offer.generate_within' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.mem_dropped' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_supportingClaims' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.mem_supportingClaims_iff_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.servesSpec_illFormed' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.supportingClaims_ne_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.Offer.feasible_maxError' depends on axioms: [propext,
  Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.coversSpec_iff' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.goodSpec_iff' depends on axioms: [propext]
+'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.levelSpec_iff' depends on axioms: [propext]
+'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.sameRangeSpec_iff' depends on axioms: [propext,
  Quot.sound]
