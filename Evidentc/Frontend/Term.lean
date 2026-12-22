@@ -56,13 +56,13 @@ more variable in scope. -/
 inductive Body : Nat → Type where
   | ret {n : Nat} (e : Exp n) : Body n
   | let_ {n : Nat} (name : String) (e : Exp n) (rest : Body (n + 1)) : Body n
-  deriving Repr
+  deriving Repr, DecidableEq
 
 /-- A model: its parameter names, in order, and its body over them. -/
 structure Model where
   params : List String
   body : Body params.length
-  deriving Repr
+  deriving Repr, DecidableEq
 
 /-- The value of variable `i`: the `i`-th of the values in scope. -/
 def lookup (ρ : List (BitVec 32)) (i : Nat) : BitVec 32 := ρ.getD i 0

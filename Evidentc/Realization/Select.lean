@@ -433,7 +433,8 @@ Relative to the fourth version, where a candidate was identified by its name, a 
   `sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
 * new: `Selection.KeyOrder` with `KeyOrder.least`, `KeyOrder.string`,
   `KeyOrder.least_eq_some_iff`, `KeyOrder.least_eq_none_iff`, `KeyOrder.string_le`,
-  `KeyOrder.string_least`, and `sortKeys` with `sortKeys_perm` and `sortKeys_string`.
+  `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys` with `sortKeys_perm` and
+  `sortKeys_string`.
 -/
 
 namespace Evidentc.Realization
@@ -465,6 +466,15 @@ def KeyOrder.string : KeyOrder String where
     decide_eq_true (Std.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc))
   total a b := by rcases Std.le_total (a := a) (b := b) with h | h <;> simp [h]
   antisymm _ _ hab hba := Std.le_antisymm (of_decide_eq_true hab) (of_decide_eq_true hba)
+
+/-- **The order read through an injective map**: `a` is before `b` when `f a` is before `f b`
+in `o`. Antisymmetry needs `f` to be injective, which is the hypothesis. -/
+def KeyOrder.ofInjective {K L : Type} (f : K → L) (hf : Function.Injective f) (o : KeyOrder L) :
+    KeyOrder K where
+  le a b := o.le (f a) (f b)
+  trans a b c := o.trans (f a) (f b) (f c)
+  total a b := o.total (f a) (f b)
+  antisymm a b hab hba := hf (o.antisymm (f a) (f b) hab hba)
 
 variable {K : Type}
 
