@@ -198,7 +198,7 @@ examples, sampled, property-based) as one theorem, in S and in N.
 | the product's `Status` is unchanged; no new status kind | `Method` is a separate type; the status is computed from method and outcome | `Method` (Method.lean); C1 against `fee578ce` |
 | status, method and scope are separate axes | as types: `MEvid.method` and `outcome` beside P0's `Evid`, the scope in `EContract`. Range exactness and parameters still travel as `range:` and `param:` strings in `env`, and the tag is in the id string | S.lean |
 | a user can require both a level and a method | `AdmitM es r lv a`: `lv` is the level, `a : MethodAsk` the method (tag, closure, parameters) | `Q2_S`, `Q3_S`, `Q5_S`, `Q8_S` |
-| a run is never proven | `Method.status` gives `tested` to every run, and `proven` only to a proof tag | `Q1_S`, MQ1a, MQ1b |
+| a run is never proven | `Method.status` gives `tested` to every run, and `proven` only to a proof tag | `Q1_S`, `Q13a`, `Q13b`, `Method.status`, MQ1a, MQ1b |
 | exhaustive and proven are separated | a compiled enumeration (`exhaustiveRun`) is `tested` over its range and narrows soundly; a kernel enumeration (`kernelEnumeration`) is `proven`, and only over its own range | `Q5_S`, `R3_exh`, `Q11b_e2a` |
 | structural requirements over the order of `Status` | the method test is a Boolean beside the product's level decision; nothing extends the order of `Status` | `AdmitR` (S.lean) |
 
