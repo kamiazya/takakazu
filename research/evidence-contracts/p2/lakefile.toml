@@ -1,0 +1,12 @@
+# EvidenceGen: P2 of the evidence-contracts study. A tested candidate (P0's C′ link or S2 valued
+# candidate) reaches generated code through the product's frontend and IR theorems. Requires the
+# parent research package by path; reads the product and changes none of it. No mathlib.
+name = "evidence-contracts-p2"
+defaultTargets = ["EvidenceGen"]
+
+[[require]]
+name = "evidence-contracts"
+path = ".."
+
+[[lean_lib]]
+name = "EvidenceGen"
