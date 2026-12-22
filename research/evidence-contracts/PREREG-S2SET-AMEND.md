@@ -171,3 +171,16 @@ The mutants are M1–M9.
 
 The decision rule is unchanged: H4 gates. A needed weakening of a deterministic case rejects the
 form as stated, and is recorded.
+
+## Re-review response (registered before any build)
+
+- **R1.** N2 and N8 use a deployment whose use allows `env:a`, and each states a conjunct that the existing
+  `envSub` row passes for the record. N2 therefore tests the new deployment row, not the old one.
+- **R2.** The maximum per environment applies to `maxErrorObserved` only when `det = none`. Proven values keep
+  the minimum. Sampled runs and estimates keep today's rule and are reported as not covered. The same metric
+  name then means an exact maximum for a function target and a lower bound (the largest over recorded runs) for
+  a relation target; the results report states this.
+- **R3.** Every selection-level prediction is stated as an exact exclusion list, never as `≠ []`, so that a
+  KENV-S2 exclusion alone cannot satisfy it. Kills of M4 and M9 are stated on `values` as well.
+- **Nits.** N9 is stated about the fixtures, not as a universal theorem. N3 relies on the `REvid.sound` field,
+  not on a grep for `kind := .proof`.
