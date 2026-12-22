@@ -1,0 +1,13 @@
+# S2Set: S2's error evidence when the target's meaning is a set of allowed results
+# (PREREG-S2SET.md as amended by PREREG-S2SET-AMEND.md). Requires the parent research package by
+# path and reuses its S2 (Valued2, ForAsk, selectFor); reads the product and changes none of it.
+# No mathlib.
+name = "evidence-contracts-s2set"
+defaultTargets = ["S2Set"]
+
+[[require]]
+name = "evidence-contracts"
+path = ".."
+
+[[lean_lib]]
+name = "S2Set"
