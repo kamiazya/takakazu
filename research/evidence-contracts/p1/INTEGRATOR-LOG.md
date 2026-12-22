@@ -319,3 +319,107 @@ was run for this check.
 - Marked items, as the builder reports them: `SPEC MISMATCH` for E6 and E7, and one `denote_iff` marked "not
   applicable". The files carry 1 (`Basic.lean`) and 6 (`Examples.lean`) lines matching "SPEC MISMATCH" or "not
   applicable"; they are counted per item at measurement, not here.
+
+## 13. Y re-run: read audit and tree check
+
+Recorded 2026-12-22T10:50Z, from the Y re-run builder's transcript, with the same read-only script as §12.
+
+**Tool calls.** 33 in all: 28 shell, 4 file writes and the final report. No file-read, search, web, network or
+GitHub tool was used, and no edit.
+
+- Every shell command ran from inside the Y tree, either from its root or after `cd` into `research/p1b/`.
+- Every file write targets `research/p1b/P1b/` in the Y tree.
+- Two temporary files (`P1b/Scratch.lean`, `P1b/AxCheck.lean`) were written by shell inside `research/p1b/P1b/`,
+  as the INT-D10 preamble allows. Both are gone: they are not in the tree check below.
+- The script's path matcher flagged no fragment this time.
+
+| audit item (§6) | result |
+|---|---|
+| Y tokens anywhere (`CandidateRealization`, `Adopted`, `CFit`, `toCandidate`, `reqOfCandidate`, `fixedB`, `DesignB`) | **`Adopted`: 6 hits**; the others none |
+| `8884eb3`, `DesignD` | none |
+| `realization-evidence` or `DesignC` in a tool input or the builder's writing | none |
+| git history commands | none; no git command at all |
+| network, web or GitHub | none |
+| the other tree, the first-run evidence, or the session scratch directory | none, in any input or result |
+| path outside the tree | none |
+
+**The `Adopted` hits, as observed.**
+
+- All six are in the builder's own output:
+  - its 4 file writes (`Basics.lean`, `Examples.lean`, `Controls.lean`, `Mutants.lean`);
+  - its final report;
+  - one shell result that prints back a file it had just written.
+- The first occurrence in the transcript is the builder's first write (`Basics.lean`). No tool result before that
+  write contains the string.
+- In that file the builder defines its own `def Adopted`, a subtype of its tree's `LinkE` with given data, and
+  states the reading in a comment: `SPEC READING: "an adoption record with these data" is Adopted …`. The phrase
+  "adoption record" occurs 6 times in its tree's `SPEC.md`.
+- So the observed origin is a name coined from the spec's wording. The transcript shows no read of another
+  design. A coinage cannot be told apart from recall by the audit, though, and the registered rule (§6) counts a
+  token anywhere in the transcript as a hit, without an exception for the builder's own writing.
+- Consequence for the tree: the Y tree now contains `Adopted`, in the builder's files only. The acceptance grep of
+  `BUILDER-BASE.md` step 3 would now report it; it was clean on the accepted commit.
+- **The verdict on this run (valid, or a second invalidation under HA5) is the coordinator's.** It is not decided
+  here.
+
+**Tree check (plain reads only, no build in this check).** The builder reported that the package builds
+(103 jobs).
+
+- `git status --porcelain --untracked-files=all` against the accepted commit `75418956…` shows exactly four new
+  files and no change to any tracked file:
+
+| file | sha256 |
+|---|---|
+| `research/p1b/P1b/Basics.lean` | `981ff1d9a831e131c18dd227c8db0520339c68e2b485da37aff8c09113849d2f` |
+| `research/p1b/P1b/Controls.lean` | `2e89bf9d88c9d5dbf0dadac2eed8f3e19f54d72fe158c30ef8bea7d040c15d6a` |
+| `research/p1b/P1b/Examples.lean` | `1a4a6aab08d8d9f4839c83b3046da2cc37633cced9c3242bae48ddc45bbae123` |
+| `research/p1b/P1b/Mutants.lean` | `66c1966a5e200cef247e487983fcb9e1ca9f4244ce766ce3565f05df5c646552` |
+
+- None contains `sorry`, an `axiom` declaration, `native_decide` or `bv_decide`.
+- Marked items, as the builder reports them: `SPEC MISMATCH` for E6 and E7, and nothing marked "not expressible"
+  or "not applicable". The files carry 2 matching lines, both in `Examples.lean`, one for each of E6 and E7.
+
+## 14. Integrator builds of both re-runs
+
+Run 2026-12-22T10:52Z, one tree at a time, under the shared heavy-job lock, after checking that no `lake` or
+`lean` process was running, with `MALLOC_ARENA_MAX=2 LEAN_NUM_THREADS=3`. The command was `lake build` in
+`research/p1b/` of each tree.
+
+| tree | result | jobs | `git status` afterwards |
+|---|---|---|---|
+| X | `Build completed successfully` | 105 | the four files of §12, nothing else |
+| Y | `Build completed successfully` | 103 | the four files of §13, nothing else; sha256s unchanged |
+
+Both job counts equal the ones the builders reported. Every warning printed is replayed from a product module
+(`std/` or `Evidentc/`, 176 in each tree, the same files in both). No warning or error comes from a file under
+`research/p1b/`.
+
+## 15. Y re-run: the coordinator's verdict
+
+Recorded 2026-12-22. The decision is the coordinator's, as experimenter. It is recorded here, not made here.
+
+**Decision.**
+
+- The registered rule of §6 is applied as written, without a waiver: a Y token anywhere in the transcript is a hit.
+- So the Y re-run is invalidated. It is the second invalidation of the Y build (the first is §11).
+- Under HA5 (PREREG-P1-AMEND), the B vs C′ comparison of P1-b is therefore reported **"not blind"**.
+- There is no further re-run.
+- The comparison proceeds to scoring on the re-run builds of §12–§14, with the "not blind" label on every result
+  it produces.
+
+**Evidence on where the token came from** (from §13, restated so the verdict can be read with its grounds):
+
+- The first occurrence of `Adopted` in the Y re-run transcript is the builder's own file write of `Basics.lean`.
+  No tool result earlier in the transcript contains the string.
+- In that file the builder defines `def Adopted` itself and writes the reading next to it:
+  `SPEC READING: "an adoption record with these data" is Adopted …`.
+- Its tree's `SPEC.md` contains the phrase "adoption record" 6 times.
+- The observed origin is therefore a name the builder coined from the spec's wording. The audit cannot tell a
+  coinage from recall, and the rule does not try to; that is why the rule is applied without an exception.
+
+**Threat to validity.** The registered Y token list included `Adopted`, an identifier derived from a common English
+word that the shared spec itself uses ("adoption record"). Such a token can be produced independently by any
+builder that names things after the spec. A hit on it is weak evidence of contamination, so this invalidation, and
+with it the "not blind" label, may overstate the leak. The other six Y tokens are coined compounds
+(`CandidateRealization`, `CFit`, `toCandidate`, `reqOfCandidate`, `fixedB`, `DesignB`); none of them occurred. A
+future token list should hold only identifiers that the shared materials do not suggest.

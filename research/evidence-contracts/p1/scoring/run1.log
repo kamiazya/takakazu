@@ -1,0 +1,8 @@
+2026-12-22T11:26:20Z
+<harness>/Keys.lean:42:49: error: Tactic `decide` proved that the proposition
+  (servesKey e7b.contract.key (ct hFixed (Accuracy.within 2) 65536 93623 ["env:b"]).key &&
+        eServesB e7 (ct hFixed (Accuracy.within 2) 65536 93623 ["env:b"]) Level.tested e7b &&
+      productB e7 (ct hFixed (Accuracy.within 2) 65536 93623 ["env:b"]) Level.tested e7b) =
+    true
+is false
+rc=1

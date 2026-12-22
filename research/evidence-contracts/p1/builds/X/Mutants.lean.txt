@@ -1,0 +1,351 @@
+import P1b.Examples
+
+/-!
+# P1-b, design X: the shared mutants (§7)
+
+Each mutant is a copy of the adapter's adoption record `AdoptedE` (or, for `reuseId`, of the
+design's own id-keyed adoption `Adopted`), named `M_<name>`, with one tie removed. Each
+`M_<name>_killed` shows a refusal of the original that the mutant accepts, and, where the
+mutant makes a property false, that property's failure.
+-/
+
+namespace EvidenceContracts.P1b
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples EvidenceContracts
+
+variable {α : Type} {m : α → Nat}
+
+/-- Inputs below 65536, exactly, in WGSL. -/
+def needExactW : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a < 65536
+  accuracy := .exact
+  sites := fun s => s == .wgsl
+
+def boundsExactW : Bounds needExactW wordConvention where
+  intervals := [⟨0, 65535⟩]
+  inside := fun x (h : x.toNat < 65536) => within_word x ⟨by omega, by omega⟩
+
+/-- `fixedImpl`, stated exact below 65536 (false; a candidate asserts nothing). -/
+def fixedExactB : CandidateRealization Site scale wordInterface :=
+  { fixedB with accuracy := .exact }
+
+theorem fixed_not_exact_10 : ¬ (fixedImpl (10 : BitVec 32)).toNat = scale (10 : BitVec 32).toNat := by
+  decide +kernel
+
+/-! ## dropProof: the proof obligation at `proven` is removed -/
+
+/-- The level a mutant asks of the evidence: `proven` is asked as `tested`. -/
+def dropLevel : Level → Level
+  | .proven => .tested
+  | l => l
+
+/-- `AdoptedE`, with an adoption at `proven` asking only `tested` evidence. -/
+structure M_dropProof (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  convName : String
+  params : List String
+  bounds : Bounds need conv
+  level : Level
+  allowed : List String := []
+  admit : Admit evs (reqOfCandidate need conv chosen convName params bounds allowed)
+    (dropLevel level)
+
+def M_dropProof_witness : M_dropProof needExactW wordConvention [ksupE] where
+  chosen := fixedExactB
+  fit := ⟨fun _ h => h, rfl, rfl⟩
+  convName := "word"
+  params := ["x"]
+  bounds := boundsExactW
+  level := .proven
+  admit := admit_of (e := ksupE) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel)
+
+/-- Killed: the original refuses `fixedImpl` exact at `proven` on the false tested record
+`ksupE`; the mutant adopts it at `proven`, and T3 (the need's accuracy at `proven`) fails. -/
+theorem M_dropProof_killed :
+    ¬ Nonempty (Adoption needExactW wordConvention [ksupE] fixedExactB "word" ["x"] boundsExactW
+      .proven []) ∧
+    M_dropProof_witness.level = .proven ∧
+    ¬ ∀ i : BitVec 32, needExactW.space i.toNat →
+      needExactW.accuracy.Holds (scale i.toNat) (M_dropProof_witness.chosen.impl i).toNat :=
+  ⟨refused (not_admit_of (by decide +kernel)), rfl,
+    fun h => fixed_not_exact_10 (h 10 (show (10 : BitVec 32).toNat < 65536 by decide))⟩
+
+/-! ## freeConv: the convention is no longer the use's -/
+
+/-- `AdoptedE`, with a convention of its own instead of the use's. -/
+structure M_freeConv (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  conv' : Convention need.interface
+  convName : String
+  params : List String
+  bounds : Bounds need conv'
+  level : Level
+  allowed : List String := []
+  admit : Admit evs (reqOfCandidate need conv' chosen convName params bounds allowed) level
+
+/-- A convention that passes every input as the word 0. -/
+def constConv : Convention wordInterface := ⟨fun _ => [0], fun w => w⟩
+
+def boundsConst : Bounds needApprox constConv where
+  intervals := [⟨0, 0⟩]
+  inside := fun _ _ => ⟨⟨by decide, by decide⟩, trivial⟩
+
+/-- A run record of `fixedImpl` under the constant convention (false: an issuer may write it). -/
+def kcE : Evid scale W :=
+  runE (ct hFixed (.within 2) 0 0 [] constConv "const") idF
+    (ct_wf _ _ _ _ _ _ _ _ fun _ => rfl)
+
+def M_freeConv_witness : M_freeConv needApprox wordConvention [kcE] where
+  chosen := fixedB
+  fit := ⟨fun _ h => h, rfl, rfl⟩
+  conv' := constConv
+  convName := "const"
+  params := ["x"]
+  bounds := boundsConst
+  level := .tested
+  admit := admit_of (e := kcE) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel)
+
+/-- Killed: the original refuses the record under the use's convention; the mutant adopts it,
+and T5 fails: the use's argument for input 1 is outside the mutant's range. -/
+theorem M_freeConv_killed :
+    ¬ Nonempty (Adoption needApprox wordConvention [kcE] fixedB "word" ["x"] boundsApprox
+      .tested []) ∧
+    Nonempty (M_freeConv needApprox wordConvention [kcE]) ∧
+    needApprox.space (1 : BitVec 32).toNat ∧
+    ¬ Within M_freeConv_witness.bounds.intervals (wordConvention.args (1 : BitVec 32)) :=
+  ⟨refused (not_admit_of (by decide +kernel)), ⟨M_freeConv_witness⟩, show (1 : BitVec 32).toNat < 65536 by decide,
+    fun h => absurd h.1.2 (by decide)⟩
+
+/-! ## freeSubject: the subject is no longer tied to the function -/
+
+/-- `AdoptedE`, with `Serves` without its handle row: a record is read by its subject alone. -/
+structure M_freeSubject (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  convName : String
+  params : List String
+  bounds : Bounds need conv
+  level : Level
+  allowed : List String := []
+  admit : AdmitG (ServesM .handle) true true evs
+    (reqOfCandidate need conv chosen convName params bounds allowed) level
+
+def M_freeSubject_witness : M_freeSubject needApprox wordConvention [k1e] where
+  chosen := mixedB
+  fit := ⟨fun _ h => h, rfl, rfl⟩
+  convName := "word"
+  params := ["x"]
+  bounds := boundsApprox
+  level := .tested
+  admit := K5b_mutA
+
+/-- Killed: E9 (K5b) is refused by the original and adopted by the mutant. -/
+theorem M_freeSubject_killed :
+    ¬ Nonempty (Adoption needApprox wordConvention [k1e] mixedB "word" ["x"] boundsApprox
+      .tested []) ∧
+    Nonempty (M_freeSubject needApprox wordConvention [k1e]) :=
+  ⟨E9_outcome, ⟨M_freeSubject_witness⟩⟩
+
+/-! ## handRange: the ask's range is written by hand -/
+
+/-- `AdoptedE`, with intervals written by hand in place of `Bounds`. -/
+structure M_handRange (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  convName : String
+  params : List String
+  range : List Assurance.Interval
+  level : Level
+  allowed : List String := []
+  admit : Admit evs ⟨⟨chosen.subject, chosen.impl⟩, conv, convName, .model, need.accuracy, params,
+    range, allowed⟩ level
+
+def M_handRange_witness : M_handRange needT3 wordConvention r5Evs where
+  chosen := fixedT3B
+  fit := ⟨fun _ h => h.2, rfl, rfl⟩
+  convName := "word"
+  params := ["x"]
+  range := [⟨65536, 93623⟩]
+  level := .tested
+  admit := R5_C.2.1
+
+/-- Killed: E3's tier `[65536, 93624]` is refused by the original and adopted by the mutant on
+a hand-written range that leaves out the input 93624 (T5 fails). -/
+theorem M_handRange_killed :
+    ¬ Nonempty (Adoption needT3 wordConvention r5Evs fixedT3B "word" ["x"] boundsT3 .tested []) ∧
+    Nonempty (M_handRange needT3 wordConvention r5Evs) ∧
+    needT3.space (93624 : BitVec 32).toNat ∧
+    ¬ Within M_handRange_witness.range (wordConvention.args (93624 : BitVec 32)) :=
+  ⟨E3_t3, ⟨M_handRange_witness⟩,
+    show 65536 ≤ (93624 : BitVec 32).toNat ∧ (93624 : BitVec 32).toNat ≤ 93624 by decide, fun h => absurd h.1.2 (by decide)⟩
+
+/-! ## assumedAsTested: `assumed` is counted as `tested` -/
+
+/-- A record with an `assumed` claim relabelled `tested`. -/
+def assumedToTested {I : Interface α} (e : Evid m I) : Evid m I where
+  contract := e.contract
+  kind := e.kind
+  claim := { e.claim with
+    status := if e.claim.status = .assumed then .tested else e.claim.status }
+  wf := e.wf
+  subject_eq := e.subject_eq
+  domain_eq := e.domain_eq
+  env_eq := e.env_eq
+  proven_kind := fun h => e.proven_kind (by revert h; cases e.claim.status <;> simp)
+  estimate_unknown := fun h => by
+    have hu := e.estimate_unknown h
+    show (if e.claim.status = .assumed then .tested else e.claim.status) = .unknown
+    rw [hu]; rfl
+  sound := e.sound
+
+/-- `AdoptedE`, read over the evidence with `assumed` counted as `tested`. -/
+structure M_assumedAsTested (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  convName : String
+  params : List String
+  bounds : Bounds need conv
+  level : Level
+  allowed : List String := []
+  admit : Admit (evs.map assumedToTested)
+    (reqOfCandidate need conv chosen convName params bounds allowed) level
+
+/-- An `assumed` record of `fixedImpl` within 2 below 65536. -/
+def kaE : Evid scale W := runE (ct hFixed (.within 2) 0 65535) idF wfW (st := .assumed)
+
+def M_assumedAsTested_witness : M_assumedAsTested needApprox wordConvention [kaE] where
+  chosen := fixedB
+  fit := ⟨fun _ h => h, rfl, rfl⟩
+  convName := "word"
+  params := ["x"]
+  bounds := boundsApprox
+  level := .tested
+  admit := admit_of (e := assumedToTested kaE) (List.mem_singleton.2 rfl) rfl rfl
+    (by decide +kernel)
+
+/-- Killed: the `assumed` record is refused at `tested` by the original, adopted by the mutant. -/
+theorem M_assumedAsTested_killed :
+    ¬ Nonempty (Adoption needApprox wordConvention [kaE] fixedB "word" ["x"] boundsApprox
+      .tested []) ∧
+    Nonempty (M_assumedAsTested needApprox wordConvention [kaE]) :=
+  ⟨refused (not_admit_of (by decide +kernel)), ⟨M_assumedAsTested_witness⟩⟩
+
+/-! ## reuseId: one id is reused between two contracts -/
+
+/-- The design's own `Adopted` without its proof field, adopting by the candidate's claim id
+with the product's check alone: every record under that id, about whatever contract, is read. -/
+structure M_reuseId (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  params : List String
+  bounds : Bounds need conv
+  level : Level
+  allowed : List String := []
+  adopted : adopts (claimsOf evs) [chosen.ask params bounds.intervals level allowed] = true
+
+/-- `fixedImpl`, stated exact, under the id `idF` that `k1e` (within 2) carries. -/
+def fixedExactIdB : CandidateRealization Site scale wordInterface :=
+  { fixedExactB with claim := idF }
+
+def M_reuseId_witness : M_reuseId needExactW wordConvention [k1e] where
+  chosen := fixedExactIdB
+  fit := ⟨fun _ h => h, rfl, rfl⟩
+  params := ["x"]
+  bounds := boundsExactW
+  level := .tested
+  adopted := by decide +kernel
+
+/-- Killed: K1 (a within-2 record for an exact need, the two contracts under one id) is refused
+by the original and adopted by the mutant. -/
+theorem M_reuseId_killed :
+    ¬ Nonempty (Adoption needExactW wordConvention [k1e] fixedExactIdB "word" ["x"] boundsExactW
+      .tested []) ∧
+    Nonempty (M_reuseId needExactW wordConvention [k1e]) :=
+  ⟨refused K1_C, ⟨M_reuseId_witness⟩⟩
+
+/-! ## noRange: a `proven` value is accepted without a range -/
+
+/-- `AdoptedE`, also adopting at `proven` on any proof record of the handle, convention and an
+accuracy that implies the need's, whatever its range. -/
+structure M_noRange (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  convName : String
+  params : List String
+  bounds : Bounds need conv
+  level : Level
+  allowed : List String := []
+  admit : Admit evs (reqOfCandidate need conv chosen convName params bounds allowed) level ∨
+    (level = .proven ∧ ∃ e ∈ evs, e.kind = .proof ∧
+      e.contract.handle = ⟨chosen.subject, chosen.impl⟩ ∧ e.contract.conv = conv ∧
+      e.contract.accuracy.implies need.accuracy = true)
+
+/-- `directImpl`, stated exact on every word (false; a candidate asserts nothing). -/
+def directAllB : CandidateRealization Site scale wordInterface :=
+  { directB with domain := fun a => a < 2 ^ 32 }
+
+def M_noRange_witness : M_noRange needFull wordConvention [e12E] where
+  chosen := directAllB
+  fit := ⟨fun _ h => h, rfl, rfl⟩
+  convName := "word"
+  params := ["x"]
+  bounds := boundsFull
+  level := .proven
+  admit := .inr ⟨rfl, e12E, List.mem_singleton.2 rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Killed: E12's "every word" is refused at `proven` by the original; the mutant adopts it on
+the proof over `[0, 613566756]`, and T3 fails at the word `2^32 - 1`. -/
+theorem M_noRange_killed :
+    ¬ Nonempty (Adoption needFull wordConvention [e12E] directAllB "word" ["x"] boundsFull
+      .proven []) ∧
+    M_noRange_witness.level = .proven ∧
+    ¬ ∀ i : BitVec 32, needFull.space i.toNat →
+      needFull.accuracy.Holds (scale i.toNat) (M_noRange_witness.chosen.impl i).toNat :=
+  ⟨refused (not_admit_of (by decide +kernel)), rfl,
+    fun h => (show ¬ (directImpl 4294967295).toNat = scale (BitVec.toNat (4294967295 : BitVec 32))
+      by decide +kernel) (h 4294967295 (BitVec.isLt _))⟩
+
+/-! ## wildcard: the allowed list is read as a wildcard -/
+
+/-- `AdoptedE`, with every name the evidence carries allowed, whatever `allowed` says. -/
+structure M_wildcard (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) where
+  chosen : CandidateRealization Site m need.interface
+  fit : CFit need chosen
+  convName : String
+  params : List String
+  bounds : Bounds need conv
+  level : Level
+  allowed : List String := []
+  admit : Admit evs (reqOfCandidate need conv chosen convName params bounds
+    (evs.flatMap fun e => e.contract.env)) level
+
+def M_wildcard_witness : M_wildcard needBinade f32Convention [e2E] where
+  chosen := mulThirdC
+  fit := binadeFit
+  convName := "f32"
+  params := ["x"]
+  bounds := boundsBinade
+  level := .tested
+  allowed := []
+  admit := admit_of (e := e2E) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel)
+
+/-- Killed: E2 with no allowed name is refused by the original and adopted by the mutant. -/
+theorem M_wildcard_killed :
+    ¬ Nonempty (Adoption needBinade f32Convention [e2E] mulThirdC "f32" ["x"] boundsBinade
+      .tested []) ∧
+    M_wildcard_witness.allowed = [] ∧ Nonempty (M_wildcard needBinade f32Convention [e2E]) :=
+  ⟨E2_refused, rfl, ⟨M_wildcard_witness⟩⟩
+
+end EvidenceContracts.P1b

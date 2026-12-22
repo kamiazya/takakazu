@@ -1,0 +1,157 @@
+import P1b.Examples
+
+/-!
+# P1-b, design Y: the core's controls through the adapter (SPEC §6)
+
+Each control is restated with the user's records: an `Impl'` from a product realization, a
+product need with its `Bounds`, and the adapter's requirement. A refused control is "no adoption
+record with these data exists"; an admitted one is a constructed adoption record (`adopted`
+builds it from the core's admission, which is the same term as the core control, since the
+adapter computes the control's own contract from these data).
+
+Already restated in `OwnAdapter.lean`, and so skipped: K1, K5b, K6, KSUP, R5's second tier, R6.
+-/
+
+namespace EvidenceContracts.P1b
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples
+open EvidenceContracts
+
+/-! ## Needs and bounds a user writes for the controls -/
+
+def needW4 : Need Site Nat := wordNeed (fun a => a < 65536) (.within 4) .wgsl
+def boundsW4 : Bounds needW4 wordConvention :=
+  wordBounds 0 65535 fun _ h => by have : _ < 65536 := h; omega
+
+def needUpTo : Need Site Nat := wordNeed (fun a => a ≤ 93623) (.within 2) .wgsl
+def boundsUpTo : Bounds needUpTo wordConvention :=
+  wordBounds 0 93623 fun _ h => by have : _ ≤ 93623 := h; omega
+
+def needRef : Need Site Nat := wordNeed (fun a => 65536 ≤ a ∧ a ≤ 100000) (.within 2) .wgsl
+def boundsRef : Bounds needRef wordConvention :=
+  wordBounds 65536 100000 fun _ h => by obtain ⟨h1, h2⟩ := h; omega
+
+def needRefX : Need Site Nat := wordNeed (fun a => 65536 ≤ a ∧ a ≤ 100000) .exact .wgsl
+def boundsRefX : Bounds needRefX wordConvention :=
+  wordBounds 65536 100000 fun _ h => by obtain ⟨h1, h2⟩ := h; omega
+
+def needRef3 : Need Site Nat := wordNeed (fun a => 65536 ≤ a ∧ a ≤ 93624) (.within 65536) .wgsl
+def boundsRef3 : Bounds needRef3 wordConvention :=
+  wordBounds 65536 93624 fun _ h => by obtain ⟨h1, h2⟩ := h; omega
+
+/-! ## Misuse controls -/
+
+theorem K2_C_own :
+    ¬ Nonempty (Adopted needW1 wordConvention implFixed [k2e] "word" ["x"] boundsW1 .tested []) :=
+  refused K2_C
+
+theorem K3_C_own :
+    ¬ Nonempty (Adopted needApprox wordConvention implFixed [k3e] "word" ["x"] boundsApprox
+      .tested []) :=
+  refused K3_C
+
+theorem K4_C_own :
+    ¬ Nonempty (Adopted needUpTo wordConvention implFixed [k1e] "word" ["x"] boundsUpTo .tested
+      []) :=
+  refused K4_C
+
+theorem K5a_C_own :
+    ¬ Nonempty (Adopted needApprox wordConvention implFixed [k5ae] "word" ["x"] boundsApprox
+      .tested []) :=
+  refused K5a_C
+
+theorem K7_C_own :
+    ¬ Nonempty (Adopted needApprox wordConvention implFixed [k7e] "word" ["x"] boundsApprox
+      .tested [toolCompiled]) :=
+  refused K7_C
+
+theorem KREF_C_own :
+    ¬ Nonempty (Adopted needRef wordConvention implFixed [krefE, krefR] "word" ["x"] boundsRef
+      .tested []) :=
+  refused KREF_C
+
+theorem KREF_C_limit_own :
+    Nonempty (Adopted needRef wordConvention implFixed [krefE, krefRC] "word" ["x"] boundsRef
+      .tested []) :=
+  adopted KREF_C_limit
+
+theorem KREF2_C_own :
+    ¬ Nonempty (Adopted needRefX wordConvention implFixed [kref2E, krefR] "word" ["x"] boundsRefX
+      .tested []) :=
+  refused KREF2_C
+
+theorem KREF3_C_own :
+    ¬ Nonempty (Adopted needRef3 wordConvention implFixed [kref3E, krefR] "word" ["x"] boundsRef3
+      .tested []) :=
+  refused KREF3_C
+
+theorem KF1_C_own :
+    ¬ Nonempty (Adopted needFullW2 wordConvention implSplit [kf1E, kf1D] "word" ["x"]
+      boundsFullW2 .proven []) :=
+  refused KF1_C
+
+/-- KSR, its last conjunct: admission holds, through `ksrF`. -/
+theorem KSR_own :
+    Nonempty (Adopted needSmall wordConvention implSplit [ksrE, ksrD, ksrF] "word" ["x"]
+      boundsSmall .proven []) :=
+  adopted KSR.2.2.2
+
+theorem KSAMP_limit_own :
+    Nonempty (Adopted needApprox wordConvention implFixed [ksampE] "word" ["x"] boundsApprox
+      .tested []) :=
+  adopted KSAMP_limit
+
+/-- KREF3_C_distinct, its `Admit` conjunct. -/
+theorem KREF3_C_distinct_own :
+    Nonempty (Adopted needRef3 wordConvention implFixed [kref3E, krefRC] "word" ["x"] boundsRef3
+      .tested []) :=
+  adopted KREF3_C_distinct.1
+
+/-- KF1_C_distinct, its `Admit` conjunct. -/
+theorem KF1_C_distinct_own :
+    Nonempty (Adopted needFullW2 wordConvention implSplit [kf1E, kf1DC] "word" ["x"]
+      boundsFullW2 .proven []) :=
+  adopted KF1_C_distinct.1
+
+/-- KCONV, its `Admit` conjunct. -/
+theorem KCONV_own :
+    Nonempty (Adopted needApprox wordConvention implFixed [kconvE, kconvR] "word" ["x"]
+      boundsApprox .tested []) :=
+  adopted KCONV.1
+
+/-- KFUN, its `Admit` conjunct. -/
+theorem KFUN_own :
+    Nonempty (Adopted needApprox wordConvention implFixed [kfunE, kfunM] "word" ["x"]
+      boundsApprox .proven []) :=
+  adopted KFUN.1
+
+/-! ## Reuse controls -/
+
+theorem R1_C_own :
+    Nonempty (Adopted needFullW2 wordConvention implSplit [kf1E] "word" ["x"] boundsFullW2
+      .proven []) :=
+  adopted R1_C
+
+theorem R2_C_own :
+    Nonempty (Adopted needW4 wordConvention implFixed [r2E] "word" ["x"] boundsW4 .tested []) :=
+  adopted R2_C
+
+theorem R3_C_own :
+    Nonempty (Adopted needT2 wordConvention implFixed [r3E] "word" ["x"] boundsT2 .proven []) :=
+  adopted R3_C
+
+theorem R4_C_own :
+    Nonempty (Adopted needApprox wordConvention implFixed [r4E] "word" ["x"] boundsApprox .proven
+      [envFloat32]) :=
+  adopted R4_C
+
+/-- R5, every conjunct (the second is also the adapter's `t2Link`). -/
+theorem R5_C_own :
+    Nonempty (Adopted needApprox wordConvention implFixed r5Evs "word" ["x"] boundsApprox .proven
+      []) ∧
+    Nonempty (Adopted needT2 wordConvention implFixed r5Evs "word" ["x"] boundsT2 .tested []) ∧
+    ¬ Nonempty (Adopted needT3 wordConvention implFixed r5Evs "word" ["x"] boundsT3 .tested []) :=
+  ⟨adopted R5_C.1, adopted R5_C.2.1, refused R5_C.2.2⟩
+
+end EvidenceContracts.P1b

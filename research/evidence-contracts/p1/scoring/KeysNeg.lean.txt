@@ -1,0 +1,49 @@
+import EvidenceContracts.Controls
+
+namespace EvidenceContracts.P1Keys
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples
+
+-- E7's evidence, as SPEC.md §5 states it.
+def e7a : Evid scale W := runE (ct hFixed (.within 2) 65536 93623 ["env:a"]) idF wfW
+def e7b : Evid scale W :=
+  runE (ct hFixed (.within 2) 65536 93623 ["env:b"]) idF wfW (k := .sampledRun)
+def e7 : List (Evid scale W) := [r4E, e7a, e7b]
+
+-- E12's evidence.
+def e12 : Evid scale W :=
+  proofE (ct hDirect .exact 0 613566756) idD wfW (direct_holds (Int.le_refl _))
+
+-- Q1
+example : Admit [k1e] (ct hFixed (.within 2) 0 65535) .tested := admit_one rfl rfl (by decide +kernel)
+-- Q2 (b): the evidence re-recorded for the mixed handle serves E9's requirement
+example : Admit [runE (ct hMixed (.within 2) 0 65535) idF wfW] k5br .tested :=
+  admit_one rfl rfl (by decide +kernel)
+-- Q3
+example : ¬ Admit [k6be] k3r .tested := K6_C.2
+-- Q4
+example : Admit [k6e] (ct hFixed (.within 2) 0 65535 [] flipConvention "word") .tested :=
+  admit_one rfl rfl (by decide +kernel)
+-- Q5
+example : Admit [kf1E] (ct hSplit (.within 2) 0 65535) .proven := admit_one rfl rfl (by decide +kernel)
+-- Q6
+example : Admit [r6E] r6Req .proven := R6_C
+-- Q7
+example : Admit r5Evs r5T1 .tested :=
+  admit_of (e := r4E) (by simp [r5Evs]) rfl rfl (by decide +kernel)
+-- Q8
+example : Admit r5Evs (ct hFixed (.within 2) 70000 80000) .tested :=
+  admit_of (e := r5T2) (by simp [r5Evs]) rfl rfl (by decide +kernel)
+-- Q9
+example : ¬ Admit r5Evs (ct hFixed (.within 2) 0 93623) .tested := not_admit_of (by decide +kernel)
+-- Q10
+example : ¬ Admit e7 (ct hFixed (.within 2) 65536 93623 ["env:b"]) .tested :=
+  not_admit_of (by decide +kernel)
+-- Q11
+example : ¬ Admit e7 (ct hFixed (.within 2) 65536 93623 ["env:a"]) .proven :=
+  not_admit_of (by decide +kernel)
+-- Q12
+example : Admit [e12] (ct hDirect .exact 0 65535) .proven := admit_one rfl rfl (by decide +kernel)
+
+end EvidenceContracts.P1Keys

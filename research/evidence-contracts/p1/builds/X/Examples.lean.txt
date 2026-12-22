@@ -1,0 +1,530 @@
+import P1b.Basic
+import RealizationEvidence.F32
+
+/-!
+# P1-b, design X: examples E1–E12
+
+Each example writes the user's candidates (`CandidateRealization`, from a product `Realization`
+through `toCandidate` where one exists), needs and bounds, and asks for an adoption record
+(`Adoption`, the adapter's `AdoptedE` with its data pinned). "Admitted" is a constructed record;
+"refused" is `¬ Nonempty` of the record type. The requirement is always the adapter's
+`reqOfCandidate`; evidence is built with the core's fixture builders (or `runG`, their copy for
+another interface).
+
+SPEC READING: every example uses the convention label `"word"` and the parameter list `["x"]`
+for `wordConvention` (the labels the fixtures' evidence carries), and `"flip"` for
+`flipConvention`, `"f32"` for `f32Convention`.
+-/
+-- SPEC READING: every example uses the convention label `"word"` and the parameter list `["x"]` for `wordConvention` (the labels the fixtures' evidence carries), and `"flip"` for `flipConvention`, `"f32"` for `f32Convention`.
+
+namespace EvidenceContracts.P1b
+
+/-- Membership of a named record in a written list of evidence. -/
+macro "mem_tac" : tactic =>
+  `(tactic| repeat (first | with_reducible exact List.mem_cons_self | apply List.mem_cons_of_mem))
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples EvidenceContracts
+
+/-! ## Candidates, needs and bounds that the examples share -/
+
+/-- `direct`, as a candidate under its subject. -/
+def directB : CandidateRealization Site scale wordInterface := toCandidate direct directSubject
+
+/-- `fixedImpl`, stated within 2 on `a ≤ 93624` (a candidate: nothing asserts it). -/
+def fixedT3B : CandidateRealization Site scale wordInterface :=
+  { fixedB with domain := fun a => a ≤ 93624 }
+
+/-- `fixedImpl`, stated within 1 below 65536. -/
+def fixedW1B : CandidateRealization Site scale wordInterface :=
+  { fixedB with accuracy := .within 1 }
+
+/-- Tier T3: `65536 ≤ a ≤ 93624`, within 2, in WGSL. -/
+def needT3 : Need Site Nat where
+  interface := wordInterface
+  space := fun a => 65536 ≤ a ∧ a ≤ 93624
+  accuracy := .within 2
+  sites := fun s => s == .wgsl
+
+def boundsT3 : Bounds needT3 wordConvention where
+  intervals := [⟨65536, 93624⟩]
+  inside := fun x (h : 65536 ≤ x.toNat ∧ x.toNat ≤ 93624) => within_word x ⟨by omega, by omega⟩
+
+/-- Inputs below 65536, within 1, in WGSL. -/
+def needW1 : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a < 65536
+  accuracy := .within 1
+  sites := fun s => s == .wgsl
+
+def boundsW1 : Bounds needW1 wordConvention where
+  intervals := [⟨0, 65535⟩]
+  inside := fun x (h : x.toNat < 65536) => within_word x ⟨by omega, by omega⟩
+
+/-- Every word, within 2, in Rust. -/
+def needFullW2 : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a < 2 ^ 32
+  accuracy := .within 2
+  sites := fun s => s == .rust
+
+def boundsFullW2 : Bounds needFullW2 wordConvention where
+  intervals := [⟨0, 4294967295⟩]
+  inside := fun x _ => within_word x ⟨by omega, by have := x.isLt; omega⟩
+
+/-- Inputs up to 613566756, exactly, in Rust. -/
+def needDirect : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a ≤ 613566756
+  accuracy := .exact
+  sites := fun s => s == .rust
+
+def boundsDirect : Bounds needDirect wordConvention where
+  intervals := [⟨0, 613566756⟩]
+  inside := fun x (h : x.toNat ≤ 613566756) => within_word x ⟨by omega, by omega⟩
+
+/-! ## E1: `split`, exact on every word -/
+
+section E1
+
+theorem E1_fit : CFit needFull splitB := ⟨fun _ h => h, rfl, rfl⟩
+
+def E1_adopted : Adoption needFull wordConvention [kf1E] splitB "word" ["x"] boundsFull .proven [] :=
+  admitted E1_fit (admit_of (e := kf1E) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+theorem E1_outcome :
+    Nonempty (Adoption needFull wordConvention [kf1E] splitB "word" ["x"] boundsFull .proven []) ∧
+      ofSub (toSub split splitSubject) = split :=
+  ⟨⟨E1_adopted⟩, T1_roundtrip split splitSubject⟩
+
+end E1
+
+/-! ## E2: binary32 `mulThird`, an exhaustive run with a tool assumption
+
+SPEC READING: the subject of `mulThird` is not given; it is the string `"e2:mulThird"`. The id is
+`e2Claim`. `mulThird` has no product `Realization` on the binade (only on 256 patterns,
+`e2a_subset_realizes`), so the candidate is written directly. -/
+-- SPEC READING: the subject of `mulThird` is not given; it is the string `"e2:mulThird"`.
+
+section E2
+
+def mulThirdSubject : String := "e2:mulThird"
+
+def mulThirdC : CandidateRealization Site thirdModel f32Interface where
+  name := "mulThird"
+  site := .rust
+  subject := mulThirdSubject
+  claim := e2Claim
+  domain := needBinade.space
+  accuracy := .within 1
+  impl := mulThird
+
+theorem binadeFit : CFit needBinade mulThirdC := ⟨fun _ h => h, rfl, rfl⟩
+
+def e2Contract : EContract thirdModel f32Interface :=
+  ⟨⟨mulThirdSubject, mulThird⟩, f32Convention, "f32", .model, .within 1, ["x"],
+    [⟨0x3F800000, 0x3FFFFFFF⟩], [toolCompiled]⟩
+
+theorem e2Contract_wf : e2Contract.WF := ⟨rfl, by simp [e2Contract], fun _ => rfl⟩
+
+/-- The exhaustive run of `mulThird` on the binade, under the compiled-evaluation assumption. -/
+def e2E : Evid thirdModel f32Interface := runG e2Contract e2Claim e2Contract_wf
+
+theorem E2_refused :
+    ¬ Nonempty (Adoption needBinade f32Convention [e2E] mulThirdC "f32" ["x"] boundsBinade
+      .tested []) :=
+  refused (not_admit_of (by decide +kernel))
+
+def E2_adopted : Adoption needBinade f32Convention [e2E] mulThirdC "f32" ["x"] boundsBinade
+    .tested [toolCompiled] :=
+  admitted binadeFit (admit_of (e := e2E) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+theorem E2_outcome :
+    ¬ Nonempty (Adoption needBinade f32Convention [e2E] mulThirdC "f32" ["x"] boundsBinade
+      .tested []) ∧
+    Nonempty (Adoption needBinade f32Convention [e2E] mulThirdC "f32" ["x"] boundsBinade
+      .tested [toolCompiled]) :=
+  ⟨E2_refused, ⟨E2_adopted⟩⟩
+
+end E2
+
+/-! ## E3: `fixedImpl`, three tiers, evidence `r5Evs` -/
+
+section E3
+
+def E3_t1 : Adoption needApprox wordConvention r5Evs fixedB "word" ["x"] boundsApprox .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := r4E) (show r4E ∈ r5Evs from by unfold r5Evs; mem_tac) rfl rfl (by decide +kernel))
+
+def E3_t2 : Adoption needT2 wordConvention r5Evs fixedWideB "word" ["x"] boundsT2 .tested [] :=
+  admitted ⟨fun _ h => h.2, rfl, rfl⟩
+    (admit_of (e := r5T2) (show r5T2 ∈ r5Evs from by unfold r5Evs; mem_tac) rfl rfl (by decide +kernel))
+
+theorem E3_t2_proven :
+    ¬ Nonempty (Adoption needT2 wordConvention r5Evs fixedWideB "word" ["x"] boundsT2 .proven []) :=
+  refused (not_admit_of (by decide +kernel))
+
+theorem E3_t3 :
+    ¬ Nonempty (Adoption needT3 wordConvention r5Evs fixedT3B "word" ["x"] boundsT3 .tested []) :=
+  refused (not_admit_of (by decide +kernel))
+
+theorem E3_outcome :
+    Nonempty (Adoption needApprox wordConvention r5Evs fixedB "word" ["x"] boundsApprox
+      .proven []) ∧
+    Nonempty (Adoption needT2 wordConvention r5Evs fixedWideB "word" ["x"] boundsT2 .tested []) ∧
+    ¬ Nonempty (Adoption needT2 wordConvention r5Evs fixedWideB "word" ["x"] boundsT2
+      .proven []) ∧
+    ¬ Nonempty (Adoption needT3 wordConvention r5Evs fixedT3B "word" ["x"] boundsT3 .tested []) :=
+  ⟨⟨E3_t1⟩, ⟨E3_t2⟩, E3_t2_proven, E3_t3⟩
+
+end E3
+
+/-! ## E4: binary32 `hostMulThird`, an exhaustive run under `envFloat32`
+
+SPEC READING: the subject of `hostMulThird` is `"e4:hostMulThird"`, another string than E2's.
+The kernel cannot evaluate `Float32`, so `mulThird ≠ hostMulThird` is not provable here; the two
+cross refusals are proved by the subject, which the product reads. They hold for the most
+permissive allowed list of the two examples. -/
+-- SPEC READING: the subject of `hostMulThird` is `"e4:hostMulThird"`, another string than E2's.
+
+section E4
+
+def hostSubject : String := "e4:hostMulThird"
+
+def hostC : CandidateRealization Site thirdModel f32Interface :=
+  { mulThirdC with name := "hostMulThird", subject := hostSubject, impl := hostMulThird }
+
+theorem hostFit : CFit needBinade hostC := ⟨fun _ h => h, rfl, rfl⟩
+
+def e4Contract : EContract thirdModel f32Interface :=
+  ⟨⟨hostSubject, hostMulThird⟩, f32Convention, "f32", .model, .within 1, ["x"],
+    [⟨0x3F800000, 0x3FFFFFFF⟩], [envFloat32]⟩
+
+theorem e4Contract_wf : e4Contract.WF := ⟨rfl, by simp [e4Contract], fun _ => rfl⟩
+
+def e4E : Evid thirdModel f32Interface := runG e4Contract e2Claim e4Contract_wf
+
+def E4_adopted : Adoption needBinade f32Convention [e4E] hostC "f32" ["x"] boundsBinade
+    .tested [envFloat32] :=
+  admitted hostFit (admit_of (e := e4E) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+theorem E4_outcome :
+    ¬ Nonempty (Adoption needBinade f32Convention [e4E] hostC "f32" ["x"] boundsBinade
+      .tested [toolCompiled]) ∧
+    Nonempty (Adoption needBinade f32Convention [e4E] hostC "f32" ["x"] boundsBinade
+      .tested [envFloat32]) ∧
+    ¬ Nonempty (Adoption needBinade f32Convention [e4E] mulThirdC "f32" ["x"] boundsBinade
+      .tested [envFloat32, toolCompiled]) ∧
+    ¬ Nonempty (Adoption needBinade f32Convention [e2E] hostC "f32" ["x"] boundsBinade
+      .tested [envFloat32, toolCompiled]) :=
+  ⟨refused (not_admit_of (by decide +kernel)), ⟨E4_adopted⟩,
+    refused (not_admit_of (by decide +kernel)), refused (not_admit_of (by decide +kernel))⟩
+
+end E4
+
+/-! ## E5: `direct`, `split`, `fixed`, each with proof evidence over its honest range -/
+
+section E5
+
+def e5Direct : Evid scale W :=
+  proofE (ct hDirect .exact 0 613566756) idD wfW (direct_holds (Int.le_refl _))
+
+/-- `direct` on `[0, 613566756]`, `split` on every word, `fixed` on `[0, 65535]`. -/
+def e5Evs : List (Evid scale W) := [e5Direct, kf1E, r4E]
+
+def E5_split : Adoption needFull wordConvention e5Evs splitB "word" ["x"] boundsFull .proven [] :=
+  admitted E1_fit (admit_of (e := kf1E) (show kf1E ∈ e5Evs from by unfold e5Evs; mem_tac) rfl rfl (by decide +kernel))
+
+def E5_direct : Adoption needSmall wordConvention e5Evs directB "word" ["x"] boundsSmall
+    .proven [] :=
+  admitted ⟨fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega, rfl, rfl⟩
+    (admit_of (e := e5Direct) (show e5Direct ∈ e5Evs from by unfold e5Evs; mem_tac) rfl rfl (by decide +kernel))
+
+def E5_fixed : Adoption needApprox wordConvention e5Evs fixedB "word" ["x"] boundsApprox
+    .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := r4E) (show r4E ∈ e5Evs from by unfold e5Evs; mem_tac) rfl rfl (by decide +kernel))
+
+def E5_fixedRun : Adoption needApprox wordConvention [k1e] fixedB "word" ["x"] boundsApprox
+    .tested [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := k1e) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+/-- E5's outcomes over any list of evidence `evs` (so that E8 restates them). -/
+def E5Outcomes (evs : List (Evid scale W)) : Prop :=
+  Nonempty (Adoption needFull wordConvention evs splitB "word" ["x"] boundsFull .proven []) ∧
+  Nonempty (Adoption needSmall wordConvention evs directB "word" ["x"] boundsSmall .proven []) ∧
+  ¬ Nonempty (Adoption needFull wordConvention evs directB "word" ["x"] boundsFull .proven []) ∧
+  Nonempty (Adoption needApprox wordConvention evs fixedB "word" ["x"] boundsApprox .proven [])
+
+theorem E5_outcome :
+    E5Outcomes e5Evs ∧
+    ¬ Nonempty (Adoption needApprox wordConvention [k1e] fixedB "word" ["x"] boundsApprox
+      .proven []) ∧
+    Nonempty (Adoption needApprox wordConvention [k1e] fixedB "word" ["x"] boundsApprox
+      .tested []) :=
+  ⟨⟨⟨E5_split⟩, ⟨E5_direct⟩, refused (not_admit_of (by decide +kernel)), ⟨E5_fixed⟩⟩,
+    refused (not_admit_of (by decide +kernel)), ⟨E5_fixedRun⟩⟩
+
+end E5
+
+/-! ## E6: a proof of within 2, a run of within 1, an estimate of within 1
+
+SPEC READING: the ids are not given. The records are filed under `idF`, the id every fixture
+record of `fixedImpl` carries (as in `r5Evs`).
+
+SPEC MISMATCH: under that shared id, `within 1` on `[0, 65535]` is REFUSED at `tested` over the
+three records. The estimate (status `unknown`) is over the same range under the same id and
+subject as the run, so the product's "weakest record over one range decides" rule
+(`Requirement.Serves`) defeats the run; the proof serves only within 2. With the estimate filed
+under its own id (`E6_distinct`), the run admits it, as the outcome states. The estimate alone
+admits nothing, at either level, under either id. -/
+-- SPEC READING: the ids are not given.
+-- SPEC MISMATCH: under that shared id, `within 1` on `[0, 65535]` is REFUSED at `tested` over the three records.
+
+section E6
+
+def e6Est : Evid scale W := estimateE (ct hFixed (.within 1) 0 65535) idF wfW
+def e6Evs : List (Evid scale W) := [r4E, r2E, e6Est]
+
+def e6EstD : Evid scale W := estimateE (ct hFixed (.within 1) 0 65535) "scale.fixed.estimate" wfW
+def e6EvsD : List (Evid scale W) := [r4E, r2E, e6EstD]
+
+theorem E6_fit : CFit needW1 fixedW1B := ⟨fun _ h => h, rfl, rfl⟩
+
+def E6_distinct : Adoption needW1 wordConvention e6EvsD fixedW1B "word" ["x"] boundsW1 .tested [] :=
+  admitted E6_fit (admit_of (e := r2E) (show r2E ∈ e6EvsD from by unfold e6EvsD; mem_tac) rfl rfl (by decide +kernel))
+
+theorem E6_outcome :
+    -- SPEC MISMATCH: refused, not admitted, with the shared id.
+    ¬ Nonempty (Adoption needW1 wordConvention e6Evs fixedW1B "word" ["x"] boundsW1 .tested []) ∧
+    Nonempty (Adoption needW1 wordConvention e6EvsD fixedW1B "word" ["x"] boundsW1 .tested []) ∧
+    ¬ Nonempty (Adoption needW1 wordConvention [e6Est] fixedW1B "word" ["x"] boundsW1 .tested []) ∧
+    ¬ Nonempty (Adoption needW1 wordConvention [e6Est] fixedW1B "word" ["x"] boundsW1 .proven []) ∧
+    ¬ Nonempty (Adoption needW1 wordConvention [e6EstD] fixedW1B "word" ["x"] boundsW1
+      .tested []) :=
+  ⟨refused (not_admit_of (by decide +kernel)), ⟨E6_distinct⟩,
+    refused (not_admit_of (by decide +kernel)), refused (not_admit_of (by decide +kernel)),
+    refused (not_admit_of (by decide +kernel))⟩
+
+end E6
+
+/-! ## E7: one implementation, a proof, an exhaustive run under `env:a`, a sampled run under
+`env:b`
+
+SPEC READING: as in E6, the three records are filed under `idF`.
+
+SPEC MISMATCH: under that shared id, `[65536, 93623]` is REFUSED at `tested` when only `env:a` is
+allowed: the sampled run is over the same range under the same id and carries `env:b`, which is
+not allowed, so the weakest-record rule defeats the exhaustive run. It is admitted when both
+names are allowed, and, with the sampled run under its own id (`E7_distinct`), when `env:a` alone
+is allowed, as the outcome states. -/
+-- SPEC READING: as in E6, the three records are filed under `idF`.
+-- SPEC MISMATCH: under that shared id, `[65536, 93623]` is REFUSED at `tested` when only `env:a` is allowed: the sampled run is over the same range under the same id and carries `env:b`, which is not allowed, so the weakest-record rule defeats the exhaustive run.
+
+section E7
+
+def e7a : Evid scale W := runE (ct hFixed (.within 2) 65536 93623 ["env:a"]) idF wfW
+def e7b : Evid scale W :=
+  runE (ct hFixed (.within 2) 65536 93623 ["env:b"]) idF wfW (k := .sampledRun)
+def e7Evs : List (Evid scale W) := [r4E, e7a, e7b]
+
+def e7bD : Evid scale W :=
+  runE (ct hFixed (.within 2) 65536 93623 ["env:b"]) "scale.fixed.sampled" wfW (k := .sampledRun)
+def e7EvsD : List (Evid scale W) := [r4E, e7a, e7bD]
+
+def E7_t1 : Adoption needApprox wordConvention e7Evs fixedB "word" ["x"] boundsApprox .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := r4E) (show r4E ∈ e7Evs from by unfold e7Evs; mem_tac) rfl rfl (by decide +kernel))
+
+def E7_both : Adoption needT2 wordConvention e7Evs fixedWideB "word" ["x"] boundsT2 .tested
+    ["env:a", "env:b"] :=
+  admitted ⟨fun _ h => h.2, rfl, rfl⟩
+    (admit_of (e := e7a) (show e7a ∈ e7Evs from by unfold e7Evs; mem_tac) rfl rfl (by decide +kernel))
+
+def E7_distinct : Adoption needT2 wordConvention e7EvsD fixedWideB "word" ["x"] boundsT2 .tested
+    ["env:a"] :=
+  admitted ⟨fun _ h => h.2, rfl, rfl⟩
+    (admit_of (e := e7a) (show e7a ∈ e7EvsD from by unfold e7EvsD; mem_tac) rfl rfl (by decide +kernel))
+
+theorem E7_outcome :
+    Nonempty (Adoption needApprox wordConvention e7Evs fixedB "word" ["x"] boundsApprox
+      .proven []) ∧
+    ¬ Nonempty (Adoption needT2 wordConvention e7Evs fixedWideB "word" ["x"] boundsT2 .tested []) ∧
+    -- SPEC MISMATCH: refused, not admitted, with the shared id and `env:a` alone.
+    ¬ Nonempty (Adoption needT2 wordConvention e7Evs fixedWideB "word" ["x"] boundsT2 .tested
+      ["env:a"]) ∧
+    Nonempty (Adoption needT2 wordConvention e7Evs fixedWideB "word" ["x"] boundsT2 .tested
+      ["env:a", "env:b"]) ∧
+    ¬ Nonempty (Adoption needT2 wordConvention e7EvsD fixedWideB "word" ["x"] boundsT2 .tested
+      []) ∧
+    Nonempty (Adoption needT2 wordConvention e7EvsD fixedWideB "word" ["x"] boundsT2 .tested
+      ["env:a"]) :=
+  ⟨⟨E7_t1⟩, refused (not_admit_of (by decide +kernel)), refused (not_admit_of (by decide +kernel)),
+    ⟨E7_both⟩, refused (not_admit_of (by decide +kernel)), ⟨E7_distinct⟩⟩
+
+end E7
+
+/-! ## E8: E5 plus `fixedImpl` under the subject `"e8:fixedImpl"`
+
+SPEC READING: the fourth record's id is `idF`, as `fixed`'s; the subject alone separates it. -/
+-- SPEC READING: the fourth record's id is `idF`, as `fixed`'s; the subject alone separates it.
+
+section E8
+
+def e8Subject : String := "e8:fixedImpl"
+def hE8 : Handle W := ⟨e8Subject, fixedImpl⟩
+
+/-- The fourth implementation, as a candidate of the product's `fixed` under the new subject. -/
+def e8B : CandidateRealization Site scale wordInterface := toCandidate fixed e8Subject
+
+theorem e8_holds : (ct hE8 (.within 2) 0 65535).Holds :=
+  ⟨rfl, fun x hx => (fixed_holds (lo := 0) (Int.le_refl _)).2 x hx⟩
+
+def e8E : Evid scale W := proofE (ct hE8 (.within 2) 0 65535) idF wfW e8_holds
+def e8Evs : List (Evid scale W) := e5Evs ++ [e8E]
+
+def E8_fourth : Adoption needApprox wordConvention e8Evs e8B "word" ["x"] boundsApprox
+    .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := e8E) (show e8E ∈ e8Evs from by simp only [e8Evs, e5Evs, List.cons_append, List.nil_append]; mem_tac) rfl rfl (by decide +kernel))
+
+theorem E8_outcome :
+    E5Outcomes e8Evs ∧
+    Nonempty (Adoption needApprox wordConvention e8Evs e8B "word" ["x"] boundsApprox
+      .proven []) ∧
+    ¬ Nonempty (Adoption needApprox wordConvention [r4E] e8B "word" ["x"] boundsApprox
+      .proven []) :=
+  ⟨⟨⟨admitted E1_fit (admit_of (e := kf1E) (show kf1E ∈ e8Evs from by simp only [e8Evs, e5Evs, List.cons_append, List.nil_append]; mem_tac) rfl rfl (by decide +kernel))⟩,
+     ⟨admitted ⟨fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega, rfl, rfl⟩
+       (admit_of (e := e5Direct) (show e5Direct ∈ e8Evs from by simp only [e8Evs, e5Evs, List.cons_append, List.nil_append]; mem_tac) rfl rfl (by decide +kernel))⟩,
+     refused (not_admit_of (by decide +kernel)),
+     ⟨admitted ⟨fun _ h => h, rfl, rfl⟩
+       (admit_of (e := r4E) (show r4E ∈ e8Evs from by simp only [e8Evs, e5Evs, List.cons_append, List.nil_append]; mem_tac) rfl rfl (by decide +kernel))⟩⟩,
+    ⟨E8_fourth⟩, refused (not_admit_of (by decide +kernel))⟩
+
+end E8
+
+/-! ## E9: one subject string, two functions -/
+
+section E9
+
+theorem E9_outcome :
+    ¬ Nonempty (Adoption needApprox wordConvention [k1e] mixedB "word" ["x"] boundsApprox
+      .tested []) :=
+  refused K5b_B
+
+end E9
+
+/-! ## E10: `fixedImpl` under two conventions
+
+SPEC READING: "each with its own `Bounds`" is read as each convention with a need whose inputs
+its bounds contain. Under `wordConvention` the need is `needApprox` (`boundsApprox`). Under
+`flipConvention` the argument word is the complement, so `k6e`'s range `[0, 65535]` of the
+argument is the words `a ≥ 4294901760` (`needFlip`, `boundsFlip`). `k6e` is a false record
+(`kconvR_false` is the same contract), which a tested ask still admits. With `needApprox` under
+`flipConvention` (`boundsApproxFlip`, the argument range `[4294901760, 4294967295]`), `k6e`
+admits nothing. -/
+-- SPEC READING: "each with its own `Bounds`" is read as each convention with a need whose inputs its bounds contain.
+
+section E10
+
+/-- `fixedImpl`, stated within 2 on the words whose complement is below 65536. -/
+def fixedFlipB : CandidateRealization Site scale wordInterface :=
+  { fixedB with domain := fun a => 4294901760 ≤ a }
+
+def needFlip : Need Site Nat where
+  interface := wordInterface
+  space := fun a => 4294901760 ≤ a
+  accuracy := .within 2
+  sites := fun s => s == .wgsl
+
+theorem flip_toNat (x : BitVec 32) : (~~~x).toNat = 2 ^ 32 - 1 - x.toNat := BitVec.toNat_not
+
+def boundsFlip : Bounds needFlip flipConvention where
+  intervals := [⟨0, 65535⟩]
+  inside := fun (x : BitVec 32) (h : 4294901760 ≤ x.toNat) => by
+    have hx := x.isLt
+    have hf := flip_toNat x
+    refine ⟨⟨?_, ?_⟩, trivial⟩ <;> simp only [] <;> omega
+
+def boundsApproxFlip : Bounds needApprox flipConvention where
+  intervals := [⟨4294901760, 4294967295⟩]
+  inside := fun (x : BitVec 32) (h : x.toNat < 65536) => by
+    have hx := x.isLt
+    have hf := flip_toNat x
+    refine ⟨⟨?_, ?_⟩, trivial⟩ <;> simp only [] <;> omega
+
+def E10_flip : Adoption needFlip flipConvention [k6e] fixedFlipB "flip" ["x"] boundsFlip
+    .tested [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := k6e) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+theorem E10_outcome :
+    ¬ Nonempty (Adoption needApprox wordConvention [k6e] fixedB "word" ["x"] boundsApprox
+      .tested []) ∧
+    Nonempty (Adoption needFlip flipConvention [k6e] fixedFlipB "flip" ["x"] boundsFlip
+      .tested []) ∧
+    ¬ Nonempty (Adoption needApprox flipConvention [k6e] fixedB "flip" ["x"] boundsApproxFlip
+      .tested []) :=
+  ⟨refused (not_admit_of_conv (by
+      intro e he; rw [List.mem_singleton.1 he]; exact flip_ne_word)),
+    ⟨E10_flip⟩, refused (not_admit_of (by decide +kernel))⟩
+
+end E10
+
+/-! ## E11: exact evidence for a within-2 need, and not the reverse
+
+SPEC READING: the reverse uses `needSmall` (exact below 65536) with `fixedB`. `fixedB`'s site is
+WGSL and `needSmall`'s is Rust, so it does not fit either; the refusal proved is that of the
+evidence (K1, accuracy), which holds whatever the fit. -/
+-- SPEC READING: the reverse uses `needSmall` (exact below 65536) with `fixedB`.
+
+section E11
+
+def E11_adopted : Adoption needFullW2 wordConvention [kf1E] splitB "word" ["x"] boundsFullW2
+    .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩
+    (admit_of (e := kf1E) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+theorem E11_outcome :
+    Nonempty (Adoption needFullW2 wordConvention [kf1E] splitB "word" ["x"] boundsFullW2
+      .proven []) ∧
+    ¬ Nonempty (Adoption needSmall wordConvention [k1e] fixedB "word" ["x"] boundsSmall
+      .tested []) :=
+  ⟨⟨E11_adopted⟩, refused K1_B⟩
+
+end E11
+
+/-! ## E12: `direct`, exact on `[0, 613566756]` -/
+
+section E12
+
+def e12E : Evid scale W := e5Direct
+
+def E12_adopted : Adoption needDirect wordConvention [e12E] directB "word" ["x"] boundsDirect
+    .proven [] :=
+  admitted ⟨fun a (h : a ≤ 613566756) => show 7 * a < 2 ^ 32 by omega, rfl, rfl⟩
+    (admit_of (e := e12E) (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel))
+
+/-- No proof record of the adapter's requirement "`direct` exact on every word" can be built:
+its contract does not hold (`EC7_range`), and a proof record's contract does. -/
+theorem E12_no_proof (e : Evid scale W) (hk : e.kind = .proof)
+    (hc : e.contract = reqOfCandidate needFull wordConvention directB "word" ["x"] boundsFull []) :
+    False :=
+  EC7_range.2.2 (by have h := e.sound hk; rw [hc] at h; exact h)
+
+theorem E12_outcome :
+    Nonempty (Adoption needDirect wordConvention [e12E] directB "word" ["x"] boundsDirect
+      .proven []) ∧
+    ¬ Nonempty (Adoption needFull wordConvention [e12E] directB "word" ["x"] boundsFull
+      .proven []) ∧
+    ¬ (reqOfCandidate needFull wordConvention directB "word" ["x"] boundsFull []).Holds ∧
+    ¬ ∃ e : Evid scale W, e.kind = .proof ∧
+      e.contract = reqOfCandidate needFull wordConvention directB "word" ["x"] boundsFull [] :=
+  ⟨⟨E12_adopted⟩, refused (not_admit_of (by decide +kernel)), EC7_range.2.2,
+    fun ⟨e, hk, hc⟩ => E12_no_proof e hk hc⟩
+
+end E12
+
+end EvidenceContracts.P1b

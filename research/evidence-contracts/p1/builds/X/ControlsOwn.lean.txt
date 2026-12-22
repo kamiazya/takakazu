@@ -1,0 +1,185 @@
+import P1b.Examples
+
+/-!
+# P1-b, design X: the core's controls restated through the adapter (§6)
+
+Each control's requirement is the adapter's `reqOfCandidate` for a candidate, a need and its
+bounds that a user writes; the evidence is the control's own. A refused control is "no adoption
+record exists" (`¬ Nonempty (Adoption …)`), an admitted one a constructed record. Each proof is
+the control itself: the adapter's requirement is the control's contract, by unfolding.
+
+Already restated in `OwnAdapter.lean`, so skipped: K1 (`K1_B`), K5b (`K5b_B`), K6 (`K6_B`), KSUP
+(`KSUP_B`), R5's second tier (`t2Adopted`), R6 (`r6Adopted`). `KID` concerns scheme D only.
+-/
+
+-- SPEC READING: `<control>_own` takes the control's full name, so `K2_C` becomes `K2_C_own`
+-- and `KSR` becomes `KSR_own`. Where a control's range is not a need of the fixtures, the user
+-- writes a need over it and a candidate whose stated domain covers it (`fixedKrefB`,
+-- `fixedKref2B`): a candidate asserts nothing, so this adds no claim.
+-- SPEC READING: `KSR`'s last conjunct is restated with the need "exact below 65536" (`needSmall`)
+-- and `split`, whose range `[0, 65535]` is `ksrReq`'s.
+
+namespace EvidenceContracts.P1b
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples EvidenceContracts
+
+/-! ## Needs and candidates for the controls' ranges -/
+
+/-- Inputs below 65536, within 4, in WGSL. -/
+def needW4 : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a < 65536
+  accuracy := .within 4
+  sites := fun s => s == .wgsl
+
+def boundsW4 : Bounds needW4 wordConvention where
+  intervals := [⟨0, 65535⟩]
+  inside := fun x (h : x.toNat < 65536) => within_word x ⟨by omega, by omega⟩
+
+/-- Inputs up to 93623, within 2, in WGSL. -/
+def needK4 : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a ≤ 93623
+  accuracy := .within 2
+  sites := fun s => s == .wgsl
+
+def boundsK4 : Bounds needK4 wordConvention where
+  intervals := [⟨0, 93623⟩]
+  inside := fun x (h : x.toNat ≤ 93623) => within_word x ⟨by omega, by omega⟩
+
+/-- `65536 ≤ a ≤ 100000`, with a given accuracy, in WGSL. -/
+def needKref (acc : Accuracy) : Need Site Nat where
+  interface := wordInterface
+  space := fun a => 65536 ≤ a ∧ a ≤ 100000
+  accuracy := acc
+  sites := fun s => s == .wgsl
+
+def boundsKref (acc : Accuracy) : Bounds (needKref acc) wordConvention where
+  intervals := [⟨65536, 100000⟩]
+  inside := fun x (h : 65536 ≤ x.toNat ∧ x.toNat ≤ 100000) => within_word x ⟨by omega, by omega⟩
+
+/-- `65536 ≤ a ≤ 93624`, within 65536, in WGSL. -/
+def needKref3 : Need Site Nat where
+  interface := wordInterface
+  space := fun a => 65536 ≤ a ∧ a ≤ 93624
+  accuracy := .within 65536
+  sites := fun s => s == .wgsl
+
+def boundsKref3 : Bounds needKref3 wordConvention where
+  intervals := [⟨65536, 93624⟩]
+  inside := fun x (h : 65536 ≤ x.toNat ∧ x.toNat ≤ 93624) => within_word x ⟨by omega, by omega⟩
+
+/-- `fixedImpl`, stated within 2 on `a ≤ 100000`. -/
+def fixedKrefB : CandidateRealization Site scale wordInterface :=
+  { fixedB with domain := fun a => a ≤ 100000 }
+
+/-- `fixedImpl`, stated exact on `a ≤ 100000`. -/
+def fixedKref2B : CandidateRealization Site scale wordInterface :=
+  { fixedKrefB with accuracy := .exact }
+
+/-! ## K2, K3, K4, K5a, K7 -/
+
+theorem K2_C_own :
+    ¬ Nonempty (Adoption needW1 wordConvention [k2e] fixedW1B "word" ["x"] boundsW1 .tested []) :=
+  refused K2_C
+
+theorem K3_C_own :
+    ¬ Nonempty (Adoption needApprox wordConvention [k3e] fixedB "word" ["x"] boundsApprox
+      .tested []) :=
+  refused K3_C
+
+theorem K4_C_own :
+    ¬ Nonempty (Adoption needK4 wordConvention [k1e] fixedWideB "word" ["x"] boundsK4 .tested []) :=
+  refused K4_C
+
+theorem K5a_C_own :
+    ¬ Nonempty (Adoption needApprox wordConvention [k5ae] fixedB "word" ["x"] boundsApprox
+      .tested []) :=
+  refused K5a_C
+
+theorem K7_C_own :
+    ¬ Nonempty (Adoption needApprox wordConvention [k7e] fixedB "word" ["x"] boundsApprox
+      .tested [toolCompiled]) :=
+  refused K7_C
+
+/-! ## KREF, KREF2, KREF3, KF1 -/
+
+theorem KREF_C_own :
+    ¬ Nonempty (Adoption (needKref (.within 2)) wordConvention [krefE, krefR] fixedKrefB "word"
+      ["x"] (boundsKref _) .tested []) :=
+  refused KREF_C
+
+def KREF_C_limit_own : Adoption (needKref (.within 2)) wordConvention [krefE, krefRC] fixedKrefB
+    "word" ["x"] (boundsKref _) .tested [] :=
+  admitted ⟨fun _ h => h.2, rfl, rfl⟩ KREF_C_limit
+
+theorem KREF2_C_own :
+    ¬ Nonempty (Adoption (needKref .exact) wordConvention [kref2E, krefR] fixedKref2B "word"
+      ["x"] (boundsKref _) .tested []) :=
+  refused KREF2_C
+
+theorem KREF3_C_own :
+    ¬ Nonempty (Adoption needKref3 wordConvention [kref3E, krefR] fixedT3B "word" ["x"]
+      boundsKref3 .tested []) :=
+  refused KREF3_C
+
+/-- `KREF3_C_distinct`, its `Admit` conjunct. -/
+def KREF3_C_distinct_own : Adoption needKref3 wordConvention [kref3E, krefRC] fixedT3B "word"
+    ["x"] boundsKref3 .tested [] :=
+  admitted ⟨fun _ h => h.2, rfl, rfl⟩ KREF3_C_distinct.1
+
+theorem KF1_C_own :
+    ¬ Nonempty (Adoption needFullW2 wordConvention [kf1E, kf1D] splitB "word" ["x"] boundsFullW2
+      .proven []) :=
+  refused KF1_C
+
+/-- `KF1_C_distinct`, its `Admit` conjunct. -/
+def KF1_C_distinct_own : Adoption needFullW2 wordConvention [kf1E, kf1DC] splitB "word" ["x"]
+    boundsFullW2 .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ KF1_C_distinct.1
+
+/-! ## KSR (last conjunct), KSAMP, KCONV and KFUN (first conjuncts) -/
+
+def KSR_own : Adoption needSmall wordConvention [ksrE, ksrD, ksrF] splitB "word" ["x"] boundsSmall
+    .proven [] :=
+  admitted ⟨fun a (h : a < 65536) => show a < 2 ^ 32 by omega, rfl, rfl⟩ KSR.2.2.2
+
+def KSAMP_limit_own : Adoption needApprox wordConvention [ksampE] fixedB "word" ["x"] boundsApprox
+    .tested [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ KSAMP_limit
+
+def KCONV_own : Adoption needApprox wordConvention [kconvE, kconvR] fixedB "word" ["x"]
+    boundsApprox .tested [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ KCONV.1
+
+def KFUN_own : Adoption needApprox wordConvention [kfunE, kfunM] fixedB "word" ["x"] boundsApprox
+    .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ KFUN.1
+
+/-! ## R1–R5 -/
+
+def R1_C_own : Adoption needFullW2 wordConvention [kf1E] splitB "word" ["x"] boundsFullW2
+    .proven [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ R1_C
+
+def R2_C_own : Adoption needW4 wordConvention [r2E] fixedB "word" ["x"] boundsW4 .tested [] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ R2_C
+
+def R3_C_own : Adoption needT2 wordConvention [r3E] fixedWideB "word" ["x"] boundsT2 .proven [] :=
+  admitted ⟨fun _ h => h.2, rfl, rfl⟩ R3_C
+
+def R4_C_own : Adoption needApprox wordConvention [r4E] fixedB "word" ["x"] boundsApprox .proven
+    [envFloat32] :=
+  admitted ⟨fun _ h => h, rfl, rfl⟩ R4_C
+
+/-- `R5_C`, every conjunct (the second is also the adapter's `t2Adopted`). -/
+theorem R5_C_own :
+    Nonempty (Adoption needApprox wordConvention r5Evs fixedB "word" ["x"] boundsApprox
+      .proven []) ∧
+    Nonempty (Adoption needT2 wordConvention r5Evs fixedWideB "word" ["x"] boundsT2 .tested []) ∧
+    ¬ Nonempty (Adoption needT3 wordConvention r5Evs fixedT3B "word" ["x"] boundsT3 .tested []) :=
+  ⟨⟨admitted ⟨fun _ h => h, rfl, rfl⟩ R5_C.1⟩, ⟨admitted ⟨fun _ h => h.2, rfl, rfl⟩ R5_C.2.1⟩,
+    refused R5_C.2.2⟩
+
+end EvidenceContracts.P1b

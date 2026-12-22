@@ -1,0 +1,236 @@
+import P1Design.OwnAdapter
+
+/-!
+# P1-b, design Y: meaning sentences, `denote_iff`, and T1–T7
+
+The design is C′ (`P1Design/Own.lean`); its one normative map to the core is
+`P1Design/OwnAdapter.lean`. A user writes `Impl'` (usually through `implOf'` from a product
+`Realization`), the product `Need`, `Convention` and `Bounds`, and the adapter's adoption record
+`LinkE`. The required contract is always `reqOfLink`, computed by the adapter.
+
+-/
+
+-- SPEC READING: the adoption record of SPEC §1 ("one adoption record carrying an `Admit` proof")
+-- is the adapter's `LinkE`. `Link'` and `Assured'` of `Own.lean` are not reached by the adapter
+-- (they adopt through `adopts` on a hand-held `Ask`, not through `Admit`), so no example
+-- constructs them and they get no `denote_iff`.
+-- SPEC READING: "an adoption record with these data" is `Adopted … cn ps b lv al`, the subtype of
+-- `LinkE` whose five data fields are the given ones. A refusal is `¬ Nonempty (Adopted …)`
+-- (core Lean has no `IsEmpty`).
+
+namespace EvidenceContracts.P1b
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples
+open EvidenceContracts
+
+variable {α : Type} {m : α → Nat}
+
+/-- An adoption record of `impl` for `need` used under `conv`, on the evidence `evs`, with the
+data a user writes: the convention's label, the parameter names, the bounds, the level and the
+allowed names. An inhabitant means: some record in `evs` serves the contract the adapter computes
+from these data, and the product admits it at that level. -/
+def Adopted (need : Need Site α) (conv : Convention need.interface)
+    (impl : Impl' need.interface) (evs : List (Evid m need.interface)) (convName : String)
+    (params : List String) (b : Bounds need conv) (lv : Level) (allowed : List String) : Type :=
+  { l : LinkE need conv impl evs //
+      l.convName = convName ∧ l.params = params ∧ l.bounds = b ∧ l.level = lv ∧
+        l.allowed = allowed }
+
+section Meaning
+
+variable {need : Need Site α} {conv : Convention need.interface} {impl : Impl' need.interface}
+  {evs : List (Evid m need.interface)}
+
+/-! ### Meaning sentences
+
+* `Impl'`: an implementation, with a report name, a site, and the subject string its evidence
+  is about; to the core it is the handle `⟨subject, run⟩`.
+* `Contract'`: a claim id, a set of inputs and an accuracy of the model `m`; it holds of a
+  function exactly when the product's realization relation holds, so a contract with a proof
+  is a product `Realization`.
+* `LinkE`: some record of `evs` serves the contract `reqOfLink` computes from the record's data
+  (the implementation's handle, the use's convention, the need's accuracy, the bounds' range,
+  the allowed names), and the product admits it at the record's level.
+* `Adopted`: a `LinkE` with the given data (see its docstring).
+-/
+
+/-- `Impl'`: what the adapter makes of an implementation is the core handle of its subject and
+its function, and nothing else (name and site are not read by the core). -/
+theorem Impl'.denote_iff (impl : Impl' need.interface) (cn : String) (ps : List String)
+    (b : Bounds need conv) (al : List String) (h : Handle need.interface) :
+    (reqOfLink (m := m) need conv impl cn ps b al).handle = h ↔
+      impl.subject = h.subject ∧ impl.run = h.run := by
+  cases h
+  simp [reqOfLink]
+
+/-- `Contract'`: a contract holding of an implementation amounts to a product `Realization`
+with that implementation's name, site and function and that contract's id, domain and accuracy. -/
+theorem Contract'.denote_iff {I : Interface α} (p : Contract' m I) (impl : Impl' I) :
+    (∃ r : Realization Site m I, r.name = impl.name ∧ r.site = impl.site ∧ r.claim = p.claim ∧
+        r.domain = p.domain ∧ r.accuracy = p.accuracy ∧ r.impl = impl.run) ↔
+      p.Holds impl.run := by
+  constructor
+  · rintro ⟨r, -, -, -, hd, ha, hi⟩
+    show Realizes m I.readIn I.readOut p.domain p.accuracy impl.run
+    rw [← hd, ← ha, ← hi]; exact r.realizes
+  · intro h
+    exact ⟨realizationOf impl p h, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- `Adopted`: an adoption record with these data exists iff the core admits the adapter's
+requirement at that level. -/
+theorem Adopted.denote_iff {cn : String} {ps : List String} {b : Bounds need conv} {lv : Level}
+    {al : List String} :
+    Nonempty (Adopted need conv impl evs cn ps b lv al) ↔
+      Admit evs (reqOfLink (m := m) need conv impl cn ps b al) lv := by
+  constructor
+  · rintro ⟨⟨l, h1, h2, h3, h4, h5⟩⟩
+    subst h1 h2 h3 h4 h5
+    exact l.admit
+  · intro h
+    exact ⟨⟨⟨cn, ps, b, lv, al, h⟩, rfl, rfl, rfl, rfl, rfl⟩⟩
+
+/-- `LinkE`: an adoption record exists iff, for some data, the core admits the adapter's
+requirement. -/
+theorem LinkE.denote_iff :
+    Nonempty (LinkE need conv impl evs) ↔
+      ∃ (cn : String) (ps : List String) (b : Bounds need conv) (lv : Level) (al : List String),
+        Admit evs (reqOfLink (m := m) need conv impl cn ps b al) lv := by
+  constructor
+  · rintro ⟨l⟩
+    exact ⟨_, _, _, _, _, l.admit⟩
+  · rintro ⟨cn, ps, b, lv, al, h⟩
+    exact ⟨⟨cn, ps, b, lv, al, h⟩⟩
+
+/-- Convenience: an admission gives an adoption record with these data. -/
+theorem adopted {cn : String} {ps : List String} {b : Bounds need conv} {lv : Level}
+    {al : List String} (h : Admit evs (reqOfLink (m := m) need conv impl cn ps b al) lv) :
+    Nonempty (Adopted need conv impl evs cn ps b lv al) :=
+  Adopted.denote_iff.2 h
+
+/-- Convenience: a refusal by the core means no adoption record with these data. -/
+theorem refused {cn : String} {ps : List String} {b : Bounds need conv} {lv : Level}
+    {al : List String} (h : ¬ Admit evs (reqOfLink (m := m) need conv impl cn ps b al) lv) :
+    ¬ Nonempty (Adopted need conv impl evs cn ps b lv al) :=
+  fun h' => h (Adopted.denote_iff.1 h')
+
+end Meaning
+
+/-! ## T1–T7 (T8 is in `P1b.Examples`, after E9, whose data it uses) -/
+
+/-- **T1.** A product realization through C′ and back is itself. -/
+theorem T1_roundtrip {I : Interface α} (r : Realization Site m I) (s : String) :
+    realizationOf (implOf' r s) (contractOf r) (contractOf_holds r s) = r := rfl
+
+/-- **T2.** C′'s fit data (the `covers`, `accuracy` and `site` fields of a `Link'` whose contract
+is the realization's) amount to the product's `Fit`. -/
+theorem T2_fit_iff {need : Need Site α} (r : Realization Site m need.interface) (s : String) :
+    ((∀ a, need.space a → (contractOf r).domain a) ∧
+        (contractOf r).accuracy.implies need.accuracy = true ∧
+        need.sites (implOf' r s).site = true) ↔ Fit need r :=
+  ⟨fun ⟨hc, ha, hs⟩ => ⟨hc, ha, hs⟩, fun f => ⟨f.covers, f.accuracy, f.site⟩⟩
+
+section T
+
+variable {need : Need Site α} {conv : Convention need.interface} {impl : Impl' need.interface}
+  {evs : List (Evid m need.interface)}
+
+/-- **T3.** At `proven`, the conclusion of `Fit.meets`, from the adoption record. -/
+theorem T3_meets (l : LinkE need conv impl evs) (h : l.level = .proven) (i : need.interface.ρ)
+    (hi : need.space (need.interface.readIn i)) :
+    need.accuracy.Holds (m (need.interface.readIn i)) (need.interface.readOut (impl.run i)) :=
+  l.meets_of_proven h i hi
+
+/-- **T4.** From the adoption record: a record of `evs` serves the adapter's requirement, its own
+claim serves the product's requirement, and the product's allowing check is satisfied. -/
+theorem T4_evidence (l : LinkE need conv impl evs) :
+    let r := reqOfLink (m := m) need conv impl l.convName l.params l.bounds l.allowed
+    ∃ e ∈ evs, Serves e.contract r ∧
+      (qOf e r l.level).Serves
+        (fun c => (qOf e r l.level).required ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ r.env)
+        (claimsOf evs) e.claim ∧
+      (qOf e r l.level).SatisfiedAllowing r.env (claimsOf evs) :=
+  Admit.product l.admit
+
+/-- **T5.** Every input the use supplies is inside the requirement's range, under the use's
+convention. -/
+theorem T5_inside (cn : String) (ps : List String) (b : Bounds need conv) (al : List String) :
+    ∀ x : need.interface.ρ, need.space (need.interface.readIn x) →
+      Within (reqOfLink (m := m) need conv impl cn ps b al).range
+        ((reqOfLink (m := m) need conv impl cn ps b al).conv.args x) :=
+  b.inside
+
+-- SPEC READING (T6): the core's ask (`askFor e r lv`) takes its claim id from the witness `e`,
+-- so "the computed ask" is per witness, and admission also has two conjuncts the product does
+-- not see (the structural `Serves`, and the witness's own claim serving). T6 states the
+-- adoption record's existence as: some witness passes those two, and the product gives no
+-- refusal (`Ask.refusals = []`) for the ask computed for it.
+/-- **T6.** An adoption record exists iff, for some witness, the product gives no refusal for the
+ask computed from the adapter's requirement. -/
+theorem T6_no_refusal {cn : String} {ps : List String} {b : Bounds need conv} {lv : Level}
+    {al : List String} :
+    Nonempty (Adopted need conv impl evs cn ps b lv al) ↔
+      ∃ e ∈ evs, Serves e.contract (reqOfLink (m := m) need conv impl cn ps b al) ∧
+        eServesB evs (reqOfLink (m := m) need conv impl cn ps b al) lv e = true ∧
+        (askFor e (reqOfLink (m := m) need conv impl cn ps b al) lv).refusals
+          (claimsOf evs) = [] := by
+  rw [Adopted.denote_iff]
+  constructor
+  · rintro ⟨e, he, hs, hE, hP⟩
+    exact ⟨e, he, hs, hE rfl, adopts_one_iff_refusals.1 (hP rfl)⟩
+  · rintro ⟨e, he, hs, hE, hP⟩
+    exact ⟨e, he, hs, fun _ => hE, fun _ => adopts_one_iff_refusals.2 hP⟩
+
+/-- Pointwise inclusion only relates lists of equal length. -/
+theorem intervalsSub_length : ∀ {rs es : List Assurance.Interval},
+    intervalsSub rs es = true → rs.length = es.length
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, h => by
+    simp only [intervalsSub, Bool.and_eq_true] at h
+    simp [intervalsSub_length h.2]
+  | [], _ :: _, h => by simp [intervalsSub] at h
+  | _ :: _, [], h => by simp [intervalsSub] at h
+
+-- SPEC READING (T7): the design does not require well-formed data by itself (a `LinkE` has free
+-- `params`); well-formedness of the adapter's requirement follows from the adoption record,
+-- since a serving record is well formed and `Serves` fixes params, length and convention.
+/-- **T7 (EC1–EC6 through the adapter).** From an adoption record: the requirement is well
+formed; its handle is the implementation's subject and function, its convention the use's, its
+range the bounds', its accuracy the need's, its error definition the product's, its
+environment the allowed names; and the six rows hold for a record of `evs`. -/
+theorem T7_contract (l : LinkE need conv impl evs) :
+    let r := reqOfLink (m := m) need conv impl l.convName l.params l.bounds l.allowed
+    r.WF ∧ r.handle = ⟨impl.subject, impl.run⟩ ∧ r.conv = conv ∧ r.range = l.bounds.intervals ∧
+      r.params = l.params ∧ r.accuracy = need.accuracy ∧ r.errorDef = .model ∧
+      r.env = l.allowed ∧
+      ∃ e ∈ evs,
+        e.contract.accuracy.implies r.accuracy = true ∧ e.contract.errorDef = r.errorDef ∧
+        (e.contract.params = r.params ∧ intervalsSub r.range e.contract.range = true) ∧
+        e.contract.handle = r.handle ∧ e.contract.conv = r.conv ∧
+        (∀ n ∈ e.contract.env, n ∈ r.env) := by
+  intro r
+  refine ⟨?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Admit.rows l.admit⟩
+  obtain ⟨e, -, hs, -, -⟩ := l.admit
+  obtain ⟨-, -, hp, hr, -⟩ := servesKey_iff.1 hs.key
+  have hp' : e.contract.params = r.params := hp
+  have hl := intervalsSub_length hr
+  refine ⟨?_, ?_, fun x => ?_⟩
+  · rw [← hp', e.wf.len]; exact hl.symm
+  · rw [← hp']; exact e.wf.nodup
+  · rw [← hs.conv, e.wf.arity x]; exact hl.symm
+
+end T
+
+/-! ## Helpers a user of the design writes for word needs -/
+
+/-- A need of the plain word interface. -/
+def wordNeed (space : Nat → Prop) (acc : Accuracy) (site : Site) : Need Site Nat :=
+  { interface := wordInterface, space, accuracy := acc, sites := fun s => s == site }
+
+/-- Bounds of one interval for a word need, with their proof. -/
+def wordBounds {space : Nat → Prop} {acc : Accuracy} {site : Site} (lo hi : Int)
+    (h : ∀ a, space a → lo ≤ (a : Int) ∧ (a : Int) ≤ hi) :
+    Bounds (wordNeed space acc site) wordConvention :=
+  ⟨[⟨lo, hi⟩], fun x hx => within_word x (h _ hx)⟩
+
+end EvidenceContracts.P1b

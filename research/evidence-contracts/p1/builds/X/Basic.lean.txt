@@ -1,0 +1,224 @@
+import P1Design.OwnAdapter
+
+/-!
+# P1-b, design X: the user's records, their meanings, and T1–T8
+
+The design is `P1Design/Own.lean` (a `CandidateRealization` with no proof, `CFit`, an `Adopted`
+candidate), reached through its adapter `P1Design/OwnAdapter.lean` (`reqOfCandidate`,
+`AdoptedE`). Every example below writes candidates, needs and bounds, and asks for an
+`AdoptedE`; the required `EContract` is always `reqOfCandidate`, never written by hand.
+-/
+
+namespace EvidenceContracts.P1b
+
+open Evident.Computation Evident.Verification Evidentc Evidentc.Realization RealizationEvidence
+open Evidentc.Realization.Examples EvidenceContracts
+
+variable {κ α : Type} {m : α → Nat} {I : Interface α}
+
+/-! ## An adoption record with fixed data
+
+SPEC READING: "an adoption record with these data" is read as an `AdoptedE` whose data fields
+(chosen candidate, convention label, parameter names, bounds, level, allowed names) are the
+given ones. `AdoptedE` itself has those as fields, so the subtype below pins them. -/
+-- SPEC READING: "an adoption record with these data" is read as an `AdoptedE` whose data fields (chosen candidate, convention label, parameter names, bounds, level, allowed names) are the given ones.
+
+/-- An adoption record of the adapter (`AdoptedE`) whose data fields are the given ones. -/
+def Adoption (need : Need Site α) (conv : Convention need.interface)
+    (evs : List (Evid m need.interface)) (c : CandidateRealization Site m need.interface)
+    (cn : String) (ps : List String) (b : Bounds need conv) (lv : Level) (al : List String) :
+    Type :=
+  { x : AdoptedE need conv evs // x.chosen = c ∧ x.convName = cn ∧ x.params = ps ∧
+      x.bounds = b ∧ x.level = lv ∧ x.allowed = al }
+
+variable {need : Need Site α} {conv : Convention need.interface}
+  {evs : List (Evid m need.interface)} {c : CandidateRealization Site m need.interface}
+  {cn : String} {ps : List String} {b : Bounds need conv} {lv : Level} {al : List String}
+
+/-- "Admitted": the record, constructed from a fit and an admission. -/
+def admitted (f : CFit need c) (h : Admit evs (reqOfCandidate need conv c cn ps b al) lv) :
+    Adoption need conv evs c cn ps b lv al :=
+  ⟨{ chosen := c, fit := f, convName := cn, params := ps, bounds := b, level := lv,
+     allowed := al, admit := h }, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- "Refused": no record with the data, from a refusal of the admission. -/
+theorem refused (h : ¬ Admit evs (reqOfCandidate need conv c cn ps b al) lv) :
+    ¬ Nonempty (Adoption need conv evs c cn ps b lv al) :=
+  fun ⟨⟨x, hc, hn, hp, hb, hl, ha⟩⟩ => by
+    have hx := x.admit
+    rw [hc, hn, hp, hb, hl, ha] at hx
+    exact h hx
+
+/-! ## §3: meaning sentences and `denote_iff`
+
+SPEC READING: the record types are those of `Own.lean` and `OwnAdapter.lean`, which may not be
+edited, so each meaning sentence is the docstring of its `denote_iff` theorem. -/
+-- SPEC READING: the record types are those of `Own.lean` and `OwnAdapter.lean`, which may not be edited, so each meaning sentence is the docstring of its `denote_iff` theorem.
+
+/-- **`CandidateRealization`.** An inhabitant means nothing by itself: it names an
+implementation, a subject, a claim id, a domain and an accuracy, and asserts no proposition; its
+statement holds exactly when it is the candidate of a product `Realization` under its subject. -/
+theorem CandidateRealization.denote_iff (c : CandidateRealization κ m I) :
+    c.Statement ↔ ∃ r : Realization κ m I, toCandidate r c.subject = c :=
+  ⟨fun h => ⟨c.withProof h, by cases c; rfl⟩, fun ⟨r, hr⟩ => hr ▸ toCandidate_statement r _⟩
+
+/-- **`CFit`.** An inhabitant means that the candidate's domain covers the need's inputs, its
+stated accuracy implies the need's, and its site is admissible. -/
+theorem CFit.denote_iff {need : Need κ α} (c : CandidateRealization κ m need.interface) :
+    CFit need c ↔ (∀ a, need.space a → c.domain a) ∧
+      c.accuracy.implies need.accuracy = true ∧ need.sites c.site = true :=
+  ⟨fun f => ⟨f.covers, f.accuracy, f.site⟩, fun ⟨h1, h2, h3⟩ => ⟨h1, h2, h3⟩⟩
+
+/-- **`AdoptedE`.** An inhabitant means that some candidate fits the need, and some record of
+`evs` serves the adapter's requirement for that candidate under the use's convention and bounds,
+and the product admits it at the record's level. -/
+theorem AdoptedE.denote_iff :
+    Nonempty (AdoptedE need conv evs) ↔
+      ∃ (c : CandidateRealization Site m need.interface) (cn : String) (ps : List String)
+        (b : Bounds need conv) (lv : Level) (al : List String),
+        CFit need c ∧ Admit evs (reqOfCandidate need conv c cn ps b al) lv :=
+  ⟨fun ⟨x⟩ => ⟨x.chosen, x.convName, x.params, x.bounds, x.level, x.allowed, x.fit, x.admit⟩,
+   fun ⟨_, _, _, _, _, _, f, h⟩ => ⟨(admitted f h).1⟩⟩
+
+/-- **`Adoption`** (an `AdoptedE` with its data pinned). An inhabitant means that the given
+candidate fits the need and the product admits, at the given level, a record of `evs` that
+serves the adapter's requirement for the given data. -/
+theorem Adoption.denote_iff :
+    Nonempty (Adoption need conv evs c cn ps b lv al) ↔
+      CFit need c ∧ Admit evs (reqOfCandidate need conv c cn ps b al) lv :=
+  ⟨fun ⟨⟨x, hc, hn, hp, hb, hl, ha⟩⟩ => by
+    have hf := x.fit
+    have hx := x.admit
+    rw [hc, hn, hp, hb, hl, ha] at hx
+    rw [hc] at hf
+    exact ⟨hf, hx⟩,
+   fun ⟨f, h⟩ => ⟨admitted f h⟩⟩
+
+-- `Adopted` (Own.lean's product-only adoption): denote_iff: not applicable: no example
+-- constructs it; every example adopts through the adapter's `AdoptedE`, as `SPEC.md` §2 asks.
+
+/-! ## §4: T1–T8 -/
+
+/-- T1: a realization, as a candidate with its proof, and back, by `rfl`. -/
+theorem T1_roundtrip (r : Realization κ m I) (s : String) : ofSub (toSub r s) = r := rfl
+
+/-- T1, in the form a user writes: the candidate of `r`, with `r`'s own proof. -/
+theorem T1_roundtrip' (r : Realization κ m I) (s : String) :
+    (toCandidate r s).withProof (toCandidate_statement r s) = r := rfl
+
+/-- T2: the design's fit of the candidate of `r` is the product's `Fit` of `r`. -/
+theorem T2_fit_iff {need : Need κ α} (r : Realization κ m need.interface) (s : String) :
+    CFit need (toCandidate r s) ↔ Fit need r :=
+  (fit_iff s).symm
+
+/-- T3: at `proven`, the need's accuracy on every input the use supplies (`Fit.meets`'s
+conclusion), from the adoption record. -/
+theorem T3_meets (x : AdoptedE need conv evs) (h : x.level = .proven) (i : need.interface.ρ)
+    (hi : need.space (need.interface.readIn i)) :
+    need.accuracy.Holds (m (need.interface.readIn i))
+      (need.interface.readOut (x.chosen.impl i)) :=
+  x.meets_of_proven h i hi
+
+/-- The requirement of an adoption record, as the adapter computes it. -/
+abbrev reqOf (x : AdoptedE need conv evs) : EContract m need.interface :=
+  reqOfCandidate need conv x.chosen x.convName x.params x.bounds x.allowed
+
+/-- T4: a record of `evs` serves the adapter's requirement, its own claim serves the ask in the
+product's sense, and the product's check over every claim accepts the ask. -/
+theorem T4_evidence (x : AdoptedE need conv evs) :
+    ∃ e ∈ evs, Serves e.contract (reqOf x) ∧
+      (qOf e (reqOf x) x.level).Serves
+        (fun d => (qOf e (reqOf x) x.level).required ≤ d.status ∧ ∀ a ∈ d.carried, a ∈ (reqOf x).env)
+        (claimsOf evs) e.claim ∧
+      (qOf e (reqOf x) x.level).SatisfiedAllowing (reqOf x).env (claimsOf evs) :=
+  Admit.product x.admit
+
+/-- T5: every input of the need's space is inside the adapter's requirement range, under the
+use's convention, for any candidate and any data (the `Bounds` correspondence). -/
+theorem T5_inside (c : CandidateRealization Site m need.interface) (cn : String)
+    (ps : List String) (b : Bounds need conv) (al : List String) (i : need.interface.ρ)
+    (hi : need.space (need.interface.readIn i)) :
+    Within (reqOfCandidate need conv c cn ps b al).range
+      ((reqOfCandidate need conv c cn ps b al).conv.args i) :=
+  b.inside i hi
+
+/-- T5, for an adoption record. -/
+theorem T5_inside_adopted (x : AdoptedE need conv evs) (i : need.interface.ρ)
+    (hi : need.space (need.interface.readIn i)) : Within (reqOf x).range ((reqOf x).conv.args i) :=
+  x.bounds.inside i hi
+
+/-- T6: a record with the data exists iff the candidate fits and some record of `evs` serves the
+requirement, its own claim serves the computed ask, and the product gives no refusal for the
+computed ask (`askFor`, the ask that reads that record's claim).
+
+SPEC READING: the adapter's adoption also requires `Serves` and the witness's own serving claim,
+so these appear beside "no refusal"; the product part is exactly `Ask.refusals … = []`. -/
+-- SPEC READING: the adapter's adoption also requires `Serves` and the witness's own serving claim, so these appear beside "no refusal"; the product part is exactly `Ask.refusals … = []`.
+theorem T6_no_refusal :
+    Nonempty (Adoption need conv evs c cn ps b lv al) ↔
+      CFit need c ∧ ∃ e ∈ evs, Serves e.contract (reqOfCandidate need conv c cn ps b al) ∧
+        eServesB evs (reqOfCandidate need conv c cn ps b al) lv e = true ∧
+        (askFor e (reqOfCandidate need conv c cn ps b al) lv).refusals (claimsOf evs) = [] := by
+  rw [Adoption.denote_iff]
+  refine and_congr_right fun _ => ⟨fun ⟨e, he, hs, hE, hP⟩ => ⟨e, he, hs, hE rfl,
+    adopts_one_iff_refusals.1 (hP rfl)⟩, fun ⟨e, he, hs, hE, hP⟩ => ⟨e, he, hs, fun _ => hE,
+    fun _ => adopts_one_iff_refusals.2 hP⟩⟩
+
+/-- T7: the adapter's requirement is well formed (given the use's arity), and its handle,
+convention, error definition, accuracy, range and environment are those of the records. -/
+theorem T7_contract (c : CandidateRealization Site m need.interface) (cn : String)
+    (ps : List String) (b : Bounds need conv) (al : List String)
+    (hlen : ps.length = b.intervals.length) (hnd : ps.Nodup)
+    (har : ∀ x, (conv.args x).length = b.intervals.length) :
+    (reqOfCandidate need conv c cn ps b al).WF ∧
+      (reqOfCandidate need conv c cn ps b al).handle = ⟨c.subject, c.impl⟩ ∧
+      (reqOfCandidate need conv c cn ps b al).conv = conv ∧
+      (reqOfCandidate need conv c cn ps b al).errorDef = .model ∧
+      (reqOfCandidate need conv c cn ps b al).accuracy = need.accuracy ∧
+      (reqOfCandidate need conv c cn ps b al).params = ps ∧
+      (reqOfCandidate need conv c cn ps b al).range = b.intervals ∧
+      (reqOfCandidate need conv c cn ps b al).env = al :=
+  ⟨⟨hlen, hnd, har⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- T7, the rows EC1–EC6 of an adoption: the serving record's accuracy implies the need's, its
+error definition is the model's, its range covers the bounds, its handle is the candidate's
+subject and function, its convention is the use's, and its names are allowed. -/
+theorem T7_rows (x : AdoptedE need conv evs) : ∃ e ∈ evs,
+    e.contract.accuracy.implies need.accuracy = true ∧ e.contract.errorDef = .model ∧
+    (e.contract.params = x.params ∧ intervalsSub x.bounds.intervals e.contract.range = true) ∧
+    e.contract.handle = ⟨x.chosen.subject, x.chosen.impl⟩ ∧ e.contract.conv = conv ∧
+    (∀ n ∈ e.contract.env, n ∈ x.allowed) :=
+  Admit.rows x.admit
+
+/-- T8: a subject string alone cannot reuse evidence. For E9's data (`fixed`'s subject with
+`split`'s function, evidence `[k1e]`), no adoption record exists, whatever the convention label,
+parameters, bounds, level and allowed names. -/
+theorem T8_subject_alone (x : AdoptedE needApprox wordConvention [k1e])
+    (hs : x.chosen.subject = fixedSubject) (hi : x.chosen.impl = splitImpl) : False := by
+  refine not_admit_of_handle ?_ x.admit
+  intro e he
+  rw [List.mem_singleton.1 he]
+  show hFixed ≠ ⟨x.chosen.subject, x.chosen.impl⟩
+  rw [hs, hi]
+  exact fixed_ne_mixed
+
+/-! ## Evidence over another interface
+
+The fixture builders `runE`, `proofE`, `estimateE` are for `scale` on `wordInterface` only. E2
+and E4 are on the binary32 interface, so their record is built the same way, for any model and
+interface (evidence is the issuer's). -/
+
+/-- The claim that records a contract, for any model and interface (as `claimOf`). -/
+def claimOfG (c : EContract m I) (id : String) (st : Assurance.Status) (ev : String := "") :
+    Assurance.Claim :=
+  { id, status := st, evidence := ev, scope := "", premises := [], assumptions := c.env,
+    subject := some c.handle.subject, domain := some (rangeOf c.params c.range) }
+
+/-- A run record for any model and interface (as `runE`). -/
+def runG (c : EContract m I) (id : String) (hwf : c.WF) (st : Assurance.Status := .tested)
+    (k : Kind := .exhaustiveRun) (ev : String := "") (hst : st ≠ .proven := by decide)
+    (hk : k ≠ .proof ∧ k ≠ .estimate := by decide) : Evid m I :=
+  ⟨c, k, claimOfG c id st ev, hwf, rfl, rfl, rfl, fun h => absurd h hst, fun h => absurd h hk.2,
+    fun h => absurd h hk.1⟩
+
+end EvidenceContracts.P1b
