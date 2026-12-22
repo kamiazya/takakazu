@@ -306,3 +306,22 @@ ranks). The predicted recommendations stand:
 - Q1: L3, whose defaults are L1.
 - Q3: `Known L1` stops at tier 1, and the pick between `Blind` (W2o as built) and `Known L2` is left
   to the author's reading.
+
+## Re-review response (registered before any build)
+
+The re-review accepted this amendment; all blocking findings are resolved. Three corrections:
+
+- **N-a (§12).** The helper "if no line contains a newline, `print t = print t' ↔ t = t'`" is false:
+  `print [] = "" = print [""]`. It is registered with the hypotheses `t ≠ []` and `t' ≠ []`, which is
+  also what core's `splitOn_intercalate` assumes. Every text in the fixtures is nonempty.
+- **N-b (§2).** "A rule that reads only the request's summary cannot be sound" is false, since a rule
+  that admits nothing is sound. Replaced by: a rule that reads only the request's summary cannot tell
+  SILENTREQ from its true twin `⟨⟨gpu, GGG⟩, none, 1⟩`, so any such rule that admits the twin admits
+  SILENTREQ. Registered as `summaryOnly_twin` in place of the earlier statement; the count is
+  unchanged.
+- **N-c (§5).** The W5 invariance rests on WR's well-formedness (`wellFormedOpt r.domain`), which
+  every rule includes. It needs a non-intersection lemma in the direction "ask ⊆ d", the reverse of
+  the existing `not_far_of_sub`; registered as a helper (helpers are not counted).
+
+The registered count stays 156 (Q1 68, Q2 31, Q3 53, vacuity 4). This amendment is pinned at the
+commit that adds this section.
