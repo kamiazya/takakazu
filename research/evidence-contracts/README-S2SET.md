@@ -27,7 +27,7 @@ against a GPU or a CPU run.
   `metricOf` is unchanged.
 - **Q4, yes.** For a function target the new form equals S2 for every `Valued2`, `Use`, `SelAsk`,
   `ForAsk` and every deployment environment [proof]. The study's own three checks still pass
-  unchanged, the parent check with its count of 197 [eval].
+  unchanged, the parent check with its count of 197 [meas].
 - **Q5, yes on the toy format.** A ULP-defined contract has no `Holds` and is not served to the
   model's use [proof]. On the toy format, the least absolute bound implied by k ULP on a range R is
   `k · maxSpacing(R)`, and the bound is attained [exh]. That the bound grows without limit on
@@ -35,7 +35,8 @@ against a GPU or a CPU run.
 - **One registered selection-level prediction is refuted in its wording.** §6 said that M3 would
   admit N1 at 0. The mutant passes the hard step. The product's KENV-S2 assurance exclusion still
   excludes the record, so the selection is not `[]`. The mutant is killed anyway, because the exact
-  exclusion list changes. Details are under M3 below.
+  exclusion list changes. Its harm at selection stays masked by KENV-S2, and would show if KENV-S2 were
+  lifted. Details are under M3 below.
 
 ## Hypotheses: prediction and outcome
 
@@ -43,7 +44,7 @@ against a GPU or a CPU run.
 |---|---|---|
 | H1 | `RForAsk.proven_sound` proved; the ∃ mutant admits an unsound 0 | **Holds.** `RForAsk.proven_sound`, `RValued.proven_sound`, `RForAsk.tie`, `RForAsk.nonempty` [proof]. M1 killed by N4 (`M1_unsound`). P1's three parts hold (`P1_values`, `P1_selected`, `P1_ceil_at_1`), so P1 counts. |
 | H1v | the empty relation makes `exact` hold; the row refuses it | **Holds.** Under M2, exact evidence over `emptyRel` gives a proven 0 and is selected, while input 0 of the need has no allowed result (`M2_vacuous`). Under the real form it cannot be built (`N3_unbuildable` [proof]). |
-| H2 | a run is a fact about its pick only | **Holds.** `runFact_not_holds` [proof]: the floor record is true of its pick, and its contract is false of the relation. `REvidG.sound` requires `Holds ∧ Nonempty` for proof kind. `run_metric_ne_proven` [proof, carried over] says that only proof kind maps to `maxErrorProven'`. [code]: `kind := .proof` occurs once in `s2set/`, in `rproofE`, which takes the soundness proof. |
+| H2 | a run is a fact about its pick only | **Holds.** `runFact_not_holds` [proof]: the floor record is true of its pick, and its contract is false of the relation. `REvidG.sound` requires `Holds ∧ Nonempty` for proof kind. `run_metric_ne_proven` [proof, carried over] says that only proof kind maps to `maxErrorProven'`. The guarantee rests on the `REvidG.sound` field, which every proof-kind record must supply (amendment, Re-review response). |
 | Q2 (amendment §1) | today's minimum gives `(maxErrorObserved, 0)` on N8 | **As registered: Q2 = no for today's `valueFor`.** `N8_today_min` [eval]: S2's own `valueFor` applied to the two records (through `REvidG.atPick`). |
 | fix (a) | N8's observed value is 1 | **Holds.** `N8_max` [eval]: values `[(maxErrorObserved, 1)]`; the selection under `bound maxErrorObserved 0` is `[.violates ⟨maxErrorObserved, 0⟩ 1]`. M9 killed (`M9_min`). |
 | H2e | relabelled as a design argument [code] | **As argued.** `N2s_today` [eval]: under today's `usable`, the env:a record (projected by `atPick`, `contract.env = ["env:a"]`) is served to a use allowing `["env:a", "env:b"]`. The refutation condition did not fire. |
@@ -132,12 +133,10 @@ reported as the product's limit, not as a result of this design.
 - **Parent checks.** The parent checks run once each, unchanged. `check.sh` gives
   `197 reports accepted; all checks passed`, `p1a-check.sh` gives 147, and `p2/check.sh` gives 107.
 
-`scripts/placement-collect.py deps .` from the repository root reports one problem per new file
-in `s2set/` (9 in all), all of the kind "changed from 698a3a9f; the facts would not describe the
-commit". The files are not committed, so this is expected. A read-only simulation was run: it
-treats the untracked files as tracked and makes no git write. Under it the problems are `[]`, the
-package `evidence-contracts-s2set` is complete, and it requires `evidence-contracts` by path
-[eval]. The real command has to be re-run after a commit.
+`scripts/placement-collect.py deps .` from the repository root reports `problems: []` at the commit
+that adds the package (`2c200f3e`); the package `evidence-contracts-s2set` is complete and requires
+`evidence-contracts` by path [meas]. Before that commit, the same command reported one problem for each
+untracked file, of the kind "the facts would not describe the commit", as expected.
 
 ## Deviations from the registration
 
@@ -151,7 +150,9 @@ package `evidence-contracts-s2set` is complete, and it requires `evidence-contra
    M2 run through the real pipeline.
 3. `pick_allowed` is required for run kinds only (neither proof nor estimate). A proof record or an
    estimate carries an unused placeholder pick, so M2 can be built. `REvidG.atPick` takes a proof
-   that the kind is not proof.
+   that the kind is not proof, so it also accepts an estimate, whose pick is a placeholder. No
+   theorem reads an estimate's pick: an estimate has no run environment and never meets an
+   observed or proven bound.
 4. The deployment row ignores estimates as it ignores proofs. The registration says only that
    proofs ignore it and that the row is about run values.
 5. The fixtures are in `Sound.lean`; there is no fixtures file in the registered list. N7 and M8
