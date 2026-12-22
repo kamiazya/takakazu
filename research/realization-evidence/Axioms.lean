@@ -1,7 +1,9 @@
 import RealizationEvidence
 
--- One line for every theorem of the package (98). Checked by `scripts/check-axioms.py check
--- --count 98`: every theorem may depend on `propext`, `Classical.choice` and `Quot.sound` only.
+-- One line for every theorem of the package (122), then one for every proof-carrying definition
+-- the results report (28): 150 in all. Checked by `scripts/check-axioms.py check --count 150`:
+-- each may depend on `propext`, `Classical.choice` and `Quot.sound` only. `check.sh` compares
+-- the theorem section with the theorems declared, by name.
 #print axioms RealizationEvidence.round_ties
 #print axioms RealizationEvidence.steps_not_ulp
 #print axioms RealizationEvidence.ulp_not_steps
@@ -100,3 +102,57 @@ import RealizationEvidence
 #print axioms RealizationEvidence.Valued.proven_sound
 #print axioms RealizationEvidence.M17_caught
 #print axioms RealizationEvidence.e4C_refused_without_env
+#print axioms RealizationEvidence.AdoptedD.evidence
+#print axioms RealizationEvidence.AdoptedD.inside
+#print axioms RealizationEvidence.Assured'.adopts_link
+#print axioms RealizationEvidence.Link'.meets_of_proven
+#print axioms RealizationEvidence.Link'.evidence
+#print axioms RealizationEvidence.contractOf_holds
+#print axioms RealizationEvidence.realizationOf_implOf'
+#print axioms RealizationEvidence.C_unbound
+#print axioms RealizationEvidence.C'_bound
+#print axioms RealizationEvidence.e4C'_refused_without_env
+#print axioms RealizationEvidence.e5_tested_only_C'
+#print axioms RealizationEvidence.P9C'
+#print axioms RealizationEvidence.no_full_from_tiers'
+#print axioms RealizationEvidence.P7C'
+#print axioms RealizationEvidence.P10_limit_C'
+#print axioms RealizationEvidence.M18_caught
+#print axioms RealizationEvidence.M18_caught'
+#print axioms RealizationEvidence.observed_full_refused
+#print axioms RealizationEvidence.observed_small_met
+#print axioms RealizationEvidence.sharedProps
+#print axioms RealizationEvidence.sharedPropsB
+#print axioms RealizationEvidence.sharedPropsC
+#print axioms RealizationEvidence.sharedPropsC'
+#print axioms RealizationEvidence.sharedPropsD
+
+-- Proof-carrying definitions
+#print axioms RealizationEvidence.e1B
+#print axioms RealizationEvidence.e1C
+#print axioms RealizationEvidence.e1D
+#print axioms RealizationEvidence.e2aAdopted
+#print axioms RealizationEvidence.e2kAdopted
+#print axioms RealizationEvidence.e4Adopted
+#print axioms RealizationEvidence.e3B
+#print axioms RealizationEvidence.e3C
+#print axioms RealizationEvidence.e3C'
+#print axioms RealizationEvidence.e2aC
+#print axioms RealizationEvidence.e4C
+#print axioms RealizationEvidence.e5C
+#print axioms RealizationEvidence.falseAdopted
+#print axioms RealizationEvidence.falseAdoptedD
+#print axioms RealizationEvidence.falseAssured
+#print axioms RealizationEvidence.p10Weak
+#print axioms RealizationEvidence.p10Strong
+#print axioms RealizationEvidence.M7_record
+#print axioms RealizationEvidence.M9_record
+#print axioms RealizationEvidence.fixedV
+#print axioms RealizationEvidence.unboundAssured
+#print axioms RealizationEvidence.e1C'
+#print axioms RealizationEvidence.e2aC'
+#print axioms RealizationEvidence.e4C'
+#print axioms RealizationEvidence.e3C2
+#print axioms RealizationEvidence.e5C'
+#print axioms RealizationEvidence.e5TestedC'
+#print axioms RealizationEvidence.falseAssured'

@@ -233,11 +233,34 @@ theorem p8_events :
     t2ask.refusals [c1, { c2 with subject := some "other" }, c3] = [.noCover] := by
   decide +kernel
 
-/-- M11 is caught: the constant reason differs from the expected list on every refused row. -/
+/-- M11 is caught: the constant reason differs from the expected list on every refused row of
+the P8 table (six) and of the E3 tier table (seven). -/
 theorem M11_caught :
     refusalsM11 [c1, c3] t2ask ≠ t2ask.refusals [c1, c3] ∧
+    refusalsM11 [c1, c2, c3, cl fixed.claim .refuted fixedSubject 70000 70000] t2ask ≠
+      t2ask.refusals [c1, c2, c3, cl fixed.claim .refuted fixedSubject 70000 70000] ∧
+    refusalsM11 [c1, c2, c3, cl fixed.claim .tested fixedSubject 65536 93623 ["env:x"]] t2ask ≠
+      t2ask.refusals [c1, c2, c3, cl fixed.claim .tested fixedSubject 65536 93623 ["env:x"]] ∧
     refusalsM11 [c1, { c2 with status := .unknown }, c3] t2ask ≠
-      t2ask.refusals [c1, { c2 with status := .unknown }, c3] := by
+      t2ask.refusals [c1, { c2 with status := .unknown }, c3] ∧
+    refusalsM11 [c1, c2, c3, cl fixed.claim .tested fixedSubject 5 4] t2ask ≠
+      t2ask.refusals [c1, c2, c3, cl fixed.claim .tested fixedSubject 5 4] ∧
+    refusalsM11 [c1, { c2 with subject := some "other" }, c3] t2ask ≠
+      t2ask.refusals [c1, { c2 with subject := some "other" }, c3] ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 65536 93623 .proven) ≠
+      (ask fixed.claim fixedSubject 65536 93623 .proven).refusals e3Claims ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 93624 maxWord .proven) ≠
+      (ask fixed.claim fixedSubject 93624 maxWord .proven).refusals e3Claims ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 93624 maxWord .tested) ≠
+      (ask fixed.claim fixedSubject 93624 maxWord .tested).refusals e3Claims ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 0 93623 .proven) ≠
+      (ask fixed.claim fixedSubject 0 93623 .proven).refusals e3Claims ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 0 93623 .tested) ≠
+      (ask fixed.claim fixedSubject 0 93623 .tested).refusals e3Claims ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 0 maxWord .proven) ≠
+      (ask fixed.claim fixedSubject 0 maxWord .proven).refusals e3Claims ∧
+    refusalsM11 e3Claims (ask fixed.claim fixedSubject 0 maxWord .tested) ≠
+      (ask fixed.claim fixedSubject 0 maxWord .tested).refusals e3Claims := by
   decide +kernel
 
 /-! ## E5: several realizations of one model; the need changes what is adopted -/
@@ -319,16 +342,30 @@ def e5C : Assured claims directC wordConvention × Assured claims fixedC wordCon
 
 def observedClaim : String := "scale.fixed.observedMaxError"
 
+/-- The requirement on the observed maximum, over the inputs it was measured on (post-hoc, D14:
+it asked no range before). -/
 def observedReq : Assurance.Requirement :=
-  { claim := observedClaim, required := .tested, subject := some fixedSubject }
+  { claim := observedClaim, required := .tested, subject := some fixedSubject,
+    domain := some (inputs 0 65535) }
 
-/-- The tested claim of the observed maximum; it states no range, as the requirement asks none. -/
+/-- The same requirement over every word: a use of the observed value the run does not cover. -/
+def observedReqFull : Assurance.Requirement := { observedReq with domain := some (inputs 0 maxWord) }
+
+/-- The tested claim of the observed maximum, with the range the run covered. -/
 def observedC : Assurance.Claim :=
-  { cl observedClaim .tested fixedSubject 0 65535
-      (evidence := "lake exe measure: all 65536 inputs below 65536") with domain := none }
+  cl observedClaim .tested fixedSubject 0 65535
+    (evidence := "lake exe measure: all 65536 inputs below 65536")
+
+/-- The observed claim does not reach a full-range use. -/
+theorem observed_full_refused :
+    Assurance.check [observedC] [observedReqFull] = .unmet [observedReqFull] := by
+  decide +kernel
+
+theorem observed_small_met : Assurance.check [observedC] [observedReq] = .met := by
+  decide +kernel
 
 def fixedValued (o : Nat) : Valued :=
-  { name := "fixed", subject := fixedSubject, proven := [fixed],
+  { name := "fixed", subject := fixedSubject, impl := fixedImpl, proven := [⟨fixed, rfl⟩],
     observed := [(o, observedReq)],
     estimated := [1],
     claims := [observedC] }
@@ -347,5 +384,22 @@ def fixedVNoClaim : Valued := { fixedV with claims := [] }
 #guard exclusions (bound maxErrorObserved 1) (fixedV.toCandidate.facts fixedV.profile) == []
 #guard exclusions (bound maxErrorEstimated 1) (fixedV.toCandidate.facts []) == []
 #guard exclusions (bound maxErrorObserved 1) (fixedVNoClaim.toCandidate.facts fixedV.profile) != []
+
+/-- A full-range use of the observed value: the profile asks the range of every word. -/
+def fixedVFull : Valued := { fixedV with observed := [(1, observedReqFull)] }
+
+#guard exclusions (bound maxErrorObserved 1) (fixedVFull.toCandidate.facts fixedVFull.profile) != []
+
+/-- **M18 caught** (the cross-realization probe `{ fixedV with proven := [split] }`, post-hoc):
+`split`'s bound 0 cannot be listed as a proven bound of `fixedImpl`, since no proof of
+`split.impl = fixedImpl` exists. -/
+theorem M18_caught : split.impl ≠ fixedImpl := fun h => by
+  have := congrFun h (BitVec.ofNat 32 93624)
+  change splitImpl (BitVec.ofNat 32 93624) = fixedImpl (BitVec.ofNat 32 93624) at this
+  revert this
+  decide +kernel
+
+theorem M18_caught' (v : Valued) (hv : v.impl = fixedImpl) : ∀ r ∈ v.proven, r.1 ≠ split :=
+  fun r _ hr => M18_caught (hr ▸ r.2.trans hv)
 
 end RealizationEvidence

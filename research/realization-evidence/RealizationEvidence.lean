@@ -9,3 +9,6 @@ import RealizationEvidence.Small
 import RealizationEvidence.F32
 import RealizationEvidence.Accuracy
 import RealizationEvidence.Examples
+import RealizationEvidence.DesignC2
+import RealizationEvidence.ExamplesC2
+import RealizationEvidence.PerDesign

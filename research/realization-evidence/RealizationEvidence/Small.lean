@@ -201,8 +201,11 @@ def errorBound : Accuracy → Nat
 structure Valued where
   name : String
   subject : String
-  /-- Proven bounds: only from a realization's accuracy. -/
-  proven : List (Realization Site scale wordInterface)
+  /-- The implementation the values are about. -/
+  impl : BitVec 32 → BitVec 32
+  /-- Proven bounds: only from a realization of `impl` (post-hoc, D13: the realizations were
+  not bound to the implementation, so another realization's bound could be listed). -/
+  proven : List {r : Realization Site scale wordInterface // r.impl = impl}
   /-- Observed maxima, each with the requirement (at `tested`) on the claim that records it. -/
   observed : List (Nat × Assurance.Requirement)
   /-- Estimates: nothing can be asked of them. -/
@@ -211,7 +214,7 @@ structure Valued where
 
 def Valued.toCandidate (v : Valued) : Selection.Candidate :=
   { name := v.name, subject := v.subject,
-    values := v.proven.map (fun r => (maxErrorProven', errorBound r.accuracy)) ++
+    values := v.proven.map (fun r => (maxErrorProven', errorBound r.1.accuracy)) ++
       v.observed.map (fun o => (maxErrorObserved, o.1)) ++
       v.estimated.map (fun e => (maxErrorEstimated, e)),
     claims := v.claims }
@@ -220,13 +223,17 @@ def Valued.toCandidate (v : Valued) : Selection.Candidate :=
 def Valued.profile (v : Valued) : Assurance.Profile := v.observed.map (·.2)
 
 /-- **S2 enforcement (M12 at the wrapper).** Every proven value of a valued candidate is the
-bound of one of its realizations. -/
+bound of a realization of the candidate's implementation, so the implementation meets that
+bound on the realization's domain. -/
 theorem Valued.proven_sound (v : Valued) {p : Quality.Metric × Nat}
     (hp : p ∈ v.toCandidate.values) (hm : p.1 = maxErrorProven') :
-    ∃ r ∈ v.proven, p.2 = errorBound r.accuracy := by
+    ∃ r : Realization Site scale wordInterface, r.impl = v.impl ∧
+      p.2 = errorBound r.accuracy ∧
+      Realizes scale wordInterface.readIn wordInterface.readOut r.domain r.accuracy v.impl := by
   simp only [Valued.toCandidate, List.mem_append, List.mem_map] at hp
-  rcases hp with (⟨r, hr, rfl⟩ | ⟨o, _, rfl⟩) | ⟨e, _, rfl⟩
-  · exact ⟨r, hr, rfl⟩
+  rcases hp with (⟨r, _, rfl⟩ | ⟨o, _, rfl⟩) | ⟨e, _, rfl⟩
+  · obtain ⟨r, hr⟩ := r
+    exact ⟨r, hr, rfl, hr ▸ r.realizes⟩
   · exact absurd hm (show maxErrorObserved ≠ maxErrorProven' by decide)
   · exact absurd hm (show maxErrorEstimated ≠ maxErrorProven' by decide)
 

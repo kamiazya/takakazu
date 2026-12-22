@@ -25,11 +25,17 @@ lake build RealizationEvidenceCheck
 
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-python3 -I "$root/scripts/check-axioms.py" check --count 98 <<<"$axioms"
-# Every theorem of the package is listed.
-listed=$(grep -c '^#print axioms' Axioms.lean)
-declared=$(grep -h '^theorem ' RealizationEvidence/*.lean | wc -l)
-[ "$listed" -eq "$declared" ] || { echo "Axioms.lean lists $listed of $declared theorems" >&2; exit 1; }
+python3 -I "$root/scripts/check-axioms.py" check --count 150 <<<"$axioms"
+# Every theorem of the package is listed, by name, before the definitions section.
+listed=$(sed '/^-- Proof-carrying definitions/q' Axioms.lean | grep '^#print axioms' |
+  awk '{print $3}' | sort)
+declared=$(grep -h '^theorem ' RealizationEvidence/*.lean | awk '{print "RealizationEvidence." $2}' |
+  sort)
+[ "$listed" = "$declared" ] || {
+  echo "Axioms.lean's theorem list differs from the theorems declared:" >&2
+  diff <(echo "$listed") <(echo "$declared") >&2 || true
+  exit 1
+}
 
 # Control H: a sorry-based promotion must be rejected.
 neg=$(lake env lean NegAxiom.lean 2>/dev/null | grep "depends on axioms" || true)

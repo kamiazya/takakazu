@@ -79,4 +79,14 @@ theorem AdoptedD.meets_of_proven (x : AdoptedD (m := m) cs need conv) (h : x.lev
   Accuracy.implies_sound x.accuracy
     ((x.chosen.statement (x.kindOk h)).2 i (x.covers _ hi))
 
+theorem AdoptedD.evidence (x : AdoptedD (m := m) cs need conv) :
+    ∃ d ∈ cs, x.ask.toReq.toRequirement.Supports d ∧ x.level.toStatus ≤ d.status ∧
+      ∀ n ∈ d.carried, n ∈ x.allowed := by
+  obtain ⟨⟨d, hd, hs, hg, _⟩, _⟩ := adopts_one.1 x.adopted
+  exact ⟨d, hd, hs, hg⟩
+
+theorem AdoptedD.inside (x : AdoptedD (m := m) cs need conv) (i : need.interface.ρ)
+    (hi : need.space (need.interface.readIn i)) : Within x.bounds.intervals (conv.args i) :=
+  x.bounds.inside i hi
+
 end RealizationEvidence
