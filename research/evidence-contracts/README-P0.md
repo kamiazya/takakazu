@@ -577,6 +577,10 @@ These stay with the author:
 - whether record integrity (K8f, K9b) is to be addressed, for example by a subject computed from
   generated code, which is a change in the plan modules;
 - whether the product's selection gets an allowing form (KENV-S2);
+- whether the ask-indexed entry (`ForAsk`, `selectFor`) is the only exported way to select valued
+  candidates. S2's six ties hold at selection only on that path: `toCandidate` bypasses it
+  (`S3_probe_raw`), and so does handing a `ForAsk.candidate` to `exclusions` with another profile.
+  The ask itself is trusted, as the product's `Need` is (post hoc, after the re-review);
 - whether `sampledRun` at `tested` is to be restricted (P1's method axis);
 - the choice between B and C′ (P1);
 - any merge into the product.
