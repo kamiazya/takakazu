@@ -1,0 +1,8 @@
+'Evidentc.Realization.OfferExamples.directRust_fits' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.OfferExamples.directRust_plan' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.OfferExamples.directWgsl_no_plan' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.OfferExamples.direct_keys' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.OfferExamples.splitRust_fits' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.OfferExamples.tested_asks_link' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.OfferExamples.tested_no_plan' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.OfferExamples.tested_values' depends on axioms: [propext, Quot.sound]
