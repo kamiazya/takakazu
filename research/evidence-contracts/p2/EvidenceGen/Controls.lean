@@ -236,13 +236,13 @@ theorem P2_3_no_lowering : ¬ ∃ l : ImplLowering wordConvention splitImpl, l.m
   no_lowering_of (ImplLowering.ofProduct fixedLowering).agrees (93624 : BitVec 32)
     (show @Ne (BitVec 32) (fixedImpl 93624) (splitImpl 93624) by decide +kernel)
 
-/-- A valued candidate of `hMixed` lists no evidence of `r5Evs`. -/
-theorem P2_3_valued (v : Valued2 scale W) (hv : v.handle = hMixed) : ∀ e ∈ r5Evs, e ∉ v.evidence := by
-  intro e he hm
-  have h := (v.tied e hm).1
-  rw [hv] at h
-  simp only [r5Evs, List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl | rfl <;> exact fixed_ne_mixed h
+/-- A valued candidate of `hMixed` lists no evidence of `hFixed` (so none of `r5Evs`). -/
+theorem P2_3_valued (v : Valued2 scale W) (hv : v.handle = hMixed) :
+    ∀ e ∈ v.evidence, e.contract.handle ≠ hFixed := by
+  intro e hm h
+  have h' := (v.tied e hm).1
+  rw [hv] at h'
+  exact mixed_ne_fixed (h'.symm.trans h)
 
 /-- Mutant M3: admission on the subject only admits `implMixedC` on `r5Evs`. -/
 theorem P2_3_M3 :
@@ -396,6 +396,76 @@ theorem P2_8_refused (lv : Level) :
 theorem P2_8_M8 : AdmitG Serves true false evsT3R rT3 .tested :=
   ⟨kT3, by simp [evsT3R], ⟨rfl, rfl, by decide +kernel⟩, fun _ => by decide +kernel,
     fun h => absurd h (by decide)⟩
+
+/-- `rT3` is the contract that `t3Link` requires (it is the term M2 and M8 are stated on). -/
+theorem rT3_eq :
+    rT3 = reqOfLink (m := scale) needT3 wordConvention implFixedC "word" ["x"] boundsT3 [] := rfl
+
+/-- T3 beside its refutation at proven, for every convention name, parameters, bounds and allowed
+names: neither record is proof-kind. -/
+theorem P2_8_no_proven (cn : String) (ps : List String) (b : Bounds needT3 wordConvention)
+    (al : List String) :
+    ¬ Admit evsT3R (reqOfLink (m := scale) needT3 wordConvention implFixedC cn ps b al) .proven := by
+  rintro ⟨e, he, -, hE, -⟩
+  have h := hE rfl
+  unfold eServesB Assurance.Requirement.serves at h
+  -- The `good` conjunct: the ask's required status (`proven`) is below the claim's status.
+  have hg := (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 h).2).1
+  unfold goodFor at hg
+  have hr := (Bool.and_eq_true_iff.1 hg).1
+  simp only [evsT3R, List.mem_cons, List.not_mem_nil, or_false] at he
+  -- `kT3` is `tested` and `krefR` is `refuted`; `proven.ble` of either reduces to `false`.
+  rcases he with rfl | rfl
+  · exact Bool.false_ne_true hr
+  · exact Bool.false_ne_true hr
+
+/-- **The amended P2-8 plan statement.** No `TPlan` for T3 on `evsT3R` exists at proven (any
+fields), nor at any level with the registered fields. The tested level with other parameters,
+bounds or allowed names is not covered (see the results, review response F3). -/
+theorem no_tplan_T3R (p : TPlan needT3 wordConvention implFixedC evsT3R)
+    (h : p.link.level = .proven ∨
+      (p.link.convName = "word" ∧ p.link.params = ["x"] ∧ p.link.bounds = boundsT3 ∧
+        p.link.allowed = [])) : False := by
+  have ha := p.link.admit
+  rcases h with hl | ⟨h1, h2, h3, h4⟩
+  · rw [hl] at ha
+    exact P2_8_no_proven _ _ _ _ ha
+  · rw [h1, h2, h3, h4] at ha
+    exact P2_8_refused _ ha
+
+/-! ## Fidelity pins by type (review response F5) -/
+
+/-- `product_code?_checked` has exactly the type of the product's `Plan.code?_checked`: this
+fails to elaborate if the product's statement changes. -/
+theorem product_code?_checked_pin : @product_code?_checked = @Plan.code?_checked := rfl
+
+/-- The conclusion that the product's `Plan.toWgsl?_meets` gives, as one proposition. -/
+def MeetsConcl {α : Type} (m : α → Nat) (need : Need Site α) (conv : Convention need.interface)
+    (f : Wgsl.U32FnDef) : Prop :=
+  ∀ x : need.interface.ρ, need.space (need.interface.readIn x) →
+    ∃ w, f.eval (conv.args x) = some w ∧
+      need.accuracy.Holds (m (need.interface.readIn x)) (need.interface.readOut (conv.read w))
+
+-- The two pins below are `example`s, not theorems: they only have to elaborate, and as theorems
+-- they would hide `.Holds` behind `MeetsConcl` from the accuracy audit
+-- (`scripts/accuracy-hypotheses.sh`), which reads theorem statements as printed.
+
+/-- The product's theorem has that conclusion (fails to elaborate if it changes). -/
+example {α : Type} {m : α → Nat} {need : Need Site α}
+    {conv : Convention need.interface} {req : Request} {claims : List Assurance.Claim}
+    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen} {b : Bounds need conv}
+    {name : String} {f : Wgsl.U32FnDef}
+    (h : Plan.toWgsl? req claims available p l b name = .ok f) : MeetsConcl m need conv f :=
+  fun x hx => Plan.toWgsl?_meets h x hx
+
+/-- The C′ route's proven-link theorem has the same conclusion. -/
+example {α : Type} {m : α → Nat} {need : Need Site α}
+    {conv : Convention need.interface} {impl : Impl' need.interface}
+    {evs : List (Evid m need.interface)} {p : TPlan need conv impl evs} {want : Level}
+    {available : List Site} {name : String} {f : Wgsl.U32FnDef}
+    (h : p.toWgsl? want available name = .ok f) (hl : p.link.level = .proven) :
+    MeetsConcl m need conv f :=
+  fun x hx => TPlan.toWgsl?_meets_of_proven h hl x hx
 
 /-! ## P2-9. The requested-level gate -/
 

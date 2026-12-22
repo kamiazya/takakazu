@@ -1,7 +1,7 @@
 import EvidenceGen
 
--- One line for every theorem of `EvidenceGen` (83), then one for every proof-carrying definition
--- (20): 103 in all. Checked by `scripts/check-axioms.py check --count 103`: each may depend on
+-- One line for every theorem of `EvidenceGen` (87), then one for every proof-carrying definition
+-- (20): 107 in all. Checked by `scripts/check-axioms.py check --count 107`: each may depend on
 -- `propext`, `Classical.choice` and `Quot.sound` only. `check.sh` compares the theorem section
 -- with the theorems declared.
 #print axioms EvidenceGen.ImplLowering.ofS1_toS1
@@ -87,6 +87,10 @@ import EvidenceGen
 #print axioms EvidenceGen.sT3_not_provenOk
 #print axioms EvidenceGen.sT3_refused_proven
 #print axioms EvidenceGen.sT3_selected
+#print axioms EvidenceGen.rT3_eq
+#print axioms EvidenceGen.P2_8_no_proven
+#print axioms EvidenceGen.no_tplan_T3R
+#print axioms EvidenceGen.product_code?_checked_pin
 -- Proof-carrying definitions
 #print axioms EvidenceGen.t1Link
 #print axioms EvidenceGen.pT1

@@ -18,17 +18,19 @@ fi
 if grep -rnw --include='*.lean' 'sorry' . --exclude-dir=.lake | grep -v '^./NegAxiom.lean:'; then
   echo "sorry found" >&2; exit 1
 fi
-if grep -rn --include='*.lean' -E '^\s*axiom ' . --exclude-dir=.lake; then
+if grep -rnw --include='*.lean' 'axiom' . --exclude-dir=.lake; then
   echo "axiom declared" >&2; exit 1
 fi
-echo "C3: no native evaluation, implemented_by, extern, unsafe, partial, sorry (outside NegAxiom.lean) or axiom"
+if grep -rnw --include='*.lean' 'set_option' . --exclude-dir=.lake; then
+  echo "set_option found" >&2; exit 1
+fi
+echo "C3: no native evaluation, implemented_by, extern, unsafe, partial, set_option, sorry (outside NegAxiom.lean) or axiom"
 
-# C1: the product is the pinned one.
-if ! git -C "$root" diff --quiet fee578ce -- std Evidentc Evidentc.lean lakefile.toml \
-    lake-manifest.json lean-toolchain scripts experiments docs; then
+# C1: the product is the pinned one (everything outside research/).
+if ! git -C "$root" diff --quiet fee578ce -- . ':(exclude)research'; then
   echo "the product differs from fee578ce" >&2; exit 1
 fi
-echo "C1: product unchanged against fee578ce"
+echo "C1: everything outside research/ unchanged against fee578ce"
 
 # C2: the parent research package is the one P2 was registered against (369d6829).
 top=$(git -C "$root" ls-files ':(glob)research/evidence-contracts/*.lean' | sort | tr '\n' ' ')
@@ -53,7 +55,7 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 lake build 2>&1 | tee "$log" | tail -n 3
 [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "build failed" >&2; exit 1; }
-if grep -E 'Built (Evidentc|Evident)\.' "$log"; then
+if grep -E 'Built (Evidentc|Evident)([. ]|$)' "$log"; then
   echo "S7: the build compiled a product module; stop" >&2; exit 1
 fi
 after=$(oleans)
@@ -67,7 +69,7 @@ echo "C5: $(cat EvidenceGen/*.lean | grep -c '^#guard') #guard lines elaborated"
 # C4: axioms.
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-python3 -I "$root/scripts/check-axioms.py" check --count 103 <<<"$axioms"
+python3 -I "$root/scripts/check-axioms.py" check --count 107 <<<"$axioms"
 listed=$(sed '/^-- Proof-carrying definitions/q' Axioms.lean | grep '^#print axioms' |
   awk '{print $3}' | sort)
 declared=$(grep -h '^theorem ' EvidenceGen/*.lean | awk '{print "EvidenceGen." $2}' | sort)
@@ -77,18 +79,33 @@ declared=$(grep -h '^theorem ' EvidenceGen/*.lean | awk '{print "EvidenceGen." $
   exit 1
 }
 echo "C4: $(echo "$declared" | wc -l) theorems listed, each within the standard axioms"
+# The definitions section names only definitions that the sources declare.
+for d in $(sed -n '/^-- Proof-carrying definitions/,$p' Axioms.lean | grep '^#print axioms' |
+    awk '{print $3}' | sed 's/^EvidenceGen\.//'); do
+  grep -qE "^(def|structure) $d( |$)" EvidenceGen/*.lean ||
+    { echo "Axioms.lean lists $d, which no source declares as a definition" >&2; exit 1; }
+done
+echo "C4: every listed definition is declared"
 
-# Control H: a sorry-based proof must be rejected.
+# Control H: a sorry-based proof must be rejected, for its sorry.
 neg=$(lake env lean NegAxiom.lean 2>/dev/null | grep "depends on axioms" || true)
+grep -qE "^'forged_computes' depends on axioms: \[(.*, )?sorryAx(, .*)?\]$" <<<"$neg" ||
+  { echo "control H: no sorryAx report for the forged theorem" >&2; exit 1; }
 if python3 -I "$root/scripts/check-axioms.py" check --count 1 <<<"$neg" >/dev/null 2>&1; then
   echo "control H: the sorry proof was accepted" >&2; exit 1
 fi
-echo "control H: the sorry proof is rejected"
+echo "control H: the sorry proof is reported with sorryAx and rejected"
 
-# P2-2 audit (amendment N9) and its teeth.
-bash scripts/accuracy-hypotheses.sh
-if bash scripts/accuracy-hypotheses.sh --teeth >/dev/null 2>&1; then
-  echo "audit teeth: a theorem without a proven hypothesis passed" >&2; exit 1
-fi
-echo "audit teeth: an accuracy theorem without a proven hypothesis is caught"
+# P2-2 audit (amendment N9; a substring heuristic over each statement) and its teeth.
+audit=$(bash scripts/accuracy-hypotheses.sh)
+echo "$audit"
+grep -qx "accuracy-hypotheses: 7 theorems mention an accuracy, 0 without a proven hypothesis" \
+  <<<"$audit" || { echo "audit: not the 7 registered accuracy theorems" >&2; exit 1; }
+set +e
+teeth=$(bash scripts/accuracy-hypotheses.sh --teeth 2>&1)
+teeth_rc=$?
+set -e
+[ "$teeth_rc" -ne 0 ] && grep -qx "EvidenceGen.teeth_meets: NONE" <<<"$teeth" ||
+  { echo "audit teeth: the unproven accuracy theorem was not reported as NONE" >&2; exit 1; }
+echo "audit teeth: the accuracy theorem without a proven hypothesis is reported as NONE"
 echo "P2 check: all passed"

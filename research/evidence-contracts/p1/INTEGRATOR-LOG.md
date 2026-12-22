@@ -277,3 +277,45 @@ of either design, and it enters no measure. The results are those of the re-runs
 preamble, identical for X and Y: "Keep any temporary or backup files inside research/p1b/P1b/ — do not use any
 temporary directory outside your working directory, even one your environment suggests." The committed prompt
 text below the preamble is unchanged.
+
+## 12. X re-run: read audit and tree check
+
+Recorded 2026-12-22T10:33Z, from the X re-run builder's transcript, with the same read-only script.
+
+**Tool calls.** 49 in all: 43 shell, 4 file writes, 1 edit and the final report. No file-read, search, web,
+network or GitHub tool was used.
+
+- Every shell command ran from inside the X tree.
+- Every file write and edit targets `research/p1b/P1b/` in the X tree.
+- The script's path matcher also flagged some fragments inside `sed` patterns and Lean comments (`/Serves`,
+  `/fun`, `/repeat`, `/--`). These are text, not paths, and were checked by hand.
+
+| audit item (§6) | result |
+|---|---|
+| X tokens anywhere (`Impl'`, `Contract'`, `Link'`, `Assured'`, `LinkE`, `reqOfLink`, `implOf'`, `DesignC2`) | none, in tool inputs, tool outputs or the builder's text |
+| `8884eb3`, `DesignD` | none |
+| `realization-evidence` in a tool input or the builder's writing | none |
+| git history commands | none; no git command at all |
+| network, web or GitHub | none |
+| the other tree, the first-run evidence, or the session scratch directory | none, in any input or result |
+| path outside the tree | **none** |
+
+**The X re-run is blind under the registered audit.**
+
+**Tree check (plain reads only, no build).** The builder reported that the package builds (105 jobs). No build
+was run for this check.
+
+- `git status --porcelain --untracked-files=all` against the accepted commit `0ed30b01…` shows exactly four new
+  files, and no change to any tracked file:
+
+| file | sha256 |
+|---|---|
+| `research/p1b/P1b/Basic.lean` | `166af9512a9cea1ff17fce25020f7080379423b22a666eaa33605cf82b57bf13` |
+| `research/p1b/P1b/ControlsOwn.lean` | `20059c3ae00abb8fee4d55f5252167e56337f168fecff8d0f8f93acfe29572bc` |
+| `research/p1b/P1b/Examples.lean` | `d5058fdd67f04a1062aec39a65e8b612732c21fe0261af9ff68f6c931b749479` |
+| `research/p1b/P1b/Mutants.lean` | `93a50837f84ca318554618c2edfe62ca5f6db4eaaa7608fde918573df70d6956` |
+
+- None contains `sorry`, an `axiom` declaration, `native_decide` or `bv_decide`.
+- Marked items, as the builder reports them: `SPEC MISMATCH` for E6 and E7, and one `denote_iff` marked "not
+  applicable". The files carry 1 (`Basic.lean`) and 6 (`Examples.lean`) lines matching "SPEC MISMATCH" or "not
+  applicable"; they are counted per item at measurement, not here.
