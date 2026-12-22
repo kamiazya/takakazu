@@ -609,3 +609,14 @@ finding is applied.
 | F9. "Not blind" on each result | **Applied** to the headings of §2.2–§2.8 |
 | F10. Local tree names in `PREPARATION.md` | **Applied.** The local working-directory names of the builder trees are replaced by "tree X" and "tree Y" |
 | Re-integration (new since the review) | `p1/REINTEGRATION.md` is cited in the labels, in §1.2, threat 9 and author decision 7. Both builds compile in the full tree (105 jobs each), with import rewrites only and axioms `propext`, `Classical.choice` and `Quot.sound` only. B's 171 is noted as 170 declarations and one macro |
+
+## 9. Author decision after this report (2026-12-22)
+
+The author keeps **C′ as the first candidate** and does not ask for the comparison to be re-run. The author
+separates that design decision from this study's verdict:
+
+- The verdict above stands as recorded: the outcome under the registered rule, the comparison not being blind,
+  and the dependence of step 2 on how labels are counted.
+- Continuing with C′ is the author's design decision. Its reasons are the separation of responsibilities
+  between implementation, property and evidence, and extensibility in the future.
+- **This study does not show that C′ is better than B, and no later text should cite it as doing so.**

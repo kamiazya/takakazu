@@ -607,3 +607,20 @@ These stay with the author:
 - the code-derived handle (D6);
 - the observed maximum of 1 on any host other than the one that measured it in
   `research/realization-evidence/`.
+
+## 13. Author decision after this report (2026-12-22)
+
+The author takes the direction of **scheme D**: never missing a refutation has priority. The cases where D
+refuses a correct contract are recorded here with their counterexamples, and the candidates for improving them
+later. None of the candidates is built or decided.
+
+| case | what D refuses, although true | why | improvement candidate |
+|---|---|---|---|
+| KREF3 | `within 65536` on `[65536, 93624]` (`kref3_holds`), beside a record of the same family | `cidR` puts every record of the family under one key, and the product lets the weakest record of a key decide | decide by contract implication within the family: a record blocks only if it refutes the required contract or one the required contract implies (the alternative-rule study, `PREREG-WEAKEST.md`) |
+| KF1 | an exact proof of `split` beside a true tested `within 2` record, same range, at a proven ask (`KF1_true`) | as KREF3: the tested record is weaker and shares the key | as KREF3; a non-refuting record should not lower a proven witness |
+| KCONV | a true tested `within 2` record under the plain convention, beside a genuine refutation under `flipConvention` (`kconvR_false`) | `cidR` leaves out the calling convention, so a refutation of another convention's contract is read | add the convention to the reading key, or read a refutation only when its contract is implied by the required one |
+| KFUN | a proof of `fixed` within 2, beside a true tested record of `splitImpl` filed under `fixed`'s subject | `cidR` leaves out the function, so a record about another function under the same subject is read | add the function (the implementation term) to the key; this also bears on record integrity (K9b) |
+
+What D keeps, and any candidate must keep: KREF and KREF2 are refused (a refutation over a narrower range, and a
+refutation of a weaker contract, both block). The candidates in the right-hand column are tested against these
+cases in the alternative-rule study before any of them is proposed for the product.
