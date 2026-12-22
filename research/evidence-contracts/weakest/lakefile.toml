@@ -1,0 +1,13 @@
+# Weakest: alternatives to the weakest-record rule (PREREG-WEAKEST.md as amended by
+# PREREG-WEAKEST-AMEND.md). Requires the parent research package by path and reuses its scheme D
+# (Core, Schemes, Controls) and P1-a's fixtures; reads the product and changes none of it.
+# No mathlib.
+name = "evidence-contracts-weakest"
+defaultTargets = ["Weakest"]
+
+[[require]]
+name = "evidence-contracts"
+path = ".."
+
+[[lean_lib]]
+name = "Weakest"

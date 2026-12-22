@@ -31,22 +31,21 @@ if ! git -C "$root" diff --quiet fee578ce -- . ':(exclude)research'; then
 fi
 echo "C1: everything outside research/ unchanged against fee578ce"
 
-# C2: the parent study is unchanged except for this study's files. Against 42f82929 (the
-# registration's base) the pre-registration files are new too; against 698a3a9f (the amended
-# registration) they must be as registered.
-if ! git -C "$root" diff --quiet 42f82929 -- "$study" ":(exclude)$study/s2set" \
-    ":(exclude)$study/README-S2SET.md" ":(exclude)$study/PREREG-S2SET.md" \
-    ":(exclude)$study/PREREG-S2SET-AMEND.md"; then
-  echo "the parent study differs from 42f82929 outside this study's files" >&2; exit 1
+# C2: what this study's result depends on is unchanged: the parent package's Lean inputs (its modules
+# and Lake files) against 42f82929, the registration's base, and the two registration files against
+# 698a3a9f, the amended registration. Documents of other studies, and other studies' own packages, may
+# change later without touching this result, so they are not compared.
+inputs=("$study/EvidenceContracts" "$study/RealizationEvidence" ":(glob)$study/*.lean"
+  "$study/lakefile.toml" "$study/lake-manifest.json" "$study/lean-toolchain")
+if ! git -C "$root" diff --quiet 42f82929 -- "${inputs[@]}"; then
+  echo "the parent package's Lean inputs differ from 42f82929" >&2; exit 1
 fi
-if ! git -C "$root" diff --quiet 698a3a9f -- "$study" ":(exclude)$study/s2set" \
-    ":(exclude)$study/README-S2SET.md"; then
-  echo "the parent study differs from 698a3a9f outside s2set/ and README-S2SET.md" >&2; exit 1
+if ! git -C "$root" diff --quiet 698a3a9f -- "$study/PREREG-S2SET.md" "$study/PREREG-S2SET-AMEND.md"; then
+  echo "the registration differs from 698a3a9f" >&2; exit 1
 fi
-extra=$(git -C "$root" ls-files --others --exclude-standard -- "$study" |
-  grep -v -e "^$study/s2set/" -e "^$study/README-S2SET.md$" || true)
-[ -z "$extra" ] || { echo "untracked files in the parent study: $extra" >&2; exit 1; }
-echo "C2: parent study unchanged against 42f82929 and 698a3a9f outside this study's files"
+extra=$(git -C "$root" ls-files --others --exclude-standard -- "${inputs[@]}" "$study/s2set" || true)
+[ -z "$extra" ] || { echo "untracked files among this study's inputs: $extra" >&2; exit 1; }
+echo "C2: parent Lean inputs unchanged against 42f82929; registration unchanged against 698a3a9f"
 
 # Build, and no product module compiled by it.
 oleans() {
