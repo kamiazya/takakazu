@@ -6,6 +6,7 @@ import Evident.Verification.Assurance
 import Evident.Numerics.Binary32
 import Evident.Computation.Quality
 import Evident.Computation.Realization
+import Evident.Verification.EvidenceContract
 
 /-!
 # Evident
@@ -23,9 +24,13 @@ Modules are organized in two levels:
   `Evident.Numerics.Binary32` (an interface to binary32 operations and a finite model of IEEE 754
   binary32 with round-to-nearest-even on bit patterns),
   `Evident.Computation.Quality` (quality requirements over candidates, as data: hard
-  constraints, objectives and the tie rule; the selection and its record are the compiler's) and
+  constraints, objectives and the tie rule; the selection and its record are the compiler's),
   `Evident.Computation.Realization` (the relation between a model and an implementation of it,
-  the accuracy a use requires, needs, and the fit of a realization to a need).
+  the accuracy a use requires, needs, and the fit of a realization to a need) and
+  `Evident.Verification.EvidenceContract` (evidence held against a structural contract: the
+  check that one contract gives another, claim ids computed from the contract, the current
+  decision rule over such evidence and an opt-in alternative to it, with the properties that
+  compare the two).
 
 An implementation module never imports an entry module. See the skill
 `.agents/skills/organizing-evident-modules` for the rules.
