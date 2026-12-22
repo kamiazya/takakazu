@@ -587,6 +587,15 @@ C′ was designed after the results were known, from the amendment's own specifi
 the outcome that includes it is post-hoc and is not reported as the registered result. Which of
 the two to take is an author decision.
 
+Two cautions on this outcome, added after the re-review [code]:
+
+- The margin is small (14 against 19 declarations), and most of it is the convenience theorems
+  B carries. Counted differently, the size step could go either way.
+- In S2, a proven value is tied to the implementation but carries no range. A `Valued` for
+  `directImpl` gets a proven maximum error of 0 and is admitted under a bound of 0, although
+  `direct` is wrong at the top word (429496728 against 3006477106). A product version must
+  require that the proven realization's domain covers the use, as the observed value already does.
+
 **Recommended minimal product change** (a proposal; C′ + S2, the post-hoc rule outcome):
 
 - a new module beside `Evident.Computation.Realization`, with:
@@ -629,6 +638,10 @@ either.
 - the tested runs on any host other than the one that ran them;
 - D on E2–E6, the abbreviation route for D, and P10 for C and D;
 - C′ beyond E1–E5: it was not run through S1;
+- that S2's proven value covers the use: it is tied to the implementation, not to a range (see §11);
+- the f32 ratios as computed in Lean: they use hand-written unit counts;
+- links and bounds outside the 28 listed definitions are covered by the axiom check only
+  through the theorems and definitions that use them;
 - that the subject string of a `Valued` candidate names its `impl` (S2 binds the proven values
   to `impl`, and the observed claim to the subject; nothing ties the two);
 - the strength of the record checks: they use `mentions`, a substring test, and E3's range is
