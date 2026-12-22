@@ -3,23 +3,24 @@ import Evidentc.Realization.Offer
 /-!
 # Collecting offers by their candidate identity, and the candidates of a selection
 
-`Offer.collect offers` keeps one offer for each `CandidateId` of the input, or reports the
-collisions:
+`Offer.collect offers` returns the offers when no two of them share a `CandidateId`, or reports
+the collisions. **Nothing is merged**:
 
-* offers with one `CandidateId` are one candidate. They are merged only when their **entry
-  summaries** are equal: the list, entry by entry, of the claim id, the tag of the fit (`fits`,
-  `unfit` with its reason, `unknown` with its reason), whether a proof is present, and the
-  accuracy of the contract (`Offer.summary`). So the values of a merged candidate, read from the
-  accuracy, do not depend on which offer comes first. The representative is the first such
-  offer of the input, and the others are dropped: nothing they carry is used. Their labels may
-  differ, since a label is not part of the identity;
-* when the summaries of two offers with one `CandidateId` differ, that is a `Collision`, with the
-  `CandidateId` and the labels of its offers. No offer is picked: the result is the list of every
-  collision, and no offer at all is returned (`collect_error_iff`, `collect_error_mem`).
+* two or more offers with one `CandidateId` are a `Collision`, with the `CandidateId` and the
+  labels of all of them, in the order of strings (`sortLabels`), whatever else the offers state.
+  No offer is picked: the result is the list of every collision, and no offer at all is returned
+  (`collect_error_iff`, `collect_error_mem`, `collect_error_complete`);
+* so the contract of a candidate, with its domain and its proof, is that of the one offer with
+  its `CandidateId`, and never depends on the order of the input. An earlier version merged
+  offers whose entries agreed on claim ids, fit tags, proofs present and accuracies; but the
+  domain of a contract is a predicate, which is not compared (it needs a tag, Q-i3), so two
+  offers merged that way could state different domains, and which one was kept depended on the
+  order.
 
-When the result is a list of offers (`collect_ok_*`), each is an offer of the input, the first
-with its `CandidateId`, no two share a `CandidateId`, every `CandidateId` of the input is that of
-one of them, and every offer of the input with its `CandidateId` has its summary.
+When the result is a list of offers (`collect_ok_iff`), it is the input itself, in its order
+(`collect_ok_eq`): no two share a `CandidateId` (`collect_ok_nodup`), each is the only offer of
+the input with its `CandidateId` (`collect_ok_mem`), and every offer of the input is returned
+(`collect_ok_complete`).
 
 `Offer.toCandidate o name claims` is the candidate of the selection for an offer, keyed by its
 `CandidateId`. It is formed only when exactly one entry of the offer fits (`Offer.fitting`): its
@@ -32,14 +33,13 @@ offers is built in another module (`Evidentc.Realization.Feasible`, the next ste
 
 **What is stated, and what is not.**
 
-* The summary compares claim ids, fit tags, the presence of proofs and accuracies, but not the
-  domains of the contracts: a domain is a predicate, and comparing it needs a tag (Q-i3). Two
-  entries with one summary may therefore state different domains, and a difference in the
-  domain alone is not a collision.
+* Exact duplicates collide too. An offer carries proofs and contracts whose domains are
+  predicates, so two offers with one `CandidateId` that state the same thing cannot be told
+  apart from two that differ only in a domain; both are refused, and a caller removes its own
+  duplicates before `collect`.
 * `collect` reads no claim. A refutation is a record of evidence, and is judged by the assurance
   model when the asks of a candidate are checked (identity rule 4), downstream of `collect`: it
-  neither causes a collision nor hides one, and a merged candidate is asked about with all the
-  claims at hand.
+  neither causes a collision nor hides one.
 * Two offers with different `CandidateId`s may print the same subject (the printer is not proved
   injective); the selection refuses them with `duplicateSubjects`.
 -/
@@ -50,42 +50,10 @@ open Evidentc Evident.Computation Evident.Verification
 
 variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
 
-/-! ## Summaries -/
-
-/-- The tag of a fit decision: the case and its reason, without the proof. -/
-inductive FitTag where
-  | fits
-  | unfit (why : FitReason)
-  | unknown (why : FitReason)
-  deriving DecidableEq, Repr
-
-/-- The tag of a fit decision. -/
-def FitDecision.tag {c : Contract m need.interface} {s : Site} : FitDecision need c s → FitTag
-  | .fits _ => .fits
-  | .unfit why _ => .unfit why
-  | .unknown why => .unknown why
-
-/-- What is compared of an entry when offers with one `CandidateId` are merged. -/
-structure EntrySummary where
-  claim : String
-  fit : FitTag
-  proven : Bool
-  accuracy : Accuracy
-  deriving DecidableEq, Repr
-
-/-- The summary of an entry: its claim id, the tag of its fit, whether a proof is present, and
-the accuracy of its contract. -/
-def Entry.summary {impl : Implementation need.interface} {s : Site} (e : Entry m need impl s) :
-    EntrySummary :=
-  ⟨e.claim, e.fit.tag, e.proof.isSome, e.contract.accuracy⟩
-
-/-- The summary of an offer: those of its entries, in order. -/
-def Offer.summary (o : Offer m need conv) : List EntrySummary := o.entries.map (·.summary)
-
 /-! ## Collecting -/
 
-/-- Two offers with one `CandidateId` and different summaries: the `CandidateId`, and the labels
-of every offer of the input with it, for reports. -/
+/-- Two or more offers with one `CandidateId`: the `CandidateId`, and the labels of every offer
+of the input with it, sorted, for reports. -/
 structure Collision where
   id : CandidateId
   labels : List String
@@ -113,34 +81,33 @@ def Offer.withId (offers : List (Offer m need conv)) (id : CandidateId) :
     List (Offer m need conv) :=
   offers.filter (·.candidateId == id)
 
-/-- The outcome for one `CandidateId`: the first offer with it, when every offer with it has its
-summary, and otherwise the collision. -/
+/-- Labels in the order of strings (`Selection.KeyOrder.string`). -/
+def sortLabels (l : List String) : List String :=
+  l.mergeSort fun a b => Selection.KeyOrder.string.le a b
+
+/-- The outcome for one `CandidateId`: its offer, when exactly one offer of the input has it,
+and otherwise the collision, with the labels of all of them, sorted. -/
 def Offer.classify (offers : List (Offer m need conv)) (id : CandidateId) :
     Except Collision (Offer m need conv) :=
   match Offer.withId offers id with
-  | [] => .error ⟨id, []⟩
-  | o :: rest =>
-    if rest.all (·.summary == o.summary) then .ok o
-    else .error ⟨id, (o :: rest).map (·.label)⟩
+  | [o] => .ok o
+  | os => .error ⟨id, sortLabels (os.map (·.label))⟩
 
 /-- The errors of a list of outcomes. -/
 def errorsOf {ε β : Type} (rs : List (Except ε β)) : List ε :=
   rs.filterMap fun | .error e => some e | .ok _ => none
-
-/-- The values of a list of outcomes. -/
-def valuesOf {ε β : Type} (rs : List (Except ε β)) : List β :=
-  rs.filterMap fun | .ok b => some b | .error _ => none
 
 /-- The outcome for each `CandidateId` of the input, in the order of first occurrence. -/
 def Offer.outcomes (offers : List (Offer m need conv)) :
     List (Except Collision (Offer m need conv)) :=
   (firstKeys (offers.map Offer.candidateId)).map (Offer.classify offers)
 
-/-- **Collect the offers by `CandidateId`**: one offer for each, or every collision. -/
+/-- **Collect the offers by `CandidateId`**: the offers, when no two share a `CandidateId`, or
+every collision. Nothing is merged. -/
 def Offer.collect (offers : List (Offer m need conv)) :
     Except (List Collision) (List (Offer m need conv)) :=
   match errorsOf (Offer.outcomes offers) with
-  | [] => .ok (valuesOf (Offer.outcomes offers))
+  | [] => .ok offers
   | cs => .error cs
 
 theorem mem_errorsOf {ε β : Type} {rs : List (Except ε β)} {e : ε} :
@@ -152,181 +119,192 @@ theorem mem_errorsOf {ε β : Type} {rs : List (Except ε β)} {e : ε} :
     exact he ▸ hr
   · exact fun h => ⟨_, h, rfl⟩
 
-theorem mem_valuesOf {ε β : Type} {rs : List (Except ε β)} {b : β} :
-    b ∈ valuesOf rs ↔ .ok b ∈ rs := by
-  simp only [valuesOf, List.mem_filterMap]
-  constructor
-  · rintro ⟨r, hr, hb⟩
-    cases r <;> simp at hb
-    exact hb ▸ hr
-  · exact fun h => ⟨_, h, rfl⟩
-
 theorem mem_withId {offers : List (Offer m need conv)} {id : CandidateId} {o : Offer m need conv} :
     o ∈ Offer.withId offers id ↔ o ∈ offers ∧ o.candidateId = id := by
   simp [Offer.withId]
 
-/-- An offer kept for `id` is the first offer of the input with `id`, and every offer with `id`
-has its summary. -/
-theorem Offer.classify_ok {offers : List (Offer m need conv)} {id : CandidateId}
-    {o : Offer m need conv} (h : Offer.classify offers id = .ok o) :
-    Offer.withId offers id = o :: (Offer.withId offers id).tail ∧
-      ∀ o' ∈ offers, o'.candidateId = id → o'.summary = o.summary := by
-  unfold Offer.classify at h
-  generalize hw : Offer.withId offers id = w at h
-  match w, h with
-  | o₀ :: rest, h =>
-    simp only at h
-    split at h
-    · next hall =>
-      obtain rfl : o₀ = o := Except.ok.inj h
-      refine ⟨rfl, fun o' ho' hid => ?_⟩
-      have : o' ∈ Offer.withId offers id := mem_withId.2 ⟨ho', hid⟩
-      rw [hw] at this
-      rcases List.mem_cons.1 this with rfl | hr
-      · rfl
-      · exact beq_iff_eq.1 (List.all_eq_true.1 hall o' hr)
-    · cases h
+/-- The number of times `id` occurs among the `CandidateId`s is the number of its offers. -/
+theorem count_candidateId (offers : List (Offer m need conv)) (id : CandidateId) :
+    (offers.map Offer.candidateId).count id = (Offer.withId offers id).length := by
+  simp only [List.count, List.countP_eq_length_filter, List.filter_map, List.length_map,
+    Offer.withId]
+  rfl
 
-/-- A collision for a `CandidateId` of the input: two of its offers have different summaries. -/
+/-- A list has no repeated element exactly when each occurs at most once. -/
+private theorem nodup_iff_count {β : Type} [BEq β] [LawfulBEq β] :
+    ∀ {l : List β}, l.Nodup ↔ ∀ a, l.count a ≤ 1
+  | [] => by simp
+  | x :: l => by
+    rw [List.nodup_cons, nodup_iff_count]
+    constructor
+    · rintro ⟨hx, hl⟩ a
+      rw [List.count_cons]
+      by_cases h : x = a
+      · subst h
+        rw [List.count_eq_zero.2 hx]
+        simp
+      · have hb : (x == a) = false := by simpa using h
+        simp only [hb]
+        exact hl a
+    · intro h
+      refine ⟨fun hx => ?_, fun a => ?_⟩
+      · have h1 := h x
+        have h2 := List.count_pos_iff.2 hx
+        rw [List.count_cons] at h1
+        simp at h1
+        omega
+      · have h1 := h a
+        rw [List.count_cons] at h1
+        omega
+
+/-- **An offer is kept for `id` exactly when it is the only offer of the input with `id`.** -/
+theorem Offer.classify_ok_iff {offers : List (Offer m need conv)} {id : CandidateId}
+    {o : Offer m need conv} : Offer.classify offers id = .ok o ↔ Offer.withId offers id = [o] := by
+  unfold Offer.classify
+  split
+  · next o' h => rw [h]; exact ⟨(fun h' => by cases h'; rfl), fun h' => by cases h'; rfl⟩
+  · next os h => exact ⟨(fun h' => by cases h'), fun h' => absurd h' (h o)⟩
+
+/-- **A collision for a `CandidateId` of the input**: at least two of its offers, with all their
+labels, sorted. -/
 theorem Offer.classify_error {offers : List (Offer m need conv)} {id : CandidateId} {c : Collision}
     (hid : id ∈ offers.map Offer.candidateId) (h : Offer.classify offers id = .error c) :
-    c.id = id ∧ ∃ o ∈ offers, ∃ o' ∈ offers, o.candidateId = id ∧ o'.candidateId = id ∧
-      o.summary ≠ o'.summary := by
+    c.id = id ∧ 2 ≤ (Offer.withId offers id).length ∧
+      c.labels = sortLabels ((Offer.withId offers id).map (·.label)) := by
   obtain ⟨o₁, ho₁, rfl⟩ := List.mem_map.1 hid
+  have hm : o₁ ∈ Offer.withId offers o₁.candidateId := mem_withId.2 ⟨ho₁, rfl⟩
   unfold Offer.classify at h
-  generalize hw : Offer.withId offers o₁.candidateId = w at h
-  match w, h with
-  | [], _ =>
-    have : o₁ ∈ ([] : List (Offer m need conv)) := hw ▸ mem_withId.2 ⟨ho₁, rfl⟩
-    cases this
-  | o₀ :: rest, h =>
+  generalize Offer.withId offers o₁.candidateId = w at h hm ⊢
+  match w, h, hm with
+  | [], _, hm => cases hm
+  | [_], h, _ => cases h
+  | _ :: _ :: _, h, _ =>
     simp only at h
-    split at h
-    · cases h
-    · next hall =>
-      cases h
-      refine ⟨rfl, ?_⟩
-      obtain ⟨o', hr, hne⟩ : ∃ o' ∈ rest, ¬ (o'.summary == o₀.summary) = true := by
-        simpa using hall
-      have h0 := mem_withId.1 (hw ▸ List.mem_cons_self .. : o₀ ∈ Offer.withId offers _)
-      have h1 := mem_withId.1 (hw ▸ List.mem_cons_of_mem _ hr : o' ∈ Offer.withId offers _)
-      exact ⟨o', h1.1, o₀, h0.1, h1.2, h0.2, fun he => hne (beq_iff_eq.2 he)⟩
-
-/-- **The offers collected are offers of the input**, each the first of the input with its
-`CandidateId`, and every offer of the input with that `CandidateId` has its summary: the dropped
-duplicates had equal summaries. -/
-theorem Offer.collect_ok_mem {offers os : List (Offer m need conv)}
-    (h : Offer.collect offers = .ok os) {o : Offer m need conv} (ho : o ∈ os) :
-    o ∈ offers ∧ (Offer.withId offers o.candidateId).head? = some o ∧
-      ∀ o' ∈ offers, o'.candidateId = o.candidateId → o'.summary = o.summary := by
-  unfold Offer.collect at h
-  split at h
-  · next he =>
     cases h
-    obtain ⟨k, -, hk⟩ := List.mem_map.1 (mem_valuesOf.1 ho)
-    have hc := Offer.classify_ok hk
-    have hm : o ∈ Offer.withId offers k := by rw [hc.1]; exact List.mem_cons_self ..
-    obtain ⟨hmo, hid⟩ := mem_withId.1 hm
-    subst hid
-    exact ⟨hmo, by rw [hc.1]; rfl, hc.2⟩
-  · cases h
+    exact ⟨rfl, by simp, rfl⟩
 
-/-- The `CandidateId`s of the values of the outcomes are a sublist of the keys. -/
-private theorem valuesOf_sublist (offers : List (Offer m need conv)) :
-    ∀ ks : List CandidateId,
-      ((valuesOf (ks.map (Offer.classify offers))).map Offer.candidateId).Sublist ks
-  | [] => List.Sublist.slnil
-  | k :: ks => by
-    have ih := valuesOf_sublist offers ks
-    cases hk : Offer.classify offers k with
+/-- No collision, exactly when no two offers share a `CandidateId`. -/
+private theorem errorsOf_nil_iff {offers : List (Offer m need conv)} :
+    errorsOf (Offer.outcomes offers) = [] ↔ (offers.map Offer.candidateId).Nodup := by
+  rw [nodup_iff_count]
+  constructor
+  · intro he k
+    rw [count_candidateId]
+    cases hc : Offer.classify offers k with
+    | ok o => rw [Offer.classify_ok_iff.1 hc]; simp
     | error c =>
-      simp only [valuesOf, List.map_cons, List.filterMap_cons, hk] at ih ⊢
-      exact ih.cons _
-    | ok o =>
-      simp only [valuesOf, List.map_cons, List.filterMap_cons, hk, List.map_cons] at ih ⊢
-      have hid : o.candidateId = k := (mem_withId.1 (by
-        rw [(Offer.classify_ok hk).1]; exact List.mem_cons_self ..)).2
-      rw [hid]
-      exact ih.cons_cons _
+      by_cases hk : k ∈ offers.map Offer.candidateId
+      · have : c ∈ errorsOf (Offer.outcomes offers) :=
+          mem_errorsOf.2 (List.mem_map.2 ⟨k, mem_firstKeys.2 hk, hc⟩)
+        rw [he] at this
+        cases this
+      · rw [← count_candidateId, List.count_eq_zero.2 hk]
+        exact Nat.zero_le _
+  · intro hn
+    apply List.eq_nil_iff_forall_not_mem.2
+    intro c hc
+    obtain ⟨k, hk, hck⟩ := List.mem_map.1 (mem_errorsOf.1 hc)
+    have h2 := (Offer.classify_error (mem_firstKeys.1 hk) hck).2.1
+    have h1 := hn k
+    rw [count_candidateId] at h1
+    omega
+
+/-- **The offers are returned exactly when no two share a `CandidateId`**, and they are then the
+offers of the input, in its order: nothing is merged, dropped or reordered. -/
+theorem Offer.collect_ok_iff {offers os : List (Offer m need conv)} :
+    Offer.collect offers = .ok os ↔ os = offers ∧ (offers.map Offer.candidateId).Nodup := by
+  unfold Offer.collect
+  split
+  · next he =>
+    exact ⟨(fun h => by cases h; exact ⟨rfl, errorsOf_nil_iff.1 he⟩),
+      fun ⟨h, _⟩ => by rw [h]⟩
+  · next cs he =>
+    constructor
+    · intro h
+      cases h
+    · rintro ⟨-, hn⟩
+      exact absurd (errorsOf_nil_iff.2 hn) he
+
+/-- **The offers collected are the offers of the input.** -/
+theorem Offer.collect_ok_eq {offers os : List (Offer m need conv)}
+    (h : Offer.collect offers = .ok os) : os = offers :=
+  (Offer.collect_ok_iff.1 h).1
 
 /-- **No two offers collected share a `CandidateId`.** -/
 theorem Offer.collect_ok_nodup {offers os : List (Offer m need conv)}
     (h : Offer.collect offers = .ok os) : (os.map Offer.candidateId).Nodup := by
-  unfold Offer.collect at h
-  split at h
-  · cases h
-    exact (valuesOf_sublist offers _).nodup (firstKeys_nodup _)
-  · cases h
+  obtain ⟨rfl, hn⟩ := Offer.collect_ok_iff.1 h
+  exact hn
 
-/-- **Nothing is dropped silently**: every `CandidateId` of the input is that of an offer
-collected. -/
+/-- **Each offer collected is an offer of the input, the only one with its `CandidateId`.** -/
+theorem Offer.collect_ok_mem {offers os : List (Offer m need conv)}
+    (h : Offer.collect offers = .ok os) {o : Offer m need conv} (ho : o ∈ os) :
+    o ∈ offers ∧ Offer.withId offers o.candidateId = [o] := by
+  obtain ⟨rfl, hn⟩ := Offer.collect_ok_iff.1 h
+  refine ⟨ho, ?_⟩
+  have h1 := (nodup_iff_count.1 hn) o.candidateId
+  rw [count_candidateId] at h1
+  have hm : o ∈ Offer.withId os o.candidateId := mem_withId.2 ⟨ho, rfl⟩
+  match hw : Offer.withId os o.candidateId, hm, h1 with
+  | [], hm, _ => cases hm
+  | [x], hm, _ => rw [List.mem_singleton.1 hm]
+  | _ :: _ :: _, _, h1 => simp at h1
+
+/-- **Nothing is dropped**: every offer of the input is collected. -/
 theorem Offer.collect_ok_complete {offers os : List (Offer m need conv)}
-    (h : Offer.collect offers = .ok os) {o' : Offer m need conv} (ho' : o' ∈ offers) :
-    ∃ o ∈ os, o.candidateId = o'.candidateId := by
+    (h : Offer.collect offers = .ok os) {o : Offer m need conv} (ho : o ∈ offers) : o ∈ os := by
+  rw [Offer.collect_ok_eq h]
+  exact ho
+
+/-- **A collision is reported exactly when** two offers of the input share a `CandidateId`,
+whatever else they state; then no offer is returned. -/
+theorem Offer.collect_error_iff {offers : List (Offer m need conv)} :
+    (∃ cs, Offer.collect offers = .error cs) ↔ ¬ (offers.map Offer.candidateId).Nodup := by
+  constructor
+  · rintro ⟨cs, h⟩ hn
+    unfold Offer.collect at h
+    rw [errorsOf_nil_iff.2 hn] at h
+    cases h
+  · intro hn
+    unfold Offer.collect
+    split
+    · next he => exact absurd (errorsOf_nil_iff.1 he) hn
+    · exact ⟨_, rfl⟩
+
+/-- **Each collision reported** names a `CandidateId` of at least two offers of the input, with
+the labels of all of them, sorted. -/
+theorem Offer.collect_error_mem {offers : List (Offer m need conv)} {cs : List Collision}
+    (h : Offer.collect offers = .error cs) {c : Collision} (hc : c ∈ cs) :
+    2 ≤ (Offer.withId offers c.id).length ∧
+      c.labels = sortLabels ((Offer.withId offers c.id).map (·.label)) := by
   unfold Offer.collect at h
   split at h
-  · next he =>
-    cases h
-    have hk : o'.candidateId ∈ firstKeys (offers.map Offer.candidateId) :=
-      mem_firstKeys.2 (List.mem_map_of_mem ho')
-    cases hc : Offer.classify offers o'.candidateId with
-    | error c =>
-      have : c ∈ errorsOf (Offer.outcomes offers) :=
-        mem_errorsOf.2 (List.mem_map.2 ⟨_, hk, hc⟩)
-      rw [he] at this
-      cases this
-    | ok o =>
-      refine ⟨o, mem_valuesOf.2 (List.mem_map.2 ⟨_, hk, hc⟩), ?_⟩
-      exact (mem_withId.1 (by rw [(Offer.classify_ok hc).1]; exact List.mem_cons_self ..)).2
   · cases h
+  · cases h
+    obtain ⟨k, hk, hck⟩ := List.mem_map.1 (mem_errorsOf.1 hc)
+    obtain ⟨hcid, h2, hl⟩ := Offer.classify_error (mem_firstKeys.1 hk) hck
+    rw [hcid]
+    exact ⟨h2, hl⟩
 
-/-- **A collision is reported exactly when** two offers of the input with one `CandidateId` have
-different summaries; then no offer is returned. -/
-theorem Offer.collect_error_iff {offers : List (Offer m need conv)} :
-    (∃ cs, Offer.collect offers = .error cs) ↔
-      ∃ o ∈ offers, ∃ o' ∈ offers, o.candidateId = o'.candidateId ∧ o.summary ≠ o'.summary := by
-  constructor
-  · rintro ⟨cs, h⟩
+/-- **Every repeated `CandidateId` is reported**: each `CandidateId` of two or more offers of
+the input is that of a collision. -/
+theorem Offer.collect_error_complete {offers : List (Offer m need conv)} {cs : List Collision}
+    (h : Offer.collect offers = .error cs) {id : CandidateId}
+    (h2 : 2 ≤ (Offer.withId offers id).length) : ∃ c ∈ cs, c.id = id := by
+  have hid : id ∈ offers.map Offer.candidateId := by
+    match hw : Offer.withId offers id, h2 with
+    | o :: _, _ =>
+      have := mem_withId.1 (hw ▸ List.mem_cons_self .. : o ∈ Offer.withId offers id)
+      exact List.mem_map.2 ⟨o, this.1, this.2⟩
+  cases hc : Offer.classify offers id with
+  | ok o => rw [Offer.classify_ok_iff.1 hc] at h2; simp at h2
+  | error c =>
     unfold Offer.collect at h
     split at h
     · cases h
-    · next he =>
-      obtain ⟨c, hc⟩ : ∃ c, c ∈ errorsOf (Offer.outcomes offers) := by
-        cases hl : errorsOf (Offer.outcomes offers) with
-        | nil => exact absurd hl he
-        | cons c _ => exact ⟨c, List.mem_cons_self ..⟩
-      obtain ⟨k, hk, hck⟩ := List.mem_map.1 (mem_errorsOf.1 hc)
-      obtain ⟨-, o, ho, o', ho', h1, h2, hne⟩ := Offer.classify_error (mem_firstKeys.1 hk) hck
-      exact ⟨o, ho, o', ho', h1.trans h2.symm, hne⟩
-  · rintro ⟨o, ho, o', ho', hid, hne⟩
-    have hk : o.candidateId ∈ firstKeys (offers.map Offer.candidateId) :=
-      mem_firstKeys.2 (List.mem_map_of_mem ho)
-    cases hc : Offer.classify offers o.candidateId with
-    | ok o₀ =>
-      have hs := (Offer.classify_ok hc).2
-      exact absurd ((hs o ho rfl).trans (hs o' ho' hid.symm).symm) hne
-    | error c =>
-      have hmem : c ∈ errorsOf (Offer.outcomes offers) :=
-        mem_errorsOf.2 (List.mem_map.2 ⟨_, hk, hc⟩)
-      unfold Offer.collect
-      split
-      · next he => rw [he] at hmem; cases hmem
-      · exact ⟨_, rfl⟩
-
-/-- **Each collision reported** names a `CandidateId` of two offers of the input with different
-summaries. -/
-theorem Offer.collect_error_mem {offers : List (Offer m need conv)} {cs : List Collision}
-    (h : Offer.collect offers = .error cs) {c : Collision} (hc : c ∈ cs) :
-    ∃ o ∈ offers, ∃ o' ∈ offers, o.candidateId = c.id ∧ o'.candidateId = c.id ∧
-      o.summary ≠ o'.summary := by
-  unfold Offer.collect at h
-  split at h
-  · cases h
-  · next he =>
-    cases h
-    obtain ⟨k, hk, hck⟩ := List.mem_map.1 (mem_errorsOf.1 hc)
-    obtain ⟨hcid, o, ho, o', ho', h1, h2, hne⟩ := Offer.classify_error (mem_firstKeys.1 hk) hck
-    exact ⟨o, ho, o', ho', hcid ▸ h1, hcid ▸ h2, hne⟩
+    · cases h
+      exact ⟨c, mem_errorsOf.2 (List.mem_map.2 ⟨id, mem_firstKeys.2 hid, hc⟩),
+        (Offer.classify_error hid hc).1⟩
 
 /-! ## The candidate of an offer -/
 

@@ -8,12 +8,13 @@ On the fixtures of `Evidentc.Realization.FeasibleExamples`:
 
 * from `split`, `direct` in WGSL and `direct` in Rust, `direct` in Rust is generated, its code is
   the Rust function that `Plan.toRust?` returns, and the record lists the code link and the
-  entry's claim, each with one supporting claim, and the path `sorted`, `collect`,
-  `selectFeasible`, `Plan.check`, `Plan.toRust?`;
+  entry's claim, each with one supporting claim, and the path `collect`, `selectFeasible`,
+  `Plan.check`, `Plan.toRust?`;
 * a non-empty profile refuses as `profileUnsupported`;
-* two offers with one `CandidateId` and one summary are merged into the least label, in either
-  order; so are `direct` and `narrowOffer`, whose contracts differ (`contracts_differ`);
-* two offers with one `CandidateId` and different summaries refuse as `collisions`;
+* nothing is merged: two offers with one `CandidateId` refuse as `collisions`, in either order,
+  with the labels sorted, also `direct` and `narrowOffer`, whose contracts differ
+  (`contracts_differ`), and two copies of one offer;
+* the record of a generation lists the one label of the offer returned (`merged`);
 * without the code link, the refusal is `selection`, and the subject of the failing requirement
   is the reference `sha256:…`, not the generated text; so is the message of a printer.
 -/
@@ -42,11 +43,11 @@ open Evidentc Evident.Computation Evident.Verification Evidentc.Realization.Exam
     | _, _ => false
   | .error _ => false
 
--- One `CandidateId` with one summary is merged into the least label, in either order.
+-- One `CandidateId`: a collision with both labels, sorted, in either order.
 #guard [[directAt .rust, directCopy], [directCopy, directAt .rust]].all fun os =>
   match Offer.generate (input os directClaims) with
-  | .ok g => g.chosen.offer.label == "copy"
-  | .error _ => false
+  | .error (.collisions cs) => cs == [⟨(directAt .rust).candidateId, ["copy", "direct"]⟩]
+  | _ => false
 
 /-- A contract with a narrower domain than `direct`'s, still covering `needSmall`. -/
 def narrowContract : Contract scale needSmall.interface :=
@@ -66,8 +67,8 @@ def narrowEntry : Entry scale needSmall narrowImpl .rust where
   proof := some ⟨narrow_holds⟩
   claim := "direct"
 
-/-- An offer with the `CandidateId` and the summary of `direct` in Rust, and another contract and
-labels. -/
+/-- An offer with the `CandidateId` of `direct` in Rust, the same claim id, fit tag, proof and
+accuracy, and another contract and labels. -/
 def narrowOffer : Offer scale needSmall wordConvention where
   impl := narrowImpl
   lowering := directLowering
@@ -83,19 +84,20 @@ theorem contracts_differ : direct.contract ≠ narrowContract := by
   rw [this] at h1
   exact absurd (show (100000 : Nat) < 65536 from h1) (by decide)
 
--- One `CandidateId`, one summary: merged, no collision.
-#guard narrowOffer.candidateId == (directAt .rust).candidateId &&
-  narrowOffer.summary == (directAt .rust).summary
-
--- Either order returns `direct` in Rust, with its contract (its entry is `direct`'s, the labels
--- are those of `direct`), not `narrowOffer` with `narrowContract`.
+-- One `CandidateId` and contracts that differ in their domain: in either order a collision, so
+-- that no contract is chosen by the order of the input.
+#guard narrowOffer.candidateId == (directAt .rust).candidateId
 #guard [[directAt .rust, narrowOffer], [narrowOffer, directAt .rust]].all fun os =>
   match Offer.generate (input os directClaims) with
-  | .ok g => g.chosen.offer.label == "direct" && g.chosen.plan.chosen.impl.label ==
-      (directAt .rust).impl.label && g.record.chosen == (directAt .rust).candidateId
-  | .error _ => false
+  | .error (.collisions cs) => cs == [⟨(directAt .rust).candidateId, ["direct", "narrow"]⟩]
+  | _ => false
 
--- One `CandidateId` with different summaries refuses, naming it.
+-- Two copies of one offer collide too: they cannot be told apart from different domains.
+#guard match Offer.generate (input [directAt .rust, directAt .rust] directClaims) with
+  | .error (.collisions cs) => cs == [⟨(directAt .rust).candidateId, ["direct", "direct"]⟩]
+  | _ => false
+
+-- One `CandidateId` with different evidence refuses, naming it.
 #guard match Offer.generate (input [directAt .rust, directTestedCopy] directClaims) with
   | .error (.collisions cs) => cs.map (·.id) == [(directAt .rust).candidateId]
   | _ => false
@@ -143,9 +145,9 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
   | .error .profileUnsupported => true
   | _ => false
 
--- The record lists the labels of the merged offers, in the sorted order.
-#guard match Offer.generate (input [narrowOffer, directAt .rust] directClaims) with
-  | .ok g => g.record.merged == ["direct", "narrow"]
+-- The record lists the one label of the offer returned.
+#guard match Offer.generate (input [splitRust, directAt .rust] directClaims) with
+  | .ok g => g.record.merged == ["direct"]
   | .error _ => false
 
 -- Collision labels are sorted, whatever the order of the input.
