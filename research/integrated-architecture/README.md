@@ -3,17 +3,39 @@
 Design document, 2026-12-22.
 
 **What this is.** It places the Offer feature, which is still a Draft, inside the product's
-architecture. It also places the maintainer's decisions of 2026-12-22 in one requirement-driven
-pipeline and fixes the interfaces that the other areas of responsibility can rely on. Everything under the heading
-**Proposal** is a proposal and has not been adopted. Every public name marked *(proposed)* is new
-or changed relative to the API that the maintainer approved as a design at 1805fe4.
+architecture. It places the maintainer's decisions of 2026-12-22 in one requirement-driven
+pipeline, fixes the interfaces that the other areas of responsibility can rely on, and turns the
+rebuild of the Offer API into a plan of Draft PRs (§5). Everything marked **Proposal** or
+*(proposed)* is a design choice that has not been adopted as code; the directions that the
+maintainer approved are marked **Decided**.
+
+**Decided (maintainer, 2026-12-22 12:03Z).**
+
+- **(a) Rebuild the Offer API to the 12-22 design:** structural identity; the site moved from
+  `Realization` to `Offer`; fit / unfit / unknown; identical entries merged and collisions made
+  explicit; the range as a predicate plus an interval form. The approval of #866 is kept for its
+  responsibility (the generation entry) and its intent; its concrete types and public signatures
+  are reconsidered. Changes on the `Realization` side go ahead as Drafts. No types or adapters for
+  backward compatibility are kept (nothing is published yet).
+- **(b) Assurance scope:** a measured error guarantee is usable only within the execution
+  conditions under which its evidence holds; a property proven independent of the environment
+  should be shareable across sites and candidates. Generators may build proofs. The conditions
+  for issuing `proven` and the treatment of allowed assumptions are decided separately (Gap-1 stays
+  open, §3.4).
+- **(c)** The findings of other lines of work are research inputs (§7), cited as findings, not as
+  merged facts.
+- **(d) Constraints:** full API generation from declarations is not required, and neither are
+  asynchronous APIs; combining declarations with hand-written code flexibly is fine. The
+  generation path is recorded.
+- **Identity** is set out in §2.4, from a separate identity analysis accepted after review:
+  ImplId, CandidateId and EvidenceId.
 
 ## 0. Pinned inputs and conventions
 
 | Ref | Commit | What it is |
 |---|---|---|
 | `main` | `fee578ce` | the product |
-| `claude/generate-entry` | `1805fe4` | the Offer feature, Draft PRs #828 → #844 → #847 → #866 (stacked). The integrated public API was approved as a design on 2026-12-22. Placement, unit changes and merging are separate decisions, and F9 and F14 are on hold (#866 body) |
+| `claude/generate-entry` | `1805fe4` | the Offer feature, Draft PRs #828 → #844 → #847 → #866 (stacked). The integrated public API was approved as a design on 2026-12-22. Placement, unit changes and merging are separate decisions, and the #866 review items F9 and F14 are on hold (#866 body) |
 | `claude/derive-examples` | `b70b6ea` | research Draft #868, `DeriveExamples.lean` (offers derived from an implementation and its proof) |
 | `research/evidence-contracts` | `44c4ddc` | research on evidence contracts (`README-P0.md`, `README-P2.md`), at product base `fee578ce`. These are research results and have not been adopted |
 
@@ -88,7 +110,7 @@ flowchart TD
   F["Feasibility (library)<br/>fit · code generated · site available<br/>dropped with reasons; unknown ≠ unfit"]
   I["Issuers (separate from the checker, §3)<br/>generator: proven with conditions (D5, D6)<br/>harness: tested · person: assumed"]
   C["Claims about the printed text<br/>(Assurance.Claim: id, subject, domain, assumptions)"]
-  SEL["Selection (selectWith)<br/>name = key, after Offer.dedup (D1)<br/>own requirements = Plan.requirements"]
+  SEL["Selection (selectWith)<br/>name = CandidateId, after Offer.collect (D1)<br/>own requirements = Plan.requirements"]
   PC["Plan.check (checker)<br/>recomputes subject and range<br/>Assurance.check"]
   G["Generated: code + record by reference<br/>or refusal: dropped, selection, search outcome"]
   A["Artifact check (library layout · downstream validation)<br/>written file ↔ subject digest · GenerationRequest layout"]
@@ -104,8 +126,9 @@ flowchart TD
 
 **Where each decision acts**
 
-- **D1** acts before Selection. A proposed dedup step (C2) merges only identical entries and
-  refuses conflicting ones; inside `selectWith` identity is still the name, now holding the key.
+- **D1** acts before Selection. `Offer.collect` (§5.2 O2) merges offers with one CandidateId,
+  keeps their entries paired, and reports contradictory verdicts as collisions; inside `selectWith`
+  identity is still the name, now holding the CandidateId.
 - **D2** and **D8** act at Offers. The site becomes a field of the offer, and the language follows
   from the site.
 - **D3** acts at Offers and Feasibility. An unknown fit is dropped with its own reason, and it is
@@ -119,22 +142,26 @@ flowchart TD
 - **D7** separates Providers from Search. The library re-checks every proposal, so the search
   stays outside the trust boundary (`docs/architecture.md:50`).
 
-### 2.2 Changes relative to the 1805fe4 API (each one is a proposal)
+### 2.2 Changes relative to the 1805fe4 API
+
+C1–C4 are now decided in direction (decided (a)). Their concrete form is §5, which supersedes the
+"Risk" column wherever the two differ; C2 follows §2.4. C5–C7 remain
+proposals.
 
 | # | Change *(proposed)* | Why | What it touches | Risk |
 |---|---|---|---|---|
-| C1 (D2) | `Offer.site : Site` field; `Offer.realization` *(proposed)* := `{ chosen with site := o.site }`; `FitDecision` indexed by that realization | One proof per realization, which needs no copy and no name mark ([X] `atSite` `:142`). `Realizes` does not depend on the site | `Offer` [D] `:97` only. `Realization.site` [main] `Realization.lean:124` stays: removing it retires a field of the placed unit `computation-realization/relation` (maintainer, §5) | Two sources of truth while `Realization.site` exists. A theorem would have to state that only `Offer.site` is read |
-| C2 (D1) | `Offer.key` *(proposed)*: the identity of the `realizes` theorem (its declaration name), a domain marker, accuracy, `Offer.site`, and the digest of the printed text (`Offer.subjectRef (subject site code.print)`). A pre-selection step `Offer.dedup` *(proposed)* merges only entries that are identical in every component and **refuses** the call on entries with equal keys but different components (no silent drop). `Offer.label` *(proposed)* carries the realization's name for reports | Copies of one realization at two sites get different keys. A key of claim, site, accuracy and model alone conflates different realizations: different `realizes` theorems or domains can share a claim id and a model | **Not identity in `Selection`.** The key is a mapping of D1 packed into `Candidate.name`, so identity at the selection boundary is still the name: equal keys give `duplicateNames` and equal site and text under different keys give `duplicateSubjects`, each refusing the whole selection ([main] `Select.lean:444-461`; #866 E5). Hence the dedup step before selection | Risks: the declaration name of `realizes` cannot be read from the proof value; it can only be captured when the offer is built (as a derivation macro does), so an offer built by hand must state it, and nothing checks that the stated name is the theorem used. The claim id (`Realization.lean:125-130`) is free text that binds nothing, so it is not part of the key. `leastName` then orders by key, changing the meaning of the `#guard`s pinned on `name@site`. `Frontend.Model` derives only `Repr` ([main] `Evidentc/Frontend/Term.lean:59`, `:65`), so the key uses the printed text. `domain` is a `Prop`, so only a marker can enter the key (Q2) |
+| C1 (D2) | `Offer.site` *(proposed)* on the offer, with `Offer.impl` and `Offer.entries` (§5.2 O1); each entry's `FitDecision` is decided from its contract and the offer's site | One proof per realization, which needs no copy and no name mark ([X] `atSite` `:142`). `Realizes` does not depend on the site | `Offer` [D] `:97`; `Realization.site` [main] `Realization.lean:124` is removed (§5.2 E1), which retires a field of the placed unit `computation-realization/relation` (maintainer, §5.1) | Two sources of truth while `Realization.site` exists. A theorem would have to state that only `Offer.site` is read |
+| C2 (D1) | Identity by `CandidateId` *(proposed)*: ImplId (the lowered model, `m`, `conv`) + execution site + output language; merging and collisions on it only; contracts kept as paired entries; `duplicateSubjects` kept (§2.4, §5.2 O2). `Offer.label` *(proposed)* for reports | A theorem-name key cannot exist without a proof and puts evidence into identity (§2.4) | `Selection.Candidate` is keyed by CandidateId and `duplicateNames` becomes `duplicateKeys`: a change to the placed Select unit ([main] `Select.lean:457`), with step 4 of §5.4 | `Frontend.Model` derives only `Repr` ([main] `Evidentc/Frontend/Term.lean:59`, `:65`): structural comparison needs `DecidableEq` or a checked comparison; a persistent ImplId names `m` and `conv` by declaration names (Q-i1, Q-i2) |
 | C3 (D3) | `FitDecision.unknown` *(proposed)* (no proof either way) and `DropReason.fitUnknown` *(proposed)*, with `dropReason?_fitUnknown` *(proposed)* | [X] control 4: a cover that holds but that the tactic does not prove | `Offer.lean:90`, `Generate.lean:180` | Adding a constructor changes exhaustive matches. Every existing theorem must keep its statement for `fits` and `unfit` |
-| C4 (D4) | `IntervalForm need` *(proposed)*, in Evidentc: intervals on the model's inputs, with `sound : ∀ a, need.space a → inside a`, and optionally `complete`. It is used to build `Bounds` (`IntervalForm.bounds` *(proposed)*) and to decide `covers` against a realization's interval domain by `Assurance.Domain.sub` | `Need.space` stays a predicate. Its machine form is checked against it, not substituted for it | No change to Evident at first. Putting the form inside `Need` would change the placed unit `computation-realization/relation` | `complete` is needed to derive `unfit` on the domain. Without it, a failure is `unknown` (C3) |
+| C4 (D4) | `RangeForm need conv` *(proposed; §5.2 Rg)*, in Evidentc: intervals on the model's inputs, with `sound : ∀ a, need.space a → inside a`, and optionally `complete`. It is used to build `Bounds` (`RangeForm.bounds` *(proposed)*) and to decide `covers` against a contract's interval domain by `Assurance.Domain.sub` | `Need.space` stays a predicate. Its machine form is checked against it, not substituted for it | No change to Evident at first. Putting the form inside `Need` would change the placed unit `computation-realization/relation` | `complete` is needed to derive `unfit` on the domain. Without it, a failure is `unknown` (C3) |
 | C5 (D8) | `Language` *(proposed)*, the output language (Rust, WGSL), kept apart from `ExecSite` *(proposed)*, where the code runs (host CPU, GPU device). `Offer.site : ExecSite` and `Offer.language` *(proposed)* | Today `Site` is an alias of `Backend.Target` ([main] `Plan.lean:156`), so a Rust host that dispatches GPU work cannot be stated. `docs/architecture.md:65` says that an output language does not determine an execution site | `Plan.Site`, `subject` (`siteName`, [main] `:159-165`), `Refusal.siteUnavailable` | The subject must name both, or a claim about the WGSL text would count for either device. Every `Plan` theorem is stated over `Site`, so this is the largest change (§5) |
 | C6 (D7) | `Provider m need conv` *(proposed)* (produces offers); `SearchOutcome` *(proposed)*: `complete` over a named list, or `stopped` (budget) with the visited keys; `GenerationRefusal.search` *(proposed)* | #862: a stopped search must not read as infeasibility; the best candidate visited is not a global optimum | `Generate.lean:272` | The search remains outside the library. `generate_best_first` stays relative to the list it was given |
-| C7 (D6) | `IssuedProof` *(proposed)*: a value that a generator can build only from `Plan.check`'s inputs and `Plan.code? = .ok code`, rendered as an `Assurance.Claim` with the trusted printer and semantics assumptions named in `assumptions` (§3) | The issuer's path, separate from the check | new; no existing name changes | Under the plain `check`, a claim that names assumptions is refused (§3.3, gap G1) |
+| C7 (D6) | `IssuedProof` *(proposed)*: a value that a generator can build only from `Plan.check`'s inputs and `Plan.code? = .ok code`, rendered as an `Assurance.Claim` with the trusted printer and semantics assumptions named in `assumptions` (§3) | The issuer's path, separate from the check | new; no existing name changes | Under the plain `check`, a claim that names assumptions is refused (§3.3, gap Gap-1) |
 | — | F14, which bundles the eight inputs of `generate` | on hold (maintainer) | — | — |
 
-**What stays as approved at 1805fe4.** `Offer.generate`, `selectFeasible` and their theorems,
-the report by reference, `ServesSpec`, and `Candidate.own`. Each of C1–C7 must keep the
-statements of the existing theorems for inputs that were valid before the change.
+**What is kept of the 1805fe4 approval.** Only its responsibility (the generation entry) and its
+intent (decided (a)). Its types and signatures are replaced in §5 without adapters, and the
+theorems that §5.2 lists are restated on the new types.
 
 ### 2.3 Output language and execution site (fact, then proposal)
 
@@ -148,6 +175,113 @@ legality relation `ExecSite → Language → Bool` *(proposed)*. The subject of 
 `(ExecSite, Language, text)`. Moving the site to the Offer side (C1) is the precondition: the
 pair (site, language) belongs to the offer and not to the realization, whose `realizes` depends on
 neither of them. Validate C1 with the current `Site` first, then C5.
+
+---
+
+### 2.4 Identity (from the accepted identity analysis; proposal)
+
+The source is a separate design analysis of implementation, candidate and evidence identity,
+accepted after an independent review. It read main fee578c, 1805fe4, and the Drafts #870
+(`f8f6586`, `DeriveStructureExamples.lean`) and #867 (`8884eb3`, read only). Its statements about
+Drafts are cited as findings.
+
+**Why a theorem-name key does not work (finding)**
+
+- **It cannot exist without a proof.** A key component that is the name of the `realizes`
+  theorem exists only when the proof is a global constant. A candidate that has only tested
+  evidence has no such name (#870 `proved_of` resolves an identifier).
+- **It is not identity even with a proof.**
+  - Proofs are irrelevant to the kernel, so two realizations that differ only in their proof are
+    the same value.
+  - An inline proof has no name.
+  - A literal with a changed domain and the old name is merged silently (#870).
+- **It puts evidence into the candidate's identity.** Two theorems about one code give two keys,
+  and the selection then refuses with `duplicateSubjects` ([main] `Select.lean:458-460`).
+- **The claim id has the same flaw.** Records are read by exact id and subject
+  (`Assurance.lean:1673-1674`), and the weakest record under one id, subject and range decides.
+  So a free-text id lets a weaker record for another contract decide (#867 `P10_limit`). Ids are
+  lookup keys only, and acceptance is decided by contract implication.
+
+**Three identities**
+
+| Identity | Names | Components | Not in it |
+|---|---|---|---|
+| **ImplId** | the implemented function, as code | the lowered model (`Frontend.Model`, compared structurally), plus `m`, `I` and `conv`, which fix how the model is called (`Lowering.agrees`, [main] `Plan.lean:310`). Persistent records use a digest of a canonical printing plus the names of `m` and `conv`. That digest is elaboration-time text and is not proved injective | proof, theorem name, claim id, domain, accuracy, site, label |
+| **CandidateId** | what the selection can choose and generate | ImplId + execution site + output language (D8) + lowering and convention. The subject text `subject site code.print` is computed from it ([main] `Plan.lean:165`, `:344-359`) | contract, evidence, verdict, label |
+| **EvidenceId** | what one piece of evidence establishes | **Lookup key:** the subject (an ImplId or a CandidateId) + the *contract kind*, an entry of a closed enumeration (for accuracy, `Realizes`). The ask side computes the kind from structure; no writer types it. A record whose kind is not in the enumeration is reported, and the ask is refused. **Compared after lookup, not in the key:** the contract (domain, accuracy), the input range, the execution conditions (empty when independent of the environment) and the status | the status (proven, tested, …, refuted), which the writer supplies, and the label. A proof's identity is its statement, never its declaration name |
+
+**Rules (proposal)**
+
+1. **Merging and collisions use CandidateId only.** Offers with one CandidateId are one candidate,
+   whatever their labels, theorems or claim ids. Contracts and evidence are attributes of the
+   candidate, held as paired entries (rule 7), never in its key.
+2. **The fit is the contract against the need,** at a site: covers, accuracy implication, site
+   admitted. It is decided logic, not evidence.
+3. **Support.** An ask (subject S, contract C, range D, conditions E, level L) is supported by a
+   record when all of these hold:
+   - its subject is S, or ImplId(S) when the record is environment-independent;
+   - its range covers D;
+   - its contract C' implies C (the domain covers, and the accuracy implies);
+   - its conditions contain E;
+   - its status is at L or higher.
+4. **Refutation.** Refutations are looked up under both S and ImplId(S). A refuted record with
+   contract C' blocks the ask when C ⇒ C' and its range overlaps D (that is, it is not provably
+   disjoint, as `Requirement.elsewhere`). It blocks whatever status the other records claim
+   and whatever its execution conditions. A refutation on a CandidateId (for example, a measurement on one device)
+   blocks adopting the ImplId proof at that site.
+5. **Which record decides (today's rule kept).** The ask is met when one supporting record
+   exists, no refutation blocks (rule 4), and today's rule holds unchanged: the weakest record
+   decides over *every* record with the same id, subject and range, whatever its contract
+   (`Requirement.Serves`, [main] `Assurance.lean:1824`, `:2298-2302`). The refutation rule is
+   added on top of it. Narrowing "weakest decides" to records of one contract would loosen a
+   placed guarantee; it is not part of any Draft step and is an open question for the maintainer
+   (Q-w, §6).
+   - **The status stays out of the key.** Putting it into the key would let a record that
+     claims another status escape a refutation. How Rs-2 is finally resolved is the maintainer's
+     decision.
+   - Whether a kernel proof should override weaker records is the maintainer's decision.
+6. **Attachment.**
+   - **ImplId proofs.** An environment-independent proof attaches to the ImplId. Every
+     CandidateId with that ImplId may use it as one premise.
+   - **An ImplId proof alone never makes a CandidateId proven.** Adoption at a site always also
+     needs the CandidateId-keyed link that the code at that site corresponds to the model (D6).
+     The printer is trusted, not proved ([main] `Plan.lean:146-148`), and the link may depend on
+     the environment. `Offer.asks` emits that link whenever `proven` is asked.
+   - **Measured and tested evidence** attaches to a CandidateId and its conditions. It is never
+     reused for another CandidateId, range or contract.
+   - **Derived conclusions.** A conclusion about a CandidateId may rest on ImplId premises; the
+     reverse is not allowed.
+7. **Paired entries.** A candidate holds a list of (contract, fit, proof) entries. Requirements
+   and `values` are built from the one fitting entry that is used; no entries are flattened into
+   one verdict. "One of the contracts" cannot be written as a requirement today, because a
+   `Profile` is a conjunction (`Assurance.lean:1670`).
+8. **`duplicateSubjects` is kept.** The subject is a function of the CandidateId, but the safety of
+   the selection needs the converse, and it fails: the printer is not proved injective, and after
+   D8 the same WGSL text at two GPUs gives one subject. The alternative is to put the execution
+   site into the subject.
+
+**What #870 must change (finding).**
+
+- `Key` drops `thm` and `claim`, and `accuracy` moves into the contract. `site` and `model` stay,
+  and the language is added, so `Key` becomes CandidateId.
+- `Proved` is split into an implementation with its lowering, a contract, and an optional proof.
+- `collides` stops treating a different name as a collision. A collision is one CandidateId, one
+  contract marker and contradictory decided verdicts. `unknown` beside `fits` is not a collision.
+- `Placed.same_of_key` is kept, restated on the new key.
+- The silent merge of a changed domain is fixed.
+
+**Prerequisites.** The EvidenceId lookup key cannot be built until two things exist:
+
+- a comparable contract tag (Q-i3);
+- a vocabulary for execution conditions (Q-i5).
+
+### 2.5 Constraints on the generated library (decided (d))
+
+- The pipeline does not require that the whole public API be generated from declarations, and it
+  does not require asynchronous APIs. A downstream library may combine generated functions with
+  hand-written code as it chooses (consistent with `docs/architecture.md:69-75`).
+- The generation path is recorded: every result says which stages produced the code (§5,
+  `GenerationPath` *(proposed)*).
 
 ---
 
@@ -189,7 +323,7 @@ neither of them. Validate C1 with the current `Site` first, then C5.
 
 | Level | Issuer | Evidence class | What the issuer must hold before issuing |
 |---|---|---|---|
-| `proven` | The generator, through the issuing path C7 *(proposed)*, and only that path. A person may also issue it, with a theorem name as evidence | mechanical | (a) the `realizes` proof (independent meaning: `m` is the model author's term, not derived by the generator). (b) `Lowering.agrees`. (c) `Plan.code? = .ok code`, with the subject computed from `code.print`. (d) the axioms of (a) and (b) within the allowed set. (e) *awaiting decision Q1 (#849, #856):* whether the trusted printer and target semantics (`rust_printer_faithful`, `rust_semantics_faithful`, or the WGSL pair, `docs/security-model.md:65-67`) are named in `assumptions`. If they are, today's `Plan.check` refuses the claim (G1) |
+| `proven` | The generator, through the issuing path C7 *(proposed)*, and only that path. A person may also issue it, with a theorem name as evidence | mechanical | (a) the `realizes` proof (independent meaning: `m` is the model author's term, not derived by the generator). (b) `Lowering.agrees`. (c) `Plan.code? = .ok code`, with the subject computed from `code.print`. (d) the axioms of (a) and (b) within the allowed set. (e) *awaiting decision Q1 (#849, #856):* whether the trusted printer and target semantics (`rust_printer_faithful`, `rust_semantics_faithful`, or the WGSL pair, `docs/security-model.md:65-67`) are named in `assumptions`. If they are, today's `Plan.check` refuses the claim (Gap-1) |
 | `tested` | A test harness that ran the printed text: a test with its tools, platform and counts | empirical | A record that `scripts/tested-claims.py` verifies against observations. The generator never issues `tested` from its own derivation |
 | `assumed` | An authorized person (an attestation) | attestation | — |
 | `unknown` | Anyone. It is the default: for example, a fit that was not proven (D3), and a proven claim whose axioms fall outside the allowed set | — | — |
@@ -202,7 +336,7 @@ neither of them. Validate C1 with the current `Site` first, then C5.
    `Bounds`. The support is checked against `ServesSpec` ([D] `Generate.lean:610`, `:641`).
 2. **Correspondence with the artifact.** `Requirement.Reads` compares the subject for equality.
    The file that is written must have the digest `Offer.subjectRef` of the subject. Evidentc writes
-   no file, so this comparison belongs to the generator or to the library-layout check (gap G3).
+   no file, so this comparison belongs to the generator or to the library-layout check (gap Gap-3).
 3. **Axioms, assumptions and scope.**
    - Axioms: the library shards and `scripts/check-axioms.py` (mechanical).
    - Assumptions: `Claim.carried`, read by `check` or `checkAllowing`.
@@ -211,7 +345,7 @@ neither of them. Validate C1 with the current `Site` first, then C5.
 
 ### 3.3 Research results on evidence contracts (research, not adopted; `research/evidence-contracts` at 44c4ddc, product base fee578ce)
 
-R1. **Evidence carries its contract (method C).** A piece of evidence states the target
+Rs-1. **Evidence carries its contract (method C).** A piece of evidence states the target
 implementation, the convention, the error definition, the accuracy, the input range and the
 environment, and the checker matches that structure. A stable identifier (method D) serves only as
 a key for external records and caches. The equality of two identifiers is never accepted as the
@@ -219,123 +353,397 @@ equality of their contracts. In C and D, identifiers grant nothing (`README-P0.m
 C/D choice is a trade between refutation reading and over-refusal, and it is left to the
 maintainer (`README-P0.md` §11).
 
-R2. **A weaker record can defeat a stronger one.** Under the product's `Serves` rule
+Rs-2. **A weaker record can defeat a stronger one.** Under the product's `Serves` rule
 (`Assurance.lean:1824`), a weaker record with the same id, subject and range defeats a stronger
 one. An estimate, or a measurement from an environment that is not allowed, filed under the same
 id therefore refuses a requirement that a correct measurement or proof would meet (KF1,
 `README-P0.md:176`; KENV-S2). Two remedies are possible: split the ids at the issuer, or revise
 the checker's rule. Choosing between them is the maintainer's decision.
 
-R3. **A proven error bound must be bound to its whole context.** It must be bound to the
+Rs-3. **A proven error bound must be bound to its whole context.** It must be bound to the
 implementation, the contract, the input range, the error definition, the environment and
 assumptions, and the kind of evidence. Otherwise it can be reused outside the range it was established on (K8: a bound proven on a narrower range admitted for the full-word ask).
 Selection is safe only through the per-requirement entry points (`ForAsk`, `selectFor`). Two paths
 bypass them: `toCandidate`, and handing a `ForAsk.candidate` to `exclusions` with another profile
 (`README-P0.md:580-582`, `S3_probe_raw`).
 
-R4. **Tested evidence cannot reach a proven requirement.** A tested plan never meets a proven
+Rs-4. **Tested evidence cannot reach a proven requirement.** A tested plan never meets a proven
 requirement, and from tested evidence neither a product `Realizes` nor a `Plan` can be built
 (P2-2, `README-P2.md:154`).
 
 **How §3.2 aligns with these results (proposal)**
 
-- **R1 is consistent with D1 and D6.** In the product today, the claim id is free text and
-  matches by equality (fact, `Plan.lean:115-121`). The structural key C2 is a key, not a contract
-  (R1). The check must still recompute the requirement from the structure (point 1 above). An
+- **Rs-1 is consistent with D1 and D6.** In the product today, the claim id is free text and
+  matches by equality (fact, `Plan.lean:115-121`). The CandidateId (§2.4) is a key, not a contract
+  (Rs-1). The check must still recompute the requirement from the structure (point 1 above). An
   equal id or key never admits a claim on its own.
-- **R2 forces a choice before generator-issued and harness-issued claims coexist.** With the
+- **Rs-2 forces a choice before generator-issued and harness-issued claims coexist.** With the
   current rule, a generator-issued `proven` claim and a harness-issued `tested` claim with the same
   id, subject and range would let the weaker one decide. As an interim rule for the issuing path
-  C7: issue under ids that are distinct per kind of evidence. That leans on the convention that R1
-  warns about, and the maintainer's decision on R2 should replace it.
-- **R3 constrains the product's derived candidates.** In the Draft, values are derived from the
+  C7: issue under ids that are distinct per kind of evidence. That leans on the convention that Rs-1
+  warns about, and the maintainer's decision on Rs-2 should replace it.
+- **Rs-3 constrains the product's derived candidates.** In the Draft, values are derived from the
   offer: `maxError` comes from the realization's accuracy (`Offer.values` [D] `:169`), so the bound
   is tied to the realization and its proof by construction. The raw `Selection.Candidate` remains
   a bypass: a hand-written candidate with an empty `own` (fact, [D] `Offer.lean:61-62`). The
   product path should take candidates only from `Offer` (proposal: `toCandidate` stays internal,
   as the API table already marks it).
-- **R4 matches the product path.** `Plan` requires `Fit`, and `Realization` requires `realizes`.
+- **Rs-4 matches the product path.** `Plan` requires `Fit`, and `Realization` requires `realizes`.
   A `tested` level is reachable only as a claim status at `Request.evidence = .tested`, never as a
   `Realizes`.
 
 ### 3.4 Gaps
 
-- **G1. Printer assumptions.** A generator-issued `proven` claim that honestly names the printer
+- **Gap-1. Printer assumptions.** A generator-issued `proven` claim that honestly names the printer
   and semantics assumptions fails `Plan.check`, which uses the plain `check` (`Plan.lean:127`).
   The existing fixtures issue `proven` with none (`Examples.lean:294`). The options:
   - allow those names through the shared policy (#856, Q1);
   - scope the claim to the AST value and not the printed text, which changes the subject;
   - keep the global trusted-printer reading of the security model.
-- **G2. Theorem names.** The evidence string names a theorem; nothing checks that the theorem
+- **Gap-2. Theorem names.** The evidence string names a theorem; nothing checks that the theorem
   proves the intended proposition (#174).
-- **G3. No artifact check.** No check compares the written file with the subject. Evidentc writes
+- **Gap-3. No artifact check.** No check compares the written file with the subject. Evidentc writes
   no files.
-- **G4. Inventories.** An inventory has no issuer (#774, #733, #789).
-- **G5. Test levels.** `tested` is one level, so a sampled record meets it (#185; KSAMP of R1).
-- **G6. No issuer field.** `Assurance.Claim` has no field for the issuer, so the separation in
+- **Gap-4. Inventories.** An inventory has no issuer (#774, #733, #789).
+- **Gap-5. Test levels.** `tested` is one level, so a sampled record meets it (#185; KSAMP of Rs-1).
+- **Gap-6. No issuer field.** `Assurance.Claim` has no field for the issuer, so the separation in
   §3.2 can be enforced only by the path that builds claims (C7), not by the data.
 
 ---
 
+### 3.5 The scope of a guarantee (decided (b), with proposals)
+
+**Decided.** A measured error guarantee is usable only within the execution conditions under
+which its evidence holds. A property proven independent of the environment should be shareable
+across sites and candidates. Generators may build proofs. The conditions for issuing `proven` and
+the treatment of allowed assumptions are decided separately.
+
+**Proposal**
+
+- **Measured (tested) guarantees carry their conditions.** A tested claim names its execution
+  conditions (target, toolchain, device, build profile) in a machine-read form, and a requirement
+  reads it only for an execution site within those conditions. Today the only machine-read
+  restriction is the subject (site name and text) and the range; the environment is not read
+  (fact: `Claim` fields, `Assurance.lean:954-964`; Rs-1's environment row is "redundant with the
+  allowed names" at 44c4ddc). Until an environment field exists, the subject must name the
+  execution site (C5), so that a measurement on one site never serves another.
+- **Environment-independent proofs are shared, not copied.** The `realizes` proof is about the
+  implementation and the model and reads no site (fact, `Realization.lean:100-103`). After the
+  site moves to the offer (§5, E1), one proof keyed to the ImplId serves every offer with that ImplId; it alone never makes
+  a CandidateId proven: its use at a site needs the CandidateId-keyed code link, and a
+  refutation on that CandidateId blocks it (§2.4 rules 4 and 6). Tested evidence is keyed to the
+  CandidateId and its conditions and is never reused (rule 6). A claim about the printed text stays per (site, text), because the printer and the target
+  semantics are per target (§3.4 Gap-1).
+- **Generators may build proofs** (decided). They must be kernel-checked terms: no
+  `native_decide` or `bv_decide` in Evident (`docs/security-model.md:91`).
+- **Gap-1 stays open**, with the options listed in §3.4.
+
+---
+
 ## 4. Boundaries for the other areas of responsibility
+
+**Decided (a) changes what is stable.** Every 1805fe4 name in the table is *temporary*: it remains only until the rebuild
+Drafts of §5 land; those in §5.3 are replaced, with no adapter. Work in another area should depend
+on the responsibilities and theorems (for example order independence and the report by reference),
+which §5.2 keeps, rather than on the 1805fe4 signatures.
 
 The stable interface is `main` at `fee578ce` plus the Draft at `1805fe4`, and only the names in
 the #866 API table as approved. Work that relies on a *(proposed)* name relies on a proposal. Tests marked *reference* live in unmerged research (b70b6ea, #850, #855, 44c4ddc) and are not stable interfaces; the stable tests are those on main or 1805fe4.
 
 | Responsibility | May rely on (fixed commit, names) | Must not assume | Contract tests that would detect a break |
 |---|---|---|---|
-| **Search algorithms** | 1805fe4: `Offer.generate`, `generate_perm`, `generate_ok`, `generate_error`, `generate_best_first` (optimal only within the list given), `selectFeasible_further`, `Offer.dropped`, `DropReason` | that a name identifies a candidate (D1 changes this); that `FitDecision` has two cases (D3); that a refusal means infeasibility over a domain (no search outcome yet, #862); the location of the site (D2); lazy or streamed input (the input is an eager `List`) | `generate_perm` and `selectFeasible_perm` (1805fe4); *reference:* the permutation `#guard`s of [X] `DeriveExamples.lean:313-314`; a future control: a stopped search is not reported as `refused` (C6) |
-| **Generated-library layout, Export, Visibility** | main: `Code`, `Code.print`, `subject`, `Plan.toRust?`/`toWgsl?`, `toRust?_name` `:684`, `Target.validName`, `GenerationRequest` (`Evidentc/GenerationRequest.lean:153-180`, `check` `:323`); 1805fe4: `Offer.Generated.code`, `Offer.subjectRef` | that `generate` writes files; that the function name is free (it is part of the subject, so renaming invalidates every claim); that an output language implies an execution site (C5) | the `#guard`: a claim about the text under another name is refused (`Plan.lean:95-98`, documented there); `toRust?_name`, `toWgsl?_name`; a future control: the written file's digest equals `subjectRef` |
-| **Assurance model and evidence** | main: `Assurance.Claim`, `Requirement`, `check`, `checkAllowing`, `checkComplete`, `Plan.claimRequirement`, `Plan.check_evidence`; 1805fe4: `Offer.claimRequirement_eq`, `supportingClaims`, `ServesSpec`, `mem_supportingClaims_iff_spec`, `generate_meets_profile`, `generate_foreign_claim_unused` | that `Plan.check` reads `p` (it does not; `generate_meets_profile` covers the selection only); that a level other than `proven` or `tested` can be asked (`Further.asks_guarantee`, `Plan.lean:204`); that the identifier equality of R1 is accepted; that a choice on R2 or R3 has been made | the fixtures of `Negative.lean` (e.g. `direct_not_fit_full` `:154`, the impostor); `impostor_evidence` ([D] `OfferExamples`); *reference:* the `Candidate.profile` mutants of #853's trials (#850, #855) and R1's controls K1–K7 and KID (44c4ddc) |
+| **Search algorithms** | 1805fe4 *(temporary)*: `Offer.generate`, `generate_perm`, `generate_ok`, `generate_error`, `generate_best_first` (optimal only within the list given), `selectFeasible_further`, `Offer.dropped`, `DropReason` | that a name identifies a candidate (D1 changes this); that `FitDecision` has two cases (D3); that a refusal means infeasibility over a domain (no search outcome yet, #862); the location of the site (D2); lazy or streamed input (the input is an eager `List`) | `generate_perm` and `selectFeasible_perm` (1805fe4); *reference:* the permutation `#guard`s of [X] `DeriveExamples.lean:313-314`; a future control: a stopped search is not reported as `refused` (C6) |
+| **Generated-library layout, Export, Visibility** | main: `Code`, `Code.print`, `subject`, `Plan.toRust?`/`toWgsl?`, `toRust?_name` `:684`, `Target.validName`, `GenerationRequest` (`Evidentc/GenerationRequest.lean:153-180`, `check` `:323`); 1805fe4 *(temporary)*: `Offer.Generated.code`, `Offer.subjectRef` | that `generate` writes files; that the function name is free (it is part of the subject, so renaming invalidates every claim); that an output language implies an execution site (C5) | the `#guard`: a claim about the text under another name is refused (`Plan.lean:95-98`, documented there); `toRust?_name`, `toWgsl?_name`; a future control: the written file's digest equals `subjectRef` |
+| **Assurance model and evidence** | main: `Assurance.Claim`, `Requirement`, `check`, `checkAllowing`, `checkComplete`, `Plan.claimRequirement`, `Plan.check_evidence`; 1805fe4 *(temporary)*: `Offer.claimRequirement_eq`, `supportingClaims`, `ServesSpec`, `mem_supportingClaims_iff_spec`, `generate_meets_profile`, `generate_foreign_claim_unused` | that `Plan.check` reads `p` (it does not; `generate_meets_profile` covers the selection only); that a level other than `proven` or `tested` can be asked (`Further.asks_guarantee`, `Plan.lean:204`); that the identifier equality of Rs-1 is accepted; that a choice on Rs-2 or Rs-3 has been made | the fixtures of `Negative.lean` (e.g. `direct_not_fit_full` `:154`, the impostor); `impostor_evidence` ([D] `OfferExamples`); *reference:* the `Candidate.profile` mutants of #853's trials (#850, #855) and Rs-1's controls K1–K7 and KID (44c4ddc) |
 | **Lowering and calling conventions** | main: `Lowering` (`model`, `arity`, `agrees`) `:302`, `Convention` `:264`, `wordConvention` `:278`, `Bounds` `:293`, `Lowering.range` `:314`; `Transform.Checked` and `Pass` (`Transform/Pass.lean:51`, `:120`), `u64Native` (`Transform/Repr.lean:107`) | that `Plan.Lowering` is a `Checked` instance (it is not, #373); that conventions with several words reach code (`Code` is a `u32` function, `docs/architecture.md:5`); that parameter names are free (the range is keyed by them, `Lowering.range`) | `Plan.check_evidence` (range on params); `u64Native_loHi_refuted` (`Repr.lean:263`); *reference:* `directM_eq` and the related `rfl`s ([X] `:233-235`) |
-| **Downstream validation** | 1805fe4, user tier of the #866 table: `Offer.generate`, `Generated`, `GenerationRecord`, `GenerationRefusal`, `DropReason`, `Offer.report` and its characterization theorems | that the feature is product (it is a Draft); that the record shows the text of excluded offers (it shows digests); that agreement of examples is a theorem (it is `#guard`) | the `#guard`s of `GenerateExamples` (inverting a guard fails, #866); `report_subjects`; the generated text compared with an oracle that does not read Lean (as in #794) |
+| **Downstream validation** | 1805fe4 *(temporary)*, user tier of the #866 table: `Offer.generate`, `Generated`, `GenerationRecord`, `GenerationRefusal`, `DropReason`, `Offer.report` and its characterization theorems | that the feature is product (it is a Draft); that the record shows the text of excluded offers (it shows digests); that agreement of examples is a theorem (it is `#guard`) | the `#guard`s of `GenerateExamples` (inverting a guard fails, #866); `report_subjects`; the generated text compared with an oracle that does not read Lean (as in #794) |
 
 **What the integrated architecture relies on from the assurance model (aligned with §3.3).**
 
 - Only the product `Assurance` names listed above.
 - No adoption of method C or D, of `ForAsk` or `selectFor`, or of `Valued2` until the maintainer
   decides.
-- Under R3, `Offer` must stay the only product source of candidates for the derived path. Under
-  R2, every design of the issuing path C7 must state which ids it uses.
+- Under Rs-3, `Offer` must stay the only product source of candidates for the derived path. Under
+  Rs-2, every design of the issuing path C7 must state which ids it uses.
 
 ---
 
-## 5. The path to the product, centred on #866 (current placement rules, no merge assumed)
+## 5. The rebuild plan (decided (a); types and signatures are proposals)
 
-**Facts**
+### 5.1 Placement facts that still apply
 
-- `Offer`, `Feasible` and `Generate` belong to no placed unit (#828, #847).
-- `Candidate.own` changes the placed unit `realization-selection/select`
-  (`governance/units/realization-selection/select.json`). That is change kind 5b
-  (`docs/placement-policy.md:287`), proposed by #853. Both of #853's trials are "refuted as
-  registered", so #853 stays a Draft for the maintainer.
-- The destination `evidentc-core` admits by incubation only: a trial is needed, with an incubation
-  record, an independent review and a mapping (`placement-policy.md:46-103`).
-- Its semantic-assurance requirement is `proven`, from theorems with axiom reports
-  (`:193-201`).
-- A pull request that adds more than one unit needs the maintainer's own approval (`:99`).
+- **Design approval is not placement.** The maintainer approved the direction (a). Placement,
+  unit changes and merging still follow the placement policy.
+- **Two placed units are affected.** Removing `Realization.site` retires a field of the placed
+  unit `computation-realization/relation`. Moving the site into `Plan` restates theorems of the
+  placed unit `realization-plan/check`. Each is a retirement or a change of kind 5b, which needs
+  the maintainer's own approval (`docs/placement-policy.md:287`, `:272`).
+- **`Candidate.own` is still a 5b change** of `realization-selection/select` (#853). Both of its
+  trials are "refuted as registered", so it waits for the maintainer.
+- **The shared cores admit by incubation only.** The trial code lives in an experiment or research
+  directory (route 3, `placement-policy.md:64`). One unit per PR stays inside the delegation
+  (`:99`).
+- **No compatibility layer.** The 1805fe4 names below are replaced, not kept beside new ones
+  (decided (a)).
 
-**Proposed sequence**
+### 5.2 Proposed types and public signatures, per module
 
-| Step | Unit (proposed name) | Change kind | Evidence | Who decides |
+All names below are *(proposed)*. `Site` is today's `Backend.Target`; C5 (execution site apart
+from output language) is a later Draft, E5.
+
+**E1. `Evident.Computation.Realization` (Evident; Draft against the placed unit)**
+
+```lean
+structure Implementation (I : Interface α) where
+  impl : I.ρ → I.σ
+  label : String                                   -- reports only
+structure Contract (m : α → Nat) (I : Interface α) where
+  domain : α → Prop                                -- predicate; interval form in Rg (D4)
+  accuracy : Accuracy
+def Contract.Holds (c : Contract m I) (f : I.ρ → I.σ) : Prop := Realizes m I.readIn I.readOut c.domain c.accuracy f
+structure Realization (m : α → Nat) (I : Interface α) where   -- the proven special case
+  impl : Implementation I
+  contract : Contract m I
+  realizes : contract.Holds impl.impl
+-- no `site`, no `claim`, and no site index `κ`
+
+structure Need (κ α : Type) where                  -- unchanged: interface, space, accuracy, sites
+structure Fit (need : Need κ α) (c : Contract m need.interface) (s : κ) : Prop where
+  covers : ∀ a, need.space a → c.domain a
+  accuracy : c.accuracy.implies need.accuracy = true
+  site : need.sites s = true
+```
+
+- `Fit.meets` and `Fit.serves` keep their meaning. They take a `Realization`, a site and a
+  `Fit need r.contract s`.
+- New: `Fit.of_le`, a fit for a smaller `space` and a weaker accuracy.
+- The proof is about `impl` and reads no site, so it is shared by every offer with the same
+  ImplId (§2.4 rule 6); adoption at a site still needs the code link.
+
+**P1. `Evidentc.Realization.Plan` (Draft against the placed unit)**
+
+```lean
+structure Lowering (conv : Convention I) (f : Implementation I) where   -- indexed by the implementation
+  model : Frontend.Model
+  arity : ∀ x, (conv.args x).length = model.params.length
+  agrees : ∀ x, conv.read (model.denote (conv.args x)) = f.impl x
+structure Plan (m : α → Nat) (need : Need Site α) where
+  chosen : Realization m need.interface
+  site : Site
+  fit : Fit need chosen.contract site
+def Plan.code? (p : Plan m need) (l : Lowering conv p.chosen.impl) (name : String) : Except Refusal Code
+def Plan.claimRequirement (req) (p) (l) (b) (code) : Assurance.Requirement   -- subject from CandidateId
+```
+
+- One lowering serves every site.
+- `Plan.code?` reads `p.site`.
+- `claimRequirement` builds its subject from the CandidateId and never reads a claim id (on
+  [main] it reads `p.chosen.claim`, `Plan.lean:369`). The lookup key is derived from the
+  EvidenceId parts.
+- Restated theorems: `check_ok_iff`, `check_evidence`, `check_admits`, `check_refused*`,
+  `toRust?_meets`, `toWgsl?_meets`, `toRust?_name`, `toWgsl?_name`, `toRust?_checked`,
+  `toWgsl?_checked`.
+- New: `code?_path`.
+
+**Rg. `Evidentc.Realization.Range` (new): the range as a predicate plus an interval form**
+
+```lean
+structure RangeForm (need : Need Site α) (conv : Convention need.interface) where
+  intervals : List Assurance.Interval
+  sound : ∀ x, need.space (need.interface.readIn x) → Within intervals (conv.args x)
+  complete : Option (∀ x, Within intervals (conv.args x) → need.space (need.interface.readIn x))
+def RangeForm.bounds (f : RangeForm need conv) : Bounds need conv
+
+structure DomainForm (conv : Convention I) (c : Contract m I) where   -- over the contract: no proof needed
+  intervals : List Assurance.Interval
+  sound : ∀ x, Within intervals (conv.args x) → c.domain (I.readIn x)
+
+inductive Cover (need) (c : Contract m need.interface) : Type where
+  | covered (h : ∀ a, need.space a → c.domain a)
+  | notCovered (h : ¬ ∀ a, need.space a → c.domain a)
+  | unknown
+def coverCheck (f : RangeForm need conv) (d : DomainForm conv c) : Cover need c
+def decideFit (cv : Cover need c) (s : Site) : FitDecision need c s   -- combines cover, accuracy and site
+```
+
+- `RangeForm.bounds_intervals`: the bounds have the form's intervals.
+- `coverCheck_covered`: on `Domain.sub` it gives `covered`, which is the range part of the fit
+  only. That `Realizes` already includes coverage (`Realization.lean:102`) is what lets the
+  domain side be stated over words.
+- `coverCheck_notCovered`: `notCovered` only when `complete` is present and a witness word lies
+  outside; otherwise `unknown`.
+- `decideFit_fits_iff`: `fits` exactly when the range is `covered`, the accuracy implies the
+  need's (decided) and the site is admitted (decided). An `unknown` cover with a decided accuracy
+  and site gives `unknown .domain`. An undecided accuracy or site never occurs, since both are
+  `Bool`.
+
+**O1. `Evidentc.Realization.Offer` (rebuilt)**
+
+```lean
+inductive FitDecision (need : Need Site α) (c : Contract m need.interface) (s : Site) : Type where
+  | fits (h : Fit need c s)
+  | unfit (why : FitReason) (h : ¬ Fit need c s)
+  | unknown (why : FitReason)                              -- D3: no proof either way
+
+structure Entry (need : Need Site α) (impl : Implementation need.interface) (s : Site) where
+  contract : Contract m need.interface
+  fit : FitDecision need contract s
+  proof : Option (contract.Holds impl.impl)                -- environment-independent proven evidence
+
+structure Offer (m : α → Nat) (need : Need Site α) (conv : Convention need.interface) where
+  impl : Implementation need.interface
+  lowering : Lowering conv impl                            -- per ImplId
+  site : Site                                              -- was Realization.site
+  language : Target                                        -- D8, apart from the site (C5)
+  entries : List (Entry need impl site)                    -- contract, fit and proof kept paired
+  label : String                                           -- reports only
+
+def Offer.implId (o : Offer m need conv) : ImplId            -- from o.lowering.model, m, conv
+def Offer.candidateId (o : Offer m need conv) : CandidateId  -- implId, site, language
+def Offer.plan? (o : Offer m need conv) (e : Entry need o.impl o.site) : Option (Plan m need)
+def Offer.asks (o) (e : Entry …) (req : Request) (b : Bounds need conv) (code : Code) :
+    List Assurance.Requirement     -- from the fitting entry e; includes the D6 link when proven is asked
+def Offer.values (o) (e : Entry …) : List (Metric × Nat)
+```
+
+- `plan?_some_iff`: a plan exists for an entry exactly when its fit is `fits` and its proof is
+  present. A `proven` request requires both the entry's proof and the D6 link, so the proven path
+  is not weakened (#867 result 2).
+- **A tested-only entry never becomes code.** Without a proof, `plan?` is `none`
+  (`plan?_some_iff`), so such an entry is selection data only. That matches Rs-4: tested evidence
+  gives no `Realizes` and no `Plan`.
+- `asks_link`: when `req.evidence = .proven`, `asks` contains the CandidateId-keyed code-to-model
+  link requirement (§2.4 rule 6).
+- `asks_eq`: the remaining requirement equals `Plan.claimRequirement` of `plan? e`, with its subject
+  computed from the CandidateId.
+- `values_entry`: the values, including the error bound, are read from the same entry's contract.
+- `candidateId_subject`: the subject is a function of `candidateId`. The converse is not claimed
+  (§2.4 rule 8).
+
+**O2. `Evidentc.Realization.Collect` (new): merging and collisions on CandidateId**
+
+```lean
+inductive Collision where
+  | contradictory (id : CandidateId) (marker : String)   -- one contract marker, `fits` and `unfit`
+def Offer.collect (offers : List (Offer m need conv)) : Except (List Collision) (List (Offer m need conv))
+```
+
+- `collect_ok_iff`: the result has one offer per CandidateId. The entries of offers with one
+  CandidateId are concatenated: each keeps its contract, fit and proof, and the labels are kept.
+  Entries with different contracts are **not** merged into one verdict.
+- `mem_collect`: every input entry is in exactly one result offer. Nothing is dropped silently.
+- `collect_error_iff`: a collision is reported exactly for one CandidateId with one contract marker
+  and contradictory decided verdicts. `unknown` beside `fits` is not a
+  collision.
+- `collect_perm`: the result does not depend on the order of the input, up to permutation.
+- Which fitting entry builds the requirements and `values` is chosen before the selection (Q-i8).
+- An evidence record whose contract kind is outside the closed list is not a collision of
+  `collect`. It refuses the ask that reads it and is reported, as an exclusion reason
+  `unknownContractKind` *(proposed)*. The kind of an entry is computed from its contract
+  (`Contract.kind : Contract m I → ContractKind` *(proposed)*, a closed enumeration), so `Entry`
+  needs no kind field.
+- **Typing note.** Offers with one CandidateId may have different `impl` values with equal models.
+  Moving an entry from one offer to the representative needs `impl_eq_of_model_eq` and `funext`,
+  to transport its `proof : contract.Holds impl.impl`.
+- Changes in `Selection` (placed unit, with step 4):
+  - `Selection.Candidate` is keyed by `CandidateId`, and `Decision.duplicateNames` becomes
+    `duplicateKeys` ([main] `Select.lean:457`).
+  - **`duplicateSubjects` is kept** (§2.4 rule 8).
+  - The tie rule orders by key or by a stated order, never by the label.
+
+**Fs. `Evidentc.Realization.Feasible` (rebuilt on O1 and O2)**
+
+```lean
+inductive DropReason where
+  | unfit (why : FitReason) | fitUnknown (why : FitReason)
+  | siteNotAdmitted (s : Site) | siteUnavailable (s : Site) | notGenerated (r : Refusal)
+def Offer.selectFeasible (input : GenerationInput m need conv) :
+    Except Record (Offer.Selected m need conv)
+```
+
+- Kept, restated on the new types: `selectFeasible_ok`, `_error`, `_refuse`, `_further`,
+  `_perm`, `feasible_iff_check`.
+- New: `dropReason?_fitUnknown`. An `unknown` fit is never reported as `unfit` or as
+  infeasibility.
+
+**Gn. `Evidentc.Realization.Generate` (rebuilt; it keeps the responsibility of #866)**
+
+```lean
+structure GenerationInput (m) (need) (conv) where   -- F14, now in scope because signatures are reconsidered
+  request : Request
+  range : RangeForm need conv
+  claims : List Assurance.Claim
+  available : List Site
+  name : String
+  quality : Quality.Requirement
+  offers : List (Offer m need conv)
+
+structure GenerationPath where              -- decided (d): the generation path is recorded
+  stages : List String                      -- e.g. frontend, Model.toChecked, toRust?
+  site : Site
+  siteChosenAt : String                     -- when the site was chosen (§7 Fd-8)
+
+structure GenerationRecord where
+  selection : Record          -- by reference
+  dropped : List (CandidateId × DropReason)
+  support : List (Assurance.Requirement × List Assurance.Claim)
+  path : GenerationPath
+
+inductive GenerationRefusal where
+  | collisions (cs : List Collision)
+  | selection (r : Record) (dropped : List (CandidateId × DropReason))
+
+def Offer.generate (input : GenerationInput m need conv) :
+    Except GenerationRefusal (Offer.Generated m need conv)
+```
+
+- Kept, restated: `generate_ok`, `generate_ok_iff`, `generate_error`, `generate_perm`,
+  `generate_meets_profile` (if `p` stays, see Q-p below), `generate_own_support`,
+  `generate_foreign_claim_unused`, `generate_refuse`, `generate_tie`, `generate_within`,
+  `generate_best_first`, `generate_of_only`, `report_*`, `mem_supportingClaims_iff_spec`.
+- New:
+  - `generate_collision`: a collision of `collect` gives `collisions`, and no code.
+  - `generate_path`: the recorded stages are the stages that produced `code`.
+  - `generate_shared_proof`: two offers with one ImplId at two sites rest on one proof; neither is
+    proven without its own CandidateId-keyed code link (§2.4 rule 6).
+- The caller's profile `p` is left out of `GenerationInput` until the shared policy (#856) is
+  decided. That is Q-p in §6.
+
+### 5.3 What is dropped (no adapters)
+
+- `Realization.site`, `Realization.claim`, the site index `κ` of `Realization`, and `Fit` reading the site of a realization. `Fit` now takes the site.
+- In #870: `Key.thm`, `Key.claim` and `accuracy` in `Key`, and name-based `collides`.
+- A single `fit` or `proof` per offer: replaced by paired `entries`.
+- `Selection.Decision.duplicateNames`, replaced by `duplicateKeys`.
+- `Plan.chosen.site` as the source of the site.
+- `FitDecision` with two cases, indexed by a realization: restated with three cases and indexed by
+  a contract and a site (§5.2 O1).
+- `Offer.chosen`, replaced by `impl`, `contract` and an optional `proof`.
+- The positional signatures of `generate` and `selectFeasible`, replaced by `GenerationInput`.
+- `GenerationRefusal` as a structure, now an inductive.
+- `DropReason` keyed by the realization's name, now by `CandidateId`.
+- The name marks `name@site` and `atSite` of b70b6ea. They are not needed once the site is a
+  field of the offer.
+- Public `Offer.code?`, `Offer.toCandidate` and `toCandidate_spec`, which become private (Rs-3:
+  `Offer` is the only source of candidates).
+
+### 5.4 Order of the Draft PRs
+
+| # | Draft | Depends on | Must state | Who decides placement |
 |---|---|---|---|---|
-| 1 | `realization-selection/select`: responsibility extended to own requirements (#853) | 5b, a change to the policy | a trial that holds, or a decision on the evaluation criterion that #853 raises. Trial results may not loosen a criterion | **maintainer** |
-| 2 | `realization-selection/select`: add `Candidate.own` and the changed `Candidate.profile` (from #828) | update (kind 4, plus restated theorems under 5a: `selectWith_claims_perm` and the related theorems keep their meaning for `own = []`) | the placement report at the head; the restated theorems listed with their old and new statements | delegated before 0.1, if the conditions hold |
-| 3 | `realization-offer/generate` *(proposed)*: owner `Evidentc.Realization`; modules `Offer`, `Feasible`, `Generate` and their examples. Responsibility: "from offers of realizations to the code of the one offer whose plan passes `Plan.check`, with the record by reference" | new unit in `evidentc-core` | Incubation record `docs/incubation/realization-offer.md`. Trial: code in an experiment or research directory that uses `Offer.generate`, on a branch with a Draft PR (route 3, `placement-policy.md:64`). `DeriveExamples` would have to move into such a directory; leaving it out of the unit's modules is not enough. Theorems with axioms in `propext`, `Classical.choice` and `Quot.sound` (#866 Verification). The `#guard` results are evaluated and are not claims | delegated before 0.1 for one unit per PR; splitting it into three units means three PRs |
-| 4 | Decisions D1–D4 and D8 (C1–C5) | Before step 3: new or changed theorems inside the trial. After step 3: kind 4 or 5a if conservative. Changing identity or removing `Realization.site` is a retirement or 5b | a trial of each changed part | the maintainer for any retirement or 5b; C5 touches `Plan` (the placed unit `realization-plan/check`) |
-| 5 | F9 (`errorBound` and `supportingClaims` into Evident) | new Evident unit, placed first (`placement-policy.md:97`) | — | on hold (maintainer) |
+| 1 | E1 `Realization` without the site | — | `Fit.meets`, `Fit.serves`, `Fit.of_le` | maintainer (retirement in a placed Evident unit) |
+| 2 | P1 `Plan` with `site` and `siteOk` | 1 | the restated `Plan.*` theorems; `code?_path` | maintainer (restated theorems in a placed unit) |
+| 3 | Rg `Range` | 2 | `bounds_intervals`, `coverCheck_*`, `decideFit_fits_iff` | delegated before 0.1 (new unit) |
+| 4 | Select `own` (#853, #828 part) and the candidate key (`duplicateKeys`) | — | the `Candidate.profile` theorems of #828; `selectWith_duplicateKeys_iff` | maintainer (5b) |
+| 5 | O1 `Offer` | 2, 3, 4, §2.4 | `plan?_some_iff`, `asks_link`, `asks_eq`, `values_entry`, `candidateId_subject` | **maintainer approval of the new public names**, then one unit per PR (with 6–8 as one feature) |
+| 6 | O2 `Collect` | 5 | `collect_*` | maintainer approval of the new public names, then one unit per PR |
+| 7 | Fs `Feasible` | 6 | the restated `selectFeasible_*`; `dropReason?_fitUnknown` | maintainer approval of the new public names, then one unit per PR |
+| 8 | Gn `Generate` | 7 | the restated `generate_*`, `generate_collision`, `generate_path`, `generate_shared_proof` | maintainer approval of the new public names, then one unit per PR |
+| 9 | Trial: derived offers and an independent reference, in a research directory | 8 | §7 Fd-9: a reference built without reading the plan | incubation record |
+| 10 | E5 / C5: execution site apart from output language | 2 | the subject names both | maintainer (restates `Plan`) |
 
-**Recommendation (proposal).** Settle C1–C3 in the Draft before step 3, so that they do not become
-post-placement 5b changes. Keep C4 in Evidentc. Defer C5 to its own trial after C1.
-
-**What needs the maintainer**
-
-- step 1;
-- any PR with more than one unit;
-- any change to Evident's `Realization` or `Need`;
-- the R1, R2 and R3 choices of the evidence-contract research;
-- G1 (§3.4);
-- F9 and F14.
+#866, #847, #844 and #828 (the Offer part) are superseded by 5–8. Their review findings and the
+#866 API table are the starting checklist for what each new theorem must keep.
 
 ---
 
@@ -343,28 +751,86 @@ post-placement 5b changes. Keep C4 in Evidentc. Defer C5 to its own trial after 
 
 1. **Q1, printer assumptions.** Do a generator-issued `proven` claim's printer and semantics
    assumptions go in `assumptions`, so that the shared policy (#856) must allow them? Or does the
-   subject move to the AST value (G1)?
-2. **Q2, the structural key.** What identifies the `realizes` theorem and the domain in the key
-   (declaration name, a C4 interval form, or both)? Which differences make two entries
-   conflicting (refused) rather than identical (merged)? Is the change of `leastName` order
-   acceptable?
-3. **Q3, validating D2.** What trial would falsify it? For example: one proof of a realization,
-   offered at two sites, must give the same result as two hand copies, minus the name marks.
-   `Realization.site` would be read nowhere.
-4. **Q4, R2.** Split the ids at the issuer, or revise `Requirement.Serves` (maintainer)?
-5. **Q5, R1.** Method C or D for the product, and with it how much over-refusal is acceptable
+   subject move to the AST value (Gap-1)?
+2. **Q2, identity.** Proposed in §2.4 (three identities). Its open questions follow as Q-i1 to
+   Q-i9.
+3. **Q3, validating D2** (the direction is decided). Which trial falsifies the move? For example:
+   one realization with one proof, offered at two sites, must give the result of two hand copies,
+   and nothing may read a site of the realization (E1 removes it).
+4. **Q4, Rs-2.** Split the ids at the issuer, or revise `Requirement.Serves` (maintainer)?
+5. **Q5, Rs-1.** Method C or D for the product, and with it how much over-refusal is acceptable
    (KREF3, KF1, KCONV, KFUN)?
-6. **Q6, R3.** Is `Offer` the only exported source of candidates? Does `toCandidate` stay
+6. **Q6, Rs-3.** Is `Offer` the only exported source of candidates? Does `toCandidate` stay
    internal, and how is a hand-written `Candidate` kept off the product path?
-7. **Q7, D3 and #862.** Where is `unknown` reported: per offer (`DropReason.fitUnknown`), in the
-   search outcome, or both? Does an unknown fit block a claim of optimality?
-8. **Q8, D4.** Is the interval form only sound (it gives `Bounds`), or also complete (it lets the
-   library derive `unfit` on the domain)?
+7. **Q7, D3 and #862.** It is decided that an unknown fit is its own drop reason
+   (`DropReason.fitUnknown`). Still open: does an unknown fit, or a stopped search (§7 Fd-6), block a
+   claim of optimality over the list?
+8. **Q8, D4** (predicate plus interval is decided). Is `RangeForm.complete` optional, as in §5.2,
+   so that `unfit .domain` is derived only when it is given?
 9. **Q9, C5.** Does the subject of a claim name both the execution site and the language? Which
    (site, language) pairs are legal, and who states them: the environment, or the request?
-10. **Q10, the trial for step 3.** Step 3 needs the trial code in an experiment or research
-    directory (`placement-policy.md:64`). Which code goes there: `DeriveExamples` moved as it is, or a
-    new trial written against the unit as placed?
+10. **Q10, the trial.** Rebuild step 9 needs a research directory with derived offers and a
+    reference built without reading the plan (§7 Fd-9). Is `DeriveExamples` moved there, or is the
+    trial written anew against the rebuilt API?
 11. **Q11, D7.** Does a provider run at elaboration time (the `Fit` proofs are `Prop`s, [X]
     `:36-38`) while the search runs at run time over the offers already built? Or does the search
     also call providers?
+
+12. **Q-p, the caller's profile.** Does `GenerationInput` take a profile `p` beside the request,
+    or does the shared policy (#856) replace it? It is left out until then (§5.2 Gn).
+13. **Q-f, family theorems.** Who issues the claim of each derived candidate from one family
+    theorem, and is a claim of that kind per candidate or shared (§7 Fd-7, §3.5)?
+14. **Q-g, Gap-1.** The conditions for issuing `proven` and the treatment of allowed assumptions are
+    to be decided separately (decided (b)). The options are those of §3.4 Gap-1.
+
+15. **Q-i1, persistent ImplId.** Outside one elaboration, `m` and `conv` can be named only by
+    declaration names. Are names of the specification and the convention acceptable there, being
+    names of the interface and not of evidence?
+16. **Q-i2, model equality.** Should `Frontend.Model` derive `DecidableEq`, or should records use
+    a digest of a canonical printing (a trusted assumption against collisions)?
+17. **Q-i3, domain marker.** For merging, is contract equality decided by the interval form only,
+    or by a declared marker? Two predicates with one interval then share a marker.
+18. **Q-i4, Rs-2.** Does the rule of §2.4 (rules 3–5) replace the interim per-kind ids of §3.3? It
+    keeps the status out of the key, keeps today's "weakest decides" over every record with one
+    id, subject and range unchanged, and adds that overlapping refutations block. Narrowing it is
+    Q-w. Should a kernel proof override weaker records?
+19. **Q-i5, execution conditions.** Which vocabulary (device, driver, compiler, flags), and which
+    containment order allows reuse? Today there are only the `assumptions` names.
+20. **Q-i6, the code link.** What evidence of `code ↔ model` at a CandidateId is enough to adopt
+    an ImplId proof at `proven`, given that the printer is trusted?
+21. **Q-i7, site and language.** With one `Target` for both, can one WGSL text run at two sites
+    (two GPUs)? That needs a separate site type (C5), or the execution site in the subject (§2.4
+    rule 8).
+22. **Q-i8, several entries.** When one candidate has several fitting entries, which entry
+    builds the requirements and `values`, and what does the decision report?
+23. **Q-i9, prerequisites and unverified points.** The EvidenceId key needs a comparable contract
+    tag (Q-i3) and a vocabulary of conditions (Q-i5). Neither the injectivity of the printer nor the
+    absence of digest collisions is verified; neither is assumed above.
+
+24. **Q-w, narrowing "weakest decides" (needs the maintainer).** Should "the weakest record
+    decides" be narrowed from every record with one id, subject and range to the records of one
+    contract (§2.4 rule 5)? It would let a proven record pass beside a same-id tested record for
+    another contract, which today's `Requirement.Serves` refuses. It loosens a placed guarantee
+    and is in no Draft step.
+
+---
+
+## 7. Research inputs from other lines of work (findings, not merged facts)
+
+Each item is a finding reported by another line of work and is cited as a finding. The column
+**Source** says what was checked here. "Reported, not verified here" means it was reported by
+another line of research, has no public record that this document can cite, and was not
+independently verified here.
+
+| # | Finding | Source | Where it acts in this design |
+|---|---|---|---|
+| Fd-1 | Plan generation does not apply the proven rewrites: `Plan.code?` calls `toRust?` / `toWgsl?` directly (`Plan.lean:344-359` at main fee578c) | checked here at main fee578c: `Plan.lean:344-359` (357c838, where it was reported, is an ancestor) | `GenerationPath` records that no rewrite stage ran. The `staticCost` values are those of the unrewritten program (consistent with [D] `Offer.lean:58-60`) |
+| Fd-2 | `Transform.Checked` (`Pass.lean:120`) is a different thing that shares a name with the plan path's "checked" program, so the two paths give different ASTs | partly checked here: `Transform/Pass.lean:120` defines `Checked`, and `Plan.code?` uses `Model.toChecked` ([main] `Plan.lean:347`). The AST difference is reported, not verified here | P1 and the lowering helpers keep the two names apart. `GenerationPath.stages` names the path taken. Stating `Plan.Lowering` as a `Checked` instance stays the long-term direction (#373) |
+| Fd-3 | Target semantics with NaN and rounding is a set of results, not a function (consistent with `Transform/Repr.lean`'s relational `assumedRust`) | reported, not verified here; consistent with `Transform/Repr.lean` (main) | A future float `Lowering` must state refinement into a set (`outRel`), not equality. The `u32` path is unaffected |
+| Fd-4 | `Realizes` already includes coverage, i.e. every input of the domain has a representation (`Realization.lean:102`) | checked here: `Realization.lean:102` (main) | Rg's `DomainForm` is stated over words without a separate coverage obligation |
+| Fd-5 | Pruning by "lower bound > best" is sound only when ties are refused. With "≥", all 438 ties in 3600 synthetic cases were missed | reported, not verified here | Search algorithms: under `leastName`, pruning must keep candidates whose bound equals the best |
+| Fd-6 | An exhausted budget is "unknown": neither optimal nor infeasible. Flat lists of tens of candidates can be enumerated fully | reported, not verified here | `SearchOutcome` (C6) reports `stopped` as unknown. A full enumeration of the given list is the default for small lists, so `generate_best_first` applies to the whole list |
+| Fd-7 | Each derived candidate needs its own claim. Who issues a claim from a family theorem (one theorem covering many candidates) is open | reported, not verified here | §3.2 and Gap-1. Proposed as Q-f in §6 |
+| Fd-8 | A plan record needs: references to its stages and their order; the site of each stage that has a choice; an index argument when it is ambiguous; the time at which the site was chosen when two sites are possible; the allowed alternatives; and the allowed capabilities (absent means none) | reported, not verified here | `GenerationPath` (Gn). Capabilities absent means none: no capability is assumed by default |
+| Fd-9 | Errors in stage order and in indices passed the transforms, and CPU and GPU agreed with each other. Only a reference built without reading the plan caught them | reported, not verified here | Rebuild step 9: the trial must include a reference independent of the plan (`docs/architecture.md:37-39`) |
+| Fd-10 | Identifiers are lookup keys only. Acceptance is by contract implication, because today the weakest record with the same id wins (`Requirement.Serves`, `Assurance.lean:1824`; Rs-2) | partly checked here: `Assurance.lean:1824`, `:2298-2302` (main); #867 `P10_limit` (Draft, `8884eb3`) | Lookup keys are derived from the EvidenceId parts (§2.4); `Realization.claim` is removed (§5.3). Acceptance on the product path stays `Assurance.check` until the maintainer decides Rs-1 and Rs-2 (Q4, Q5) |
