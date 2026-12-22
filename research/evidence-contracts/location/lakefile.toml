@@ -1,0 +1,13 @@
+# Location: when measured evidence applies, given where each stage of a plan ran
+# (PREREG-LOCATION.md as amended by PREREG-LOCATION-AMEND.md, its re-review response included).
+# Requires the weakest-record study by path, which brings the parent research package; reuses
+# their modules and changes none of them. Reads the product and changes none of it. No mathlib.
+name = "evidence-contracts-location"
+defaultTargets = ["Location"]
+
+[[require]]
+name = "evidence-contracts-weakest"
+path = "../weakest"
+
+[[lean_lib]]
+name = "Location"
