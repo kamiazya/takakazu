@@ -609,3 +609,45 @@ For each hypothesis of §4: proved, refuted or not built, with the theorem names
 tables of §5, the mutant table with its kill results and the property each flips, the decision
 table of §7, the axiom list, the registered count against 79, and the result of
 `../compose/check.sh`. Every claim is labelled.
+
+## Review response (registered before any build)
+
+The independent review found no blocking item. Three corrections and three nits, all registered
+before anything is built:
+
+1. **A degraded rule could tie with `issue2`.** The rule "read exhaustive parts as sampled" (no bound
+   except P∘P) passes tiers 1–3. The tier-4 comparison set held only proof cells, so it tied
+   there too. Two changes:
+   - The tier-4 comparison set now also contains the three separable cells P∘O, O∘P and O∘O.
+     On those cells, a rule that answers `est:no-bound` where `issue2` issues a true bound counts
+     as having refused a claim it could have issued, just as an outright refusal does.
+   - `RexhAsSmp` is registered as a rival, with two theorems:
+     - `rexhAsSmp_tier1`: it passes tier 1 on all 16 cells.
+     - `rexhAsSmp_loses_tier4`: on P∘O, O∘P and O∘O it issues no bound where `issue2` issues a
+       true bound.
+
+   Predicted: `RexhAsSmp` stops at tier 4. `RsampRefused` still issues the same bounds as `issue2`
+   on these cells, so the predicted tie between those two stands. `MexhAsSmp2` stays a mutant,
+   but its kill no longer rests on the definition of `issue2` alone: it is killed by
+   `rexhAsSmp_loses_tier4`'s cells.
+2. **Tier 5 does not rank.** What tier 5 would count was not fixed in advance, so it now reports
+   two figures only: the number of `Part` fields each rule reads, and the number of branches in
+   its definition. A tie left after tier 4 goes to the author. The predicted outcome of Q1/Q4 is
+   therefore "`issue2` and `RsampRefused` tie through tier 4; the author decides".
+3. **README-COMPOSE's remark on restricting `tool:separable` to exhaustive cells.** That remark says
+   the restriction passes tier 1. It is reported here as an error in that file's prose, as with
+   the CANCEL range:
+   - Under COMPOSE's own reading (an untagged claim built from run parts is an unconditional
+     bound), the untagged-exhaustive rule is false on the 9 cells with a sampled part.
+   - Under `reading2` it is false on 12 cells.
+
+   So the conclusion does not depend on adopting `reading2`. README-COMPOSE is not edited.
+
+Nits:
+- `admit_nothing_refused` and `issue2_agrees_bound` are marked "[proof], by definition".
+- `issueFor2` admits a request against a separable claim without carrying `tool:separable` over to
+  the request. A requester that needs the assumption to be visible reads it from the claim.
+- K2's "18 inputs" are 17 theorems, because STEP covers two inputs.
+
+**Registered count: 81** (rivals 8 → 10; the other families are unchanged), with 18 mutants. This
+section is pinned at the commit that adds it.
