@@ -1,10 +1,18 @@
 # Evidence contracts, P1-b: design B against design C′ (results)
 
-**Outcome under the registered rule: design C′ is excluded at step 1, because its build was invalidated twice
-(`PREREG-P1-AMEND.md` §10 step 1, §9). By HA5, the comparison is reported "not blind". Design B is the only
-design left, and the rule stops there.** Both invalidations of C′ have procedural causes, not design causes
-(§2.1). Steps 2–8 are computed below for information only. Step 2 also favours B: 71 against 80 unchecked
-user-written facts.
+**Outcome under the registered rule: design B. The comparison is reported "not blind" (HA5).** The registered
+texts give two readings of what C′'s second invalidation does, and both end with B (§2.1):
+
+- **R (literal §10).** Step 1 excludes a design whose build "was invalidated twice", so C′ is excluded and B is
+  the only design left.
+- **R′ (§9 and HA5).** A twice-invalidated design's results are "labelled 'not blind'", not removed. So C′ is
+  kept with that label, and step 2 decides for B: 71 against 80 unchecked user-written facts, a difference above
+  the tie threshold of 2.
+
+The two texts disagree, and which reading governs is the author's decision (§7). Both invalidations of C′ have
+procedural causes, not design causes. The observed origin of the second is a name the builder coined itself;
+recall cannot be excluded (§2.1). Every result below carries the "not blind" label. Steps 3–8 are computed for
+information only.
 
 - **Pre-registration.** `PREREG-P1.md` §8–§12, as amended by `PREREG-P1-AMEND.md` §9, §10 and §14 (HA4, HA5).
   The committed protocol is in `p1/`: `P1-BRANCH.md`, `SPEC.md`, `BUILDER-BASE.md`, `COUNTING.md`,
@@ -20,8 +28,8 @@ user-written facts.
   - **[code]**: from reading the code;
   - **[hyp]**: a hypothesis.
 
-  "Compiled" means that the integrator's build completed. No build was run for this report, because the build
-  slot was held by another study.
+  "Compiled" means that the integrator's build completed. Both builds also compile in the full tree
+  (`p1/REINTEGRATION.md`). No build was run for this report.
 - **Status.** This is research only. No product file and no P0 module changed (§2.1, step 1b). Whether anything
   moves into the product is the author's decision.
 - **Post-hoc counts.** Where the registered procedure gives no counting rule, this report writes one and labels
@@ -64,11 +72,17 @@ user-written facts.
   - Each adds exactly four files and changes no tracked file.
   - No `sorry`, `axiom`, `native_decide` or `bv_decide` occurs.
   - No warning comes from a `research/p1b/` file.
-  - The axiom listing of the re-run builds is not recorded.
-- **Re-integration is not recorded.** BUILDER-BASE §7 requires copying each `P1b/` into the full tree and building
-  it there, and that has not been done.
+- **Re-integration** (BUILDER-BASE §7; `p1/REINTEGRATION.md`) [compiled, proof].
+  - Both builds compile in the full tree, 105 jobs each.
+  - The only edits are import rewrites. There are 0 qualification edits and 0 other edits, so no builder
+    invalidation follows.
+  - `#print axioms` over every declaration the builds add uses `propext`, `Classical.choice` and `Quot.sound`
+    only. There are 307 declarations for X (170 written in the source) and 268 for Y (144). The listings are
+    `p1/reintegration-axioms-X.txt` and `p1/reintegration-axioms-Y.txt`.
+  - Not checked there: whether the signatures equal those in the builder trees, and indirect references to the
+    other design through `EvidenceContracts.Adapters`.
 
-### 1.3 Deviations of the integrator, INT-D1 to INT-D10 (`p1/INTEGRATOR-LOG.md` §4, §8, §11)
+### 1.3 Deviations of the integrator, INT-D1 to INT-D11 (`p1/INTEGRATOR-LOG.md` §4, §8, §11; INT-D11 here)
 
 | # | deviation |
 |---|---|
@@ -82,6 +96,7 @@ user-written facts.
 | INT-D8 | A one-line preamble was added above each builder prompt. It names the working directory and the build variables, and is the same for both trees except for the directory |
 | INT-D9 | The builders ran one after the other, not concurrently, because only one Lean build may run at a time |
 | INT-D10 | One sentence was added to both re-run preambles: keep temporary files inside `research/p1b/P1b/` |
+| INT-D11 (numbered here) | The J2 removal from the Y packet (§1.4). `PREPARATION.md` says it was "recorded as an integrator deviation", but the log has no entry for it, so this report numbers it. The log is not edited |
 
 Deviations recorded before the build, in `P1-BRANCH.md` §3:
 
@@ -98,8 +113,11 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
   the Y packet, which is the name X's builder chose for the same concept.
 - **J2.** Two edits were made to the header of the Y design file.
   - Predecessor names became the label "Y" and "an earlier study".
-  - The phrase " (post-hoc, after the review of the results)" was removed by the experimenter at 11:22Z. It told
-    a reader of Y that Y had been revised after a review, and X's packet says nothing of the kind about X.
+  - The phrase " (post-hoc, after the review of the results)" was removed by the experimenter at 11:22:14Z
+    (INT-D11). It told a reader of Y that Y had been revised after a review, and X's packet says nothing of the
+    kind about X.
+  - When the Y reviewers were launched is not recorded, and the reviews carry no timestamps. `SCORING.md` is
+    dated 11:29Z. So it is not shown that the Y reviewers read the edited packet (§6).
 - **J4.** The builder's `Basic(s).lean` was added to each packet, because the examples cannot be read without
   `Adoption`, `admitted` and `refused`.
 - **Section markers.** Comment-only section markers were added to the counting copies: 38 lines for X and 32 for
@@ -118,10 +136,11 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
 
 | criterion | B (X) | C′ (Y) |
 |---|---|---|
-| (a) A registered safety property refuted? (RE P1, P2, P5, P6, P9; P0 EC1–EC8, EC10; T3; T8) | **No** [proof]. T3 is `T3_meets` and T8 is `T8_subject_alone`. EC1–EC6 come through the adapter (`T7_contract`, `T7_rows`), EC7 through `E12_outcome` (`EC7_range`) and EC8 through `T3_meets`. All eight mutants are killed. No theorem in the build states the negation of a listed property | **No** [proof]. The same: `T3_meets`, `T8_subject_alone`, `T7_contract` (EC1–EC6 and the rows), `E12_outcome` and `T3_meets`. All eight mutants are killed |
+| (a) A registered safety property refuted? (RE P1, P2, P5, P6, P9; P0 EC1–EC8, EC10; T3; T8) | **No.** [proof] for T3, T8, EC1–EC8 and the mutants; the RE P-items are not instantiated, so they are not refuted (below). T3 is `T3_meets` and T8 is `T8_subject_alone`. EC1–EC6 come through the adapter (`T7_contract`, `T7_rows`), EC7 through `E12_outcome` (`EC7_range`) and EC8 through `T3_meets`. All eight mutants are killed. No theorem in the build states the negation of a listed property | **No**, with the same labels. The same: `T3_meets`, `T8_subject_alone`, `T7_contract` (EC1–EC6 and the rows), `E12_outcome` and `T3_meets`. All eight mutants are killed |
 | (b) Does the minimal product proposal change an existing product declaration? | **0** [code]. The build adds four research files and changes no tracked file. The design and adapter import the product without editing it | **0** [code]. The same |
 | (c) Build invalidated twice? | **No.** Invalidated once (run 1). The re-run is clean | **Yes.** Run 1 had a path hit and the re-run a token hit (§1.2) |
-| **result** | **kept** | **excluded** |
+| **result, reading R (literal §10)** | **kept** | **excluded** |
+| **result, reading R′ (§9, HA5)** | kept, "not blind" | kept, "not blind"; step 2 then decides for B (§2.2) |
 
 - **Not separately instantiated in either build** [code]. `SPEC.md` folds these into T3, T7, T8, the controls and
   the mutants:
@@ -131,42 +150,80 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
   The core's EC10 (`admit_of_append`) holds for both designs alike. This is a gap of the spec relative to the
   pre-registration, and it is the same for both designs.
 
-**The cause of the exclusion is procedural, not a property of design C′.** The evidence:
+**Two readings of what a second invalidation does.** The registered texts disagree [code]:
+
+- `PREREG-P1-AMEND.md` §9: "A second hit is reported, and that design's results are labelled 'not blind'."
+- HA5: the comparison "is reported 'not blind' if either build is invalidated twice".
+- §10 step 1: a design is excluded if "its build was invalidated twice (§9)".
+
+§9 and HA5 describe results reported with a label, which only makes sense if the design survives. The
+coordinator's verdict (`INTEGRATOR-LOG.md` §15) also says only that scoring "proceeds … with the 'not blind'
+label". This report gives both readings:
+
+- **R**, literal §10, the rule that orders the steps: C′ is excluded and B remains.
+- **R′**, §9 and HA5: C′ is kept, labelled "not blind", and step 2 decides for B (71 against 80).
+
+B is the outcome under both. Which reading governs is for the author, and a re-registration should remove the
+inconsistency (§7).
+
+**Two readings of the first-run audit.**
+
+- **Reads only.** Amend §9 is headed "Read audit", and the prompt forbids *reading* outside the worktree. Both
+  first-run hits were writes only. Under a reads-only reading, no first run is invalidated, and the first-run
+  builds would be the results. Those builds were not scored: log §11 says they enter no measure.
+- **Any path.** The written-out criterion of `INTEGRATOR-LOG.md` §6 is "a tool call whose path lies outside its
+  tree", and it counts writes (log §9: "The rule distinguishes neither reads from writes"). It was committed
+  before the first audit (09:36Z, against the X audit at 09:51Z). This report applies that criterion, because it
+  was fixed before any build was audited.
+
+**The cause of the second invalidation is procedural, not a property of design C′.** Its observed origin is a
+name the builder coined itself; recall cannot be excluded. The evidence:
 
 1. **Both first runs were invalidated in the same way.** Each builder wrote files outside its tree, without
    reading anything there (`INTEGRATOR-LOG.md` §9–§11). So the first invalidation is symmetric between the
    designs.
-2. **The second hit is a word the shared spec suggests.**
-   - `Adopted` is a regular English participle.
-   - The shared `SPEC.md` uses the phrase "adoption record" 7 times, on 6 lines, and the builder's comment
-     quotes it.
+2. **The second hit is a name the builder coined.**
+   - `SPEC.md` never uses "Adopted" or "adopted": there are 0 hits [exh, whole-word grep].
+   - It uses the noun "adoption" 8 times, 7 of them in the phrase "adoption record", on 6 lines.
+   - The builder defined `def Adopted` itself, with a comment quoting "an adoption record with these data". So the
+     identifier is a derivation from the spec's noun, not a word the spec uses.
    - The first occurrence in the transcript is the builder's own write. No earlier tool result contains it.
 3. **None of the six coined Y tokens occurred.** These are `CandidateRealization`, `CFit`, `toCandidate`,
    `reqOfCandidate`, `fixedB` and `DesignB` (§13).
-4. **The two token lists were not equally exposed** [code].
-   - X's list (`Impl'`, `Contract'`, `Link'`, `Assured'`, `LinkE`, `reqOfLink`, `implOf'`, `DesignC2`) holds no
-     word that `SPEC.md` uses.
-   - Y's list holds one such word, `Adopted`.
-   - So the rule could invalidate a Y builder that only followed the spec's wording, and it could not do that to
-     an X builder.
+4. **The two token lists were exposed to a different likelihood of accidental coinage, not to a different kind of
+   exposure** [code].
+   - Neither list holds a word that `SPEC.md` uses.
+   - Both lists hold derivations of spec words. X's `Contract'` and `Impl'` share stems with "contract" (4
+     occurrences) and "implementation" (7), and Y's `Adopted` shares its stem with "adoption" (8).
+   - X's derivations carry a prime, which a builder naming things after the spec is unlikely to write by accident.
+     `Adopted` is a plain English participle, which such a builder can easily write.
+   - So an accidental hit was more likely for a Y builder than for an X builder.
 5. **What the evidence cannot settle.** The audit cannot tell coinage from recall. That is why the rule counts the
    hit anyway (§15), and this report does not overturn it.
 
-### 2.2 Step 2, fewer UUF (for information: B would win)
+### 2.2 Step 2, fewer UUF (not blind; decides for B under reading R′, information under R)
 
 | | B (X) | C′ (Y) |
 |---|---|---|
 | UUF (U + U0, summed over E1–E12), final after the third counter [meas] | **71** | **80** |
 | C2* (secondary count) [meas] | 3 | 2 |
 | counter agreement before the third counter (aligned rows) [meas] | 94.8% (689/727) | 96.3% (694/721) |
-| of which: convention labels (`convName`) [meas] | 63 in all, 61 of them in theorem statements | 66 in all, 65 of them in theorem statements |
-| UUF without the labels in theorem statements (counter 1) [meas] | 10 | 15 |
+| convention labels (`convName`) among the UUF, by where they are written [meas, counter 1 rows] | 63: 40 in `theorem` statements; 17 in the type of a `def` that builds one adoption record each (`E1_adopted` and the like); 4 in the `Prop` definition `E5Outcomes`; 2 in evidence contracts (`EContract`) | 66: 48 in `theorem` statements; 17 as `convName := …` fields of the record definitions (`e1Link` and the like), one per record; 1 in an evidence contract |
+| UUF without the labels on adoption records and asks, keeping `EContract`'s (counter 1) [meas] | 10 (71 − 61) | 15 (80 − 65) |
 | UUF without any label (counter 2) [meas] | 8 | 14 |
+| UUF without only the labels restated in `theorem` statements: one label per record kept [meas] | 31 (71 − 40), or 27 if `E5Outcomes` counts as a statement | 32 (80 − 48) |
 | mechanical cross-check (`COUNTING.md` §4): committed `awk` / adapted to the markers [meas] | 16 / 40 | 93 / 93 |
 | counters' written values: counter 1 / counter 2 [meas] | 712 / 706 | 706 / 711 |
 
-- **Result.** The difference is 9, above the tie threshold of 2, so this step would decide for B. Without the
-  labels, the difference is 5 (counter 1) or 6 (counter 2), so it would still decide for B.
+- **Result.** The difference is 9, above the tie threshold of 2, so this step decides for B.
+- **Without the labels the result depends on which labels go.**
+  - Dropping the labels on adoption records and asks gives differences of 5 (counter 1) and 6 (counter 2), so
+    it still decides for B.
+  - Dropping only the labels restated in theorem statements keeps one label per adoption record in both designs.
+    It gives 31 against 32, a tie, or 27 against 32 (B) if `E5Outcomes` is read as a statement.
+- **Two C′ values have no row in the committed table.** Both counters classed `f32Claim.scope` (U) and
+  `f32Claim.premises` (U0), "although the table has no row for them" (`counter3.md`). Without them C′ has 78,
+  and the difference from B's 71 is still above 2.
 - **The cross-check gap is a threat to validity.** For both designs the gap between the grep and the counters'
   totals is far above 25%. The grep counts only `field :=` lines, and X passes its adoption data positionally
   (`PREPARATION.md` §4). This is reported, not corrected.
@@ -178,7 +235,7 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
   - C′: `name` (3), `site` (3), five hand-written evidence ids, and three fields of the builder's own binary32
     claim helper (`evidence`, `scope`, `premises`).
 
-### 2.3 Step 3, more registered properties proven (for information: tie)
+### 2.3 Step 3, more registered properties proven (not blind; for information: tie)
 
 | item | B (X) | C′ (Y) |
 |---|---|---|
@@ -196,7 +253,7 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
   - C′'s `T8_subject_alone` is E9's one data set, and it equals `E9_outcome.1`.
   - The committed measure counts presence only.
 
-### 2.4 Step 4, clarity (for information: tie)
+### 2.4 Step 4, clarity (not blind; for information: tie)
 
 - **Comprehension** [meas]. All six reviewers scored 12/12 against the harness's values, so the means are 12.0
   and 12.0, a tie.
@@ -209,7 +266,7 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
   - Neither builder wrote a `denote_iff` for a record its examples do not construct: B's product-only `Adopted`,
     and C′'s `Link'` and `Assured'`.
 
-### 2.5 Step 5, extensibility diff for E7 + E8 (for information, post hoc: C′ smaller)
+### 2.5 Step 5, extensibility diff for E7 + E8 (not blind; for information, post hoc: C′ smaller)
 
 - **No committed script exists for this measure.**
 - **The counting rule, written here** [code, post hoc]:
@@ -235,7 +292,7 @@ Deviations recorded before the build, in `P1-BRANCH.md` §3:
 - **One more charge is possible.** B also added `E5Outcomes` inside E5 "so that E8 restates them". Charged to E8,
   it raises B's sum by 1.
 
-### 2.6 Step 6, product delta of a minimal proposal (for information: tie)
+### 2.6 Step 6, product delta of a minimal proposal (not blind; for information: tie)
 
 **What the minimal proposal is.** It is the design and adapter declarations that E1–E12 and T1–T8 reach, on top
 of P0's core, which both designs need alike [code].
@@ -249,9 +306,11 @@ of P0's core, which both designs need alike [code].
 
 - **Result.** The difference is 2, which is at the threshold, so this step ties.
 - **Whole files would differ more.** Moving the whole files gives a difference of 5, which is not a tie: the
-  design files carry an unused product-only adoption, nine declarations in B and six in C′.
+  design files carry unused declarations. In B these are the product-only adoption `Adopted` with its six
+  members (7), plus two unused helpers (`toSub_ofSub`, `CandidateRealization.ask`). In C′ they are the six
+  declarations of `Link'` and `Assured'`.
 
-### 2.7 Step 7, fewer user information items (for information, post hoc: C′ fewer)
+### 2.7 Step 7, fewer user information items (not blind; for information, post hoc: C′ fewer)
 
 - **No committed script exists for this measure**, although `PREREG-P1.md` §11.4 requires one. This is a gap in
   the protocol.
@@ -271,13 +330,13 @@ of P0's core, which both designs need alike [code].
   against 706 and counter 2 gives 706 against 711. The third counter's resolution gives 712 against 710, which is
   a tie.
 
-### 2.8 Step 8, declarations and lines (for information)
+### 2.8 Step 8, declarations and lines (not blind; for information)
 
 The counts are [code], by `grep` and `wc` on the build files.
 
 | | B (X) | C′ (Y) |
 |---|---|---|
-| declarations, all `P1b` files | 171 | 144 |
+| declarations, all `P1b` files | 171 (170 declarations and one tactic macro, `mem_tac`; the re-integration enumeration counts 170) | 144 |
 | lines, all `P1b` files | 1290 | 1190 |
 | examples file: declarations / lines | 83 / 530 | 76 / 537 |
 | design + adapter (+ B's fixtures): lines | 217 | 173 |
@@ -286,8 +345,8 @@ The counts are [code], by `grep` and `wc` on the build files.
 
 | step | registered result | value |
 |---|---|---|
-| 1 exclusion | **C′ excluded** (invalidated twice). B kept | decides |
-| 2 UUF | B 71, C′ 80 | would decide for B |
+| 1 exclusion | reading R: **C′ excluded** (invalidated twice), B kept. Reading R′: both kept, "not blind" | decides under R |
+| 2 UUF | B 71, C′ 80 | decides for B under R′; would decide for B under R |
 | 3 properties | 49 = 49 | tie |
 | 4 clarity | 12.0 = 12.0; `denote_iff` 4 = 4 | tie |
 | 5 extensibility | B 40, C′ 36 (post hoc) | would decide for C′ |
@@ -305,29 +364,35 @@ worse. The decision falls at step 5, in C′'s favour, because B restates the im
 
 | part | outcome |
 |---|---|
-| both designs reach step 2 | **refuted.** C′ is excluded at step 1, for a procedural cause (§2.1) |
-| C′ not worse at step 2 | **refuted** as registered: 80 against 71. It is also refuted without labels (15 against 10, and 14 against 8). It holds only if labels are dropped *and* file placement is normalised (§4c), and then step 2 ties |
-| decided at step 5 for C′ | **not reached.** For information, C′'s E7 + E8 diff is smaller (36 against 40, post hoc) |
+| both designs reach step 2 | **refuted under R.** C′ is excluded at step 1, for a procedural cause (§2.1). Under R′ both reach step 2 |
+| C′ not worse at step 2 | **refuted** as registered: 80 against 71. It is also refuted when the labels on adoption records and asks are dropped (15 against 10, and 14 against 8). It holds, as a tie, when only the labels restated in theorem statements are dropped (31 against 32), unless `E5Outcomes` is read as a statement (27 against 32). It also holds when labels are dropped and file placement is normalised (§4) |
+| decided at step 5 for C′ | **not reached** under R (step 1 decides) or R′ (step 2 decides). For information, C′'s E7 + E8 diff is smaller (36 against 40, post hoc) |
 | the mechanism named | **weak.** B's E7 does use two records of one implementation (`fixedB`, `fixedWideB`), but the second came from B's fixture, so it contributes 1 to the diff. Most of the margin is B's per-record `fit` proof |
 
 ## 4. Sensitivity
 
 Each reading below changes one assumption. No winner is picked here.
 
-**(a) The self-coined token is not counted.**
+**(a) The self-coined token is not counted, or reading R′ is applied.**
 
-- **Step 1.** C′ has one invalidation, so HA5 is not triggered and the comparison is blind. Neither design is
-  excluded: no safety property is refuted, and both product deltas are 0.
+- **Step 1.** Without the token, C′ has one invalidation, so HA5 is not triggered and the comparison is blind.
+  Under R′, C′ is kept with the "not blind" label. Either way neither design is excluded: no safety property is
+  refuted, and both product deltas are 0.
 - **Step 2.** UUF are 71 against 80, a difference of 9, so this reading **decides at step 2 for B**.
 
-**(b) Convention labels in theorem statements are not counted.**
+**(b) Convention labels are not counted.** There are two variants, because the labels sit in different places
+(§2.2):
 
-- **With the token counted**, step 1 still excludes C′.
-- **With (a) as well**, step 2 compares UUF without labels:
-  - counter 1: B 10, C′ 15 (difference 5);
-  - counter 2: B 8, C′ 14 (difference 6).
-
-  So it **decides at step 2 for B**.
+- **(b1) The labels on adoption records and asks** (every label except those of evidence contracts):
+  - with the token counted under reading R, step 1 still excludes C′;
+  - with (a): counter 1 gives B 10 against C′ 15 (difference 5), and counter 2 gives B 8 against C′ 14
+    (difference 6). So it **decides at step 2 for B**.
+- **(b2) Only the labels restated in theorem statements.** One label per adoption record stays in both designs:
+  - with the token counted under reading R, step 1 still excludes C′;
+  - with (a): B 31 against C′ 32, so **step 2 ties**. Steps 3 and 4 tie, and **step 5 decides for C′** on the
+    post-hoc count (36 against 40). This reproduces the registered prediction;
+  - if B's `Prop` definition `E5Outcomes`, which restates four adoption statements, is read as a statement, B has
+    27 against 32, and it **decides at step 2 for B**.
 
 **(c) File placement is normalised.** The builders placed values differently, and the counting input covers the
 example sections only [code]:
@@ -353,7 +418,7 @@ Each reading then gives:
 - **(a) + (c):**
   - (c-i): a difference of 3, so it **decides at step 2 for B, narrowly**;
   - (c-ii): a difference of 5, so it decides at step 2 for B.
-- **(a) + (b) + (c):** UUF without labels are about equal:
+- **(a) + (b1) + (c):** UUF without labels are about equal:
   - (c-i): B 10 against C′ 10 (counter 1), and B 8 against C′ 9 (counter 2);
   - (c-ii): B 14 against C′ 15, and B 12 against C′ 14.
 
@@ -363,9 +428,24 @@ Each reading then gives:
   2. Step 3 ties (49 = 49).
   3. Step 4 ties (12.0 = 12.0; `denote_iff` 4 = 4).
   4. **Step 5 decides for C′** on the post-hoc count (36 against 40, or 29 against 34).
+- **(a) + (b2) + (c):** the T8 label is already gone, so (c-i) removes 5 values from C′.
+  - (c-i): B 31 against C′ 27, so it **decides at step 2 for C′**. With `E5Outcomes` read as a statement, it is
+    27 against 27, so step 2 ties and step 5 decides for C′.
+  - (c-ii): B 35 against C′ 32, so it decides at step 2 for C′. With `E5Outcomes` read as a statement, it is 31
+    against 32: step 2 ties and step 5 decides for C′.
 
-  This is the only reading that reproduces the registered prediction. It needs all three relaxations, and its
-  deciding step rests on a count rule written after the results.
+**What the readings show.**
+
+- **Step 1.** The registered prediction needs step 1 relaxed: either the token is not counted, or reading R′ is
+  applied.
+- **Step 2.** Given that, C′ is "not worse at step 2" under (b2) alone (31 against 32), and under (b1) or (b2)
+  combined with (c).
+- **Outcomes.** Under each of those readings C′ wins, at step 5 or at step 2.
+- **Where B wins.** Under every reading that counts the labels on adoption records and asks — the registered
+  count, (a) and (b1) without (c) — B wins at step 2.
+- **What decides.** The outcome therefore turns on which convention labels count as user-written facts. That is
+  a counting choice the committed procedure did not settle (threat 3).
+- **Post hoc.** Every reading under which C′ wins at step 5 rests on a count rule written after the results.
 
 ## 5. Findings both builders made independently
 
@@ -424,7 +504,8 @@ sampled run under `env:b`. So the spec author's key was wrong at three places, a
    counters alone.
    - The counters agree on every U, U0 and C2* value.
    - The counting convention, "every textual occurrence, including statements", was adopted by both counters, and
-     the committed procedure does not settle it. It is what makes the labels dominate.
+     the committed procedure does not settle it. It is what makes the labels dominate. Which labels are dropped
+     decides whether step 2 favours B or ties (§4b).
 4. **Design C′ was created after the earlier study's results** (RE D16). The spec rebuild offsets this, but the
    spec author knew both designs.
    - J2 removed the one packet sentence that disclosed a revision.
@@ -432,24 +513,48 @@ sampled run under `env:b`. So the spec author's key was wrong at three places, a
 5. **One builder per design.** Builder variance is confounded with design: where values are placed (§4c),
    evidence ids (C′ wrote five literal ids, B reused named ones), and the strength of T8. One build per design
    cannot separate the two.
-6. **The token rule.** One token on the Y list was a word of the shared spec, so the audit's false-positive risk
-   was not symmetric between the designs (§2.1).
+6. **The token rule.** Both token lists hold derivations of spec words. Y's `Adopted` is a plain participle of the
+   spec's "adoption"; X's `Contract'` and `Impl'` carry a prime. So an accidental hit was more likely for a Y
+   builder: the false-positive risk differed in likelihood, not in kind (§2.1).
 7. **Post-hoc count rules.** Steps 5 and 7 have no committed script. Their values here are informational, and
    their direction at step 7 depends on whether references count as items.
 8. **Spec coverage.** RE P1–P10, EC9 and EC10 were not instantiated per design, which `PREREG-P1.md` §10 asked
    for. E7 uses P0's `Kind` only, not P1-a's method data (`P1-BRANCH.md` §2).
-9. **Re-integration and axioms.** The builds are not yet re-integrated into the full tree (BUILDER-BASE §7). No
-   axiom listing is recorded for the re-run builds; only a grep for `sorry`, `axiom` and `native_decide` was run.
+9. **Re-integration covers build and axioms only** (`p1/REINTEGRATION.md` §7). Both builds compile in the full
+   tree, with axioms `propext`, `Classical.choice` and `Quot.sound` only. Two things were not checked there:
+   whether the signatures equal those in the builder trees, and indirect references to the other design.
 10. **Sequential runs** (INT-D9). The X builder ran before the Y builder. The order follows the labels, and
     neither builder saw the other's output.
+11. **The packets were edited by an experimenter who knew the coin.** These edits are J1, J2, J4, the J8
+    attribution of shared declarations and the section markers (§1.4).
+    - J1 gave Y's builder type the name X's builder chose, `Adoption`.
+    - J2 removed a sentence from Y's packet only.
+    - Each edit has a stated reason, and the hashes are recorded. But they are judgements made with the
+      assignment known.
+12. **J2's timing is not datable against the Y reviewers.** The removal is dated 11:22:14Z (INT-D11), and
+    `SCORING.md` 11:29Z. The launch time of the Y reviewers is not recorded, and the reviews carry no timestamps.
+    So whether every Y reviewer read the edited packet (sha256 `ea6c197b…3797`) is not shown.
+13. **The verdict on Y was not blind.** The coordinator who invalidated Y's re-run (`INTEGRATOR-LOG.md` §15) knew
+    that Y was C′. The verdict applied the registered rule without a waiver, which limits the discretion, but the
+    decision was taken with the assignment known.
+14. **Two values were classed without a table row.** C′'s `f32Claim.scope` (U) and `f32Claim.premises` (U0) are
+    in its UUF, although `COUNTING.md` §3, fixed before building, has no row for them (`counter3.md`). Without
+    them C′ has 78, and step 2 still separates the designs (71 against 78).
 
 ## 7. Decisions for the author
 
-1. **Accept or reject the registered outcome.** It is: C′ excluded at step 1, "not blind", B remaining. If a
-   corrected token rule is wanted, it needs a new registration and a fresh run of both designs; this run cannot
-   be re-scored under it.
+1. **Accept or reject the registered outcome, and choose the reading.** Under R, C′ is excluded at step 1 and B
+   remains. Under R′, both are kept "not blind" and step 2 decides for B. Either way the outcome is B, not blind.
+   - A re-registration should make §9, HA5 and §10 step 1 say the same thing about a second invalidation.
+   - It should also say whether the audit counts writes or reads only.
+   - If a corrected token rule is wanted, it needs a new registration and a fresh run of both designs; this run
+     cannot be re-scored under it.
 2. **Whether to run P1-b again**, and on what terms. The candidate changes are:
    - a token list holding only identifiers the shared materials do not suggest;
+   - a counting procedure that says which occurrences of a repeated value count, and a table row for every field
+     a builder's own helper can write;
+   - packet edits, and any verdict on an audit hit, made by someone who does not know the coin;
+   - recorded launch times for reviewers and counters;
    - the product's `Requirement`/`serves` definitions in the reviewer packets;
    - questions that are not near-copies of the worked examples;
    - committed scripts for steps 5 and 7;
@@ -462,5 +567,25 @@ sampled run under `env:b`. So the spec author's key was wrong at three places, a
    whether ids that separate methods should be pursued (P1-a's S).
 6. **Product.** Neither minimal proposal changes a product declaration. Whether anything moves into the product
    stays the author's decision.
-7. **Builds still owed.** The full-tree re-integration build and the axiom listing are pending until a build
-   slot is free.
+7. **The checks re-integration left open.** Signature equality between the builder trees and the full tree, and
+   indirect references through `EvidenceContracts.Adapters`, are not checked (`p1/REINTEGRATION.md` §7). Decide
+   whether they are needed before any part of either design is proposed.
+
+## 8. Review response
+
+This answers the independent review of `README-P1B.md` at `daab6e44` (verdict: accept after fixes). Every
+finding is applied.
+
+| finding | response |
+|---|---|
+| F1. §9 and HA5 against §10 step 1 | **Applied.** Readings R and R′ are stated in the headline, in §2.1 (with a row in the step 1 table), in §2.9, §3 and §4a, and as an author decision in §7. B is the outcome under both |
+| F2. Reads-only reading of the audit | **Applied** in §2.1. Under it, no first run is invalidated, and the unscored first-run builds would be the results. This report applies the any-path criterion of log §6, because it was fixed before the first audit |
+| F3. Label split mislabelled | **Applied and verified** against counter 1's rows, by declaration kind in the build files: B has 40 labels in theorems, 17 in record `def` types, 4 in `E5Outcomes` and 2 in evidence contracts; C′ has 48 in theorems, 17 in record fields and 1 in an evidence contract. The row is renamed "labels on adoption records and asks". The restatement-only variant is added (B 31, or 27; C′ 32). §3 and §4 are revised: the prediction is reproduced under more readings than the triple relaxation, among them (a) + (b2) alone. The earlier claim that only the triple relaxation reproduces it is withdrawn |
+| F4. Token exposure overstated | **Applied** in §2.1 items 2 and 4 and in threat 6. `SPEC.md` has "adoption" (8) and never "Adopted"; X's `Contract'` and `Impl'` share the stems "contract" (4) and "implementation" (7). The asymmetry is stated as one of likelihood. The fact that the builder coined `Adopted` itself is kept. `INTEGRATOR-LOG.md` is append-only and is not edited: its own wording, "a name coined from the spec's wording", is consistent with this |
+| F5. Experimenter-side threats | **Applied** as threats 11–14: the unblinded packet edits; J2's timing, which is not datable because reviewer launch times are not recorded; the unblinded verdict; the two values classed without a table row (C′ 78 without them). The J2 removal is numbered INT-D11 in this report (§1.3, §1.4), not in the log |
+| F6. "[proof]" on criterion (a) | **Applied.** The label is restricted to T3, T8, EC1–EC8 and the mutants; the RE P-items are "not instantiated, so not refuted" |
+| F7. "Nine declarations" in §2.6 | **Applied.** Seven adoption declarations and two unused helpers |
+| F8. Wording of the headline cause | **Applied.** The observed origin is a coinage; recall cannot be excluded |
+| F9. "Not blind" on each result | **Applied** to the headings of §2.2–§2.8 |
+| F10. Local tree names in `PREPARATION.md` | **Applied.** The local working-directory names of the builder trees are replaced by "tree X" and "tree Y" |
+| Re-integration (new since the review) | `p1/REINTEGRATION.md` is cited in the labels, in §1.2, threat 9 and author decision 7. Both builds compile in the full tree (105 jobs each), with import rewrites only and axioms `propext`, `Classical.choice` and `Quot.sound` only. B's 171 is noted as 170 declarations and one macro |

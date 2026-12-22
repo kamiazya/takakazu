@@ -16,23 +16,23 @@ not opened.
 
 | file | sha256 | source |
 |---|---|---|
-| `packet-X/EvidenceContracts/Core.lean` | `30d7b9d6104fb7df485be92dcb4e6472a788d197afc3b100dcbdd613424658de` | p1x core, unchanged |
-| `packet-X/EvidenceContracts/Schemes.lean` | `23a80893d876f67151b68a7ddfed5ff208825f8314829a4e81ac20c9ece680e5` | p1x core, path renamed |
-| `packet-X/EvidenceContracts/Fixtures.lean` | `8be50b8a0c9d8811257d83409aacf5251be4e17873b5a734a4083f15fd682be5` | p1x core, path renamed |
-| `packet-X/EvidenceContracts/Controls.lean` | `c1ffed7c3dae6630d50e8b79759eef2a172b5e2614e76aa19535a7b31ae4e5c3` | p1x core, unchanged |
-| `packet-X/P1Design/X.lean` | `6494154fd49061325eaa177bc757ed42a1e94c628ece8ef0c74c438b626c4fab` | p1x `P1Design/Own.lean` |
-| `packet-X/P1Design/XAdapter.lean` | `d7cdb7af271413c031fea3bcd6c147c5e170ff4653ae04e6704474edfe5af17a` | p1x `P1Design/OwnAdapter.lean` |
-| `packet-X/P1Design/XFixtures.lean` | `e903d3afc35161e070d068042460462d3a6fe05e6b52d2b5df43433c11369e6a` | p1x `P1Design/OwnFixtures.lean` |
-| `packet-X/P1b/Basic.lean` | `bba27b62b86c85747adb27ac5e166f3bd7f13167dd948d4b53853c11c2a21e4d` | p1x `P1b/Basic.lean` |
-| `packet-X/P1b/Examples.lean` | `6351a1d5549187651283896cee7f6063dd692e3b177582c273e05de86af5d85c` | p1x `P1b/Examples.lean` |
-| `packet-Y/EvidenceContracts/Core.lean` | `30d7b9d6104fb7df485be92dcb4e6472a788d197afc3b100dcbdd613424658de` | p1y core, unchanged |
-| `packet-Y/EvidenceContracts/Schemes.lean` | `23a80893d876f67151b68a7ddfed5ff208825f8314829a4e81ac20c9ece680e5` | p1y core, path renamed |
-| `packet-Y/EvidenceContracts/Fixtures.lean` | `8be50b8a0c9d8811257d83409aacf5251be4e17873b5a734a4083f15fd682be5` | p1y core, path renamed |
-| `packet-Y/EvidenceContracts/Controls.lean` | `c1ffed7c3dae6630d50e8b79759eef2a172b5e2614e76aa19535a7b31ae4e5c3` | p1y core, unchanged |
-| `packet-Y/P1Design/Y.lean` | `35671c526a3dcd13a4e402f5061bfed4d01860e1129d942402d2f68dc73955fd` | p1y `P1Design/Own.lean` |
-| `packet-Y/P1Design/YAdapter.lean` | `134892b2ffab90539883312e9740f38dc66701de6583abba1912449b07877535` | p1y `P1Design/OwnAdapter.lean` |
-| `packet-Y/P1b/Basics.lean` | `79ec161a075aca5f515fd208e69136d90853929200df11f90c3899803cbebb3f` | p1y `P1b/Basics.lean` |
-| `packet-Y/P1b/Examples.lean` | `8cb306190572041203c549b7c1770cc76701a2f9cf80709bbeec4f487ccb94ee` | p1y `P1b/Examples.lean` |
+| `packet-X/EvidenceContracts/Core.lean` | `30d7b9d6104fb7df485be92dcb4e6472a788d197afc3b100dcbdd613424658de` | tree X core, unchanged |
+| `packet-X/EvidenceContracts/Schemes.lean` | `23a80893d876f67151b68a7ddfed5ff208825f8314829a4e81ac20c9ece680e5` | tree X core, path renamed |
+| `packet-X/EvidenceContracts/Fixtures.lean` | `8be50b8a0c9d8811257d83409aacf5251be4e17873b5a734a4083f15fd682be5` | tree X core, path renamed |
+| `packet-X/EvidenceContracts/Controls.lean` | `c1ffed7c3dae6630d50e8b79759eef2a172b5e2614e76aa19535a7b31ae4e5c3` | tree X core, unchanged |
+| `packet-X/P1Design/X.lean` | `6494154fd49061325eaa177bc757ed42a1e94c628ece8ef0c74c438b626c4fab` | tree X `P1Design/Own.lean` |
+| `packet-X/P1Design/XAdapter.lean` | `d7cdb7af271413c031fea3bcd6c147c5e170ff4653ae04e6704474edfe5af17a` | tree X `P1Design/OwnAdapter.lean` |
+| `packet-X/P1Design/XFixtures.lean` | `e903d3afc35161e070d068042460462d3a6fe05e6b52d2b5df43433c11369e6a` | tree X `P1Design/OwnFixtures.lean` |
+| `packet-X/P1b/Basic.lean` | `bba27b62b86c85747adb27ac5e166f3bd7f13167dd948d4b53853c11c2a21e4d` | tree X `P1b/Basic.lean` |
+| `packet-X/P1b/Examples.lean` | `6351a1d5549187651283896cee7f6063dd692e3b177582c273e05de86af5d85c` | tree X `P1b/Examples.lean` |
+| `packet-Y/EvidenceContracts/Core.lean` | `30d7b9d6104fb7df485be92dcb4e6472a788d197afc3b100dcbdd613424658de` | tree Y core, unchanged |
+| `packet-Y/EvidenceContracts/Schemes.lean` | `23a80893d876f67151b68a7ddfed5ff208825f8314829a4e81ac20c9ece680e5` | tree Y core, path renamed |
+| `packet-Y/EvidenceContracts/Fixtures.lean` | `8be50b8a0c9d8811257d83409aacf5251be4e17873b5a734a4083f15fd682be5` | tree Y core, path renamed |
+| `packet-Y/EvidenceContracts/Controls.lean` | `c1ffed7c3dae6630d50e8b79759eef2a172b5e2614e76aa19535a7b31ae4e5c3` | tree Y core, unchanged |
+| `packet-Y/P1Design/Y.lean` | `35671c526a3dcd13a4e402f5061bfed4d01860e1129d942402d2f68dc73955fd` | tree Y `P1Design/Own.lean` |
+| `packet-Y/P1Design/YAdapter.lean` | `134892b2ffab90539883312e9740f38dc66701de6583abba1912449b07877535` | tree Y `P1Design/OwnAdapter.lean` |
+| `packet-Y/P1b/Basics.lean` | `79ec161a075aca5f515fd208e69136d90853929200df11f90c3899803cbebb3f` | tree Y `P1b/Basics.lean` |
+| `packet-Y/P1b/Examples.lean` | `8cb306190572041203c549b7c1770cc76701a2f9cf80709bbeec4f487ccb94ee` | tree Y `P1b/Examples.lean` |
 
 The two trees' `EvidenceContracts/` directories are byte-identical (`diff -r`), so the two packets' core files
 are identical after renaming.
@@ -51,9 +51,9 @@ are identical after renaming.
 `diff packet-<d>/P1b/Examples.lean count-<d>/Examples.lean` shows only added lines, and each added line is
 `-- section E<k>` or `-- end E<k>` [exh].
 
-The source hashes, so the copies can be traced back: p1x `Own.lean` `b8c1fd42…3acea`, `OwnAdapter.lean`
+The source hashes, so the copies can be traced back: tree X `Own.lean` `b8c1fd42…3acea`, `OwnAdapter.lean`
 `1969ee9f…d729`, `OwnFixtures.lean` `a9c2b20a…33ef`, `Basic.lean` `166af951…bf13`, `Examples.lean`
-`d5058fdd…9749`; p1y `Own.lean` `f165e35d…b15b`, `OwnAdapter.lean` `a1f80e11…dbda`, `Basics.lean`
+`d5058fdd…9749`; tree Y `Own.lean` `f165e35d…b15b`, `OwnAdapter.lean` `a1f80e11…dbda`, `Basics.lean`
 `981ff1d9…d2f`, `Examples.lean` `1a4a6aab…e123`; core `Schemes.lean` `8425a6f8…6933`, `Fixtures.lean`
 `2a9ae144…49f1` (full values: `sha256sum` on the source paths).
 
