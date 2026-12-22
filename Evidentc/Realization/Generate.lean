@@ -91,6 +91,76 @@ claims, which the support does not list); that an offer that passes `Plan.check`
 can still be excluded by the profile `p` or by the hard bounds, as for `Offer.selectFeasible`);
 and anything about SHA-256 beyond its definition: two texts with one digest are not ruled out.
 
+## Writing an offer and its claim
+
+What a caller writes, and where each part is defined:
+
+* the model `m : α → Nat` and the need (`Need`: the interface, the inputs of the use, the
+  accuracy asked, the sites allowed). For a function of one `u32` word, `wordInterface` and
+  `wordConvention` (`Evidentc.Realization.Plan`) are the interface and the convention;
+* the bounds of the use (`Bounds need conv`): one interval per argument word, with the proof
+  that every input of the use is inside them;
+* for each implementation `f : BitVec 32 → BitVec 32`, its frontend model, read by the command
+  `model_frontend M from f` of `Evidentc.Frontend.Reify` (import that module; the fragment it
+  accepts is documented there). It declares `M : Frontend.Model` and the theorem `M.denote_eq`;
+* the realization (`Realization`: name, site, claim id, domain, accuracy, `impl := f` and the
+  proof `realizes`). The first condition of `Realizes` asks that every input of the domain has
+  a representation, so a domain such as `fun _ => True` over `Nat` cannot be proved for a word
+  interface; state the domain the words can represent, for example `fun a => a < 2 ^ 32`
+  (`Evident.Computation.Realizes`);
+* the lowering (`Lowering conv r`: `model := M`, `arity`, and `agrees` from `M.denote_eq`), and
+  the fit decision (`FitDecision`: `.fits` with a proof of `Fit need r`, or `.unfit` with the
+  part that fails and the proof);
+* the offer: `⟨r, lowering, fit⟩ : Offer m need conv`.
+
+A claim about an offer's code is about its exact printed text. To issue one, generate the text
+first with the unchecked `Plan.code? ⟨r, fit⟩ lowering name`, under the same function name
+`name` that is later passed to `Offer.generate`; the claim then has the realization's claim id
+`r.claim`, the subject `subject r.site code.print`, and the range
+`lowering.range bounds.intervals` (or a range that covers it), at the level that the request
+asks. These are the fields of `Offer.claimRequirement`. That the claim is true of the text is
+the issuer's business: nothing here tests it.
+
+A sketch, from the model to the record (not compiled; a full version is a file of the user,
+not of the library):
+
+```
+def bucket (x : Nat) : Nat := x % 16
+def need : Need Site Nat :=
+  { interface := wordInterface, space := fun a => a < 1000, accuracy := .exact,
+    sites := fun s => s == .rust }
+def bounds : Bounds need wordConvention := { intervals := [⟨0, 999⟩], inside := … }
+
+def maskImpl (x : BitVec 32) : BitVec 32 := x &&& 15
+def remImpl (x : BitVec 32) : BitVec 32 := x % 16
+model_frontend maskModel from maskImpl
+model_frontend remModel from remImpl
+
+def mask : Realization Site bucket need.interface :=
+  { name := "mask", site := .rust, claim := "sample.mask", domain := fun a => a < 2 ^ 32,
+    accuracy := .exact, impl := maskImpl, realizes := … }
+def maskLowering : Lowering wordConvention mask :=
+  { model := maskModel, arity := fun _ => rfl, agrees := fun x => maskModel.denote_eq x }
+def maskOffer : Offer bucket need wordConvention := ⟨mask, maskLowering, .fits maskFit⟩
+-- `remOffer` likewise.
+
+-- The claims: the text from `Plan.code? ⟨mask, maskFit⟩ maskLowering "bucket"`, as above.
+def request : Request := { evidence := .tested, further := [] }
+def quality : Quality.Requirement :=
+  { hard := [⟨Metrics.divisions, 0⟩], objectives := [Metrics.operations] }
+
+def result := Offer.generate request bounds claims [.rust] "bucket" [] quality
+  [remOffer, maskOffer]
+-- .ok g:    g.offer.chosen.name, g.code.print, g.record.selection, g.record.dropped,
+--           g.record.support
+-- .error e: e.selection.decision, e.selection.excluded, e.dropped
+```
+
+Here `mask` is returned with its Rust text; `rem` is in `g.record.selection.excluded` with
+`.violates ⟨Metrics.divisions, 0⟩ 1`; an offer whose fit is `.unfit` is in `g.record.dropped`.
+Asking `.proven` of claims that are only `.tested` gives a refusal whose excluded entry for
+`mask` is `.unmetAssurance` with the subject given by `Offer.subjectRef`.
+
 The library builds this module by its globs. `Evidentc.lean` does not import it.
 -/
 
@@ -205,7 +275,29 @@ structure Offer.GenerationRefusal where
 
 /-- **From the requirement to the code.** `Offer.selectFeasible` on the inputs, once; the offer
 and the code it returns, with the record; otherwise a refusal with the record of the selection
-and the offers left out. -/
+and the offers left out.
+
+The arguments:
+
+* `req`: the level asked of each realization's claim (`Request.evidence`) and the further
+  requirements (`Request.further`), which `Plan.check` checks as written;
+* `b`: the bounds of the use, which the range of each realization's claim must cover;
+* `claims`: the claims at hand, the same list for every offer;
+* `available`: the sites at which code may run; an offer at another site is left out
+  (`DropReason.siteUnavailable`);
+* `name`: the name of the generated function, which is part of the printed text and so of the
+  subject of a claim; an offer whose code cannot be generated under it is left out
+  (`DropReason.notGenerated`);
+* `p`: a profile of the caller, asked of each candidate by the selection only, each
+  requirement that states no subject about the candidate's own code (`Selection.retarget`);
+  `Plan.check` does not read it, and `Offer.generate_meets_profile` states that it holds of the
+  result. Put a requirement in `req.further` when it is part of what the code must have
+  (`Plan.check` checks it, and it applies to every offer as written); put it in `p` only for a
+  requirement asked about each candidate's own code. Do not put `req.further` in `p` as well:
+  it would be asked twice, once retargeted. `[]` asks nothing more;
+* `q`: the quality requirement: the hard bounds, the objectives in their order, and the tie
+  rule (`refuse` by default, or `leastName`);
+* `offers`: the offers, in any order (`Offer.generate_perm`). -/
 def Offer.generate (req : Request) (b : Bounds need conv) (claims : List Assurance.Claim)
     (available : List Site) (name : String) (p : Assurance.Profile) (q : Quality.Requirement)
     (offers : List (Offer m need conv)) :
