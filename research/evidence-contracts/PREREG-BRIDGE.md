@@ -799,3 +799,41 @@ For each hypothesis of §4: proved, refuted or not built, with the theorem names
 of §5, the mutant table with its kill results and the property each flips, the decision tables of
 §7, the axiom list, the registered count against 114, and the result of `../compose2/check.sh`.
 Every claim is labelled, and "structure checked", "compiled" and "executed" are kept apart.
+
+## Review response (registered before any build)
+
+The independent review found one blocking item and five others. All are answered here, before
+anything is built.
+
+- **B1: `adm_chain_L1_L2` is false for "any rule".** `KnownCond` reads the claim's condition set,
+  so the narrower L1 set can admit a request that the wider L2 set refuses. Counterexample, on
+  BOTHGPU:
+  - The refutation is at f's point 3, recorded at CGG.
+  - The request is at GGG with bound 4.
+  - The L1 claim has condition set {GGG}. CGG is outside it, so the refutation does not block and
+    the request is admitted.
+  - The L2 claim has condition set GG. CGG is inside it, so the request is refused.
+
+  Changes:
+  - `adm_chain_L1_L2` is restricted to `TBlind`, `Known1` and `Known2`.
+  - A new [eval] theorem, `knownCond_not_monotone`, registers the counterexample above.
+  - §5.3 now says its table is stated for the L2 claim. Under the L1 claim, `KnownCond` also fails
+    on RNONDEP.
+- **S1: B3's falsification condition holds on `cx_summary` itself.** At L0 the computed set equals
+  the declared S2G. B3 now reads: at L2 the computed set is S2C ≠ S2G; at L0 the two are equal,
+  and the claim over them is false. It is falsified only if either half fails.
+- **S2: the decision order is new, not COMPOSE's.** Its tier 3 ("records on both parts") replaces
+  COMPOSE's "no vacuous claim", and its tier 4 adds "a proved inclusion first". §7 is to be read
+  as the decision order of this study, not as COMPOSE's. Tier 5 still only reports.
+- **S3: why `RtrustDecl` fails.** It fails at tier 1 only on the new fixtures where the record and
+  the declaration disagree: SILENTG, MISSG and NORMG. This says nothing about COMPOSE's use of
+  `Part.cond`, where declarations were true by construction. COMPOSE's results are not
+  reinterpreted.
+- **N1: transfers apply to exhaustive pieces only.** `piecesB` returns a proof piece before any
+  transfer, so proof pieces are never transferred. The §3.2 sentence is corrected to say so.
+- **N2: `refute_elsewhere_uninformative` has no flipping input.** ROUTAG violates its premise
+  rather than flipping it, so the theorem joins the four universals listed as having no flipping
+  input.
+
+**Registered count: 115** (114 plus `knownCond_not_monotone`), with 10 mutants. This section is
+pinned at the commit that adds it.
