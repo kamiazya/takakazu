@@ -25,6 +25,9 @@ fails when:
     not be imported by the root module. A glob decides what is built, not what the root module
     exports: `import <Library>` gives only the modules the root module imports;
   * the root module imports a module that has no file;
+  * a directory or a file of a library has a name that is not a plain Lean name (NAME): Lake
+    builds `Foo.Bar.lean` as the module «Foo.Bar», which `modules` would print as Foo.Bar;
+  * the `globs` of a library is empty: Lake then builds nothing, and `lake build` still succeeds;
   * a lakefile.toml requires a package other than the library's dependencies: evident
     requires none, evidentc requires evident only.
 
@@ -62,6 +65,9 @@ RELAXED = ("Evidentc",)
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
+# One component of a module name that needs no «» in an import. Narrower than Lean, which also
+# accepts some letters outside ASCII.
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
 IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
 
@@ -120,7 +126,15 @@ def problems(root):
             found.append(f"{library}: no root module {main.relative_to(root)}")
             continue
         files = sorted((base / library).rglob("*.lean"))
-        modules = {".".join(f.relative_to(base).with_suffix("").parts): f for f in files}
+        modules = {}
+        for f in files:
+            parts = f.relative_to(base).with_suffix("").parts
+            odd = [part for part in parts if not NAME.fullmatch(part)]
+            if odd:
+                found.append(f"{f.relative_to(root)}: {odd[0]!r} is not a plain Lean name (a letter "
+                             f"or _, then letters, digits, _ and '); rename the file or directory")
+            else:
+                modules[".".join(parts)] = f
         for path in [main, *files]:
             for imported in imports(path.read_text(encoding="utf-8")):
                 if imported.split(".")[0] not in allowed:
@@ -153,6 +167,9 @@ def problems(root):
                     found.append(f"{lakefile.relative_to(root)}: globs of {library} is "
                                  f"{value!r}; expected a list of strings")
                     continue
+                if not value:
+                    found.append(f"{lakefile.relative_to(root)}: globs of {library} is empty, so "
+                                 f"lake build builds none of its modules")
                 for g in value:
                     if g not in allowed_globs:
                         found.append(f"{lakefile.relative_to(root)}: glob {g!r} of {library}; "
@@ -289,6 +306,21 @@ CASES = [
      ["requires batteries"]),
     ("evidentc requires mathlib", {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\n'
                                    '[[require]]\nname = "mathlib"\n'}, ["requires mathlib"]),
+    ("a file name with a dot", {"Evidentc/Foo.Bar.lean": "def c := 1\n"},
+     ["Evidentc/Foo.Bar.lean: 'Foo.Bar' is not a plain Lean name"]),
+    ("a file name with a dot, beside the file whose module name it would share",
+     {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.Foo.Bar\n",
+      "Evidentc/Foo.Bar.lean": "def c := 1\n", "Evidentc/Foo/Bar.lean": "def d := 1\n"},
+     ["Evidentc/Foo.Bar.lean: 'Foo.Bar' is not a plain Lean name"]),
+    ("a directory with a hyphen, in a library built by a glob",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
+                       'name = "Evidentc"\nglobs = ["Evidentc", "Evidentc.+"]\n',
+      "Evidentc/my-dir/X.lean": "def c := 1\n"}, ["Evidentc/my-dir/X.lean: 'my-dir' is not a plain Lean name"]),
+    ("a file name that starts with a digit", {"std/Evident/1X.lean": "def c := 1\n"},
+     ["std/Evident/1X.lean: '1X' is not a plain Lean name"]),
+    ("empty globs, which build nothing",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\nname = "Evidentc"\nglobs = []\n'},
+     ["globs of Evidentc is empty"]),
     ("a require written otherwise", {"lakefile.toml": '[[require]]\npath = "std"\nname = "evident"\n'},
      ["whose first line is not its name"]),
 ]
