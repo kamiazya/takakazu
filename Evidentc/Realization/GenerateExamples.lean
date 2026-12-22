@@ -19,12 +19,15 @@ that hold for every input are those of `Evidentc.Realization.Generate`.
 | another realization's evidence (the impostor) | beside `split`: `split`, the impostor excluded; alone: refused |
 | a further requirement that no claim meets | refused, every candidate excluded, no code |
 | a tie, default rule | refused with `tie ["direct", "split"]` |
+| the record by reference | the impostor's own requirement, and a repeated subject, given by `Offer.subjectRef` of the text; the record of `selectWith` states the text |
 | the support against `ServesSpec` | the claim of `direct` meets it; a claim about another text, the claim of `split` for the impostor's requirement `impostorAsked`, a weaker one, one over a narrower range, and the claim of `direct` beside a weaker record over its range do not, and `supportingClaims` lists none of them |
 
 The offers, the claims and the requirements are those of `OfferExamples` and
 `FeasibleExamples`; the section on `ServesSpec` adds the requirement `directAsked` and claims
 one field away from the claim of `direct`. Its statements on `ServesSpec` are `example`s
-checked by the kernel; those on `supportingClaims` are `#guard`s.
+checked by the kernel, and `servesSpec_illFormed` is a theorem: on a range that is not
+well-formed, `ServesSpec` and `supportingClaims` differ. Those on `supportingClaims` are
+`#guard`s.
 -/
 
 namespace Evidentc.Realization.GenerateExamples
@@ -46,13 +49,19 @@ def text : Code → Site × String
   | .wgsl f => (.wgsl, f.print)
 
 /-- The name of the offer, the site and text of the code, the claim ids that support each
-requirement checked, and whether the record's result of the check is the code. -/
+requirement checked, and whether the first requirement of the support is about the text of
+the code returned. -/
 def summary (g : Offer.Generated scale needBoth wordConvention) :
     String × (Site × String) × List (List String) × Bool :=
   (g.offer.chosen.name, text g.code, g.record.support.map (·.2.map (·.id)),
-    match g.record.check with
-    | .ok c => text c == text g.code
-    | .error _ => false)
+    g.record.support.head?.map (·.1.subject) ==
+      some (some (subject (text g.code).1 (text g.code).2)))
+
+/-- The subjects of the failing requirements of the excluded candidates of a record. -/
+def failingSubjects (r : Selection.Record) : List (Option String) :=
+  r.excluded.flatMap fun e => e.2.flatMap fun
+    | .unmetAssurance failing => failing.map (·.subject)
+    | _ => []
 
 /-! ## Exact, and cheaper within the tolerance -/
 
@@ -75,7 +84,7 @@ def summary (g : Offer.Generated scale needBoth wordConvention) :
 -- Only Rust: the cheapest, `fixed`, is left out before the selection, and the record says why.
 #guard match gen askProven claims [.rust] (cheapestWithin 2) offers with
   | .ok g => summary g == ("direct", (.rust, directRust), [["scale.direct.realizes"]], true) &&
-      g.record.dropped == [("fixed", .refused (.siteUnavailable .wgsl))] &&
+      g.record.dropped == [("fixed", (.siteUnavailable .wgsl))] &&
       g.record.selection.considered == ["direct", "split"]
   | .error _ => false
 
@@ -95,10 +104,31 @@ def summary (g : Offer.Generated scale needBoth wordConvention) :
       g.record.selection.excluded.map (·.1) == ["impostor"]
   | .error _ => false
 
--- Alone, the impostor is refused, and the refusal records why.
+-- Alone, the impostor is refused, and the refusal records why: its own requirement, with the
+-- text generated for it given by reference only.
 #guard match gen askProven [splitClaim] [.rust] accuracyFirst [impostorOffer] with
   | .error e => e.selection.decision == .refused &&
-      e.selection.excluded.map (·.1) == ["impostor"] && e.dropped.isEmpty
+      e.selection.excluded ==
+        [("impostor", [.unmetAssurance
+          [{ impostorAsked with subject := some (Offer.subjectRef (subject .rust directRust)) }]])] &&
+      e.dropped.isEmpty
+  | .ok _ => false
+
+-- The record of `selectWith` itself states that text; the refusal does not.
+#guard failingSubjects (selectWith further accuracyFirst (Offer.feasibleCandidates askProven
+    boundsBoth [splitClaim] [.rust] "scale" [impostorOffer])) == [some (subject .rust directRust)]
+
+-- A successful record gives the excluded candidates' texts by reference as well.
+#guard match gen askProven withoutDirect [.rust, .wgsl] accuracyFirst offers with
+  | .ok g => failingSubjects g.record.selection ==
+      [some (Offer.subjectRef (subject .rust directRust))]
+  | .error _ => false
+
+-- Two offers that print one text: the selection refuses on the repeated subject, which the
+-- refusal gives by reference.
+#guard match gen askProven claims [.rust] accuracyFirst [impostorOffer, directOffer] with
+  | .error e => e.selection.decision ==
+      .duplicateSubjects [Offer.subjectRef (subject .rust directRust)]
   | .ok _ => false
 
 /-! ## Refusals -/
@@ -120,8 +150,8 @@ def summary (g : Offer.Generated scale needBoth wordConvention) :
 -- No site available: every offer is left out, each with its site.
 #guard match gen askProven claims [] accuracyFirst offers with
   | .error e => e.selection.decision == .refused && e.selection.considered.isEmpty &&
-      e.dropped == [("split", .refused (.siteUnavailable .rust)),
-        ("fixed", .refused (.siteUnavailable .wgsl)), ("direct", .refused (.siteUnavailable .rust))]
+      e.dropped == [("split", (.siteUnavailable .rust)),
+        ("fixed", (.siteUnavailable .wgsl)), ("direct", (.siteUnavailable .rust))]
   | .ok _ => false
 
 /-! ## Ties -/
@@ -215,5 +245,27 @@ example : ¬ ServesSpec [narrowerClaim] directAsked narrowerClaim := fun h => by
 example : ¬ ServesSpec [directClaim, weakerClaim] directAsked directClaim := fun h =>
   nomatch (h.2.2.2.2 weakerClaim (List.mem_cons_of_mem _ (List.mem_singleton.2 rfl)) rfl rfl
     fun _ => Iff.rfl).1
+
+/-! ## The specification on a range that is not well-formed -/
+
+/-- **The two judgments differ on a range that is not well-formed.** A requirement over the
+empty range `20 ≤ x ≤ 10` and a claim over `0 ≤ x ≤ 1`: by the meaning of a range the claim
+covers it (an empty range is inside every range), and `ServesSpec` holds; `Domain.sub` answers
+`false`, and `supportingClaims` lists nothing. The library documents this answer as the
+conservative one, and refuses such a range (`Requirement.WellRanged`). -/
+theorem servesSpec_illFormed :
+    let r : Assurance.Requirement :=
+      { claim := "c", required := .proven, domain := some ⟨[("x", ⟨20, 10⟩)]⟩ }
+    let k : Assurance.Claim :=
+      { id := "c", status := .proven, evidence := "", scope := "", premises := [],
+        assumptions := [], domain := some ⟨[("x", ⟨0, 1⟩)]⟩ }
+    ServesSpec [k] r k ∧ supportingClaims [k] r = [] := by
+  refine ⟨⟨rfl, rfl, fun x hx => ?_, ⟨rfl, by decide, rfl⟩, ?_⟩, by decide⟩
+  · have := hx _ (List.mem_singleton.2 rfl)
+    simp only [Assurance.Interval.Mem] at this
+    omega
+  · intro d hd _ _ _
+    rw [List.mem_singleton.1 hd]
+    exact ⟨rfl, by decide, rfl⟩
 
 end Evidentc.Realization.GenerateExamples

@@ -1,13 +1,22 @@
 'Evidentc.Realization.Offer.chosen_supported' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.excluded_of_no_claim_about_code' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.foreign_claim_unused' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.ownRequirement_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.select_error' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.select_of_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.select_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.toCandidate_own' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.claimRequirement_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.toCandidate_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.toCandidate_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.toCandidate_values' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.values_of_program' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.errorBound_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Realization.Offer.0.Evidentc.Realization.Offer.excluded_of_no_claim_about_code' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Offer.0.Evidentc.Realization.Offer.foreign_claim_unused' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Offer.0.Evidentc.Realization.Offer.toCandidate_own' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Offer.0.Evidentc.Realization.Offer.toCandidate_subject' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Offer.0.Evidentc.Realization.Offer.toCandidate_values' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Offer.0.Evidentc.Realization.Offer.values_of_program' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

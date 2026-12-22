@@ -5,9 +5,9 @@ import Evidentc.Realization.OfferExamples
 # Examples of the selection among feasible offers
 
 The offers of `Evidentc.Realization.OfferExamples` (`direct` and `split` in Rust, exact;
-`fixed` in WGSL, within `2`), for inputs below `65536`, selected by `Offer.selectFeasible` and
-checked by `Offer.check`, with one list of claims. Each case is evaluated (`#guard`, compiled
-code, not kernel-checked facts); the theorems that hold for every input are those of
+`fixed` in WGSL, within `2`), for inputs below `65536`, selected by `Offer.selectFeasible`, and
+the plan of the offer selected checked by `Plan.check`, with one list of claims. Each case is
+evaluated (`#guard`, compiled code, not kernel-checked facts); the theorems that hold for every input are those of
 `Evidentc.Realization.Feasible`.
 
 | case | result |
@@ -17,8 +17,8 @@ code, not kernel-checked facts); the theorems that hold for every input are thos
 | fewest divisions, exact | `direct` (`fixed` outside the bound) |
 | only Rust available | `direct` |
 | only WGSL available | `fixed` |
-| fewest divisions within `2`, only Rust | `direct`; `Offer.select` chooses `fixed` and `Plan.check` refuses it |
-| a further requirement that no claim meets | refused, every candidate excluded; `Offer.select` chooses `direct` and `Plan.check` refuses it |
+| fewest divisions within `2`, only Rust | `direct` (`fixed` is left out on its site) |
+| a further requirement that no claim meets | refused, every candidate excluded |
 | the same requirement, with a claim that meets it | `direct` |
 | no claim for `direct` | `split`; `direct` excluded on its own requirement |
 | tie (`maxError` only), default rule | refused with `tie ["direct", "split"]`, in either order |
@@ -49,24 +49,26 @@ def offers : List (Offer scale needBoth wordConvention) := [splitOffer, fixedOff
 def chosen (req : Request) (cs : List Assurance.Claim) (available : List Site)
     (q : Quality.Requirement) (os : List (Offer scale needBoth wordConvention)) :
     Except Decision (String × Option TieRule) :=
-  (Offer.selectFeasible req boundsBoth cs available "scale" further q os).map
-    fun s => (s.offer.chosen.name, s.tieRule)
+  ((Offer.selectFeasible req boundsBoth cs available "scale" further q os).mapError
+    (·.decision)).map fun s => (s.offer.chosen.name, s.tieRule)
+
+/-- `Plan.check` on the plan of an offer that fits, and none for one that does not. -/
+def checkOf (req : Request) (cs : List Assurance.Claim) (available : List Site)
+    (o : Offer scale needBoth wordConvention) : Option (Except (List Refusal) Code) :=
+  match o.fit with
+  | .fits h => some (Plan.check req cs available ⟨o.chosen, h⟩ o.lowering boundsBoth "scale")
+  | .unfit _ _ => none
 
 /-- The selection among `os`, then the check of the selected offer's plan, with one list of
-claims. -/
+claims, and whether the code of the selection is the code of the check. -/
 def run (req : Request) (cs : List Assurance.Claim) (available : List Site)
     (q : Quality.Requirement) (os : List (Offer scale needBoth wordConvention)) :
     Except Decision (Option (Except (List Refusal) Code)) :=
-  (Offer.selectFeasible req boundsBoth cs available "scale" further q os).map
-    (·.offer.check req cs available boundsBoth "scale")
-
-/-- `Offer.select`, then the check, for the same inputs: the path that does not examine the
-site and the further requirements. -/
-def runOld (req : Request) (cs : List Assurance.Claim) (available : List Site)
-    (q : Quality.Requirement) (os : List (Offer scale needBoth wordConvention)) :
-    Except Decision (Option (Except (List Refusal) Code)) :=
-  (Offer.select req boundsBoth cs "scale" further q os).map
-    (·.check req cs available boundsBoth "scale")
+  ((Offer.selectFeasible req boundsBoth cs available "scale" further q os).mapError
+    (·.decision)).map fun s =>
+      match checkOf req cs available s.offer with
+      | some (.ok c) => if c.print == s.code.print then some (.ok c) else none
+      | r => r
 
 /-- The fewest divisions, with a bound of the error at most `t`. -/
 def cheapestWithin (t : Nat) : Quality.Requirement :=
@@ -112,9 +114,9 @@ def errorOnly (tie : TieRule) : Quality.Requirement :=
   | .ok (some (.ok (.rust f))) => f.print == directRust
   | _ => false
 
--- `Offer.select` chooses `fixed` there, and the check refuses it on the site.
-#guard match runOld askProven claims [.rust] (cheapestWithin 2) offers with
-  | .ok (some (.error rs)) => rs == [.siteUnavailable .wgsl]
+-- `fixed` alone, with only Rust: it is left out before the selection, and nothing is chosen.
+#guard match chosen askProven claims [.rust] (cheapestWithin 2) [fixedOffer] with
+  | .error .refused => true
   | _ => false
 
 /-! ## Assurance -/
@@ -133,9 +135,9 @@ def errorOnly (tie : TieRule) : Quality.Requirement :=
   | .error .refused => true
   | _ => false
 
--- `Offer.select` chooses `direct` there, and the check refuses it on the further requirement.
-#guard match runOld askReviewed claims [.rust, .wgsl] accuracyFirst offers with
-  | .ok (some (.error rs)) => rs == [.unmetAssurance reviewed.requirement]
+-- The check of `direct` alone refuses it on the further requirement, as the selection did.
+#guard match checkOf askReviewed claims [.rust, .wgsl] directOffer with
+  | some (.error rs) => rs == [.unmetAssurance reviewed.requirement]
   | _ => false
 
 /-- A claim that meets `reviewed`. -/

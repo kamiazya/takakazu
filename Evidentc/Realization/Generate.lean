@@ -1,52 +1,77 @@
 import Evidentc.Realization.Feasible
+import Evidentc.Sha256
 
 /-!
 # From a requirement to the generated code, with its record
 
-`Offer.selectFeasible` (`Evidentc.Realization.Feasible`) returns the offer that the selection
-chose, and `Offer.check` returns the code of its plan; a caller who wants the code calls the
-second with the same claims, sites, bounds and name. `Offer.generate` takes the inputs of
-`Offer.selectFeasible` once, runs the selection, then `Plan.check` once on the plan of the
-offer returned, and gives either
+`Offer.generate` takes the inputs of `Offer.selectFeasible` (`Evidentc.Realization.Feasible`)
+once, runs the selection once, and gives either
 
-* the offer, the code that `Plan.check` returned for its plan, and a record
-  (`Offer.GenerationRecord`): the record of the selection and the tie rule applied, as
-  `Offer.selectFeasible` gives them; the offers left out before the selection, each with its
-  reason (`Offer.dropped`); the result of `Plan.check`; and each requirement that
-  `Plan.check` checked (`Plan.requirements`) with the claims at hand that serve it
-  (`supportingClaims`); or
+* the offer, the code generated for its plan, with which that plan passes `Plan.check`
+  (`Offer.generate_ok`), and a record (`Offer.GenerationRecord`): the record of the selection,
+  reported by reference (`Offer.report`); the offers left out before the selection, each with
+  its reason (`Offer.dropped`); and each requirement that `Plan.check` checks
+  (`Plan.requirements`) with the claims at hand that serve it (`supportingClaims`). The tie
+  rule that was applied is read from the decision (`Offer.GenerationRecord.tieRule`); or
 * a refusal (`Offer.GenerationRefusal`): the record of the selection on the feasible
-  candidates and the offers left out. No value of type `Code` is returned with a refusal. The
-  text of generated code can still appear in it: the reason `unmetAssurance` of an excluded
-  candidate states the failing requirement, whose subject is the site with the printed text of
-  that candidate's code (`subject`, `Plan.claimRequirement`).
+  candidates, reported by reference, and the offers left out.
+
+**No generated text on a refusal.** A refusal holds no value of type `Code`. The record of a
+selection (`Selection.Record`) states the failing requirements of each excluded candidate,
+whose subject is the site with the printed text of that candidate's code (`subject`,
+`Plan.claimRequirement`), and a decision `duplicateSubjects` lists such subjects. `Offer.report`
+replaces every such subject by a reference: `sha256:` and the SHA-256 of the subject
+(`Offer.subjectRef`), so that the excluded candidate is named by its realization (the entry of
+the record), its site is that of the named offer, and its text is given only by its digest
+(`Offer.report_subjects`). The report is characterized field by field: each failing requirement
+keeps its claim id, level and range and has the digest of its original subject, other reasons
+and decisions are kept (`Offer.report_excluded`, `Offer.report_decision_eq`,
+`Offer.reportRequirement_fields`, `Offer.reportExclusion_eq`, `Offer.reportDecision_eq`), and the
+rest of the record is kept (`Offer.report_same`). The text of a
+refused offer is not returned; a caller who wants it calls the unchecked `Plan.code?` on purpose,
+and can compare its digest. A claim still binds to the full text: the requirements that the
+selection and `Plan.check` ask are unchanged, and only the record is reported by reference.
+
+**What a successful record holds.** The code returned (`Generated.code`); the requirements that
+`Plan.check` checks about it, with their supporting claims, whose subject is the text of that code;
+the selection record by reference, so that the text of no other candidate's code appears; and
+the offers left out, whose reasons carry no generated text (`DropReason`: the fit, the refusal of
+the generation, or the site).
 
 No name is matched by the caller, no claim id is written for a candidate, and nothing is
-cached between calls.
+cached between calls. The selection runs `selectWith` once and generates each offer's code
+once; the offers left out (`Offer.dropped`) are computed in a second pass, which generates the
+code of each offer that fits once more.
 
 What is proved, for every input:
 
-* `Offer.generate_ok`: a result is the offer that `Offer.selectFeasible` returned, with its
-  record and tie rule; the offer fits, and its plan passes `Plan.check` with the code returned,
-  which `Plan.toRust?` or `Plan.toWgsl?` returns by its site; the record's result of the check
-  is that code; the requirements listed in the support are `Plan.requirements` for that code,
-  and each lists a claim at hand that serves it, and only claims that meet `ServesSpec`.
-  `Offer.generate_ok_iff`: a result exists exactly when `Offer.selectFeasible` returns an offer
-  whose plan passes `Plan.check`; the conjunct on `Plan.check` adds nothing to the existence of
-  the offer, since it follows from `Offer.selectFeasible_ok`.
+* `Offer.generate_ok`: a result is the offer and the code that `Offer.selectFeasible` returned,
+  with its record reported by reference and its tie rule; the offer fits, and its plan passes
+  `Plan.check` with the code returned, which `Plan.toRust?` or `Plan.toWgsl?` returns by its site;
+  the requirements listed in the support are `Plan.requirements` for that code, and each lists a
+  claim at hand that serves it, and only claims that meet `ServesSpec`. `Offer.generate_ok_iff`:
+  a result exists exactly when `Offer.selectFeasible` returns an offer whose plan passes
+  `Plan.check`; the conjunct on `Plan.check` adds nothing to the existence of the offer, since it
+  follows from `Offer.selectFeasible_ok`.
+* `Offer.generate_meets_profile`: each requirement of the caller's profile `p`, asked about the
+  subject of the code returned when it states no subject, is satisfied by the claims at hand.
+  `Plan.check` does not read `p`; the selection does.
 * `mem_supportingClaims_iff_spec`: on a requirement whose ranges are well-formed
   (`Requirement.WellRanged`, which every satisfied requirement meets), the supporting claims are
   exactly the claims at hand that meet `ServesSpec`, a specification written from the fields
-  of the claim and the requirement and the meaning of a range, without the library's test.
-  `servesSpec_illFormed`: on a range that is not well-formed the two differ.
-* `Offer.generate_error`: a refusal occurs only when `Offer.selectFeasible` returns no offer.
+  of the claim and the requirement and the meaning of a range, without the library's test. This
+  specifies the record's support independently of the library's tests; it is not an
+  independent check of the verdict (see `ServesSpec`).
+* `Offer.generate_error`: a refusal occurs only when `Offer.selectFeasible` returns no offer;
+  `Offer.generate_further`: a further requirement that the claims do not meet gives a refusal.
 * `Offer.dropped_names`: the offers left out are exactly those without a feasible candidate,
-  in their order; `Offer.dropReason?_eq_none_iff` and `Offer.dropReason?_refused` say what a
-  reason means: an unfit offer, or a refusal that `Plan.check` states for the offer's plan.
+  in their order; `Offer.dropReason?_eq_none_iff`, `Offer.dropReason?_unfit`,
+  `Offer.dropReason?_notGenerated` and `Offer.dropReason?_siteUnavailable` say what a reason
+  means: an unfit offer, or a refusal that `Plan.check` states for the offer's plan.
 * `Offer.generate_own_support` and `Offer.generate_foreign_claim_unused`: a claim that supports
-  the requirement on the realization's claim has that realization's claim id and is about the
-  text of the code returned; so when every claim at hand with that id is about another text, the
-  offer is never the one returned.
+  the requirement on the realization's claim (`Offer.claimRequirement`) has its claim id and is
+  about the text of the code returned; so when every claim at hand with that id is about another
+  text, the offer is never the one returned.
 * `Offer.generate_refuse` and `Offer.generate_tie`: under the default rule `refuse`, the result
   was chosen without a tie, and a tie of the selection gives a refusal.
 * `Offer.generate_within`: under a hard bound `maxError ≤ t`, the realization returned states an
@@ -54,14 +79,17 @@ What is proved, for every input:
   candidate without a reason is better on the first objective. `Offer.generate_of_only`: the
   offer of the only feasible candidate without a reason, among distinct names and subjects, is
   the offer returned.
+* `Offer.generate_perm`: the offer, the code, the reported selection and the support, and the
+  reported selection of a refusal, do not depend on the order of the offers; only the order of
+  the offers left out follows it.
 
 What is not proved: which offer is returned for given offers and claims (that depends on the
 printer and on the sort by name, which the kernel does not evaluate here; it is pinned by
 `#guard` in `Evidentc.Realization.GenerateExamples`); that the listed supporting claims are the
 only ones that decide (`Requirement.Satisfied` also reads refutations and the ranges of other
-claims, which the support does not list); and that an offer that passes `Plan.check` is
-returned (it can still be excluded by the profile `p` or by the hard bounds, as for
-`Offer.selectFeasible`). The profile `p` is taken as `Offer.selectFeasible` takes it.
+claims, which the support does not list); that an offer that passes `Plan.check` is returned (it
+can still be excluded by the profile `p` or by the hard bounds, as for `Offer.selectFeasible`);
+and anything about SHA-256 beyond its definition: two texts with one digest are not ruled out.
 
 The library builds this module by its globs. `Evidentc.lean` does not import it.
 -/
@@ -70,14 +98,19 @@ namespace Evidentc.Realization
 
 open Evidentc Evident.Computation Evident.Verification
 open Evident.Computation.Quality (Metric TieRule)
-open Selection (Candidate Decision Record)
+open Selection (Candidate Decision Exclusion Record)
 
-/-- Why an offer was left out before the selection: it does not fit the need, or `Plan.check`
-would refuse its plan whatever the claims (its code is not generated, or its site is not
-available). -/
+/-- Why an offer was left out before the selection: it does not fit the need, its code is not
+generated, or its site is not available. `notGenerated r` carries the refusal of `Plan.code?`;
+the type admits any `Refusal`, and the theorem `Offer.dropReason?_notGenerated` states that `r`
+is `notLowerable` or `invalidName`. None of these carries generated text: the diagnostic of
+`notLowerable` is a fixed message of the frontend or of the IR check, except the frontend's
+message on a name bound twice, which names that variable of the model; `invalidName` carries
+the function name the caller asked for. -/
 inductive DropReason where
   | unfit (why : FitReason)
-  | refused (r : Refusal)
+  | notGenerated (r : Refusal)
+  | siteUnavailable (s : Site)
   deriving DecidableEq, Repr
 
 variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
@@ -91,10 +124,10 @@ def Offer.dropReason? (available : List Site) (name : String) (o : Offer m need 
   | .unfit why _ => some (.unfit why)
   | .fits h =>
     match Plan.code? ⟨o.chosen, h⟩ o.lowering name with
-    | .error r => some (.refused r)
+    | .error r => some (.notGenerated r)
     | .ok _ =>
       if available.contains o.chosen.site then none
-      else some (.refused (.siteUnavailable o.chosen.site))
+      else some (.siteUnavailable o.chosen.site)
 
 /-- The offers left out before the selection, by the name of their realization, each with its
 reason, in the order of the offers. -/
@@ -112,59 +145,170 @@ def supportingClaims (claims : List Assurance.Claim) (r : Assurance.Requirement)
     List Assurance.Claim :=
   claims.filter (r.serves (fun c => r.required.ble c.status && c.carried.isEmpty) claims)
 
-/-- **The record of a generation**: the record of the selection and the tie rule applied, as
-`Offer.selectFeasible` gives them; the offers left out before the selection; the result of
-`Plan.check` on the plan of the offer returned, which is always `.ok` with the code returned
-(`Offer.generate_ok`: `Offer.generate` builds a record only in that branch, and the failing
-branch is not reached, by `Offer.selectFeasible_ok` and `Offer.generate_of_selectFeasible`); and
-each requirement that `Plan.check` checked, in its order, with the claims at hand that serve
-it. -/
+
+/-- A subject reported by reference: `sha256:` and the SHA-256 of the subject. For generated
+code the subject is the site with the printed text (`subject`). -/
+def Offer.subjectRef (s : String) : String := "sha256:" ++ Sha256.hex s
+
+/-- A requirement as reported: its subject by reference. -/
+def Offer.reportRequirement (r : Assurance.Requirement) : Assurance.Requirement :=
+  { r with subject := r.subject.map Offer.subjectRef }
+
+/-- A reason as reported: the failing requirements by reference. -/
+def Offer.reportExclusion : Exclusion → Exclusion
+  | .unmetAssurance failing => .unmetAssurance (failing.map Offer.reportRequirement)
+  | e => e
+
+/-- A decision as reported: repeated subjects by reference. -/
+def Offer.reportDecision : Decision → Decision
+  | .duplicateSubjects subjects => .duplicateSubjects (subjects.map Offer.subjectRef)
+  | d => d
+
+/-- **The record of a selection, reported by reference.** The same record, with the subject of
+every failing requirement of an excluded candidate, and every repeated subject of a decision
+`duplicateSubjects`, replaced by `Offer.subjectRef`. -/
+def Offer.report (r : Record) : Record :=
+  { r with excluded := r.excluded.map fun e => (e.1, e.2.map Offer.reportExclusion),
+           decision := Offer.reportDecision r.decision }
+
+/-- **The record of a generation**: the record of the selection, reported by reference
+(`Offer.report`); the offers left out before the selection; and each requirement that
+`Plan.check` checks about the code returned, in its order, with the claims at hand that serve
+it. The code itself is `Offer.Generated.code`. -/
 structure Offer.GenerationRecord where
   selection : Record
-  tieRule : Option TieRule
   dropped : List (String × DropReason)
-  check : Except (List Refusal) Code
   support : List (Assurance.Requirement × List Assurance.Claim)
 
-/-- **Generated code**: the offer returned, the code that `Plan.check` returned for its plan,
-and the record. -/
+/-- The tie rule that was applied: `leastName` when the decision of the selection is
+`tieBroken`, which only that rule gives, and none otherwise. -/
+def Offer.GenerationRecord.tieRule (r : Offer.GenerationRecord) : Option TieRule :=
+  match r.selection.decision with
+  | .tieBroken _ _ => some .leastName
+  | _ => none
+
+/-- **Generated code**: the offer returned, the code generated for its plan, with which the plan
+passes `Plan.check` (`Offer.generate_ok`), and the record. -/
 structure Offer.Generated (m : α → Nat) (need : Need Site α) (conv : Convention need.interface)
     where
   offer : Offer m need conv
   code : Code
   record : Offer.GenerationRecord
 
-/-- **A refusal to generate**: the record of the selection on the feasible candidates and the
-offers left out before it. It holds no code. -/
+/-- **A refusal to generate**: the record of the selection on the feasible candidates, reported
+by reference (`Offer.report`), and the offers left out before it. It holds no value of type
+`Code`, and the subjects of its requirements are references, not generated text
+(`Offer.report_subjects`). -/
 structure Offer.GenerationRefusal where
   selection : Record
   dropped : List (String × DropReason)
 
-/-- **From the requirement to the code.** `Offer.selectFeasible` on the inputs, then
-`Plan.check` on the plan of the offer returned (`Offer.check`), once; the code it returns, with
-the record; otherwise a refusal with the record of the selection and the offers left out. -/
+/-- **From the requirement to the code.** `Offer.selectFeasible` on the inputs, once; the offer
+and the code it returns, with the record; otherwise a refusal with the record of the selection
+and the offers left out. -/
 def Offer.generate (req : Request) (b : Bounds need conv) (claims : List Assurance.Claim)
     (available : List Site) (name : String) (p : Assurance.Profile) (q : Quality.Requirement)
     (offers : List (Offer m need conv)) :
     Except Offer.GenerationRefusal (Offer.Generated m need conv) :=
-  let refusal : Offer.GenerationRefusal :=
-    { selection := selectWith p q (Offer.feasibleCandidates req b claims available name offers),
-      dropped := Offer.dropped available name offers }
   match Offer.selectFeasible req b claims available name p q offers with
-  | .error _ => .error refusal
+  | .error r =>
+    .error { selection := Offer.report r, dropped := Offer.dropped available name offers }
   | .ok s =>
-    match s.offer.check req claims available b name with
-    | some (.ok code) =>
-      .ok { offer := s.offer, code,
-            record := { selection := s.record, tieRule := s.tieRule,
-                        dropped := Offer.dropped available name offers, check := .ok code,
-                        support := (s.offer.ownRequirement req b code ::
-                            req.further.map (·.requirement)).map
-                          fun r => (r, supportingClaims claims r) } }
-    | _ => .error refusal
+    .ok { offer := s.offer, code := s.code,
+          record := { selection := Offer.report s.record,
+                      dropped := Offer.dropped available name offers,
+                      support := (s.offer.claimRequirement req b s.code ::
+                          req.further.map (·.requirement)).map
+                        fun r => (r, supportingClaims claims r) } }
 
 variable {req : Request} {b : Bounds need conv} {claims : List Assurance.Claim}
   {available : List Site} {name : String} {p : Assurance.Profile} {q : Quality.Requirement}
+
+/-! ## The record by reference -/
+
+/-- The excluded candidates of the report: the same names, in the same order, each reason through
+`Offer.reportExclusion`. -/
+theorem Offer.report_excluded (r : Record) :
+    (Offer.report r).excluded = r.excluded.map fun e => (e.1, e.2.map Offer.reportExclusion) :=
+  rfl
+
+/-- The decision of the report is the decision through `Offer.reportDecision`. -/
+theorem Offer.report_decision_eq (r : Record) :
+    (Offer.report r).decision = Offer.reportDecision r.decision := rfl
+
+/-- A reported requirement has the claim id, the level and the range of the requirement, and
+the reference of its subject (the digest of the original subject). -/
+theorem Offer.reportRequirement_fields (r : Assurance.Requirement) :
+    (Offer.reportRequirement r).claim = r.claim ∧ (Offer.reportRequirement r).required = r.required ∧
+      (Offer.reportRequirement r).domain = r.domain ∧
+      (Offer.reportRequirement r).subject = r.subject.map Offer.subjectRef :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+/-- A reason `unmetAssurance` is reported with each failing requirement through
+`Offer.reportRequirement`; every other reason is reported as it is. -/
+theorem Offer.reportExclusion_eq (e : Exclusion) :
+    (∀ failing, e = .unmetAssurance failing →
+      Offer.reportExclusion e = .unmetAssurance (failing.map Offer.reportRequirement)) ∧
+    ((∀ failing, e ≠ .unmetAssurance failing) → Offer.reportExclusion e = e) := by
+  cases e with
+  | unmetAssurance fs => exact ⟨fun _ h => (by cases h; rfl), fun h => absurd rfl (h fs)⟩
+  | _ => exact ⟨fun _ h => (by cases h), fun _ => rfl⟩
+
+/-- A decision `duplicateSubjects` is reported with the reference of each subject; every other
+decision as it is. -/
+theorem Offer.reportDecision_eq (d : Decision) :
+    (∀ ss, d = .duplicateSubjects ss →
+      Offer.reportDecision d = .duplicateSubjects (ss.map Offer.subjectRef)) ∧
+    ((∀ ss, d ≠ .duplicateSubjects ss) → Offer.reportDecision d = d) := by
+  cases d with
+  | duplicateSubjects ss => exact ⟨fun _ h => (by cases h; rfl), fun h => absurd rfl (h ss)⟩
+  | _ => exact ⟨fun _ h => (by cases h), fun _ => rfl⟩
+
+/-- **The rest of the record is kept.** The report has the profile, the names considered, the
+names excluded, in their order, and the comparison of the record, and its decision unless that
+is `duplicateSubjects`. -/
+theorem Offer.report_same (r : Record) :
+    (Offer.report r).profile = r.profile ∧ (Offer.report r).considered = r.considered ∧
+      (Offer.report r).excluded.map (·.1) = r.excluded.map (·.1) ∧
+      (Offer.report r).comparison = r.comparison ∧
+      ((∀ ss, r.decision ≠ .duplicateSubjects ss) → (Offer.report r).decision = r.decision) := by
+  refine ⟨rfl, rfl, by simp [Offer.report], rfl, fun h => ?_⟩
+  rw [Offer.report_decision_eq]
+  generalize r.decision = d at h ⊢
+  cases d <;> first | rfl | exact absurd rfl (h _)
+
+/-- **No subject in clear.** Every subject of a failing requirement of an excluded candidate in
+the report, and every repeated subject of its decision, is a reference `Offer.subjectRef`. -/
+theorem Offer.report_subjects (r : Record) :
+    (∀ e ∈ (Offer.report r).excluded, ∀ x ∈ e.2, ∀ failing, x = .unmetAssurance failing →
+      ∀ r' ∈ failing, ∀ s, r'.subject = some s → ∃ t, s = Offer.subjectRef t) ∧
+    ∀ ss, (Offer.report r).decision = .duplicateSubjects ss →
+      ∀ s ∈ ss, ∃ t, s = Offer.subjectRef t := by
+  constructor
+  · intro e he x hx failing hxf r' hr' s hs
+    simp only [Offer.report, List.mem_map] at he
+    obtain ⟨e0, _, rfl⟩ := he
+    obtain ⟨x0, _, rfl⟩ := List.mem_map.1 hx
+    cases x0 with
+    | unmetAssurance fs =>
+      simp only [Offer.reportExclusion, Exclusion.unmetAssurance.injEq] at hxf
+      subst hxf
+      obtain ⟨r0, _, rfl⟩ := List.mem_map.1 hr'
+      simp only [Offer.reportRequirement, Option.map_eq_some_iff] at hs
+      obtain ⟨t, _, rfl⟩ := hs
+      exact ⟨t, rfl⟩
+    | _ => simp [Offer.reportExclusion] at hxf
+  · intro ss hss s hs
+    rw [Offer.report_decision_eq] at hss
+    generalize r.decision = d at hss
+    cases d with
+    | duplicateSubjects ss0 =>
+      simp only [Offer.reportDecision, Decision.duplicateSubjects.injEq] at hss
+      subst hss
+      obtain ⟨t, _, rfl⟩ := List.mem_map.1 hs
+      exact ⟨t, rfl⟩
+    | _ => simp [Offer.reportDecision] at hss
+
 
 /-! ## The offers left out -/
 
@@ -182,32 +326,72 @@ theorem Offer.dropReason?_eq_none_iff {o : Offer m need conv} :
     | error e => simp
     | ok code => by_cases hs : available.contains r.site = true <;> simp
 
-/-- **What the reason `refused` means.** For an offer left out with the reason `refused r`, the
-offer fits, and `Plan.check` refuses its plan, for every request, claims and bounds, with `r`
-among its refusals. -/
-theorem Offer.dropReason?_refused {o : Offer m need conv} {r : Refusal}
-    (h : o.dropReason? available name = some (.refused r)) :
-    ∃ hf : Fit need o.chosen, o.fit = .fits hf ∧ ∃ rs,
-      Plan.check req claims available ⟨o.chosen, hf⟩ o.lowering b name = .error rs ∧ r ∈ rs := by
+/-- The refusal of `Plan.code?` is `notLowerable` or `invalidName`. -/
+private theorem code?_error {p : Plan m need} {l : Lowering conv p.chosen} {name : String}
+    {r : Refusal} (h : p.code? l name = .error r) :
+    (∃ msg, r = .notLowerable msg) ∨ ∃ n, r = .invalidName n := by
+  unfold Plan.code? at h
+  repeat' split at h
+  all_goals (cases h <;> first | exact .inl ⟨_, rfl⟩ | exact .inr ⟨_, rfl⟩)
+
+/-- **What the reason `notGenerated` means.** For an offer left out with the reason
+`notGenerated r`, `r` is `notLowerable` or `invalidName`, the offer fits, `Plan.code?` refuses
+to generate its code with `r`, and
+`Plan.check` refuses its plan, for every request, claims and bounds, with `r` among its
+refusals. -/
+theorem Offer.dropReason?_notGenerated {o : Offer m need conv} {r : Refusal}
+    (h : o.dropReason? available name = some (.notGenerated r)) :
+    ((∃ msg, r = .notLowerable msg) ∨ ∃ n, r = .invalidName n) ∧
+    ∃ hf : Fit need o.chosen, o.fit = .fits hf ∧
+      Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .error r ∧ ∃ rs,
+        Plan.check req claims available ⟨o.chosen, hf⟩ o.lowering b name = .error rs ∧
+          r ∈ rs := by
   obtain ⟨ch, l, fit⟩ := o
   cases fit with
   | unfit why _ => simp [Offer.dropReason?] at h
   | fits hf =>
-    refine ⟨hf, rfl, ?_⟩
     simp only [Offer.dropReason?] at h
-    unfold Plan.check
     cases hcode : Plan.code? ⟨ch, hf⟩ l name with
     | error e =>
       rw [hcode] at h
       cases h
+      refine ⟨code?_error hcode, hf, rfl, hcode, ?_⟩
+      unfold Plan.check
+      rw [hcode]
       exact ⟨_, rfl, List.mem_append_right _ (List.mem_singleton.2 rfl)⟩
     | ok code =>
       rw [hcode] at h
       by_cases hs : available.contains ch.site = true
       · simp only [hs, ↓reduceIte, reduceCtorEq] at h
-      · simp only [hs, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, DropReason.refused.injEq]
-          at h
+      · simp only [hs, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, reduceCtorEq] at h
+
+/-- **What the reason `siteUnavailable` means.** For an offer left out with the reason
+`siteUnavailable s`, `s` is the offer's site and is not available, the offer fits, its code is
+generated, and `Plan.check` refuses its plan, for every request, claims and bounds, with
+`siteUnavailable s` among its refusals. -/
+theorem Offer.dropReason?_siteUnavailable {o : Offer m need conv} {s : Site}
+    (h : o.dropReason? available name = some (.siteUnavailable s)) :
+    s = o.chosen.site ∧ s ∉ available ∧ ∃ hf : Fit need o.chosen, o.fit = .fits hf ∧
+      (∃ code, Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .ok code) ∧ ∃ rs,
+        Plan.check req claims available ⟨o.chosen, hf⟩ o.lowering b name = .error rs ∧
+          Refusal.siteUnavailable s ∈ rs := by
+  obtain ⟨ch, l, fit⟩ := o
+  cases fit with
+  | unfit why _ => simp [Offer.dropReason?] at h
+  | fits hf =>
+    simp only [Offer.dropReason?] at h
+    cases hcode : Plan.code? ⟨ch, hf⟩ l name with
+    | error e => rw [hcode] at h; cases h
+    | ok code =>
+      rw [hcode] at h
+      by_cases hs : available.contains ch.site = true
+      · simp only [hs, ↓reduceIte, reduceCtorEq] at h
+      · simp only [hs, Bool.false_eq_true, ↓reduceIte, Option.some.injEq,
+          DropReason.siteUnavailable.injEq] at h
         subst h
+        refine ⟨rfl, fun hm => hs (List.contains_iff_mem.2 hm), hf, rfl, ⟨code, hcode⟩, ?_⟩
+        unfold Plan.check
+        rw [hcode]
         simp only [hs, Bool.false_eq_true, ↓reduceIte, List.cons_append, List.nil_append]
         exact ⟨_, rfl, List.mem_cons_self ..⟩
 
@@ -227,6 +411,7 @@ theorem Offer.dropReason?_unfit {o : Offer m need conv} {why : FitReason}
     split at h
     · cases h
     · split at h <;> cases h
+
 
 /-- **The offers left out are exactly those without a feasible candidate**, by name, in their
 order and as many times as they are given. -/
@@ -286,6 +471,7 @@ theorem supportingClaims_ne_nil {r : Assurance.Requirement} (h : r.Satisfied cla
   obtain ⟨⟨k, hk, hserve⟩, _⟩ := h
   exact List.ne_nil_of_mem (mem_supportingClaims.2 ⟨hk, hserve⟩)
 
+
 /-! ## The supporting claims against an independent specification
 
 `ServesSpec` states what it is for a claim to serve a requirement, as `Evident.Verification`
@@ -295,7 +481,7 @@ range (`Domain.Holds`) only. It calls none of `Requirement.serves`, `Requirement
 `Domain.sub`, `Domain.same`, `Status.ble` and `Claim.carried`. The two agree on every
 requirement whose ranges are well-formed (`mem_supportingClaims_iff_spec`), which every
 satisfied requirement is (`Requirement.WellRanged`). On a range that is not well-formed they
-differ (`servesSpec_illFormed`): `Domain.sub` is a sufficient test of inclusion only. -/
+differ (`GenerateExamples.servesSpec_illFormed`): `Domain.sub` is a sufficient test of inclusion only. -/
 
 /-- The status `s` reaches the level `l`, written from the diagram documented on `Status`:
 every status reaches `refuted`, every status but `refuted` reaches `unknown`, `tested` and
@@ -379,41 +565,22 @@ theorem mem_supportingClaims_iff_spec {r : Assurance.Requirement} {k : Assurance
       fun d hd ⟨hdi, hds⟩ hsame =>
         hall d hd hdi hds ((sameRangeSpec_iff hkw (hwc d hd ⟨hdi, hds⟩)).2 hsame)⟩
 
-/-- **The two judgments differ on a range that is not well-formed.** A requirement over the
-empty range `20 ≤ x ≤ 10` and a claim over `0 ≤ x ≤ 1`: by the meaning of a range the claim
-covers it (an empty range is inside every range), and `ServesSpec` holds; `Domain.sub` answers
-`false`, and `supportingClaims` lists nothing. The library documents this answer as the
-conservative one, and refuses such a range (`Requirement.WellRanged`). -/
-theorem servesSpec_illFormed :
-    let r : Assurance.Requirement :=
-      { claim := "c", required := .proven, domain := some ⟨[("x", ⟨20, 10⟩)]⟩ }
-    let k : Assurance.Claim :=
-      { id := "c", status := .proven, evidence := "", scope := "", premises := [],
-        assumptions := [], domain := some ⟨[("x", ⟨0, 1⟩)]⟩ }
-    ServesSpec [k] r k ∧ supportingClaims [k] r = [] := by
-  refine ⟨⟨rfl, rfl, fun x hx => ?_, ⟨rfl, by decide, rfl⟩, ?_⟩, by decide⟩
-  · have := hx _ (List.mem_singleton.2 rfl)
-    simp only [Assurance.Interval.Mem] at this
-    omega
-  · intro d hd _ _ _
-    rw [List.mem_singleton.1 hd]
-    exact ⟨rfl, by decide, rfl⟩
 
 /-! ## The result -/
 
-/-- **A result is the selected offer whose plan passes the check.** When `Offer.generate`
-returns `g`: `Offer.selectFeasible` returned an offer `s`, `g.offer` is that offer, and the
-record holds the record of the selection and the tie rule of `s`, and the offers left out. The
-offer fits; its plan passes `Plan.check` with `g.code`, and the record's result of the check is
-that code; `Plan.toRust?` or `Plan.toWgsl?` returns the function of `g.code`, by its site. The
-requirements of the support are `Plan.requirements` for that code, in their order, and each
-lists a claim at hand that serves it, and only such claims, each of which meets the independent
-specification `ServesSpec`. -/
+/-- **A result is the selected offer, and its plan passes the check with the code returned.**
+When `Offer.generate` returns `g`: `Offer.selectFeasible` returned `s`; `g.offer` and `g.code`
+are its offer and its code; the record holds its record of the selection, reported by
+reference, the same tie rule, and the offers left out. The offer fits; its plan passes
+`Plan.check` with `g.code`; `Plan.toRust?` or `Plan.toWgsl?` returns the function of `g.code`,
+by its site. The requirements of the support are `Plan.requirements` for that code, in their
+order, and each lists a claim at hand that serves it, and only such claims, each of which meets
+the independent specification `ServesSpec`. -/
 theorem Offer.generate_ok {offers : List (Offer m need conv)} {g : Offer.Generated m need conv}
     (h : Offer.generate req b claims available name p q offers = .ok g) :
     ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
-      g.offer = s.offer ∧ g.record.selection = s.record ∧ g.record.tieRule = s.tieRule ∧
-      g.record.dropped = Offer.dropped available name offers ∧ g.record.check = .ok g.code ∧
+      g.offer = s.offer ∧ g.code = s.code ∧ g.record.selection = Offer.report s.record ∧
+      g.record.tieRule = s.tieRule ∧ g.record.dropped = Offer.dropped available name offers ∧
       ∃ hf : Fit need g.offer.chosen, g.offer.fit = .fits hf ∧
         Plan.check req claims available ⟨g.offer.chosen, hf⟩ g.offer.lowering b name =
           .ok g.code ∧
@@ -433,11 +600,13 @@ theorem Offer.generate_ok {offers : List (Offer m need conv)} {g : Offer.Generat
   split at h
   · cases h
   · next s hs =>
-    obtain ⟨_, _, _, _, _, _, _, _, hf, code, hfit, _, _, hcr, hfur, hchk, hcheck⟩ :=
-      Offer.selectFeasible_ok hs
-    rw [hcheck] at h
-    cases h
-    refine ⟨s, hs, rfl, rfl, rfl, rfl, rfl, hf, hfit, hchk, ?_, ?_, ?_⟩
+    simp only [Except.ok.injEq] at h
+    subst h
+    obtain ⟨_, _, _, _, _, _, _, _, _, hf, hfit, _, _, hcr, hfur, hchk⟩ := Offer.selectFeasible_ok hs
+    refine ⟨s, hs, rfl, rfl, rfl, ?_, rfl, hf, hfit, hchk, ?_, ?_, ?_⟩
+    · unfold Offer.GenerationRecord.tieRule Offer.Selected.tieRule
+      simp only [Offer.report_decision_eq]
+      cases s.record.decision <;> rfl
     · simp only [List.map_cons, List.map_map]
       rfl
     · intro e he
@@ -451,22 +620,25 @@ theorem Offer.generate_ok {offers : List (Offer m need conv)} {g : Offer.Generat
       exact ⟨supportingClaims_ne_nil hsat, fun k hk =>
         ⟨(mem_supportingClaims.1 hk).1, (mem_supportingClaims.1 hk).2,
           ((mem_supportingClaims_iff_spec hsat.2.2).1 hk).2⟩⟩
-    · cases code
+    · show match s.code with
+        | .rust f =>
+          Plan.toRust? req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name = .ok f
+        | .wgsl f =>
+          Plan.toWgsl? req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name = .ok f
+      revert hchk
+      cases s.code <;> intro hchk
       · unfold Plan.toRust?
         rw [hchk]
       · unfold Plan.toWgsl?
         rw [hchk]
 
-/-- **Every offer that the feasible selection returns gives a result**, with that offer and the
-code with which its plan passes `Plan.check`. -/
+/-- **Every offer that the feasible selection returns gives a result**, with that offer. -/
 theorem Offer.generate_of_selectFeasible {offers : List (Offer m need conv)}
     {s : Offer.Selected m need conv}
     (hs : Offer.selectFeasible req b claims available name p q offers = .ok s) :
     ∃ g, Offer.generate req b claims available name p q offers = .ok g ∧ g.offer = s.offer := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hcheck⟩ := Offer.selectFeasible_ok hs
   unfold Offer.generate
   rw [hs]
-  simp only [hcheck]
   exact ⟨_, rfl, rfl⟩
 
 /-- **A result exactly when the selected offer's plan passes the check.** `Offer.generate`
@@ -479,47 +651,87 @@ theorem Offer.generate_ok_iff {offers : List (Offer m need conv)} :
           Plan.check req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name = .ok code := by
   constructor
   · rintro ⟨g, h⟩
-    obtain ⟨s, hs, ho, _, _, _, _, hf, hfit, hchk, _⟩ := Offer.generate_ok h
-    refine ⟨s, hs, ?_⟩
-    obtain ⟨offer, code, record⟩ := g
-    simp only at ho
-    subst ho
-    exact ⟨hf, code, hfit, hchk⟩
+    obtain ⟨s, hs, _⟩ := Offer.generate_ok h
+    obtain ⟨_, _, _, _, _, _, _, _, _, hf, hfit, _, _, _, _, hchk⟩ := Offer.selectFeasible_ok hs
+    exact ⟨s, hs, hf, s.code, hfit, hchk⟩
   · rintro ⟨s, hs, _⟩
     obtain ⟨g, hg, _⟩ := Offer.generate_of_selectFeasible hs
     exact ⟨g, hg⟩
 
 /-- **A refusal: no offer was selected.** When `Offer.generate` refuses, the refusal holds the
-record of the selection on the feasible candidates and the offers left out, and
-`Offer.selectFeasible` returned no offer. -/
+record of the selection on the feasible candidates, reported by reference, and the offers left
+out, and `Offer.selectFeasible` returned no offer. -/
 theorem Offer.generate_error {offers : List (Offer m need conv)} {e : Offer.GenerationRefusal}
     (h : Offer.generate req b claims available name p q offers = .error e) :
-    e.selection = selectWith p q (Offer.feasibleCandidates req b claims available name offers) ∧
+    e.selection =
+        Offer.report (selectWith p q (Offer.feasibleCandidates req b claims available name offers)) ∧
       e.dropped = Offer.dropped available name offers ∧
       ∀ s, Offer.selectFeasible req b claims available name p q offers ≠ .ok s := by
-  have hno : ∀ s, Offer.selectFeasible req b claims available name p q offers ≠ .ok s :=
-    fun s hs => by
-      obtain ⟨g, hg, _⟩ := Offer.generate_of_selectFeasible hs
-      rw [hg] at h
-      cases h
-  refine ⟨?_, ?_, hno⟩ <;>
-  · unfold Offer.generate at h
-    split at h
-    · cases h
-      rfl
-    · next s hs => exact absurd hs (hno s)
+  unfold Offer.generate at h
+  split at h
+  · next r hr =>
+    simp only [Except.error.injEq] at h
+    subst h
+    exact ⟨by rw [Offer.selectFeasible_error hr], rfl, fun s hs => by rw [hs] at hr; cases hr⟩
+  · cases h
+
+/-- **A further requirement that does not hold refuses.** When the claims do not meet a further
+requirement of the request, nothing is generated, whatever the offers. -/
+theorem Offer.generate_further {offers : List (Offer m need conv)} {f : Further}
+    (hf : f ∈ req.further) (hn : ¬ f.requirement.Satisfied claims) :
+    ∃ e, Offer.generate req b claims available name p q offers = .error e := by
+  cases h : Offer.generate req b claims available name p q offers with
+  | error e => exact ⟨e, rfl⟩
+  | ok g =>
+    obtain ⟨s, hs, _⟩ := Offer.generate_ok h
+    exact absurd hs (Offer.selectFeasible_further hf hn s)
+
+/-- **The order of the offers does not matter** for whether code is returned, for the offer
+returned, its code, the reported selection and the support, and for the reported selection of a
+refusal. Only the order of the offers left out (`Offer.dropped`) follows the order of the
+offers. -/
+theorem Offer.generate_perm {offers offers' : List (Offer m need conv)}
+    (hp : offers.Perm offers') :
+    ((Offer.generate req b claims available name p q offers).mapError (·.selection)).map
+        (fun g => (g.offer, g.code, g.record.selection, g.record.support)) =
+      ((Offer.generate req b claims available name p q offers').mapError (·.selection)).map
+        (fun g => (g.offer, g.code, g.record.selection, g.record.support)) := by
+  unfold Offer.generate
+  rw [Offer.selectFeasible_perm hp]
+  cases Offer.selectFeasible req b claims available name p q offers' <;> rfl
+
+/-- **The caller's profile holds of the result.** Each requirement of the profile `p`, asked
+about the subject of the code returned when it states no subject (`Selection.retarget`), and as
+written otherwise, is satisfied by the claims at hand: the selection read `p` so. `Plan.check`
+does not read `p`. -/
+theorem Offer.generate_meets_profile {offers : List (Offer m need conv)}
+    {g : Offer.Generated m need conv}
+    (h : Offer.generate req b claims available name p q offers = .ok g) :
+    ∀ r ∈ p,
+      (Selection.retarget (subject g.offer.chosen.site g.code.print) r).Satisfied claims := by
+  obtain ⟨s, hs, ho, hcode, _⟩ := Offer.generate_ok h
+  obtain ⟨_, _, c, _, _, hcl, he, _, hsub, _⟩ := Offer.selectFeasible_ok hs
+  have hmet := Assurance.check_met_iff.1 (Candidate.meets_of_exclusions_nil he).2.2
+  intro r hr
+  have hr' := hmet _ (by
+    rw [Candidate.profile_eq]
+    exact List.mem_append_right _ (List.mem_map_of_mem hr))
+  rw [hcl, hsub] at hr'
+  rw [ho, hcode]
+  exact hr'
 
 /-! ## The evidence of the result -/
 
 /-- **The support of the realization's own requirement.** The first entry of the support is the
-requirement on the realization's claim about the code returned, and every claim it lists has the
-realization's claim id and is about the site with the printed text of that code. -/
+requirement on the realization's claim about the code returned (`Offer.claimRequirement`), and
+every claim it lists has that requirement's claim id and subject: the site with the printed
+text of that code. -/
 theorem Offer.generate_own_support {offers : List (Offer m need conv)}
     {g : Offer.Generated m need conv}
     (h : Offer.generate req b claims available name p q offers = .ok g) :
-    ∃ ks, g.record.support.head? = some (g.offer.ownRequirement req b g.code, ks) ∧ ks ≠ [] ∧
-      ∀ k ∈ ks, k ∈ claims ∧ k.id = g.offer.chosen.claim ∧
-        k.subject = some (subject g.offer.chosen.site g.code.print) := by
+    ∃ ks, g.record.support.head? = some (g.offer.claimRequirement req b g.code, ks) ∧ ks ≠ [] ∧
+      ∀ k ∈ ks, k ∈ claims ∧ k.id = (g.offer.claimRequirement req b g.code).claim ∧
+        k.subject = (g.offer.claimRequirement req b g.code).subject := by
   obtain ⟨s, hs, _, _, _, _, _, hf, _, _, hreq, hsup, _⟩ := Offer.generate_ok h
   cases hg : g.record.support with
   | nil => rw [hg] at hreq; cases hreq
@@ -535,34 +747,30 @@ theorem Offer.generate_own_support {offers : List (Offer m need conv)}
       exact ⟨hkc, hid, hsub⟩
 
 /-- **A claim about another text does not serve.** Let the offer `o'`, possibly of another model
-or need, state the claim id of `o`, and let every claim at hand with that id be about the text of
-a function `code'` at the site of `o'`, which is not the text of the code generated for `o`. Then
-`o` is never the offer returned: its own requirement has no supporting claim. This is the
-statement of `Offer.foreign_claim_unused` for the result of `Offer.generate`. -/
+or need, state the claim id that `o`'s requirement on its realization's claim asks, and let
+every claim at hand with that id be about the text of a function `code'` at the site of `o'`,
+which is not the subject of that requirement for the code generated for `o`. Then `o` is never
+the offer returned: its own requirement has no supporting claim. -/
 theorem Offer.generate_foreign_claim_unused {α' : Type} {m' : α' → Nat} {need' : Need Site α'}
     {conv' : Convention need'.interface} {o' : Offer m' need' conv'} {code' code : Code}
-    {offers : List (Offer m need conv)} {o : Offer m need conv}
-    (hc : o.code? name = some (.ok code)) (hclaim : o'.chosen.claim = o.chosen.claim)
-    (hs : subject o'.chosen.site code'.print ≠ subject o.chosen.site code.print)
+    {offers : List (Offer m need conv)} {o : Offer m need conv} {hf : Fit need o.chosen}
+    (hfit : o.fit = .fits hf) (hc : Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .ok code)
+    (hclaim : o'.chosen.claim = (o.claimRequirement req b code).claim)
+    (hs : some (subject o'.chosen.site code'.print) ≠ (o.claimRequirement req b code).subject)
     (hk : ∀ k ∈ claims, k.id = o'.chosen.claim →
       k.subject = some (subject o'.chosen.site code'.print))
     {g : Offer.Generated m need conv}
     (h : Offer.generate req b claims available name p q offers = .ok g) : g.offer ≠ o := by
   intro ho
-  obtain ⟨_, _, _, _, _, _, _, hf, hfit, hchk, _⟩ := Offer.generate_ok h
+  obtain ⟨_, _, _, _, _, _, _, hf', _, hchk, _⟩ := Offer.generate_ok h
   obtain ⟨ks, _, hne, hks⟩ := Offer.generate_own_support h
   obtain ⟨k, hkm⟩ := List.exists_mem_of_ne_nil ks hne
   obtain ⟨hkc, hid, hsub⟩ := hks k hkm
   obtain ⟨offer, gcode, record⟩ := g
-  simp only at ho hf hfit hchk hid hsub
+  simp only at ho hf' hchk hid hsub
   subst ho
-  have hcode : offer.code? name = some (.ok gcode) := by
-    unfold Offer.code?
-    rw [hfit]
-    exact congrArg some (Plan.check_ok_iff.1 hchk).1
-  rw [hc] at hcode
-  cases hcode
-  exact hs (Option.some.inj ((hk k hkc (hid.trans hclaim.symm)).symm.trans hsub))
+  obtain rfl : gcode = code := Except.ok.inj ((Plan.check_ok_iff.1 hchk).1.symm.trans hc)
+  exact hs ((hk k hkc (hid.trans hclaim.symm)).symm.trans hsub)
 
 /-! ## Ties -/
 
@@ -573,9 +781,11 @@ theorem Offer.generate_refuse {offers : List (Offer m need conv)}
     {g : Offer.Generated m need conv} (ht : q.tie = .refuse)
     (h : Offer.generate req b claims available name p q offers = .ok g) :
     g.record.tieRule = none ∧ ∃ d, g.record.selection.decision = .chosen g.offer.chosen.name d := by
-  obtain ⟨s, hs, ho, hsel, htie, _⟩ := Offer.generate_ok h
-  rw [hsel, htie, ho]
-  exact Offer.selectFeasible_refuse ht hs
+  obtain ⟨s, hs, ho, _, hsel, htie, _⟩ := Offer.generate_ok h
+  obtain ⟨hr, d, hd⟩ := Offer.selectFeasible_refuse ht hs
+  refine ⟨htie.trans hr, d, ?_⟩
+  rw [hsel, Offer.report_decision_eq, hd, ho]
+  rfl
 
 /-- **A tie refuses.** When the selection on the feasible candidates ends in a tie, nothing is
 generated, and the refusal records the tie. Under the rule `refuse`, the decision of the
@@ -585,12 +795,18 @@ theorem Offer.generate_tie {offers : List (Offer m need conv)} {names : List Str
       = .tie names) :
     ∃ e, Offer.generate req b claims available name p q offers = .error e ∧
       e.selection.decision = .tie names := by
-  have hsf : Offer.selectFeasible req b claims available name p q offers = .error (.tie names) := by
-    unfold Offer.selectFeasible
-    rw [hd]
-  unfold Offer.generate
-  rw [hsf]
-  exact ⟨_, rfl, hd⟩
+  cases hs : Offer.selectFeasible req b claims available name p q offers with
+  | ok s =>
+    obtain ⟨_, hrec, _, _, _, _, _, hdec, _⟩ := Offer.selectFeasible_ok hs
+    rw [← hrec] at hd
+    rcases hdec with ⟨_, hd', _⟩ | ⟨_, hd', _⟩ <;> rw [hd] at hd' <;> cases hd'
+  | error r =>
+    refine ⟨{ selection := Offer.report r, dropped := Offer.dropped available name offers }, ?_, ?_⟩
+    · unfold Offer.generate
+      rw [hs]
+    · show (Offer.report r).decision = _
+      rw [Offer.report_decision_eq, Offer.selectFeasible_error hs, hd]
+      rfl
 
 /-! ## Tolerance and cost -/
 
@@ -627,14 +843,14 @@ theorem Offer.generate_best_first {offers : List (Offer m need conv)} {mt : Metr
       ∀ c' ∈ Offer.feasibleCandidates req b claims available name offers,
         exclusions q (c'.facts p) = [] →
           c'.facts p = c.facts p ∨ AtLeastAsGood mt (c.facts p) (c'.facts p) := by
-  obtain ⟨s, hs, ho, hsel, _⟩ := Offer.generate_ok h
-  obtain ⟨_, hrec, c, hc, hn, _, _, _⟩ := Offer.selectFeasible_ok hs
-  obtain ⟨_, d, hd⟩ := Offer.generate_refuse ht h
-  rw [hsel, hrec, ho] at hd
+  obtain ⟨s, hs, ho, _⟩ := Offer.generate_ok h
+  obtain ⟨hsm, hrec, c, hc, hn, _⟩ := Offer.selectFeasible_ok hs
+  obtain ⟨_, d, hd⟩ := Offer.selectFeasible_refuse ht hs
+  rw [hrec] at hd
   obtain ⟨c0, hc0, hn0, _, hbest⟩ := selectWith_chosen_best_first hq hd
   have hnd := Offer.feasible_names_nodup hd fun _ => Decision.noConfusion
   have hcm : c ∈ Offer.feasibleCandidates req b claims available name offers :=
-    List.mem_filterMap.2 ⟨s.offer, (Offer.selectFeasible_ok hs).1, hc⟩
+    List.mem_filterMap.2 ⟨s.offer, hsm, hc⟩
   obtain rfl := eq_of_map_nodup hnd hc0 hcm (hn0.trans hn.symm)
   rw [ho]
   exact ⟨c0, hc, hbest⟩
@@ -656,7 +872,7 @@ theorem Offer.generate_of_only {offers : List (Offer m need conv)} {o : Offer m 
   obtain ⟨s, hs, hname, htie⟩ := Offer.selectFeasible_of_chosen hd
   obtain ⟨g, hg, hgo⟩ := Offer.generate_of_selectFeasible hs
   obtain ⟨hsm, _, c', hc', hn', _⟩ := Offer.selectFeasible_ok hs
-  obtain ⟨s', hs', _, _, htie', _⟩ := Offer.generate_ok hg
+  obtain ⟨s', hs', _, _, _, htie', _⟩ := Offer.generate_ok hg
   rw [hs] at hs'
   cases hs'
   have heq : s.offer = o :=

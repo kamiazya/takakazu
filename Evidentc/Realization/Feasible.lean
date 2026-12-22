@@ -3,10 +3,8 @@ import Evidentc.Realization.Offer
 /-!
 # A selection among the offers that can pass the check
 
-`Offer.select` (`Evidentc.Realization.Offer`) chooses among candidates derived from offers,
-and leaves to `Plan.check` the site of the chosen offer and the further requirements of the
-request: a chosen offer can still be refused there (`Offer.select_ok`). This module chooses
-only among offers whose plan can pass `Plan.check`, in this order:
+`Offer.selectFeasible` chooses only among offers whose plan can pass `Plan.check`, in this
+order:
 
 1. the candidates are derived from the realizations (`Offer.toCandidate`);
 2. an offer whose fit decision is `unfit` gives no candidate (its `FitDecision`: the domain,
@@ -14,9 +12,8 @@ only among offers whose plan can pass `Plan.check`, in this order:
    generated;
 3. an offer whose site is not among the available ones gives no candidate
    (`Offer.feasibleCandidate`). Such an offer is left out before the selection: it is in
-   neither the candidates considered nor the excluded ones of the record, and no reason is
-   recorded for it. The product has no model of capabilities other than the site, and none is
-   added;
+   neither the candidates considered nor the excluded ones of the record. The product has no
+   model of capabilities other than the site, and none is added;
 4. the own requirements of the candidate are the plan's requirements (`Plan.requirements`):
    the requirement on the realization's claim about the generated code, then the further
    requirements of the request, each as written, as `Plan.check` passes them;
@@ -27,17 +24,21 @@ only among offers whose plan can pass `Plan.check`, in this order:
 7. a tie is broken only by the requirement's rule `leastName`, among the tied candidates only;
    under the default `refuse` a tie is refused;
 8. `Offer.selectFeasible` returns the offer whose candidate was chosen, the record of the
-   selection and the tie rule that was applied, if any (`Offer.Selected`);
-9. `Plan.check` is still the step that returns code (`Offer.check`);
-10. and the code is that of `Plan.code?` for the chosen plan.
+   selection and the code from which that candidate was built (`Offer.Selected`); the tie rule
+   that was applied is read from the decision (`Offer.Selected.tieRule`). Otherwise it returns
+   the record of the selection, whose decision says why nothing was chosen.
+
+Within `Offer.selectFeasible`, each offer's code is generated once and `selectWith` is run once:
+the candidate, its code and the offer are computed together and the offer of the chosen name is
+looked up among them.
 
 What is proved (`Offer.selectFeasible_ok`): the offer returned is one of the offers, its
-derived candidate is the one chosen or the one the tie rule chose, it fits, its code is
-generated, its site is available, the claims meet its own requirement and every further
-requirement, and its plan passes `Plan.check` with that code, with the same claims as the
-selection. A tie is broken only under the rule `leastName`, never under `refuse`, and the offer
-then is the least-named among the tied candidates, each of which passes `Plan.check`
-(`Offer.selectFeasible_tieBroken`). The result does not depend on the order of the offers
+derived candidate is the one chosen or the one the tie rule chose, it fits, the code returned
+is the one `Plan.code?` generates for its plan, its site is available, the claims meet its own
+requirement and every further requirement, and its plan passes `Plan.check` with that code,
+with the same claims as the selection. A refusal holds the record of `selectWith` on the
+feasible candidates (`Offer.selectFeasible_error`). Under the default rule a tie is refused
+(`Offer.selectFeasible_refuse`). The result does not depend on the order of the offers
 (`Offer.selectFeasible_perm`). A candidate is feasible exactly when its plan passes the check,
 before the caller's profile and hard constraints (`Offer.feasible_iff_check`). Only this
 direction is shown for the selection: an offer that passes `Plan.check` can still be excluded
@@ -48,12 +49,14 @@ one list of claims, so they hold for every offer or for none: when one does not 
 is returned (`Offer.selectFeasible_further`). An offer cannot be the only one that fails a
 further requirement.
 
-The profile `p` and the quality requirement `q` are the caller's, as for `Offer.select`. `p` is
-asked in addition to the own requirements, each of its requirements that states no subject about
-the candidate's own subject (`Candidate.profile`); it is not where the request's further
-requirements go. Passing `req.further` in `p` as well asks them twice, once as written and once
-retargeted, and can refuse an offer whose plan passes `Plan.check`. The
-order of the reasons in the record of an excluded candidate is that of `selectWith`.
+The profile `p` and the quality requirement `q` are the caller's. `p` is asked in addition to
+the own requirements, each of its requirements that states no subject about the candidate's
+own subject (`Candidate.profile`); it is not where the request's further requirements go.
+Passing `req.further` in `p` as well asks them twice, once as written and once retargeted, and
+can refuse an offer whose plan passes `Plan.check`. The order of the reasons in the record of
+an excluded candidate is that of `selectWith`. The record of a selection holds the requirements
+of the excluded candidates as they were asked, with the printed text of their code in the
+subject; `Offer.generate` reports it by reference (`Offer.report`).
 
 The library builds this module by its globs. `Evidentc.lean` does not import it.
 -/
@@ -86,42 +89,69 @@ def Offer.feasibleCandidates (req : Request) (b : Bounds need conv)
   offers.filterMap (Offer.feasibleCandidate req b claims available name)
 
 /-- The result of a selection among feasible offers: the offer, the record of `selectWith`,
-and the tie rule that was applied (`none` when a candidate was chosen without a tie). -/
+and the function generated for the offer's plan, from which its feasible candidate was built.
+-/
 structure Offer.Selected (m : α → Nat) (need : Need Site α) (conv : Convention need.interface)
     where
   offer : Offer m need conv
   record : Record
-  tieRule : Option TieRule
+  code : Code
 
-/-- The first offer whose feasible candidate has the name `n`. -/
-def Offer.findFeasible (req : Request) (b : Bounds need conv)
+/-- The tie rule that was applied: `leastName` when the decision of the record is
+`tieBroken`, which only that rule gives (`selectWith_tieBroken`), and none otherwise. -/
+def Offer.Selected.tieRule (s : Offer.Selected m need conv) : Option TieRule :=
+  match s.record.decision with
+  | .tieBroken _ _ => some .leastName
+  | _ => none
+
+/-- The feasible candidate of an offer together with the function it was built from. -/
+private def Offer.feasible? (req : Request) (b : Bounds need conv)
     (claims : List Assurance.Claim) (available : List Site) (name : String)
-    (offers : List (Offer m need conv)) (n : String) : Option (Offer m need conv) :=
-  offers.find? fun o => (o.feasibleCandidate req b claims available name).any (·.name == n)
+    (o : Offer m need conv) : Option (Candidate × Code) :=
+  match o.fit with
+  | .fits h =>
+    match Plan.code? ⟨o.chosen, h⟩ o.lowering name with
+    | .ok code =>
+      if available.contains o.chosen.site then
+        some ({ name := o.chosen.name, subject := subject o.chosen.site code.print,
+                values := o.values, claims,
+                own := Plan.requirements req ⟨o.chosen, h⟩ o.lowering b code }, code)
+      else none
+    | .error _ => none
+  | .unfit _ _ => none
+
+/-- Each offer with a feasible candidate, with that candidate and its code, in the order of the
+offers. -/
+private def Offer.found (req : Request) (b : Bounds need conv)
+    (claims : List Assurance.Claim) (available : List Site) (name : String)
+    (offers : List (Offer m need conv)) : List (Offer m need conv × Candidate × Code) :=
+  offers.filterMap fun o => (o.feasible? req b claims available name).map (o, ·)
+
+/-- The first offer found whose candidate has the name `n`, with the record. -/
+private def Offer.pick (found : List (Offer m need conv × Candidate × Code)) (record : Record)
+    (n : String) : Except Record (Offer.Selected m need conv) :=
+  match found.find? (·.2.1.name == n) with
+  | some x => .ok { offer := x.1, record, code := x.2.2 }
+  | none => .error record
+
+/-- The offer of the name that the record of the selection decided on. -/
+private def Offer.decideOn (found : List (Offer m need conv × Candidate × Code))
+    (record : Record) : Except Record (Offer.Selected m need conv) :=
+  match record.decision with
+  | .chosen n _ => Offer.pick found record n
+  | .tieBroken n _ => Offer.pick found record n
+  | _ => .error record
 
 /-- **The selection among the offers that can pass the check.** `selectWith` decides on the
 feasible candidates; for a decision `chosen`, the offer of that candidate; for a decision
 `tieBroken`, which only the rule `leastName` gives, the offer of the candidate that the rule
-chose, with the rule recorded; any other decision as it is. -/
+chose; with the record and the code of that candidate. For any other decision, the record. -/
 def Offer.selectFeasible (req : Request) (b : Bounds need conv)
     (claims : List Assurance.Claim) (available : List Site) (name : String)
     (p : Assurance.Profile) (q : Quality.Requirement) (offers : List (Offer m need conv)) :
-    Except Decision (Offer.Selected m need conv) :=
-  match (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision
-  with
-  | .chosen n d =>
-    match Offer.findFeasible req b claims available name offers n with
-    | some o =>
-      .ok { offer := o, tieRule := none,
-            record := selectWith p q (Offer.feasibleCandidates req b claims available name offers) }
-    | none => .error (.chosen n d)
-  | .tieBroken n names =>
-    match Offer.findFeasible req b claims available name offers n with
-    | some o =>
-      .ok { offer := o, tieRule := some q.tie,
-            record := selectWith p q (Offer.feasibleCandidates req b claims available name offers) }
-    | none => .error (.tieBroken n names)
-  | d => .error d
+    Except Record (Offer.Selected m need conv) :=
+  let found := Offer.found req b claims available name offers
+  Offer.decideOn found (selectWith p q (found.map (·.2.1)))
 
 variable {req : Request} {b : Bounds need conv} {claims : List Assurance.Claim}
   {available : List Site} {name : String} {p : Assurance.Profile} {q : Quality.Requirement}
@@ -161,7 +191,7 @@ theorem Offer.feasibleCandidate_spec {o : Offer m need conv} {c : Candidate}
 
 /-- **Every offer that fits, whose code is generated and whose site is available has a
 feasible candidate**, with the plan's requirements as its own. -/
-theorem Offer.feasibleCandidate_of_code {o : Offer m need conv} {hf : Fit need o.chosen}
+private theorem Offer.feasibleCandidate_of_code {o : Offer m need conv} {hf : Fit need o.chosen}
     {code : Code} (hfit : o.fit = .fits hf)
     (hcode : Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .ok code)
     (hs : o.chosen.site ∈ available) :
@@ -177,7 +207,7 @@ theorem Offer.feasibleCandidate_of_code {o : Offer m need conv} {hf : Fit need o
 
 /-- The claims meet the own requirements of a feasible candidate exactly when they meet the
 plan's requirements: the plan then passes `Plan.check`, with the same claims. -/
-theorem Offer.check_of_feasible {o : Offer m need conv} {c : Candidate}
+private theorem Offer.check_of_feasible {o : Offer m need conv} {c : Candidate}
     (hc : o.feasibleCandidate req b claims available name = some c)
     (hmet : ∀ r ∈ c.own, r.Satisfied c.claims) :
     ∃ (hf : Fit need o.chosen) (code : Code),
@@ -212,7 +242,7 @@ theorem Offer.feasible_iff_check {o : Offer m need conv} {hf : Fit need o.chosen
     exact ⟨code, h⟩
 
 /-- **A feasible candidate without a reason to exclude it passes the check.** -/
-theorem Offer.check_of_admitted {o : Offer m need conv} {c : Candidate}
+private theorem Offer.check_of_admitted {o : Offer m need conv} {c : Candidate}
     (hc : o.feasibleCandidate req b claims available name = some c)
     (he : exclusions q (c.facts p) = []) :
     ∃ (hf : Fit need o.chosen) (code : Code),
@@ -251,60 +281,6 @@ theorem Offer.eq_of_feasible_name {β : Type} {f : β → Option Candidate} :
         rw [hx, List.map_cons, List.nodup_cons] at hn
         exact Offer.eq_of_feasible_name hn.2 hat hat' hfa hfa' hname
 
-/-- The offer found for a name is one of the offers, and its feasible candidate has that
-name. -/
-theorem Offer.findFeasible_spec {offers : List (Offer m need conv)} {n : String}
-    {o : Offer m need conv}
-    (h : Offer.findFeasible req b claims available name offers n = some o) :
-    o ∈ offers ∧ ∃ c, o.feasibleCandidate req b claims available name = some c ∧ c.name = n := by
-  refine ⟨List.mem_of_find?_eq_some h, ?_⟩
-  have hpred := List.find?_some h
-  cases hc : o.feasibleCandidate req b claims available name with
-  | none => simp [hc] at hpred
-  | some c =>
-    simp only [hc, Option.any_some, beq_iff_eq] at hpred
-    exact ⟨c, rfl, hpred⟩
-
-/-- An offer is found for every name of a feasible candidate. -/
-theorem Offer.findFeasible_isSome {offers : List (Offer m need conv)} {n : String}
-    {c : Candidate} (hc : c ∈ Offer.feasibleCandidates req b claims available name offers)
-    (hn : c.name = n) :
-    ∃ o, Offer.findFeasible req b claims available name offers n = some o := by
-  obtain ⟨o, ho, hoc⟩ := List.mem_filterMap.1 hc
-  cases hfind : Offer.findFeasible req b claims available name offers n with
-  | some o' => exact ⟨o', rfl⟩
-  | none =>
-    have := List.find?_eq_none.1 hfind o ho
-    simp [hoc, hn] at this
-
-/-- The offer found for a name does not depend on the order of the offers, when the names of
-the feasible candidates are distinct. -/
-theorem Offer.findFeasible_perm {offers offers' : List (Offer m need conv)} {n : String}
-    (hp : offers.Perm offers')
-    (hnd : ((Offer.feasibleCandidates req b claims available name offers).map (·.name)).Nodup) :
-    Offer.findFeasible req b claims available name offers n =
-      Offer.findFeasible req b claims available name offers' n := by
-  have hnd' : ((Offer.feasibleCandidates req b claims available name offers').map
-      (·.name)).Nodup := ((hp.filterMap _).map _).nodup_iff.1 hnd
-  cases h1 : Offer.findFeasible req b claims available name offers n with
-  | none =>
-    cases h2 : Offer.findFeasible req b claims available name offers' n with
-    | none => rfl
-    | some o' =>
-      obtain ⟨ho', c', hc', hn'⟩ := Offer.findFeasible_spec h2
-      obtain ⟨o, ho⟩ := Offer.findFeasible_isSome (offers := offers)
-        (List.mem_filterMap.2 ⟨o', hp.mem_iff.2 ho', hc'⟩) hn'
-      rw [h1] at ho
-      cases ho
-  | some o =>
-    obtain ⟨ho, c, hc, hn⟩ := Offer.findFeasible_spec h1
-    obtain ⟨o', ho'⟩ := Offer.findFeasible_isSome (offers := offers')
-      (List.mem_filterMap.2 ⟨o, hp.mem_iff.1 ho, hc⟩) hn
-    rw [ho']
-    obtain ⟨ho'm, c', hc', hn'⟩ := Offer.findFeasible_spec ho'
-    exact congrArg some
-      (Offer.eq_of_feasible_name hnd ho (hp.mem_iff.2 ho'm) hc hc' (hn.trans hn'.symm))
-
 /-- The names of the feasible candidates are distinct whenever the decision is not
 `duplicateNames`. -/
 theorem Offer.feasible_names_nodup {offers : List (Offer m need conv)} {dec : Decision}
@@ -313,32 +289,159 @@ theorem Offer.feasible_names_nodup {offers : List (Offer m need conv)} {dec : De
     ((Offer.feasibleCandidates req b claims available name offers).map (·.name)).Nodup :=
   Classical.byContradiction fun hn => hne _ (hd ▸ selectWith_duplicateNames_iff.2 ⟨hn, rfl⟩)
 
-/-! ## The selected offer -/
+/-! ## The candidates found, and the offer of a name -/
 
-/-- The candidate of the offer found for a name that `selectWith` decided is the candidate it
-decided on: it has no reason to be excluded. -/
-private theorem Offer.found_admitted {offers : List (Offer m need conv)} {n : String}
-    {o : Offer m need conv} {c : Candidate}
-    (hfind : Offer.findFeasible req b claims available name offers n = some o)
-    (hc : o.feasibleCandidate req b claims available name = some c) (hn : c.name = n)
-    (hnd : ((Offer.feasibleCandidates req b claims available name offers).map (·.name)).Nodup)
-    (hex : ∃ c0 ∈ Offer.feasibleCandidates req b claims available name offers,
-      c0.name = n ∧ exclusions q (c0.facts p) = []) :
-    exclusions q (c.facts p) = [] := by
-  obtain ⟨c0, hc0, hn0, he0⟩ := hex
-  have hcm : c ∈ Offer.feasibleCandidates req b claims available name offers :=
-    List.mem_filterMap.2 ⟨o, (Offer.findFeasible_spec hfind).1, hc⟩
-  obtain rfl := eq_of_map_nodup hnd hc0 hcm (hn0.trans hn.symm)
-  exact he0
+private theorem Offer.feasibleCandidate_eq (o : Offer m need conv) :
+    o.feasibleCandidate req b claims available name =
+      (o.feasible? req b claims available name).map (·.1) := by
+  obtain ⟨r, l, fit⟩ := o
+  cases fit with
+  | unfit _ _ => rfl
+  | fits h =>
+    simp only [Offer.feasibleCandidate, Offer.toCandidate, Offer.code?, Offer.feasible?]
+    cases Plan.code? ⟨r, h⟩ l name with
+    | error e => rfl
+    | ok code =>
+      by_cases hs : available.contains r.site = true
+      · simp only [Option.bind_some, hs, ↓reduceIte, Option.map_some]
+        rfl
+      · simp only [Option.bind_some, hs, Bool.false_eq_true, ↓reduceIte, Option.map_none]
+
+private theorem Offer.feasible?_spec {o : Offer m need conv} {c : Candidate} {code : Code}
+    (h : o.feasible? req b claims available name = some (c, code)) :
+    o.feasibleCandidate req b claims available name = some c ∧
+      ∃ hf : Fit need o.chosen, o.fit = .fits hf ∧
+        Plan.code? ⟨o.chosen, hf⟩ o.lowering name = .ok code ∧
+        c.subject = subject o.chosen.site code.print := by
+  refine ⟨by rw [Offer.feasibleCandidate_eq, h]; rfl, ?_⟩
+  obtain ⟨r, l, fit⟩ := o
+  cases fit with
+  | unfit _ _ => simp [Offer.feasible?] at h
+  | fits hf =>
+    refine ⟨hf, rfl, ?_⟩
+    simp only [Offer.feasible?] at h
+    cases hcode : Plan.code? ⟨r, hf⟩ l name with
+    | error e => rw [hcode] at h; cases h
+    | ok code' =>
+      rw [hcode] at h
+      by_cases hs : available.contains r.site = true
+      · simp only [hs, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨rfl, rfl⟩
+      · simp at h
+        exact absurd (List.contains_iff_mem.2 h.1) hs
+
+private theorem Offer.mem_found {offers : List (Offer m need conv)}
+    {x : Offer m need conv × Candidate × Code}
+    (hx : x ∈ Offer.found req b claims available name offers) :
+    x.1 ∈ offers ∧ x.1.feasible? req b claims available name = some x.2 := by
+  obtain ⟨o, ho, hox⟩ := List.mem_filterMap.1 hx
+  obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.1 hox
+  exact ⟨ho, hy⟩
+
+private theorem Offer.found_candidates {offers : List (Offer m need conv)} :
+    (Offer.found req b claims available name offers).map (·.2.1) =
+      Offer.feasibleCandidates req b claims available name offers := by
+  unfold Offer.found Offer.feasibleCandidates
+  rw [List.map_filterMap]
+  congr 1
+  funext o
+  rw [Offer.feasibleCandidate_eq, Option.map_map]
+  rfl
+
+private theorem Offer.selectFeasible_eq {offers : List (Offer m need conv)} :
+    Offer.selectFeasible req b claims available name p q offers =
+      Offer.decideOn (Offer.found req b claims available name offers)
+        (selectWith p q ((Offer.found req b claims available name offers).map (·.2.1))) :=
+  rfl
+
+private theorem Offer.pick_ok {found : List (Offer m need conv × Candidate × Code)}
+    {record : Record} {n : String} {s : Offer.Selected m need conv}
+    (h : Offer.pick found record n = .ok s) :
+    ∃ x ∈ found, x.2.1.name = n ∧ s = { offer := x.1, record, code := x.2.2 } := by
+  unfold Offer.pick at h
+  split at h
+  · next x hx =>
+    cases h
+    exact ⟨x, List.mem_of_find?_eq_some hx, by simpa using List.find?_some hx, rfl⟩
+  · cases h
+
+private theorem Offer.pick_error {found : List (Offer m need conv × Candidate × Code)}
+    {record r : Record} {n : String} (h : Offer.pick found record n = .error r) : r = record := by
+  unfold Offer.pick at h
+  split at h
+  · cases h
+  · cases h
+    rfl
+
+private theorem Offer.pick_isSome {found : List (Offer m need conv × Candidate × Code)}
+    {record : Record} {n : String} (h : ∃ x ∈ found, x.2.1.name = n) :
+    ∃ s, Offer.pick found record n = .ok s := by
+  obtain ⟨x, hx, hn⟩ := h
+  unfold Offer.pick
+  cases hf : found.find? (·.2.1.name == n) with
+  | some y => exact ⟨_, rfl⟩
+  | none => exact absurd (List.find?_eq_none.1 hf x hx) (by simp [hn])
+
+/-- On lists whose keys are distinct, the first element with a key does not depend on the
+order. -/
+private theorem Offer.find?_perm {β : Type} {key : β → String} {l l' : List β} {n : String}
+    (hp : l.Perm l') (hnd : (l.map key).Nodup) :
+    l.find? (key · == n) = l'.find? (key · == n) := by
+  cases h1 : l.find? (key · == n) with
+  | none =>
+    symm
+    rw [List.find?_eq_none] at h1 ⊢
+    exact fun x hx => h1 x (hp.mem_iff.2 hx)
+  | some x =>
+    have hx := List.mem_of_find?_eq_some h1
+    have hpx := List.find?_some h1
+    cases h2 : l'.find? (key · == n) with
+    | none =>
+      rw [List.find?_eq_none] at h2
+      exact absurd hpx (h2 x (hp.mem_iff.1 hx))
+    | some y =>
+      have hy := List.mem_of_find?_eq_some h2
+      have hpy := List.find?_some h2
+      simp only [beq_iff_eq] at hpx hpy
+      exact congrArg some (eq_of_map_nodup hnd hx (hp.mem_iff.2 hy) (hpx.trans hpy.symm))
+
+private theorem Offer.decideOn_ok {found : List (Offer m need conv × Candidate × Code)}
+    {record : Record} {s : Offer.Selected m need conv} (h : Offer.decideOn found record = .ok s) :
+    s.record = record ∧
+      ∃ x ∈ found, s.offer = x.1 ∧ s.code = x.2.2 ∧
+        ((∃ d, record.decision = .chosen x.2.1.name d) ∨
+          ∃ names, record.decision = .tieBroken x.2.1.name names) := by
+  unfold Offer.decideOn at h
+  split at h
+  · next n d hd =>
+    obtain ⟨x, hx, hn, rfl⟩ := Offer.pick_ok h
+    exact ⟨rfl, x, hx, rfl, rfl, .inl ⟨d, by rw [hn]; exact hd⟩⟩
+  · next n names hd =>
+    obtain ⟨x, hx, hn, rfl⟩ := Offer.pick_ok h
+    exact ⟨rfl, x, hx, rfl, rfl, .inr ⟨names, by rw [hn]; exact hd⟩⟩
+  · cases h
+
+private theorem Offer.decideOn_error {found : List (Offer m need conv × Candidate × Code)}
+    {record r : Record} (h : Offer.decideOn found record = .error r) : r = record := by
+  unfold Offer.decideOn at h
+  split at h
+  · exact Offer.pick_error h
+  · exact Offer.pick_error h
+  · cases h
+    rfl
+
+/-! ## The selected offer -/
 
 /-- **The offer that the feasible selection returns can pass the check, and passes it.** When
 `Offer.selectFeasible` returns `s`: the offer is one of `offers`; the record is that of
 `selectWith` on the feasible candidates; the offer's feasible candidate has its realization's
-name, the claims given, and no reason to be excluded; either it was chosen and no tie rule was
-applied, or the rule `leastName`, stated by the requirement, broke a tie in its favour. The
-offer fits, its code is generated, its site is available, the claims meet the plan's
-requirement on its realization's claim and every further requirement of the request, and its
-plan passes `Plan.check` with that code, with the same claims, as `Offer.check` says. -/
+name, the claims given, no reason to be excluded, and the site with the printed text of
+`s.code` as its subject; either it was chosen and no tie rule was applied, or the rule
+`leastName`, stated by the requirement, broke a tie in its favour. The offer fits, `s.code` is
+the function `Plan.code?` generates for its plan, its site is available, the claims meet the
+plan's requirement on its realization's claim and every further requirement of the request,
+and its plan passes `Plan.check` with `s.code`, with the same claims. -/
 theorem Offer.selectFeasible_ok {offers : List (Offer m need conv)}
     {s : Offer.Selected m need conv}
     (h : Offer.selectFeasible req b claims available name p q offers = .ok s) :
@@ -349,81 +452,55 @@ theorem Offer.selectFeasible_ok {offers : List (Offer m need conv)}
         ((∃ d, s.record.decision = .chosen c.name d ∧ s.tieRule = none) ∨
           (∃ names, s.record.decision = .tieBroken c.name names ∧ q.tie = .leastName ∧
             s.tieRule = some .leastName)) ∧
-        ∃ (hf : Fit need s.offer.chosen) (code : Code),
-          s.offer.fit = .fits hf ∧ Plan.code? ⟨s.offer.chosen, hf⟩ s.offer.lowering name = .ok code ∧
+        c.subject = subject s.offer.chosen.site s.code.print ∧
+        ∃ hf : Fit need s.offer.chosen,
+          s.offer.fit = .fits hf ∧
+          Plan.code? ⟨s.offer.chosen, hf⟩ s.offer.lowering name = .ok s.code ∧
           s.offer.chosen.site ∈ available ∧
-          (Plan.claimRequirement req ⟨s.offer.chosen, hf⟩ s.offer.lowering b code).Satisfied claims ∧
+          (Plan.claimRequirement req ⟨s.offer.chosen, hf⟩ s.offer.lowering b s.code).Satisfied
+            claims ∧
           (∀ f ∈ req.further, f.requirement.Satisfied claims) ∧
-          Plan.check req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name = .ok code ∧
-          s.offer.check req claims available b name = some (.ok code) := by
-  -- The offer, its candidate and the decision.
-  have key : ∃ c, s.offer ∈ offers ∧
-      s.record = selectWith p q (Offer.feasibleCandidates req b claims available name offers) ∧
-      s.offer.feasibleCandidate req b claims available name = some c ∧
-      exclusions q (c.facts p) = [] ∧
-      ((∃ d, s.record.decision = .chosen c.name d ∧ s.tieRule = none) ∨
-        (∃ names, s.record.decision = .tieBroken c.name names ∧ q.tie = .leastName ∧
-          s.tieRule = some .leastName)) := by
-    unfold Offer.selectFeasible at h
-    split at h
-    · next n d hd =>
-      split at h
-      · next o hfind =>
-        cases h
-        obtain ⟨ho, c, hc, hn⟩ := Offer.findFeasible_spec hfind
-        have hnd := Offer.feasible_names_nodup hd fun _ => Decision.noConfusion
-        obtain ⟨c0, hc0, hn0, he0⟩ := selectWith_chosen_mem hd
-        refine ⟨c, ho, rfl, hc,
-          Offer.found_admitted hfind hc hn hnd ⟨c0, hc0, hn0, he0⟩, .inl ⟨d, ?_, rfl⟩⟩
-        rw [hn]
-        exact hd
-      · cases h
-    · next n names hd =>
-      split at h
-      · next o hfind =>
-        cases h
-        obtain ⟨ho, c, hc, hn⟩ := Offer.findFeasible_spec hfind
-        have hnd := Offer.feasible_names_nodup hd fun _ => Decision.noConfusion
-        obtain ⟨ht, hmem, _, hall⟩ := selectWith_tieBroken hd
-        refine ⟨c, ho, rfl, hc, Offer.found_admitted hfind hc hn hnd (hall n hmem),
-          .inr ⟨names, ?_, ht, by rw [ht]⟩⟩
-        rw [hn]
-        exact hd
-      · cases h
-    · cases h
-  obtain ⟨c, ho, hrec, hc, he, hdec⟩ := key
-  obtain ⟨_, _, _, _, _, _, hn, _, _, hcl, _⟩ := Offer.feasibleCandidate_spec hc
-  obtain ⟨hf, code, hfit, hcode, hs, hcr, hfur, hchk⟩ := Offer.check_of_admitted hc he
-  refine ⟨ho, hrec, c, hc, hn, hcl, he, hdec, hf, code, hfit, hcode, hs, hcr, hfur, hchk, ?_⟩
-  unfold Offer.check
-  rw [hfit]
-  simp only [hchk]
+          Plan.check req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name =
+            .ok s.code := by
+  rw [Offer.selectFeasible_eq] at h
+  obtain ⟨hrec, ⟨o, c, code⟩, hx, ho, hcode, hdec⟩ := Offer.decideOn_ok h
+  rw [Offer.found_candidates] at hrec hdec
+  obtain ⟨hxo, hxf⟩ := Offer.mem_found hx
+  obtain ⟨hfc, hf0, _, hpc, hsub⟩ := Offer.feasible?_spec hxf
+  have hcm : c ∈ Offer.feasibleCandidates req b claims available name offers :=
+    List.mem_filterMap.2 ⟨o, hxo, hfc⟩
+  have hnd : ((Offer.feasibleCandidates req b claims available name offers).map
+      (·.name)).Nodup := by
+    rcases hdec with ⟨d, hd⟩ | ⟨names, hd⟩
+    · exact Offer.feasible_names_nodup hd fun _ => Decision.noConfusion
+    · exact Offer.feasible_names_nodup hd fun _ => Decision.noConfusion
+  have he : exclusions q (c.facts p) = [] := by
+    rcases hdec with ⟨d, hd⟩ | ⟨names, hd⟩
+    · obtain ⟨c0, hc0, hn0, he0⟩ := selectWith_chosen_mem hd
+      obtain rfl := eq_of_map_nodup hnd hc0 hcm hn0
+      exact he0
+    · obtain ⟨_, hmem, _, hall⟩ := selectWith_tieBroken hd
+      obtain ⟨c0, hc0, hn0, he0⟩ := hall _ hmem
+      obtain rfl := eq_of_map_nodup hnd hc0 hcm hn0
+      exact he0
+  obtain ⟨offer, record, scode⟩ := s
+  simp only at ho hcode hrec ⊢
+  subst ho hcode hrec
+  obtain ⟨_, _, _, _, _, _, hn, _, _, hcl, _⟩ := Offer.feasibleCandidate_spec hfc
+  obtain ⟨hf, code', hfit, hcode', hs, hcr, hfur, hchk⟩ := Offer.check_of_admitted hfc he
+  obtain rfl : code' = scode := Except.ok.inj (hcode'.symm.trans hpc)
+  refine ⟨hxo, rfl, c, hfc, hn, hcl, he, ?_, hsub, hf, hfit, hcode', hs, hcr, hfur, hchk⟩
+  rcases hdec with ⟨d, hd⟩ | ⟨names, hd⟩
+  · exact .inl ⟨d, hd, by unfold Offer.Selected.tieRule; rw [hd]⟩
+  · exact .inr ⟨names, hd, (selectWith_tieBroken hd).1, by unfold Offer.Selected.tieRule; rw [hd]⟩
 
-/-- **The generated code.** The code with which the selected offer passes the check is the
-function `Offer.code?` (that is, `Plan.code?` for its plan) generates, and `Plan.toRust?` or
-`Plan.toWgsl?` returns that function, by its site. -/
-theorem Offer.selectFeasible_code {offers : List (Offer m need conv)}
-    {s : Offer.Selected m need conv}
-    (h : Offer.selectFeasible req b claims available name p q offers = .ok s) :
-    ∃ (hf : Fit need s.offer.chosen) (code : Code),
-      s.offer.code? name = some (.ok code) ∧
-      s.offer.check req claims available b name = some (.ok code) ∧
-      match code with
-      | .rust f => Plan.toRust? req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name
-          = .ok f
-      | .wgsl f => Plan.toWgsl? req claims available ⟨s.offer.chosen, hf⟩ s.offer.lowering b name
-          = .ok f := by
-  obtain ⟨_, _, _, _, _, _, _, _, hf, code, hfit, hcode, _, _, _, hchk, hcheck⟩ :=
-    Offer.selectFeasible_ok h
-  refine ⟨hf, code, ?_, hcheck, ?_⟩
-  · unfold Offer.code?
-    rw [hfit]
-    simp only [hcode]
-  · cases code
-    · unfold Plan.toRust?
-      rw [hchk]
-    · unfold Plan.toWgsl?
-      rw [hchk]
+/-- **A refusal holds the record of the selection.** When `Offer.selectFeasible` returns no
+offer, it returns the record of `selectWith` on the feasible candidates. -/
+theorem Offer.selectFeasible_error {offers : List (Offer m need conv)} {r : Record}
+    (h : Offer.selectFeasible req b claims available name p q offers = .error r) :
+    r = selectWith p q (Offer.feasibleCandidates req b claims available name offers) := by
+  rw [Offer.selectFeasible_eq] at h
+  rw [Offer.decideOn_error h, Offer.found_candidates]
 
 /-- **Under the default, a tie is refused.** Under the rule `refuse`, the offer returned was
 chosen without a tie, and no tie rule was applied. -/
@@ -442,7 +519,7 @@ rule was applied, it is `leastName`, which the requirement states; the decision 
 `tieBroken` with the offer's name; that name is one of the tied names and the least of them;
 and each tied name is that of an offer whose feasible candidate has no reason to be excluded,
 and whose plan passes `Plan.check`. -/
-theorem Offer.selectFeasible_tieBroken {offers : List (Offer m need conv)}
+private theorem Offer.selectFeasible_tieBroken {offers : List (Offer m need conv)}
     {s : Offer.Selected m need conv} {t : TieRule}
     (h : Offer.selectFeasible req b claims available name p q offers = .ok s)
     (ht : s.tieRule = some t) :
@@ -479,6 +556,34 @@ theorem Offer.selectFeasible_further {offers : List (Offer m need conv)} {f : Fu
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hfur, _⟩ := Offer.selectFeasible_ok h
   exact hn (hfur f hf)
 
+/-- A name that the selection decided on, of a feasible candidate, gives its offer. -/
+private theorem Offer.selectFeasible_of_decided {offers : List (Offer m need conv)} {n : String}
+    (hc : ∃ c ∈ Offer.feasibleCandidates req b claims available name offers, c.name = n)
+    (hd : (∃ d, (selectWith p q (Offer.feasibleCandidates req b claims available name
+        offers)).decision = .chosen n d) ∨
+      ∃ names, (selectWith p q (Offer.feasibleCandidates req b claims available name
+        offers)).decision = .tieBroken n names) :
+    ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
+      s.offer.chosen.name = n := by
+  obtain ⟨c, hcm, hn⟩ := hc
+  rw [← Offer.found_candidates] at hcm hd
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hcm
+  obtain ⟨s, hs⟩ := Offer.pick_isSome (record := selectWith p q
+    ((Offer.found req b claims available name offers).map (·.2.1))) ⟨x, hx, hn⟩
+  refine ⟨s, ?_, ?_⟩
+  · rw [Offer.selectFeasible_eq]
+    unfold Offer.decideOn
+    rcases hd with ⟨d, hd⟩ | ⟨names, hd⟩
+    · simp only [hd]
+      exact hs
+    · simp only [hd]
+      exact hs
+  · obtain ⟨⟨o, c', code⟩, hx', hn', rfl⟩ := Offer.pick_ok hs
+    obtain ⟨_, hxf⟩ := Offer.mem_found hx'
+    obtain ⟨hfc, _⟩ := Offer.feasible?_spec hxf
+    obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hfc
+    exact hname.symm.trans hn'
+
 /-- **A decision `chosen` on the feasible candidates returns an offer.** When `selectWith`
 chooses the name `n` among the feasible candidates, `Offer.selectFeasible` returns an offer
 with that name, without a tie rule. -/
@@ -489,51 +594,60 @@ theorem Offer.selectFeasible_of_chosen {offers : List (Offer m need conv)} {n : 
     ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
       s.offer.chosen.name = n ∧ s.tieRule = none := by
   obtain ⟨c, hc, hn, _⟩ := selectWith_chosen_mem hd
-  obtain ⟨o, ho⟩ := Offer.findFeasible_isSome hc hn
-  obtain ⟨_, c', hc', hn'⟩ := Offer.findFeasible_spec ho
-  obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hc'
-  refine ⟨_, by unfold Offer.selectFeasible; rw [hd]; simp only [ho]; rfl, ?_, rfl⟩
-  exact hname.symm.trans hn'
+  obtain ⟨s, hs, hname⟩ := Offer.selectFeasible_of_decided ⟨c, hc, hn⟩ (.inl ⟨d, hd⟩)
+  obtain ⟨_, hrec, _⟩ := Offer.selectFeasible_ok hs
+  refine ⟨s, hs, hname, ?_⟩
+  unfold Offer.Selected.tieRule
+  rw [hrec, hd]
 
 /-- **A tie broken by the rule `leastName` returns an offer.** When `selectWith` breaks a tie
 among the feasible candidates in favour of `n`, `Offer.selectFeasible` returns an offer with
 that name, with the rule recorded. -/
-theorem Offer.selectFeasible_of_tieBroken {offers : List (Offer m need conv)} {n : String}
-    {names : List String}
+private theorem Offer.selectFeasible_of_tieBroken {offers : List (Offer m need conv)}
+    {n : String} {names : List String}
     (hd : (selectWith p q (Offer.feasibleCandidates req b claims available name offers)).decision
       = .tieBroken n names) :
     ∃ s, Offer.selectFeasible req b claims available name p q offers = .ok s ∧
       s.offer.chosen.name = n ∧ s.tieRule = some .leastName := by
-  obtain ⟨ht, hmem, _, hall⟩ := selectWith_tieBroken hd
+  obtain ⟨_, hmem, _, hall⟩ := selectWith_tieBroken hd
   obtain ⟨c, hc, hn, _⟩ := hall n hmem
-  obtain ⟨o, ho⟩ := Offer.findFeasible_isSome hc hn
-  obtain ⟨_, c', hc', hn'⟩ := Offer.findFeasible_spec ho
-  obtain ⟨_, _, _, _, _, _, hname, _⟩ := Offer.feasibleCandidate_spec hc'
-  refine ⟨_, by unfold Offer.selectFeasible; rw [hd]; simp only [ho]; rfl, ?_, ?_⟩
-  · exact hname.symm.trans hn'
-  · show some q.tie = some .leastName
-    rw [ht]
+  obtain ⟨s, hs, hname⟩ := Offer.selectFeasible_of_decided ⟨c, hc, hn⟩ (.inr ⟨names, hd⟩)
+  obtain ⟨_, hrec, _⟩ := Offer.selectFeasible_ok hs
+  refine ⟨s, hs, hname, ?_⟩
+  unfold Offer.Selected.tieRule
+  rw [hrec, hd]
 
 /-- **The order of the offers does not matter.** -/
 theorem Offer.selectFeasible_perm {offers offers' : List (Offer m need conv)}
     (hp : offers.Perm offers') :
     Offer.selectFeasible req b claims available name p q offers =
       Offer.selectFeasible req b claims available name p q offers' := by
-  have hrec : selectWith p q (Offer.feasibleCandidates req b claims available name offers) =
-      selectWith p q (Offer.feasibleCandidates req b claims available name offers') :=
-    selectWith_perm (hp.filterMap _)
-  unfold Offer.selectFeasible
+  rw [Offer.selectFeasible_eq, Offer.selectFeasible_eq]
+  have hfp : (Offer.found req b claims available name offers).Perm
+      (Offer.found req b claims available name offers') := hp.filterMap _
+  have hrec : selectWith p q ((Offer.found req b claims available name offers).map (·.2.1)) =
+      selectWith p q ((Offer.found req b claims available name offers').map (·.2.1)) :=
+    selectWith_perm (hfp.map _)
+  have hkeys : ((Offer.found req b claims available name offers).map (·.2.1.name)) =
+      (Offer.feasibleCandidates req b claims available name offers).map (·.name) := by
+    rw [← Offer.found_candidates, List.map_map]
+    rfl
   rw [hrec]
+  unfold Offer.decideOn
   cases hd : (selectWith p q
-    (Offer.feasibleCandidates req b claims available name offers')).decision with
+    ((Offer.found req b claims available name offers').map (·.2.1))).decision with
   | chosen n d =>
-    have hnd := Offer.feasible_names_nodup ((congrArg Record.decision hrec).trans hd) fun _ => Decision.noConfusion
-    simp only
-    rw [Offer.findFeasible_perm hp hnd]
+    have hnd := Offer.feasible_names_nodup (dec := (selectWith p q
+      ((Offer.found req b claims available name offers').map (·.2.1))).decision)
+      (by rw [← Offer.found_candidates, hrec]) (by rw [hd]; exact fun _ => Decision.noConfusion)
+    simp only [Offer.pick]
+    rw [Offer.find?_perm hfp (hkeys ▸ hnd)]
   | tieBroken n names =>
-    have hnd := Offer.feasible_names_nodup ((congrArg Record.decision hrec).trans hd) fun _ => Decision.noConfusion
-    simp only
-    rw [Offer.findFeasible_perm hp hnd]
+    have hnd := Offer.feasible_names_nodup (dec := (selectWith p q
+      ((Offer.found req b claims available name offers').map (·.2.1))).decision)
+      (by rw [← Offer.found_candidates, hrec]) (by rw [hd]; exact fun _ => Decision.noConfusion)
+    simp only [Offer.pick]
+    rw [Offer.find?_perm hfp (hkeys ▸ hnd)]
   | _ => rfl
 
 end Evidentc.Realization
