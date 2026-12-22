@@ -25,8 +25,9 @@ fails when:
     not be imported by the root module. A glob decides what is built, not what the root module
     exports: `import <Library>` gives only the modules the root module imports;
   * the root module imports a module that has no file;
-  * a directory or a file of a library has a name that is not a plain Lean name (NAME): Lake
-    builds `Foo.Bar.lean` as the module «Foo.Bar», which `modules` would print as Foo.Bar;
+  * a module file, or a directory above it in the library, has a name that is not a plain Lean
+    name (NAME): Lake builds `Foo.Bar.lean` as the module «Foo.Bar», which `modules` would
+    print as Foo.Bar;
   * the `globs` of a library is empty: Lake then builds nothing, and `lake build` still succeeds;
   * a lakefile.toml requires a package other than the library's dependencies: evident
     requires none, evidentc requires evident only.
@@ -65,8 +66,8 @@ RELAXED = ("Evidentc",)
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
-# One component of a module name that needs no «» in an import. Narrower than Lean, which also
-# accepts some letters outside ASCII.
+# One component of a module name that needs no «» in an import. Narrower than Lean on purpose:
+# Lean also accepts `!`, `?` and some characters outside ASCII.
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
 IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
