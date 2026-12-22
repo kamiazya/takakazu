@@ -107,8 +107,8 @@ What each identity is used for:
     responsibility, trusted and not proved (P:146-148). Adoption at a site always also needs a
     CandidateId-keyed link: the code at that site corresponds to the model (D6, IA:77). This link
     may depend on the environment (toolchain, GPU runtime), and a refutation on the CandidateId
-    blocks it (§2). `Offer.asks` (§4) must always emit this link requirement when `proven` is
-    asked.
+    blocks it (§2). `Offer.asks` (§4) must always emit this link requirement, at the ask's
+    level, so a tested ask also needs a link record (content provisional until Q-i6).
 - **Measured and tested: keyed to CandidateId and execution conditions, never reused elsewhere.**
   - An error bound observed on one device with one driver holds only under those conditions.
   - Reuse requires the use's conditions to lie within the recorded ones (exact match until a
@@ -170,7 +170,7 @@ structure Entry (need) (impl) (site) where
 def Offer.implId      (o) : ImplId      -- from o.lowering.model
 def Offer.candidateId (o) : CandidateId -- implId, site, language
 def Offer.asks (o) (e : Entry …) (req) (b : Bounds need conv) (code) : List Assurance.Requirement
-  -- built from the one fitting entry e; includes the D6 link whenever proven is asked
+  -- built from the one fitting entry e; always includes the D6 link
 ```
 
 - **Contracts stay paired.** One candidate holds a list of (contract, fit, proof) entries. A flat

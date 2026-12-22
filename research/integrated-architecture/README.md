@@ -246,7 +246,7 @@ Drafts are cited as findings.
    - **An ImplId proof alone never makes a CandidateId proven.** Adoption at a site always also
      needs the CandidateId-keyed link that the code at that site corresponds to the model (D6).
      The printer is trusted, not proved ([main] `Plan.lean:146-148`), and the link may depend on
-     the environment. `Offer.asks` emits that link whenever `proven` is asked.
+     the environment. `Offer.asks` emits that link on every ask, at the ask's level.
    - **Measured and tested evidence** attaches to a CandidateId and its conditions. It is never
      reused for another CandidateId, range or contract.
    - **Derived conclusions.** A conclusion about a CandidateId may rest on ImplId premises; the
@@ -523,19 +523,24 @@ structure Fit (need : Need κ α) (c : Contract m need.interface) (s : κ) : Pro
 **P1. `Evidentc.Realization.Plan` (Draft against the placed unit)**
 
 ```lean
-structure Lowering (conv : Convention I) (f : Implementation I) where   -- indexed by the implementation
+structure Lowering (conv : Convention I) (impl : I.ρ → I.σ) where   -- indexed by the function
   model : Frontend.Model
   arity : ∀ x, (conv.args x).length = model.params.length
-  agrees : ∀ x, conv.read (model.denote (conv.args x)) = f.impl x
+  agrees : ∀ x, conv.read (model.denote (conv.args x)) = impl x
 structure Plan (m : α → Nat) (need : Need Site α) where
   chosen : Realization m need.interface
   site : Site
+  claim : String                                                    -- kept until Q-i3
   fit : Fit need chosen.contract site
-def Plan.code? (p : Plan m need) (l : Lowering conv p.chosen.impl) (name : String) : Except Refusal Code
+def Plan.code? (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (name : String) : Except Refusal Code
 def Plan.claimRequirement (req) (p) (l) (b) (code) : Assurance.Requirement   -- subject from CandidateId
 ```
 
-- One lowering serves every site.
+- One lowering serves every site, and every implementation of the same function: it reads no
+  contract, no site and no label.
+- `Plan.claim` is kept as a lookup key until contract tags (Q-i3) and an implication check
+  exist. Removing it earlier would let a record for a looser contract serve a stricter ask.
+- There is no `siteOk`: `Plan.fit` already states that the need admits the site.
 - `Plan.code?` reads `p.site`.
 - `claimRequirement` builds its subject from the CandidateId and never reads a claim id (on
   [main] it reads `p.chosen.claim`, `Plan.lean:369`). The lookup key is derived from the
@@ -543,7 +548,7 @@ def Plan.claimRequirement (req) (p) (l) (b) (code) : Assurance.Requirement   -- 
 - Restated theorems: `check_ok_iff`, `check_evidence`, `check_admits`, `check_refused*`,
   `toRust?_meets`, `toWgsl?_meets`, `toRust?_name`, `toWgsl?_name`, `toRust?_checked`,
   `toWgsl?_checked`.
-- New: `code?_path`.
+- The generation-path theorem (`code?_path` in an earlier draft) belongs to Gn.
 
 **Rg. `Evidentc.Realization.Range` (new): the range as a predicate plus an interval form**
 
@@ -602,7 +607,7 @@ def Offer.implId (o : Offer m need conv) : ImplId            -- from o.lowering.
 def Offer.candidateId (o : Offer m need conv) : CandidateId  -- implId, site, language
 def Offer.plan? (o : Offer m need conv) (e : Entry need o.impl o.site) : Option (Plan m need)
 def Offer.asks (o) (e : Entry …) (req : Request) (b : Bounds need conv) (code : Code) :
-    List Assurance.Requirement     -- from the fitting entry e; includes the D6 link when proven is asked
+    List Assurance.Requirement     -- from the fitting entry e; always includes the D6 link
 def Offer.values (o) (e : Entry …) : List (Metric × Nat)
 ```
 
@@ -612,8 +617,9 @@ def Offer.values (o) (e : Entry …) : List (Metric × Nat)
 - **A tested-only entry never becomes code.** Without a proof, `plan?` is `none`
   (`plan?_some_iff`), so such an entry is selection data only. That matches Rs-4: tested evidence
   gives no `Realizes` and no `Plan`.
-- `asks_link`: when `req.evidence = .proven`, `asks` contains the CandidateId-keyed code-to-model
-  link requirement (§2.4 rule 6).
+- `asks_link`: `asks` always contains the CandidateId-keyed code-to-model link requirement, at
+  the ask's own evidence level (§2.4 rule 6). A tested ask therefore also needs a link record.
+  Its content (identifier, subject, range) is provisional until Q-i6.
 - `asks_eq`: the remaining requirement equals `Plan.claimRequirement` of `plan? e`, with its subject
   computed from the CandidateId.
 - `values_entry`: the values, including the error bound, are read from the same entry's contract.
@@ -732,15 +738,17 @@ def Offer.generate (input : GenerationInput m need conv) :
 | # | Draft | Depends on | Must state | Who decides placement |
 |---|---|---|---|---|
 | 1 | E1 `Realization` without the site | — | `Fit.meets`, `Fit.serves`, `Fit.of_le` | maintainer (retirement in a placed Evident unit) |
-| 2 | P1 `Plan` with `site` and `siteOk` | 1 | the restated `Plan.*` theorems; `code?_path` | maintainer (restated theorems in a placed unit) |
+| 2 | P1 `Plan` with `site`, `Lowering` by the function | 1 | the restated `Plan.*` theorems | maintainer (restated theorems in a placed unit) |
 | 3 | Rg `Range` | 2 | `bounds_intervals`, `coverCheck_*`, `decideFit_fits_iff` | delegated before 0.1 (new unit) |
-| 4 | Select `own` (#853, #828 part) and the candidate key (`duplicateKeys`) | — | the `Candidate.profile` theorems of #828; `selectWith_duplicateKeys_iff` | maintainer (5b) |
+| 4 | Select: the candidate key (`duplicateKeys`, an explicit `KeyOrder`); `own` (#853, #828 part) separately | — | the `Candidate.profile` theorems of #828; `selectWith_duplicateKeys_iff` | maintainer (5b) |
 | 5 | O1 `Offer` | 2, 3, 4, §2.4 | `plan?_some_iff`, `asks_link`, `asks_eq`, `values_entry`, `candidateId_subject` | **maintainer approval of the new public names**, then one unit per PR (with 6–8 as one feature) |
 | 6 | O2 `Collect` | 5 | `collect_*` | maintainer approval of the new public names, then one unit per PR |
 | 7 | Fs `Feasible` | 6 | the restated `selectFeasible_*`; `dropReason?_fitUnknown` | maintainer approval of the new public names, then one unit per PR |
 | 8 | Gn `Generate` | 7 | the restated `generate_*`, `generate_collision`, `generate_path`, `generate_shared_proof` | maintainer approval of the new public names, then one unit per PR |
 | 9 | Trial: derived offers and an independent reference, in a research directory | 8 | §7 Fd-9: a reference built without reading the plan | incubation record |
 | 10 | E5 / C5: execution site apart from output language | 2 | the subject names both | maintainer (restates `Plan`) |
+
+Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
 
 #866, #847, #844 and #828 (the Offer part) are superseded by 5–8. Their review findings and the
 #866 API table are the starting checklist for what each new theorem must keep.
