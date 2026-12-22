@@ -2,6 +2,7 @@
 'Evident.Computation.Fit.accuracy' does not depend on any axioms
 'Evident.Computation.Fit.covers' does not depend on any axioms
 'Evident.Computation.Fit.meets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Computation.Fit.of_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Computation.Fit.serves' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Computation.Fit.site' does not depend on any axioms
 'Evident.Computation.Realization.realizes' does not depend on any axioms
