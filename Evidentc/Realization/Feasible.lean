@@ -272,7 +272,11 @@ def Offer.reservedClaims (input : GenerationInput m need conv) : List String :=
 def FeasibleOffer.hasValue (f : FeasibleOffer m need conv) (mt : Quality.Metric) : Bool :=
   (f.offer.values f.entry).any (·.1 == mt)
 
-/-- The first objective of the quality requirement without a value for some feasible offer. -/
+/-- The first objective of the quality requirement without a value for some feasible offer.
+
+This check is stricter than `selectWith`: it looks at every objective, not only the ones the
+comparison reaches; at every feasible offer, including the ones that a hard constraint would
+remove; and also when there is one feasible offer, where `selectWith` compares nothing. -/
 def Offer.missingObjective (input : GenerationInput m need conv) : Option Quality.Metric :=
   input.quality.objectives.find? fun mt => (Offer.feasibleOffers input).any fun f => !f.hasValue mt
 
