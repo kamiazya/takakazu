@@ -835,5 +835,7 @@ anything is built.
   rather than flipping it, so the theorem joins the four universals listed as having no flipping
   input.
 
-**Registered count: 115** (114 plus `knownCond_not_monotone`), with 10 mutants. This section is
-pinned at the commit that adds it.
+**Registered count: 115** (114 plus `knownCond_not_monotone`), with 10 mutants: 26 [proof] and
+89 [eval]/[exh]. `knownCond_not_monotone` belongs to the Q3 family. Where §9's table, §10's step 6
+or §14 say 114, this section takes precedence, and the build's registered list and check enumerate
+115. This section is pinned at the commit that adds it.
