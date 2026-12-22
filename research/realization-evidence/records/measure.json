@@ -1,0 +1,5 @@
+{
+  "e2": {"inputs": 8388608, "referenceDiffersFromDiv": 0, "maxSteps": 1, "oneStep": 2796202, "overOneStep": 0, "hostMulDiffersFromModel": 0, "hostDivDiffersFromModel": 0, "hostMaxSteps": 1, "hostOneStep": 2796202, "maxUlpOfTrue": "2/3", "maxUlpOfTrueAt": 1065353218},
+  "e3": {"lo": 65536, "hi": 93623, "maxError": 1, "overTwo": 0, "fixedImpl93624": 0},
+  "e6": {"lo": 0, "hi": 65535, "maxError": 1, "overTwo": 0}
+}

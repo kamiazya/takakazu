@@ -1,0 +1,22 @@
+# RealizationEvidence: research prototype that separates a realization of a model from the
+# evidence available about it. Lean core and evidentc only (no mathlib). Reads the product
+# (Evident, Evidentc) and changes none of it.
+name = "realization-evidence"
+defaultTargets = ["RealizationEvidence", "measure"]
+
+# The shared evidentc library at the repository root (no mathlib).
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "RealizationEvidence"
+
+# The checks that read the generated records of the compiled runs (Records.lean).
+[[lean_lib]]
+name = "RealizationEvidenceCheck"
+
+# The compiled runs that produce the tested evidence of examples E2, E3 and E6.
+[[lean_exe]]
+name = "measure"
+root = "Main"
