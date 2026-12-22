@@ -13,7 +13,7 @@ commits ([code]).
 | #871 "Split a realization into an implementation, a contract and its proof" (`claude/realization-contract`) | `3ac5a7df` | Draft, base main |
 | #872 "Index a lowering by the implementation function" (`claude/plan-site`) | `b71f1056` (on #871) | Draft |
 | #873 "Add an input range form and a three-way fit decision" (`claude/range-form`) | `e3aea6d0` (on #872) | Draft |
-| #869 "Design notes on the integrated architecture and on placing refuted research" (`claude/integrated-architecture`) | `dd7e70cf` | Draft, notes only; holds main's rebuild plan, §5 |
+| #869 "Design notes on the integrated architecture and on placing refuted research" (`claude/integrated-architecture`) | `dd7e70cf` | Draft, notes only; holds the rebuild plan, §5 |
 | #867 "Research: separate a realization from the evidence about it" (`research/realization-evidence`) | `8884eb34` | Draft research; origin of C′ (`DesignC2.lean`) |
 | #828 "Derive selection candidates from realizations" (`claude/realization-offers`) | `eb2b02f8` | Draft, on the old `Realization` |
 | #851 "Define the realization metrics maxError and divisions once" (`claude/realization-metrics`) | `f33f1d83` | Draft, base #828 |
@@ -205,7 +205,7 @@ Two things are deliberately **not** in the smallest connection:
    contract. EC computes `claimId` from (subject, error definition, parameters). #869 §2.4 proposes
    an EvidenceId key of (subject, *contract kind*), with the contract compared after lookup. EC's
    key has parameters and no kind. #869's has a kind and no parameters. One must give way, and that
-   is main's decision (Q-i3).
+   is a decision for the maintainers of #869 (Q-i3).
 2. **One subject vs two.** #869 rule 6 attaches environment-independent proofs to an *ImplId* and
    requires a separate code link per CandidateId. An EC contract has one `subject`. A proof keyed to
    the ImplId would be a second `useContract`-like contract whose subject is an ImplId, plus the
@@ -283,7 +283,7 @@ Mutants, each to be killed:
 
 **For the author:**
 
-1. Do you accept that, after #871, C′ reduces to `Implementation` + `Contract` (main's) +
+1. Do you accept that, after #871, C′ reduces to `Implementation` + `Contract` (from #871) +
    `useContract` + EC? That means dropping `Impl'.subject`, `Impl'.site`, `Link'.params` and
    `Contract'.claim` in favour of computed values.
 2. Should the connection use EC's current rule `Admits`, keeping the assurance rule unchanged,
@@ -296,7 +296,7 @@ Mutants, each to be killed:
    and whether `env` is the place for execution conditions (Q-i5). Candidates: relative error,
    other error definitions, environments.
 
-**For main:**
+**For the authors of #869 and #871:**
 
 1. When `Plan.claim` leaves (#871's "next step"), is a computed key acceptable? Is it EC's
    `claimId` (subject, error definition, parameters) or #869's EvidenceId (subject, contract kind)?

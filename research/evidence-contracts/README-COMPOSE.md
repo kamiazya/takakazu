@@ -51,14 +51,18 @@ realization. This file uses those words; the choice stays the author's.
      (`registered_fails_tier1_SAMPF`, post hoc [eval]). So does every cell with a sampled part,
      and E ∘ O: 9 of the 16 cells. The predicted pick for Q1/Q3 ("the registered `issue`", every
      rival stopping at tier 1) is **refuted**: the registered rule stops at tier 1 too.
-  2. **`MsmpAsObs` is not killed.** On SAMPF it issues the same claim as the registered rule, field
-     for field (`kill_MsmpAsObs` states this). 19 of the 20 mutants are killed.
+  2. **`MsmpAsObs` is not killed, and cannot be.** It issues the same claim as the registered rule
+     on every input, not only on SAMPF: `issue` reads a part's kind only through `KD` (proven only
+     for proof ∘ proof) and `isRun`, and neither changes when sampled is read as exhaustive [code].
+     No control could kill it; it is a defect of the registered mutant list, present from the
+     registration. 19 of the 20 mutants are killed.
   3. **STAGECOND's condition set** is `{GGG, CGG}`, not the registered `{GGG}`: the two-stage rule
      reads `s1` and `s2` only (deviation 8). The value 1 and the truth are as predicted.
   4. The amendment's information-only remark that `Mwide`'s union "also admits (C, G)" is false:
      the union admits (G, G), (G, C) and (C, C) only (`kill_Mwide`).
-- `compose/check.sh` passes every step except step 4, which fails because `compose/` is not yet
-  committed (deviation 1); `../location/check.sh` and the five checks it runs all pass.
+- `compose/check.sh` passes every step at the committed tree (`8e6ae80c`), and
+  `../location/check.sh` and the five checks it runs all pass (deviation 1 records step 4 before the
+  commit).
 
 ## Q1: the issuing rule on each control [eval]
 
@@ -112,7 +116,9 @@ conditions (a proof gives them at every condition of its set, a true exhaustive 
 location, `exh_premise_s1/_s2`), and a proven premise, the issued value bounds the executed
 composite. H2b's falsification condition (re-review) is not met: on STAGECOND and RUNCOVER the
 real claims hold, and on FUSE the assumption fails. FUSE shows only that the theorem needs
-`Separable`, not that a real toolchain fuses [hyp].
+`Separable`, not that a real toolchain fuses [hyp]. Read literally, the condition is met on SAMPF:
+the registered rule issues a separable claim there because it tags sampled parts as runs. That is
+the same phenomenon as refutation 1, not a separate result about H2b's controls.
 
 ## Q3: the kind table [eval]
 
@@ -197,7 +203,7 @@ the two recorded runs reach 3, and the composed bound 4 is attained. OWNLOC (`tr
 | `Mcond` (conditions dropped) | STAGECOND | sep claim at all 8, false at GGC | `kill_Mcond` |
 | `MrunImage` (`Mimage` on run parts) | RUNCOVER | sep claim over `[0, 15]`, false at 15 | `kill_MrunImage` |
 | `Mobs` (O ∘ O labelled observed) | CANCEL | "observed 6", maximum 0 | `kill_Mobs` |
-| `MsmpAsObs` (sampled read as exhaustive) | SAMPF | **not killed**: same claim as the registered rule | `kill_MsmpAsObs` |
+| `MsmpAsObs` (sampled read as exhaustive) | SAMPF | **not killed**: same claim as the registered rule on every input | `kill_MsmpAsObs` |
 | `MobsKeep` (meet keeps observed) | CANCEL, `f` a proof | "observed 6", maximum 0 | `kill_MobsKeep` |
 | `MkindMax` (stronger part's metric) | P ∘ ESTG | proven 3, truth 4 | `kill_MkindMax` |
 | `MpartIgnored` | FREF-IN | admitted, false | `kill_MpartIgnored` |
@@ -257,8 +263,8 @@ assumption, or a counterexample.
    `p1a-check.sh`, `p2/check.sh`, `s2set/check.sh`; `weakest/`'s and `location/`'s modules, Lake
    files, `Axioms.lean` and `check.sh`. `PREREG-COMPOSE.md` against `27345373`; the amendment
    against `54e6a122`. Passed.
-4. No untracked file among those inputs, the registration files, or in `compose/`. **Failed** on
-   the uncommitted tree: the 12 files of `compose/` are untracked (deviation 1).
+4. No untracked file among those inputs, the registration files, or in `compose/`. Passed at the
+   committed tree (deviation 1).
 5. `lake build`: no product module compiled, product `.olean` hashes unchanged. Passed.
 6. `check-axioms.py`: 153 reports accepted, axioms within `propext`, `Classical.choice`,
    `Quot.sound` (133 registered including 20 mutant kills, 19 helper lemmas, 1 post hoc). The
@@ -277,10 +283,9 @@ not over real hardware, toolchains or lowered code [hyp].
 
 ## Deviations
 
-1. **Step 4 on the uncommitted tree.** `compose/` was untracked when the builder ran the check, so
-   step 4 fails. The script records that failure, runs the remaining steps so one run reports
-   all of them, and exits nonzero. The check is to be re-run after the commit; only then can it
-   pass.
+1. **Step 4 before the commit.** `compose/` was untracked when the check was first run, so step 4
+   failed; the script records a failure, runs the remaining steps and exits nonzero. After the
+   commit (`8e6ae80c`) the whole check was re-run and every step passed.
 2. **File layout.** The definitions of §3.2 (`Part`, `Sens`, `DClaim`, `issue`) are in
    `Compose/Stage.lean`, not `Issue.lean`, because the Q1 cells read them. `Issue.lean` holds the
    Q3 cells and the product comparison. A `compose/.gitignore` (`.lake/`) was added, as `location/`
@@ -315,6 +320,19 @@ not over real hardware, toolchains or lowered code [hyp].
     pins `location/`'s files and the parent checks that step 8 runs.
 12. **Theorem count.** `--count` is 153: helper lemmas are theorems too, as in LOCATION.
 13. No file was edited outside the editor; `lake-manifest.json` is generated by Lake.
+14. **An existing file was edited.** The registration says no existing file is edited. In the
+    commit that added this study, one line of `README-LOCATION.md`'s out-of-scope section was
+    reworded ("these belong to other lanes" became "these are studied elsewhere in the project"),
+    so that a public document names no internal organisation. Its meaning is unchanged, and no
+    file any check reads was touched.
+15. **Two rule details not in the registration.** `issueFor` also checks `d.value ≤ q.bound`, and
+    `MownLoc` applies radius 0 to every stage. On this plan the results are the same as without
+    them.
+16. **How some theorems hold.** `cell4_WHOLE_f` and `cell4_WHOLE_g` hold by definition: `partAdmit`
+    does not take the whole refutation as an argument. `kill_MrelSome` and `kill_MrelPick` are
+    stated over the bound arithmetic, not as the mutant rule's output. `plan_rel_sound` is not
+    applied to the location study's relational plan; `plan_allowed_table` computes those bounds
+    directly.
 
 ## Author decisions
 
