@@ -26,8 +26,8 @@ definition, a count of lines or names); **[hyp]** not established here.
 - W3 equals W1 (`W3_iff_W1`). W3r implies W1 and fails A on N-MAX, which is reported outside the
   ranking as the re-review response requires.
 - `weakest/check.sh` passes its own steps 1–7 and the parent's `check.sh`, `p1a-check.sh` and
-  `p2/check.sh`. It **exits nonzero** because `s2set/check.sh` fails; that failure exists at
-  `7838a594` with none of this study's files present (deviation 1).
+  `p2/check.sh` and `s2set/check.sh`, and exits 0 at `f6af8196` (deviation 1 records the change that
+  made that possible).
 
 ## The rules as built [code]
 
@@ -201,18 +201,23 @@ W3r is not ranked and no tier is claimed for it. Its formula is given above. Pro
    krefReq .tested` is reported as depending on the unfinished-proof axiom and rejected by
    `check-axioms.py`. Passed.
 8. The parent's checks, each once and unchanged: `../check.sh` passed (197 reports accepted),
-   `../p1a-check.sh` passed (147), `../p2/check.sh` passed (107), `../s2set/check.sh` **failed**
-   ("the parent study differs from 42f82929 outside this study's files"). `check.sh` exits 1.
+   `../p1a-check.sh` passed (147), `../p2/check.sh` passed (107), `../s2set/check.sh` passed (169).
+   `check.sh` exits 0 at `f6af8196`.
 
 These checks establish that the stated theorems are proved; they are statements about the finite
 fixtures named, except the chain, property and structural theorems, which are universal.
 
 ## Deviations
 
-1. `s2set/check.sh` fails at `7838a594` with a clean tree and no file of this study present: it pins
-   the parent study at `42f82929`, and later commits add `PREREG-WEAKEST*.md` and two parent READMEs.
-   Its untracked-file check would also fail with `weakest/` present. It is run unchanged and its
-   failure makes `weakest/check.sh` exit 1. Running `p2/check.sh` and `s2set/check.sh` goes beyond
+1. **Checks pinned to their inputs (experimenter's change, after the build).** At `7838a594`,
+   `s2set/check.sh` failed with a clean tree: it compared the whole study directory with `42f82929`,
+   so the later documents (`PREREG-WEAKEST*.md`, two README sections) broke it although its result
+   could not depend on them. This study's own step 3 had the same shape, and would have broken at the
+   next document commit. Both were narrowed in `f6af8196` to what the result depends on: the parent
+   package's Lean inputs (its modules and Lake files) and the study's own registration files, with
+   the same base commits as before. No Lean input, statement or registration file changed. After the
+   change every check passed in sequence (this study's, then `check.sh` 197, `p1a-check.sh` 147,
+   `p2/check.sh` 107, `s2set/check.sh` 169). Running `p2/check.sh` and `s2set/check.sh` goes beyond
    amendment §7 step 8, which names `../check.sh` and `../p1a-check.sh` only.
 2. Theorem count: the registration asks for `--count 207` and for the list to equal the declared
    theorems. Both cannot hold once helper lemmas are theorems. `Axioms.lean` lists 254 (207
@@ -235,7 +240,6 @@ fixtures named, except the chain, property and structural theorems, which are un
   (N-REFO) is **open**. It decides between W2o and W2.
 - Whether it covers refutations of contracts the requirement does not imply (KREF3, KCONV), which
   W0 reads, is the third reading; it decides for W1.
-- Whether `s2set/check.sh`'s pins should move is outside this study.
 - The pick is research input. Nothing here changes the product.
 
 ## Out of scope

@@ -138,6 +138,11 @@ that adds the package (`2c200f3e`); the package `evidence-contracts-s2set` is co
 `evidence-contracts` by path [meas]. Before that commit, the same command reported one problem for each
 untracked file, of the kind "the facts would not describe the commit", as expected.
 
+Later maintenance (`f6af8196`): C2 compared the whole study directory with `42f82929`, so documents
+added later by other studies broke it. It now compares what this study's result depends on: the parent
+package's Lean inputs against `42f82929`, and the two registration files against `698a3a9f`. The base
+commits are unchanged, and the check passed after the change (169 reports).
+
 ## Deviations from the registration
 
 1. `valueFor` is restated as `rvalueForG` over `REvidG`, because its type fixes S2's `Evid`.
