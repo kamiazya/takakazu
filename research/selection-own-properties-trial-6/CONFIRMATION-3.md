@@ -1,7 +1,7 @@
-# Preregistration (DRAFT): trial 6, a confirmation run of the fixed trial code, third registration
+# Preregistration: trial 6, a confirmation run of the fixed trial code, third registration
 
-Status: **DRAFT, not registered.** This file is registered only at the commit that adds it, R3,
-as described under [Registration](#registration-procedure). Later edits are only appended under
+Status: **REGISTERED.** This file is registered only at the commit R3, D's child,
+as described under [D1](#d1-the-commits) and [Registration](#registration-procedure). Later edits are only appended under
 [Amendments](#amendments), each dated and marked "before results" or "after results".
 
 Notation as in `T6/CONFIRMATION.md` ("CONFIRMATION.md") and `T6/CONFIRMATION-2.md`
@@ -69,9 +69,14 @@ or to be Incomplete, and none adds a way for a row to pass.
 
 ### D1. The commits
 
-- **R3** (this registration) has the single parent **REC2** =
-  `38660b855979691350433fd8dddb18a7e9afbc33`. R3 adds only `T6/CONFIRMATION-3.md` and the files
-  of `T6/confirmation-3/` listed under [D2](#d2-the-scripts-and-files). It changes nothing else.
+- **D** = `55953fd2861dd3761a1e7b2a502c4ec1e8d78568` has the single parent **REC2** =
+  `38660b855979691350433fd8dddb18a7e9afbc33`, and adds only `T6/CONFIRMATION-3.md` and files of
+  `T6/confirmation-3/`. D was pushed as a draft, before the Status change, and nothing was run
+  from it; it is not a registration.
+- **R3** (this registration) has the single parent D. It changes only `T6/CONFIRMATION-3.md` and
+  files of `T6/confirmation-3/` (those listed under [D2](#d2-the-scripts-and-files)). In
+  CONFIRMATION-3.md, the title loses "(DRAFT)" and the Status line reads `Status:
+  **REGISTERED.**` in place of `Status: **DRAFT, not registered.**`; `prerun.sh` checks both.
 - The commits before it are fixed:
   - REC2's only parent is R2 = `8abcd3023fcc1d24bad3bbb2fa1b6da5a42aef41`, and REC2 changes only
     paths under `T6/results/`;
@@ -106,13 +111,13 @@ The report is `T6/results/CONFIRMATION-3-RUN.md`.
 
 | File | Purpose | SHA-256 |
 | --- | --- | --- |
-| `confirmation-3/prerun.sh` | the pre-run checks PR1, PR2, PR4, PR3 of this registration | `3af9feba9500cf6d9ebd4e25a0bb5d3f614a1bb2237b22be683c2d7892842f8a` |
+| `confirmation-3/prerun.sh` | the pre-run checks PR1, PR2, PR4, PR3 of this registration | `61efccdee9408d4d206fccd642e55c418cb11dd2e5eac74c7938227c54bb3a6d` |
 | `confirmation-3/postrun.sh` | after the run: R-cache, the log's SHA-256, F, the K3 analysis, the section comparison, copies into `results/` | `03c50f58800f619132077f52e443ca194004468ac9fdc15c0c82345ffe04a589` |
 | `confirmation-3/cachecheck.py` | the manifest of the cache and the checks (a), (b) and R-cache | `253ff4d4af359b4497e4223fe64a0b63da47b0e41c1494cc08c55da82908d851` |
 | `confirmation-3/LakeHash.lean` | Lake's own hashes of a source text and of an artifact (`import Lake` from the toolchain only) | `4aed457ec3ba4f20bf05d856943fd74c0f708b18546ccd36ca3ee14dec727114` |
 | `confirmation-3/make-cache.sh` | how the cache was produced (run once, before registration) | `88329a9349d34c00adda192972b685f747e4829594fb0153d7113570ca843701` |
 | `confirmation-3/cache-manifest.txt` | the content manifest of the cache | `86747ca8c4a0b4c0ce904cd434bacec82b451a786db360601b072429ad49f54b` |
-| `confirmation-3/fresh-clone-prerun.txt` | the record of the pre-registration test in a fresh clone | `0d67f3a2a77ae5e71ae276d0c660db24402819b6c7dce493e80ce2c3b882161e` |
+| `confirmation-3/fresh-clone-prerun.txt` | the record of the pre-registration test in a fresh clone | `b837cacc937037ccabb96cb3f64512f32c6a2f5f50f39532a1a791332cd4a75b` |
 
 ### D3. The cache (a pinned input)
 
@@ -394,7 +399,7 @@ Compared check by check with CONFIRMATION-2.md's "Nothing is loosened":
 
 | Check in registration 2 | Here |
 | --- | --- |
-| Every pre-run and post-run check of registration 2 (PR1 to PR3, F, the re-run rule) | same, with D1's commits; stricter: two more commits constrained, REC2 limited to `results/` |
+| Every pre-run and post-run check of registration 2 (PR1 to PR3, F, the re-run rule) | same, with D1's commits; stricter: three more commits constrained (REC2 limited to `results/`, D and R3 to this registration's files), and R3's Status checked |
 | The table check of `confirmation-2/` and `confirmation/` | same, and `confirmation-3/` against this file's table |
 | The 41 trial-code blobs; the log's file list | same, with `CONFIRMATION-3.md` and `confirmation-3/` left out as well |
 | The build cache: "may be warm", recorded only (CONFIRMATION.md, "Clean start") | stricter: one named cache, byte for byte, checked by PR4 |
@@ -409,8 +414,8 @@ R-cache holds, and one more cause of "Incomplete", R-cache fails. Neither can pr
 
 ## Registration procedure
 
-1. **Commit and push.** Commit R3 as REC2's only child, with exactly the files of D1 and this
-   file's Status changed to "REGISTERED" and nothing else edited. **R3's commit SHA is the
+1. **Commit and push.** Commit R3 as D's only child, with exactly the files of D1, and with this
+   file's title and Status changed as D1 says and nothing else edited. **R3's commit SHA is the
    registration.** Push R3 to the research branch before the run.
 2. **Disk.** Start only with at least 1500 MB free on `/` (see [Time and disk](#time-and-disk));
    PR3's threshold is unchanged.
@@ -429,27 +434,32 @@ R-cache holds, and one more cause of "Incomplete", R-cache fails. Neither can pr
 
 ## Checked before registration (fresh clone)
 
-The test was made on 2026-12-22, with no commit, as follows.
+The last test was made on 2026-12-22 on a **local, simulated R3**, never pushed:
 
 - **The clone.** A clone made with `git clone --no-local --no-checkout` of the working
-  repository. REC2 was fetched into `FETCH_HEAD` and checked out detached, and no branch was
-  made. `origin` was set to the public repository, which answers with REC2 as the research
-  branch's head. `core.abbrev` was 7, and `http.sslCAInfo` was set in the clone. No `GIT_` and no
-  `LAKE_` variable was set.
-- **The files under test.** This file and `confirmation-3/` were copied into the clone,
-  uncommitted, as they then stood. Two things were left out: `fresh-clone-prerun.txt`, and this
-  file's table row for it (the record cannot hold its own hash).
+  repository. D was fetched into `FETCH_HEAD` and checked out detached, and no branch was made.
+  `origin` was set to the public repository, which answers with D as the research branch's head.
+  `core.abbrev` was 7, and `http.sslCAInfo` was set in the clone. No `GIT_`, `LAKE_` or `ELAN_`
+  variable was set.
+- **The simulated R3.** A local commit `d242b245649718a76927b79fa8b151c09cf064e1`, D's only child,
+  made in the clone only and deleted with it. It held this file and `confirmation-3/` as they then
+  stood, with the title and Status changed as D1 says. One difference from R3: in place of the
+  record below, it kept D's `fresh-clone-prerun.txt` (SHA-256 `0d67f3a2…`) with that hash in its
+  table row, since a record cannot hold its own hash. So R3's SHA and R3's record differ from the
+  simulated ones; the record names the simulated commit as `HEAD (R3)`.
 - **The cache and the disk.** `TRIAL_CACHE_HOME` was the registered cache at its registered
-  location. Free disk was 1605 MB when PR3 measured.
+  location. Free disk was 1603 MB when PR3 measured.
 
 | Attempt | Result | Failing checks |
 | --- | --- | --- |
-| as recorded (`prerun-20261222T075056Z`, after the review's fixes) | `PRERUN: FAIL (4)`, 66 PASS | the two checks of R3's commit (no R3 exists: HEAD is REC2); the two clean-start checks (the copied files are untracked) |
-| before the review's fixes, cache in the scratch area (`prerun-20261222T074117Z`) | `PRERUN: FAIL (8)`, 60 PASS | the same four; the four 1000 MB checks of PR3 (668 MB free) |
+| as recorded (`prerun-20261222T075512Z`, simulated R3) | `PRERUN: FAIL (1)`, 72 PASS | "R3 is on the remote research branch" only (the simulated R3 was never pushed) |
+| uncommitted files at REC2, after the first review's fixes (`prerun-20261222T075056Z`) | `PRERUN: FAIL (4)`, 66 PASS | R3's two commit checks; the two clean-start checks (untracked files) |
+| the same, cache in the scratch area (`prerun-20261222T074117Z`) | `PRERUN: FAIL (8)`, 60 PASS | the same four; the four 1000 MB checks of PR3 (668 MB free) |
 | earlier, by mistake: `core.abbrev` not set, `origin` the local repository (`prerun-20261222T073912Z`) | `PRERUN: FAIL (12)` | the same eight; E1 and E2 (the blob ids abbreviated to 8 characters); the two remote checks |
 
-**What the four failures mean.** Each needs the committed and pushed R3. Every other check
-passed, PR3 and the new `ELAN_` and location checks of PR4 among them, and:
+**What the failure means.** It needs the pushed R3. Every other check passed on the simulated
+R3, among them D's and R3's commit and file checks, R3's Status check, the clean start, PR3, the
+`ELAN_` and location checks of PR4, and:
 
 - PR1 (FX1′, the 41 blobs, E1 to E6, and the tables of `confirmation/`, `confirmation-2/` and
   `confirmation-3/`) and the parse-only gate of PR2 (exit 0);
@@ -459,12 +469,12 @@ passed, PR3 and the new `ELAN_` and location checks of PR4 among them, and:
   - (b): Lake's hashes of 503 files; 124 traces on E′'s sources; 372 `.hash` files; no mutated or
     probe hash, the seven being distinct; no trial path;
   - (a): `lake build --no-build` exit 0, `All targets up-to-date (251 jobs)`; then the probe build,
-    exit 0 in 4 to 5 s in the three attempts, compiled exactly the 4 modules `Select`,
+    exit 0 in 4 to 5 s in each attempt, compiled exactly the 4 modules `Select`,
     `SelectControls`, `Offer` and `OfferExamples`, which are `Select` and its importers at E′;
   - (c): the copy's trace of `Select` then records the probe text's hash `966c527c1ad6caa7`, not
     E′'s `97fabcf45326d769`.
 
-The output of the attempt recorded first in the table is `confirmation-3/fresh-clone-prerun.txt`, redacted as the
+The output of the attempt on the simulated R3 is `confirmation-3/fresh-clone-prerun.txt`, redacted as the
 script redacts. `run.sh` and `postrun.sh` were not run.
 
 **Negative controls of the tools (checked before registration (tool)).** Each was run on copies,

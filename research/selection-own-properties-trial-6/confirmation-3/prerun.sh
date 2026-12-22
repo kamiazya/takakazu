@@ -46,6 +46,7 @@ REG1=a2b075257cb703a2e1d0391f1268ade87a3841f7
 L1=dd97768b056673ec4872e9736ae3c2fb4f783f1e
 R2=8abcd3023fcc1d24bad3bbb2fa1b6da5a42aef41
 REC2=38660b855979691350433fd8dddb18a7e9afbc33
+D3=55953fd2861dd3761a1e7b2a502c4ec1e8d78568
 CACHE_NAME=t6c3-cache-Ep-b64ae72
 CACHE_PATH=/home/user/t6c3/t6c3-cache-Ep-b64ae72
 # The probe change of PR4 (no registered mutation): three lines appended to E′'s Select.lean.
@@ -76,11 +77,12 @@ main() {
   local xig; xig=${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore
   chk "no global excludes file: core.excludesFile is unset and the default global ignore file is absent" \
     eval '[ -z "$(git config --get core.excludesFile)" ] && [ ! -e "$xig" ]'
-  echo "== PR1: the registration commit R3 and the commits before it (REC2, R2, L, the first registration)"
+  echo "== PR1: the registration commit R3 and the commits before it (D, REC2, R2, L, the first registration)"
   local head p; head=$(git rev-parse HEAD); echo "HEAD (R3) $head"
   git --version
   p=$(git rev-parse HEAD^@ | tr '\n' ' '); echo "parents of R3: $p"
-  chk "R3's only parent is REC2 38660b8, the record of registration 2's run" [ "$p" = "$REC2 " ]
+  chk "R3's only parent is D 55953fd, the pushed draft of this registration" [ "$p" = "$D3 " ]
+  chk "D's only parent is REC2 38660b8, the record of registration 2's run" [ "$(git rev-parse "$D3^@" | tr '\n' ' ')" = "$REC2 " ]
   chk "REC2's only parent is R2 8abcd30" [ "$(git rev-parse "$REC2^@" | tr '\n' ' ')" = "$R2 " ]
   chk "R2's only parent is L dd97768" [ "$(git rev-parse "$R2^@" | tr '\n' ' ')" = "$L1 " ]
   chk "L's only parent is the first registration a2b0752" [ "$(git rev-parse "$L1^@" | tr '\n' ' ')" = "$REG1 " ]
@@ -92,13 +94,31 @@ import sys
 rows = [l.split("\t") for l in open(sys.argv[1], encoding="utf-8").read().splitlines() if l]
 sys.exit(0 if rows and all(r[-1].startswith(sys.argv[2] + "/results/") for r in rows) else 1)
 PY
-  G -C "$top" diff --no-renames --name-status "$REC2" HEAD | tee "$out/r-files.txt"
-  chk "R3 only adds CONFIRMATION-3.md and files under confirmation-3/" python3 -I - "$out/r-files.txt" "$TDIR" <<'PY'
+  G -C "$top" diff --no-renames --name-status "$REC2" "$D3" | tee "$out/d-files.txt"
+  chk "D only adds CONFIRMATION-3.md and files under confirmation-3/" python3 -I - "$out/d-files.txt" "$TDIR" <<'PY'
 import sys
 rows = [l.split("\t") for l in open(sys.argv[1], encoding="utf-8").read().splitlines() if l]
 t = sys.argv[2] + "/"
 good = bool(rows) and all(r[0] == "A" and (r[1] == t + "CONFIRMATION-3.md" or r[1].startswith(t + "confirmation-3/")) for r in rows)
 sys.exit(0 if good and any(r[1] == t + "CONFIRMATION-3.md" for r in rows) else 1)
+PY
+  G -C "$top" diff --no-renames --name-status "$D3" HEAD | tee "$out/r-files.txt"
+  chk "R3 only changes CONFIRMATION-3.md and files under confirmation-3/, and changes CONFIRMATION-3.md" \
+    python3 -I - "$out/r-files.txt" "$TDIR" <<'PY'
+import sys
+rows = [l.split("\t") for l in open(sys.argv[1], encoding="utf-8").read().splitlines() if l]
+t = sys.argv[2] + "/"
+good = bool(rows) and all(r[0] in ("A", "M") and (r[1] == t + "CONFIRMATION-3.md" or r[1].startswith(t + "confirmation-3/")) for r in rows)
+sys.exit(0 if good and any(r[1] == t + "CONFIRMATION-3.md" for r in rows) else 1)
+PY
+  chk "R3's CONFIRMATION-3.md is registered: its title has no '(DRAFT)' and its Status line is 'Status: **REGISTERED.**'" \
+    python3 -I - <<'PY'
+import sys
+lines = open("CONFIRMATION-3.md", encoding="utf-8").read().split("\n")
+ok = lines[0] == "# Preregistration: trial 6, a confirmation run of the fixed trial code, third registration"
+ok = ok and sum(l.startswith("Status: ") for l in lines) == 1
+ok = ok and any(l.startswith("Status: **REGISTERED.** ") for l in lines) and "DRAFT" not in lines[0]
+sys.exit(0 if ok else 1)
 PY
   echo "== PR1: the files of confirmation-3/, confirmation-2/ and confirmation/ (each against its registration's table)"
   local doc dir
@@ -223,7 +243,7 @@ PY
   echo "== PR1: commits, toolchain, clean start, remote"
   local c allc=1
   for c in e810e5fdea59cacabd15fd3dce3c9fbca098f7b6 "$E" "$EP" d6403347e396090ccfd7bb992151797efe19bcaf "$T5" \
-    d4950261401d14675335b93e8b84001152a289ce 5511130e6a4169244aadc24919516f8c227b21dd "$RUN1" "$CODE" "$BASE" "$REG1" "$L1" "$R2" "$REC2"; do
+    d4950261401d14675335b93e8b84001152a289ce 5511130e6a4169244aadc24919516f8c227b21dd "$RUN1" "$CODE" "$BASE" "$REG1" "$L1" "$R2" "$REC2" "$D3"; do
     git cat-file -e "$c^{commit}" 2>/dev/null || { echo "missing $c"; allc=0; }
   done
   chk "the pinned commits are present, and E′'s parent is E" eval '[ "$allc" = 1 ] && [ "$(git rev-parse "$EP^")" = "$E" ]'
