@@ -19,7 +19,7 @@ kernel-checked by Lean; no generated code was executed.
 
 - All 32 Q1 cells, 9 Q2 carry cells, 15 Q3 (a) cells and 15 Q3 (b) cells come out as predicted
   (with the amendment's SILENTREQ prediction R for L1–L3) [eval]. Every mutant (13) is killed by its
-  control [eval]. Every registered universal theorem is proved in its registered form [proof].
+  control [eval]. Every registered universal theorem is proved, in its registered form or with the truthfulness premises deviation 10 lists [proof].
 - **Q1.** L0 (a summary location, today's environment row) is unsound for measured values:
   `L0_unsound_any_summary` holds for **every** summary function `sum : Run → Loc` [proof]. L1, L2
   (proved dependency set) and L3 (proved transfer) are sound (`app1_sound`, `app2_sound`,
@@ -27,7 +27,7 @@ kernel-checked by Lean; no generated code was executed.
   scope `all` applies everywhere under every rule (P-ALL, `proofAll_app`). The registered decision
   order picks **L3, whose defaults (no transfer, every stage depended on) are L1**, as predicted.
 - **Q1-req.** No rule that reads only the request's summary can tell SILENTREQ (false) from its
-  true twin, so any such rule that admits the twin admits SILENTREQ (`summaryOnly_twin`) [proof].
+  true twin, so any such rule that admits the twin admits SILENTREQ (`summaryOnly_twin`, by definition) [proof].
   L1–L3 refuse SILENTREQ because they need the request's per-stage record [eval].
 - **Q2.** byte ⇒ norm ⇒ sem (sem under parsing success), each strict [proof, eval]. Proofs carry
   along all three; runs along byte, along norm only under the named assumption
@@ -76,7 +76,7 @@ when s2 = C), `dep_fixture` (`DependsOnly [s1, s2]` holds; `[s1]` and `[s2]` fai
 | hypothesis | theorem(s) | outcome |
 |---|---|---|
 | H1a L0 unsound | `L0_unsound_any_summary` (pigeonhole over three runs with `maxErr` 0, 1, 4) | holds, every `sum` |
-| H1b L1–L3 sound | `app1_sound`, `app2_sound`, `app3_sound` (per path; `dep_maxErr`) | holds, no hypothesis beyond `Dep`/`Tr` |
+| H1b L1–L3 sound | `app1_sound`, `app2_sound`, `app3_sound` (per path; `dep_maxErr`) | holds, given `Dep`/`Tr` and the truthfulness premises `q.WF` and `e.True` (deviation 10) |
 | H1c chain | `chain_L1_L2`, `L2_univ_iff_L1`, `chain_L2_L3`; `strict_L1_L2` (NONDEP), `strict_L2_L3` (TRANSFER) | holds |
 | incomparability | `L0_not_imp_L1` (NSILENT), `L1_not_imp_L0` (SUMDIFF) | holds |
 | H1d P-ALL | `proofAll_app`, `proofAll_sound` | holds |
@@ -242,7 +242,7 @@ stated for information, not as the decision.
    `check.sh`, `p1a-check.sh`, `p2/check.sh`, `s2set/check.sh`; `weakest/`'s modules, Lake files and
    `check.sh`. The Lean inputs also against `bf5df529`, as registered. The amendment against
    `b92b3577`. Passed.
-4. No untracked file among those inputs. Passed (see deviation 6).
+4. No untracked file among those inputs or in `location/`. Passed at the committed tree (see deviation 6).
 5. `lake build`: no product module compiled, product `.olean` hashes unchanged. Passed.
 6. `check-axioms.py`: 240 reports accepted, axioms within `propext`, `Classical.choice`,
    `Quot.sound` (156 registered, 1 registered by the re-review, 82 helper lemmas, 1 post hoc). The
@@ -269,9 +269,9 @@ hardware or toolchains.
    with its equation lemmas, not by `decide`. They are still theorems.
 5. **`carry_both`** is stated over any text-indexed plan family `ex2 : Text → Assign → Nat → Nat`
    with a dependency hypothesis on the carried text, since the Q1 semantics `exec` has no text.
-6. **Step 4** checks the inputs only, not `location/` itself: the package is not committed when the
-   check runs here, so the registered "or in `location/`" would fail. It should be added once the
-   package is committed.
+6. **Step 4** first checked the inputs only, not `location/` itself, because the package was not
+   committed when the builder ran it. After the commit (`c8c7e085`) it was extended to
+   `location/`, as registered, and the whole check passed again on the committed tree.
 7. **Fuel.** The helper `evalF_isSome` (whether evaluation succeeds does not depend on x) is proved,
    so `meaning`'s default value is never read. The amendment's statement that fuel runs out exactly
    when the call graph from `main` is cyclic is **not proved** [hyp].
@@ -280,6 +280,14 @@ hardware or toolchains.
    claim in a concrete form; no hypothesis was added.
 9. **Step 3** pins the Lean inputs against both `5ad2386c` and `bf5df529`, and also pins the
    parent checks and `weakest/check.sh`, which step 8 runs.
+10. **Truthfulness premises not in the registration.** `Bloc_KnownL2` assumes `r.WF`: the
+    refutation's recorded stages are the stages it ran on. `app1_sound`, `app2_sound`,
+    `app3_sound` assume `q.WF` (the request's per-stage record is its run) and `e.True` (the
+    record states a true measurement). These say that the records are honest; the registration
+    left them implicit. `carry_both`'s restatement (deviation 5) carries the same premises.
+11. **One file edited outside the editor during development.** The builder once rewrote part of
+    `Location/Stage.lean` with a stream edit while developing it; every later edit used the editor.
+    The committed file is what the check builds, so the results do not depend on how it was edited.
 
 ## Author decisions
 

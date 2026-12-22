@@ -58,10 +58,10 @@ fi
 echo "3. registration, parent and Weakest Lean inputs and checks unchanged against 5ad2386c; Lean inputs"
 echo "   also against bf5df529 (registered); amendment unchanged against b92b3577"
 
-# 4. No untracked file among the inputs this study depends on (location/ itself is this study).
-extra=$(git -C "$root" ls-files --others --exclude-standard -- "${inputs[@]}" || true)
+# 4. No untracked file among the inputs this study depends on, or in location/ itself.
+extra=$(git -C "$root" ls-files --others --exclude-standard -- "${inputs[@]}" "$study/location" || true)
 [ -z "$extra" ] || { echo "untracked files among this study's inputs: $extra" >&2; exit 1; }
-echo "4. no untracked file among this study's inputs"
+echo "4. no untracked file among this study's inputs or in location/"
 
 # 5. Build, compiling no product module, with the product's .olean hashes unchanged.
 oleans() {
