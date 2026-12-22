@@ -35,7 +35,15 @@ def input (offers : List (Offer scale needSmall wordConvention)) (claims : List 
   available := [.rust, .wgsl]
   name := "scale"
   quality := leastFirst
+  profile := []
   offers
+
+/-- The selection on the offers of `i`, collected; a collision refuses with nothing selected. -/
+def sel (i : GenerationInput scale needSmall wordConvention) :
+    Except Offer.Refused (Offer.Selected scale needSmall wordConvention) :=
+  match Collected.of i.offers with
+  | .ok c => Offer.selectFeasible i c
+  | .error _ => .error ⟨unrunRecord [], [], .notChosen⟩
 
 /-- The name of a drop reason, for the examples. -/
 def reasonName : DropReason → String
@@ -49,14 +57,13 @@ def reasonName : DropReason → String
   | .unmetAssurance _ => "unmetAssurance"
 
 -- `direct` in Rust is chosen; `split` is dropped for its evidence and `direct` in WGSL as unfit.
-#guard match
-    Offer.selectFeasible (input [splitRust, directAt .wgsl, directAt .rust] directClaims) with
+#guard match sel (input [splitRust, directAt .wgsl, directAt .rust] directClaims) with
   | .ok s => s.chosen.offer.candidateId == (directAt .rust).candidateId &&
       s.dropped.map (reasonName ·.2) == ["unmetAssurance", "unfit"]
   | .error _ => false
 
 -- The chosen plan passes `Plan.check` with the code.
-#guard match Offer.selectFeasible (input [splitRust, directAt .rust] directClaims) with
+#guard match sel (input [splitRust, directAt .rust] directClaims) with
   | .ok s => match Plan.check askProven directClaims [.rust, .wgsl] s.chosen.plan
       s.chosen.offer.lowering smallRange.bounds "scale" with
     | .ok _ => true
@@ -64,15 +71,43 @@ def reasonName : DropReason → String
   | .error _ => false
 
 -- Without the code link nothing is feasible, and nothing is chosen.
-#guard match
-    Offer.selectFeasible (input [directAt .rust] [provenAbout "direct" .rust directRust 0 65535])
-    with
+#guard match sel (input [directAt .rust] [provenAbout "direct" .rust directRust 0 65535]) with
   | .ok _ => false
   | .error r => r.dropped.map (reasonName ·.2) == ["unmetAssurance"]
 
 -- An unknown fit is its own reason.
-#guard match Offer.selectFeasible (input [directWith .exact "unknown"] directClaims) with
+#guard match sel (input [directWith .exact "unknown"] directClaims) with
   | .ok _ => false
   | .error r => r.dropped.map (reasonName ·.2) == ["fitUnknown"]
+
+/-- The name of a refusal reason, for the examples. -/
+def refusalName : Offer.RefusalReason → String
+  | .profileUnsupported => "profileUnsupported"
+  | .reservedClaim => "reservedClaim"
+  | .missingObjective _ => "missingObjective"
+  | .notChosen => "notChosen"
+
+-- A non-empty profile refuses, and no selection is run.
+#guard match sel { input [directAt .rust] directClaims with
+    profile := [{ claim := "direct", required := .proven }] } with
+  | .ok _ => false
+  | .error r => refusalName r.reason == "profileUnsupported" && r.record.considered.isEmpty
+
+/-- A proven request with a further requirement whose claim id is that of the code link. -/
+def askLinkFurther : Request where
+  evidence := .proven
+  further := [{ requirement := { claim := codeLinkClaim, required := .proven }, level := .proven }]
+
+-- A further requirement with the claim id of the code link refuses.
+#guard match sel { input [directAt .rust] directClaims with request := askLinkFurther } with
+  | .ok _ => false
+  | .error r => refusalName r.reason == "reservedClaim"
+
+-- An objective without a value refuses, also with one feasible offer.
+#guard match sel { input [directAt .rust] directClaims with
+    quality := { leastFirst with objectives := [{ name := "latency", lowerIsBetter := true }] } }
+    with
+  | .ok _ => false
+  | .error r => refusalName r.reason == "missingObjective"
 
 end Evidentc.Realization.FeasibleExamples
