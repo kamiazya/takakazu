@@ -22,6 +22,7 @@
 'Evidentc.Realization.Offer.reservedEntry_eq_false_iff' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_checks' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_error' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.selectFeasible_error_notChosen' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_further' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_missingObjective' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_of_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
