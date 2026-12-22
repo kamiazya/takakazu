@@ -83,23 +83,24 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
   a record already present change no answer (`EvidenceContract.admits_congr`,
   `EvidenceContract.admitsW2o_congr`). Removing records keeps an admission of the alternative
   rule exactly when a witness remains (`EvidenceContract.admitsW2o_sub_iff`); for the current
-  rule a remaining witness must also pass the weakest-record test
-  (`EvidenceContract.admits_sub_iff`), and a remaining witness alone is not enough
+  rule, at every required status but `refuted`, a remaining witness must also pass the
+  weakest-record test (`EvidenceContract.admits_sub_iff`), and a remaining witness alone is not enough
   (`EvidenceContract.not_witness_keeps_admits`). A refusal turns into an admission by removal only
   when a removed record is an implied refutation or a read record over an ill-formed range
   (alternative rule, `EvidenceContract.admitsW2o_remove_cause`), or an applied refutation, a read
   record over an ill-formed range or a read record over the new witness's range below the
-  condition (current rule, `EvidenceContract.admits_remove_cause`). Adding a record that meets
+  condition (current rule at every required status but `refuted`,
+  `EvidenceContract.admits_remove_cause`). Adding a record that meets
   the condition over a well-formed range never turns an admission of the current rule into a
-  refusal, so removing one never turns a refusal into an admission
-  (`EvidenceContract.admits_of_add_good`). An added refutation
+  refusal at every required status but `refuted`, so removing one never turns a refusal into an
+  admission there (`EvidenceContract.admits_of_add_good`). An added refutation
   never turns a refusal into an admission, at every required status but `refuted`
   (`EvidenceContract.not_admitsW2o_add_refuted`, `EvidenceContract.not_admits_add_refuted`); at
   `refuted` it can, in both rules (`EvidenceContract.not_refuted_add_safe_admitsW2o`,
   `EvidenceContract.not_refuted_add_safe_admits`).
-* **Records under the ask's id with another contract.** Neither rule takes a witness by id. The
-  current rule refuses on a refuted record with the ask's id and subject over a range that is not
-  provably disjoint, whatever its implementation, reading of the inputs and accuracy
+* **Records under the ask's id with another contract.** Neither rule takes a witness by id. At
+  every required status but `refuted`, the current rule refuses on a refuted record with the ask's
+  id and subject over a range that is not provably disjoint, whatever its implementation, reading of the inputs and accuracy
   (`EvidenceContract.not_admits_of_collision_refuted`), and an estimate of another
   implementation under the same id can turn its admission into a refusal
   (`EvidenceContract.not_collision_inert_admits`). For the alternative rule a record of another
@@ -1000,8 +1001,9 @@ theorem not_admits_of_collision_refuted {evs : List (Evidence m I)} {r : Evidenc
 
 /-- **A collision is inert for the alternative rule.** Adding a record of another implementation
 or another reading of the inputs, of any status (refuted included), over a well-formed range or
-none, never turns an admission of the alternative rule into a refusal: the alternative rule never
-identifies a record by its id. -/
+none, never turns an admission of the alternative rule into a refusal: the alternative rule
+decides a refutation by its contract, not its id. The id matters only to the range check, which is
+why the added record's range must be well formed. -/
 theorem admitsW2o_of_add_other_impl {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
     {s : Status} {d : Evidence m I} (hp : evs'.Perm (d :: evs))
     (hdiff : d.contract.impl ≠ r.impl ∨ d.contract.coords ≠ r.coords)
