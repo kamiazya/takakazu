@@ -1,4 +1,6 @@
 'Evidentc.Realization.Offer.asFurther_requirement' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Offer.chosen_kept' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.profileKept_covers' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.profileKept_met' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.profiledCode_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.generateProfiled_empty' depends on axioms: [propext, Classical.choice, Quot.sound]

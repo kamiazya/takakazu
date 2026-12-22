@@ -9,7 +9,8 @@ profile. It tries one design: a profile of levels, applied to each offer as furt
 about that offer's own code. The assumption, until the maintainer decides:
 
 * a requirement of the profile is accepted only if its level is `proven` or `tested`, its claim
-  id is not the code link's (`codeLinkClaim`), and it states a domain (`Offer.profileAccepted`);
+  id is not the code link's (`codeLinkClaim`), it states a domain, and it states no subject
+  (`Offer.profileAccepted`);
 * any other requirement refuses the whole generation, naming every such requirement
   (`ProfiledRefusal.unsupported`, `generateProfiled_unsupported`).
 
@@ -17,10 +18,14 @@ about that offer's own code. The assumption, until the maintainer decides:
 
 1. refuses when the profile has an unsupported requirement;
 2. collects the offers of the input as `Offer.generate` does, and refuses their collisions;
-3. for each offer whose code is printed, checks the profile retargeted to the subject of that
-   code (`Offer.retargetTo`: the site and the printed text; the domain as stated) before the
-   selection: an offer that does not meet it is dropped, with the failing requirements reported
-   by reference (`Offer.profileDrops`);
+3. for each offer, before the selection: when the domain of a requirement is not shown by
+   `Domain.sub` to contain the input range the offer is used over (the range of its lowering
+   over the bounds of the input, as the code link asks), the offer is dropped as
+   `profileDomain`, naming the first such requirement; an undecided inclusion drops too, since
+   unknown is not met (`Offer.profileCovers`). Then, for an offer whose code is printed, the
+   profile retargeted to the subject of that code (`Offer.retargetTo`: the site and the printed
+   text; the domain as stated) is checked, and an offer that does not meet it is dropped, with
+   the failing requirements reported by reference (`Offer.profileDrops`);
 4. runs `Offer.generate` on the kept offers with the empty profile;
 5. passes the retargeted profile to `Plan.check` through the request (`Offer.requestFor`), as
    further requirements after those of the caller, and returns the code that check returns
@@ -30,12 +35,14 @@ about that offer's own code. The assumption, until the maintainer decides:
 input profile. `generateProfiled_ok`: on success every requirement of the profile, retargeted to
 the code returned, is satisfied by the claims, is in the record of the profile's support
 (`profileSupport`, whose origin is the profile), and is among the requirements that `Plan.check`
-checked to return that code. `generateProfiled_unsupported`: an unsupported requirement refuses,
+checked to return that code; its domain contains the range the offer chosen is used over.
+`generateProfiled_unsupported`: an unsupported requirement refuses,
 and the refusal names it. `generateProfiled_empty`: with the empty profile the result is that of
 `Offer.generate`. `generateProfiled_perm`: the order of the offers does not change the result.
 
-**Not stated.** A profile requirement that states a subject is retargeted all the same (Q7); the
-domain is taken as stated, not replaced by the offer's range (Q1). Allowed and forbidden
+**Not stated.** A profile requirement that states a subject is refused until that is decided
+(Q7); the domain is taken as stated, not replaced by the offer's range, and must contain it
+(Q1). Allowed and forbidden
 assumptions and sites cannot be stated in a plain profile and are not handled.
 -/
 
@@ -48,9 +55,11 @@ variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention n
 /-! ## Which requirements are accepted -/
 
 /-- **A requirement of the profile is accepted** when its level is `proven` or `tested`, its
-claim id is not the code link's, and it states a domain (provisional assumption). -/
+claim id is not the code link's, it states a domain, and it states no subject (provisional
+assumption). -/
 def Offer.profileAccepted (r : Assurance.Requirement) : Bool :=
-  (r.required == .proven || r.required == .tested) && r.claim != codeLinkClaim && r.domain.isSome
+  (r.required == .proven || r.required == .tested) && r.claim != codeLinkClaim &&
+    r.domain.isSome && r.subject.isNone
 
 /-- The requirements of a profile that are not accepted, in order. -/
 def Offer.unsupportedOf (p : Assurance.Profile) : Assurance.Profile :=
@@ -83,16 +92,34 @@ def Offer.requestFor (input : GenerationInput m need conv) (o : Offer m need con
   { input.request with
     further := input.request.further ++ (Offer.profileFor input o code).filterMap Offer.asFurther }
 
-/-- Why the profile drops an offer: its code is printed, and the profile retargeted to it is not
-met. An offer whose code is not printed is left to the selection, which drops it. -/
+/-- The input range the offer `o` is used over: the range of its lowering over the bounds of the
+input, as the code link asks. -/
+def Offer.usedRange (input : GenerationInput m need conv) (o : Offer m need conv) :
+    Assurance.Domain :=
+  o.lowering.range input.range.bounds.intervals
+
+/-- Whether the domain of `r` is shown by `Domain.sub` to contain the range `used`. Without a
+domain, or when the inclusion is not shown, it is not. -/
+def Offer.profileCovers (used : Assurance.Domain) (r : Assurance.Requirement) : Bool :=
+  match r.domain with
+  | some d => used.sub d
+  | none => false
+
+/-- Why the profile drops an offer: a requirement whose domain is not shown to contain the range
+the offer is used over (`profileDomain`, the first such); or, when its code is printed, the
+profile retargeted to it is not met. An offer whose code is not printed and whose range is
+covered is left to the selection, which drops it. -/
 def Offer.profileDrop? (input : GenerationInput m need conv) (o : Offer m need conv) :
     Option DropReason :=
-  match o.code? input.name with
-  | .error _ => none
-  | .ok code =>
-    match Assurance.check input.claims (Offer.profileFor input o code) with
-    | .met => none
-    | .unmet failing => some (.unmetAssurance failing)
+  match input.profile.find? fun r => !Offer.profileCovers (Offer.usedRange input o) r with
+  | some r => some (.profileDomain r)
+  | none =>
+    match o.code? input.name with
+    | .error _ => none
+    | .ok code =>
+      match Assurance.check input.claims (Offer.profileFor input o code) with
+      | .met => none
+      | .unmet failing => some (.unmetAssurance failing)
 
 /-- The offers the profile keeps, in order. -/
 def Offer.profileKept (input : GenerationInput m need conv) : List (Offer m need conv) :=
@@ -140,12 +167,27 @@ theorem Offer.profileKept_met {o : Offer m need conv} {code : Code}
     Assurance.check input.claims (Offer.profileFor input o code) = .met := by
   have hn := (List.mem_filter.1 ho).2
   unfold Offer.profileDrop? at hn
+  split at hn
+  · simp at hn
   rw [hc] at hn
   simp only at hn
   revert hn
   cases Assurance.check input.claims (Offer.profileFor input o code) with
   | met => intro; rfl
   | unmet _ => intro hn; cases hn
+
+/-- **An offer the profile keeps is used over a range that every requirement's domain is shown to
+contain.** -/
+theorem Offer.profileKept_covers {o : Offer m need conv} (ho : o ∈ Offer.profileKept input) :
+    ∀ r ∈ input.profile, Offer.profileCovers (Offer.usedRange input o) r = true := by
+  have hn := (List.mem_filter.1 ho).2
+  unfold Offer.profileDrop? at hn
+  split at hn
+  · simp at hn
+  · next hf =>
+    intro r hr
+    have := List.find?_eq_none.1 hf r hr
+    simpa using this
 
 /-- Every requirement at level `proven` or `tested` is kept as a further requirement, as it
 is. -/
@@ -163,6 +205,17 @@ private theorem filterMap_asFurther {p : Assurance.Profile} :
   obtain ⟨r, hr, hfr⟩ := List.mem_filterMap.1 hf
   unfold Offer.asFurther at hfr
   split at hfr <;> cases hfr <;> exact hr
+
+/-- The offer that the generation on the kept offers chose is kept by the profile. -/
+theorem Offer.chosen_kept {g : Offer.Generated m need conv}
+    (hg : Offer.generate (Offer.baseInput input) = .ok g) :
+    g.chosen.offer ∈ Offer.profileKept input := by
+  obtain ⟨os, s, -, hs, hc, -⟩ := Offer.generate_ok hg
+  have hmem := (Offer.selectFeasible_ok hs).2.1
+  have he := Offer.collect_ok_eq os.collected
+  rw [he] at hmem
+  rw [hc]
+  exact hmem
 
 /-- **The check under the profile passes** for the offer that the generation on the kept
 offers chose: `Plan.check`, with the profile retargeted to its code in the request, returns
@@ -283,7 +336,8 @@ theorem generateProfiled_unsupported {r : Assurance.Requirement} (hr : r ∈ inp
 the code returned, it is satisfied by the claims, it is in the support of the profile with the
 claims that serve it, and it is among the requirements that `Plan.check`, with the profile in the
 request, checked to return that code. Its subject is that of the code returned, at the site of the
-offer chosen. -/
+offer chosen, and its domain is shown by `Domain.sub` to contain the range that offer is used
+over (so, by `Domain.sub_sound`, every input of that range is in it). -/
 theorem generateProfiled_ok {g : Offer.ProfiledGenerated m need conv}
     (h : Offer.generateProfiled input = .ok g) :
     g.profile = input.profile ∧ g.code = g.generated.code ∧
@@ -293,6 +347,8 @@ theorem generateProfiled_ok {g : Offer.ProfiledGenerated m need conv}
       ∀ r ∈ input.profile,
         let r' := g.generated.chosen.offer.retargetTo g.code r
         r'.subject = some (subject g.generated.chosen.offer.site g.code.print) ∧
+        (∃ d, r.domain = some d ∧
+          (Offer.usedRange input g.generated.chosen.offer).sub d = true) ∧
         r'.Satisfied input.claims ∧
         (r', supportingClaims input.claims r') ∈ g.profileSupport ∧
         r' ∈ Plan.requirements (Offer.requestFor input g.generated.chosen.offer g.code)
@@ -321,7 +377,7 @@ theorem generateProfiled_ok {g : Offer.ProfiledGenerated m need conv}
       simpa [Offer.unsupportedOf, hr] using this
     have hlev : r.required = .proven ∨ r.required = .tested := by
       simp only [Offer.profileAccepted, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hacc
-      exact hacc.1.1
+      exact hacc.1.1.1
     have hmem : g0.chosen.offer.retargetTo g0.code r ∈
         Offer.profileFor input g0.chosen.offer g0.code :=
       List.mem_map_of_mem hr
@@ -334,12 +390,21 @@ theorem generateProfiled_ok {g : Offer.ProfiledGenerated m need conv}
         List.mem_append]
       exact .inr (.inr (List.mem_map.2 ⟨f, List.mem_filterMap.2 ⟨_, hmem, hf⟩, hfr⟩))
     obtain ⟨-, -, hmet⟩ := Plan.check_ok_iff.1 hck
-    exact ⟨rfl, Assurance.check_met_iff.1 hmet _ hreq, List.mem_map_of_mem hmem, hreq⟩
+    have hcov := Offer.profileKept_covers (Offer.chosen_kept hg) r hr
+    have hdom : ∃ d, r.domain = some d ∧
+        (Offer.usedRange input g0.chosen.offer).sub d = true := by
+      unfold Offer.profileCovers at hcov
+      split at hcov
+      · next d hd => exact ⟨d, hd, hcov⟩
+      · cases hcov
+    exact ⟨rfl, hdom, Assurance.check_met_iff.1 hmet _ hreq, List.mem_map_of_mem hmem, hreq⟩
 
 /-- With the empty profile the check does not drop an offer. -/
 private theorem profileDrop?_nil (hp : input.profile = []) (o : Offer m need conv) :
     Offer.profileDrop? input o = none := by
   unfold Offer.profileDrop?
+  rw [hp]
+  simp only [List.find?_nil]
   split
   · rfl
   · simp only [Offer.profileFor, hp, List.map_nil]
