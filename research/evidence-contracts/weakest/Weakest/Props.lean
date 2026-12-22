@@ -404,6 +404,35 @@ theorem W3r_imp_W1 :
     W1 nmaxL kconvReq .tested ∧ ¬ W3r nmaxL kconvReq .tested :=
   ⟨fun _ _ _ ⟨e, hw, _, href, hwr⟩ => ⟨e, hw, href, hwr⟩, cell_NMAX_W1, cell_NMAX_W3r⟩
 
+/-- Post hoc: the rule sets aside no refutation the current rule reads. A record of the list that
+the product's query for the ask (`qR`, which is W0's query for any serving record, `qD_eq`)
+`Refutes` blocks admission. The first line of the sensitivity table rests on it. -/
+def PRef (R : Rule m I) : Prop :=
+  ∀ (evs evs' : List (EvidD m I)) (r : EContract m I) (lv : Level) (d : EvidD m I),
+    evs'.Perm (d :: evs) → (qR r lv).Refutes d.claim → ¬ R evs' r lv
+
+/-- Post hoc: W1 meets `PRef`, by `Ref0` and `qD_eq`; so does W0, through the chain. -/
+theorem post_Ref_W1 : PRef (W1 : Rule m I) ∧ PRef (W0 : Rule m I) := by
+  have h1 : PRef (W1 : Rule m I) := by
+    intro evs evs' r lv d hp href hR
+    obtain ⟨e, hw, href0, -⟩ := hR
+    have hd : d ∈ evs' := hp.mem_iff.2 List.mem_cons_self
+    apply href0 d.claim (claim_mem_csD hd)
+    rw [qD_eq hw.2.1]
+    exact href
+  exact ⟨h1, fun evs evs' r lv d hp href hR =>
+    h1 evs evs' r lv d hp href (chain_W5_W1 (chain_W0_W5 hR))⟩
+
+/-- Post hoc: W2o and W2 fail `PRef`, on KREF3: the product refutes `krefR` for `kref3Req`, and
+both admit. -/
+theorem post_Ref_W2o_fails : ¬ PRef (W2o : Rule scale W) ∧ ¬ PRef (W2 : Rule scale W) := by
+  obtain ⟨-, -, hst, ⟨hid, hsub, hfar⟩, -⟩ := class_KREF3
+  have hr : (qR kref3Req .tested).Refutes krefR.toD.claim :=
+    ⟨⟨hid, hsub⟩, hst, (qR_elsewhere _ _ _).trans hfar⟩
+  have hp := List.perm_append_singleton krefR.toD (toDs [kref3E])
+  exact ⟨fun h => h _ kref3L kref3Req .tested krefR.toD hp hr cell_KREF3_W2o,
+    fun h => h _ kref3L kref3Req .tested krefR.toD hp hr cell_KREF3_W2⟩
+
 /-- Post hoc (the registered prediction "W3r fails A on N-MAX", which has no registered name):
 W3r admits N-MAX's base and refuses it with the proof of another function added. -/
 theorem post_W3r_A_fails : ¬ PA (W3r : Rule scale W) := fun h =>

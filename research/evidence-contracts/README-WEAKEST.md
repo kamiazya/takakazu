@@ -117,7 +117,9 @@ Also: `W0_normal` (W0 in witness form), `W1_restored_eq_W0` (W1 with `Def0` rest
 
 `strongA_incompatible_Bplus`: no rule satisfies D, sA and B+ together, so W2o's sA failure is forced
 by B+. Each failure theorem names one counterexample; the further counterexamples the amendment
-lists (W0: E7, Q7D, KF1, KFUN, N-NAR (ii), KSR-w; W5: KFUN, N-NAR (ii), KSR-w) are the cells above.
+lists (W0: E7, Q7D, KF1, KFUN, N-NAR (ii), KSR-w; W5: KFUN, N-NAR (ii), KSR-w) are given by the
+cells above for the refusal, and by `class_E7`, `class_Q7D`, `class_KF1`, `class_KFUN`,
+`class_NNAR2` and `class_KSRw` for the admitted base and the added record's class.
 
 ## Prediction against outcome
 
@@ -150,8 +152,9 @@ as it is (a remark, not a decision output) [code].
 Per-control count, for information only (amendment §2: T rows refused where some record serves the
 ask; C4, N-ENV and KSR-w excluded) [proof, from the cells]: W0 10 (E6, E7, Q7D, KF1, KFUN, N-NAR (ii),
 KREF3, KCONV, N-REFO, N-ILL), W5 7, W1 4 (KREF3, KCONV, N-REFO, N-ILL), W2o 2 (N-REFO, N-ILL), W2 1
-(N-ILL). N-ILL is counted because its ask is true and `kconvE` serves it; every rule refuses it by
-`WR` (deviation 7).
+(N-ILL). N-ILL is counted because amendment §2's definition covers it by its terms: its ask is true
+and `kconvE` serves it. It is not a correct contract refused by accident: it is C3's named fixture,
+and every rule refuses it by design, by `WR`. Without it the counts are 9, 6, 3, 1 and 0.
 
 ### Sensitivity to the reading of the author's priority
 
@@ -164,8 +167,9 @@ amendment §4). Three readings, one line each:
 | a refutation over a range overlapping the ask (B+, as registered) | W2 (`Bplus_W2_fails`) | **W2o** |
 | a refutation of a contract the required one implies (B) | none | **W2** (its refusals are a subset of W2o's, `chain_W2o_W2`) |
 
-The first line rests on the two cells only; that W1 sets aside no refutation W0 reads is not proved
-as a general property [hyp].
+The first line rests on `PRef`: a record of the list that the product's query for the ask (`qR`,
+W0's query for every serving record, by `qD_eq`) `Refutes` blocks admission. W1 and W0 meet it
+(`post_Ref_W1`), and W2o and W2 fail it on KREF3 (`post_Ref_W2o_fails`) [proof, post hoc].
 
 ### W3r, outside the ranking
 
@@ -189,20 +193,23 @@ W3r is not ranked and no tier is claimed for it. Its formula is given above. Pro
 1. Bans in the 6 Lean files of `weakest/`: no `native_decide`, `bv_decide`, line-leading `axiom`, or
    the word for an unfinished proof. Passed.
 2. Everything outside `research/` unchanged against `fee578ce`. Passed.
-3. `PREREG-WEAKEST.md` and every parent file unchanged against `0437b5e9`; the amendment unchanged
+3. Unchanged against `0437b5e9`: `PREREG-WEAKEST.md`; the parent package's Lean inputs
+   (`EvidenceContracts/`, `RealizationEvidence/`, the top-level `*.lean`, `lakefile.toml`,
+   `lake-manifest.json`, `lean-toolchain`); the parent's `check.sh` and `p1a-check.sh`; and
+   `p1/builds/Y/Examples.lean.txt`, the transcription source of E6 and E7. The amendment unchanged
    against `7838a594`. Passed.
-4. No untracked file in the parent study outside `weakest/` and this file. Passed.
+4. No untracked file among those inputs or in `weakest/`. Passed.
 5. `lake build`: no product module compiled, product `.olean` hashes unchanged. Passed.
-6. `check-axioms.py`: 254 reports accepted, axioms within `propext`, `Classical.choice`,
-   `Quot.sound` (207 registered, 45 helper lemmas, 2 post-hoc theorems). The registered section of
+6. `check-axioms.py`: 256 reports accepted, axioms within `propext`, `Classical.choice`,
+   `Quot.sound` (207 registered, 45 helper lemmas, 4 post-hoc theorems). The registered section of
    `Axioms.lean` equals the 207 registered names, and the whole list equals the theorems declared.
    Passed.
 7. Negative control in a temporary directory: a forged `forged_weakest : W2o (toDs [krefE, krefR])
    krefReq .tested` is reported as depending on the unfinished-proof axiom and rejected by
    `check-axioms.py`. Passed.
-8. The parent's checks, each once and unchanged: `../check.sh` passed (197 reports accepted),
-   `../p1a-check.sh` passed (147), `../p2/check.sh` passed (107), `../s2set/check.sh` passed (169).
-   `check.sh` exits 0 at `f6af8196`.
+8. The parent's checks, each once: `../check.sh` (197 reports accepted) and `../p1a-check.sh`
+   (147), both unchanged since `0437b5e9` (step 3); `../p2/check.sh` (107); and `../s2set/check.sh`
+   (169), run in the narrowed form of `f6af8196` (deviation 1), not as registered. All passed.
 
 These checks establish that the stated theorems are proved; they are statements about the finite
 fixtures named, except the chain, property and structural theorems, which are universal.
@@ -215,13 +222,18 @@ fixtures named, except the chain, property and structural theorems, which are un
    could not depend on them. This study's own step 3 had the same shape, and would have broken at the
    next document commit. Both were narrowed in `f6af8196` to what the result depends on: the parent
    package's Lean inputs (its modules and Lake files) and the study's own registration files, with
-   the same base commits as before. No Lean input, statement or registration file changed. After the
+   the same base commits as before. This study's step 3 also keeps, against `0437b5e9`, the guard
+   the registration names (PREREG §8: the parent `check.sh` and `p1a-check.sh` are not edited) and
+   the E6/E7 transcription source `p1/builds/Y/Examples.lean.txt`; the first narrowing had dropped
+   them, and they were restored after the results review. `s2set/check.sh` itself is edited, so it
+   runs in its `f6af8196` form, not the registered one. No Lean input, statement or registration file
+   changed. After the
    change every check passed in sequence (this study's, then `check.sh` 197, `p1a-check.sh` 147,
    `p2/check.sh` 107, `s2set/check.sh` 169). Running `p2/check.sh` and `s2set/check.sh` goes beyond
    amendment §7 step 8, which names `../check.sh` and `../p1a-check.sh` only.
 2. Theorem count: the registration asks for `--count 207` and for the list to equal the declared
-   theorems. Both cannot hold once helper lemmas are theorems. `Axioms.lean` lists 254 (207
-   registered, 45 helpers, 2 post hoc); the check verifies the 207 registered names separately.
+   theorems. Both cannot hold once helper lemmas are theorems. `Axioms.lean` lists 256 (207
+   registered, 45 helpers, 4 post hoc); the check verifies the 207 registered names separately.
 3. `W2o_restored_ne_W0` is proved on KREF3 only; its KCONV half is refuted (post hoc
    `post_W2o_restored_KCONV`).
 4. `post_W3r_A_fails` is post hoc: the prediction "W3r fails A on N-MAX" had no registered name.
@@ -229,8 +241,8 @@ fixtures named, except the chain, property and structural theorems, which are un
    would carry. The statement is stronger; the hypothesis is not needed.
 6. Placement: the chain theorems sit in `Rules.lean`; the counterexamples that need cells sit in
    `Props.lean`, which imports `Table.lean`. The negative control imports `Weakest`.
-7. The tier-5 information count includes N-ILL (see above); the registration's §7 count did not
-   list it.
+7. `post_Ref_W1` and `post_Ref_W2o_fails` are post hoc, added after the results review: they prove
+   the property the first sensitivity line rests on.
 8. The KSR-w cells are stated at the witness level (`W0b`, `W5b`, `W1b`, `W2ob`, `W2b` at `ksrE`),
    as amendment §3 describes the row.
 
@@ -239,7 +251,7 @@ fixtures named, except the chain, property and structural theorems, which are un
 - Whether decision 5 ("give priority to not missing a refutation") covers overlap-only refutations
   (N-REFO) is **open**. It decides between W2o and W2.
 - Whether it covers refutations of contracts the requirement does not imply (KREF3, KCONV), which
-  W0 reads, is the third reading; it decides for W1.
+  W0 reads, is the first line of the sensitivity table; it decides for W1.
 - The pick is research input. Nothing here changes the product.
 
 ## Out of scope

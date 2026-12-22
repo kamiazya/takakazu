@@ -39,8 +39,11 @@ echo "2. C1: everything outside research/ unchanged against fee578ce"
 # and Lake files) and PREREG-WEAKEST.md against 0437b5e9, the registration, and the amendment against
 # 7838a594, the commit that adds its re-review response. Documents of other studies, and other
 # studies' own packages, may change later without touching this result, so they are not compared.
+# Also compared: the parent's two checks, which step 8 runs and the registration says are not
+# edited, and the transcription source of the E6 and E7 fixtures.
 inputs=("$study/EvidenceContracts" "$study/RealizationEvidence" ":(glob)$study/*.lean"
-  "$study/lakefile.toml" "$study/lake-manifest.json" "$study/lean-toolchain")
+  "$study/lakefile.toml" "$study/lake-manifest.json" "$study/lean-toolchain"
+  "$study/check.sh" "$study/p1a-check.sh" "$study/p1/builds/Y/Examples.lean.txt")
 if ! git -C "$root" diff --quiet 0437b5e9 -- "${inputs[@]}" "$study/PREREG-WEAKEST.md"; then
   echo "the registration or the parent package's Lean inputs differ from 0437b5e9" >&2; exit 1
 fi
@@ -148,8 +151,9 @@ if python3 -I "$root/scripts/check-axioms.py" check --count 1 <<<"$negout" >/dev
 fi
 echo "7. negative control: the forged proof is reported with $kwax and rejected"
 
-# 8. The parent study's checks, each once, unchanged. Every one is run and reported; any failure
-# fails this check.
+# 8. The parent study's checks, each once, as committed (`check.sh` and `p1a-check.sh` are held
+# unchanged against 0437b5e9 by step 3; `s2set/check.sh` is its narrowed version of f6af8196). Every
+# one is run and reported; any failure fails this check.
 failed=0
 for c in ../check.sh ../p1a-check.sh ../p2/check.sh ../s2set/check.sh; do
   if out=$(bash "$c" 2>&1); then

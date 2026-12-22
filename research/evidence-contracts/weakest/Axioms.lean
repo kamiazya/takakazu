@@ -1,8 +1,8 @@
 import Weakest
 
 -- One line for every theorem of `Weakest`: the 207 registered names (PREREG-WEAKEST-AMEND.md §7),
--- then the helper lemmas the proofs use (45), then the post-hoc theorems (2): 254 in all.
--- Checked by `scripts/check-axioms.py check --count 254`: each may depend on `propext`,
+-- then the helper lemmas the proofs use (45), then the post-hoc theorems (4): 256 in all.
+-- Checked by `scripts/check-axioms.py check --count 256`: each may depend on `propext`,
 -- `Classical.choice` and `Quot.sound` only. `check.sh` compares the registered section with the
 -- registered names, and the whole list with the theorems declared in `Weakest/*.lean`.
 -- Registered
@@ -262,3 +262,5 @@ import Weakest
 -- Post hoc
 #print axioms EvidenceContracts.Weakest.post_W2o_restored_KCONV
 #print axioms EvidenceContracts.Weakest.post_W3r_A_fails
+#print axioms EvidenceContracts.Weakest.post_Ref_W1
+#print axioms EvidenceContracts.Weakest.post_Ref_W2o_fails

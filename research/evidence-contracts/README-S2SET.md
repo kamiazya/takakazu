@@ -141,7 +141,8 @@ untracked file, of the kind "the facts would not describe the commit", as expect
 Later maintenance (`f6af8196`): C2 compared the whole study directory with `42f82929`, so documents
 added later by other studies broke it. It now compares what this study's result depends on: the parent
 package's Lean inputs against `42f82929`, and the two registration files against `698a3a9f`. The base
-commits are unchanged, and the check passed after the change (169 reports).
+commits are unchanged, and the check passed after the change (169 reports). The check's current
+version is the one in `f6af8196`; the results above were obtained with the earlier version.
 
 ## Deviations from the registration
 
