@@ -114,6 +114,24 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
         (dropSubjects dr).all (·.startsWith "sha256:")
   | _ => false
 
+-- An offer with the claim id of the code link on an entry is dropped with its id in clear,
+-- and `direct` in Rust is generated.
+#guard match Offer.generate (input [reservedWgsl, directAt .rust] directClaims) with
+  | .ok g => g.chosen.offer.candidateId == (directAt .rust).candidateId &&
+      g.record.dropped.map (fun d => (d.1 == reservedWgsl.candidateId, reasonName d.2)) ==
+        [(true, "reservedClaim")]
+  | .error _ => false
+
+-- A missing objective refuses before the selection: the record reported chose nothing.
+#guard match Offer.generate { input [directAt .rust] directClaims with
+    quality := { leastFirst with objectives := [{ name := "latency", lowerIsBetter := true }] } }
+    with
+  | .error (.selection r _ (.missingObjective _)) => r.considered.isEmpty &&
+      match r.decision with
+      | .refused => true
+      | _ => false
+  | _ => false
+
 -- The message of a printer that refused is reported by reference.
 #guard match Offer.reportDrop (.notGenerated (.notLowerable "fn f() {}")) with
   | .notGenerated (.notLowerable msg) => msg == Offer.subjectRef "fn f() {}"

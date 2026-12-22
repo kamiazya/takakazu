@@ -51,8 +51,9 @@ printer that refused (`notLowerable`), which may quote generated text. A refusal
 of type `Code`. Only the support of the result, which is about the code returned, keeps its
 subject in clear. `CandidateId`s stay in clear as keys: they hold the lowered model and the site,
 which are the caller's input, not generated text; so do the labels of a collision, the name
-asked (`invalidName`) and the reasons of fit. Nothing about SHA-256 is assumed beyond its
-definition: two texts with one digest are not ruled out.
+asked (`invalidName`), the reasons of fit and the claim id of a `reservedClaim` drop or refusal
+(a claim id of the caller's input, `reportDrop_reservedClaim`). Nothing about SHA-256 is
+assumed beyond its definition: two texts with one digest are not ruled out.
 
 **Every input is used.** No field of `GenerationInput` or of `Request` is accepted and ignored;
 each appears in a theorem on the result or on a drop:
@@ -153,6 +154,10 @@ def Offer.reportDrop : DropReason → DropReason
   | .unmetAssurance failing => .unmetAssurance (failing.map Offer.reportRequirement)
   | .notGenerated r => .notGenerated (Offer.reportRefusal r)
   | d => d
+
+/-- A `reservedClaim` drop is reported as it is: its id is a claim id of the input. -/
+theorem Offer.reportDrop_reservedClaim (k : String) :
+    Offer.reportDrop (.reservedClaim k) = .reservedClaim k := rfl
 
 /-- The offers dropped, reported by reference. -/
 def Offer.reportDrops (l : List (CandidateId × DropReason)) : List (CandidateId × DropReason) :=
@@ -721,12 +726,13 @@ theorem Offer.collect_of_nodup {offers : List (Offer m need conv)}
 
 /-! ## The offers dropped
 
-What each reason of `Offer.feasible?` means, in the order its steps are taken: the site, the
-fitting entries, the proof, the printed code, and the claims. -/
+What each reason of `Offer.feasible?` means, in the order its steps are taken: the claim ids of
+the entries, the site, the fitting entries, the proof, the printed code, and the claims. -/
 
 /-- **The cases of a drop.** -/
 theorem Offer.feasible?_error {o : Offer m need conv} {d : DropReason}
     (h : o.feasible? input = .error d) :
+    ((∃ e ∈ o.entries, e.claim = codeLinkClaim) ∧ d = .reservedClaim codeLinkClaim) ∨
     (o.site ∉ input.available ∧ d = .siteUnavailable o.site) ∨
     (o.site ∈ input.available ∧ o.fitting = [] ∧ d = o.fitDrop) ∨
     (o.site ∈ input.available ∧ 2 ≤ o.fitting.length ∧ d = .ambiguous o.fitting.length) ∨
@@ -739,32 +745,37 @@ theorem Offer.feasible?_error {o : Offer m need conv} {d : DropReason}
             .unmet failing ∧ d = .unmetAssurance failing))) := by
   unfold Offer.feasible? at h
   split at h
-  · next hav =>
-    have hav' := List.contains_iff_mem.1 hav
-    split at h
-    · next h0 => cases h; exact .inr (.inl ⟨hav', h0, rfl⟩)
-    · next e he =>
-      refine .inr (.inr (.inr ⟨hav', e, he, ?_⟩))
-      split at h
-      · next hp => cases h; exact .inl ⟨hp, rfl⟩
-      · next pf hp =>
-        refine .inr ⟨pf, hp, ?_⟩
-        split at h
-        · next r hr => cases h; exact .inl ⟨r, hr, rfl⟩
-        · next code hc =>
-          split at h
-          · cases h
-          · next fl hfl => cases h; exact .inr ⟨code, fl, hc, hfl, rfl⟩
-    · next fs h1 h2 =>
-      cases h
-      refine .inr (.inr (.inl ⟨hav', ?_, rfl⟩))
-      match hf : o.fitting with
-      | [] => exact absurd hf h1
-      | [x] => exact absurd hf (h2 x)
-      | _ :: _ :: _ => simp
-  · next hav =>
+  · next hr =>
     cases h
-    exact .inl ⟨fun hm => hav (List.contains_iff_mem.2 hm), rfl⟩
+    obtain ⟨e, he, hc⟩ := List.any_eq_true.1 hr
+    exact .inl ⟨⟨e, he, by simpa using hc⟩, rfl⟩
+  · split at h
+    · next hav =>
+      have hav' := List.contains_iff_mem.1 hav
+      split at h
+      · next h0 => cases h; exact .inr (.inr (.inl ⟨hav', h0, rfl⟩))
+      · next e he =>
+        refine .inr (.inr (.inr (.inr ⟨hav', e, he, ?_⟩)))
+        split at h
+        · next hp => cases h; exact .inl ⟨hp, rfl⟩
+        · next pf hp =>
+          refine .inr ⟨pf, hp, ?_⟩
+          split at h
+          · next r hr => cases h; exact .inl ⟨r, hr, rfl⟩
+          · next code hc =>
+            split at h
+            · cases h
+            · next fl hfl => cases h; exact .inr ⟨code, fl, hc, hfl, rfl⟩
+      · next fs h1 h2 =>
+        cases h
+        refine .inr (.inr (.inr (.inl ⟨hav', ?_, rfl⟩)))
+        match hf : o.fitting with
+        | [] => exact absurd hf h1
+        | [x] => exact absurd hf (h2 x)
+        | _ :: _ :: _ => simp
+    · next hav =>
+      cases h
+      exact .inr (.inl ⟨fun hm => hav (List.contains_iff_mem.2 hm), rfl⟩)
 
 /-- The drop of an offer without a fitting entry is `fitUnknown`, `unfit` or `noFit`. -/
 private theorem fitDrop_cases (o : Offer m need conv) :
@@ -798,13 +809,24 @@ private theorem no_fits {o : Offer m need conv} (h0 : o.fitting = []) :
   obtain ⟨x, hx, -⟩ := Offer.mem_fitting.2 ⟨he, hf, hfe⟩
   rw [h0] at hx; cases hx
 
+/-- **What `reservedClaim k` means**: `k` is the claim id of the code link, and an entry of the
+offer has it. It is checked first, before the site. -/
+theorem Offer.dropReason?_reservedClaim {o : Offer m need conv} {k : String}
+    (h : o.feasible? input = .error (.reservedClaim k)) :
+    k = codeLinkClaim ∧ ∃ e ∈ o.entries, e.claim = codeLinkClaim := by
+  rcases Offer.feasible?_error h with ⟨he, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
+      ⟨-, e, -, ⟨-, hd⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
+  · exact ⟨rfl, he⟩
+  · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
+      cases hd
+
 /-- **What `unfit` means**: the site is available, no entry fits, and an entry was decided not
 to fit for that reason, with its proof that it does not fit. -/
 theorem Offer.dropReason?_unfit {o : Offer m need conv} {why : FitReason}
     (h : o.feasible? input = .error (.unfit why)) :
     o.site ∈ input.available ∧ (∀ e ∈ o.entries, ∀ hf, e.fit ≠ .fits hf) ∧
       ∃ e ∈ o.entries, ∃ hn, e.fit = .unfit why hn := by
-  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨hav, h0, hd⟩ | ⟨-, -, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨hav, h0, hd⟩ | ⟨-, -, hd⟩ |
       ⟨-, e, -, ⟨-, hd⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   refine ⟨hav, no_fits h0, ?_⟩
   rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, he⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
@@ -814,7 +836,7 @@ theorem Offer.dropReason?_unfit {o : Offer m need conv} {why : FitReason}
 /-- **What `noFit` means**: the site is available and the offer has no entry. -/
 theorem Offer.dropReason?_noFit {o : Offer m need conv}
     (h : o.feasible? input = .error .noFit) : o.site ∈ input.available ∧ o.entries = [] := by
-  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨hav, h0, hd⟩ | ⟨-, -, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨hav, h0, hd⟩ | ⟨-, -, hd⟩ |
       ⟨-, e, -, ⟨-, hd⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   refine ⟨hav, ?_⟩
   rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨-, hall⟩
@@ -834,7 +856,7 @@ theorem Offer.dropReason?_noFit {o : Offer m need conv}
 theorem Offer.dropReason?_ambiguous {o : Offer m need conv} {n : Nat}
     (h : o.feasible? input = .error (.ambiguous n)) :
     o.site ∈ input.available ∧ o.fitting.length = n ∧ 2 ≤ n := by
-  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨hav, h2, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨hav, h2, hd⟩ |
       ⟨-, e, -, ⟨-, hd⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
       cases hd
@@ -844,7 +866,7 @@ theorem Offer.dropReason?_ambiguous {o : Offer m need conv} {n : Nat}
 theorem Offer.dropReason?_noProof {o : Offer m need conv}
     (h : o.feasible? input = .error .noProof) :
     o.site ∈ input.available ∧ ∃ e, o.fitting = [e] ∧ e.1.proof = none := by
-  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
       ⟨hav, e, he, ⟨hp, -⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
       cases hd
@@ -887,7 +909,7 @@ theorem Offer.dropReason?_notGenerated {o : Offer m need conv} {r : Refusal}
       ∃ e, o.fitting = [e] ∧ ∃ pf, e.1.proof = some ⟨pf⟩ ∧
         ∀ req claims b, ∃ rs, Plan.check req claims input.available (o.planOf ⟨e.1, e.2.1⟩ e.fit pf)
           o.lowering b input.name = .error rs ∧ r ∈ rs := by
-  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
       ⟨hav, e, he, ⟨-, hd⟩ | ⟨pf, hp, ⟨r', hr, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
       cases hd
@@ -912,7 +934,7 @@ theorem Offer.dropReason?_siteUnavailable {o : Offer m need conv} {s : Site}
       ∀ (e : o.Fitting) pf req claims b, ∃ rs, Plan.check req claims input.available
         (o.planOf ⟨e.1, e.2.1⟩ e.fit pf) o.lowering b input.name = .error rs ∧
         .siteUnavailable s ∈ rs := by
-  rcases Offer.feasible?_error h with ⟨hav, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨hav, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
       ⟨-, e, -, ⟨-, hd⟩ | ⟨pf, -, ⟨r', -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   · exact ⟨rfl, hav, fun e pf req claims b => check_of_site hav req claims b input.name⟩
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
@@ -928,7 +950,7 @@ theorem Offer.dropReason?_unmetAssurance {o : Offer m need conv}
       ∃ code, o.code? input.name = .ok code ∧
         Assurance.check input.claims (o.feasibleProfile ⟨e.1, e.2.1⟩ input code) =
           .unmet failing := by
-  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
+  rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
       ⟨hav, e, he, ⟨-, hd⟩ | ⟨pf, hp, ⟨r', -, hd⟩ | ⟨c, f, hc, hf, hd⟩⟩⟩ <;> try cases hd
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
       cases hd
@@ -1293,23 +1315,28 @@ theorem Offer.generate_refuse (ht : input.quality.tie = .refuse)
   exact (Offer.selectFeasible_refuse (input := Offer.sortedInput input) (c := os) ht hs).1
 
 /-- **A tie refuses**: when the selection on the collected feasible offers ends in a tie, the
-refusal is `selection` with that record, whose decision is the same tie. -/
+refusal is `selection`. When the selection was run (`notChosen`), its record has the same tie;
+when a check before it refused, no selection was run and the decision is `refused`. -/
 theorem Offer.generate_tie {os : Collected (Offer.sorted input.offers)} {ks : List CandidateId}
     (hp : input.profile = []) (hos : Collected.of (Offer.sorted input.offers) = .ok os)
     (ht : (Offer.feasibleRecord ((Offer.sortedInput input).withOffers os.offers)).decision =
       .tie ks) :
-    ∃ r dr rs, Offer.generate input = .error (.selection r dr rs) ∧ r.decision = .tie ks := by
+    ∃ r dr rs, Offer.generate input = .error (.selection r dr rs) ∧
+      (rs = .notChosen → r.decision = .tie ks) ∧ (rs ≠ .notChosen → r.decision = .refused) := by
   cases hs : Offer.selectFeasible (Offer.sortedInput input) os with
   | ok s =>
     have hok := Offer.selectFeasible_ok hs
     rw [← hok.2.2.1] at ht
     rcases hok.2.2.2.2.1 with ⟨_, hd, _⟩ | ⟨_, hd, _⟩ <;> rw [ht] at hd <;> cases hd
   | error r =>
-    have hr := (Offer.selectFeasible_error hs).1
-    refine ⟨Offer.report r.record, Offer.reportDrops r.dropped, r.reason, ?_, ?_⟩
-    · exact Offer.generate_eq_error hp hos hs
+    obtain ⟨-, -, -, hn, hc⟩ := Offer.selectFeasible_error hs
+    refine ⟨Offer.report r.record, Offer.reportDrops r.dropped, r.reason,
+      Offer.generate_eq_error hp hos hs, fun h' => ?_, fun h' => ?_⟩
     · show Offer.reportDecision r.record.decision = _
-      rw [hr, ht]
+      rw [hn h', ht]
+      rfl
+    · show Offer.reportDecision r.record.decision = _
+      rw [(hc h').2]
       rfl
 
 private theorem eq_of_nodup_map' {β γ : Type} {f : β → γ} :
@@ -1454,26 +1481,35 @@ theorem Offer.generate_of_only {os : Collected (Offer.sorted input.offers)}
   exact ⟨g, hg, hgc.trans hsf, by rw [hr]; exact hnone⟩
 
 /-- **A refusal of the selection names generated text only by reference.** Its record and its
-drops are the reports of those of the selection on the collected offers, whose profile is empty;
-every subject they state is a reference (`Offer.report_subjects`, `Offer.reportDrops_subjects`). -/
+drops are the reports of those of the selection on the collected offers, whose profile is empty:
+the record of the feasible candidates when the selection was run (`notChosen`), otherwise that of
+a selection not run; every subject they state is a reference (`Offer.report_subjects`,
+`Offer.reportDrops_subjects`). -/
 theorem Offer.generate_selection_refusal {r : Record CandidateId}
     {dr : List (CandidateId × DropReason)} {rs : Offer.RefusalReason}
     (h : Offer.generate input = .error (.selection r dr rs)) :
     ∃ os rf, Collected.of (Offer.sorted input.offers) = .ok os ∧
       Offer.selectFeasible (Offer.sortedInput input) os = .error rf ∧
       r = Offer.report rf.record ∧ dr = Offer.reportDrops rf.dropped ∧
-      rf.record = Offer.feasibleRecord ((Offer.sortedInput input).withOffers os.offers) ∧
+      (rf.reason = .notChosen →
+        rf.record = Offer.feasibleRecord ((Offer.sortedInput input).withOffers os.offers)) ∧
+      (rf.reason ≠ .notChosen → rf.record = unrunRecord []) ∧
       r.profile = some [] := by
   rcases Offer.generate_error h with ⟨-, he⟩ | ⟨cs, -, he⟩ | ⟨os, rf, hos, hs, he⟩
   · cases he
   · cases he
   · cases he
-    have hr := (Offer.selectFeasible_error hs).1
-    refine ⟨os, rf, hos, hs, rfl, rfl, hr, ?_⟩
+    obtain ⟨-, -, -, hn, hc⟩ := Offer.selectFeasible_error hs
     have hp : input.profile = [] := profile_nil_of_ne h (by intro h'; cases h')
+    have hsp : (Offer.sortedInput input).profile = [] := hp
+    refine ⟨os, rf, hos, hs, rfl, rfl, hn, fun h' => by rw [(hc h').1, hsp], ?_⟩
     show rf.record.profile = some []
-    rw [hr, Offer.feasibleRecord_eq (input := (Offer.sortedInput input).withOffers os.offers) hp]
-    exact selectWith_profile _ _ _
+    by_cases h' : rf.reason = .notChosen
+    · rw [hn h', Offer.feasibleRecord_eq
+        (input := (Offer.sortedInput input).withOffers os.offers) hp]
+      exact selectWith_profile _ _ _
+    · rw [(hc h').1, hsp]
+      rfl
 
 /-! ## Sorted collisions, merged offers, the request and the hard constraints -/
 
