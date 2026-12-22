@@ -1,0 +1,21 @@
+'Evidentc.Realization.DeriveExamples.bounds_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.directBothModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.directDModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.directExactModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.directM_eq' does not depend on any axioms
+'Evidentc.Realization.DeriveExamples.direct_realizes'' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.fixedBothModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.fixedDModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.fixedExactModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.fixedExact_no_candidate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.DeriveExamples.fixedM_eq' does not depend on any axioms
+'Evidentc.Realization.DeriveExamples.fixedRustOnlyModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.fixed_realizes'' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.DeriveExamples.splitBothModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.splitDModel.denote_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.splitM_eq' does not depend on any axioms
+'Evidentc.Realization.DeriveExamples.split_realizes'' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.square_covers' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.square_realizes' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.triple_covers' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.DeriveExamples.triple_realizes' depends on axioms: [propext, Quot.sound]
