@@ -1,0 +1,116 @@
+start 2026-12-22T00:57:34Z
+prerun attempt 20261222T005734Z
+caller's LC_ALL: 'C'; LANG: ''
+PRE PASS the caller's locale is LC_ALL=C (run.sh's sort -z then lists the files in C order)
+== PR1: the registration commit R
+HEAD a2b075257cb703a2e1d0391f1268ade87a3841f7
+PRE PASS R's only parent is dae0344
+A	research/selection-own-properties-trial-6/CONFIRMATION.md
+A	research/selection-own-properties-trial-6/confirmation/ANALYSIS.md
+A	research/selection-own-properties-trial-6/confirmation/FixNeutral.lean
+A	research/selection-own-properties-trial-6/confirmation/ParseOnly.lean
+A	research/selection-own-properties-trial-6/confirmation/fix-52eec87-ad89026.diff
+A	research/selection-own-properties-trial-6/confirmation/lean/Calibrate.lean
+A	research/selection-own-properties-trial-6/confirmation/lean/Calibrate.out
+A	research/selection-own-properties-trial-6/confirmation/lean/K3.lean
+A	research/selection-own-properties-trial-6/confirmation/lean/K3.out
+A	research/selection-own-properties-trial-6/confirmation/lean/MaxRec.lean
+A	research/selection-own-properties-trial-6/confirmation/lean/MaxRec.out
+A	research/selection-own-properties-trial-6/confirmation/lean/ParseOnly.lean
+A	research/selection-own-properties-trial-6/confirmation/lean/ParseOnly.out
+A	research/selection-own-properties-trial-6/confirmation/lean/PlanClosure.lean
+A	research/selection-own-properties-trial-6/confirmation/lean/PlanClosure.out
+A	research/selection-own-properties-trial-6/confirmation/postrun.sh
+A	research/selection-own-properties-trial-6/confirmation/prerun.sh
+A	research/selection-own-properties-trial-6/confirmation/tools/bodycmp.py
+A	research/selection-own-properties-trial-6/confirmation/tools/memrun.py
+A	research/selection-own-properties-trial-6/confirmation/tools/sections.py
+PRE PASS R only adds CONFIRMATION.md and files under confirmation/
+== PR1: the files of confirmation/ have the SHA-256 values of CONFIRMATION.md
+confirmation/ANALYSIS.md: feab91ea5beaca1471a03fe04564959a42b6f2c37148ecbef95f96361fd52ee2 ok
+confirmation/FixNeutral.lean: 084a3300e8f0cab80d5da02691f707914d91ad7ee378ec8bb8050116e4dd8dad ok
+confirmation/ParseOnly.lean: bb9343c4e6e1258e7f66c7015e60332ecf9c13bfbe5191946019bce2492e6b8d ok
+confirmation/fix-52eec87-ad89026.diff: 6bf0fb8b378c16eb5f9be2129c318e29890c616f23fcf0e540bd935c3ab8b4f7 ok
+confirmation/lean/Calibrate.lean: 752ddbb1af21c5837fd1da9a80135b295ed0817b4a7ca9207bce27cfe1daacd6 ok
+confirmation/lean/Calibrate.out: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ok
+confirmation/lean/K3.lean: f27ddf731509fc97cb184ad4997a4054465e32895cb535c80f23949ed99b1726 ok
+confirmation/lean/K3.out: 7f9a29a37e5549492e23650f9c34dcc394193f892cb7e38bf456ae1b599e638c ok
+confirmation/lean/MaxRec.lean: 0e4a8449c9435832e02b97c25780d6821acf749f557c6c25f64e1923cf23dc29 ok
+confirmation/lean/MaxRec.out: cbec627c27b77f4411abc508634b09d51b209ce7308582f27bd6886160b78654 ok
+confirmation/lean/ParseOnly.lean: 11d8385c9ccbd3d407c35c4ae2073f878e777422780502f62217389c11520ebd ok
+confirmation/lean/ParseOnly.out: 3feb11d3bfb3473c9b6a3f5ef6f5b09543817c32ef5658047e1b0add9b236423 ok
+confirmation/lean/PlanClosure.lean: 2fddae596d403cfc9cd3eb0e8919597fa22d566460163437d47f2d1143157cac ok
+confirmation/lean/PlanClosure.out: 4947c8458ecf56476326d457a77ba2699f8726900ed5b9b67795ab12d96d9b4e ok
+confirmation/postrun.sh: 163ee5f0c057c7d02199bea2ec0f89ef8f392beba7b882f75534ba607a9e5c7b ok
+confirmation/prerun.sh: 6b46a2deeaf1e5effbb26a31f27c40d4a53a85e0248f2fba61d9baa56b348f89 ok
+confirmation/tools/bodycmp.py: 2f7f003afc16aec59fbe0c305bfb0604c58193481ff8838ec7912fbc04a8e7c5 ok
+confirmation/tools/memrun.py: 930fc58cc5dc242960933ada5b2bcb548efbd2f63ddb634d833ecaeecf73de79 ok
+confirmation/tools/sections.py: 474a3028d282c549e51b7d804703235e3aca01084ecc27bd6becfe36f959220a ok
+PRE PASS every file of confirmation/ is listed in CONFIRMATION.md with its SHA-256, and matches
+== PR1: the 41 trial-code blobs (equal to ad89026's)
+PRE PASS the trial-code blobs at R are the registered list
+PRE PASS the trial-code blobs at R equal those at ad89026
+PRE PASS outside the trial directory, R's tree equals ad89026's
+PRE PASS check.sh has its pinned SHA-256
+PRE PASS run.sh has its pinned SHA-256
+== PR1: FX1 to FX3, the four-line fix
+PRE FAIL FX1: git diff 52eec87 ad89026 of the trial code equals confirmation/fix-52eec87-ad89026.diff
+PRE FAIL FX1: its SHA-256 is 6bf0fb8b…
+PRE PASS FX1: nothing outside the trial directory changed between 52eec87 and ad89026
+PRE PASS FX2: the judgment files are equal at 52eec87 and R
+PRE PASS FX3: T6.lean only gains three 'set_option maxRecDepth 8192 in' lines
+PRE PASS FX3: git diff -w of T6Scratch.lean between 52eec87 and ad89026 is empty
+P50_T3m_P3a: T6.lean '((x3 [r3] [k3split]).facts p0).assurance = .met'; FixNeutral.lean '((x3 [r3] [k3split]).facts p0).assurance = .met': equal
+P50_T8_P8c: T6.lean 'Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met'; FixNeutral.lean 'Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met': equal
+NK1_T4a: T6.lean '¬ Stmt4a (factsVia profileK1)'; FixNeutral.lean '¬ Stmt4a (factsVia profileK1)': equal
+PRE PASS F1's statement texts in confirmation/FixNeutral.lean equal T6.lean's (white space runs as one space)
+== PR1: commits, toolchain, clean start, remote
+PRE PASS the pinned commits are present, and E′'s parent is E
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+Python 3.13.18
+PRE PASS lean --version is the pinned line
+PRE PASS lake --version is the pinned line
+PRE PASS python3 is 3.13.18
+PRE PASS LEAN_NUM_THREADS=1
+git status --porcelain:
+git status --porcelain --ignored -- .:
+git worktree list:
+<clone>  a2b07525 (detached HEAD)
+PRE PASS git status --porcelain is empty
+PRE PASS nothing ignored exists in the trial directory (no out/, .work/, .lake/)
+PRE PASS git worktree list shows the clone only
+remote head of the research branch: a2b075257cb703a2e1d0391f1268ade87a3841f7
+PRE PASS the remote research branch answers, with E′ as an ancestor
+PRE PASS R is on the remote research branch (it was pushed before the run)
+== PR2: the parse-only gate
+PRE PASS the syntax declared in the library at E′ is the known list
+PRE PASS no file of trials 4, 5 and 6 declares syntax
+PRE PASS no parsed file uses the library's syntax
+OfferTrial/T6.lean: 98 commands parsed, 0 parse errors
+OfferTrial/T6Scratch.lean: 16 commands parsed, 0 parse errors
+OfferTrial/T6Spec.lean: 5 commands parsed, 0 parse errors
+mains/T6Meta.lean: 36 commands parsed, 0 parse errors
+confirmation/FixNeutral.lean: 17 commands parsed, 0 parse errors
+PRE PASS the parse-only gate reports no parse error (exit 0)
+== PR3: resources
+free disk at <trial>: 1137 MB
+PRE PASS at least 1000 MB free at <trial>
+free disk at <cache>: 1137 MB
+PRE PASS at least 1000 MB free at <cache>
+free disk at <tmp>: 1137 MB
+PRE PASS at least 1000 MB free at <tmp>
+MemAvailable: 15886480 kB
+PRE PASS MemAvailable is at least 4 GiB
+lean or lake processes:
+none
+PRE PASS no other Lean build is running on the machine
+== recorded (descriptive)
+TRIAL_CACHE_HOME: <cache>
+du: cannot access '<cache>/.lake': No such file or directory
+du: cannot access '<cache>/std/.lake': No such file or directory
+TRIAL_TMPDIR: <tmp>
+Linux 6.18.44-fc-v3140 x86_64
+
+PRERUN: FAIL (2)
+prerun exit 1

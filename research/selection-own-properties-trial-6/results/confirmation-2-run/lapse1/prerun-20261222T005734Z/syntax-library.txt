@@ -1,0 +1,8 @@
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Backend/Capability.lean:292:macro "table_simp" : tactic =>
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Backend/Split.lean:477:macro "issue_simp" : tactic =>
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Frontend/Reify.lean:374:syntax (name := modelFrontend) "model_frontend " ident " from " ident : command
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Outcomes/Dsl.lean:22:macro has no proof of its own.
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Outcomes/Dsl.lean:41:syntax (name := declareOutcomes) "declare_outcomes " ident " : " term " where"
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Outcomes/Dsl.lean:48:macro_rules
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Realization/Plan.lean:147:syntax tree (`eval`); that the printed text means that value in the target language is the
+b64ae728afa2c8b8702df9f1d35c2fee06b2f264:Evidentc/Realization/SelectControls.lean:116:elab "#private_names_exist " m:ident " [" names:ident,* "]" : command => do

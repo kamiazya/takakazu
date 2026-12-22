@@ -1,0 +1,129 @@
+prerun attempt 20261222T011215Z
+caller's LC_ALL: 'C'; LANG: ''
+PRE PASS the caller's locale is LC_ALL=C (run.sh's sort -z then lists the files in C order)
+names of GIT_ variables in the caller's environment: none
+PRE PASS no GIT_ variable is set (GIT_DIFF_OPTS, GIT_CONFIG_* and the like change or evade what git prints)
+PRE PASS no global excludes file: core.excludesFile is unset and the default global ignore file is absent
+== PR1: the registration commit R2, the lapse-record commit L, the first registration
+HEAD (R2) 8abcd3023fcc1d24bad3bbb2fa1b6da5a42aef41
+git version 2.43.0
+parents of R2: dd97768b056673ec4872e9736ae3c2fb4f783f1e 
+PRE PASS R2 has one parent, L
+PRE PASS L's only parent is the first registration a2b0752
+PRE PASS the first registration's only parent is dae0344
+M	research/selection-own-properties-trial-6/CONFIRMATION.md
+A	research/selection-own-properties-trial-6/results/CONFIRMATION-1-LAPSED.md
+PRE PASS L changes only CONFIRMATION.md and adds only results/CONFIRMATION-1-LAPSED.md
+PRE PASS L's CONFIRMATION.md is a2b0752's with only the line '(none)' of Amendments replaced by appended text
+A	research/selection-own-properties-trial-6/CONFIRMATION-2.md
+A	research/selection-own-properties-trial-6/confirmation-2/fix-52eec87-ad89026.full-index.diff
+A	research/selection-own-properties-trial-6/confirmation-2/fresh-clone-prerun.txt
+A	research/selection-own-properties-trial-6/confirmation-2/postrun.sh
+A	research/selection-own-properties-trial-6/confirmation-2/prerun.sh
+PRE PASS R2 only adds CONFIRMATION-2.md and files under confirmation-2/
+== PR1: the files of confirmation-2/ (CONFIRMATION-2.md) and of confirmation/ (CONFIRMATION.md)
+confirmation-2/fix-52eec87-ad89026.full-index.diff: 6536ff8ab98db89b4155a49a7c0a3c43943ab2916e65bae75b54c8a287737037 ok
+confirmation-2/fresh-clone-prerun.txt: a97e80f9c24ad389b2fdb76af630f54a47d790e60e486118112caee288ca3121 ok
+confirmation-2/postrun.sh: ef96ef6130438656f036ec8c8e006bb7ee4bd1f89c0d097189032b1272edc8ef ok
+confirmation-2/prerun.sh: f92e24eec37a0600ad9eeb5075ed30ad8216cdae05934d5205623884c68805af ok
+PRE PASS every file of confirmation-2/ is listed in CONFIRMATION-2.md with its SHA-256, and matches
+confirmation/ANALYSIS.md: feab91ea5beaca1471a03fe04564959a42b6f2c37148ecbef95f96361fd52ee2 ok
+confirmation/FixNeutral.lean: 084a3300e8f0cab80d5da02691f707914d91ad7ee378ec8bb8050116e4dd8dad ok
+confirmation/ParseOnly.lean: bb9343c4e6e1258e7f66c7015e60332ecf9c13bfbe5191946019bce2492e6b8d ok
+confirmation/fix-52eec87-ad89026.diff: 6bf0fb8b378c16eb5f9be2129c318e29890c616f23fcf0e540bd935c3ab8b4f7 ok
+confirmation/lean/Calibrate.lean: 752ddbb1af21c5837fd1da9a80135b295ed0817b4a7ca9207bce27cfe1daacd6 ok
+confirmation/lean/Calibrate.out: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ok
+confirmation/lean/K3.lean: f27ddf731509fc97cb184ad4997a4054465e32895cb535c80f23949ed99b1726 ok
+confirmation/lean/K3.out: 7f9a29a37e5549492e23650f9c34dcc394193f892cb7e38bf456ae1b599e638c ok
+confirmation/lean/MaxRec.lean: 0e4a8449c9435832e02b97c25780d6821acf749f557c6c25f64e1923cf23dc29 ok
+confirmation/lean/MaxRec.out: cbec627c27b77f4411abc508634b09d51b209ce7308582f27bd6886160b78654 ok
+confirmation/lean/ParseOnly.lean: 11d8385c9ccbd3d407c35c4ae2073f878e777422780502f62217389c11520ebd ok
+confirmation/lean/ParseOnly.out: 3feb11d3bfb3473c9b6a3f5ef6f5b09543817c32ef5658047e1b0add9b236423 ok
+confirmation/lean/PlanClosure.lean: 2fddae596d403cfc9cd3eb0e8919597fa22d566460163437d47f2d1143157cac ok
+confirmation/lean/PlanClosure.out: 4947c8458ecf56476326d457a77ba2699f8726900ed5b9b67795ab12d96d9b4e ok
+confirmation/postrun.sh: 163ee5f0c057c7d02199bea2ec0f89ef8f392beba7b882f75534ba607a9e5c7b ok
+confirmation/prerun.sh: 6b46a2deeaf1e5effbb26a31f27c40d4a53a85e0248f2fba61d9baa56b348f89 ok
+confirmation/tools/bodycmp.py: 2f7f003afc16aec59fbe0c305bfb0604c58193481ff8838ec7912fbc04a8e7c5 ok
+confirmation/tools/memrun.py: 930fc58cc5dc242960933ada5b2bcb548efbd2f63ddb634d833ecaeecf73de79 ok
+confirmation/tools/sections.py: 474a3028d282c549e51b7d804703235e3aca01084ecc27bd6becfe36f959220a ok
+PRE PASS every file of confirmation/ is listed in CONFIRMATION.md with its SHA-256, and matches
+PRE PASS confirmation/ is unchanged since the first registration
+== PR1: the 41 trial-code blobs (equal to ad89026's)
+PRE PASS the trial-code blobs at R2 are the registered list
+PRE PASS the trial-code blobs at R2 equal those at ad89026
+PRE PASS outside the trial directory, R2's tree equals ad89026's
+PRE PASS check.sh has its pinned SHA-256
+PRE PASS run.sh has its pinned SHA-256
+== PR1: FX1 to FX3, the four-line fix
+PRE PASS FX1: git diff --full-index 52eec87 ad89026 of the trial code equals confirmation-2/fix-52eec87-ad89026.full-index.diff
+PRE PASS FX1: its SHA-256 is 6536ff8a…
+PRE PASS FX1: nothing outside the trial directory changed between 52eec87 and ad89026
+PRE PASS FX2: the judgment files are equal at 52eec87 and R2
+PRE PASS FX3: T6.lean only gains three 'set_option maxRecDepth 8192 in' lines
+PRE PASS FX3: git diff -w of T6Scratch.lean between 52eec87 and ad89026 is empty
+P50_T3m_P3a: T6.lean '((x3 [r3] [k3split]).facts p0).assurance = .met'; FixNeutral.lean '((x3 [r3] [k3split]).facts p0).assurance = .met': equal
+P50_T8_P8c: T6.lean 'Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met'; FixNeutral.lean 'Assurance.check (x3 [r3] [k3split]).claims (x3 [r3] [k3split]).own = .met': equal
+NK1_T4a: T6.lean '¬ Stmt4a (factsVia profileK1)'; FixNeutral.lean '¬ Stmt4a (factsVia profileK1)': equal
+PRE PASS F1's statement texts in confirmation/FixNeutral.lean equal T6.lean's (white space runs as one space)
+== PR1: commits, toolchain, clean start, remote
+PRE PASS the pinned commits are present, and E′'s parent is E
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+Python 3.13.18
+PRE PASS lean --version is the pinned line
+PRE PASS lake --version is the pinned line
+PRE PASS python3 is 3.13.18
+PRE PASS LEAN_NUM_THREADS=1
+git status --porcelain:
+git status --porcelain --ignored -- .:
+git worktree list:
+<clone>  8abcd30 (detached HEAD)
+PRE PASS git status --porcelain is empty
+PRE PASS nothing ignored exists in the trial directory (no out/, .work/, .lake/)
+PRE PASS git worktree list shows the clone only
+== PR1: git settings that change the text check.sh compares (P1b′'s hunks, the logged diffs)
+settings that could change diff, status, grep or colour output:
+file:.git/config	core.abbrev 7
+PRE PASS no git setting of diff, colour, grep, status, log or format is in effect
+PRE PASS core.abbrev is 7, set in the clone's own configuration (check.sh's diffs abbreviate blob ids)
+abbreviation of eef01c020130270207bcb00c6cea703484f4af9f: eef01c0
+abbreviation of aac7d40736077505544d78e54fdfa58970e12d9c: aac7d40
+abbreviation of ba445c5a9e7068d8a2821e7dd6db26fd405c2ac9: ba445c5
+abbreviation of 2fc628e6695730e0faca5299f96be1aa75bbc6a4: 2fc628e
+PRE PASS the four blob ids in the index lines of expected/hunks-E-E′.diff abbreviate to 7 characters here
+remote head of the research branch: 8abcd3023fcc1d24bad3bbb2fa1b6da5a42aef41
+PRE PASS the remote research branch answers, with E′ as an ancestor
+PRE PASS R2 is on the remote research branch (it was pushed before the run)
+== PR2: the parse-only gate
+PRE PASS the syntax declared in the library at E′ is the known list
+PRE PASS no file of trials 4, 5 and 6 declares syntax
+PRE PASS no parsed file uses the library's syntax
+OfferTrial/T6.lean: 98 commands parsed, 0 parse errors
+OfferTrial/T6Scratch.lean: 16 commands parsed, 0 parse errors
+OfferTrial/T6Spec.lean: 5 commands parsed, 0 parse errors
+mains/T6Meta.lean: 36 commands parsed, 0 parse errors
+confirmation/FixNeutral.lean: 17 commands parsed, 0 parse errors
+PRE PASS the parse-only gate reports no parse error (exit 0)
+== PR3: resources
+free disk at /: 1135 MB
+PRE PASS at least 1000 MB free at /
+free disk at <trial>: 1135 MB
+PRE PASS at least 1000 MB free at <trial>
+free disk at <cache>: 1135 MB
+PRE PASS at least 1000 MB free at <cache>
+free disk at <tmp>: 1135 MB
+PRE PASS at least 1000 MB free at <tmp>
+PRE PASS df -m / prints one data line (check.sh's disk stop reads its second line, field 4)
+MemAvailable: 15869624 kB
+PRE PASS MemAvailable is at least 4 GiB
+lean or lake processes:
+none
+PRE PASS no other Lean build is running on the machine
+== recorded (descriptive)
+TRIAL_CACHE_HOME: <cache>
+du: cannot access '<cache>/.lake': No such file or directory
+du: cannot access '<cache>/std/.lake': No such file or directory
+TRIAL_TMPDIR: <tmp>
+Linux 6.18.44-fc-v3140 x86_64
+
+PRERUN: PASS

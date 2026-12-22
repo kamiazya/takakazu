@@ -1,0 +1,5 @@
+OfferTrial/T6.lean: 98 commands parsed, 0 parse errors
+OfferTrial/T6Scratch.lean: 16 commands parsed, 0 parse errors
+OfferTrial/T6Spec.lean: 5 commands parsed, 0 parse errors
+mains/T6Meta.lean: 36 commands parsed, 0 parse errors
+confirmation/FixNeutral.lean: 17 commands parsed, 0 parse errors
