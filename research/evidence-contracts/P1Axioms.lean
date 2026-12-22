@@ -1,6 +1,6 @@
 import EvidenceContracts.P1a.All
 
--- One line for every theorem of P1-a (`EvidenceContracts/P1a/*.lean`), 146 in all. Each may
+-- One line for every theorem of P1-a (`EvidenceContracts/P1a/*.lean`), 147 in all. Each may
 -- depend on `propext`, `Classical.choice` and `Quot.sound` only. `p1a-check.sh` runs it and
 -- requires that this list equals the theorems declared there.
 #print axioms EvidenceContracts.P1.AdmitM.admit
@@ -53,6 +53,7 @@ import EvidenceContracts.P1a.All
 #print axioms EvidenceContracts.P1.MQ5
 #print axioms EvidenceContracts.P1.MQ6
 #print axioms EvidenceContracts.P1.MQ7
+#print axioms EvidenceContracts.P1.MQ7_premise
 #print axioms EvidenceContracts.P1.MQ9
 #print axioms EvidenceContracts.P1.MQ9_unbuildable
 #print axioms EvidenceContracts.P1.Method.isRun_iff

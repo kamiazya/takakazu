@@ -545,6 +545,10 @@ The minimal product candidate is Core plus D's part of Schemes. It is not counte
   declared.
 - Control H: `forged_holds`, proved by `sorry`, is rejected.
 
+Later maintenance: the `sorry` ban of `check.sh` scans the whole package, and so came to read P2's negative
+control `p2/NegAxiom.lean`, which contains `sorry` on purpose. The ban now exempts that file as it exempts
+`NegAxiom.lean`. No other check changed, and `check.sh` passes after the change.
+
 ## 11. Recommendation and author decisions
 
 No ordered decision rule was pre-registered for P0. Its refutation conditions (H1–H4) and the

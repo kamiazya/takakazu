@@ -261,6 +261,11 @@ commit line: the commit was made after the run, from the checked tree.
    need the product's refutation semantics (`Requirement.Refutes` over an arbitrary range), and it was
    not attempted. It was missing from the first results and is reported here after review.
 
+Later maintenance: when the axes study (P1-a, `README-P1.md`) added its files beside the parent package, C2 of
+`p2/check.sh` was narrowed to leave out `EvidenceContracts/P1a/` and `P1Axioms.lean`. Those files are not part of
+the package P2 was registered against (`369d6829`), and P1-a's own check covers them. Every other part of C2, and
+every other check, is unchanged, and `p2/check.sh` passes after the change.
+
 Note: the build prints a deprecation hint for `if_pos` at `p2/EvidenceGen/Controls.lean:53`
 (`rw [if_pos hg]`; the suggested name is `ite_eq_left`). It is a warning only, and it was left
 unchanged so that the checked source stays the one recorded in §5.

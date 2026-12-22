@@ -124,6 +124,12 @@ def mq7e : MRec scale W :=
 theorem MQ7 : ¬ AdmitR .real [mq7s, mq7e] (rq 0 65535) .tested aExhOnly :=
   not_admitR_of (by decide +kernel)
 
+/-- MQ7's premises: under the mutant the witness alone is admitted, and the added sampled record
+is not refuted and not accepted, so `MQ7` falsifies Q7's implication, not only its conclusion. -/
+theorem MQ7_premise : AdmitR .real [mq7e] (rq 0 65535) .tested aExhOnly ∧
+    mq7s.claim.status ≠ .refuted ∧ aExhOnly.closed mq7s.method = false :=
+  ⟨admitR_of (List.mem_singleton.2 rfl) rfl rfl (by decide +kernel), by decide, by decide +kernel⟩
+
 /-! ## MQ9 = CX6 -/
 
 def c9 : EContract scale W := ct hFixed (.within 2) 0 65535 [toolCompiled, "method:exhaustiveRun"]

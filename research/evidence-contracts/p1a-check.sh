@@ -31,7 +31,7 @@ echo "C1: product unchanged against fee578ce"
 lake build EvidenceContracts.P1a.All
 
 axioms=$(lake env lean P1Axioms.lean)
-python3 -I "$root/scripts/check-axioms.py" check --count 146 <<<"$axioms"
+python3 -I "$root/scripts/check-axioms.py" check --count 147 <<<"$axioms"
 # Every theorem of P1-a is listed, by name.
 listed=$(grep '^#print axioms' P1Axioms.lean | awk '{print $3}' | sort)
 declared=$(grep -h '^theorem ' EvidenceContracts/P1a/*.lean |
