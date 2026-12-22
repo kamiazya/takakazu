@@ -29,7 +29,7 @@ fails when:
     name (NAME): Lake builds `Foo.Bar.lean` as the module «Foo.Bar», which `modules` would
     print as Foo.Bar;
   * the directory of a library, or anything under it, is a symbolic link: Lake follows it and
-    builds the modules behind it, which this check and `modules` would not see;
+    builds the modules behind it, and this check and `modules` do not read a linked directory;
   * the `globs` of a library is empty: Lake then builds nothing, and `lake build` still succeeds;
   * a lakefile.toml requires a package other than the library's dependencies: evident
     requires none, evidentc requires evident only.
@@ -107,6 +107,11 @@ def imports(text):
     return found
 
 
+def module_files(base, library):
+    """The module files under the directory of `library`, in order."""
+    return sorted(f for f in (base / library).rglob("*.lean") if f.is_file())
+
+
 def problems(root):
     root = pathlib.Path(root)
     found = []
@@ -129,9 +134,9 @@ def problems(root):
             found.append(f"{library}: no root module {main.relative_to(root)}")
             continue
         for link in sorted(p for p in [base / library, *(base / library).rglob("*")] if p.is_symlink()):
-            found.append(f"{link.relative_to(root)}: a symbolic link in a library; Lake would build "
-                         f"the modules behind it, which this check does not read")
-        files = sorted(f for f in (base / library).rglob("*.lean") if f.is_file())
+            found.append(f"{link.relative_to(root)}: a symbolic link in a library, which "
+                         f"Lake follows; use a real file or directory")
+        files = module_files(base, library)
         modules = {}
         for f in files:
             parts = f.relative_to(base).with_suffix("").parts
@@ -200,7 +205,7 @@ def library_modules(root):
     found = {}
     for library, (directory, _, _) in LIBRARIES.items():
         base = root / directory
-        files = sorted((base / library).rglob("*.lean"))
+        files = module_files(base, library)
         found[library] = (base, [library] + sorted(
             ".".join(f.relative_to(base).with_suffix("").parts) for f in files))
     return found
@@ -326,6 +331,7 @@ CASES = [
      ["std/Evident/1X.lean: '1X' is not a plain Lean name"]),
     ("a letter outside ASCII, which Lean accepts and this check does not",
      {"Evidentc/\u03b1.lean": "def c := 1\n"}, ["is not a plain Lean name (an ASCII letter"]),
+    ("a digit outside ASCII", {"Evidentc/A\u2081.lean": "def c := 1\n"}, ["is not a plain Lean name"]),
     ("a file name with a prime", {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.B'\n",
                                   "Evidentc/B'.lean": "def c := 1\n"}, []),
     ("a linked directory, in a library built by a glob",
@@ -333,6 +339,12 @@ CASES = [
                        'name = "Evidentc"\nglobs = ["Evidentc", "Evidentc.+"]\n',
       "elsewhere/X.lean": "import Mathlib\n", "Evidentc/Linked": pathlib.Path("../elsewhere")},
      ["Evidentc/Linked: a symbolic link in a library"]),
+    ("a linked directory further down", {"Evidentc/A/Linked": pathlib.Path("../../elsewhere"),
+                                         "elsewhere/X.lean": "import Mathlib\n"},
+     ["Evidentc/A/Linked: a symbolic link in a library"]),
+    ("the directory of a library is a link",
+     {"std/EvidentStd/A.lean": None, "std/EvidentStd.lean": "import EvidentStd.X\n", "std/EvidentStd": pathlib.Path("../elsewhere"),
+      "elsewhere/X.lean": "def x := 1\n"}, ["std/EvidentStd: a symbolic link in a library"]),
     ("a link to a file that does not exist", {"Evidentc/Gone.lean": pathlib.Path("nowhere.lean")},
      ["Evidentc/Gone.lean: a symbolic link in a library"]),
     ("empty globs, which build nothing",
