@@ -310,7 +310,7 @@ hardware or toolchains.
 
 - The location inside a soundness result (what a proof says about where it holds, beyond its
   explicit scope).
-- Whole-library and dependency correspondence; these belong to other lanes.
+- Whole-library and dependency correspondence; these are studied elsewhere in the project.
 - Q5 (whether a run value can become a bound for a relational target) is cited from S2SET, not
   proved here.
 - Binary32 and accuracy tables, NaN, infinities, flushing, signed zero; sampled runs beyond their

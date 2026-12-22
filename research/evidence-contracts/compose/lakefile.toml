@@ -1,0 +1,14 @@
+# Compose: guarantees of a composed computation, and claims of a composite candidate
+# (PREREG-COMPOSE.md as amended by PREREG-COMPOSE-AMEND.md, its re-review response included).
+# Requires the location study by path, which brings the weakest-record study and the parent
+# research package; reuses their modules and changes none of them. Reads the product and changes
+# none of it. No mathlib.
+name = "evidence-contracts-compose"
+defaultTargets = ["Compose"]
+
+[[require]]
+name = "evidence-contracts-location"
+path = "../location"
+
+[[lean_lib]]
+name = "Compose"
