@@ -47,8 +47,9 @@ means elaborated and kernel-checked by Lean.
 - **Errors found in `README-COMPOSE.md`'s prose** (reported, not edited): CANCEL's issued range
   is `[4, 15]`, not `[2, 15]`; the remark that restricting `tool:separable` to exhaustive run
   parts "would pass tier 1" is false; refutation 1's list of the 9 failing cells names 8.
-- `compose2/check.sh` passes every step but step 4 on the uncommitted tree, and exits nonzero
-  (deviation 1); `../compose/check.sh`, run once by step 8, passes, with everything it runs.
+- `compose2/check.sh` passes every step at the committed tree (`2147e8d6`) and exits 0;
+  `../compose/check.sh`, run once by step 8, passes, with everything it runs (deviation 1 records
+  the run before the commit).
 
 ## The reading and the rule
 
@@ -247,8 +248,8 @@ The tie goes to the author.
 
 ## Checks
 
-`compose2/check.sh`, run from `compose2/` (Lean 4.36.0, no Mathlib), on the uncommitted tree at
-`22c8c788`:
+`compose2/check.sh`, run from `compose2/` (Lean 4.36.0, no Mathlib), at the committed tree
+(`2147e8d6`):
 
 1. Bans in the 6 Lean files of `compose2/`: no `native_decide`, `bv_decide`, line-leading
    `axiom`, or the word for an unfinished proof (assembled at run time). Passed.
@@ -258,8 +259,8 @@ The tie goes to the author.
    `weakest/`'s and `location/`'s modules, Lake files, `Axioms.lean` and `check.sh`),
    `PREREG-COMPOSE.md`, `PREREG-COMPOSE-AMEND.md`, `README-COMPOSE.md`. `PREREG-COMPOSE2.md`
    unchanged against `22c8c788`, and its text at `d8f2263c` a prefix of it. Passed.
-4. No untracked file among those inputs, the registration files, or in `compose2/`. **Failed**:
-   the 11 files of `compose2/` are untracked before the commit (deviation 1).
+4. No untracked file among those inputs, the registration files, or in `compose2/`. Passed
+   (deviation 1).
 5. `lake build`: no product module compiled, product `.olean` hashes unchanged. Passed.
 6. `check-axioms.py`: 94 reports accepted, axioms within `propext`, `Classical.choice`,
    `Quot.sound` (81 registered including 18 mutant kills, 12 helper lemmas, 1 post hoc). The
@@ -272,7 +273,7 @@ The tie goes to the author.
 8. `../compose/check.sh`, once: its own steps (153 reports, 133 registered names), and
    `../location/check.sh` with everything it runs. All passed.
 
-The script then exits nonzero, naming step 4. Of the 81 registered theorems, 15 are [proof] and
+The script exits 0. Of the 81 registered theorems, 15 are [proof] and
 66 [eval]. These checks establish that the stated theorems are proved; the [eval] theorems are
 about the named finite fixtures, and the [proof] theorems are universal over the toy model on
 `Nat`, not over real hardware, toolchains or lowered code [hyp].
@@ -280,14 +281,19 @@ about the named finite fixtures, and the [proof] theorems are universal over the
 ## Deviations
 
 1. **Step 4 before the commit.** `compose2/` is untracked when the check runs before the commit,
-   so step 4 fails; the script records it, runs every later step, and exits nonzero. The result
-   above is that run. A run at the committed tree has not been made.
+   so step 4 fails; the script records it, runs every later step, and exits nonzero. After the commit
+   (`2147e8d6`) the whole check was re-run and every step passed; the results above are that run.
 2. **Registration pin.** §10 step 3 pins `PREREG-COMPOSE2.md` "against the commit that adds it,
    and an amendment against its own commit". The review response was appended to the same file at
    `22c8c788`, so the file is pinned against `22c8c788`, and the check also requires its
    `d8f2263c` text to be a prefix of it.
 3. **`RexhAsSmp` is `MexhAsSmp2`** under the rival's name, so one function is both a mutant and a
-   rival, as the review response describes.
+   rival, as the review response describes. `kill2_MexhAsSmp` and
+   `rexhAsSmp_loses_tier4` therefore state the same fact twice; they are not independent evidence.
+   The tier-4 count itself is relative to `issue2`'s output: a rule is counted as refusing where it
+   answers `est:no-bound` and `issue2` issues a true bound, so `issue2` scores 0 by construction.
+   With these candidates the conclusion is the same, but a rule issuing a true bound where `issue2`
+   does not would not be credited.
 4. **Extended statements.** `tier4_table` covers the review response's six inputs: all five rules
    on the three proof inputs, the four other candidates on the separable cells; `RexhAsSmp`'s
    separable cells are `rexhAsSmp_loses_tier4`. `rivals_tier23` covers `RexhAsSmp` as well as the
@@ -315,7 +321,8 @@ about the named finite fixtures, and the [proof] theorems are universal over the
 12. **Tier-5 counting rule**, fixed at build: `Part` fields read anywhere in the rule's
     definition, and `if` expressions in the definitions the rule adds over COMPOSE's shared
     components (`gate`, `assemble`, `dRange`, `dCond`, `dValue`, `dMetric`, `KD`), with COMPOSE's
-    `dAssm` counted because the tag depends on it. [code]
+    `dAssm` counted because the tag depends on it. [code] `RsampRefused`'s three `if` expressions
+    include `issue2`'s two, so the difference is one.
 13. No file was edited outside the editor; `compose2/lake-manifest.json` is generated by Lake.
     Lean reports deprecation warnings for `if_pos`/`if_neg` in two proofs; they do not affect the
     result.
@@ -342,7 +349,9 @@ Reported here; `README-COMPOSE.md` is not edited, and no COMPOSE theorem depends
    which states the view and equals `issue`'s): at x = 2 and 3 the ball `[0, 2]` leaves `[1, 8]`.
 2. **The restriction remark.** Its decision-order section says that restricting `tool:separable`
    to cells whose run parts are exhaustive "would pass tier 1 on these fixtures". It does not.
-   Under `reading2` that rule (`RuntagExh`) fails on 12 cells (`rival_untag_table` [eval]). Under
+   Under `reading2` the closest registered rule, `RuntagExh`, fails. It is not
+   the same rule: on O∘E and E∘O it tags `[]` where the remark's literal restriction keeps the sep
+   tag, and the literal restriction is false there under either reading. `RuntagExh` fails on 12 cells (`rival_untag_table` [eval]). Under
    COMPOSE's own reading it fails on 9 cells: the restriction changes only the tags, so the claims
    keep the values and scopes of COMPOSE's cells, which are false on P∘S, O∘S, O∘E, S∘P, S∘O,
    S∘S, S∘E, E∘O and E∘S (`cell3_*` [eval], cited) on a composite that is separable by
