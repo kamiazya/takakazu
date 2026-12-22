@@ -271,3 +271,19 @@ The pick is research input for the author. It changes nothing in the product.
 
 `kill_MBplus` restates `strict_W2o_W2` and is still counted. M-A2 and M-A3 share a row of §5 but
 are two kill theorems. Total: 100 + 1 + 5 + 43 + 8 + 8 + 14 + 9 + 14 + 5 = **207**.
+
+## Re-review response (registered before any build)
+
+- **R1 (W3r).** W3r is reported outside the ranking. Its formula is given in the results as built, and no tier
+  is claimed for it; §6's "W3r stops at tier 3" is withdrawn as a prediction. The registered count of 207 is
+  unchanged.
+- **R2 (three readings of the author's priority).** The sensitivity table has three lines, one per reading of
+  「反証を見落とさないことを優先」: every refutation the current rule reads, KREF3 and KCONV included (pick: W1);
+  a refutation over an overlapping range (pick: W2o); a refutation of a contract the required one implies
+  (pick: W2). Which reading is meant stays the author's question.
+- **R3 (N-MAX).** N-MAX's `within 2` record is derived from `mixed_holds` (exact implies within 2) by a lemma
+  built in the study; the fixture is not changed.
+- **Nits.** The properties are stated as predicates over a generic rule, so that `strongA_incompatible_Bplus`
+  is one theorem. The first link of the chain carries the well-formed-range hypothesis explicitly. The
+  classes U/L/L′/L″ are stated to depend only on the requirement and the added record under scheme D's ids.
+  Check step 3 pins this amendment at the commit that adds this section.
