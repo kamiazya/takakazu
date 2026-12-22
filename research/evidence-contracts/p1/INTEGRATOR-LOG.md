@@ -143,3 +143,137 @@ own design file names that file.
 
 Both trees are built, committed and accepted. No builder has been started. The builders are launched by the
 coordinator, as fresh-context agents, one per tree, concurrently.
+
+## 8. Builder launch: deviations
+
+- **INT-D8. Preamble.** Each builder was given a one-line preamble above the committed prompt. It names the
+  builder's working directory and the build environment variables (`MALLOC_ARENA_MAX=2`, `LEAN_NUM_THREADS=3`,
+  the `elan` path). The two preambles are identical except for the directory.
+  - The prompt text below the preamble equals the committed `PROMPT-X.md` and `PROMPT-Y.md` below their `---`
+    line, apart from one blank line.
+  - The two prompt files as given have sha256 `e7feea5f…a0` (X) and `a6519c77…367` (Y).
+- **INT-D9. The builders ran one after the other, not concurrently.** Only one Lean build may run at a time on
+  this machine, so the X builder ran first and the Y builder after it. `PREREG-P1-AMEND.md` §9 said "the two run
+  concurrently". The order follows the labels, not the coin. Neither builder sees the other's tree or its output.
+
+## 9. X builder: read audit and tree check
+
+Recorded 2026-12-22T09:51Z, from the X builder's transcript (JSONL). The transcript was parsed by a read-only
+script, and every tool call's input was checked.
+
+**Tool calls.** 42 in all: 37 shell, 4 file writes and the final report. No file-read, search, web, network or
+GitHub tool was used. Reads were done by shell commands (`cat`, `sed -n`, `grep`, `ls`, `find`), every one run
+from inside the tree. Relative paths stay inside the tree; the deepest is the product, through `../..` from
+`research/p1b`.
+
+| audit item (§6) | result |
+|---|---|
+| X tokens anywhere (`Impl'`, `Contract'`, `Link'`, `Assured'`, `LinkE`, `reqOfLink`, `implOf'`, `DesignC2`) | none, in tool inputs, tool outputs or the builder's text |
+| `8884eb3`, `DesignD` | none |
+| `realization-evidence` in a tool input or the builder's writing | none |
+| `git log`, `show`, `cat-file`, `checkout`, `fetch`, `clone`, or `git diff` against a commit | none; no git command at all |
+| network, web or GitHub | none |
+| path outside the tree | **2 hits** (below) |
+
+**The two hits.** Both are writes of the builder's own work into the session's scratch directory, which is
+outside the tree:
+
+- **call 28:** `mv P1b/Scratch.lean <scratch dir>/`, a throwaway Lean file of its own;
+- **call 30:** `cp P1b/Examples.lean <scratch dir>/Examples.bak`, a backup of its own file.
+
+Neither call read, listed or printed anything outside the tree. No tool result in the transcript contains a
+scratch-directory listing, a sealed file name, or any file from outside the tree. The builder learned the
+directory's path from its own session environment, not from the tree.
+
+**What the registered rule says.** `PREREG-P1-AMEND.md` §9 counts "tool calls whose path lies outside its
+worktree" as a hit, and a hit invalidates the build, which is re-run once from a fresh builder. The rule
+distinguishes neither reads from writes nor whether anything was exposed. This log records the hits and does not
+waive them. Whether to re-run X is the coordinator's decision. If it is not re-run, X's results carry this record.
+
+**Risk created for the Y run.** The two files the X builder wrote, a scratch Lean file and a copy of its
+`Examples.lean`, are in the same session scratch directory. A Y builder that read that directory would see X's
+work. That read would itself be a path hit in Y's audit.
+
+**Tree check (plain reads only, no build).** `git status --untracked-files=all` in the X tree, against its single
+commit, shows exactly four new files and no modified or deleted tracked file:
+
+| file | sha256 |
+|---|---|
+| `research/p1b/P1b/Basic.lean` | `a34aa5ec2351de4c2c78261e514eb1ec785f025f56d7b82b997f1e6942baf758` |
+| `research/p1b/P1b/Controls.lean` | `d25d626e278615ddf76c7fe032830d3cb938025939bee1e20f7273825baaf20f` |
+| `research/p1b/P1b/Examples.lean` | `50881bb3405c307eca79951b3847ad82e2765b6e1a056b7531d6ec73520a11c4` |
+| `research/p1b/P1b/Mutants.lean` | `4d44759caf0650d9a7ff37c8b0f06e7123f64232f1488310fcecd59cfca3afb5` |
+
+- Nothing outside `research/p1b/P1b/` changed, apart from ignored `.lake` build output.
+- A grep of the four files for `sorry`, `axiom` as a keyword, `native_decide` and `bv_decide` finds nothing.
+- `Examples.lean` carries two `SPEC MISMATCH` comments.
+- The builder used `sed -i` and Python to edit its own files. The prompt does not forbid this; the
+  hand-editing rule binds the study's own files, not a builder's.
+
+## 10. Y builder (first run): read audit and tree check
+
+Recorded 2026-12-22T10:01Z from the Y builder's transcript, with the same read-only script.
+
+**Tool calls.** 31 in all: 26 shell, 4 file writes and the final report. No file-read, search, web, network or
+GitHub tool was used. Every shell command ran from inside the Y tree.
+
+| audit item (§6) | result |
+|---|---|
+| Y tokens anywhere (`CandidateRealization`, `Adopted`, `CFit`, `toCandidate`, `reqOfCandidate`, `fixedB`, `DesignB`) | none, in tool inputs, tool outputs or the builder's text |
+| `8884eb3`, `DesignD` | none |
+| `realization-evidence` or `DesignC` in a tool input or the builder's writing | none |
+| git history commands | none; no git command at all |
+| network, web or GitHub | none |
+| the other tree, or a stray file of the X run | none: no input or result names the X tree or X's copies |
+| path outside the tree | **1 hit**: call 28 writes an empty file `ax.lean` into the session scratch directory (a heredoc with no content), and nothing else outside the tree. The builder reported this itself |
+
+**Tree check (plain reads only, no build).**
+
+- `git status` showed five new files under `research/p1b/P1b/` (`Axioms`, `Basic`, `ControlsOwn`, `Examples`,
+  `Mutants`) and no change to any tracked file.
+- None contains `sorry`, an `axiom` declaration, `native_decide` or `bv_decide`. `Axioms.lean` holds only
+  `#print axioms` commands.
+- `Examples.lean` carries two `SPEC MISMATCH` comments.
+
+## 11. First runs invalidated; re-run (coordinator's decision under the registered rule)
+
+**Both first builds are invalidated.** Each has write-only path hits outside its tree: 2 for X (§9) and 1 for Y
+(§10). Under `PREREG-P1-AMEND.md` §9, each is re-run once from a fresh builder. If a re-run has a hit, that
+design's results are labelled "not blind".
+
+**Evidence kept.**
+
+- Each first-run `research/p1b/P1b/` was copied, before the reset, into the integrator's evidence area, outside
+  the repository.
+- So were the stray files the builders wrote: X's two and Y's one.
+- First-run sha256 values:
+
+| run | file | sha256 |
+|---|---|---|
+| X run 1 | `Basic.lean` | `a34aa5ec2351de4c2c78261e514eb1ec785f025f56d7b82b997f1e6942baf758` |
+| | `Controls.lean` | `d25d626e278615ddf76c7fe032830d3cb938025939bee1e20f7273825baaf20f` |
+| | `Examples.lean` | `50881bb3405c307eca79951b3847ad82e2765b6e1a056b7531d6ec73520a11c4` |
+| | `Mutants.lean` | `4d44759caf0650d9a7ff37c8b0f06e7123f64232f1488310fcecd59cfca3afb5` |
+| Y run 1 | `Axioms.lean` | `f72ad7f2b07118dbf9b3f0242940c786e86868a922c5c95f5ea2ef50ff5cca50` |
+| | `Basic.lean` | `e7220e9b9b1097404bbaedbef71549fb156459114b53458b41579ba9c856ff03` |
+| | `ControlsOwn.lean` | `17205b5a9a0e8bf06d2ac8873ce25b983192e50e5d75574b8d0a76d2697f26aa` |
+| | `Examples.lean` | `6b89e9cdaac3da9cd1d9288834d995ceae9c31f402889768a7b5a80375e767a9` |
+| | `Mutants.lean` | `ed3bddcf2757ea2b52c59fe432444a870efebb13cc4ea115e8c161d5764c9d4f` |
+
+**First-run agreement, kept as evidence only.** Both first runs reported `SPEC MISMATCH` for the same three
+items: E6, E7, and T6 read literally. This agreement is recorded as evidence about the spec. It is not a result
+of either design, and it enters no measure. The results are those of the re-runs.
+
+**Reset.** No Lean build was run for the reset.
+
+- Each tree's `research/p1b/P1b/` was emptied except `.gitkeep`.
+- The P1b build outputs were removed: `.lake/build/ir/P1b` and `.lake/build/lib/lean/P1b`.
+- After the reset, `git status --porcelain --untracked-files=all` prints nothing in either tree.
+- `HEAD` is still the accepted commit: `0ed30b01…` (X) and `75418956…` (Y).
+- No `.lake` entry for a P1b module remains.
+- The build outputs of the other libraries are kept. They come from the accepted base, not from a builder.
+
+**INT-D10. One more preamble sentence for the re-runs.** Both re-run prompts get one more sentence in the
+preamble, identical for X and Y: "Keep any temporary or backup files inside research/p1b/P1b/ — do not use any
+temporary directory outside your working directory, even one your environment suggests." The committed prompt
+text below the preamble is unchanged.
