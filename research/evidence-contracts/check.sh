@@ -20,7 +20,8 @@ if grep -rn --include='*.lean' -E '^\s*axiom ' . --exclude-dir=.lake; then
   echo "axiom declared" >&2; exit 1
 fi
 
-# C2: the copied files equal their source in the previous study (commit 8884eb3), byte for byte.
+# C2: the copied files equal their source in research/realization-evidence/ (commit 8884eb3),
+# byte for byte.
 if git -C "$root" cat-file -e 8884eb3 2>/dev/null; then
   for f in RealizationEvidence/*.lean; do
     want=$(git -C "$root" show "8884eb3:research/realization-evidence/$f" | sha256sum | cut -d' ' -f1)
@@ -43,7 +44,7 @@ lake build RealizationEvidence EvidenceContracts
 
 axioms=$(lake env lean Axioms.lean)
 echo "$axioms"
-python3 -I "$root/scripts/check-axioms.py" check --count 177 <<<"$axioms"
+python3 -I "$root/scripts/check-axioms.py" check --count 197 <<<"$axioms"
 # Every theorem of the package is listed, by name, before the definitions section.
 listed=$(sed '/^-- Proof-carrying definitions/q' Axioms.lean | grep '^#print axioms' |
   awk '{print $3}' | sort)

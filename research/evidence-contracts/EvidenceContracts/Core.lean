@@ -341,8 +341,9 @@ theorem admit_antimono {evs evs' : List (Evid m I)} {r : EContract m I} {lv : Le
   exact ⟨⟨e.claim, hmem, (Assurance.Requirement.serves_iff (goodFor_iff _ _) _ _ _).1 hE'⟩,
     fun c hc => href c (hsub c hc), ⟨hwr.1, fun c hc => hwr.2 c (hsub c hc)⟩⟩
 
-/-- **EC10.** Evidence added to the list never turns a refusal into an admission: an admission
-with `e` over `evs ++ more` is one over `evs`. -/
+/-- **EC10.** For a witness already in `evs`, evidence appended after it never turns a refusal
+into an admission: an admission with `e ∈ evs` over `evs ++ more` is one over `evs`. New evidence
+that itself serves can still admit. -/
 theorem admit_of_append {evs more : List (Evid m I)} {r : EContract m I} {lv : Level}
     {e : Evid m I} (he : e ∈ evs) (hs : Serves e.contract r)
     (hE : eServesB (evs ++ more) r lv e = true) (hP : productB (evs ++ more) r lv e = true) :

@@ -7,9 +7,9 @@ import RealizationEvidence.Properties
 * **A**: the ask names a free id; the evidence keeps the ids it was issued with; adoption is the
   product's `adopts` and nothing else.
 * **B**: every id is derived from the contract's key by a function `idf`; adoption is `adopts`.
-  Four functions: `cidPrev` (the previous study's `contractId`), `cidFull` (every key field,
-  length-prefixed), `cidFullP` (subject, error definition, accuracy, names) and `cidNaive`
-  (every key field joined by `/`).
+  Four functions: `cidPrev` (`contractId` of `research/realization-evidence/`), `cidFull`
+  (every key field, length-prefixed), `cidFullP` (subject, error definition, accuracy, names)
+  and `cidNaive` (every key field joined by `/`).
 * **C**: `Admit` (`Core.lean`), with free ids.
 * **D**: `Admit` over evidence whose ids are `cidR` of the key (subject, error definition,
   names): the product's reading key. `hit` is the fast path, and `AdmitD` equals admission
@@ -79,7 +79,7 @@ def cidNaive (k : Key) : String :=
   "/".intercalate [k.subject, k.convName, edTag k.errorDef, accuracyTag k.accuracy,
     "/".intercalate k.params, String.join (k.range.map ivTag), ",".intercalate k.env]
 
-/-- B-prev: the previous study's `contractId`. -/
+/-- B-prev: `contractId` of `research/realization-evidence/`. -/
 def cidPrev (k : Key) : String := contractId "scale" k.accuracy "word"
 
 /-! ## A and B -/

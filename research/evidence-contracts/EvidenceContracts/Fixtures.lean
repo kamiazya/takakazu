@@ -22,8 +22,8 @@ abbrev W : Interface Nat := wordInterface
 def flipConvention : Convention wordInterface :=
   ⟨fun (x : BitVec 32) => [~~~x], fun (w : BitVec 32) => w⟩
 
-/-- The name of a tool assumption, as in the previous study's examples (restated: that file is
-not copied). -/
+/-- The name of a tool assumption, as in the examples of `research/realization-evidence/`
+(restated: that file is not copied). -/
 def toolCompiled : String := "tool:lean-compiled-evaluation"
 
 def hFixed : Handle W := ⟨fixedSubject, fixedImpl⟩

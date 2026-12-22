@@ -1,8 +1,8 @@
 import EvidenceContracts
 
--- One line for every theorem of `EvidenceContracts` (161), then one for every proof-carrying
--- definition the results report (16): 177 in all. Checked by
--- `scripts/check-axioms.py check --count 177`: each may depend on `propext`, `Classical.choice`
+-- One line for every theorem of `EvidenceContracts` (178), then one for every proof-carrying
+-- definition the results report, and `evidOfRealization` (19): 197 in all. Checked by
+-- `scripts/check-axioms.py check --count 197`: each may depend on `propext`, `Classical.choice`
 -- and `Quot.sound` only. `check.sh` compares the theorem section with the theorems declared.
 #print axioms EvidenceContracts.Admit.holds_of_proven
 #print axioms EvidenceContracts.Admit.product
@@ -16,6 +16,8 @@ import EvidenceContracts
 #print axioms EvidenceContracts.EC7_errorDef_none
 #print axioms EvidenceContracts.EC7_handle
 #print axioms EvidenceContracts.EC7_range
+#print axioms EvidenceContracts.ForAsk.proven_sound
+#print axioms EvidenceContracts.ForAsk.tie
 #print axioms EvidenceContracts.K1_B
 #print axioms EvidenceContracts.K1_C
 #print axioms EvidenceContracts.K1_C'
@@ -64,23 +66,30 @@ import EvidenceContracts
 #print axioms EvidenceContracts.K7_ids
 #print axioms EvidenceContracts.K7_mutA_refused
 #print axioms EvidenceContracts.K7_mutS
+#print axioms EvidenceContracts.K8_ask
 #print axioms EvidenceContracts.K8_new
 #print axioms EvidenceContracts.K8_old
 #print axioms EvidenceContracts.K8_unbuildable
+#print axioms EvidenceContracts.K8_under_mutant
 #print axioms EvidenceContracts.K8f_limit
 #print axioms EvidenceContracts.K9_old
 #print axioms EvidenceContracts.K9a
 #print axioms EvidenceContracts.K9b_limit
 #print axioms EvidenceContracts.KCOL
+#print axioms EvidenceContracts.KCONV
 #print axioms EvidenceContracts.KENV_S2
 #print axioms EvidenceContracts.KF1_C
+#print axioms EvidenceContracts.KF1_C_distinct
 #print axioms EvidenceContracts.KF1_D
 #print axioms EvidenceContracts.KF1_ids
+#print axioms EvidenceContracts.KF1_true
+#print axioms EvidenceContracts.KFUN
 #print axioms EvidenceContracts.KID
 #print axioms EvidenceContracts.KREF2_C
 #print axioms EvidenceContracts.KREF2_D
 #print axioms EvidenceContracts.KREF2_ids
 #print axioms EvidenceContracts.KREF3_C
+#print axioms EvidenceContracts.KREF3_C_distinct
 #print axioms EvidenceContracts.KREF3_D
 #print axioms EvidenceContracts.KREF3_ids
 #print axioms EvidenceContracts.KREF_C
@@ -117,6 +126,8 @@ import EvidenceContracts
 #print axioms EvidenceContracts.R6_C
 #print axioms EvidenceContracts.R6_D
 #print axioms EvidenceContracts.R6_ids
+#print axioms EvidenceContracts.S3_probe_caught
+#print axioms EvidenceContracts.S3_probe_raw
 #print axioms EvidenceContracts.Serves.rows
 #print axioms EvidenceContracts.Valued2.about_run
 #print axioms EvidenceContracts.Valued2.proven_sound
@@ -144,7 +155,11 @@ import EvidenceContracts
 #print axioms EvidenceContracts.hit_sub
 #print axioms EvidenceContracts.holds_errorBound
 #print axioms EvidenceContracts.intervalsSub_sound
+#print axioms EvidenceContracts.kconvR_false
+#print axioms EvidenceContracts.kconvReq_holds
+#print axioms EvidenceContracts.kfunM_holds
 #print axioms EvidenceContracts.kind_of_metric
+#print axioms EvidenceContracts.kref3_holds
 #print axioms EvidenceContracts.mixed_holds
 #print axioms EvidenceContracts.mixed_ne_fixed
 #print axioms EvidenceContracts.not_admitG_of_product
@@ -154,6 +169,8 @@ import EvidenceContracts
 #print axioms EvidenceContracts.not_admit_of_handle
 #print axioms EvidenceContracts.not_holds_at
 #print axioms EvidenceContracts.r6_meets
+#print axioms EvidenceContracts.required_false
+#print axioms EvidenceContracts.required_true
 #print axioms EvidenceContracts.servesKey_iff
 #print axioms EvidenceContracts.serves_sound
 #print axioms EvidenceContracts.split_holds
@@ -182,3 +199,6 @@ import EvidenceContracts
 #print axioms EvidenceContracts.r6Adopted
 #print axioms EvidenceContracts.t2Link
 #print axioms EvidenceContracts.t2Adopted
+#print axioms EvidenceContracts.kfunE
+#print axioms EvidenceContracts.boundsDirect
+#print axioms EvidenceContracts.evidOfRealization

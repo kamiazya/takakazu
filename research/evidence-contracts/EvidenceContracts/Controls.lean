@@ -216,15 +216,36 @@ theorem KREF2_D : ¬ AdmitD (toDs [kref2E, krefR]) kref2Req .tested :=
 
 /-! ## KREF3 (cost): the same refutation also blocks a true weaker contract -/
 
-/-- True: the largest error of `fixedImpl` on `[65536, 93624]` is 65536, at 93624. -/
+/-- A tested record of a true contract (`kref3_holds`). -/
 def kref3E : Evid scale W := runE (ct hFixed (.within 65536) 65536 93624) idF wfW
 def kref3Req : EContract scale W := ct hFixed (.within 65536) 65536 93624
+
+/-- The required contract of KREF3 is true: within 2 up to 93623 (`fixedWide_realizes`), and the
+one remaining word, 93624, decided. -/
+theorem kref3_holds : kref3Req.Holds := by
+  refine ⟨rfl, fun (x : BitVec 32) hx => ?_⟩
+  have hhi : (x.toNat : Int) ≤ 93624 := within_hi hx
+  by_cases h : x.toNat ≤ 93623
+  · exact Accuracy.implies_sound (p := .within 2) (by decide) (fixedWide_realizes.2 x h)
+  · have hx' : x = 93624#32 := by
+      apply BitVec.eq_of_toNat_eq
+      show x.toNat = 93624
+      omega
+    subst hx'
+    show (fixedImpl 93624#32).toNat ≤ scale 93624 + 65536 ∧
+      scale 93624 ≤ (fixedImpl 93624#32).toNat + 65536
+    decide +kernel
 
 theorem KREF3_ids : idSchemes idF [kref3E, krefR] kref3Req .tested =
     [false, true, true, true, true] := by decide +kernel
 theorem KREF3_C : ¬ Admit [kref3E, krefR] kref3Req .tested := not_admit_of (by decide +kernel)
 theorem KREF3_D : ¬ AdmitD (toDs [kref3E, krefR]) kref3Req .tested :=
   not_admit_of (by decide +kernel)
+/-- C's cost is conditional on the shared id: with the refutation under its own free id, C admits
+the true contract, and D, which recomputes the ids, still refuses it. -/
+theorem KREF3_C_distinct : Admit [kref3E, krefRC] kref3Req .tested ∧
+    ¬ AdmitD (toDs [kref3E, krefRC]) kref3Req .tested :=
+  ⟨admit_of (e := kref3E) (by simp) rfl rfl (by decide +kernel), not_admit_of (by decide +kernel)⟩
 
 /-! ## KSUP: the supporting claim must be the witness's own -/
 
@@ -284,6 +305,56 @@ theorem KF1_ids : idSchemes idS [kf1E, kf1D] r1Req .proven =
     [false, false, false, false, false] := by decide +kernel
 theorem KF1_C : ¬ Admit [kf1E, kf1D] r1Req .proven := not_admit_of (by decide +kernel)
 theorem KF1_D : ¬ AdmitD (toDs [kf1E, kf1D]) r1Req .proven := not_admit_of (by decide +kernel)
+/-- KF1's required contract is true: `split` is exact on every word. -/
+theorem KF1_true : r1Req.Holds := split_holds (.within 2) (by decide) 0 maxW
+/-- C's cost is conditional on the shared id: with the run under its own free id, C admits, and D
+still refuses. -/
+def kf1DC : Evid scale W := runE (ct hSplit (.within 2) 0 maxW) "scale.split.run" wfW
+theorem KF1_C_distinct : Admit [kf1E, kf1DC] r1Req .proven ∧
+    ¬ AdmitD (toDs [kf1E, kf1DC]) r1Req .proven :=
+  ⟨admit_of (e := kf1E) (by simp) rfl rfl (by decide +kernel), not_admit_of (by decide +kernel)⟩
+
+/-! ## KCONV and KFUN (cost): D's id leaves out the convention and the function
+
+`cidR` keys on the subject, the error definition and the parameter names. A record about the same
+subject under another convention, or about another function under the same subject, therefore
+shares D's id and is read by the product. -/
+
+/-- A true tested record: `fixed` within 2 on `[0, 65535]` under the plain convention. -/
+def kconvE : Evid scale W := runE (ct hFixed (.within 2) 0 65535) idF wfW
+def kconvReq : EContract scale W := ct hFixed (.within 2) 0 65535
+/-- A true refutation of the same function under the complemented convention, with its own
+free id. -/
+def kconvR : Evid scale W :=
+  runE (ct hFixed (.within 2) 0 65535 [] flipConvention "flip") "scale.fixed.flip" wfF
+    (st := .refuted)
+
+theorem kconvReq_holds : kconvReq.Holds := fixed_holds (by decide)
+/-- The refutation is genuine: under the complemented convention, word `2^32 - 1` passes 0, and
+`fixedImpl` is off by more than 2 there. -/
+theorem kconvR_false : ¬ kconvR.contract.Holds :=
+  not_holds_at (4294967295 : BitVec 32) ⟨⟨by decide, by decide⟩, trivial⟩
+    (show ¬ ((fixedImpl 4294967295).toNat ≤ scale 4294967295 + 2 ∧
+        scale 4294967295 ≤ (fixedImpl 4294967295).toNat + 2) by decide +kernel)
+
+/-- KCONV: C admits the true plain-convention contract; D reads the other convention's
+refutation and refuses it. -/
+theorem KCONV : Admit [kconvE, kconvR] kconvReq .tested ∧
+    ¬ AdmitD (toDs [kconvE, kconvR]) kconvReq .tested :=
+  ⟨admit_of (e := kconvE) (by simp) rfl rfl (by decide +kernel), not_admit_of (by decide +kernel)⟩
+
+/-- A proof of `fixed` within 2 on `[0, 65535]`, and a true tested record of another function
+(`splitImpl`) under `fixed`'s subject, with its own free id. -/
+def kfunE : Evid scale W := proofE (ct hFixed (.within 2) 0 65535) idF wfW (fixed_holds (by decide))
+def kfunM : Evid scale W := runE (ct hMixed (.within 2) 0 65535) "scale.fixed.mixed" wfW
+
+theorem kfunM_holds : kfunM.contract.Holds := by
+  refine ⟨rfl, fun x _ => Accuracy.implies_sound (p := .exact) (by decide) (split.realizes.2 x x.isLt)⟩
+
+/-- KFUN: C admits the proven contract; D reads the other function's weaker record and refuses. -/
+theorem KFUN : Admit [kfunE, kfunM] kconvReq .proven ∧
+    ¬ AdmitD (toDs [kfunE, kfunM]) kconvReq .proven :=
+  ⟨admit_of (e := kfunE) (by simp) rfl rfl (by decide +kernel), not_admit_of (by decide +kernel)⟩
 
 /-! ## Reuse from a stronger contract to a weaker one -/
 
@@ -414,5 +485,22 @@ def ksampE : Evid scale W :=
   runE (ct hFixed (.within 2) 0 65535) idF wfW (k := .sampledRun)
     (ev := "a sample of the inputs (illustration)")
 theorem KSAMP_limit : Admit [ksampE] k3r .tested := admit_one rfl rfl (by decide +kernel)
+
+/-! ## Which misuses are harmful: is the required contract true? -/
+
+/-- True required contracts: the misuse of K3, K5b, K6 and K6b is one of logic only. -/
+theorem required_true : k3r.Holds ∧ k5br.Holds :=
+  ⟨fixed_holds (Int.le_refl _), kfunM_holds⟩
+
+/-- False required contracts: the misuse of K1, KREF (and KREF-C), KREF2 and KSUP is semantic.
+K1 and KSUP fail at 10, KREF and KREF2 at 93624. -/
+theorem required_false : ¬ k1r.Holds ∧ ¬ krefReq.Holds ∧ ¬ kref2Req.Holds ∧ ¬ ksupReq.Holds :=
+  ⟨EC7_accuracy.2.2,
+    not_holds_at (93624 : BitVec 32) ⟨⟨by decide, by decide⟩, trivial⟩
+      (show ¬ ((fixedImpl 93624).toNat ≤ scale 93624 + 2 ∧
+        scale 93624 ≤ (fixedImpl 93624).toNat + 2) by decide +kernel),
+    not_holds_at (93624 : BitVec 32) ⟨⟨by decide, by decide⟩, trivial⟩
+      (show ¬ (fixedImpl 93624).toNat = scale 93624 by decide +kernel),
+    KSUP_mut.2⟩
 
 end EvidenceContracts

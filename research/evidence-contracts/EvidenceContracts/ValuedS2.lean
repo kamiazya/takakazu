@@ -162,6 +162,66 @@ theorem Valued2.about_run (v : Valued2 m I) {e : Evid m I} (he : e ∈ v.evidenc
     e.contract.handle.run = v.handle.run ∧ v.subject = v.handle.subject :=
   ⟨congrArg Handle.run (v.tied e he).1, rfl⟩
 
+/-! ## Selection for an ask: the use is computed from a need, and the candidate is indexed by it
+
+`toCandidate` returns a product `Selection.Candidate`, which records no use: a candidate built for
+one range passes any selection it is handed (`S3_probe_raw`). The selection of this design takes
+an ask instead. The use is computed from the ask's need, `Bounds` and allowed names, as the
+adapters compute a required contract, and a candidate is typed by the ask it is for. -/
+
+/-- What a selection asks: a need, the use's convention with bounds on it, the parameter names
+and the names the use allows. -/
+structure SelAsk (α : Type) where
+  need : Need Site α
+  conv : Convention need.interface
+  bounds : Bounds need conv
+  params : List String
+  allowed : List String := []
+
+/-- The use of an ask: never written by hand. -/
+def SelAsk.use (a : SelAsk α) : Use a.need.interface :=
+  ⟨a.conv, .model, a.params, a.bounds.intervals, a.allowed⟩
+
+/-- A valued candidate for the ask `a`. The type is indexed by the ask, so a candidate for one
+ask is not one for another. -/
+structure ForAsk (m : α → Nat) (a : SelAsk α) where
+  v : Valued2 m a.need.interface
+  conv_eq : v.conv = a.conv
+
+def ForAsk.candidate {a : SelAsk α} (c : ForAsk m a) : Selection.Candidate :=
+  c.v.toCandidate a.use c.conv_eq
+
+def ForAsk.profile {a : SelAsk α} (c : ForAsk m a) : Assurance.Profile := c.v.profile a.use
+
+/-- The selection of this design: what the requirement `q` excludes of the candidate for `a`. -/
+def selectFor (a : SelAsk α) (q : Quality.Requirement) (c : ForAsk m a) :
+    List Selection.Exclusion :=
+  exclusions q (c.candidate.facts c.profile)
+
+/-- **The six ties, at selection.** Every value of a candidate for `a` comes from evidence of the
+candidate's implementation (handle) and convention, whose error definition is the model's,
+whose parameter names are the ask's, whose range covers the ask's bounds, whose environment
+names are allowed by the ask, under the metric of its kind, with its tolerance. -/
+theorem ForAsk.tie {a : SelAsk α} (c : ForAsk m a) {p : Quality.Metric × Nat}
+    (hp : p ∈ c.candidate.values) :
+    ∃ e ∈ c.v.evidence, e.contract.handle = c.v.handle ∧ e.contract.conv = a.conv ∧
+      e.contract.errorDef = .model ∧ e.contract.params = a.params ∧
+      intervalsSub a.bounds.intervals e.contract.range = true ∧
+      envSub e.contract.env a.allowed = true ∧ metricOf e.kind = p.1 ∧ p.2 = tolerance e := by
+  obtain ⟨e, he, hu, hk, ht⟩ := Valued2.tie (u := a.use) (h := c.conv_eq) hp
+  obtain ⟨hh, hc⟩ := c.v.tied e he
+  simp only [usable, Bool.and_eq_true, decide_eq_true_eq] at hu
+  exact ⟨e, he, hh, hc.trans c.conv_eq, hu.1.1.1, hu.1.1.2, hu.1.2, hu.2, hk, ht⟩
+
+/-- **S2-2 against the need.** A proven value of a candidate for `a` bounds the error by its value
+on every input the need supplies. -/
+theorem ForAsk.proven_sound {a : SelAsk α} (c : ForAsk m a) {n : Nat}
+    (hp : (maxErrorProven', n) ∈ c.candidate.values) (x : a.need.interface.ρ)
+    (hx : a.need.space (a.need.interface.readIn x)) :
+    (Accuracy.within n).Holds (m (a.need.interface.readIn x))
+      (a.need.interface.readOut (c.v.handle.run x)) :=
+  Valued2.proven_sound (u := a.use) (h := c.conv_eq) hp x (a.bounds.inside x hx)
+
 /-! ## Fixtures -/
 
 def bound (μ : Quality.Metric) (n : Nat) : Quality.Requirement :=
@@ -207,7 +267,8 @@ theorem E6_selection :
 
 /-! ## K8: the direct / bound-0 regression control -/
 
-/-- The old S2 candidate of the re-review's probe: `direct`'s bound 0, with no range. -/
+/-- The S2 candidate of `research/realization-evidence/` for `direct`: its proven bound 0, with no
+range. -/
 def directV : Valued :=
   { name := "direct", subject := directSubject, impl := directImpl, proven := [⟨direct, rfl⟩],
     observed := [], estimated := [], claims := [] }
@@ -232,6 +293,70 @@ theorem K8_new :
           (directV2.profile (useOf 0 613566756))) = [] := by decide +kernel
 
 theorem K8_unbuildable : ¬ (ct hDirect .exact 0 maxW).Holds := EC7_range.2.2
+
+/-- K8's mutant: `usable` without its range row. -/
+def usableM (u : Use I) (e : Evid m I) : Bool :=
+  decide (e.contract.errorDef = u.errorDef) && decide (e.contract.params = u.params) &&
+    envSub e.contract.env u.env
+
+def Valued2.valuesM (v : Valued2 m I) (u : Use I) : List (Quality.Metric × Nat) :=
+  valueFor maxErrorProven' (v.evidence.filter (usableM u)) ++
+    valueFor maxErrorObserved (v.evidence.filter (usableM u)) ++
+    valueFor maxErrorEstimated (v.evidence.filter (usableM u))
+
+/-- The selection for an ask under the mutant. -/
+def selectForM (a : SelAsk α) (q : Quality.Requirement) (c : ForAsk m a) :
+    List Selection.Exclusion :=
+  exclusions q ({ c.candidate with values := c.v.valuesM a.use }.facts c.profile)
+
+/-- The full-word ask (`needFull`, every word passed) and the honest ask of `direct`. -/
+def askFull : SelAsk Nat := ⟨needFull, wordConvention, boundsFull, ["x"], []⟩
+
+def needDirect : Need Site Nat where
+  interface := wordInterface
+  space := fun a => a ≤ 613566756
+  accuracy := .exact
+  sites := fun s => s == .rust
+
+def boundsDirect : Bounds needDirect wordConvention where
+  intervals := [⟨0, 613566756⟩]
+  inside := fun x (h : x.toNat ≤ 613566756) => within_word x ⟨by omega, by omega⟩
+
+def askDirect : SelAsk Nat := ⟨needDirect, wordConvention, boundsDirect, ["x"], []⟩
+
+/-- K8 through the ask: the full-word ask finds no proven value of `direct`, the honest ask
+finds 0, and under the mutant without the range row the full-word ask admits `direct` at a
+proven bound of 0 again. -/
+theorem K8_ask :
+    selectFor askFull (bound maxErrorProven' 0) (m := scale) ⟨directV2, rfl⟩ =
+      [.missing maxErrorProven'] ∧
+    selectFor askDirect (bound maxErrorProven' 0) (m := scale) ⟨directV2, rfl⟩ = [] := by
+  decide +kernel
+
+theorem K8_under_mutant :
+    selectForM askFull (bound maxErrorProven' 0) (m := scale) ⟨directV2, rfl⟩ = [] ∧
+    exclusions (bound maxErrorProven' 0)
+      ({ directV2.toCandidate (useOf 0 maxW) rfl with
+          values := directV2.valuesM (useOf 0 maxW) }.facts
+        (directV2.profile (useOf 0 maxW))) = [] := by decide +kernel
+
+/-- S3, the probe on the product type (limit): a product candidate built for the honest range
+records no use, and passes a proven bound of 0 under any profile it is handed. -/
+theorem S3_probe_raw :
+    exclusions (bound maxErrorProven' 0)
+      ((directV2.toCandidate (useOf 0 613566756) rfl).facts []) = [] := by decide +kernel
+
+/-- S3, the probe through the ask: no candidate for the full-word ask, whatever its evidence,
+carries a proven value 0 for `directImpl`, which is wrong at the top word. -/
+theorem S3_probe_caught (c : ForAsk scale askFull) (hc : c.v.handle.run = directImpl) :
+    (maxErrorProven', 0) ∉ c.candidate.values := by
+  intro hp
+  have h := c.proven_sound hp (4294967295 : BitVec 32) (BitVec.isLt _)
+  rw [hc] at h
+  have h' : (directImpl 4294967295).toNat ≤ scale 4294967295 + 0 ∧
+      scale 4294967295 ≤ (directImpl 4294967295).toNat + 0 := h
+  have hne : (directImpl 4294967295).toNat ≠ scale 4294967295 := K8_old.2
+  omega
 
 /-- K8f (limit): a fabricated exhaustive record over every word gives an observed 0. -/
 def fabE : Evid scale W := runE (ct hDirect .exact 0 maxW) idD wfW

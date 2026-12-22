@@ -33,41 +33,56 @@ is still a [proof]. No `#guard` is used.
    definition and parameter names, so the product reads every refutation of the same family. D
    refuses KREF and KREF2, the latter being a refutation of a weaker contract that blocks a
    stronger one [proof].
-4. **The cost of D's id is over-refusal.** KREF3 and KF1 are refused although true, and A (with
-   shared ids) and C behave the same [proof].
+4. **The cost of D's id is over-refusal.** KREF3 and KF1 are refused although true
+   (`kref3_holds`, `KF1_true`) [proof]. A and C refuse them too, but only because the fixtures
+   share one id: with separate free ids C admits both, and D still refuses
+   (`KREF3_C_distinct`, `KF1_C_distinct`). D also refuses across conventions (KCONV) and across
+   functions under one subject (KFUN), because `cidR` leaves out the convention and the function;
+   C admits both [proof, post hoc, D13].
 5. **Identifiers grant nothing in C or D.** `Serves` is the only ground for admission. Reading more
    claims never admits more (EC10, `admit_antimono`). D's fast path through `hit` is an
    equivalence (`admitD_hit_iff`). A record whose id matches is still refused (KID) [proof].
 6. **S2.** `Valued2` ties each error value to its implementation, contract, range, error
-   definition, environment and evidence kind. A proven value bounds the error on the *use's* range
-   (`Valued2.proven_sound`) [proof].
+   definition, environment and evidence kind. Selection goes through an ask (`SelAsk`: a product
+   `Need`, `Bounds`, parameter and allowed names), and a candidate is typed by its ask
+   (`ForAsk m a`), so all six ties hold at the point of selection (`ForAsk.tie`), and a proven
+   value bounds the error on every input of the **need** (`ForAsk.proven_sound`) [proof, post hoc,
+   D14].
    - The direct / bound-0 regression is reproduced on the old `Valued` (`K8_old`).
-   - The regression is closed by `Valued2` (`K8_new`, `K8_unbuildable`) [proof].
+   - The regression is closed by `Valued2` (`K8_new`, `K8_unbuildable`, `K8_ask`), and it returns
+     when `usable` drops its range row (`K8_under_mutant`) [proof].
+   - The product's `Selection.Candidate` still records no use: a candidate built for one range
+     passes any selection it is handed (`S3_probe_raw`, a limit). Through the ask, no candidate for
+     the full-word ask can carry a proven 0 for `directImpl` (`S3_probe_caught`) [proof].
 7. **Limits found, not hidden:**
    - a fresh record can re-wrap another implementation's product claim under the same subject
      (K9b);
    - a fabricated exhaustive record is accepted (K8f);
    - a sampled record satisfies `tested` (KSAMP);
    - an environment-restricted observed value cannot pass the product's selection (KENV-S2).
-8. **Predictions:** five cells differ from the registered predictions or had none (§7).
+8. **Predictions:** six cells differ from the registered predictions or had none (§7).
    - The amended H3 is refuted on its B-full′ clause: B-full′ admits R3 and R4.
    - H5 is refuted on its import clause: the core imports `DesignB` transitively through the copied
      `Accuracy.lean`, although it uses no declaration of it.
-9. `check.sh` passes. It builds 107 jobs. `check-axioms.py` accepts 177 reports
+   - H1 is not refuted only under the witness-level reading of KSR (D9): C and D admit KSR, through
+     a legitimate proof over a wider range.
+9. `check.sh` passes. It builds 107 jobs. `check-axioms.py` accepts 197 reports
    (propext, Classical.choice and Quot.sound only), and control H is rejected (§10).
+10. **Post-hoc changes.** Everything marked D12–D17 in §9 was added after an independent review of
+    the first results, and is labelled post hoc where it is reported.
 
 ## Files
 
 | file | content |
 |---|---|
-| `RealizationEvidence/*.lean` (10) | copied byte for byte from the previous study at `8884eb3`; check C2 compares each with `git show` |
+| `RealizationEvidence/*.lean` (10) | copied byte for byte from the previous study, `research/realization-evidence/` at `8884eb3`; check C2 compares each with `git show` |
 | `RealizationEvidence.lean` | root of the copies |
-| `EvidenceContracts/Core.lean` | `Handle`, `ErrorDef`, `EContract`, `Key`, `intervalsSub`, `Serves`, the `Serves` mutants, `Kind`, `Evid`, `askFor`, `goodFor`, `AdmitG`/`Admit`, `AdmitReg`, and the core theorems (EC-P, EC7, EC8, EC10) |
+| `EvidenceContracts/Core.lean` | `Handle`, `ErrorDef`, `EContract`, `Key`, `intervalsSub`, `Serves`, the `Serves` mutants, `Kind`, `Evid`, `askFor`, `goodFor`, `AdmitG`/`Admit`, `AdmitReg`, `evidOfRealization` (a product realization as proof-kind evidence; used by no result, its axioms printed), and the core theorems (EC-P, EC7, EC8, EC10) |
 | `EvidenceContracts/Schemes.lean` | the serialisations `cidR`, `cidFullP`, `cidFull`, `cidNaive`, `cidPrev`; schemes A and B; `EvidD`, `hit`, `AdmitD`, D-hit, `Cache` |
 | `EvidenceContracts/Fixtures.lean` | the handles, `ct`, `claimOf`, `runE`, `proofE`, `estimateE`, what each fixture contract states, `flipConvention` |
-| `EvidenceContracts/Controls.lean` | K1–K7, K5a/K5b, K6b, KREF, KREF-C, KREF2, KREF3, KSUP, KSR, KF1, R1–R6, KID, KCOL, the EC7 witnesses, KSAMP |
+| `EvidenceContracts/Controls.lean` | K1–K7, K5a/K5b, K6b, KREF, KREF-C, KREF2, KREF3, KSUP, KSR, KF1, KCONV, KFUN, R1–R6, KID, KCOL, the EC7 witnesses, KSAMP, `required_true`/`required_false` |
 | `EvidenceContracts/Adapters.lean` | C′ (`reqOfLink`, `LinkE`) and B (`reqOfCandidate`, `AdoptedE`); `adapters_agree`; controls through both |
-| `EvidenceContracts/ValuedS2.lean` | `Valued2`, `Use`, `usable`, `toCandidate`, `profile`; S2-1, S2-2, S2-4; E6, K8, K8f, K9, K6-S2, KENV-S2, KREF-S2 |
+| `EvidenceContracts/ValuedS2.lean` | `Valued2`, `Use`, `usable`, `toCandidate`, `profile`; `SelAsk`, `ForAsk`, `selectFor`; S2-1, S2-2, S2-4 and their forms for an ask; E6, K8 (with its mutant), K8f, K9, K6-S2, KENV-S2, KREF-S2, the S3 probe |
 | `Axioms.lean`, `NegAxiom.lean`, `check.sh` | the axiom report of every theorem, control H, the check |
 
 ## 1. The core, as built [code]
@@ -107,7 +122,7 @@ Theorems [proof]:
 | `serves_sound` (EC7) | `Serves e r → e.Holds → r.Holds` |
 | `Admit.product` (EC-P) | `e`'s claim is a product serving claim (`Requirement.Serves` with the condition of `SatisfiedAllowing`), and the ask is `SatisfiedAllowing` over all claims |
 | `Admit.holds_of_proven` (EC8) | admission at `proven` gives `r.Holds` |
-| `admit_antimono`, `admit_of_append` (EC10) | admission over a list is admission over every sublist that contains the witness |
+| `admit_antimono`, `admit_of_append` (EC10) | admission over a list is admission over every sublist that contains the witness; evidence appended can still admit through a new witness |
 | `cidR_of_serves`, `admit_of_unread`, `admitD_hit_iff` (D-hit), `Cache.lookup_admit_iff` | D's fast path and an evidence-only cache are equivalent to admission |
 | `LinkE.meets_of_proven`, `AdoptedE.meets_of_proven` | at `proven`, the conclusion of `Fit.meets` on C′ and on B |
 | `adapters_agree` | both adapters compute the same contract for the same subject and function |
@@ -118,24 +133,37 @@ In the A and B columns, an entry is the Boolean that the product's `adopts` retu
 `true` on a misuse is a counterexample. In C and D the entry is the outcome of the `Admit`
 theorem. ✓ means the misuse is refused; ✗ means it is admitted.
 
-| control | witness | A | B-prev | B-full | B-full (naive id) | B-full′ | C | D |
-|---|---|---|---|---|---|---|---|---|
-| K1 within 2 → exact | `fixedImpl` `[0, 65535]` | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| K2 within 4 → within 1 | as K1 | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| K3 other reference | differential against `direct` | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| K4 other range | `[0, 65535]` → `[0, 93623]` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| K5a other implementation, other subject | `split` → `fixedImpl` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| K5b other implementation, same subject | `fixedImpl` → `⟨fixedSubject, splitImpl⟩` | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
-| K6 other convention, labelled `flip` | `flipConvention` → `wordConvention` | ✗ | ✗ | ✓ | ✓ | ✗ | ✓ | ✓ |
-| K6b other convention, labelled `word` | as K6 | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
-| K7 other environment | `[envFloat32]` against allowed `[toolCompiled]` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| KREF refutation at 93624 | tested `[65536, 100000]` + `c3` | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ (shared id) | ✓ |
-| KREF-C refutation under another free id | as KREF | n/a | n/a | n/a | n/a | n/a | ✗ (`KREF_C_limit`) | ✓ (`KREF_C_fixed_by_D`) |
-| KREF2 weaker refutation, stronger ask | exact `[65536, 100000]` + `c3` | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
-| KSUP supporting claim of another function | tested false exact + mixed proof `[0, 93623]` | ✗ | ✗ | ✓ | ✓ | ✗ | ✓ | ✓ |
-| KSR same-range weaker record (witness level) | see §4 | not run | — | — | — | — | ✓ | ✓ (same `Admit`) |
-| KID equal `cidR`, other function | K5b's record on `hit` | n/a | n/a | n/a | n/a | n/a | n/a | ✓ |
-| KCOL naive collision | `"a/b","c"` against `"a","b/c"` | n/a | n/a | collision-free | collision | n/a | n/a | n/a |
+The column "required true?" (post hoc, D15) says whether the contract the misuse asks for holds.
+Where it is true, a ✗ is a misuse of logic only: the evidence does not support the ask, but the
+ask happens to be true. Where it is false, a ✗ admits a false contract, which is semantic harm.
+The EC7 witnesses (§4) give the semantic form of each row.
+
+| control | witness | required true? | A | B-prev | B-full | B-full (naive id) | B-full′ | C | D |
+|---|---|---|---|---|---|---|---|---|---|
+| K1 within 2 → exact | `fixedImpl` `[0, 65535]` | false at 10 [proof: `required_false`] | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| K2 within 4 → within 1 | as K1 | true [meas, in `research/realization-evidence/`; not proved here] | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| K3 other reference | differential against `direct` | true [proof: `required_true`] | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| K4 other range | `[0, 65535]` → `[0, 93623]` | no scheme admits | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| K5a other implementation, other subject | `split` → `fixedImpl` | no scheme admits | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| K5b other implementation, same subject | `fixedImpl` → `⟨fixedSubject, splitImpl⟩` | true [proof: `required_true`] | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
+| K6 other convention, labelled `flip` | `flipConvention` → `wordConvention` | true [proof: `required_true`] | ✗ | ✗ | ✓ | ✓ | ✗ | ✓ | ✓ |
+| K6b other convention, labelled `word` | as K6 | true [proof: `required_true`] | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
+| K7 other environment | `[envFloat32]` against allowed `[toolCompiled]` | no scheme admits | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| KREF refutation at 93624 | tested `[65536, 100000]` + `c3` | false at 93624 [proof: `required_false`] | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ (shared id) | ✓ |
+| KREF-C refutation under another free id | as KREF | as KREF | n/a | n/a | n/a | n/a | n/a | ✗ (`KREF_C_limit`) | ✓ (`KREF_C_fixed_by_D`) |
+| KREF2 weaker refutation, stronger ask | exact `[65536, 100000]` + `c3` | false at 93624 [proof: `required_false`] | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
+| KSUP supporting claim of another function | tested false exact + mixed proof `[0, 93623]` | false at 10 [proof: `required_false`] | ✗ | ✗ | ✓ | ✓ | ✗ | ✓ | ✓ |
+| KSR same-range weaker record (witness level) | see §4 | true (`ksrE`) | not run | — | — | — | — | ✓ | ✓ (same `Admit`) |
+| KID equal `cidR`, other function | K5b's record on `hit` | true (as K5b) | n/a | n/a | n/a | n/a | n/a | n/a | ✓ |
+| KCOL naive collision | `"a/b","c"` against `"a","b/c"` | n/a | n/a | n/a | no collision for this pair | collision | n/a | n/a | n/a |
+
+So the harmful ✗ cells are: A on K1 and KSUP; B-prev and B-full′ on KREF2 and KSUP; B-full and
+the naive id on KREF and KREF2; C on KREF-C. The other ✗ cells (A on K2, K3, K5b, K6, K6b; every B
+variant on K5b and K6b; B-prev and B-full′ on K6; B-prev on K3) admit a contract that is true, by
+evidence that does not support it.
+
+KCOL is a collision of the naive serialisation for one pair of keys. That the prefixed
+serialisation never collides (injectivity) is a hypothesis [hyp] (§12).
 
 Theorem names: `K<n>_ids` (the five id-only columns, in the order A, B-prev, B-full, B-full′,
 naive), `K<n>_C` and `K<n>_D`; likewise `KREF*_`, `KSUP_`, `KF1_`, `KID` and `KCOL`.
@@ -144,11 +172,22 @@ naive), `K<n>_C` and `K<n>_D`; likewise `KREF*_`, `KSUP_`, `KF1_`, `KID` and `KC
 
 | case | A | B-prev | B-full | naive | B-full′ | C | D |
 |---|---|---|---|---|---|---|---|
-| KREF3: `within 65536` on `[65536, 93624]`, which is true, beside `c3` | refused | admitted | admitted | admitted | admitted | refused | refused |
-| KF1: exact proof of `split` beside a tested `within 2` record, same range, proven ask | refused | refused | refused | refused | refused | refused | refused |
+| KREF3: `within 65536` on `[65536, 93624]`, true (`kref3_holds`), beside `c3` | refused | admitted | admitted | admitted | admitted | refused (shared id); admitted with separate ids | refused |
+| KF1: exact proof of `split` beside a tested `within 2` record, same range, proven ask; required true (`KF1_true`) | refused | refused | refused | refused | refused | refused (shared id); admitted with separate ids | refused |
+| KCONV (post hoc): true tested `within 2` record under the plain convention, beside a true refutation under `flipConvention` | not run | not run | not run | not run | not run | admitted | refused |
+| KFUN (post hoc): proof of `fixed` within 2, beside a true tested record of `splitImpl` under `fixed`'s subject, proven ask | not run | not run | not run | not run | not run | admitted | refused |
 
 In KF1, the B schemes refuse for another reason. Their ask carries `within 2`, so it reads only the
 tested record, and the exact proof is never read (the R1 incompleteness).
+
+**C's costs are conditional; D's are not** (post hoc, D13). In the registered KREF3 and KF1, C
+refuses only because the fixtures file both records under one id. With the second record under its
+own free id, C admits (`KREF3_C_distinct`, `KF1_C_distinct`), at the price that C then also misses
+the refutation of KREF-C. D recomputes every id as `cidR`, so it refuses in both arrangements.
+`cidR` leaves out the convention and the function, so D's over-refusal also reaches records about
+the same subject under another convention (`KCONV`: the refutation `kconvR` is genuine,
+`kconvR_false`) and about another function under the same subject (`KFUN`: the record `kfunM`
+is true, `kfunM_holds`). C admits both [proof].
 
 ## 3. Allowed reuse (stronger to weaker)
 
@@ -158,7 +197,7 @@ tested record, and the exact proof is never read (the R1 incompleteness).
 | R2 within 1 ⇒ within 4 | `fixedImpl`, run (max 1), `[0, 65535]` | within 4, `tested` | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 | R3 wider range | `fixedImpl` within 2 proof `[0, 93623]` | `[65536, 93623]`, `proven` | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | R4 fewer assumptions | env `[]` | allowed `[envFloat32]`, `proven` | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ |
-| R5 several pieces on one implementation | proof T1, run T2, refutation at 93624 | T1 `proven` ✓, T2 `tested` ✓, `[65536, 93624]` refused | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| R5 several pieces on one implementation | proof T1, run T2, refutation at 93624 | T1 `proven` ✓, T2 `tested` ✓, `[65536, 93624]` refused for want of covering evidence | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | R6 within 0 ⇒ exact | `split` within 0, proof | exact, `proven` | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 
 The direction of the range row: the required range must lie inside the provided one. The converse
@@ -166,6 +205,11 @@ is K4, which every scheme refuses.
 
 A admits R1–R6, but it also admits K1 and K2: one free id makes reuse and misuse look the same to
 it.
+
+R5's tier T3 is refused because no piece of evidence covers `[65536, 93624]`, not because of the
+refutation `krefR`: the precedence of a refutation is tested by KREF, whose mutant `KREF_mut`
+attributes the refusal to the product's check. KREF2 and KREF3 have no mutant of their own, so
+their refusals are not attributed to the refutation by a theorem [code].
 
 ## 4. Mutants and vacuity
 
@@ -196,13 +240,16 @@ No property of the core is vacuous at the `Serves` level. At the `Admit` level, 
 environment rows are redundant with the product, as the amendment predicted. They are kept,
 because `serves_sound` needs the range row.
 
+The parameter-names row is never mutated: `servesKeyM` keeps `params`, and no control varies the
+names. Its power is not shown [code].
+
 ## 5. S2: `Valued2` with the six ties
 
 | tie | held by | theorem |
 |---|---|---|
 | target implementation | `Valued2.handle` and `tied` (a proof, functions included) | `Valued2.about_run`, `K9a` |
 | mathematical contract | each value is an `Evid` with an `EContract` | `Valued2.tie` |
-| input range | `usable`: the use's range lies inside the evidence's | `Valued2.proven_sound` (bound on the use's range) |
+| input range | `usable`: the use's range lies inside the evidence's; at selection, the use's range is the ask's `Bounds` | `Valued2.proven_sound` (the use's range), `ForAsk.proven_sound` (the need's inputs), `K8_under_mutant` |
 | error definition | `usable`: equal definitions | `Valued2.tie` |
 | environment and assumptions | `usable`: `e.env ⊆ u.env`; `env_eq` ties it to the claim | `KENV_S2` |
 | evidence kind | `metricOf`: proof → `maxErrorProven'`, exhaustive run → `maxErrorObserved`, sampled run or estimate → `maxErrorEstimated` | `kind_of_metric`, `Valued2.tie` |
@@ -210,6 +257,38 @@ because `serves_sound` needs the range row.
 - The subject is not a field: `Valued2.subject = handle.subject`.
 - The use's convention is a proof argument of `toCandidate`.
 - The candidate passes every claim of its evidence to the product's check.
+
+### Selection for an ask (post hoc, D14)
+
+As first built, the range, error-definition and environment ties lived only in the `usable`
+filter inside `toCandidate u`. The product `Selection.Candidate` it returns records no `u`, and a
+`Use` was written by hand, not computed from a need. So a candidate built for the honest range of
+`direct` passes a proven bound of 0 under any profile it is handed (`S3_probe_raw`) [proof]. This
+is a property of the product's candidate type and stays a limit.
+
+The selection of this design now takes an ask:
+
+- `SelAsk α` holds a product `Need`, the use's convention, `Bounds need conv`, the parameter names
+  and the allowed names. `SelAsk.use` computes the `Use` from it (error definition `.model`, range
+  `bounds.intervals`, environment `allowed`), as the adapters compute a required contract.
+- `ForAsk m a` holds a `Valued2` and the proof that its convention is the ask's. Its type is
+  indexed by the ask, so a candidate for one ask is not a candidate for another.
+- `selectFor a q c` is `exclusions q` over the candidate and profile computed for `a`.
+
+Theorems [proof]:
+
+| name | statement |
+|---|---|
+| `ForAsk.tie` | every value of a candidate for `a` comes from evidence with the candidate's handle, the ask's convention, the model's error definition, the ask's parameter names, a range covering the ask's bounds and an environment inside the allowed names, under the metric of its kind and with its tolerance: all six ties, stated on the ask |
+| `ForAsk.proven_sound` | S2-2 against the need: a proven value bounds the error on every input that `need.space` admits |
+| `K8_ask` | under the full-word ask (`needFull`, `boundsFull`), `direct` is excluded as `missing maxErrorProven'`; under the honest ask (`needDirect`, `[0, 613566756]`), it passes with 0 |
+| `K8_under_mutant` | with `usable` minus its range row (`usableM`), the full-word ask admits `direct` at a proven bound of 0 again, by `selectForM` and on the raw candidate alike |
+| `S3_probe_caught` | no candidate for the full-word ask, with any evidence, carries a proven value 0 for `directImpl` |
+
+What this does not change: `toCandidate` and the product's `Selection.Candidate` still carry no
+use, so a caller who bypasses `selectFor` gets the probe's behaviour back. Proven values get no
+profile entry: they are sound by `ForAsk.proven_sound`, but a refutation of a proven claim is not
+read by the selection. Estimated values are never read against claims either.
 
 Worked values for E6, `fixedImpl` on `[0, 65535]`, with proof within 2, observed 1 and estimate 1
 [proof]:
@@ -221,8 +300,8 @@ Worked values for E6, `fixedImpl` on `[0, 65535]`, with proof within 2, observed
   - `bound maxErrorProven' 1` excludes with `violates … 2`;
   - a full-word use is excluded as `missing maxErrorObserved`.
 
-The observed value of 1 comes from the previous study's compiled run on its host [meas there]. It
-was not re-run here.
+The observed value of 1 comes from the compiled run of `research/realization-evidence/` on its
+host [meas there]. It was not re-run here.
 
 ### The direct / bound-0 regression control (K8)
 
@@ -235,6 +314,8 @@ was not re-run here.
   - A full-word use is excluded as `missing maxErrorProven'`.
   - The use on `[0, 613566756]` is admitted with value 0.
   - Over every word, the contract is false, so no proof-kind evidence for it can be built.
+- **Mutant** (`K8_under_mutant`, post hoc) [proof]: without the range row of `usable`, the
+  full-word use admits `direct` at 0 again. The range row is what closes K8.
 
 ### Subject ↔ implementation (K9)
 
@@ -273,7 +354,17 @@ function agree. Through the product's needs and bounds, these were stated on bot
 - `R6`, with the conclusion of `Fit.meets` on both (`r6_meets`);
 - R5's tier T2 (`t2Link`, `t2Adopted`).
 
-The other controls carry over through `adapters_agree` and are not restated (D4).
+What carries over is narrower than first stated (post hoc, D4 revised). `adapters_agree` equates
+the two adapters' outputs; it does not show that a need and bounds exist whose output is a given
+core contract. A control carries over only to a need whose bounds produce its required contract:
+
+- shown by a theorem on both adapters: K1, KSUP (`needSmall`), K5b, K6 (`needApprox`), R5-T2
+  (`needT2`) and R6 (`needFull`);
+- a fixture need produces the contract by the same definitional reduction, not restated [code]:
+  K3, K6b and K7 (`needApprox`, with `allowed := [toolCompiled]` for K7);
+- no fixture need produces the contract, so nothing is shown on the adapters: K2 (no need asks
+  within 1), K4 (no need on `[0, 93623]`), K5a, KREF, KREF-C and KREF2 (no need on
+  `[65536, 100000]`), KREF3, KSR, KF1, KCONV, KFUN and R1–R4.
 
 **Threat to validity for the B-versus-C′ comparison.**
 - On this core, B's `CandidateRealization.domain`, `accuracy` and `claim` are not read, and only
@@ -283,7 +374,13 @@ The other controls carry over through `adapters_agree` and are not restated (D4)
 
 ## 7. Predictions against outcomes
 
-- **H1 (C and D are safe and permissive): not refuted.**
+- **H1 (C and D are safe and permissive): not refuted, under D9's witness-level reading of KSR.**
+  - The amended H1 is refuted if C or D admits KSR. Both admit it (`KSR`): `Admit` holds through
+    `ksrF`, a proof of the same function over a wider range, which is a legitimate support.
+  - The amendment's KSR row names the witness `e`, and at that level the check refuses: with
+    `ksrE` as the witness, `eServesB … ksrE = false`, while the registered two-call form accepts
+    it. H1 holds only under that witness-level reading (D9); under the letter of "admits KSR" it
+    would be refuted.
   - C and D refuse K1–K7, K5b, K6b, KREF, KSUP and KID, and D refuses KREF2.
   - Both admit R1–R6.
   - EC1–EC6 are non-vacuous at the `Serves` level.
@@ -299,13 +396,18 @@ The other controls carry over through `adapters_agree` and are not restated (D4)
     environment, so it **admits R3 and R4** [proof: `R3_ids`, `R4_ids`]. The clause was a drafting
     error carried over from B-full. The outcome stands as measured.
 - **H4 (S2 ties): not refuted.** S2-1, S2-2 and S2-4 are proved, K8 is closed and K9a is not
-  expressible.
+  expressible. As first built, three of the six ties held only at `toCandidate u`, for a use
+  written by hand; the ask-indexed selection (D14, post hoc) states all six on a use computed from
+  a need, and the product's candidate type still records no use (`S3_probe_raw`).
 - **H5 (one layer, two bases): refuted on the import clause.**
   - `Core.lean` names no declaration of `DesignB` or `DesignC2` [code: grep].
   - But it imports the copied `Accuracy.lean`, for `Reference`, `UlpUnit`, `Specials` and
     `Encoding`. That file imports `F32.lean`, which imports `DesignB.lean`.
   - Removing the edge needs those four inductives moved out of a copied file, and the copied files
     are not edited.
+  - `Schemes.lean`, whose D part belongs to the minimal product candidate, also imports the copied
+    `Properties.lean`, which imports `Fixtures.lean` and through it `DesignB`, `DesignC` and
+    `DesignD` [code].
   - The size clause holds: 3 declarations per adapter, against a prediction of at most 6.
 
 **Cell-level mismatches:**
@@ -314,6 +416,7 @@ The other controls carry over through `adapters_agree` and are not restated (D4)
 |---|---|---|---|
 | KF1, B-prev / B-full / B-full′ | admitted | refused | the ask's id carries `within 2`, so only the tested record is read; this is B's incompleteness, not F1 |
 | KSUP, B-full | ✗ | ✓ | `ksupF` is over `[0, 93623]`, so its range-specific id differs from the ask's. A same-range `ksupF` would be defeated by `ksupE` under F1. KSUP's misuse in B is K5b, which B-full admits |
+| KSUP, B-full (naive id) | ✗ | ✓ | as for B-full: the naive id also carries the range, so `ksupF`'s id differs from the ask's |
 | K6, B-full′ | not stated | ✗ | `cidFullP` omits the convention label |
 | H3, B-full′ R3, R4 | refused | admitted | see H3 |
 | H5 import | no import | transitive import | see H5 |
@@ -328,7 +431,10 @@ The other controls carry over through `adapters_agree` and are not restated (D4)
   the label is false. `KREF_ids` holds when the refutation's range differs from the ask's.
 - **B-full′:** `K5b_ids` and `K6_ids` hold always. `KREF2_ids` holds when the refutation is of
   another accuracy.
-- **C:** `KREF_C_limit` holds when the refutation is filed under another free id.
+- **C:** `KREF_C_limit` holds when the refutation is filed under another free id. The same
+  condition removes C's costs (`KREF3_C_distinct`, `KF1_C_distinct`).
+- **D (costs, not misuses):** `KREF3_D`, `KF1_D`, `KCONV` and `KFUN` hold whenever the records
+  share subject, error definition and parameter names, whatever their ids.
 
 ## 8. Measures
 
@@ -337,7 +443,7 @@ The other controls carry over through `adapters_agree` and are not restated (D4)
 | guarantee | the product's check only; no contract | as A, plus whatever the id encodes; never the function or the convention | `serves_sound`, EC8, EC-P, EC10 [proof] | as C, plus D-hit and `cidR` checked by the type (`EvidD.id_eq`) |
 | refutations read | when the issuer shares ids | B-full: never across ranges; B-full′: never across accuracies | when the issuer shares ids (KREF-C) | always within one subject, error definition and names |
 | permissive | R1–R6, and also the misuses | refuses R1, R2, R6 (and R3, R4 for B-full) | R1–R6 | R1–R6 |
-| cost | KREF3, KF1 | KF1 | KREF3, KF1 | KREF3, KF1 |
+| cost | KREF3, KF1 (shared ids) | KF1 | KREF3, KF1, only when the issuer shares ids | KREF3, KF1, KCONV, KFUN, whatever the ids |
 | user-written facts left unchecked | the id, the subject | the subject; the label | none for admission; the record's truth (K8f, K9b) | the same as C |
 
 **Extensibility [code]:**
@@ -367,9 +473,12 @@ The other controls carry over through `adapters_agree` and are not restated (D4)
 | Core | 29 | 16 |
 | Schemes | 23 | 5 |
 | Fixtures | 17 | 18 |
-| Controls | 50 | 90 |
+| Controls | 56 | 101 |
 | Adapters | 12 | 12 |
-| ValuedS2 | 30 | 20 |
+| ValuedS2 | 43 | 26 |
+
+Counted by `grep` over lines starting with `def`, `structure`, `inductive`, `abbrev` or
+`instance`, and with `theorem`. Before the post-hoc changes: Controls 50 / 90, ValuedS2 30 / 20.
 
 The minimal product candidate is Core plus D's part of Schemes. It is not counted separately.
 
@@ -381,9 +490,11 @@ The minimal product candidate is Core plus D's part of Schemes. It is not counte
   `goodFor_iff` proves it equal to `SatisfiedAllowing`'s condition.
 - **D3.** In the B columns, the ids are assigned at judgement time (`admitB idf`), and the
   evidence keeps its fixture ids.
-- **D4.** The controls are stated through both adapters only for K1, K5b, K6, KSUP, R5-T2 and R6.
-  The rest carry over by `adapters_agree` and by definitional equality, without a theorem of their
-  own.
+- **D4** (revised post hoc). The amendment promised every control on both adapters. They are stated
+  through both only for K1, K5b, K6, KSUP, R5-T2 and R6. Of the rest, K3, K6b and K7 have a
+  fixture need that produces their contract, without a theorem; the others have none, and their
+  carry-over is not shown (§6). The first version of this item claimed that the rest carry over
+  by `adapters_agree`, which is more than that theorem says.
 - **D5.** KCOL's predicted cost under D (a spurious refusal through a colliding id) was not built.
   Only the collision itself was.
 - **D6.** The optional code-derived handle (P0-opt) was not built, so K9b remains a limit.
@@ -394,6 +505,29 @@ The minimal product candidate is Core plus D's part of Schemes. It is not counte
   for the check path. A smaller-range claim never reaches the check, because `usable` filters by
   range first.
 - **D11.** The user lines are counted by hand [code], not by a committed script.
+- **D12.** During the build of the first results, one edit to `EvidenceContracts/Core.lean` was
+  made by a Python script rather than by hand: it replaced the dot-notation `.req` on an ask (which
+  Lean resolved to another namespace's field) with the function `qOf`. The study's working rule
+  was to edit files by hand only. After the edit the file was rebuilt, and every check of §10 ran
+  on it. The committed file agrees with the amendment's design (§1, D1, D2) [code].
+- **D13** (post hoc). Added after review: `KREF3_C_distinct`, `KF1_C_distinct` (C's costs with
+  separate ids), `KCONV` and `KFUN` (D's over-refusal across conventions and functions under one
+  subject), with `kconvReq_holds`, `kconvR_false` and `kfunM_holds`.
+- **D14** (post hoc). Added after review: `SelAsk`, `ForAsk`, `selectFor`, `ForAsk.tie`,
+  `ForAsk.proven_sound`, `needDirect`/`boundsDirect`, `askFull`/`askDirect`, `K8_ask`, the K8
+  mutant (`usableM`, `Valued2.valuesM`, `selectForM`, `K8_under_mutant`), `S3_probe_raw` and
+  `S3_probe_caught`. `Valued2`, `toCandidate`, `profile` and every earlier S2 theorem are
+  unchanged.
+- **D15** (post hoc). Added after review: the "required true?" column of §2 with
+  `required_true` and `required_false`; `kref3_holds` (KREF3's truth, first stated in a comment
+  under the label [proof] without a theorem) and `KF1_true`.
+- **D16.** `Cache` was planned as `List (String × EvidD)` with an `insert` invariant. It was built
+  as `List (EvidD)`, keyed by each entry's own `id_eq`; the equivalence with admission still holds
+  (`Cache.lookup_admit_iff`).
+- **D17** (post hoc). Wording and records only: the previous study is named by its path; the
+  docstring of `admit_of_append` is restricted to a witness already in the list; comments that
+  referred to the review process were reworded; `evidOfRealization` is now listed in the files
+  table and its axioms are printed. Axioms.lean grew from 177 to 197 entries.
 
 ## 10. Checks run
 
@@ -406,8 +540,9 @@ The minimal product candidate is Core plus D's part of Schemes. It is not counte
 - C1: the product is unchanged against `fee578ce` (`std`, `Evidentc`, `Evidentc.lean`, the root
   Lake files, `scripts`, `experiments`, `docs`).
 - `lake build RealizationEvidence EvidenceContracts` completes (107 jobs).
-- `check-axioms.py check --count 177` accepts all reports, which use only propext,
-  Classical.choice and Quot.sound. The list of theorems equals the theorems declared.
+- `check-axioms.py check --count 197` accepts all reports (178 theorems and 19 definitions), which
+  use only propext, Classical.choice and Quot.sound. The list of theorems equals the theorems
+  declared.
 - Control H: `forged_holds`, proved by `sorry`, is rejected.
 
 ## 11. Recommendation and author decisions
@@ -425,9 +560,20 @@ product change, it would be one additive module beside `Evident.Computation.Real
 `Handle`, `ErrorDef`, `EContract`, `Serves`, `Evid`, `Admit`, `cidR` and `EvidD`. No existing
 declaration would change.
 
+**The cost side** (post hoc, D13). The C/D choice is a trade, not a dominance:
+
+- C's over-refusal (KREF3, KF1) arises only when the issuer files related records under one free
+  id, and that is the same convention C's refutation reading rests on (KREF-C). With separate ids,
+  C admits those true contracts and misses the refutation of KREF-C.
+- D refuses KREF-C, and pays for it unconditionally: KREF3 and KF1 in every arrangement of ids,
+  and also any refutation or weaker record of the same subject under another convention (KCONV)
+  or of another function under the same subject (KFUN), since `cidR` omits both.
+- Whether those refusals matter depends on how often one subject carries several conventions or
+  functions; this study has no measure of that [hyp].
+
 These stay with the author:
 
-- whether to take D, and with it the over-refusal it costs (KREF3, KF1);
+- whether to take D, and with it the over-refusal it costs (KREF3, KF1, KCONV, KFUN);
 - whether record integrity (K8f, K9b) is to be addressed, for example by a subject computed from
   generated code, which is a change in the plan modules;
 - whether the product's selection gets an allowing form (KENV-S2);
@@ -438,8 +584,18 @@ These stay with the author:
 ## 12. Not established
 
 - the truth of any record: a record may be false, as K8f and K9b show;
+- K2's required contract (`fixedImpl` within 1 on `[0, 65535]`) rests on a run of
+  `research/realization-evidence/` [meas there]; it is not proved here;
 - that `cidPrefixed`/`cidR` is injective [hyp]. D does not need it for safety;
+- **for P1:** that D always reads refutations (KREF-C fixed by D) is shown for P0's ids only. The
+  P1 amendment's `idOf` appends a tag to `cidR` for every non-proof tag, so a tagged tested record
+  and an untagged refutation would no longer share an id there, unless every refutation is filed
+  under every tag (the fan-out that amendment describes, which nothing enforces in P0). P1 must
+  re-check refutation precedence under its own ids; this P0 result does not carry over to them;
+- that the S2 selection is the only path: `toCandidate` and the product's candidate type record no
+  use, so a caller that bypasses `selectFor` loses the range tie (`S3_probe_raw`);
 - the predicted cost of a `cidNaive` collision under D (D5);
 - semantics for error definitions other than the product's, and for environments;
 - the code-derived handle (D6);
-- the observed maximum of 1 on any host other than the one that measured it in the previous study.
+- the observed maximum of 1 on any host other than the one that measured it in
+  `research/realization-evidence/`.
