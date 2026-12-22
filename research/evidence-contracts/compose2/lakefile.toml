@@ -1,0 +1,14 @@
+# Compose2: a composite rule that tells sampled from exhaustive runs
+# (PREREG-COMPOSE2.md, its "Review response" section included).
+# Requires the composed-guarantee study by path, which brings the location and weakest-record
+# studies and the parent research package; reuses their modules and changes none of them. Reads
+# the product and changes none of it. No mathlib.
+name = "evidence-contracts-compose2"
+defaultTargets = ["Compose2"]
+
+[[require]]
+name = "evidence-contracts-compose"
+path = "../compose"
+
+[[lean_lib]]
+name = "Compose2"
