@@ -13,6 +13,8 @@ the trial, and S2 does not use it.
 This version applies an independent review of the first S2 draft and a re-review of the revised
 draft (15.15). The re-review found no critical issue.
 
+The pre-run checklist and the registration text are in `PRE-RUN.md`.
+
 ## Changes against S1, with reasons
 
 | # | Change | Section | Reason |
@@ -36,55 +38,57 @@ draft (15.15). The re-review found no critical issue.
 | 17 | End states: `complete` only with no `infeasible` shard; `finished-with-unrunnable` added. An `infeasible` shard counts as nothing in any total. A `stopped` event | 15.11 | Review: a run could have been `complete` with unrun cells |
 | 18 | Redaction: area labels instead of paths, no user, host, mount or device names, and an app-specific machine ID. The 14.1 copy excludes `paths.local` and `ledger-git/` | 15.9, 15.13 | Review, and public-repository hygiene |
 | 19 | Time reserved for the repeats is a «PENDING» choice in the amendment itself | 15.6a | Re-review |
+| 20 | Record channel (P2), a dedicated issue, with no ruleset and no test push; (P1) only after a separate approval. (P1-batch), (P0) and the CodeQL exemption struck. Nothing is pushed | 15.3a, 15.4, 15.9, 15.10 C | Maintainer's decision, 2026-12-22 (Q1) |
+| 21 | Nonce in every result | 15.3b | Maintainer's decision, 2026-12-22 (Q2) |
+| 22 | For `2.build.T` only, the no-op rebuild time after a content-hash match; the `build` kind unchanged | 15.7, 15.10 B1 | Maintainer's decision, 2026-12-22 (Q3) |
+| 23 | Estimation build of the registered mutants, hashes checked first, with what it may observe | 15.9, 15.10 B3 | Maintainer's decision, 2026-12-22 (Q4) |
+| 24 | Reserve `RES` for the repeats from the first shard | 15.6a, 15.7 | Maintainer's decision, 2026-12-22 (Q5) |
+| 25 | Strict one-measurement rule kept; three `path-grid` cases printed | 15.7, 15.10 P1 | Maintainer's decision, 2026-12-22 (Q6) |
+| 26 | Deadline as an interruption approved, with what never is one, the interruption fields and the scope | 15.7, 15.11, 15.13 | Maintainer's decision, 2026-12-22 (Q7) |
 
-## Open questions for the maintainer
+## Questions for the maintainer
 
-1. **Record channel (15.3a).** The options are:
-   - (P1), with likely about 330 CodeQL runs;
-   - (P1-test), which pushes once under the ruleset before S and watches for runs;
-   - (P1-batch), one push per invocation;
-   - (P2), a dedicated issue;
-   - (P0), an unprotected branch.
+### Answered on 2026-12-22 (questions 1–7)
 
-   **Recommended: (P1-test), then (P2) if any run starts.** It leaves one permanent branch,
-   `run-ledger/preflight-check`.
-2. **Nonce (15.3b).** Option N adds 32 random bytes to each body, so that a guessed body cannot be
-   confirmed from the published hash. Option 0 discloses that it can. **Recommended: N.**
-3. **A build shard unrunnable in advance.** If T's build from nothing gives
-   `1.5 · time > FRESH`, the run would end at step 2. The options are:
-   - a longer window for build shards, run detached;
-   - using the preflight's no-op rebuild time, after a check that T's build products are
-     unchanged;
-   - Lake's own resumption, treating the build as progressive.
+The maintainer answered questions 1–7 on 2026-12-22. The answers are binding. They are listed in
+15.1a of the amendment and applied where it says, each marked "maintainer's decision,
+2026-12-22".
 
-   **Recommended: the second**, with the check made by **content hash**: the SHA-256 of every
-   file under T's `.lake/build`, recorded by the preflight and compared at `2.build.T`. Sizes or
-   file lists are not enough. This is a change to S1, so it needs review.
-4. **`B_S` without building the mutants.** Is building the registered mutants before S inside
-   section 8.2, item 1? Their elaboration is already recorded. **Recommended: yes, and say so in
-   section 12.**
-5. **Ceiling and the repeats (15.6a).** Option H reserves the two repeats' `need` before every
-   step 7 shard, so that the reproducibility control is kept and step 7 is cut earlier. Option 0
-   does not reserve. **Recommended: H.**
-6. **One-measurement unrunnable.** Under S1's restored start rule, a single slow verified shard
-   of a kind (for example one 75-minute `path-grid` shard) makes every later shard of that kind
-   unrunnable. The run then ends each remaining path of step 7 at once. The label and the
-   induced-end rule disclose it, but the rows are lost. The options are:
-   - keep it as written (strict);
-   - exclude from `V`, before S, a shard whose own record shows a suspend or load above the
-     thresholds. This loosens S1's estimate, so it needs review.
+1. **Record channel: (P2), a dedicated issue.** Statically, no workflow file of `main` (at `fee578c`)
+   can run on a push to `run-ledger/**`: every `push` trigger is `branches: [main]`
+   (`acceptance.yml:22–23`, `experiments.yml:17–18`, `gpu-conformance.yml:26–27`), and
+   `commit-messages.yml` and `lean-upstream.yml` have no `push` trigger. No file uses
+   `branches-ignore`. The recorded CodeQL runs (event `dynamic`) are on `main` and on pull request
+   refs only. The open case is CodeQL default setup on a branch protected only by the new
+   ruleset. No protection change was approved, so no ruleset is added and no test push is made:
+   the channel is **(P2), a dedicated issue**, and answer 1 overrides D3. A test push would
+   decide between (P1) and (P2) only if a ruleset were separately approved. CodeQL and every
+   protection stay as they are (15.3a).
+2. **Nonce.** Option N, a fresh nonce in every result (15.3b).
+3. **Build of T longer than the window.** The no-op rebuild time is used only after the content
+   list (path, size, SHA-256 of every file of T's `.lake/build`) equals the preflight's record.
+   Only `2.build.T`'s planned value may be replaced; the `build` kind keeps the largest of B1,
+   B2 and B3, and T's measured time counts in its `V` (answer 6). So while B1 exceeds the window,
+   `2.build.packages` is still unrunnable. Listed as a third exception for review (15.7, 15.13).
+4. **`B_S`.** The registered mutants M1–M14 are built for the estimate, apart from any preview of
+   results. What the build may observe (time, peak memory, bytes, whether the `.olean` was
+   written) and must not (messages, inspection, any run of a mutant) is fixed in 15.9, before S.
+5. **Repeats.** Option H, with the reserve `RES` from the first shard of the run (15.6a).
+6. **One slow measurement.** The strict rule is kept. The alternative of excluding a shard from
+   `V` is struck. The projection prints three `path-grid` cases as assumptions (15.7, 15.10 P1).
+7. **The driver's deadline.** Approved explicitly as a change of B3. A failure of the checked
+   object, a check's timeout, a mismatch and an abnormal exit stay `error`. Every interruption
+   line records cause, time, progress and resumes. The limits on resuming stay. It applies to
+   this supplement and to supplementary trials registered after 2026-12-22 only; no past verdict
+   changes (15.7).
 
-   **Recommended: keep as written**, and check before S, with the preflight's projection, that
-   `path-grid` leaves room under `FRESH` in every one of these cases:
-   - the planned 12 min: 1.5 × 12 = 18 min;
-   - step 10's worst rate of 14.7, about 36 ms per compared cell, so about 12 min per block;
-   - a cold-cache allowance for the first block of each invocation. That cost is unmeasured, so
-     a planned value (for example 10 min, as for the repeats) is printed as an assumption.
-7. **The driver's deadline (15.7). Needs the maintainer's approval.** It treats a shard that runs
-   past 110 min as an interruption, not as an `error`. Formally this **loosens S1's B3**, under
-   which a child's abnormal end is an outcome. The alternative is to make an overrun an `error`,
-   which is stricter but can end a path on a slow machine. **Recommended: as written, if the
-   maintainer approves it, and with review.**
+Also on 2026-12-22: the ceiling of about 60 h stays, only the existing compute resources are used,
+no new billing, no change to any existing protection, and no deletion of other research.
+
+### Still open (questions 8–12)
+
+These may stay as written if the reviewer agrees.
+
 8. **The thresholds** of the induced-end rule (60 s suspend, load above `WORKERS · 2`, another
    process above 10 % CPU), of `UP` (×2, at least 5 min), of the 25 % margin, of the preflight
    caps (8 h, 4 h), of the planned disk values of D3, and the three stalled starts.
@@ -103,12 +107,10 @@ draft (15.15). The re-review found no critical issue.
   - the labels, the deadline and the overrun rules;
   - signal interruptions, stalled starts and the induced-end rule;
   - the scope of an unrunnable shard, and each boundary row.
-- **The two exceptions to "nothing loosened":** the 14.8 correction (15.8) and the deadline as an
-  interruption (15.7).
 - **15.3–15.4 and 15.3a:**
   - that the chosen channel starts no unneeded workflow, CodeQL included;
-  - that the ruleset adds protection only;
-  - the (P1-test) push before S.
+  - that no ruleset is added and no protection changes;
+  - that the conditional (P1) path and its test push apply only after a separate approval.
 - **15.9–15.10:**
   - that every preflight item stays within section 8.2, in particular B3;
   - the scratch control copy built without inspection;
@@ -118,5 +120,8 @@ draft (15.15). The re-review found no critical issue.
 - **15.11:** the end states and the totals rule.
 - **15.2:** that (R) is limited to this supplement, and that the registered trial's
   **incomplete** verdict and stops stay.
-- Questions 1–7 must be answered before S. Questions 8–12 may stay as written if the reviewer
+- Questions 1–7 were answered on 2026-12-22. Questions 8–12 may stay as written if the reviewer
   agrees.
+- **The three exceptions to "nothing loosened"**, now including the content-hash reuse for
+  `2.build.T` (15.7).
+- **The estimation build (15.9)**: that it observes only what is listed.

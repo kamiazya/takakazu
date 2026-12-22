@@ -5,13 +5,14 @@ of 15.9.** It was revised after an independent review (15.15). It is to be revie
 S (15.14) and listed in sections 12 and 13 with the outcome. Like Amendment S1 (section 14), it
 is part of this preregistration, so its text is in S and hashed in `supplement/MANIFEST.sha256`.
 
-**Three choices are not settled here.** They are put to the maintainer as options, each marked
-«PENDING maintainer»:
-
-- 15.3a, the record channel;
-- 15.3b, a nonce in each result;
-- 15.6a, time reserved for the repeats. Until the
-maintainer chooses, 15.3 and 15.4 describe (P1).
+**The seven questions that had to be answered before S are settled.** The draft put them to the
+maintainer (15.3a, 15.3b, 15.6a, and four rules of 15.7 and 15.10). The maintainer answered all
+seven on 2026-12-22. The answers are listed in 15.1a and applied in the sections they name. Each
+place that applies one is marked "maintainer's decision, 2026-12-22". **The record channel is
+(P2), a dedicated issue, and no test push is made**, because no ruleset is added (15.3a). Five
+questions stay open and may stay as written if the reviewer agrees: the thresholds of 15.7,
+15.8 and 15.9, `ENOSPC` during a shard, the comments on the pull request, a calendar limit, and
+repeating the preflight after a machine move (questions 8–12 of the notes).
 
 **Reason.**
 
@@ -35,9 +36,12 @@ maintainer chooses, 15.3 and 15.4 describe (P1).
   first cell, row, or definition of "caught" or "incomplete" in sections 0–14 changes.
 - The order of section 7 and the shard list of 14.2 are kept. A cell is checked by the same code
   whether the run is split or not.
-- No rule of sections 8 or 14 is loosened, with two exceptions listed for review in 15.13:
+- No rule of sections 8 or 14 is loosened, with three exceptions listed for review in 15.13:
   - the resume correction of 14.8 (15.8);
-  - the driver's own deadline, an interruption rather than an `error` (15.7).
+  - the no-op rebuild time for a build of T longer than the window, only after a content-hash
+    check (15.7). The maintainer decided it on 2026-12-22;
+  - the driver's own deadline, an interruption rather than an `error` (15.7). The maintainer
+    approved this change explicitly on 2026-12-22, with the limits of 15.7.
 
   Where this amendment and an earlier section differ on run discipline, the stricter applies,
   except for the decisions of 15.1.
@@ -64,10 +68,30 @@ amendment uses:
 | --- | --- | --- |
 | D1 | A run that meets the conditions of 14.9 is the **registered run of this supplement**, however many invocations it takes | 14.10: (R) chosen, (K) struck |
 | D2 | The external tool `age` is **not used**. No result is sealed | 14.11: the seal is struck |
-| D3 | Records go to a **protected, dedicated branch**, (P1) preferred | 14.4a: (P1) preferred. Its CI cost is returned to the maintainer in 15.3a |
+| D3 | Records go to a **protected, dedicated branch**, (P1) preferred | 14.4a: (P1) preferred. **Overridden on 2026-12-22 by answer 1 (15.1a):** no ruleset is added, so the channel is (P2), a dedicated issue (15.3a) |
 | D4 | The run has a **ceiling of about 60 h**, fixed here as `CEIL` = 216,000 s of used time | new (15.6) |
 
 These decisions are not open to the operator, and they do not change during a run.
+
+#### 15.1a The maintainer's answers of 2026-12-22
+
+The maintainer answered the seven open questions of the draft on 2026-12-22. The answers are
+binding, and nothing below goes beyond them. Like 15.1, they are not open to the operator and do
+not change during a run.
+
+| # | Question | Maintainer's decision, 2026-12-22 | Applied in |
+| --- | --- | --- | --- |
+| Q1 | The record channel | A push to a record branch must start no CodeQL or other run, or the channel is a **dedicated issue** (comments), (P2). No protection change was approved, so no ruleset is added and no test push is made: the channel is **(P2)**. Answer 1 overrides D3. CodeQL and every protection stay as they are | 15.3a, 15.4, 15.9, 15.10 C |
+| Q2 | A nonce | Option N: a fresh nonce in every result, so in every published `done` line's hash | 15.3b |
+| Q3 | A build of T longer than the window | The no-op rebuild time may be used only after the build products' **content hashes** are confirmed equal to the preflight's record | 15.7, 15.10 B1 |
+| Q4 | `B_S` | Building the registered mutants for the `B_S` estimate is approved. It is kept apart from any preview of results, and what it may observe is fixed here, before S | 15.9, 15.10 B3 |
+| Q5 | Time for the repeats | Option H: the repeats' time is reserved from the start | 15.6a, 15.7 |
+| Q6 | One slow shard | The strict rule stays: one measurement of a slow shard makes the remaining shards of its kind unrunnable | 15.7 |
+| Q7 | The driver's deadline | Approved explicitly, as a change of S1's B3: a stop by the driver's deadline, fixed before the run, is an interruption. A failure of the checked object, a check's timeout, a mismatch and an abnormal exit are never relabelled as interruptions. Every interruption records its cause, time, progress and resume count. The limits on resuming stay. It applies to this supplement and to supplementary trials registered after 2026-12-22 only | 15.7, 15.11, 15.13 |
+
+Also fixed by the maintainer on the same date: the ceiling of about 60 h (`CEIL`) stays, the run
+uses the existing compute resources only, no new billing, no change to any existing protection,
+and no deletion of other research (15.12).
 
 ### 15.2 14.10 resolved: (R)
 
@@ -97,6 +121,11 @@ These decisions are not open to the operator, and they do not change during a ru
 
 ### 15.3 The record channel under (P1)
 
+**Not used** unless the maintainer separately approves, before S, adding the ruleset below, and
+the test push of 15.3a then starts no run. The stated channel is (P2) (15.3a). The rules of
+this section, the ruleset id in the manifest (14.3) and the refusal for missing branch rules
+(14.5) apply under (P1) only. The disclosures at the end of this section hold under both.
+
 **The branch.** `run-ledger/<run id>` in the repository that carries S. Its rules, fixed now:
 
 - **History.** It is an **orphan** branch. Its first commit has no parent, and no commit of the
@@ -114,12 +143,14 @@ These decisions are not open to the operator, and they do not change during a ru
 - **Push.** Only with an explicit refspec: `git push origin HEAD:refs/heads/run-ledger/<run id>`.
   Never `--all`, `--mirror`, `--tags` or `--force`. A failed push pauses the run (step 6 of 14.4).
 
-**Protection.** Before S, the maintainer adds **one new ruleset** targeting
+**Protection**, under (P1) only. Before S, the maintainer would add **one new ruleset** targeting
 `refs/heads/run-ledger/**`. It is active, has no bypass actor, and has exactly the rules
 `deletion` and `non_fast_forward`.
 
 - It adds protection. It does not change, narrow or replace either existing ruleset (the default
-  branch's and the tags').
+  branch's and the tags'). It is added only with the maintainer's separate approval, which has
+  not been given. Without it there is no (P1): the channel is (P2), and no test push is made
+  (15.3a).
 - It must **not** contain `pull_request` or `required_status_checks`. The first would refuse
   direct pushes. The second would make each push wait for a check.
 - **The check.** Before step 1 and at the start of every invocation, the driver reads the rules
@@ -152,84 +183,123 @@ no outcome member of a result, but it discloses these:
    tallies were calibrated from run 3, section 3), anyone can serialize the guessed body and
    compare its hash with the published one. A match confirms the guess before `complete`.
 
-Items 1–3 are disclosed in the report. Item 4 is closed only by the nonce of 15.3b. Without it,
-item 4 is disclosed as well.
+Items 1–3 are disclosed in the report. Item 4 is closed by the nonce of 15.3b, which the
+maintainer adopted. Under (P2) only the heads `<run id> <n> <h>` are posted, not the ledger, so
+items 1, 2 and 4 are not public before the final copy (14.1). The comments' server times still
+show about how long each shard took, so item 3 is disclosed under (P2) as well.
 
-#### 15.3a «PENDING maintainer»: CodeQL and the record channel
+#### 15.3a CodeQL and the record channel (maintainer's decision, 2026-12-22)
 
 **The finding.** The repository has CodeQL **default setup** configured: the dynamic workflow
 `dynamic/github-code-scanning/codeql`, languages `actions`, `python` and `rust`, on a weekly
 schedule. Default setup scans on push to the default branch **and to protected branches**, and on
-pull requests. A branch covered by the ruleset of 15.3 is likely to count as protected. If so,
-**every record push would start a CodeQL run**: about 330 runs for one run. Each is a run that
-the study does not need.
+pull requests. Whether a branch covered only by a ruleset counts as protected is not stated in
+the workflow files, so it cannot be settled statically. If it does, **every record push would
+start a CodeQL run**: about 330 runs for one run, none of which the study needs.
 
-**Fixed now, whatever is chosen:**
+**What was found statically**, on 2026-12-22, from the workflow files of `main` and a read of the
+repository's workflow runs (read only):
 
-- CodeQL is not disabled, paused or reconfigured, and its languages are not changed. That would
-  weaken an existing protection.
+- No workflow file can run on a push to `run-ledger/**` (15.4): every `push` trigger is
+  `branches: [main]`, and no file has `branches-ignore`, `tags`, `create`, `issues`,
+  `issue_comment` or `workflow_run`.
+- The recorded CodeQL runs carry the event `dynamic`, and their head branches are `main` (push
+  and schedule) and pull request refs only. None ran on any other pushed branch. The only
+  protected branch at that time was `main`, and no rules applied to
+  `run-ledger/preflight-check`.
+- So a push to an **unprotected** record branch runs nothing, and a push to one under a new
+  ruleset is a case that only a test can decide.
+
+**The channel: (P2), a dedicated issue** (maintainer's decision, 2026-12-22). The maintainer did
+not approve a protection change, so no ruleset is added. A record branch without one would lack
+the protection that D3 asks for, and (P0) is struck. Under (P2), answer 1 overrides D3: the
+records go to a dedicated issue, not to a protected dedicated branch. No test push is made.
+
+**Fixed now:**
+
+- CodeQL is not disabled, paused or reconfigured, and its languages are not changed. No existing
+  ruleset or protection is changed, narrowed or removed.
 - No workflow file and no dynamic workflow is edited.
-- If a workflow run starts on a record branch during the run, and it is not **exempt** under the
-  chosen option (the column "Exempt from the pause" below), the driver ends the invocation with
-  `paused` and appends `record-ci <workflow> <run id>`. It cancels nothing. The maintainer is told
-  before the next invocation.
-- **The exemption**, where an option has one, covers exactly one kind of run, matched on all of:
-  - workflow name `CodeQL`;
-  - workflow path `dynamic/github-code-scanning/codeql`;
-  - event `dynamic`, the event that this repository's CodeQL runs carry;
-  - head branch equal to the run's own record branch.
+- There is **no exemption**. If a workflow run of any kind starts on a record branch during the
+  run, the driver ends the invocation with `paused` and appends `record-ci <workflow> <run id>`.
+  It cancels nothing. The maintainer is told before the next invocation.
+- (P1-batch) and (P0) are struck.
 
-  Nothing else is exempt: no other workflow, event or branch. An exempt run is appended as
-  `record-ci-exempt <run id>`, is not cancelled, and is counted by `complete`.
-- Without an exemption, (P1) and (P1-batch) would pause at their first push whenever CodeQL runs,
-  and the run could not proceed.
+**Only if a ruleset is separately approved before S**, the maintainer makes one test push before
+the preflight's item C, and the channel follows the rule below. Without that approval, nothing
+in this paragraph or the next applies.
 
-**Options for the maintainer:**
+1. The ruleset of 15.3 exists, and a read of
+   `GET /repos/{owner}/{repo}/rules/branches/run-ledger/preflight-check` shows `deletion` and
+   `non_fast_forward`, and neither `pull_request` nor `required_status_checks`. If the ruleset is
+   not added, no push is made, and the channel is (P2).
+2. In a new empty directory outside any checkout, one **orphan** commit is made whose tree holds
+   exactly the two files of 15.3:
+   - `ledger`: one line, `preflight-check test push; not a run`;
+   - `MANIFEST-SHA256`: one line of 64 zeros, since no manifest exists yet.
+3. It is pushed once, with an explicit refspec:
+   `git push <remote> HEAD:refs/heads/run-ledger/preflight-check`. No other branch, tag or pull
+   request is created.
+4. After 30 min, the maintainer reads, and records with the commit's SHA-1:
+   - `GET /repos/{owner}/{repo}/actions/runs?branch=run-ledger/preflight-check`;
+   - `GET /repos/{owner}/{repo}/actions/runs?event=dynamic`, filtered on that head branch;
+   - `GET /repos/{owner}/{repo}/commits/<sha>/check-runs`;
+   - `GET /repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/run-ledger/preflight-check`.
 
-| Option | What it is | CI | Exempt from the pause | Protection of the record | Cost |
-| --- | --- | --- | --- | --- | --- |
-| (P1) | the protected branch of 15.3, one push per shard | likely one CodeQL run per push | **yes**, the CodeQL runs matched as above; every other run pauses | force-push and deletion forbidden; server push times | about 330 unneeded runs |
-| (P1-test) | the preflight first pushes one orphan commit to `run-ledger/preflight-check` under the new ruleset, and watches for 30 min. If no run starts, the run uses (P1); if CodeQL runs, it uses (P2). If any run other than CodeQL starts, 15.3a is revised before S | measured before S | as the option it leads to: (P1) with **no** exemption, since no run is expected, or (P2) | as (P1), or as (P2) | one permanent branch (deletion is forbidden), and one push before S |
-| (P1-batch) | as (P1), but one push per invocation, at its end | about 36 runs at most, if CodeQL runs | **yes**, as for (P1) | as (P1), but the unprotected tail of 14.4 grows to a whole invocation | wider exposure (14.4) |
-| (P2) | a dedicated issue, one comment per shard (14.4a) | none: no workflow has an `issues` or `issue_comment` trigger | **no**: no run is expected, so any run pauses | comments are server-timed; edits keep a visible history; the maintainer can delete a comment | notifications to the issue's subscribers |
-| (P0) | an unprotected orphan branch, with no ruleset | none: an unprotected branch is outside default setup, and no workflow of `main` matches | **no** | none against force-push or deletion; the activity record still shows a force-push | weaker record |
+**The rule**, fixed now:
 
-**Recommendation.** (P1-test). It uses (P1) if no run starts, and (P2) otherwise. It measures the
-behaviour instead of assuming it, and it does so before S, without results. The other options
-are kept as fallbacks, in this order: (P2), then (P1-batch). (P0) is not recommended: it lacks
-the protection that D3 asks for.
+- No run, no check run and no analysis on that branch or commit: the channel is **(P1)**, as in
+  15.3.
+- Any of them: the channel is **(P2)**, a dedicated issue, below.
+- Either way, the result is listed in section 12 before S, with the four reads' response hashes.
+  The branch would stay, since the ruleset forbids its deletion. Nothing on it is used by a run.
 
-The choice is written into section 12 before S, and it never changes during a run. A run whose
+**(P2), a dedicated issue**, the stated channel:
+
+- The maintainer opens one issue for this run before step 1. It is linked from the pull request
+  of S. Its number is recorded in the manifest.
+- After each shard, the driver posts the head `<run id> <n> <h>` as one comment, through
+  `gh api` (REST). A failed post pauses the run (step 6 of 14.4).
+- **The check** at every invocation start, instead of the ruleset read of 15.3: the issue exists
+  and is open, and its comments, read through the API, include every head the operator passes
+  as `--posted-head`. A failed read is a retryable refusal (14.5).
+- No workflow has an `issues` or `issue_comment` trigger (15.4), so the comments start no run.
+  The preflight's item C rechecks this before S.
+- At `complete`, the third party compares the comments, their server times and their edit
+  history with the ledger. A deleted or edited comment is reported.
+
+The channel is written into section 12 before S, and it never changes during a run. A run whose
 channel differs from the one in S is void.
 
-#### 15.3b «PENDING maintainer»: a nonce in each result
+#### 15.3b A nonce in each result (maintainer's decision, 2026-12-22: option N)
 
-- **Option N.** Each result's `body` gains a member `nonce`: 32 bytes from `os.urandom`, in hex,
-  drawn when the shard starts. It is kept only in the result file, which is never published
-  before `complete`. A guessed body then cannot be tested against the published `sha256`
-  (15.3, item 4).
-  - No external tool is needed.
-  - `complete` and the repeats compare bodies **without** `nonce`, as they already do without
-    `warm` (14.6).
-- **Option 0.** No nonce. Item 4 of 15.3 is disclosed.
-- **Recommendation: N.** It costs one member, and it removes the one disclosure that can confirm
-  an outcome exactly.
+- Each result's `body` gains a member `nonce`: 32 bytes from `os.urandom`, in hex, drawn afresh
+  when the shard starts. Every result has its own, so every published `done` line hashes a body
+  with its own nonce. That holds for `infeasible` results and for the repeats as well. A
+  recomputed interrupted shard draws a new nonce.
+- The nonce is kept only in the result file, which is never published before `complete`. A
+  guessed body then cannot be tested against the published `sha256` (15.3, item 4).
+- No external tool is needed.
+- `complete` and the repeats compare bodies **without** `nonce`, as they already do without
+  `warm` (14.6).
+- Option 0 is struck.
 
 ### 15.4 No CI from the record branch
 
-No workflow file is edited. The rules below rest on the workflows read for this draft. The
-preflight (15.10, item C) reads them again before S.
+No workflow file is edited. The rules below rest on the workflow files of `main` at `fee578c`,
+read on 2026-12-22. The preflight (15.10, item C) reads them again before S. Line numbers are
+those of `.github/workflows/` at that commit.
 
 **What triggers each workflow:**
 
 | Workflow | `push` | `pull_request` | Other |
 | --- | --- | --- | --- |
-| `acceptance.yml` | `branches: [main]`, with paths | with paths | — |
-| `experiments.yml` | `branches: [main]`, with paths | every pull request | `schedule`, `workflow_dispatch` |
-| `gpu-conformance.yml` | `branches: [main]`, with paths | with paths | `workflow_dispatch` |
-| `commit-messages.yml` | none | every pull request (opened, synchronize, reopened, edited) | — |
-| `lean-upstream.yml` | none | with paths | `schedule`, `workflow_dispatch` |
-| CodeQL (dynamic, default setup) | the default branch **and protected branches** | pull requests | weekly schedule |
+| `acceptance.yml` | `branches: [main]`, with paths (lines 22–23) | with paths (line 10) | — |
+| `experiments.yml` | `branches: [main]`, with paths (lines 17–18) | every pull request (line 16) | `schedule` (42), `workflow_dispatch` (44) |
+| `gpu-conformance.yml` | `branches: [main]`, with paths (lines 26–27) | with paths (line 8) | `workflow_dispatch` (45) |
+| `commit-messages.yml` | none | every pull request, opened, synchronize, reopened, edited (lines 6–7) | — |
+| `lean-upstream.yml` | none | with paths (line 13) | `schedule` (8), `workflow_dispatch` (12) |
+| CodeQL (dynamic, default setup) | the default branch **and protected branches**; runs seen only on `main` | pull requests | weekly schedule |
 | Dependabot Updates, Dependency Graph (dynamic) | the default branch only (dependency manifests) | — | Dependabot's schedule |
 
 **Why a push to the record branch runs none of the five files:**
@@ -244,7 +314,9 @@ preflight (15.10, item C) reads them again before S.
 **The dynamic workflows** do not come from the tree, so reason 1 does not apply to them:
 
 - Dependabot and the dependency graph act only on the default branch.
-- CodeQL is the open case, settled by 15.3a.
+- CodeQL is the open case for a protected record branch. Under the stated channel (P2) no record
+  branch exists, so it does not arise. It would be settled by the test push of 15.3a only if a
+  ruleset were separately approved.
 
 **Rules, fixed now:**
 
@@ -253,9 +325,14 @@ preflight (15.10, item C) reads them again before S.
 - No tag is created on a record commit. No workflow is started by hand for a record branch.
 - Comments on the pull request of S, or on an issue under (P2), are not triggers: no workflow has
   an `issue_comment`, `issues` or `pull_request_review` trigger.
-- **The check.** After the first push of each invocation, and at `complete`, the driver lists the
-  workflow runs of the branch (`GET /repos/{owner}/{repo}/actions/runs?branch=run-ledger/<run id>`).
-  A run found pauses the run, as 15.3a says. `complete` prints the count.
+- **The check under (P2)**, the stated channel. At the start of every invocation, before its
+  first shard; after the first comment of each invocation; and at `complete`, the driver lists
+  the workflow runs with the event `issues` or `issue_comment`
+  (`GET /repos/{owner}/{repo}/actions/runs?event=issue_comment`, and the same for `issues`).
+  There must be none. A run found pauses the run, as 15.3a says, and `complete` prints the count.
+- **The check under (P1)**, only if a ruleset is separately approved: after the first push of
+  each invocation, and at `complete`, the driver lists the workflow runs of the branch
+  (`GET /repos/{owner}/{repo}/actions/runs?branch=run-ledger/<run id>`), with the same effect.
 - If the preflight finds any trigger changed, or a trigger that can match `run-ledger/**`, S is
   not made until this section and 15.3a are revised.
 
@@ -317,20 +394,24 @@ before each shard (15.7, test 2).
 - The run ends with `ended-ceiling` (15.11). Every unrun shard is not run, and every row that
   rests on one is incomplete, with the reason "run ceiling".
 - The order of section 7 decides which rows are cut first: the last paths of step 7 (M2c, M4c,
-  M10c, M11c) and the repeats of step 8. Whether time is reserved for the repeats is
-  decided in 15.6a.
+  M10c, M11c). The repeats of step 8 are not cut by the ceiling, because their time is
+  reserved from the start (15.6a).
 - This is a stop fixed before the run. It is reported as "ceiling reached", subject to 15.7's
   rule on induced ends.
 
-#### 15.6a «PENDING maintainer»: time reserved for the repeats
+#### 15.6a Time reserved for the repeats (maintainer's decision, 2026-12-22: option H)
 
-- **Option H (reserve).** Before every shard of step 7, test 2 of 15.7 also requires
-  `A + need_max + need(8.repeat.pz) + need(8.repeat.SV) ≤ CEIL`, with the estimates of the
-  `repeat` kind. Step 7 is then cut earlier, but the reproducibility control of 14.6 is kept.
-- **Option 0 (no reserve).** As written in 15.7. A run that reaches the ceiling in step 7 loses
-  both repeats, and the reproducibility row is incomplete.
-- **Recommendation: H.** Without the repeats, no grid row can be shown free of cache effects
-  (14.6).
+- **The reserve.** Before every shard of steps 1–7, from the first shard of the run, test 2 of
+  15.7 uses `A + need_max + RES > CEIL`, where `RES` is the sum of `need` (15.7) for each repeat
+  of `8.repeat.pz` and `8.repeat.SV` that is still expected and has no final result, with the
+  estimates of the `repeat` kind. A repeat that is no longer expected (its control "not met",
+  14.6) leaves `RES`.
+- `RES` is computed with the same `max` estimates as `need_max`, so it never falls below the
+  repeats' own start test. Steps 6 and 7 are cut earlier, but the reproducibility control of
+  14.6 is kept.
+- Before step 8, `RES` is 0, and test 2 is as written in 15.7.
+- The preflight prints `RES` at the planned estimates, and the projection of item P includes it.
+- Option 0 is struck.
 
 **The time report of 14.7** is kept, as information only. No decision is asked for at that
 point. A stop by the maintainer is still possible only as a stop of section 8.1. It is recorded in
@@ -359,12 +440,40 @@ before S.
 | Kind | Shards | Planned estimate |
 | --- | --- | --- |
 | each shard of steps 1–5 | one kind per shard ID | 10 min (14.7) |
-| `build` | `2.build.*`, `6.build.pz`, `7.p.build` | from the preflight (15.10, item B) |
+| `build` | `2.build.*`, `6.build.pz`, `7.p.build` | the largest of B1 (T from nothing), B2 and B3 (15.10, item B). For `2.build.T` alone, the reuse estimate below may replace it |
 | `oracle-range` | `6.oracle.range`: the oracle lines of block `b00`, cells `0 ≤ i < 19,926`, against the first 19,926 lines of `policy_oracle.py grid` | 10 min |
 | `pz-grid` | `6.pz.grid.b00` … `b31`: cells `NN · 19,926 ≤ i < (NN + 1) · 19,926` | 7.4 min (14.7) |
 | `path-grid` | `7.p.grid.bNN` for every path `p`, same ranges | 12 min (14.7) |
 | `subset` | `*.subset`: the 1,000 subset cells | 1 min (14.7) |
 | `repeat` | `8.repeat.pz` and `8.repeat.SV`: the one block chosen by 14.6, its range as above, in fresh processes | the estimate of `pz-grid` (for `pz`) or `path-grid` (for SV), plus 10 min for cold starts |
+
+**A build of T longer than the window** (maintainer's decision, 2026-12-22). `P_T` is T's build
+time from nothing (15.10, item B1). If `⌈3 · P_T / 2⌉ ≤ FRESH`, nothing below applies. Otherwise
+`2.build.T`, and no other shard, may replace the `build` kind's planned estimate `P` by its own
+reuse estimate, under this rule:
+
+- The preflight records, after its build of T, the **content list** of T's `.lake/build`: every
+  file's path relative to `<T>`, its size and its SHA-256, sorted by path. The list's SHA-256 is
+  in `MEASURED.md`, and so in the manifest. The preflight also measures the time `H` to compute
+  the list, and the time `R0` of a second `lake build` with nothing changed (15.10, item B1).
+- At the decision for `2.build.T`, the driver computes the same list and compares it with the
+  recorded one, byte for byte. It appends `build-reuse 2.build.T equal|differ <SHA-256 of the
+  list>`. The time of this step counts in `e`.
+- Only if the lists are **equal** is `P` for `2.build.T` taken as `H + R0`. `V`, `O` and `S` are
+  those of the `build` kind and of the shard, as for any shard. If the lists differ, if the
+  recorded list is missing, or if the step fails, `P` stays the `build` kind's, and the shard
+  is unrunnable with the label `planned` (test 1), so the run ends with `ended-infeasible`.
+- **Answer 6 is not weakened.** The `build` kind's planned estimate stays the largest of B1, B2
+  and B3 for every other build shard, and `2.build.T`'s measured time enters the `build` kind's
+  `V` like any verified build. One slow build therefore still makes the remaining build shards
+  unrunnable (`one-measurement`). In particular, while B1 gives `⌈3 · P_T / 2⌉ > FRESH`, the
+  `build` kind's plan makes `2.build.packages` unrunnable (`planned`) after `2.build.T`, and the
+  run ends with `ended-infeasible`. The projection prints this (15.10, item P1).
+- Sizes, file lists or modification times alone are never enough to use `R0`.
+- The shard's result records the list's SHA-256 before and after its build. A build that
+  rebuilds more than expected is still bounded by `DEAD` and the overrun rules.
+- This is a change of S1 (14.7 planned a build at 30 min, and 15.10 used the time from nothing),
+  listed for review in 15.13.
 
 **Measured values.** For the next expected shard `x` of kind `k`, there are four sources:
 
@@ -394,7 +503,7 @@ first that holds. `e` is the current invocation's elapsed time. `A` is the used 
 
 1. **Cannot start in any invocation**, if `need_max > FRESH`, or if `x` has two overruns. The
    shard is handled as below ("An unrunnable shard").
-2. **Ceiling**, if `A + need_max > CEIL`.
+2. **Ceiling**, if `A + need_max + RES > CEIL`, with the reserve `RES` of 15.6a (0 in step 8).
 3. **Start**, if `e + need_max ≤ BUD` and, when `x` has one overrun, no shard has started in this
    invocation. This is S1's start rule (14.7), unchanged, with the overrun condition added.
 4. **Pause**, otherwise.
@@ -402,14 +511,53 @@ first that holds. `e` is the current invocation's elapsed time. `A` is the used 
 A shard therefore starts only if 1.5 times the largest estimate fits the time left. No smaller
 estimate is ever used to start a shard.
 
-**The driver's deadline.** If a shard is still running when `e` reaches `DEAD`:
+**The driver's deadline** (maintainer's decision, 2026-12-22: approved explicitly as a change of
+S1's B3). If a shard is still running when `e` reaches `DEAD`:
 
 - the driver ends it: `SIGTERM` to its process group, then `SIGKILL` after 30 s;
 - it deletes the partial output **unread**;
-- it appends `overrun <shard id> <elapsed>`, and ends the invocation with `paused`.
+- it appends `overrun <shard id> cause=deadline <elapsed> <progress> <resumes>`, with both clocks
+  (15.6), and ends the invocation with `paused`.
 
-This is an **interruption** caused by the driver's timer, not a failure of the child. It is not an
-`error` (14.4, B3), and the shard is recomputed. Fixed now:
+This is an **interruption** caused by the driver's timer, which is fixed before the run, not a
+failure of the child. It is not an `error` (14.4, B3), and the shard is recomputed.
+
+**What is never an interruption**, fixed now. The change above covers only the driver's own
+`DEAD` timer. Each of the following stays an outcome, an `error` result under 14.4 (B3), and is
+never relabelled as an interruption, an overrun or a pause:
+
+- a failure of the object being checked: a build or elaboration that fails, a harness or oracle
+  that fails on a cell, `Worker.take`'s `RuntimeError`;
+- the timeout of a check: any `timeout`, time limit or watchdog of a command inside the shard,
+  as distinct from the driver's `DEAD`;
+- a mismatch: a hash, a byte comparison, a regenerated copy or an executable hash that differs;
+- an abnormal exit of a child: a non-zero exit, or a signal not sent by the driver's deadline.
+
+A child whose exit the driver collects **before** it sends the deadline's `SIGTERM` has ended on
+its own, and its end is judged by 14.4, whatever the time. Only an end that follows the
+deadline's `SIGTERM` is an overrun. The 14.4 exceptions (the expected exits of 6.3, a build that
+fails in step 3, and the logged OOM kill) are unchanged.
+
+**What every interruption records.** Each `overrun`, `interrupted` and `interrupted-oom` line
+carries:
+
+- `cause`: `deadline`, `signal <name>` (from the `trap`), `oom`, or `lost` (no end line: the
+  machine or the driver was lost, found at the next start);
+- the time: both clocks and the UTC time of the end, or of the last heartbeat for `lost`;
+- `progress`: the last progress count that 14.5 already allows in the log (cells handed to the
+  comparison for a grid shard, the builder's finished jobs for a build shard, or `none`). It is
+  taken from the driver's counters, never from the partial output, which is deleted unread;
+- `resumes`: the number of earlier interruption lines of the same shard ID, of any cause.
+
+**The limits on resuming stay**, as fixed in S1 and below: two overruns make a shard unrunnable;
+a third OOM kill is an `error`; three stalled starts need a recorded cause; an `ENOSPC` is an
+`error` (15.8). None of them is loosened.
+
+**Scope.** This change of B3 applies to this supplement's run and to supplementary trials
+registered after 2026-12-22 only. It does not reach back: no end of the registered trial's runs
+1–3, and no past formal verdict, is relabelled.
+
+Fixed now:
 
 - **One overrun:** `x` may start again only as the **first** shard of an invocation (test 3).
   Its elapsed time enters `O`, and so `est_max`.
@@ -467,6 +615,12 @@ took longer than `UP`.
 - `BUD`, `DEAD`, `UP` and the factor 1.5 are never changed during a run.
 - **Under S1 these shards would be paused for ever.** S2 gives them an end, and starts nothing
   that S1 would not start.
+- **One slow measurement** (maintainer's decision, 2026-12-22: the strict rule stays). A single
+  verified shard whose time gives `need_1 > FRESH` makes every remaining shard of its kind
+  unrunnable, with the label `one-measurement`. For `path-grid`, that ends each remaining path of
+  step 7 at its next grid shard. No measurement is excluded from `V` for a suspend or a load; the
+  rule on induced ends changes only the label. The preflight's projection shows before S how
+  much room `path-grid` leaves under `FRESH` (15.10, item P1).
 
 **Induced ends.** Load or a suspend could lengthen measured times. An operator who has seen
 results could cause that on purpose, and so record a results-driven stop as "unrunnable" or
@@ -514,6 +668,9 @@ these cases with its own `UP` (15.10, item T1).
 | 30 min | — | 45 | 10 min | 59 h 15 min 1 s | no | ceiling |
 | 30 min | — | 45 | 10 min | 59 h 15 min | no | start (= 60 h) |
 | 70 min | — | 105 | 0 | 59 h 30 min | yes | unrunnable, `planned` (test 1 before test 2) |
+
+The ceiling rows take `RES` = 0, as in step 8. Before step 8, the same rows hold with `A`
+lowered by `RES` (15.6a).
 
 ### 15.8 Disk, per file system
 
@@ -621,6 +778,8 @@ within section 8.2. It is not a run, and it creates nothing of a run. Its purpos
 **It may:**
 
 - build T and the registered package, and one grid executable (8.2, item 1);
+- build the **registered** mutants M1–M14, for the `B_S` estimate only, under the limits of
+  "The estimation build" below (maintainer's decision, 2026-12-22; 8.2, item 1);
 - parse every new Lean file with `tools/Parse.lean` (8.2, item 2);
 - elaborate the control files RC1–RC5 and `GateControl`, without running either inspection mode
   on them (8.2, item 3);
@@ -629,7 +788,8 @@ within section 8.2. It is not a run, and it creates nothing of a run. Its purpos
 - run the driver's decision, ledger and lock code on **dummy shards** (15.10, item T);
 - read the repository's workflow files, dynamic workflows, code-scanning setup, rulesets and
   branch rules, read-only;
-- under (P1-test) only, push one orphan commit to `run-ledger/preflight-check` (15.3a).
+- under (P2), read the dedicated issue, read-only; only if a ruleset was separately approved, read
+  the result of the maintainer's test push of 15.3a.
 
 **It must not:**
 
@@ -638,13 +798,44 @@ within section 8.2. It is not a run, and it creates nothing of a run. Its purpos
 - run the oracle's `grid` or `subset`, `oracle_range.py`, any harness cell, `compare_supp.py`, or
   any comparison;
 - create a run manifest or a run ID, write into any `RUN_DIR`, or post a comment;
-- push anything, except the one commit allowed under (P1-test);
+- push anything, or post a comment. Under (P2) no push is made at all; a test push, if a ruleset
+  were separately approved, would be the maintainer's, not the preflight's;
 - change or disable any repository setting, ruleset or security feature;
 - delete anything other than `PREFLIGHT_DIR/work/` and the scratch control copy it made. It never
   deletes its own records (below), T's worktree, the registered `results/`, or any other study's
   files;
 - use any paid machine or paid service. The preflight and the run are made on the maintainer's
   own machine, and no continuous-integration runner is used for either.
+
+**The estimation build** (maintainer's decision, 2026-12-22). Building the registered mutants to
+estimate `B_S` is a measurement of capacity. It is not a preview of any result of this
+supplement, and it is kept apart from one. Fixed now, before S:
+
+- **What it builds.** The module `.olean` files of the registered `Mutants/M1.lean` …
+  `M14.lean`, unchanged, one at a time, in a copy under `PREFLIGHT_DIR/work/`, which is deleted
+  afterwards. It builds no executable of a mutant, and none of M2c, M4c, M10c, M11c, SV or the
+  scratch copies.
+- **Its inputs are checked first.** Before any build, the SHA-256 of each `Mutants/M<k>.lean` of
+  the copy must equal the value printed in `results/mutants.txt`, and its first 16 hex digits the
+  value in `results/elaboration.txt` (the fixed inputs of section 1). If any differs, nothing is
+  built, and the preflight prints only which file differs.
+- **What it may observe**, for each module, and nothing else:
+  - the wall time and the peak resident memory of its build;
+  - the bytes it adds under the copy's `.lake/build`, as the larger of `du -sB1` and
+    `du -sB1 --apparent-size`;
+  - whether its `.olean` was written, printed as `size-usable yes|no`. This is the registered
+    elaboration fact of `results/elaboration.txt`, already public. It is not compared with
+    anything and is not a row.
+- **What it must not observe or keep.** The builds' standard output and standard error go to
+  `/dev/null`. Lake also writes each module's messages into files under `.lake/build`; those
+  files are counted in the bytes by `du` only, and are never opened or read. Nothing but sizes
+  and the existence of each `.olean` is read from `.lake/build`. So no message, warning, error
+  position or `sorry` report is read or kept. No
+  inspection mode, `#print`, axiom report, harness, oracle or grid cell is run on any mutant. No
+  result of it enters a run, a shard result, a ledger or a row.
+- **Its use.** Only the sizes and times enter `B_S` and the `build` estimate (15.10, item B3). A
+  module with `size-usable no` gives no size, and is printed as such.
+- **Order.** This text is committed to the branch of S before the estimation build starts.
 
 **What it prints.** Only these:
 
@@ -739,7 +930,10 @@ For each build: its time, its peak resident memory (from `/usr/bin/time -v`), it
 its size.
 
 1. T from nothing: wall time, peak memory and `B_T`. Then a second `lake build` with nothing
-   changed, and its wall time.
+   changed, and its wall time `R0`. Then the content list of 15.7 ("A build of T longer than the
+   window"): its SHA-256, its number of files, and the time `H` to compute it. The list itself
+   is written to `supplement/preflight/t-build.list` (paths relative to `<T>`) and committed in
+   S.
 2. The registered package, `Harness.Grid` and one grid executable: wall time, peak memory, `B_P`
    and `E`.
 3. `B_S` and the build time of the supplement's modules, **estimated without building the
@@ -749,16 +943,16 @@ its size.
    - the build time is the measured control build time, plus 10 times the largest per-mutant
      time.
 
-   The registered mutants are built only if the registered package's build already builds them.
-   Otherwise their sizes are taken from item B2's per-module sizes. Which of the two applies is
-   printed.
+   The registered mutants are built by the estimation build of 15.9, and only what it may
+   observe is printed (maintainer's decision, 2026-12-22).
 4. One scratch control copy (section 8.3's `C`): its size and its build time. No inspection is run
    on it, and it is deleted afterwards.
 5. `Q`, the peak use of `TMP` over B1–B4, and `K`.
 
 The planned estimate of the `build` kind (15.7) is the largest of B1's time from nothing, B2 and
-B3. A time from nothing is used even though the run may find the preflight's build products,
-because nothing in the run checks that those products are unchanged.
+B3. Only `2.build.T` may use `H + R0` instead, under the content-hash check of 15.7. For every
+other build, a time from nothing is used even though the run may find the preflight's build
+products, because nothing in the run checks that those products are unchanged.
 
 **T. Tests of the stop rules on dummy shards** (no Lean, no oracle, no harness)
 
@@ -776,7 +970,10 @@ or `fail`, with its expected and actual decision.
    - a signal interruption that blocks a start, which gives the label `signal`;
    - two overruns of one shard (the deadline `DEAD`), which become `infeasible` (`overruns`);
    - three stalled starts, which become a retryable refusal until a cause is recorded;
-   - the ceiling, which gives `ended-ceiling`;
+   - the ceiling, with and without the reserve `RES` of 15.6a, which gives `ended-ceiling`;
+   - a child that exits non-zero, a child ended by an inner `timeout`, and a hash mismatch, each
+     of which gives `error`, never `overrun` or `interrupted`; and an `overrun` line that carries
+     `cause`, both clocks, `progress` and `resumes` (15.7);
    - the induced-end labels of 15.7, with an injected suspend and an injected load.
 3. The other rules of section 14, on dummy shards:
    - a held lock exits with status 3;
@@ -809,26 +1006,40 @@ or `fail`, with its expected and actual decision.
 The OOM path of 14.4 is not tested, because it needs a kernel OOM kill. It is printed as
 "not tested".
 
-**C. Record channel and CI** (read only, except the one push under (P1-test))
+**C. Record channel and CI** (read only)
 
 1. The triggers of every workflow file on `main`, as in the table of 15.4, and whether any `push`
    trigger can match `run-ledger/**`.
 2. The dynamic workflows (`GET /repos/{owner}/{repo}/actions/workflows`) and the code-scanning
    default setup (`GET /repos/{owner}/{repo}/code-scanning/default-setup`): its state, languages
    and schedule.
-3. The rules that apply to `run-ledger/preflight-check`: `deletion` and `non_fast_forward`
-   present, `pull_request` and `required_status_checks` absent, and the ruleset's id.
-4. Under (P1-test) only: one orphan commit with the two-file tree of 15.3, pushed to
-   `run-ledger/preflight-check`. The preflight then waits 30 min and prints the workflow runs of
-   that branch, by name. Under any other option: `git push --dry-run` only, for the permission.
+3. The rulesets, read only: the two existing ones, unchanged, and no rule applying to
+   `run-ledger/**`, which confirms (P2). If a ruleset were separately approved: its rules on
+   `run-ledger/preflight-check` and its id.
+4. The channel, **(P2)**: the dedicated issue exists and is open, and the run machine's
+   credentials can read it and may comment (a read of the issue and of the permission; nothing
+   is posted). No test push is made. Only if a ruleset was separately approved: the test push's
+   commit SHA-1 and its runs, check runs and analyses, read again, and `git push --dry-run` of a
+   dummy ref under `run-ledger/`.
+5. The workflow runs with the event `issues` or `issue_comment` so far, which must be none.
 
 **P. Projection, without results**
 
 1. For each kind of 15.7: its planned estimate, `need`, and whether `need ≤ FRESH`. Each kind with
-   `need > FRESH` is printed as "unrunnable in advance".
+   `need > FRESH` is printed as "unrunnable in advance". For `2.build.T`, both `P_T` and `H + R0`
+   are printed, which one 15.7 would use, and whether the `build` kind's plan would then make
+   `2.build.packages` unrunnable. For `path-grid`, under the strict rule of 15.7
+   (maintainer's decision, 2026-12-22), three cases are printed against `FRESH`, each as an
+   assumption, not a measurement:
+   - the planned 12 min, so a need of 18 min;
+   - 14.7's step 10 rate of about 36 ms per compared cell, so about 12 min per block;
+   - the planned estimate plus a cold-cache allowance of 10 min for the first block of an
+     invocation, which is unmeasured.
+   The reserve `RES` of 15.6a at the planned estimates is printed too.
 2. The run's projected used time `A`, for 14.7's cases A, B planned and B worst, with:
    - the measured build times in place of 14.7's 30 min;
    - `UP` per invocation;
+   - the reserve `RES` of 15.6a;
    - the number of invocations each case needs.
 3. Each case against `CEIL`. If a case is above it, the preflight prints the shard at which the
    ceiling would end the run under that case, and the rows that would be cut.
@@ -844,7 +1055,7 @@ Before S, the maintainer either:
 
 - confirms the run as written, with the measured values in `MEASURED.md`; or
 - changes this amendment before S, for example over a kind that is unrunnable in advance, a
-  projection above the ceiling, or a CodeQL run in C4. Such a change is listed in section 12, with
+  projection above the ceiling, or a workflow run in C4. Such a change is listed in section 12, with
   the item that led to it.
 
 After S, none of the constants of 15.6–15.8 changes.
@@ -854,11 +1065,14 @@ After S, none of the constants of 15.6–15.8 changes.
 **Ledger events** added to the list of 14.4:
 
 - `infeasible`;
-- `overrun`;
+- `overrun`, with the fields of 15.7 ("What every interruption records"). The lines
+  `interrupted` and `interrupted-oom` of 14.4 and 14.5 gain the same fields: `cause`, both clocks
+  and the UTC time, `progress` and `resumes`;
+- `build-reuse` (15.7, a build of T longer than the window);
 - `ceiling-reached`;
 - `paused stalled` (a `paused` line with the field `stalled` and the startup phases);
-- `record-ci` (a workflow run found on the record branch, 15.3a) and `record-ci-exempt` (an exempt
-  CodeQL run, 15.3a);
+- `record-ci` (a workflow run found on the record branch, or under (P2) one with an `issues` or
+  `issue_comment` event, 15.3a). There is no exempt run;
 - `stopped <UTC time of the stops.md entry> <SHA-256 of that entry>`, appended by
   `shards.py stop` after the operator has written `stops.md`. An operator stop without this line
   is still a stop (8.1), and `complete` reports the line as missing.
@@ -902,8 +1116,10 @@ that the verified shards are still checked and reported.
 
 - The registered trial's verdict (**incomplete**), its rows, its stops (runs 1 and 2) and run 3's
   status (supplementary) stay. Nothing in sections 14 or 15 re-reads them.
-- No rule of sections 0–14 is loosened, except the two listed in 15.13 for review. 15.7 starts a shard
-  only when S1's rule would start it. It ends shards that S1 would pause for ever. 15.8 asks for
+- No rule of sections 0–14 is loosened, except the three listed in 15.13 for review. 15.7 starts
+  a shard only when S1's rule would start it, with one exception: `2.build.T` on the reuse
+  estimate `H + R0`, after the content-hash check (15.7). It ends shards that S1 would pause for
+  ever. 15.8 asks for
   less free space at a resume than 14.8 did, which is the listed correction. It never asks for
   less than the true need.
 - The run and the preflight delete only:
@@ -914,8 +1130,12 @@ that the verified shards are still checked and reported.
 
   They never delete the preflight's records, the registered `results/`, a record branch, a
   `RUN_DIR`, a void run's verified shards, or any file of another study.
-- No existing protection or security feature is changed or disabled, CodeQL included. At most
-  one ruleset is added (15.3).
+- No existing protection or security feature is changed or disabled, CodeQL included. **No
+  ruleset is added**: one would be added only with the maintainer's separate approval, which has
+  not been given (15.3). The channel is therefore (P2), and no record branch and no test-push
+  branch is created.
+- The run ceiling of about 60 h stays. Only the existing compute resources are used, and no new
+  billing is incurred (maintainer's decision, 2026-12-22).
 - No workflow file is edited. No paid machine or paid service is used (15.9).
 
 ### 15.13 Changes to sections 8, 11, 12 and 14
@@ -923,37 +1143,41 @@ that the verified shards are still checked and reported.
 | Section | Change |
 | --- | --- |
 | 8.1 | two items replaced for this supplement by 15.2; every other item listed there stays |
+| 8.2 | item 1 also covers the estimation build of the registered mutants M1–M14, limited by 15.9 (maintainer's decision, 2026-12-22) |
 | 8.3 | the bound of step 0 is replaced by 15.8. **`B_S` changes from "measured" to estimated** (15.10, item B3), because the corrected mutants and SV may not be built before S. `MEASURED.md` also records the preflight items of 15.10 |
 | 11 | the cost table is superseded by 14.7, 15.6 and the preflight projection (15.10, item P) |
-| 12 | lists the preflight's record (no outcome), any change it leads to, and the choices of 15.3a, 15.3b and 15.6a |
-| 14.3 | the manifest also records: `BUD`, `DEAD`, `UP`, `FRESH`, `CEIL` and the factor 1.5; the kinds of 15.7 with their planned estimates; the disk table of 15.8; the record channel, the ruleset id and the hash of the rules read; the clocks of 15.6. Paths are redacted (15.9). The `age` items are struck |
-| 14.4 | `ct_sha256` struck. `status` may be `ok`, `error` or `infeasible`. `nonce` added under 15.3b's option N. Step 6 publishes by the channel of 15.3a |
-| 14.4a | (P1) preferred, made precise by 15.3. The final channel is chosen in 15.3a |
-| 14.5 | the retryable refusals also include: the branch rules missing (15.3), a disk shortage per file system (15.8), `RUN_DIR` not on a local file system, and three stalled starts without a recorded cause (15.7) |
+| 12 | lists the maintainer's decisions of 15.1a, the channel (P2) and its issue, the preflight's record (no outcome) and any change it leads to |
+| 14.3 | the manifest also records: `BUD`, `DEAD`, `UP`, `FRESH`, `CEIL` and the factor 1.5; the kinds of 15.7 with their planned estimates; the disk table of 15.8; the record channel and, under (P2), the issue's number; under (P1) only, the ruleset id and the hash of the rules read; the clocks of 15.6. Paths are redacted (15.9). The `age` items are struck |
+| 14.4 | `ct_sha256` struck. `status` may be `ok`, `error` or `infeasible`. `nonce` added (15.3b, option N adopted). Step 6 publishes by the channel of 15.3a. The interruption lines carry cause, time, progress and resumes (15.7) |
+| 14.4a | (P2), a dedicated issue (15.3a); answer 1 overrides D3. (P1), made precise by 15.3, only if a ruleset is separately approved and its test push starts no run |
+| 14.5 | the retryable refusals also include: under (P1) only, the branch rules missing (15.3); a disk shortage per file system (15.8), `RUN_DIR` not on a local file system; under (P2), a failed read of the issue or a workflow run found by 15.4's check (15.3a); and three stalled starts without a recorded cause (15.7) |
 | 14.6 | the sealed check is struck. The end states, totals and cut expected set of 15.11 are added. Bodies are compared without `nonce` |
-| 14.7 | the start rule becomes 15.7. The time report carries no decision (15.6). The kinds and their planned estimates are those of 15.7 |
+| 14.7 | the start rule becomes 15.7. The time report carries no decision (15.6). The kinds and their planned estimates are those of 15.7. **Change, decided by the maintainer on 2026-12-22:** `2.build.T` may use the no-op rebuild time only after the content-hash check of 15.7. Listed for review. The repeats' time is reserved (15.6a) |
 | 14.8 | the single bound is replaced by 15.8. **Correction, a change from S1's number:** at a resume, the bytes the run's own items already hold are not required again. It never goes below the true need (15.8) |
 | 14.10 | (R) chosen, (K) struck (15.2) |
 | 14.11 | struck, and replaced by 15.5 |
-| 14.13 | `shards.py`: "the optional sealing of 14.11" is struck. It gains `preflight` (15.10, items T and P) and `stop` (15.11). `supplement/preflight/preflight.log` is added to section 2 |
+| 14.13 | `shards.py`: "the optional sealing of 14.11" is struck. It gains `preflight` (15.10, items T and P) and `stop` (15.11). `supplement/preflight/preflight.log`, `supplement/preflight/t-build.list` (15.10, item B1) and `supplement/PRE-RUN.md` (the registration text and the pre-run checklist) are added to section 2 |
 | 14.1 | the copy of `RUN_DIR` into `supplement/results/run-<run id>/` excludes `scratch/` (as before), `paths.local` (15.9) and `ledger-git/` (15.3) |
-| 14.4, B3 | **New interruption:** the driver's deadline (15.7) ends a shard as an interruption, not as an `error`. Listed for review |
+| 14.4, B3 | **New interruption, approved explicitly by the maintainer on 2026-12-22:** the driver's deadline (15.7) ends a shard as an interruption, not as an `error`. A failure of the checked object, a check's timeout, a mismatch and an abnormal exit stay `error`. It applies to this supplement and to supplementary trials registered after that date only. Listed for review |
 
 ### 15.14 Review before S
 
 This amendment is reviewed independently again before S, together with section 14. The review
 checks at least:
 
-- that no rule of sections 0–14 is loosened, other than the 14.8 correction and the driver's
-  deadline, and that those two are acceptable;
+- that no rule of sections 0–14 is loosened, other than the 14.8 correction, the driver's
+  deadline and the reuse estimate of `2.build.T`, and that the three are acceptable and limited
+  as written;
 - that 15.7 starts nothing that S1's rule would not start, and checks the decision order, the
   labels, the deadline, the stalled-start rule, the scope of an unrunnable shard and every row of
   the boundary table;
 - the rule on induced ends and its thresholds (15.7);
-- that the record channel chosen in 15.3a triggers no unneeded workflow, and that the ruleset adds
-  protection and removes none;
+- that the channel (P2) starts no unneeded workflow, that no protection is changed, and that the
+  conditional (P1) path applies only after a separate approval;
 - that the preflight's allowed and forbidden lists (15.9) stay within section 8.2, in particular
-  item B3 and the (P1-test) push;
+  item B3, and that the estimation build observes only what 15.9 allows;
+- that the deadline's limits (15.7, "What is never an interruption") leave no path by which an
+  outcome could be recorded as an interruption;
 - the disclosures of 15.3 and 15.5, and the choice of 15.3b;
 - the redaction rule (15.9).
 
@@ -1018,3 +1242,14 @@ A re-review of the revised draft found no critical issue, and asked for the foll
   - In 15.11, a row's result is computed only from its shards.
   - `A` includes the current invocation.
   - The repeat reservation is a «PENDING» choice in 15.6a.
+
+**The maintainer's answers (2026-12-22).** The seven open questions were answered (15.1a). The
+option tables of 15.3a, 15.3b and 15.6a were replaced by the decisions. (P1-batch), (P0), the
+CodeQL exemption, option 0 of the nonce and option 0 of the reserve were struck. The preflight no
+longer pushes. After an independent review of these edits, no ruleset is added and the channel
+is (P2) with no test push; (P1) and the test push remain only as a path that needs a separate
+approval. The `build` kind keeps its planned estimate and its measured times, `2.build.T`
+included (answer 6), and only answer 3's reuse estimate is T's own. The estimation build checks
+the mutants' hashes first. 15.7 gained the limits of the deadline,
+the interruption fields, the strict one-measurement rule stated as kept, and the content-hash
+reuse for `2.build.T`. 15.9 gained the estimation build.
