@@ -1,7 +1,7 @@
 # Amendment S3 (DRAFT proposal, not registered): disk gate by measured sizes, and a longer invocation window
 
-> **DRAFT. This is a proposal. It is not registered, not reviewed and not committed.** Nothing
-> in it applies until the maintainer approves it, it is applied to the files named below, it
+> **DRAFT. This is a proposal. It is not registered.** Its text had an independent review as a draft, and it is
+> committed only as a draft. Nothing in it applies until the maintainer approves it, it is applied to the files named below, it
 > passes the independent review of 15.14, and it is committed in S. Until then Amendment S2 and
 > `PRE-RUN.md` apply exactly as written.
 
