@@ -4,7 +4,7 @@ This document states the long-term division of responsibilities. A model describ
 
 **Status.** This is a target design, not a list of implemented features. It grants no placement, backend stage, trust boundary or public API change; those follow the [placement policy](placement-policy.md), the [backend lifecycle](backend-lifecycle-policy.md) and the [security model](security-model.md). Progress is tracked in issues, not here. Today selection (`selectWith` in `Evidentc.Realization.Select`), the plan check (`Plan.check`) and the Rust and WGSL printers for the `u32` and `f32` IR exist. No product entry connects selection to a plan ([Selection and plan need different claim sets](https://github.com/kamiazya/takakazu/issues/843)). Lowering on the plan path goes only through the `u32` frontend: 32-bit argument words and one returned word (`Code` is a `u32` function), so the `f32` printers are not reachable from a plan. `Plan.check` does not return the assumptions it adopted ([A selection that allows assumptions can choose a plan that `Plan.check` refuses](https://github.com/kamiazya/takakazu/issues/849)). There is no plan search, automatic discovery, budget, dynamic selection or requirement on allowed dependencies. `Evidentc.GenerationRequest` checks a request and generates nothing.
 
-Paragraphs and items marked *(target)* describe intent with no implementation yet.
+Only what the paragraph above names as existing today is implemented. Every other rule and step in this guide is design intent, whether or not it is marked. Items marked *(target)* are those most easily mistaken for current behaviour.
 
 **First scope.** The first optimization scope is a single function. The first selection time is code generation. Arbitrary side effects are out of scope. Complete coverage of a mathematics library is not a goal, and no universal IR shared by all targets is required.
 
@@ -17,7 +17,7 @@ Suppose a function returns a value in (0, 1]. The caller wants a binary32 result
 3. Among eligible plans compare latency under the requested measurement conditions. An operation count can guide search. It cannot establish which plan has the lowest measured latency.
 4. If the device is unavailable, use an alternative only if the request explicitly permits it. An alternative is another plan, checked and legalized for its own target. A program is never lowered under another target's rules. Explain which condition failed and which alternative was used.
 
-Report where a request stopped: its statement, encoding, lowering, output or evidence.
+*(target)* Report where a request stopped: its statement, encoding, lowering, output or evidence.
 
 ## Boundaries
 
@@ -25,7 +25,7 @@ Report where a request stopped: its statement, encoding, lowering, output or evi
 | --- | --- | --- |
 | Model author | Define values, relations, domains and observable results in Lean | Model and contract |
 | Evident | Reusable mathematical definitions, executable algorithms, contracts and assurance with their proofs, including the meaning of realizations, accuracy and quality | Conditions a realization must satisfy |
-| Evidentc | Compilation semantics, IR, checked transformations, target lowering and code generation, and the selection, plan check and decision record built on them | Checked plan, target code and decision record |
+| Evidentc | Compilation semantics, IR, checked transformations, target lowering and code generation, and the selection, plan check and decision record built on them | Checked plan, target code as text (the caller's generator writes the files) and decision record |
 | Downstream project | Choose exports, constraints and hand-written integration, pin inputs and manage releases | Library and its public API |
 
 A model author may contribute models to Evident or keep them downstream. Upstream is responsible for compiler correctness and target conformance ([Adopt a Lean-first Evident / Evidentc architecture](https://github.com/kamiazya/takakazu/issues/604)).
@@ -68,11 +68,11 @@ Model state as explicit inputs and outputs. Histories and streams can build on t
 
 ## Assemble and check the library
 
-Start from logical exports and shared computations. For each target, the request states the emitted names, roles and contract enforcement of the outputs (`GenerationRequest`). Keep logical exports, the execution plan and the layout as separate inputs. A site change must not silently move an item that no input pins. How internal visibility follows from dependencies and the items that survive lowering is an open question (see below). Report an unsatisfiable privacy requirement instead of widening access. Check name collisions within the relevant output namespace.
+Start from logical exports and shared computations. For each target, the request states the emitted names and roles of the outputs, and for each contract the glue named to enforce it (`enforcedBy` in `GenerationRequest`). *(target)* Keep logical exports, the execution plan and the layout as separate inputs. A site change must not silently move an item that no input pins. How internal visibility follows from dependencies and the items that survive lowering is an open question (see below). *(target)* Report an unsatisfiable privacy requirement instead of widening access. Check name collisions within the relevant output namespace.
 
 Allow generated and hand-written interfaces to coexist. Callers may constrain public names, types, visibility and error representation. Downstream projects manage historical API compatibility and migrations. A request may require its results to agree with a reference computation, for example bitwise.
 
-Compare the intended export-to-file mapping with independently observed output items. A file list alone misses a misplaced item when both files still exist. For example, moving one of two functions from a shared module into a sibling module changes the API even when no path changes. Record unavailable observations as unknown. A successful layout check alone cannot establish that a guard runs before the operation it protects.
+*(target)* Compare the intended export-to-file mapping with independently observed output items. A file list alone misses a misplaced item when both files still exist. For example, moving one of two functions from a shared module into a sibling module changes where that function is exported from, although the list of files is the same. Record unavailable observations as unknown. A check of the layout alone, even when it passes, cannot establish that a guard runs before the operation it protects.
 
 ## Open questions
 
