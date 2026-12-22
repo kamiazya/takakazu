@@ -1,13 +1,20 @@
 # Evidence contracts, P1-b: design B against design C′ (results)
 
-**Outcome under the registered rule: design B. The comparison is reported "not blind" (HA5).** The registered
-texts give two readings of what C′'s second invalidation does, and both end with B (§2.1):
+**Outcome under the registered rule: design B under reading R. Under reading R′ the result is B on the counters'
+count, and that count rests on an unsettled convention. The comparison is reported "not blind" (HA5).** The
+registered texts give two readings of what C′'s second invalidation does (§2.1):
 
-- **R (literal §10).** Step 1 excludes a design whose build "was invalidated twice", so C′ is excluded and B is
-  the only design left.
-- **R′ (§9 and HA5).** A twice-invalidated design's results are "labelled 'not blind'", not removed. So C′ is
-  kept with that label, and step 2 decides for B: 71 against 80 unchecked user-written facts, a difference above
-  the tie threshold of 2.
+- **R (literal §10).** Step 1 excludes a design whose build "was invalidated twice". So C′ is excluded, and B is
+  settled at step 1 whatever the counts are.
+- **R′ (§9 and HA5).** A twice-invalidated design's results are "labelled 'not blind'", not removed.
+  - C′ is kept with that label.
+  - Step 2 decides for B on the counters' count: 71 against 80 unchecked user-written facts, a difference above
+    the tie threshold of 2.
+  - That count counts every textual occurrence of a convention label, which the committed procedure does not
+    settle.
+  - If only the labels restated in theorem statements are dropped, step 2 ties: 31 against 32. With
+    `E5Outcomes` read as a statement it is 27 against 32, so B. On the tie, steps 3 and 4 also tie, and step 5
+    favours C′ on a post-hoc count (§4b2).
 
 The two texts disagree, and which reading governs is the author's decision (§7). Both invalidations of C′ have
 procedural causes, not design causes. The observed origin of the second is a name the builder coined itself;
@@ -34,7 +41,7 @@ information only.
   moves into the product is the author's decision.
 - **Post-hoc counts.** Where the registered procedure gives no counting rule, this report writes one and labels
   the result post hoc. That covers the step 5 and step 7 values and the sensitivity readings of §4. None of these
-  enters the registered decision, which step 1 settles.
+  enters the registered decision. Step 1 settles that decision under R, and step 2 settles it under R′.
 
 ## 1. What was compared, and the blinding record
 
@@ -163,7 +170,8 @@ label". This report gives both readings:
 - **R**, literal §10, the rule that orders the steps: C′ is excluded and B remains.
 - **R′**, §9 and HA5: C′ is kept, labelled "not blind", and step 2 decides for B (71 against 80).
 
-B is the outcome under both. Which reading governs is for the author, and a re-registration should remove the
+Under R, B is settled at step 1. Under R′, B rests on step 2's counted 71 against 80, which depends on a label
+convention the committed procedure does not settle (§2.2, §4b2). Which reading governs is for the author, and a re-registration should remove the
 inconsistency (§7).
 
 **Two readings of the first-run audit.**
@@ -211,7 +219,7 @@ name the builder coined itself; recall cannot be excluded. The evidence:
 | convention labels (`convName`) among the UUF, by where they are written [meas, counter 1 rows] | 63: 40 in `theorem` statements; 17 in the type of a `def` that builds one adoption record each (`E1_adopted` and the like); 4 in the `Prop` definition `E5Outcomes`; 2 in evidence contracts (`EContract`) | 66: 48 in `theorem` statements; 17 as `convName := …` fields of the record definitions (`e1Link` and the like), one per record; 1 in an evidence contract |
 | UUF without the labels on adoption records and asks, keeping `EContract`'s (counter 1) [meas] | 10 (71 − 61) | 15 (80 − 65) |
 | UUF without any label (counter 2) [meas] | 8 | 14 |
-| UUF without only the labels restated in `theorem` statements: one label per record kept [meas] | 31 (71 − 40), or 27 if `E5Outcomes` counts as a statement | 32 (80 − 48) |
+| UUF without only the labels restated in `theorem` statements: one label per record kept [meas] (post hoc reading, §4b2) | 31 (71 − 40), or 27 if `E5Outcomes` counts as a statement | 32 (80 − 48) |
 | mechanical cross-check (`COUNTING.md` §4): committed `awk` / adapted to the markers [meas] | 16 / 40 | 93 / 93 |
 | counters' written values: counter 1 / counter 2 [meas] | 712 / 706 | 706 / 711 |
 
@@ -438,11 +446,17 @@ Each reading then gives:
 
 - **Step 1.** The registered prediction needs step 1 relaxed: either the token is not counted, or reading R′ is
   applied.
-- **Step 2.** Given that, C′ is "not worse at step 2" under (b2) alone (31 against 32), and under (b1) or (b2)
-  combined with (c).
+- **Step 2.** Given that, C′ is "not worse at step 2" in three cases:
+  - under (b2) alone (31 against 32), when `E5Outcomes` is not read as a statement;
+  - under (b1) combined with (c);
+  - under (b2) combined with (c).
 - **Outcomes.** Under each of those readings C′ wins, at step 5 or at step 2.
-- **Where B wins.** Under every reading that counts the labels on adoption records and asks — the registered
-  count, (a) and (b1) without (c) — B wins at step 2.
+- **Where B wins.** B wins at step 2 under five readings:
+  1. the registered count (71 against 80);
+  2. (a) (71 against 80);
+  3. (a) + (c): 71 against 74 under (c-i), and 75 against 80 under (c-ii);
+  4. (a) + (b1): 10 against 15, and 8 against 14;
+  5. (a) + (b2) with `E5Outcomes` read as a statement (27 against 32).
 - **What decides.** The outcome therefore turns on which convention labels count as user-written facts. That is
   a counting choice the committed procedure did not settle (threat 3).
 - **Post hoc.** Every reading under which C′ wins at step 5 rests on a count rule written after the results.
@@ -505,7 +519,7 @@ sampled run under `env:b`. So the spec author's key was wrong at three places, a
    - The counters agree on every U, U0 and C2* value.
    - The counting convention, "every textual occurrence, including statements", was adopted by both counters, and
      the committed procedure does not settle it. It is what makes the labels dominate. Which labels are dropped
-     decides whether step 2 favours B or ties (§4b).
+     decides whether step 2 favours B, ties, or (with §4c) favours C′ (§4b).
 4. **Design C′ was created after the earlier study's results** (RE D16). The spec rebuild offsets this, but the
    spec author knew both designs.
    - J2 removed the one packet sentence that disclosed a revision.
@@ -543,8 +557,14 @@ sampled run under `env:b`. So the spec author's key was wrong at three places, a
 
 ## 7. Decisions for the author
 
-1. **Accept or reject the registered outcome, and choose the reading.** Under R, C′ is excluded at step 1 and B
-   remains. Under R′, both are kept "not blind" and step 2 decides for B. Either way the outcome is B, not blind.
+1. **Accept or reject the registered outcome, and choose the reading.** Under R, C′ is excluded at step 1, and B
+   is settled there whatever the counts are. Under R′, both are kept "not blind".
+   - Under R′, step 2 decides for B on the counters' count (71 against 80). That count depends on a label
+     convention the committed procedure does not settle.
+   - Dropping only the labels restated in theorem statements ties step 2 (31 against 32), and step 5 then
+     favours C′ on a post-hoc count. With `E5Outcomes` read as a statement it is 27 against 32, so B.
+   - So the outcome is B under R. Under R′ it is B only on the counters' convention. All results are not blind.
+   - Choosing the reading, and the label convention under R′, is the author's decision.
    - A re-registration should make §9, HA5 and §10 step 1 say the same thing about a second invalidation.
    - It should also say whether the audit counts writes or reads only.
    - If a corrected token rule is wanted, it needs a new registration and a fresh run of both designs; this run
@@ -578,7 +598,7 @@ finding is applied.
 
 | finding | response |
 |---|---|
-| F1. §9 and HA5 against §10 step 1 | **Applied.** Readings R and R′ are stated in the headline, in §2.1 (with a row in the step 1 table), in §2.9, §3 and §4a, and as an author decision in §7. B is the outcome under both |
+| F1. §9 and HA5 against §10 step 1 | **Applied.** Readings R and R′ are stated in the headline, in §2.1 (with a row in the step 1 table), in §2.9, §3 and §4a, and as an author decision in §7. Under R, B is settled at step 1. Under R′, B holds on the counters' count only; the re-review's N1–N5 are applied to say so |
 | F2. Reads-only reading of the audit | **Applied** in §2.1. Under it, no first run is invalidated, and the unscored first-run builds would be the results. This report applies the any-path criterion of log §6, because it was fixed before the first audit |
 | F3. Label split mislabelled | **Applied and verified** against counter 1's rows, by declaration kind in the build files: B has 40 labels in theorems, 17 in record `def` types, 4 in `E5Outcomes` and 2 in evidence contracts; C′ has 48 in theorems, 17 in record fields and 1 in an evidence contract. The row is renamed "labels on adoption records and asks". The restatement-only variant is added (B 31, or 27; C′ 32). §3 and §4 are revised: the prediction is reproduced under more readings than the triple relaxation, among them (a) + (b2) alone. The earlier claim that only the triple relaxation reproduces it is withdrawn |
 | F4. Token exposure overstated | **Applied** in §2.1 items 2 and 4 and in threat 6. `SPEC.md` has "adoption" (8) and never "Adopted"; X's `Contract'` and `Impl'` share the stems "contract" (4) and "implementation" (7). The asymmetry is stated as one of likelihood. The fact that the builder coined `Adopted` itself is kept. `INTEGRATOR-LOG.md` is append-only and is not edited: its own wording, "a name coined from the spec's wording", is consistent with this |
