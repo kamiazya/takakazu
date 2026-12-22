@@ -46,14 +46,17 @@
 'Evidentc.Realization.Offer.reportDrops_subjects' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.reportExclusion_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.reportRequirement_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.reportRequirement_subject_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.report_decision_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.report_excluded' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.report_same' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.report_subjects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.subjectRef_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_sortCollisions' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_supportingClaims' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_supportingClaims_iff_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.sortCollisions_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.subjectParts_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.supportingClaims_ne_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.check_of_code?_error' depends on axioms: [propext,
  Classical.choice,

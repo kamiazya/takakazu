@@ -16,7 +16,8 @@ On the fixtures of `Evidentc.Realization.FeasibleExamples`:
   (`contracts_differ`), and two copies of one offer;
 * the record of a generation lists the one label of the offer returned (`merged`);
 * without the code link, the refusal is `selection`, and the subject of the failing requirement
-  is the reference `sha256:…`, not the generated text; so is the message of a printer.
+  is the site and the reference `sha256:…` of exactly the code, not the generated text, and the
+  digest is the one `sha256sum` gives for the code; the message of a printer is a reference.
 -/
 
 namespace Evidentc.Realization.GenerateExamples
@@ -113,8 +114,15 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
     Offer.generate (input [directAt .rust] [provenAbout "direct" .rust directRust 0 65535]) with
   | .error (.selection _ dr _) =>
       dropSubjects dr == [Offer.subjectRef (subject .rust directRust)] &&
-        (dropSubjects dr).all (·.startsWith "sha256:")
+        dropSubjects dr ==
+          ["rust: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6"]
   | _ => false
+
+-- The digest is the SHA-256 of exactly the code text, as `sha256sum` of the written file gives
+-- (computed outside Lean: `printf '%s' "$code" | sha256sum` on the bytes of `directRust`).
+#guard Sha256.hex directRust ==
+  "c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6"
+#guard Offer.subjectRef (subject .wgsl "fn f() {}") == "wgsl: " ++ Offer.textRef "fn f() {}"
 
 -- An offer with the claim id of the code link on an entry is dropped with its id in clear,
 -- and `direct` in Rust is generated.
@@ -136,7 +144,7 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
 
 -- The message of a printer that refused is reported by reference.
 #guard match Offer.reportDrop (.notGenerated (.notLowerable "fn f() {}")) with
-  | .notGenerated (.notLowerable msg) => msg == Offer.subjectRef "fn f() {}"
+  | .notGenerated (.notLowerable msg) => msg == Offer.textRef "fn f() {}"
   | _ => false
 
 -- A non-empty profile refuses, whatever the offers.

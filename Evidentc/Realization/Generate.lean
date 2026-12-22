@@ -45,9 +45,12 @@ written.
 
 **No generated text in a refusal, nor in the reports of others.** The subject of a requirement
 about generated code is the site with its printed text. In the record of the selection and in
-the reasons of the offers dropped, every such subject is replaced by `sha256:` and the SHA-256 of
-the subject (`Offer.subjectRef`, `Offer.report`, `Offer.reportDrop`); so is the message of a
-printer that refused (`notLowerable`), which may quote generated text. A refusal holds no value
+the reasons of the offers dropped, every such subject is replaced by the site, then `sha256:`
+and the SHA-256 of exactly the printed text, without the site (`Offer.subjectRef`,
+`subjectRef_subject`, `reportRequirement_subject_eq`, `Offer.report`, `Offer.reportDrop`): the
+digest is that of the code as written to a file. The message of a printer that refused
+(`notLowerable`), which may quote generated text, is replaced by `sha256:` and the SHA-256 of
+the message (`Offer.textRef`). A refusal holds no value
 of type `Code`. Only the support of the result, which is about the code returned, keeps its
 subject in clear. `CandidateId`s stay in clear as keys: they hold the lowered model and the site,
 which are the caller's input, not generated text; so do the labels of a collision, the name
@@ -118,8 +121,34 @@ variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention n
 
 /-! ## Reports by reference -/
 
-/-- A subject reported by reference: `sha256:` and the SHA-256 of the subject. -/
-def Offer.subjectRef (s : String) : String := "sha256:" ++ Sha256.hex s
+/-- A text by reference: `sha256:` and the SHA-256 of exactly that text. -/
+def Offer.textRef (t : String) : String := "sha256:" ++ Sha256.hex t
+
+/-- The site and the code of a subject `subject site code`, read back from the text. -/
+def subjectParts (s : String) : Option (Site × String) :=
+  [Backend.Target.rust, Backend.Target.wgsl].findSome? fun st =>
+    let p := (siteName st ++ ": ").toList
+    if p.isPrefixOf s.toList then some (st, String.ofList (s.toList.drop p.length)) else none
+
+/-- **A subject reported by reference**: for a subject `subject site code`, the site in clear,
+then the reference of exactly the code (`Offer.textRef`), so that the digest is that of the
+printed text alone (`subjectRef_subject`); any other text by its reference. -/
+def Offer.subjectRef (s : String) : String :=
+  match subjectParts s with
+  | some (st, code) => siteName st ++ ": " ++ Offer.textRef code
+  | none => Offer.textRef s
+
+/-- The site and the code are read back from a subject. -/
+theorem subjectParts_subject (st : Site) (code : String) :
+    subjectParts (subject st code) = some (st, code) := by
+  cases st <;> simp [subjectParts, subject, siteName, List.findSome?, List.isPrefixOf]
+
+/-- **The digest of a subject is the SHA-256 of exactly its code**, with the site beside it, not
+hashed. -/
+theorem Offer.subjectRef_subject (st : Site) (code : String) :
+    Offer.subjectRef (subject st code) = siteName st ++ ": sha256:" ++ Sha256.hex code := by
+  simp only [Offer.subjectRef, subjectParts_subject, Offer.textRef, String.append_assoc]
+  rfl
 
 /-- A requirement as reported: its subject by reference. -/
 def Offer.reportRequirement (r : Assurance.Requirement) : Assurance.Requirement :=
@@ -144,7 +173,7 @@ def Offer.report (r : Record CandidateId) : Record CandidateId :=
 refused (which may quote generated text), by reference. -/
 def Offer.reportRefusal : Refusal → Refusal
   | .unmetAssurance r => .unmetAssurance (Offer.reportRequirement r)
-  | .notLowerable msg => .notLowerable (Offer.subjectRef msg)
+  | .notLowerable msg => .notLowerable (Offer.textRef msg)
   | r => r
 
 /-- **A reason to drop an offer, reported by reference.** -/
@@ -211,6 +240,13 @@ theorem Offer.reportRequirement_fields (r : Assurance.Requirement) :
       (Offer.reportRequirement r).subject = r.subject.map Offer.subjectRef :=
   ⟨rfl, rfl, rfl, rfl⟩
 
+/-- **A requirement about generated code is reported with the digest of exactly its code**: the
+subject `subject site code` becomes the site, then `sha256:` and the SHA-256 of `code`. -/
+theorem Offer.reportRequirement_subject_eq {r : Assurance.Requirement} {st : Site} {code : String}
+    (h : r.subject = some (subject st code)) :
+    (Offer.reportRequirement r).subject = some (siteName st ++ ": sha256:" ++ Sha256.hex code) := by
+  simp only [Offer.reportRequirement, h, Option.map_some, Offer.subjectRef_subject]
+
 /-- The reported drops keep the `CandidateId`s, in their order. -/
 theorem Offer.reportDrops_keys (l : List (CandidateId × DropReason)) :
     (Offer.reportDrops l).map (·.1) = l.map (·.1) := by
@@ -262,7 +298,7 @@ theorem Offer.reportDrops_subjects (l : List (CandidateId × DropReason)) :
         ∀ r ∈ failing, r.subject = some s → ∃ t, s = Offer.subjectRef t) ∧
       (∀ r, e.2 = .notGenerated (.unmetAssurance r) → r.subject = some s →
         ∃ t, s = Offer.subjectRef t) ∧
-      (e.2 = .notGenerated (.notLowerable s) → ∃ t, s = Offer.subjectRef t) := by
+      (e.2 = .notGenerated (.notLowerable s) → ∃ t, s = Offer.textRef t) := by
   intro e he s
   simp only [Offer.reportDrops, List.mem_map] at he
   obtain ⟨⟨k, d⟩, _, rfl⟩ := he
