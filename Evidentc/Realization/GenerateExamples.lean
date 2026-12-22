@@ -8,8 +8,9 @@ On the fixtures of `Evidentc.Realization.FeasibleExamples`:
 
 * from `split`, `direct` in WGSL and `direct` in Rust, `direct` in Rust is generated, its code is
   the Rust function that `Plan.toRust?` returns, and the record lists the code link and the
-  entry's claim, each with one supporting claim, and the path `collect`, `selectFeasible`,
-  `Plan.check`, `Plan.toRust?`;
+  entry's claim, each with one supporting claim, and the path `sorted`, `collect`,
+  `selectFeasible`, `Plan.check`, `Plan.toRust?`;
+* a non-empty profile refuses as `profileUnsupported`;
 * two offers with one `CandidateId` and one summary are merged into the least label, in either
   order; so are `direct` and `narrowOffer`, whose contracts differ (`contracts_differ`);
 * two offers with one `CandidateId` and different summaries refuse as `collisions`;
@@ -116,6 +117,23 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
 -- The message of a printer that refused is reported by reference.
 #guard match Offer.reportDrop (.notGenerated (.notLowerable "fn f() {}")) with
   | .notGenerated (.notLowerable msg) => msg == Offer.subjectRef "fn f() {}"
+  | _ => false
+
+-- A non-empty profile refuses, whatever the offers.
+#guard match Offer.generate { input [directAt .rust] directClaims with
+    profile := [{ claim := "direct", required := .proven }] } with
+  | .error .profileUnsupported => true
+  | _ => false
+
+-- The record lists the labels of the merged offers, in the sorted order.
+#guard match Offer.generate (input [narrowOffer, directAt .rust] directClaims) with
+  | .ok g => g.record.merged == ["direct", "narrow"]
+  | .error _ => false
+
+-- Collision labels are sorted, whatever the order of the input.
+#guard [[directTestedCopy, directAt .rust], [directAt .rust, directTestedCopy]].all fun os =>
+  match Offer.generate (input os directClaims) with
+  | .error (.collisions cs) => cs.map (·.labels) == [["direct", "tested"]]
   | _ => false
 
 end Evidentc.Realization.GenerateExamples

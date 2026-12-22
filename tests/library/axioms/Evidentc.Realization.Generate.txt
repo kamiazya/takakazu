@@ -17,14 +17,21 @@
 'Evidentc.Realization.Offer.generate_error' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_foreign_claim_unused' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_further' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_meets_hard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_meets_request' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_merged' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_of_only' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_of_profile_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_of_selectFeasible' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_ok_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_ok_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_order' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_own_support' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_path' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_perm_of_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generate_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_refuse' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_selection_refusal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generate_shared_proof' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -42,8 +49,10 @@
 'Evidentc.Realization.Offer.report_subjects' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.sorted_eq_of_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.sorted_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.mem_sortCollisions' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_supportingClaims' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.mem_supportingClaims_iff_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.sortCollisions_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.supportingClaims_ne_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.check_of_code?_error' depends on axioms: [propext,
  Classical.choice,
@@ -65,9 +74,15 @@
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.firstKeys_of_nodup' depends on axioms: [propext,
  Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.fitDrop_cases' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.generateFrom_error' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.goodSpec_iff' depends on axioms: [propext]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.levelSpec_iff' depends on axioms: [propext]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.no_fits' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.profile_nil_of_ne' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.refused_record' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

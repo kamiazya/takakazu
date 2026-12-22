@@ -35,6 +35,7 @@ def input (offers : List (Offer scale needSmall wordConvention)) (claims : List 
   available := [.rust, .wgsl]
   name := "scale"
   quality := leastFirst
+  profile := []
   offers
 
 /-- The name of a drop reason, for the examples. -/

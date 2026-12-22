@@ -26,17 +26,19 @@ import Evidentc.Realization.Collect
    entry, its proof, its code and its plan, the record of the selection, the offers dropped and
    why, and the tie rule applied, if any (`Offer.Selected`).
 
-**The caller's profile is not checked.** The input has no profile, and the selection is run with
-the empty one: a caller's assurance policy is not applied here, until the shared policy decides
-where it goes (Q-p). What is checked of the evidence is what the offer asks (step 5).
+**The caller's profile is not checked.** The input carries the caller's profile
+(`GenerationInput.profile`), but the selection is run with the empty one: a caller's assurance
+policy is not applied here, until the shared policy decides where it goes (Q-p);
+`Offer.generate` refuses a non-empty profile. What is checked of the evidence is what the offer
+asks (step 5).
 
 **Where the asks are checked, and why `own` is not used.** The requirements of an offer are
 checked in step 5, offer by offer, before the selection, and not by the selection's assurance
 step. The selection takes the empty profile, so its assurance step admits every feasible
 candidate, and the record lists no exclusion for evidence: an offer dropped for its evidence is
 in the dropped list, with the verdict's failing requirements. This leaves the selection's
-candidates without requirements of their own (`own`, a separate change that is held), and keeps
-the caller's profile out of the input until the shared policy decides it (Q-p). The selection
+candidates without requirements of their own (`own`, a separate change that is held), and leaves
+the caller's profile unapplied until the shared policy decides it (Q-p). The selection
 never makes anything proven: the offer chosen passes `Plan.check` with its code
 (`selectFeasible_ok`), and the code link is met.
 
@@ -69,8 +71,9 @@ open Evident.Computation.Quality (TieRule)
 variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
 
 /-- What is given to the generator: the request, the input range of the use, the claims at hand,
-the available sites, the name of the function, the quality requirement and the offers (those
-that `Offer.collect` returned). The caller's profile is not part of it (Q-p). -/
+the available sites, the name of the function, the quality requirement, the caller's assurance
+profile and the offers (those that `Offer.collect` returned). The profile is not applied here
+(Q-p). -/
 structure GenerationInput (m : α → Nat) (need : Need Site α) (conv : Convention need.interface)
     where
   request : Request
@@ -79,6 +82,8 @@ structure GenerationInput (m : α → Nat) (need : Need Site α) (conv : Convent
   available : List Site
   name : String
   quality : Quality.Requirement
+  /-- The caller's assurance profile. It has no default: a caller states it. -/
+  profile : Assurance.Profile
   offers : List (Offer m need conv)
 
 /-- Why an offer is dropped before the selection. -/
