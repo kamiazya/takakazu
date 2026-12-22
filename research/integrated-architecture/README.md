@@ -786,6 +786,17 @@ Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
 
 12. **Q-p, the caller's profile.** Does `GenerationInput` take a profile `p` beside the request,
     or does the shared policy (#856) replace it? It is left out until then (§5.2 Gn).
+    Where a caller's requirements are checked today: the request's `evidence` (the level of the
+    chosen entry's claim and of the code link) and `further` (id, subject, range, level), offer by
+    offer before selection (Fs step 5), and again by `Plan.check` at generation. Expressible: levels,
+    requirements whose subject and range the caller can write in advance, and the quality's hard
+    constraints and objectives. Not expressible: a requirement whose subject is the chosen code
+    (the caller cannot write it in advance; only the offer's own code link has that subject); a
+    requirement that uses allowed assumptions (kept off the product path); metrics other than the
+    error bound (Q-c). The first is what a profile would add, and needs the shared policy. No input
+    is accepted and ignored: every field of `GenerationInput` and both fields of `Request` take part.
+    A study of how `tested` evidence may count connects here: it changes the rule by which
+    `Assurance.check` reads levels, not the types of the rebuild.
 13. **Q-f, family theorems.** Who issues the claim of each derived candidate from one family
     theorem, and is a claim of that kind per candidate or shared (§7 Fd-7, §3.5)?
 14. **Q-g, Gap-1.** The conditions for issuing `proven` and the treatment of allowed assumptions are
