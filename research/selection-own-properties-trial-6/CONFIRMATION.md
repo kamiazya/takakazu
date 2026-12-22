@@ -539,4 +539,10 @@ labelled post hoc and replaces no outcome.
 
 ## Amendments
 
-(none)
+### 2026-12-22, before results: the registration lapsed
+
+The registration at `a2b075257cb703a2e1d0391f1268ade87a3841f7` lapsed at pre-run check FX1
+(`git diff` abbreviated the blob ids of two `index` lines to 8 characters in a fresh clone, where
+the registered file has 7; `results/CONFIRMATION-1-LAPSED.md`). As "Pre-run checks" requires for
+a pinned input, it lapsed without a result: `run.sh` was not started and no outcome was observed.
+It is superseded by the registration at the commit that adds `CONFIRMATION-2.md`.
