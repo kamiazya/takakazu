@@ -1,21 +1,35 @@
-# Amendment S3 (DRAFT proposal, not registered): disk gate by measured sizes, and a longer invocation window
+## 16. Amendment S3 (2026-12-22, before S, before any run): disk gate by measured sizes, a space watch, and a longer invocation window
 
-> **DRAFT. This is a proposal. It is not registered.** Its text had an independent review as a draft, and it is
-> committed only as a draft. Nothing in it applies until the maintainer approves it, it is applied to the files named below, it
-> passes the independent review of 15.14, and it is committed in S. Until then Amendment S2 and
-> `PRE-RUN.md` apply exactly as written.
+Status: **registered text, approved by the maintainer on 2026-12-22 at 12:03 UTC**, written
+before S, before any preflight and before any run of this supplement. Its replacement texts
+(16.1–16.4) have been applied in place to `AMENDMENT-S2.md`, `AMENDMENT-S2-NOTES.md` and
+`PRE-RUN.md` (16.4.8 lists the few further edits made while applying them). Like Amendments S1
+and S2, it is part of this preregistration, so its text is in S and hashed in
+`supplement/MANIFEST.sha256`. It is to be reviewed independently before S, under 15.14, and
+listed in sections 12 and 13 with the outcome; 16.10 lists what that review must still check
+before the commit. An independent review and two re-reviews of its draft were made on
+2026-12-22; their fixes are in this text.
 
-Written 2026-12-22, before S, before any preflight and before any run. Documents only: nothing
-was built, run, committed, pushed or posted.
+**Fixed by the approval:** `BUD` = 22,200 s and `DEAD` = `BUD` + 600 s = 22,800 s. **Unchanged:**
+the run ceiling `CEIL` = 216,000 s (about 60 h) and every evaluation criterion (16.5). The
+formal run stays on hold until an environment of 16.8 exists. No billing, no external
+environment, no destructive deletion.
 
-**Sources.** All line numbers refer to the branch of the supplement at `e30d786`, paths relative
+**References inside this section.** `16.n` is a part of this section. The labels A1–A8 (16.1.2),
+B1–B8 (16.2.3), L1–L12 (16.6), E6–E8 (15.10, E), `D3.<k>` and `DM` (15.10, D) and A-fast
+(16.1.5) are used as defined there. "Section 5", "section 7" and so on, without `16.`, are the
+preregistration's.
+
+**Sources.** All line numbers `S2:n`, `NOTES:n` and `PRE:n` refer to the files **before** this
+amendment was applied, on the branch of the supplement at `e30d786`, paths relative
 to `research/assurance-policy/supplement/`. "S1" is `AMENDMENT-S1.md` (section 14), "S2" is
 `AMENDMENT-S2.md` (section 15), "NOTES" is `AMENDMENT-S2-NOTES.md`, "REDUCE" is `REDUCE.md` (the
 reduction study), "PRE" is `PRE-RUN.md`, "PREREG" is `PREREGISTRATION.md`.
 
-## 0. What this proposal does
+### 16.0 What this amendment does
 
-**Maintainer's decision (2026-12-22), after the reduction study.**
+**Maintainer's decision (2026-12-22), after the reduction study; approved for registration on
+2026-12-22 at 12:03 UTC.**
 
 1. Make REDUCE's candidate **D-1b** the first candidate: the preflight's disk gate D3 is judged
    **build by build, with measured sizes**, instead of once before any build at planned upper
@@ -25,11 +39,11 @@ reduction study), "PRE" is `PRE-RUN.md`, "PREREG" is `PREREGISTRATION.md`.
 3. Keep the evaluation criteria. The formal run stays held until a suitable environment exists.
    No billing, no external environment, no destructive deletion.
 
-**How it would be applied.** S2 is itself a draft, not yet registered. So the replacement texts
-below are meant to be written **into S2, `PRE-RUN.md` and NOTES in place, before S**, with the
-record paragraph of section 4.6 appended to S2's 15.15. No registered file (PREREG sections 0–13,
-the registered `results/`) is edited. If the reviewer prefers, the same texts can instead be
-committed as a separate section 16 that states each replacement; the content is the same.
+**How it is applied.** S2 was itself not yet registered, so the replacement texts of 16.1–16.4
+were written **into S2, `PRE-RUN.md` and NOTES in place, before S**, and the record paragraph of
+16.4.6 was appended to S2's 15.15. No registered file (PREREG sections 0–13, the registered
+`results/`) and no evaluation criterion is edited. This section keeps the replaced and the new
+texts side by side, as the record of what changed.
 
 **What it does not change.** No prediction, falsifier, cell, check, must-fail column, stop rule
 of section 5, order of section 7, shard list of 14.2, control, row, count, first cell, or
@@ -37,39 +51,39 @@ definition of "caught" or "incomplete". No rule of 15.7 other than its constants
 `DEAD`. The start rule `e + ⌈1.5 · est_max⌉ ≤ BUD`, the estimates, the labels, the overrun,
 signal and stalled-start rules, the induced-end rule, the ceiling `CEIL` = 216,000 s, the
 reserve `RES`, the margin rule of S2:703–704, the run's disk checks (S2:723–726) and `ENOSPC` as
-a permanent `error` (S2:767–768) all stay. Section 5 proves this condition by condition.
+a permanent `error` (S2:767–768) all stay. 16.5 proves this condition by condition.
 
 **What it adds to the review list.** One new exception to "nothing loosened" (the budget `BUD`,
-section 2), and one change of S2's own preflight gate that can be read as loosening (the staged
-gate, section 1). Section 6 flags every point where a reader could see a loosening.
+16.2), and one change of S2's own preflight gate that can be read as loosening (the staged
+gate, 16.1). 16.6 flags every point where a reader could see a loosening.
 
 **What it tightens.** A run shard that may have run short of space is always an `error`, and
-never gets the exceptions of 14.4 (S1:162–163), 6.3 or the OOM rule (section 1.5). `B_S` counts
+never gets the exceptions of 14.4 (S1:162–163), 6.3 or the OOM rule (16.1.5). `B_S` counts
 as at least 10 GiB in the run's disk table. These close a hole that already exists in S2 as
 written (S2 has no way to tell a lack of space from an ordinary failure), and which smaller
-headroom would make real. Where this text offered a choice, the stricter option is taken.
+headroom would make real. Wherever the draft offered a choice, the stricter option was taken.
 
 **Naming.** S2's disk item "D4" of 15.10 (the table with measured values) is renamed **`DM`**
 here and in every replaced text, because "D4" is also S2's decision on the ceiling (S2:72).
 
 ---
 
-## 1. Change A (D-1b): the preflight's disk gate, build by build, with measured sizes
+### 16.1 Change A (D-1b): the preflight's disk gate, build by build, with measured sizes
 
-### 1.1 The idea, in one paragraph
+#### 16.1.1 The idea, in one paragraph
 
 S2's D3 adds every item that is not yet measured at a planned upper value (20 GiB for `B_T`, and
 so on) and refuses to build anything unless about 73 GiB is free (REDUCE 1.1). Those values are
 "only a gate before any byte is built" (S2:921–923): the run never uses them, because the run's
 checks use the measured table (S2:924–925). Under this change the preflight applies **the
 rule of 15.8** before each step that writes, with every item that an earlier step measured at
-its **measured** size (the largest over every preflight, 1.4), the items **of the step it
+its **measured** size (the largest over every preflight, 16.1.4), the items **of the step it
 admits at S2's planned upper values**, the derived items `G` and `R` at their derived values,
 `K` at 64 MiB until it is measured, and only the items of **later** steps at 0. The step is
 also bounded by the existing guard (S2:871–872), sampled more often. `DM`, the table with
 measured values only, stays the binding gate for S, and becomes an explicit refusal.
 
-### 1.2 Replacement texts
+#### 16.1.2 Replacement texts
 
 **A1. S2:719–722** (15.8, "When it is checked", item 1). Replace:
 
@@ -218,7 +232,7 @@ four items with:
 >    `max(measured, 10 GiB)` and `K` at `max(measured, 64 MiB)` (these three were measured once
 >    each, on one executable, one copy and a young clone); no item at 0, and no planned value
 >    other than these floors. Each measured value is the largest
->    over every preflight that measured it (1.4). It is the table recorded in `MEASURED.md` and
+>    over every preflight that measured it (16.1.4). It is the table recorded in `MEASURED.md` and
 >    in the manifest, and the one that 15.8's checks 2 and 3 use in the run. If any file system
 >    is short, the preflight stops (15.8), prints the shortfall per file system, and exits with
 >    status 4.
@@ -228,7 +242,7 @@ four items with:
 >    temporary file seen by the sampler) as `wmax`. `margin(f)` in `DM` and in the run is the
 >    largest of `max(1 GiB, ⌈0.25 · need(f)⌉)` (S2's rule, the floor), `4 · drop5(f)` and
 >    `2 · wmax` (a tightening). This bounds how far `avail` can fall between two samples of the
->    run's watch, and the size of one write, relative to the margin (A3, 1.5).
+>    run's watch, and the size of one write, relative to the margin (A3, 16.1.5).
 >
 > The values that S2 gave as "planned upper values" stay, for the step each gate admits. Items
 > of later steps are not counted, because each later step has its own gate. No staged gate is a
@@ -246,7 +260,7 @@ adopted).
 >   `PREFLIGHT_DIR/work/`, writing to `/dev/full`, to record how each reports a full disk
 >   (15.10, item E8). No input of the trial is read; item T stays free of Lean.
 
-### 1.3 What is measured, when, and by which committed script
+#### 16.1.3 What is measured, when, and by which committed script
 
 | What | When | How | By |
 | --- | --- | --- | --- |
@@ -265,7 +279,7 @@ tested (S2:883–886). If the file differs in S, the tests of item T are repeate
 S (as S2 says), and `DM` is recomputed by the file of S from the recorded sizes; nothing is rebuilt
 for that, and the new table replaces the old.
 
-### 1.4 Refusal behaviour, summarized
+#### 16.1.4 Refusal behaviour, summarized
 
 | Where | Shortage found | Behaviour |
 | --- | --- | --- |
@@ -273,7 +287,7 @@ for that, and the new table replaces the old.
 | Preflight, during a build or T5 | `avail` below the admitting gate's margin | step stopped, "exceeds available space", lower bound printed; status 4 (A4) |
 | Preflight, `DM` | after the builds | status 4; no passing `DM`, so no S (A5, item 4; PRE 2.2) |
 | Run, start of an invocation or before a shard | 15.8 checks 2, 3 | **unchanged**: retryable refusal (14.5), table printed (S2:751–752) |
-| Run, any shard | a watch sample below `margin(f)` or `iavail` floor, an item above its need, or a space string in a child's standard error | **stricter**: space-suspect, always `error`; no 14.4 or 6.3 exception, no OOM retry, no interruption (A3, 1.5) |
+| Run, any shard | a watch sample below `margin(f)` or `iavail` floor, an item above its need, or a space string in a child's standard error | **stricter**: space-suspect, always `error`; no 14.4 or 6.3 exception, no OOM retry, no interruption (A3, 16.1.5) |
 | Run, a child gets `ENOSPC` | during a shard | `error` result, never an interruption or a retry, as before (A3) |
 
 A preflight that ends with status 4 is not a run and creates nothing of a run. It may be made
@@ -285,9 +299,9 @@ that measured it**, completed or not; every test of item T must pass in the last
 `fail` of T6 in any preflight is listed in section 12 with its cause, and blocks S until a
 recorded change removes that cause and T6 passes again.
 
-### 1.5 No space-caused failure can be recorded as an outcome
+#### 16.1.5 No space-caused failure can be recorded as an outcome
 
-This closes a hole that exists in S2 as written, independently of this proposal. Under S1:162–163,
+This closes a hole that exists in S2 as written, independently of this amendment. Under S1:162–163,
 a build that fails in step 3 is recorded `ok` with the outcome "not elaborated", after which
 "no further correction is made" (PREREG:245) and the mutant counts "neither as caught nor as
 missed" (PREREG:538); and an expected non-zero exit of 6.3 is recorded `ok` as its expected
@@ -383,9 +397,9 @@ a result.
 
 ---
 
-## 2. Change B (T-1): a longer window, outside the tool's two-hour stop
+### 16.2 Change B (T-1): a longer window, outside the tool's two-hour stop
 
-### 2.1 The idea
+#### 16.2.1 The idea
 
 The window `BUD` = 6,000 s exists because an invocation could be a background task of the
 experimenter's tool, which stops such a task at 7,200 s (S1:13–17; S2:117–119, 433). If every
@@ -394,9 +408,9 @@ stop does not apply, and `BUD` can be longer. The start rule stays S1's (`e + �
 BUD`); only the constant changes. This starts shards that S1's 100-minute window would not start,
 so it is a new exception to 15.12 and is listed for review.
 
-### 2.2 New constants
+#### 16.2.2 New constants
 
-| Name | S2 | Proposed | Why this value |
+| Name | S2 | Now (approved 2026-12-22) | Why this value |
 | --- | --- | --- | --- |
 | `BUD` | 6,000 s (100 min) | **22,200 s (370 min)** | With `UP ≤ 600 s`, `FRESH ≥ 360 min = ⌈1.5 · 4 h⌉`, so any build that finishes within the preflight's 4 h cap (S2:870) is not unrunnable by plan |
 | `DEAD` | `BUD` + 600 s = 6,600 s, "below the tool's 7,200 s stop" | **`BUD` + 600 s = 22,800 s**, the driver's own timer, tied to no external stop | Same 600 s grace as S2. Its basis is redefined (B3) |
@@ -405,8 +419,8 @@ so it is a new exception to 15.12 and is listed for review.
 | factor | 1.5 | unchanged | — |
 | `CEIL` | 216,000 s | unchanged | — |
 
-`BUD`'s value is a proposal for the maintainer to confirm before the preflight; any value
-fixed before the preflight is acceptable to the argument of section 5, provided T6 is run with it.
+`BUD` = 22,200 s was approved by the maintainer on 2026-12-22 at 12:03 UTC. The argument of
+16.5 holds for any value fixed before the preflight, provided T6 is run with it.
 
 **When the rationale fails.** The value covers a build of up to 4 h only while `UP ≤ 600 s`.
 If T5 gives `UP > 600 s`, or if the `build` kind's planned estimate (the largest of B1, B2 and
@@ -418,7 +432,7 @@ apply as written: P1 prints the kind as "unrunnable in advance", and the run wou
 value of `BUD` would be a new change before S, listed in section 12 with the item that led to
 it, and reviewed.
 
-### 2.3 Replacement texts
+#### 16.2.3 Replacement texts
 
 **B1. S2:60** (symbols table). Replace:
 
@@ -573,10 +587,10 @@ unchanged.
 
 ---
 
-## 3. Order of the pre-S measurements that this makes possible
+### 16.3 Order of the pre-S measurements that this makes possible
 
 Under S2, on a machine without about 73 GiB free, D3 refuses and none of B1–B5 or T5 can be
-measured (REDUCE 4, item 1). Under this proposal, with every area on one file system, the
+measured (REDUCE 4, item 1). Under this amendment, with every area on one file system, the
 preflight can start with about 33.0 GiB free (`D3.0`, which still counts B1's own items at
 S2's planned values) and goes on as long as each gate passes. The order
 of execution is (the printed order of 15.10 stays E, D, B, T, C, P):
@@ -584,7 +598,7 @@ of execution is (the printed order of 15.10 stays E, D, B, T, C, P):
 0. Before anything: this text, `tools/shards.py` and `check-supp.sh` (with the launcher) are
    committed to the branch of S, and the estimation-build text is committed (S2:838). The
    preflight is started by its launcher (B2).
-1. **E1–E8** (environment; E6 quota, E7 file-system type, E8 the full-disk strings of 1.5),
+1. **E1–E8** (environment; E6 quota, E7 file-system type, E8 the full-disk strings of 16.1.5),
    **D1–D2** (areas, file systems, `avail`). Nothing is written except by E8, which writes its
    dummy files under `PREFLIGHT_DIR/work/` and runs `lean`, `lake`, the C compiler and
    `python3` on them only, writing to `/dev/full`.
@@ -612,13 +626,13 @@ measured. The per-block grid time still cannot be measured before S.
 
 ---
 
-## 4. Consequential edits (the exception list, review lists, checklist)
+### 16.4 Consequential edits (the exception list, review lists, checklist)
 
-### 4.0 S2:82–90 (15.1a): a row added
+#### 16.4.0 S2:82–90 (15.1a): a row added
 
 > | R1 | Disk gate and window, after the reduction study | The preflight's disk gate is staged by measured sizes, each step's own items at S2's planned upper values; `DM` is binding, with `B_S` at least 10 GiB; a space-suspect shard is always `error`. `BUD` = 22,200 s and `DEAD` = `BUD` + 600 s, for invocations started only by the operator through a detached launcher, tested by T6. The evaluation criteria are unchanged; the formal run is held until the environment exists; no billing, no external environment, no destructive deletion | 15.2, 15.7, 15.8, 15.9, 15.10 D, E6, T6 |
 
-### 4.1 S2:39–44 (header, "What it does not change")
+#### 16.4.1 S2:39–44 (header, "What it does not change")
 
 Replace:
 
@@ -646,7 +660,7 @@ with:
 >   One rule of section 14 is **tightened**: a space-suspect shard (15.8) never gets the
 >   exceptions of 14.4 and is always an `error`.
 
-### 4.2 S2:1119–1124 (15.12, second bullet)
+#### 16.4.2 S2:1119–1124 (15.12, second bullet)
 
 Replace:
 
@@ -674,7 +688,7 @@ The deletion list (S2:1125–1132) is unchanged. Only T6's `sleep` scratch is un
 and are never deleted, nor is `RUN_DIR/stderr/`. REDUCE's D-3 (deleting module outputs) is not
 adopted.
 
-### 4.3 S2:1141–1161 (15.13): rows replaced or added
+#### 16.4.3 S2:1141–1161 (15.13): rows replaced or added
 
 Replace the 8.1 row (S2:1145) with:
 
@@ -700,7 +714,7 @@ Replace the 14.7 row (S2:1155) with:
 
 > | 14.7 | the start rule becomes 15.7. The time report carries no decision (15.6). The kinds and their planned estimates are those of 15.7. **Change, decided by the maintainer on 2026-12-22:** `2.build.T` may use the no-op rebuild time only after the content-hash check of 15.7. Listed for review. **Change, decided by the maintainer on 2026-12-22 after the reduction study:** the budget of 100 min becomes `BUD` = 22,200 s, for invocations started only by the launcher of 15.2; the start test `e + ⌈1.5 · est_max⌉ ≤ BUD`, the estimate and the factor are S1's. Listed for review. The repeats' time is reserved (15.6a) |
 
-### 4.4 S2:1168–1171 (15.14, first two bullets)
+#### 16.4.4 S2:1168–1171 (15.14, first two bullets)
 
 Replace:
 
@@ -728,7 +742,7 @@ with:
 > - that the launcher (15.2) and item T6 show, on the machine of S, that an invocation can run
 >   for `BUD` without an external stop;
 
-### 4.5 NOTES
+#### 16.4.5 NOTES
 
 - **NOTES:32** (row 11): replace "`DEAD` (110 min)" with "`DEAD` (`BUD` + 600 s, 15.7)".
 - **NOTES:92–94** (question 8): replace "of the planned disk values of D3" with "of the planned
@@ -771,7 +785,7 @@ with:
   > | 27a | Space-suspect shards (watch every 5 s, `iavail` floor, overgrowth, space strings) are always `error`; no 14.4 exception; quota refused | 15.8, 15.10 E6 | Review of the S3 draft: S2 could record a space-caused failure in step 3 or 6.3 as a registered outcome |
   > | 28 | `BUD` = 22,200 s and `DEAD` = `BUD` + 600 s, for invocations started only by a detached launcher; item T6 tests it in real time | 15.2, 15.7, 15.10 T | Maintainer's decision, 2026-12-22, after the reduction study: outside the tool's two-hour stop, fewer invocations, and a build of T up to the preflight's cap is not unrunnable by plan |
 
-### 4.6 Record paragraph, to append to S2's 15.15
+#### 16.4.6 Record paragraph, to append to S2's 15.15
 
 > **After the reduction study (2026-12-22).** The maintainer decided to stage the preflight's
 > disk gate by measured sizes and to lengthen the invocation window outside the tool's two-hour
@@ -784,7 +798,7 @@ with:
 > 15.14 gained the budget. The earlier mentions of the tool's two-hour stop in this section
 > describe the drafts they reviewed and are kept as written.
 
-### 4.7 `PRE-RUN.md`
+#### 16.4.7 `PRE-RUN.md`
 
 - **PRE:75–77**: replace
 
@@ -848,7 +862,44 @@ with:
 
 ---
 
-## 5. Every decision condition is unchanged
+#### 16.4.8 Further edits made while applying
+
+These follow from the texts above and add no new rule beyond them:
+
+- **S2, status (after S2:6):** a paragraph that names this amendment, its approval time, and
+  that `CEIL` and the criteria are unchanged.
+- **S2, 15.8 "Local file system" (after S2:758):** a sentence that item E7 narrows the list to
+  `ext4` or `xfs`, as E7 itself says.
+- **S2, 15.9 "Its records" (after S2:886):** the paragraph "Repeated preflights", the rule of
+  16.1.4 (every measured value is the largest over every preflight; every log kept; a T6 `fail`
+  blocks S until its cause is removed).
+- **S2, 15.10 E (after S2:901):** items E6, E7 and E8 as written in 16.1.5, with the `TMPDIR`
+  rule of 16.8 in E7.
+- **S2, 15.13, the 14.13 row:** `supplement/AMENDMENT-S3.md` is added to section 2.
+- **S2, references:** "1.4" and "A3, 1.5" in the applied texts point to 15.9 "Repeated
+  preflights", 15.8 "Space during a shard" and 16.1.5; the 15.1a row R1 and the 15.14 item on
+  A-fast name this amendment.
+- **NOTES, introduction:** a sentence that names this amendment and its rows.
+- **PRE, status and section 3:** this amendment is named beside S2; the review items of
+  sections 1, 2.6 and 3 include S3. PRE:167–170 also requires `ext4` or `xfs` and `TMPDIR` on
+  one where `/tmp` is `tmpfs` (E7).
+- **Wording inside S2, meaning-preserving.** Because the texts now stand inside S2 itself,
+  "S2's planned upper value(s)" and "S2's planned values" became "the planned upper value(s)"
+  and "the planned values", and "S2's D3" became "the former (single) D3", in A1, A5, the 15.1a
+  row R1, the 8.3 row of 15.13, 15.14 and the 15.15 paragraph; A5's "against about 73 GiB under
+  S2" became "under the former single gate". The values meant are the same (15.10, item D3).
+- **A1, consistency with A5 item 4:** "no planned value" became "no planned value other than
+  its floors", since `DM` keeps the floors of `B_S`, `E`, `C` and `K`. Meaning-preserving.
+- **15.9 "Repeated preflights" and PRE's `DM` item:** `wmax` is among the values taken as the
+  largest over every preflight, and PRE's `DM` item says the margin is at least `4 · drop5(f)`
+  **and `2 · wmax`**. A tightening in the same direction as A5 item 5, which already sets both.
+- **E7 and 15.8:** E7's sentence "This replaces, and is stricter than, 15.8's list of refused
+  types" (16.1.5) is stated in 15.8 itself ("Item E7 narrows this further … only `ext4` or
+  `xfs`"), and dropped from E7 there. Same rule, one place.
+- **E8:** "(condition 4)" after "the space strings of 15.8" was dropped, since 15.8 defines the
+  space strings by name in condition 4. Meaning-preserving.
+
+### 16.5 Every decision condition is unchanged
 
 The changes touch two things only: **(A)** which preflight steps the disk gate admits, before
 S; **(B)** the constants `BUD` and `DEAD`, and how an invocation is launched. Neither reads, nor
@@ -870,12 +921,12 @@ tuned after a result is seen.
 | 11 | The start rule `e + ⌈1.5 · est_max⌉ ≤ BUD`, with `est_max = max(P, V, O, S)` and the decision order (S2:487–512) | not touched | the form, the estimate, the factor and the order are unchanged; only `BUD`'s value changes, before S. No smaller estimate is ever used |
 | 12 | The labels `planned`, `overruns`, `two-measurements`, `one-measurement`, `signal`, and the strict one-measurement rule (S2:588–623) | not touched | unchanged, compared with the new `FRESH`. The threshold moves; the rule does not. A shard that is unrunnable under the new `FRESH` is labelled exactly as before |
 | 13 | Overruns: one overrun → first shard only; two → unrunnable (S2:560–567) | not touched | unchanged; `DEAD` keeps its offset of 600 s above `BUD` |
-| 14 | What is never an interruption: a failure of the checked object, a check's timeout, a mismatch, an abnormal exit (S2:525–539) | kept, and **tightened**: a space-suspect shard is `error` whatever its end, so a lack of space can no longer reach the 14.4 exceptions (step 3's "not elaborated", 6.3's expected exits) or the OOM retry; proof in 1.5, with the one disclosed assumption A-fast | not touched; the deadline is still the driver's own timer only |
+| 14 | What is never an interruption: a failure of the checked object, a check's timeout, a mismatch, an abnormal exit (S2:525–539) | kept, and **tightened**: a space-suspect shard is `error` whatever its end, so a lack of space can no longer reach the 14.4 exceptions (step 3's "not elaborated", 6.3's expected exits) or the OOM retry; proof in 16.1.5, with the one disclosed assumption A-fast | not touched; the deadline is still the driver's own timer only |
 | 15 | Signal interruptions feed only `S`; `signal` is a stop after a result was seen (S2:569–575) | not touched | a lost detached invocation is `cause=lost`, already in `S` (S2:484–485, 544–545); it can delay but never shorten a start |
 | 16 | Stalled starts (S2:577–586) | not touched | not touched; `UP` gains a measured phase, so it can only grow |
 | 17 | Induced ends: suspend > 60 s, load > `WORKERS · 2`, another process > 10 % CPU (S2:625–642) | not touched | not touched; longer invocations are more exposed to a suspend, which can only turn an end into "a stop after a result was seen", the stricter label |
 | 18 | The ceiling `CEIL` = 216,000 s of used time, the reserve `RES`, and what is cut first (S2:389–414) | not touched | not touched; `A` is the same sum. Fewer invocations mean fewer `UP` allowances, which spends less of the ceiling, but the ceiling and its order of cutting are the same |
-| 19 | Disk in the run: `required(f) = remaining(f) + margin(f)` at every invocation and before every shard; the margin rule; `ENOSPC` = `error` (S2:701–768) | the rule is unchanged, on the measured table as in S2 (S2:924–925); the table is stricter (`B_S` at least 10 GiB, each value the largest over every preflight, margin at least `4 · drop5`). Headroom can be smaller than on a 73 GiB machine; 1.5 shows that a shortage then makes rows incomplete, and cannot make any row caught, expected, held or "not elaborated" | not touched |
+| 19 | Disk in the run: `required(f) = remaining(f) + margin(f)` at every invocation and before every shard; the margin rule; `ENOSPC` = `error` (S2:701–768) | the rule is unchanged, on the measured table as in S2 (S2:924–925); the table is stricter (`B_S` at least 10 GiB, each value the largest over every preflight, margin at least `4 · drop5`). Headroom can be smaller than on a 73 GiB machine; 16.1.5 shows that a shortage then makes rows incomplete, and cannot make any row caught, expected, held or "not elaborated" | not touched |
 | 20 | `2.build.T`'s reuse rule and answer 6 (S2:450–476) | not touched | unchanged; it applies only while `⌈1.5 · P_T⌉ > FRESH`, now less often |
 | 21 | The preflight's allowed and forbidden lists and the estimation build (S2:778–838) | the gates decide only **whether** an allowed step is made, never **what** it observes. No forbidden step is added. The search for the space strings reads committed inputs only | T6 is a dummy-shard test (`sleep`), already allowed (S2:788); it creates no manifest or run ID, writes into no `RUN_DIR`, posts and pushes nothing (S2:800–801) |
 | 22 | Redaction (S2:855–865) | `PRE` is a preflight-only label, written as `<PRE>/…`; E6 prints only `quota yes|no|unknown` and E7 the type; E8 prints tool messages about `/dev/full` only | the launcher's parent and group are printed by their last component only; T6's record follows the same redaction. The children's standard error in `RUN_DIR/stderr/` is redacted per 15.9 when copied (14.1), as A3 says |
@@ -892,19 +943,19 @@ space watch can only turn an outcome into `error`, so it can only add incomplete
 
 ---
 
-## 6. Points that could be read as loosening
+### 16.6 Points that could be read as loosening
 
 | # | Point | Assessment |
 | --- | --- | --- |
 | L1 | **The staged gate admits a preflight step that S2's D3 would have refused.** | **Flagged.** It loosens S2's own preflight gate, not a rule of sections 0–14. S2 says those values are "only a gate before any byte is built" and never used by the run (S2:921–925). Each gate still counts the step it admits at S2's planned upper values, so for that step it asks no less than S2; what is given up is that later steps' items are counted before they are reached, and each later step has its own gate. Beyond the planned value, the guard (5 s) sends `SIGTERM` within 5 s of a sample below the margin, and status 4 follows. `DM` is now an explicit refusal, which S2 left implicit (stricter). |
-| L2 | **Less practical headroom in the run.** A machine that passed S2's D3 had about 73 GiB free, far above the measured need. Under A, a machine may have only `DM`'s `required`. | **Flagged, and closed by two tightenings.** No registered rule asked for more than `required(f)`; the headroom was a side effect. The review of this draft found that a lack of space in step 3 or in a 6.3 step could be recorded as "not elaborated" or as an expected exit (S1:162–163; PREREG:245, 538), a hole already in S2. Both fixes are taken: the run's space watch makes every space-suspect shard an `error` (A3), and `B_S`, the estimate written exactly in step 3, counts as at least 10 GiB (A5, item 4). 1.5 proves that no space-caused failure can then be recorded as an outcome, under one disclosed assumption (A-fast). The maintainer should still plan headroom above `DM`. |
-| L3 | **`BUD` starts shards S1's 100 min would not start.** | **Flagged and listed** as the fourth exception (4.1–4.4). The start test, estimate and factor are S1's; only the constant changes, before S. S1's 100 min had one stated basis, the tool's two-hour stop (S1:13–17), which the detached launcher removes; T6 shows it on the machine. |
-| L4 | **Fewer `one-measurement` ends.** A path-grid block measured at, say, 75 min ended its path under S2; under B it does not. | Not a loosening of the strict rule (answer 6): no measurement is excluded, the label rule is unchanged, only `FRESH` is larger. See condition 12 and section 5's last paragraph. |
+| L2 | **Less practical headroom in the run.** A machine that passed S2's D3 had about 73 GiB free, far above the measured need. Under A, a machine may have only `DM`'s `required`. | **Flagged, and closed by two tightenings.** No registered rule asked for more than `required(f)`; the headroom was a side effect. The review of this draft found that a lack of space in step 3 or in a 6.3 step could be recorded as "not elaborated" or as an expected exit (S1:162–163; PREREG:245, 538), a hole already in S2. Both fixes are taken: the run's space watch makes every space-suspect shard an `error` (A3), and `B_S`, the estimate written exactly in step 3, counts as at least 10 GiB (A5, item 4). 16.1.5 proves that no space-caused failure can then be recorded as an outcome, under one disclosed assumption (A-fast). The maintainer should still plan headroom above `DM`. |
+| L3 | **`BUD` starts shards S1's 100 min would not start.** | **Flagged and listed** as the fourth exception (16.4.1–16.4.4). The start test, estimate and factor are S1's; only the constant changes, before S. S1's 100 min had one stated basis, the tool's two-hour stop (S1:13–17), which the detached launcher removes; T6 shows it on the machine. |
+| L4 | **Fewer `one-measurement` ends.** A path-grid block measured at, say, 75 min ended its path under S2; under B it does not. | Not a loosening of the strict rule (answer 6): no measurement is excluded, the label rule is unchanged, only `FRESH` is larger. See condition 12 and 16.5's last paragraph. |
 | L5 | **Fewer invocation boundaries.** | Not a loosening: an operator stop is still possible only under 8.1 with `stops.md` and a `stopped` line, and a signal end is still "a stop after a result was seen". Fewer boundaries give fewer natural points to stop. |
 | L6 | **A lost invocation can lose a longer shard** (up to `DEAD`). | A cost, not a conclusion: the shard is recomputed (14.5), and its elapsed time enters `S`, which can only delay starts. |
 | L7 | **The 8.1 item "never as a background task" is restored.** | Stricter. |
-| L8 | **The space guard and the run's watch sample every 5 s.** | Stricter than S2's 30 s guard, and the run's watch is new. The watch's 5 s interval is the A-fast window (1.5); it may be shortened, never lengthened. |
-| L9 | **A preflight may be repeated.** | S2 did not say. Stricter option taken: every measured value is the **largest over every preflight** that measured it, completed or not (1.4), so a repeat can never lower a size, a time or `UP`; every preflight's log is kept, committed and listed in section 12; a T6 `fail` in any preflight blocks S until its cause is removed. A repeated estimation build observes only what 15.9 lists. |
+| L8 | **The space guard and the run's watch sample every 5 s.** | Stricter than S2's 30 s guard, and the run's watch is new. The watch's 5 s interval is the A-fast window (16.1.5); it may be shortened, never lengthened. |
+| L9 | **A preflight may be repeated.** | S2 did not say. Stricter option taken: every measured value is the **largest over every preflight** that measured it, completed or not (16.1.4), so a repeat can never lower a size, a time or `UP`; every preflight's log is kept, committed and listed in section 12; a T6 `fail` in any preflight blocks S until its cause is removed. A repeated estimation build observes only what 15.9 lists. |
 | L11 | **Floors in `DM`: `B_S` at least 10 GiB, `E` 1 GiB, `C` 10 GiB, `K` 64 MiB.** | Stricter: they raise the run's need, so the minimum free space for the run grows from about 3–6 GiB to about 30–32 GiB (estimate), close to `D3.0`'s 33.0 GiB. They also keep condition 3 from firing on the spread of a single measurement. |
 | L12 | **The margin raised to `4 · drop5(f)` where larger.** | Stricter. |
 | L10 | **`PRE` as a label for `PREFLIGHT_DIR`.** | An accounting addition for the preflight only; it is never an area of the run, and it is redacted like the others. |
@@ -915,12 +966,14 @@ planned estimates for steps 1–5).
 
 ---
 
-## 7. What is frozen before S, and what is reviewed
+### 16.7 What is frozen before S, and what is reviewed
 
 **Before the preflight starts** (because the preflight runs under this text):
 
-- the maintainer's approval of this proposal, including the value of `BUD`;
-- this text applied to S2, NOTES and `PRE-RUN.md`, and committed to the branch of S;
+- the maintainer's approval of this amendment, including the value of `BUD` (given on
+  2026-12-22 at 12:03 UTC);
+- this text applied to S2, NOTES and `PRE-RUN.md` (done, 16.4.8), reviewed (16.10) and
+  committed to the branch of S;
 - `tools/shards.py` (the staged gates, `DM`, the guard, the run's space watch, T1–T6, the
   launcher of the preflight) and `check-supp.sh` (the launcher of an invocation), committed, with
   their SHA-256 printed at the head of the preflight log;
@@ -933,16 +986,16 @@ for the space strings; T6's record; the SHA-256 of every driver file tested; eve
 (`supplement/preflight/`, T6's included). After S none of the constants of 15.6–15.8 changes
 (S2:1061, unchanged).
 
-**Reviewed independently before S** (15.14 as replaced in 4.4): the four exceptions; the staged
-gate; the space watch and the proof of 1.5 with A-fast; the launcher and T6; the scaled
+**Reviewed independently before S** (15.14 as replaced in 16.4.4): the four exceptions; the staged
+gate; the space watch and the proof of 16.1.5 with A-fast; the launcher and T6; the scaled
 boundary table; and that the forbidden list of 15.9 is unchanged. Recommended: the review of the staged gate and of T6 is done **before the preflight**,
 since they act during it.
 
 ---
 
-## 8. What still cannot be done here, and the minimum environment
+### 16.8 What still cannot be done here, and the minimum environment
 
-**Not possible in the drafting environment** (PRE 4, REDUCE 3):
+**Not possible in the drafting environment** (as of 2026-12-22) (PRE 4, REDUCE 3):
 
 - no driver files exist yet (PRE 3, item 2), so neither the gates nor T1–T6 can run;
 - no build may be made here, and the shared free space (about 1 GB, moving) is far below
@@ -974,7 +1027,7 @@ service; no external environment):
 
 ---
 
-## 9. Checklist for an independent reviewer
+### 16.9 Checklist for an independent reviewer
 
 Change A (staged disk gate)
 
@@ -992,7 +1045,7 @@ Change A (staged disk gate)
 - [ ] `ENOSPC` in a shard stays an `error`, never an interruption, pause or retry (A3; S2:529–534).
 - [ ] A space-suspect shard (watch every 5 s, `iavail` floor, overgrowth, space strings) is
       always `error`, never `ok` through 14.4's exceptions (S1:162–163) or 6.3, and never an
-      OOM retry; the proof of 1.5 holds, and A-fast is acceptable as disclosed.
+      OOM retry; the proof of 16.1.5 holds, and A-fast is acceptable as disclosed.
 - [ ] E6 refuses quota and discloses `unknown`; E7 allows only `ext4` and `xfs`; E8 adds the
       tools' own full-disk strings and `error code: 28`; `RUN_DIR/stderr/` is read only for the
       space strings before `complete` (15.5) and is redacted per 15.9 when copied.
@@ -1016,20 +1069,46 @@ Change B (longer window)
       from the experimenter's tool (not even with `setsid`), and refuses when its parents
       include the tool.
 - [ ] If `UP > 600 s` or the `build` kind's estimate gives `⌈1.5 · P⌉ > FRESH`, `BUD` is not
-      extended, and the run ends `ended-infeasible` as written (2.2).
+      extended, and the run ends `ended-infeasible` as written (16.2.2).
 - [ ] The launcher restores 8.1's "detached" and "never as a background task" for every
       invocation and for the preflight.
 - [ ] A lost invocation is `cause=lost`, feeds only `S`, and gives `signal` when it alone blocks.
 - [ ] Every row of B5's boundary table is correct, and each row of S2's table has a counterpart.
-- [ ] The new exception is listed in S2's header (4.1), 15.12 (4.2), 15.13 (4.3), 15.14 (4.4)
-      and NOTES:105–106 and 125–126 (4.5).
+- [ ] The new exception is listed in S2's header (16.4.1), 15.12 (16.4.2), 15.13 (16.4.3), 15.14 (16.4.4)
+      and NOTES:105–106 and 125–126 (16.4.5).
 - [ ] L3–L8 are acceptable as stated.
 
 Both
 
-- [ ] Every condition of section 5 is unchanged, and the only effect on rows is how many are
+- [ ] Every condition of 16.5 is unchanged, and the only effect on rows is how many are
       decided, never how.
 - [ ] Nothing is deleted beyond S2's list (S2:1125–1132); no billing, no external environment,
       no protection change.
-- [ ] The formal run stays held until the environment of section 8 exists.
-- [ ] The outcome is recorded in section 13, and the proposal is listed in section 12.
+- [ ] The formal run stays held until the environment of 16.8 exists.
+- [ ] The outcome is recorded in section 13, and this amendment is listed in section 12.
+
+### 16.10 Still to be checked by the independent review (15.14) before the commit
+
+The draft of this amendment was reviewed independently on 2026-12-22 ("accept after fixes",
+then two re-reviews that found no new loosening); those fixes are in the text. The review of
+15.14, of S1, S2 and S3 together, is still owed before S, and also before the preflight for the
+parts that act during it. Before the commit of the applied texts, it must check at least:
+
+- [ ] **Faithful application.** Each replacement of 16.1.2, 16.2.3 and 16.4 appears in
+      `AMENDMENT-S2.md`, `AMENDMENT-S2-NOTES.md` and `PRE-RUN.md` exactly once, at the place
+      named, with nothing else changed, apart from 16.4.8.
+- [ ] **No criterion changed.** No file outside `supplement/` changed; `PREREGISTRATION.md`, the
+      registered `results/` and every recorded result are unchanged; 16.5 holds row by row.
+- [ ] **The four exceptions** (16.4.1), and that the budget `BUD` is limited as written (16.2).
+- [ ] **The staged gate** (A1–A5): each gate counts its own step at S2's former planned upper
+      values; `DM` is binding with its floors; the guard sends `SIGTERM` within 5 s of a low
+      sample.
+- [ ] **The space watch and the proof of 16.1.5**, with A-fast and E6–E8; that a false alarm
+      can only make a row incomplete.
+- [ ] **The launcher and T6** (B2, B7): started by the operator outside the experimenter's tool,
+      refusal with status 5, pass on `CLOCK_BOOTTIME`, nothing posted or pushed.
+- [ ] **The boundary table** (B5), row by row, with the measured `UP` once known (T1).
+- [ ] **Consistency**: no remaining text in S2, NOTES or PRE still asks for 73 GiB before any
+      build, cites the old `BUD` of 100 min as binding, or calls the measured table "D4"
+      outside the record of 15.15.
+- [ ] The outcome is recorded in section 13, and this amendment is listed in section 12.

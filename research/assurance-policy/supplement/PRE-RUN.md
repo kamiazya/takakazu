@@ -1,9 +1,10 @@
 # Before the run: registration text and pre-run checklist
 
 Status: **draft, 2026-12-22, before S and before the preflight.** It applies the maintainer's
-answers of 2026-12-22 (Amendment S2, 15.1a). It changes no rule of the preregistration or of its
-amendments. Where this file and `PREREGISTRATION.md`, `AMENDMENT-S1.md` or `AMENDMENT-S2.md`
-differ, those files apply. It is committed in S and hashed in `MANIFEST.sha256`.
+answers of 2026-12-22 (Amendment S2, 15.1a) and Amendment S3 (`AMENDMENT-S3.md`, approved on
+2026-12-22 at 12:03 UTC). It changes no rule of the preregistration or of its
+amendments. Where this file and `PREREGISTRATION.md`, `AMENDMENT-S1.md`, `AMENDMENT-S2.md` or
+`AMENDMENT-S3.md` differ, those files apply. It is committed in S and hashed in `MANIFEST.sha256`.
 
 ## 1. Registration text
 
@@ -33,6 +34,13 @@ from nothing else.
 > only, with no new billing, no change to any existing protection and no deletion of other
 > research.
 >
+> **Maintainer's decisions after the reduction study (approved 2026-12-22, 12:03 UTC; Amendment
+> S3).** The preflight's disk gate is staged by measured sizes, and `DM` is binding (15.8, 15.10
+> D). A space-suspect shard is always an `error` (15.8). The invocation budget is `BUD` =
+> 22,200 s with `DEAD` = `BUD` + 600 s, for invocations started only by a detached launcher,
+> tested by item T6 (15.2, 15.7). The start rule, its factor 1.5, the ceiling and every
+> evaluation criterion are unchanged.
+>
 > **Channel: (P2), issue `<number>`**, opened `<UTC>` and linked from the pull request of S. No
 > ruleset was added and no test push was made. Preflight item C found no workflow run with the
 > event `issues` or `issue_comment` (SHA-256 of the responses `<…>`).
@@ -45,7 +53,7 @@ from nothing else.
 > **Checks of section 8.2.** Parse of every new Lean file: `<pass | list of fixes>`.
 > Elaboration of RC1–RC5 and `GateControl`: `<pass | list of fixes; RC2 dropped, with reason>`.
 >
-> **Review.** Amendments S1 and S2 were reviewed independently before S. The outcome is in
+> **Review.** Amendments S1, S2 and S3 were reviewed independently before S. The outcome is in
 > section 13.
 
 ## 2. Pre-run checklist
@@ -72,13 +80,23 @@ means written in `MEASURED.md` or section 12 before S.
 - [ ] For each area (`T`, `WORK`, `RUN`, `TMP`, and any `OTHER-n` found by D2), its file-system
       type and which areas share a file system are recorded.
 - [ ] `RUN_DIR`'s parent is on a local file system (not `nfs`, `cifs`, `smb2` or `fuse.*`).
-- [ ] D3 passed **before any build**: for every file system, `avail(f) ≥ need(f) + margin(f)`
-      at the planned upper values. With every area on one file system that is about
-      58.3 GiB of need plus a 25 % margin, so about **73 GiB free**.
-- [ ] D4, after the builds: the same table with the measured `B_T`, `B_P`, `B_S` (estimated,
-      15.10 B3), `E`, `C`, `Q`, `K` and `G`, with `avail(f) ≥ required(f)` on every file system.
-      This table is in `MEASURED.md` and goes into the manifest.
-- [ ] No build of the preflight was stopped by the `avail(f) < margin(f)` guard.
+- [ ] Every staged gate `D3.0`–`D3.4` passed before its step, with measured sizes for the
+      items measured so far and S2's planned upper values for the step's own items (15.10,
+      item D3). With every area on one file system, `D3.0` needs about **33.0 GiB free**;
+      the later gates need what their items need and do not hold yet, plus the margin.
+- [ ] E6: no area, `PRE` or `TMP` has a quota (`yes` refuses); each `unknown` is listed in
+      section 12 and disclosed for the rows that rest on step 3 or 6.3.
+- [ ] E7: every area, `PRE` and `TMP` is on `ext4` or `xfs`.
+- [ ] E8 ran; the space strings (the fixed five and those E8 found) are in `MEASURED.md`, and
+      were searched for in the committed inputs, with the result recorded; each `silent`
+      tool is disclosed under A-fast.
+- [ ] `DM` (formerly D4, renamed by Amendment S3), after the builds: the same table with the
+      measured `B_T`, `B_P`, `B_S` (at least 10 GiB, or B3's estimate if larger), `E`, `C`, `Q`,
+      `K` and `G`, with `avail(f) ≥ required(f)` on every file system. This table is in
+      `MEASURED.md` and goes into the manifest. Each value is the largest over every preflight;
+      the margin is at least `4 · drop5(f)` and `2 · wmax`. A short `DM` ends the preflight with
+      status 4, and S is not made.
+- [ ] No step of the preflight was stopped by the space guard of 15.9 (sampled every 5 s).
 
 ### 2.3 Shards that cannot progress (15.7, 15.10 P)
 
@@ -108,6 +126,10 @@ means written in `MEASURED.md` or section 12 before S.
       line carries `cause`, both clocks, `progress` and `resumes` (15.7).
 - [ ] T3 and T4 pass: lock, `kill -9`, deleted result, disk shortage without double counting,
       failed publication, extra path in a record tree, the used time over a killed invocation.
+- [ ] T6 passed: a dummy invocation started by the operator through the launcher of 15.2,
+      outside the experimenter's tool, reached `e ≥ DEAD` on `CLOCK_BOOTTIME` and ended by the
+      driver's own deadline, with heartbeats every 60 s; no T6 of any preflight failed without a
+      recorded cause and a later pass.
 - [ ] The SHA-256 of every driver file tested equals the file in S, or the tests were repeated on
       the files of S (15.9).
 
@@ -123,13 +145,15 @@ means written in `MEASURED.md` or section 12 before S.
       `CEIL` = 216,000 s. A case above `CEIL` names the shard where the ceiling would end it and
       the rows it would cut, and the maintainer has read it.
 - [ ] P4: what stays unmeasured is printed as "not measured".
-- [ ] The whole preflight stayed within 8 h and used no paid machine or service.
+- [ ] The whole preflight stayed within 8 h, was started by its launcher (15.2), and used no paid
+      machine or service.
 
 ### 2.6 Commit S and start
 
 - [ ] Every file of section 2 and of 14.13 exists, and `MANIFEST.sha256` covers
       `research/assurance-policy/`. Amendment 4 is appended to `../PREREGISTRATION.md`.
-- [ ] Sections 12 and 13 are filled in; the independent review of S1 and S2 is done (15.14).
+- [ ] Sections 12 and 13 are filled in; the independent review of S1, S2 and S3 is done (15.14,
+      and the open items of `AMENDMENT-S3.md`, 16.10).
 - [ ] S is committed. The checkout is clean apart from the two `lakefile.toml` copies (14.5).
 - [ ] The run ID and the manifest's SHA-256 are posted on the pull request of S before step 1
       (14.3).
@@ -147,7 +171,8 @@ means written in `MEASURED.md` or section 12 before S.
 3. **Amendment 4** (section 9) appended to the registered preregistration.
 4. **The checks of section 8.2** (parse, control elaboration) and the **preflight**, on the
    machine that will run S.
-5. **The independent review** of S1 and S2 (15.14), and sections 12 and 13.
+5. **The independent review** of S1, S2 and S3 (15.14; for S3, the open items of its 16.10),
+   and sections 12 and 13.
 6. **S**, then the posted manifest hash.
 
 ## 4. Can the run be made in the drafting container?
@@ -156,7 +181,7 @@ means written in `MEASURED.md` or section 12 before S.
 
 | Need | The drafting container | Enough? |
 | --- | --- | --- |
-| Free disk, one file system for every area | about 0.8–1.0 GB, shared with other work, so it moves | No: D3 needs about 73 GiB at the planned values, and even S1's fixed terms (`G` and the 1 GB reserve) need about 2.3 GB |
+| Free disk, one file system for every area | about 0.8–1.0 GB, shared with other work, so it moves | No: the first staged gate `D3.0` needs about 33.0 GiB, the run about 30–32 GiB (estimate), and even S1's fixed terms (`G` and the 1 GB reserve) need about 2.3 GB |
 | Exclusive use for the whole run | one heavy build at a time, shared | No: the run needs the heavy-build slot for up to 60 h of invocations, and other builds would change `avail` and the load that 15.7 watches |
 | A durable, local `RUN_DIR` for the whole run | the scratch area can be cleared by a reboot or a cleanup | No: a lost verified shard voids the run (14.5) |
 | The same machine for the preflight and the run | not assured across sessions | No: a move needs equal versions and hashes (14.9) |
@@ -164,7 +189,9 @@ means written in `MEASURED.md` or section 12 before S.
 | Kernel log, both clocks, app-specific machine ID | available | Yes |
 | CPU and memory | 4 CPUs, about 15 GiB | Not yet known to be enough; B1–B2 measure it |
 
-What is missing is a machine of the maintainer's own with about 73 GiB free on a local file
-system (or the measured need plus its margin, once D4 is known), kept for the run's whole
-length, with no other heavy work, and with `RUN_DIR` on durable storage. None of this needs a
-paid service.
+What is missing is a machine of the maintainer's own with, on a local `ext4` or `xfs` file
+system with no quota (and `TMPDIR` on one where `/tmp` is `tmpfs`), about 33.0 GiB free to begin
+the preflight and `DM`'s `required` for the run (estimated at about 30–32 GiB with the floors of
+`B_S`, `E`, `C` and `K`), kept for the run's whole length; a detached launcher that no external
+stop reaches before `DEAD` + 120 s (T6); no other heavy work and no suspend; and `RUN_DIR` on
+durable storage. None of this needs a paid service.

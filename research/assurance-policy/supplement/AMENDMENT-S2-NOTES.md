@@ -11,7 +11,9 @@ Sources, all read on 2026-12-22:
 the trial, and S2 does not use it.
 
 This version applies an independent review of the first S2 draft and a re-review of the revised
-draft (15.15). The re-review found no critical issue.
+draft (15.15). The re-review found no critical issue. It also carries Amendment S3
+(`AMENDMENT-S3.md`, approved by the maintainer on 2026-12-22 at 12:03 UTC): rows 27, 27a and 28
+below, and the review items it adds.
 
 The pre-run checklist and the registration text are in `PRE-RUN.md`.
 
@@ -29,7 +31,7 @@ The pre-run checklist and the registration text are in `PRE-RUN.md`.
 | 8 | Decision order: cannot start (`need_max > FRESH`, or two overruns), then ceiling, then start, then pause. S1's start rule (`e + ⌈1.5 · est_max⌉ ≤ BUD`) is kept exactly. Fresh window `FRESH = BUD − UP` | 15.7 | Without it, a shard with `1.5 · est > BUD` is paused for ever. The re-review removed a "start fresh" test that loosened S1 |
 | 9 | Labels of an unrunnable shard (`planned`, `overruns`, `two-measurements`, `one-measurement`, `signal`). Wall times on `CLOCK_MONOTONIC`. Load, suspend and other processes are recorded. Induced-looking ends, and every `signal` end, are reported as stops after a result was seen | 15.7 | Review: a slow or induced shard must not disguise a results-driven stop |
 | 10 | Stalled starts never make a shard unrunnable. Three in a row need a recorded cause | 15.7 | Review: the earlier "two stalled starts" rule could end paths with no recorded cause |
-| 11 | The driver's deadline `DEAD` (110 min) ends a shard as an interruption. After one overrun, the shard starts only as the first shard of an invocation. Two overruns make it unrunnable. Signal interruptions feed only `est_max`, never a label other than `signal` | 15.7 | Review: the tool's 2-hour stop could cut the same shard again and again, and an operator could inflate estimates by killing late |
+| 11 | The driver's deadline `DEAD` (`BUD` + 600 s, 15.7) ends a shard as an interruption. After one overrun, the shard starts only as the first shard of an invocation. Two overruns make it unrunnable. Signal interruptions feed only `est_max`, never a label other than `signal` | 15.7 | Review: the tool's 2-hour stop could cut the same shard again and again, and an operator could inflate estimates by killing late |
 | 12 | Kinds, ranges and planned estimates for `6.oracle.range` and `8.repeat.*` | 15.7 | Review: they had none |
 | 13 | Disk per file system: items within areas (executable paths separate from `B_P` and `B_S`), a margin of the larger of 1 GiB and 25 % on the total, and one rule everywhere (`remaining + margin`), build shards included. The preflight's products count as held | 15.8 | Review: one number for one place is not enough, and the first draft's rule 1 reintroduced the double count at build shards |
 | 14 | Correction of 14.8, stated as a change from S1's number that never goes below the true need | 15.8, 15.13 | 14.8 counted the bytes already written twice at every resume |
@@ -45,6 +47,9 @@ The pre-run checklist and the registration text are in `PRE-RUN.md`.
 | 24 | Reserve `RES` for the repeats from the first shard | 15.6a, 15.7 | Maintainer's decision, 2026-12-22 (Q5) |
 | 25 | Strict one-measurement rule kept; three `path-grid` cases printed | 15.7, 15.10 P1 | Maintainer's decision, 2026-12-22 (Q6) |
 | 26 | Deadline as an interruption approved, with what never is one, the interruption fields and the scope | 15.7, 15.11, 15.13 | Maintainer's decision, 2026-12-22 (Q7) |
+| 27 | The preflight's disk gate D3 is staged: before each step, the rule of 15.8 with earlier items at measured sizes and the step's own items at the planned upper values; `DM` (renamed from D4), with measured values only and `B_S` ≥ 10 GiB, is binding. The space guard samples every 5 s | 15.8, 15.9, 15.10 D | Maintainer's decision, 2026-12-22, after the reduction study: D3 needed about 73 GiB before any build, against an estimated true need of a fraction of that |
+| 27a | Space-suspect shards (watch every 5 s, `iavail` floor, overgrowth, space strings) are always `error`; no 14.4 exception; quota refused | 15.8, 15.10 E6 | Review of the S3 draft: S2 could record a space-caused failure in step 3 or 6.3 as a registered outcome |
+| 28 | `BUD` = 22,200 s and `DEAD` = `BUD` + 600 s, for invocations started only by a detached launcher; item T6 tests it in real time | 15.2, 15.7, 15.10 T | Maintainer's decision, 2026-12-22, after the reduction study: outside the tool's two-hour stop, fewer invocations, and a build of T up to the preflight's cap is not unrunnable by plan |
 
 ## Questions for the maintainer
 
@@ -91,8 +96,11 @@ These may stay as written if the reviewer agrees.
 
 8. **The thresholds** of the induced-end rule (60 s suspend, load above `WORKERS · 2`, another
    process above 10 % CPU), of `UP` (×2, at least 5 min), of the 25 % margin, of the preflight
-   caps (8 h, 4 h), of the planned disk values of D3, and the three stalled starts.
-9. **`ENOSPC` during a shard** stays a permanent `error` under S1's B3. S2 does not loosen that.
+   caps (8 h, 4 h), of the planned disk values of D3 (now per step), of the 5 s sampling of the
+   space guard and watch, of the `iavail` floor and the factor 4 on `drop5` (15.8, 15.10), of
+   `BUD` = 22,200 s (15.7), and the three stalled starts.
+9. **`ENOSPC` during a shard** stays a permanent `error` under S1's B3, and a space-suspect shard is
+   always `error` (15.8). S2 does not loosen that; Amendment S3 tightens it.
 10. **Pull request comments.** Two per invocation give up to about 72 comments. Are these
    acceptable, or should the record channel alone carry them?
 11. **Calendar time.** The ceiling counts invocation time only. Should there also be a calendar
@@ -103,7 +111,10 @@ These may stay as written if the reviewer agrees.
 ## Needs an independent review before registration
 
 - **15.7 in full:**
-  - that it starts nothing S1 would not start;
+  - that it starts nothing S1 would not start, apart from the two listed cases: the reuse
+    estimate of `2.build.T`, and `BUD` = 22,200 s in place of 100 min (15.12);
+  - that the launcher (15.2) is detached, and that item T6 shows an invocation can run for
+    `BUD` on the machine of S;
   - the labels, the deadline and the overrun rules;
   - signal interruptions, stalled starts and the induced-end rule;
   - the scope of an unrunnable shard, and each boundary row.
@@ -122,6 +133,10 @@ These may stay as written if the reviewer agrees.
   **incomplete** verdict and stops stay.
 - Questions 1–7 were answered on 2026-12-22. Questions 8–12 may stay as written if the reviewer
   agrees.
-- **The three exceptions to "nothing loosened"**, now including the content-hash reuse for
-  `2.build.T` (15.7).
+- **The four exceptions to "nothing loosened"**, now including the content-hash reuse for
+  `2.build.T` and the budget `BUD` (15.7).
+- **The staged disk gate (15.10, D3)**: that it changes only the preflight, and that `DM` is
+  the binding table.
+- **The space watch (15.8)**: that a space-suspect shard is always `error`, and the
+  assumption A-fast.
 - **The estimation build (15.9)**: that it observes only what is listed.
