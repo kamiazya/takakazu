@@ -12,7 +12,7 @@ if grep -rn --include='*.lean' -E 'native_decide|bv_decide' . --exclude-dir=.lak
   echo "native evaluation found" >&2; exit 1
 fi
 # No sorry outside the negative control.
-if grep -rn --include='*.lean' -w 'sorry' . --exclude-dir=.lake | grep -v '^./NegAxiom.lean:'; then
+if grep -rn --include='*.lean' -w 'sorry' . --exclude-dir=.lake | grep -v -e '^./NegAxiom.lean:' -e '^./p2/NegAxiom.lean:'; then
   echo "sorry found" >&2; exit 1
 fi
 # No axiom declared.

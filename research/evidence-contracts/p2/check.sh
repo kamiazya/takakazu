@@ -33,13 +33,18 @@ fi
 echo "C1: everything outside research/ unchanged against fee578ce"
 
 # C2: the parent research package is the one P2 was registered against (369d6829).
-top=$(git -C "$root" ls-files ':(glob)research/evidence-contracts/*.lean' | sort | tr '\n' ' ')
+# The axes study (P1-a) adds its own files beside the package (EvidenceContracts/P1a/, P1Axioms.lean). They are
+# not part of the package P2 was registered against, so C2 leaves them out; P1-a's own check covers them.
+top=$(git -C "$root" ls-files ':(glob)research/evidence-contracts/*.lean' \
+    ':(exclude)research/evidence-contracts/P1Axioms.lean' | sort | tr '\n' ' ')
 want="research/evidence-contracts/Axioms.lean research/evidence-contracts/EvidenceContracts.lean research/evidence-contracts/NegAxiom.lean research/evidence-contracts/RealizationEvidence.lean "
 [ "$top" = "$want" ] || { echo "C2 malformed: the glob lists $top" >&2; exit 1; }
 if ! git -C "$root" diff --quiet 369d6829 -- research/evidence-contracts/EvidenceContracts \
     research/evidence-contracts/RealizationEvidence \
     ':(glob)research/evidence-contracts/*.lean' research/evidence-contracts/lakefile.toml \
-    research/evidence-contracts/lake-manifest.json research/evidence-contracts/lean-toolchain; then
+    research/evidence-contracts/lake-manifest.json research/evidence-contracts/lean-toolchain \
+    ':(exclude)research/evidence-contracts/EvidenceContracts/P1a' \
+    ':(exclude)research/evidence-contracts/P1Axioms.lean'; then
   echo "the parent package differs from 369d6829" >&2; exit 1
 fi
 echo "C2: parent package unchanged against 369d6829"
