@@ -79,6 +79,33 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
   implementation under another or the same subject, another reading of the inputs under either
   label, an environment that is not allowed, a supporting claim about another function, and the
   same through the fast path.
+* **Changing the list.** Both rules read the list only through membership, so order and copies of
+  a record already present change no answer (`EvidenceContract.admits_congr`,
+  `EvidenceContract.admitsW2o_congr`). Removing records keeps an admission of the alternative
+  rule exactly when a witness remains (`EvidenceContract.admitsW2o_sub_iff`); for the current
+  rule, at every required status but `refuted`, a remaining witness must also pass the
+  weakest-record test (`EvidenceContract.admits_sub_iff`), and a remaining witness alone is not enough
+  (`EvidenceContract.not_witness_keeps_admits`). A refusal turns into an admission by removal only
+  when a removed record is an implied refutation or a read record over an ill-formed range
+  (alternative rule, `EvidenceContract.admitsW2o_remove_cause`), or an applied refutation, a read
+  record over an ill-formed range or a read record over the new witness's range below the
+  condition (current rule at every required status but `refuted`,
+  `EvidenceContract.admits_remove_cause`). Adding a record that meets
+  the condition over a well-formed range never turns an admission of the current rule into a
+  refusal at every required status but `refuted`, so removing one never turns a refusal into an
+  admission there (`EvidenceContract.admits_of_add_good`). An added refutation
+  never turns a refusal into an admission, at every required status but `refuted`
+  (`EvidenceContract.not_admitsW2o_add_refuted`, `EvidenceContract.not_admits_add_refuted`); at
+  `refuted` it can, in both rules (`EvidenceContract.not_refuted_add_safe_admitsW2o`,
+  `EvidenceContract.not_refuted_add_safe_admits`).
+* **Records under the ask's id with another contract.** Neither rule takes a witness by id. At
+  every required status but `refuted`, the current rule refuses on a refuted record with the ask's
+  id and subject over a range that is not provably disjoint, whatever its implementation, reading of the inputs and accuracy
+  (`EvidenceContract.not_admits_of_collision_refuted`), and an estimate of another
+  implementation under the same id can turn its admission into a refusal
+  (`EvidenceContract.not_collision_inert_admits`). For the alternative rule a record of another
+  implementation or reading, of any status, over a well-formed range, changes no admission
+  (`EvidenceContract.admitsW2o_of_add_other_impl`).
 * **Agreement on one record.** On a list of one record the two rules agree, at every required
   status but `refuted` (`EvidenceContract.admitsW2o_singleton_iff`).
 * **What both keep.** Controls show that a refutation over a narrower range, a refutation of a
@@ -781,6 +808,217 @@ theorem admits_hit_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s
     exact ⟨e, witness_hit_iff.2 hw, fun c hc hr => hdef c ((read_mem_hit_iff hr).1 hc) hr,
       fun c hc hrf => href c ((read_mem_hit_iff hrf.1).1 hc) hrf, rangesWellFormed_hit_iff.2 hwr⟩
 
+/-! ## Changing the list of records
+
+Both rules read the list only through membership, so order and copies do not matter. Adding
+records is `admitsW2o_of_add` and `not_mono_admits`; the theorems below cover removal, an added
+refutation, an added record that meets the condition, and records whose id is the ask's while
+their contract is not. -/
+
+theorem mem_claims_of_sub {evs evs' : List (Evidence m I)} (hsub : ∀ x ∈ evs', x ∈ evs)
+    {c : Claim} (hc : c ∈ claims evs') : c ∈ claims evs := by
+  obtain ⟨d, hd, rfl⟩ := mem_claims.1 hc
+  exact claim_mem_claims (hsub d hd)
+
+/-- **Membership decides the current rule**: two lists with the same records, in any order and
+with any number of copies, get the same answer, at every required status. -/
+theorem admits_congr {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (h : ∀ x, x ∈ evs ↔ x ∈ evs') : Admits evs r s ↔ Admits evs' r s := by
+  have hc : ∀ c, c ∈ claims evs ↔ c ∈ claims evs' := fun c => by simp only [mem_claims, h]
+  simp only [Admits, Requirement.Serves, Requirement.SatisfiedAllowing, Requirement.SatisfiedWith,
+    Requirement.WellRanged, h, hc]
+
+/-- **Membership decides the alternative rule**, at every required status. -/
+theorem admitsW2o_congr {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (h : ∀ x, x ∈ evs ↔ x ∈ evs') : AdmitsW2o evs r s ↔ AdmitsW2o evs' r s := by
+  have hc : ∀ c, c ∈ claims evs ↔ c ∈ claims evs' := fun c => by simp only [mem_claims, h]
+  simp only [AdmitsW2o, Witness, NoImpliedRefutation, RangesWellFormed, Requirement.WellRanged, h,
+    hc]
+
+/-- **Order.** The current rule is invariant under every permutation of the records. -/
+theorem admits_perm {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (hp : evs.Perm evs') : Admits evs r s ↔ Admits evs' r s :=
+  admits_congr fun _ => hp.mem_iff
+
+/-- **Order.** The alternative rule is invariant under every permutation of the records. -/
+theorem admitsW2o_perm {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (hp : evs.Perm evs') : AdmitsW2o evs r s ↔ AdmitsW2o evs' r s :=
+  admitsW2o_congr fun _ => hp.mem_iff
+
+theorem mem_perm_cons_iff_of_mem {evs evs' : List (Evidence m I)} {d : Evidence m I}
+    (hp : evs'.Perm (d :: evs)) (hd : d ∈ evs) (x : Evidence m I) : x ∈ evs' ↔ x ∈ evs :=
+  ⟨fun hx => (mem_perm_cons hp hx).elim (fun e => e ▸ hd) id,
+    fun hx => hp.mem_iff.2 (List.mem_cons_of_mem _ hx)⟩
+
+/-- **Duplication.** A copy of a record already present, put anywhere, changes no answer of the
+current rule, at every required status. -/
+theorem admits_dup {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {d : Evidence m I} (hp : evs'.Perm (d :: evs)) (hd : d ∈ evs) :
+    Admits evs' r s ↔ Admits evs r s :=
+  admits_congr (mem_perm_cons_iff_of_mem hp hd)
+
+/-- **Duplication** for the alternative rule. -/
+theorem admitsW2o_dup {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {d : Evidence m I} (hp : evs'.Perm (d :: evs)) (hd : d ∈ evs) :
+    AdmitsW2o evs' r s ↔ AdmitsW2o evs r s :=
+  admitsW2o_congr (mem_perm_cons_iff_of_mem hp hd)
+
+/-- **Removal, the alternative rule.** Removing records from an admitted list keeps the admission
+exactly when a witness remains. -/
+theorem admitsW2o_sub_iff {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (hsub : ∀ x ∈ evs', x ∈ evs) (h : AdmitsW2o evs r s) :
+    AdmitsW2o evs' r s ↔ ∃ e, Witness evs' r s e := by
+  refine ⟨fun ⟨e, hw, _⟩ => ⟨e, hw⟩, fun ⟨e, hw⟩ => ?_⟩
+  obtain ⟨-, -, hR, hwr⟩ := h
+  exact ⟨e, hw, fun d hd => hR d (hsub d hd),
+    ⟨hwr.1, fun c hc hrc => hwr.2 c (mem_claims_of_sub hsub hc) hrc⟩⟩
+
+/-- **Removal, the current rule**, at every required status but `refuted`. Removing records from
+an admitted list keeps the admission exactly when some remaining witness passes the
+weakest-record test among the remaining records; a remaining witness alone is not enough
+(`not_witness_keeps_admits`). -/
+theorem admits_sub_iff {evs evs' : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (hs : s ≠ .refuted) (hsub : ∀ x ∈ evs', x ∈ evs) (h : Admits evs r s) :
+    Admits evs' r s ↔ ∃ e, Witness evs' r s e ∧ SameRangeGood evs' r s e := by
+  rw [admits_iff hs]
+  refine ⟨fun ⟨e, hw, hd, _⟩ => ⟨e, hw, hd⟩, fun ⟨e, hw, hd⟩ => ?_⟩
+  obtain ⟨-, -, -, href, hwr⟩ := (admits_iff hs).1 h
+  exact ⟨e, hw, hd, fun c hc => href c (mem_claims_of_sub hsub hc),
+    ⟨hwr.1, fun c hc => hwr.2 c (mem_claims_of_sub hsub hc)⟩⟩
+
+/-- **What removal must take for the alternative rule to turn a refusal into an admission**: a
+removed record is a refuted one whose contract `r` implies over an overlapping range, or one
+that the requirement reads over an ill-formed range. -/
+theorem admitsW2o_remove_cause {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (hsub : ∀ x ∈ evs', x ∈ evs) (hn : ¬ AdmitsW2o evs r s)
+    (h : AdmitsW2o evs' r s) :
+    ∃ d ∈ evs, d ∉ evs' ∧ ((d.claim.status = .refuted ∧ ImpliedOverlap r d) ∨
+      ((r.requirement s).Reads d.claim ∧ Domain.wellFormedOpt d.claim.domain = false)) := by
+  obtain ⟨e, hw, hR, hwr⟩ := h
+  refine Classical.byContradiction fun hno => hn ⟨e, ⟨hsub e hw.1, hw.2⟩,
+    fun d hd hst hi => ?_, ⟨hwr.1, fun c hc hrc => ?_⟩⟩
+  · by_cases hd' : d ∈ evs'
+    · exact hR d hd' hst hi
+    · exact hno ⟨d, hd, hd', .inl ⟨hst, hi⟩⟩
+  · obtain ⟨d, hd, rfl⟩ := mem_claims.1 hc
+    by_cases hd' : d ∈ evs'
+    · exact hwr.2 _ (claim_mem_claims hd') hrc
+    · cases hwf : Domain.wellFormedOpt d.claim.domain
+      · exact (hno ⟨d, hd, hd', .inr ⟨hrc, hwf⟩⟩).elim
+      · rfl
+
+/-- **What removal must take for the current rule to turn a refusal into an admission**, at every
+required status but `refuted`: a removed record is a refutation that the assurance model applies,
+one that the requirement reads over an ill-formed range, or one that it reads over the range of
+the new witness and that does not meet the condition. A removed record that meets the condition
+over a well-formed range is none of these (`admits_of_add_good`, read backwards). -/
+theorem admits_remove_cause {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (hs : s ≠ .refuted) (hsub : ∀ x ∈ evs', x ∈ evs) (hn : ¬ Admits evs r s)
+    (h : Admits evs' r s) :
+    ∃ e, Witness evs' r s e ∧ ∃ d ∈ evs, d ∉ evs' ∧
+      ((r.requirement s).Refutes d.claim ∨
+      ((r.requirement s).Reads d.claim ∧ Domain.wellFormedOpt d.claim.domain = false) ∨
+      ((r.requirement s).Reads d.claim ∧ d.claim.sameRange e.claim = true ∧
+        ¬ Good r.env s d.claim)) := by
+  obtain ⟨e, hw, hd, href, hwr⟩ := (admits_iff hs).1 h
+  refine ⟨e, hw, Classical.byContradiction fun hno => hn (admits_of_normal
+    ⟨e, ⟨hsub e hw.1, hw.2⟩, fun c hc hrd hsr => ?_, fun c hc hrf => ?_,
+      ⟨hwr.1, fun c hc hrc => ?_⟩⟩)⟩
+  · obtain ⟨d, hdm, rfl⟩ := mem_claims.1 hc
+    by_cases hd' : d ∈ evs'
+    · exact hd _ (claim_mem_claims hd') hrd hsr
+    · exact Classical.byContradiction fun hg =>
+        hno ⟨d, hdm, hd', .inr (.inr ⟨hrd, hsr, hg⟩)⟩
+  · obtain ⟨d, hdm, rfl⟩ := mem_claims.1 hc
+    by_cases hd' : d ∈ evs'
+    · exact href _ (claim_mem_claims hd') hrf
+    · exact hno ⟨d, hdm, hd', .inl hrf⟩
+  · obtain ⟨d, hdm, rfl⟩ := mem_claims.1 hc
+    by_cases hd' : d ∈ evs'
+    · exact hwr.2 _ (claim_mem_claims hd') hrc
+    · cases hwf : Domain.wellFormedOpt d.claim.domain
+      · exact (hno ⟨d, hdm, hd', .inr (.inl ⟨hrc, hwf⟩)⟩).elim
+      · rfl
+
+/-- **Adding a record that meets the condition keeps an admission of the current rule**, at every
+required status but `refuted`, when its range is well-formed or absent. The record's truth is not
+assumed. Read backwards: removing such a record never turns a refusal into an admission. -/
+theorem admits_of_add_good {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hs : s ≠ .refuted) (hp : evs'.Perm (d :: evs))
+    (hg : Good r.env s d.claim) (hwf : Domain.wellFormedOpt d.claim.domain = true)
+    (h : Admits evs r s) : Admits evs' r s := by
+  obtain ⟨e, hw, hd, href, hwr⟩ := (admits_iff hs).1 h
+  refine admits_of_normal ⟨e, ⟨hp.mem_iff.2 (List.mem_cons_of_mem _ hw.1), hw.2⟩,
+    fun c hc hrd hsr => ?_, fun c hc hrf => ?_, ⟨hwr.1, fun c hc hrc => ?_⟩⟩
+  · rcases claims_perm_cons hp hc with rfl | hc
+    · exact hg
+    · exact hd c hc hrd hsr
+  · rcases claims_perm_cons hp hc with rfl | hc
+    · exact not_refuted_of_good hs hg hrf.2.1
+    · exact href c hc hrf
+  · rcases claims_perm_cons hp hc with rfl | hc
+    · exact hwf
+    · exact hwr.2 c hc hrc
+
+/-- **An added refutation never turns a refusal of the alternative rule into an admission**, at
+every required status but `refuted`. At `refuted` it can (`not_refuted_add_safe_admitsW2o`). -/
+theorem not_admitsW2o_add_refuted {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hs : s ≠ .refuted) (hp : evs'.Perm (d :: evs))
+    (hst : d.claim.status = .refuted) (hn : ¬ AdmitsW2o evs r s) : ¬ AdmitsW2o evs' r s := by
+  intro h
+  have hsub : ∀ x ∈ evs, x ∈ evs' := fun x hx => hp.mem_iff.2 (List.mem_cons_of_mem _ hx)
+  obtain ⟨e, hw, -⟩ := id h
+  have he : e ∈ evs := (mem_perm_cons hp hw.1).resolve_left fun hed =>
+    not_refuted_of_good hs hw.2.2.2 (by rw [hed]; exact hst)
+  exact hn ((admitsW2o_sub_iff hsub h).2 ⟨e, he, hw.2⟩)
+
+/-- **An added refutation never turns a refusal of the current rule into an admission**, at every
+required status but `refuted`. At `refuted` it can (`not_refuted_add_safe_admits`). -/
+theorem not_admits_add_refuted {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hs : s ≠ .refuted) (hp : evs'.Perm (d :: evs))
+    (hst : d.claim.status = .refuted) (hn : ¬ Admits evs r s) : ¬ Admits evs' r s := by
+  intro h
+  have hsub : ∀ x ∈ evs, x ∈ evs' := fun x hx => hp.mem_iff.2 (List.mem_cons_of_mem _ hx)
+  obtain ⟨e, hw, hd, -, -⟩ := (admits_iff hs).1 h
+  have he : e ∈ evs := (mem_perm_cons hp hw.1).resolve_left fun hed =>
+    not_refuted_of_good hs hw.2.2.2 (by rw [hed]; exact hst)
+  exact hn ((admits_sub_iff hs hsub h).2
+    ⟨e, ⟨he, hw.2⟩, fun c hc => hd c (mem_claims_of_sub hsub hc)⟩)
+
+/-- **A collision blocks the current rule.** A refuted record with the id and the subject of `r`,
+over a range not provably disjoint from `r`'s, blocks the current rule at every required status
+but `refuted`, whatever its implementation, reading of the inputs, accuracy and environment: for
+refusal, the current rule identifies a record by id, subject and range. -/
+theorem not_admits_of_collision_refuted {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hs : s ≠ .refuted) (hd : d ∈ evs)
+    (hid : d.contract.claimId = r.claimId) (hsub : d.contract.subject = r.subject)
+    (hst : d.claim.status = .refuted) (hfar : farFrom r d.claim = false) : ¬ Admits evs r s :=
+  fun h => by
+    obtain ⟨-, -, -, href, -⟩ := (admits_iff hs).1 h
+    exact href d.claim (claim_mem_claims hd)
+      ⟨⟨d.id_eq.trans hid, by rw [d.subject_eq, hsub]; rfl⟩, hst,
+        (requirement_elsewhere r s _).trans hfar⟩
+
+/-- **A collision is inert for the alternative rule.** Adding a record of another implementation
+or another reading of the inputs, of any status (refuted included), over a well-formed range or
+none, never turns an admission of the alternative rule into a refusal: the alternative rule
+decides a refutation by its contract, not its id. The id matters only to the range check, which is
+why the added record's range must be well formed. -/
+theorem admitsW2o_of_add_other_impl {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hp : evs'.Perm (d :: evs))
+    (hdiff : d.contract.impl ≠ r.impl ∨ d.contract.coords ≠ r.coords)
+    (hwf : Domain.wellFormedOpt d.claim.domain = true) (h : AdmitsW2o evs r s) :
+    AdmitsW2o evs' r s := by
+  obtain ⟨e, hw, hR, hwr⟩ := h
+  refine ⟨e, ⟨hp.mem_iff.2 (List.mem_cons_of_mem _ hw.1), hw.2⟩, fun x hx hx' hi => ?_,
+    ⟨hwr.1, fun c hc hrc => ?_⟩⟩
+  · rcases mem_perm_cons hp hx with rfl | hx
+    · exact hdiff.elim (fun h => h hi.impl) (fun h => h hi.coords)
+    · exact hR x hx hx' hi
+  · rcases claims_perm_cons hp hc with rfl | hc
+    · exact hwf
+    · exact hwr.2 c hc hrc
+
 /-! ## The decidable parts, for deciding fixtures -/
 
 /-- The computable form of `Good`. -/
@@ -1201,6 +1439,138 @@ private theorem kconv : kconvReq.Holds ∧ ¬ kconvR.contract.Holds ∧
     · exact absurd hst (by decide +kernel)
     · exact shifted_ne_plain hi.coords
 
+/-! ### Changing the list of records
+
+Each control is decided from the fixtures, not from the theorems on changing the list. -/
+
+/-- Order and copies: the estimate first, and the tested record twice, answer as in `e6`. -/
+private theorem korder : e6Req.Holds ∧ ¬ Admits [e6Est, e6Run] e6Req .tested ∧
+    AdmitsW2o [e6Est, e6Run] e6Req .tested ∧ Admits [e6Run, e6Run] e6Req .tested ∧
+    AdmitsW2o [e6Run, e6Run] e6Req .tested ∧ ¬ Admits [e6Run, e6Est, e6Run] e6Req .tested := by
+  refine ⟨up_holds 0 999, not_admits_of_each ?_,
+    admitsW2o_of (e := e6Run) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel),
+    admits_of (e := e6Run) (by simp) rfl rfl (by decide +kernel),
+    admitsW2o_of (e := e6Run) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel), not_admits_of_each ?_⟩
+  · intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+  · intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl | rfl <;> exact .inl (by decide +kernel)
+
+/-- Removing the only witness: both rules admit `e6Run` alone and refuse the empty list. -/
+private theorem konly : e6Req.Holds ∧ Admits [e6Run] e6Req .tested ∧
+    AdmitsW2o [e6Run] e6Req .tested ∧ ¬ Admits [] e6Req .tested ∧
+    ¬ AdmitsW2o [] e6Req .tested :=
+  ⟨e6.1, e6.2.1, e6.2.2.1, fun ⟨_, he, _⟩ => (nomatch he),
+    fun ⟨_, hw, _⟩ => (nomatch hw.1)⟩
+
+/-- A true tested record of `within 1` over the wider `[0, 1999]`. -/
+private def kwitP : Evidence half natI := run (ct "up" upImpl (.within 1) 0 1999)
+
+/-- A witness can remain and the current rule refuse. Beside `kwitP` both rules admit; removing
+`kwitP` leaves the witness `e6Run`, which the estimate over its range defeats in the current
+rule. The alternative rule admits both lists. The ask is true. -/
+private theorem kwit : e6Req.Holds ∧ Admits [kwitP, e6Run, e6Est] e6Req .tested ∧
+    AdmitsW2o [kwitP, e6Run, e6Est] e6Req .tested ∧
+    Witness [e6Run, e6Est] e6Req .tested e6Run ∧ ¬ Admits [e6Run, e6Est] e6Req .tested ∧
+    AdmitsW2o [e6Run, e6Est] e6Req .tested := by
+  have h : Admits [kwitP, e6Run, e6Est] e6Req .tested :=
+    admits_of (e := kwitP) (by simp) rfl rfl (by decide +kernel)
+  refine ⟨up_holds 0 999, h, admitsW2o_of (e := kwitP) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel),
+    ⟨by simp, ⟨rfl, rfl, by decide +kernel⟩,
+      (Requirement.supports_iff _ _).1 (by decide +kernel),
+      (goodB_iff _ _ _).1 (by decide +kernel)⟩, not_admits_of_each ?_,
+    admitsW2o_of (e := e6Run) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+  intro e he
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+
+/-- Removing a refutation: without the genuine refutation `nrefoR` both rules admit the true
+ask; with it both refuse (`nrefo`). -/
+private theorem kremref : nrefoReq.Holds ∧ ¬ AdmitsW2o [nrefoE, nrefoR] nrefoReq .tested ∧
+    ¬ Admits [nrefoE, nrefoR] nrefoReq .tested ∧ Admits [nrefoE] nrefoReq .tested ∧
+    AdmitsW2o [nrefoE] nrefoReq .tested :=
+  ⟨nrefo.1, nrefo.2.2.1, nrefo.2.2.2,
+    admits_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel),
+    admitsW2o_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+
+/-- A tested record over the empty interval `[5, 3]`: its contract is well-formed (one name, one
+interval, one coordinate), its range is not. -/
+private def kill : Evidence half natI := run (ct "cap" capImpl (.within 2) 5 3)
+
+/-- Removing a record over an ill-formed range: with `kill` both rules refuse the true ask,
+without it both admit. -/
+private theorem kremill : nrefoReq.Holds ∧ ¬ AdmitsW2o [nrefoE, kill] nrefoReq .tested ∧
+    ¬ Admits [nrefoE, kill] nrefoReq .tested ∧ Admits [nrefoE] nrefoReq .tested ∧
+    AdmitsW2o [nrefoE] nrefoReq .tested := by
+  have h : ¬ AdmitsW2o [nrefoE, kill] nrefoReq .tested :=
+    not_admitsW2o_of_illFormed_record (d := kill) (by simp) rfl rfl (by decide +kernel)
+  exact ⟨nrefo.1, h, fun h' => h (admitsW2o_of_admits (by decide) h'), kremref.2.2.2.1,
+    kremref.2.2.2.2⟩
+
+/-- A genuine refutation of `exact` over `[0, 1999]`: `capImpl` is 0 at 1000. -/
+private def krefX : Evidence half natI := run (ct "cap" capImpl .exact 0 1999) .refuted
+
+/-- At the required status `refuted`, an added refutation turns a refusal into an admission in
+both rules: the refuted record of the stronger `exact` serves the true ask `within 2` and is its
+own witness, since every status reaches `refuted`, and `within 2` does not imply `exact`. -/
+private theorem kreflevel : nrefoReq.Holds ∧ ¬ krefX.contract.Holds ∧
+    ¬ Admits [] nrefoReq .refuted ∧ ¬ AdmitsW2o [] nrefoReq .refuted ∧
+    Admits [krefX] nrefoReq .refuted ∧ AdmitsW2o [krefX] nrefoReq .refuted :=
+  ⟨nrefo.1, fun h => absurd (h.2 1000 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ capImpl 1000 = half 1000 by decide),
+    fun ⟨_, he, _⟩ => (nomatch he), fun ⟨_, hw, _⟩ => (nomatch hw.1),
+    admits_of (e := krefX) (by simp) rfl rfl (by decide +kernel),
+    admitsW2o_of (e := krefX) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+
+private theorem up_ne_cap : upImpl ≠ capImpl := fun h => absurd (congrFun h 1) (by decide)
+
+/-- A genuine refutation of `exact` for `upImpl` over `[0, 999]` under the subject `cap`, so
+filed under the id of `nrefoReq`: `upImpl 1 = 1`, the model's value is 0. -/
+private def kcollB : Evidence half natI := run (ct "cap" upImpl .exact 0 999) .refuted
+
+/-- An estimate of `within 2` for `upImpl` over `[0, 999]` under the subject `cap`. -/
+private def kcollC : Evidence half natI := run (ct "cap" upImpl (.within 2) 0 999) .unknown
+
+/-- A refuted collision: `kcollB` has the id of the true ask and another implementation. The
+fast path keeps it, the current rule refuses, and the alternative rule admits. -/
+private theorem kcoll : nrefoReq.Holds ∧ ¬ kcollB.contract.Holds ∧
+    kcollB.contract.claimId = nrefoReq.claimId ∧ kcollB ∈ hit [nrefoE, kcollB] nrefoReq ∧
+    ¬ Admits [nrefoE, kcollB] nrefoReq .tested ∧
+    AdmitsW2o [nrefoE, kcollB] nrefoReq .tested := by
+  refine ⟨nrefo.1, fun h => absurd (h.2 1 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ upImpl 1 = half 1 by decide), rfl, mem_hit.2 ⟨by simp, rfl⟩,
+    not_admits_of_each ?_,
+    admitsW2o_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel) ?_ (by decide +kernel)⟩
+  · intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+  · intro d hd hst hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl
+    · exact absurd hst (by decide +kernel)
+    · exact up_ne_cap hi.impl
+
+/-- A weaker collision: the estimate `kcollC`, of another implementation under the id of the
+true ask and over its range, turns an admission of the current rule into a refusal; the
+alternative rule still admits. -/
+private theorem kcoll2 : nrefoReq.Holds ∧ Admits [nrefoE] nrefoReq .tested ∧
+    ¬ Admits [kcollC, nrefoE] nrefoReq .tested ∧
+    AdmitsW2o [kcollC, nrefoE] nrefoReq .tested := by
+  refine ⟨nrefo.1, kremref.2.2.2.1, not_admits_of_each ?_,
+    admitsW2o_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+  intro e he
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+
 end Controls
 
 open Controls in
@@ -1214,6 +1584,51 @@ theorem not_mono_admits :
       Admits evs r s → Admits evs' r s :=
   fun h => e6.2.2.2.1 (h half natI [e6Run] [e6Run, e6Est] e6Req .tested e6Est
     (List.perm_append_singleton e6Est [e6Run]) (by decide +kernel) (by decide +kernel) e6.2.1)
+
+open Controls in
+/-- **A remaining witness does not keep an admission of the current rule**: for some model and
+interface, removing a record leaves a witness and turns an admission into a refusal (the
+remaining witness is defeated by an estimate over its range). For the alternative rule a
+remaining witness is enough (`admitsW2o_sub_iff`). -/
+theorem not_witness_keeps_admits :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs evs' : List (Evidence m I))
+      (r : EvidenceContract m I) (s : Status), (∀ x ∈ evs', x ∈ evs) →
+      (∃ e, Witness evs' r s e) → Admits evs r s → Admits evs' r s :=
+  fun h => kwit.2.2.2.2.1 (h half natI [kwitP, e6Run, e6Est] [e6Run, e6Est] e6Req .tested
+    (fun _ hx => List.mem_cons_of_mem _ hx) ⟨e6Run, kwit.2.2.2.1⟩ kwit.2.1)
+
+open Controls in
+/-- **At the required status `refuted`, an added refutation can turn a refusal of the alternative
+rule into an admission**, for some model and interface. -/
+theorem not_refuted_add_safe_admitsW2o :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs evs' : List (Evidence m I))
+      (r : EvidenceContract m I) (d : Evidence m I), evs'.Perm (d :: evs) →
+      d.claim.status = .refuted → ¬ AdmitsW2o evs r .refuted → ¬ AdmitsW2o evs' r .refuted :=
+  fun h => h half natI [] [krefX] nrefoReq krefX (List.Perm.refl _) rfl kreflevel.2.2.2.1
+    kreflevel.2.2.2.2.2
+
+open Controls in
+/-- **The same for the current rule.** -/
+theorem not_refuted_add_safe_admits :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs evs' : List (Evidence m I))
+      (r : EvidenceContract m I) (d : Evidence m I), evs'.Perm (d :: evs) →
+      d.claim.status = .refuted → ¬ Admits evs r .refuted → ¬ Admits evs' r .refuted :=
+  fun h => h half natI [] [krefX] nrefoReq krefX (List.Perm.refl _) rfl kreflevel.2.2.1
+    kreflevel.2.2.2.2.1
+
+open Controls in
+/-- **A collision is not inert for the current rule**: for some model and interface, adding a
+record that is not refuted, over a well-formed range, with the id of the ask and another
+implementation, turns an admission into a refusal. For the alternative rule it never does
+(`admitsW2o_of_add_other_impl`). -/
+theorem not_collision_inert_admits :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I) (s : Status) (d : Evidence m I),
+      d.contract.claimId = r.claimId → d.contract.impl ≠ r.impl →
+      d.claim.status ≠ .refuted → Domain.wellFormedOpt d.claim.domain = true →
+      Admits evs r s → Admits (d :: evs) r s :=
+  fun h => kcoll2.2.2.1 (h half natI [nrefoE] nrefoReq .tested kcollC rfl up_ne_cap
+    (by decide +kernel) (by decide +kernel) kcoll2.2.1)
 
 end EvidenceContract
 
