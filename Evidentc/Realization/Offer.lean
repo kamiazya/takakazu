@@ -32,8 +32,10 @@ implementation and reads no site, so one proof serves every offer of the impleme
   It omits the request's further requirements: a check built on `asks` alone must add them;
 * `Offer.values`, the values of a fitting entry for a quality requirement, read from its
   contract; an entry that does not fit has none;
-* `Offer.code?_eq_of_candidateId`: two offers with one key generate the same code under every
-  name, so the subject of their asks is the same.
+* `Offer.code?`, the function generated for the offer, from its lowering and its site only
+  (`Offer.planOf_code?`); `Offer.code?_of_candidateId` and `Offer.code?_eq_of_candidateId`: two
+  offers with one key generate the same code under every name, so the subject of their asks is
+  the same.
 
 **Decided here, and provisional.**
 
@@ -384,6 +386,36 @@ def Offer.candidateId (o : Offer m need conv) : CandidateId := ⟨o.implId, o.si
 theorem Offer.candidateId_label (o : Offer m need conv) (l : String) :
     { o with label := l }.candidateId = o.candidateId := rfl
 
+/-- **The function generated for the offer** under the name `name`, at its site: it reads the
+lowering and the site only, and no entry, so it is the same for an offer with tested evidence
+only. The candidates of a selection (`Offer.toCandidate`) take their subject from it. **This
+function checks no claim and no site.** A function that it returns is not code from a plan
+that passed the check: code for output must come from `Plan.check`, `Plan.toRust?` or
+`Plan.toWgsl?`. -/
+def Offer.code? (o : Offer m need conv) (name : String) : Except Refusal Code :=
+  if Target.validName name then
+    match o.lowering.model.toChecked with
+    | .ok program =>
+      match o.site with
+      | .rust =>
+        match program.toRust? name with
+        | .ok f => .ok (.rust f)
+        | .error msg => .error (.notLowerable msg)
+      | .wgsl =>
+        match program.toWgsl? name with
+        | .ok f => .ok (.wgsl f)
+        | .error msg => .error (.notLowerable msg)
+    | .error msg => .error (.notLowerable msg)
+  else .error (.invalidName name)
+
+/-- Two offers with one `CandidateId` generate the same code under every name, at one site. -/
+theorem Offer.code?_of_candidateId {o o' : Offer m need conv}
+    (hid : o.candidateId = o'.candidateId) (name : String) :
+    o.code? name = o'.code? name ∧ o.site = o'.site := by
+  simp only [Offer.candidateId, Offer.implId, CandidateId.mk.injEq, ImplId.mk.injEq] at hid
+  refine ⟨?_, hid.2⟩
+  simp only [Offer.code?, hid.1, hid.2]
+
 /-- The plan of an entry of the offer, from its fit and its proof. -/
 def Offer.planOf (o : Offer m need conv) (e : o.Member) (h : Fit need e.1.contract o.site)
     (pf : e.1.contract.Holds o.impl.impl) : Plan m need where
@@ -503,6 +535,11 @@ theorem Offer.values_entry (o : Offer m need conv) (e : o.Fitting) :
   cases hacc : e.1.contract.accuracy with
   | exact => rw [hacc] at hv; simp only [Accuracy.Holds] at hv; subst hv; simp [errorBound]
   | within t => rw [hacc] at hv; exact hv
+
+/-- The function of a plan of an entry is the offer's function. -/
+theorem Offer.planOf_code? (o : Offer m need conv) (e : o.Member) (h : Fit need e.1.contract o.site)
+    (pf : e.1.contract.Holds o.impl.impl) (name : String) :
+    (o.planOf e h pf).code? o.lowering name = o.code? name := rfl
 
 /-- **Two offers with one `CandidateId` generate the same code under every name**, from any
 plans of their entries, at the same site; so the subject `subject site code.print` of their
