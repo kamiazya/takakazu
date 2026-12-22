@@ -821,6 +821,20 @@ Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
     another contract, which today's `Requirement.Serves` refuses. It loosens a placed guarantee
     and is in no Draft step.
 
+25. **Q-t, word types beyond `u32`.** `Realization`, `Implementation`, `Contract` and `Fit` are
+    generic in the interface, but a lowering uses main's frontend model and a range form is written
+    over words, so the generation path is `u32` only, as on main. Extending it (f32, several words)
+    needs the lowering widened to a target-relation contract; no Draft step does it.
+26. **Q-c, a static cost.** `Offer.values` gives the error bound only. Selection accepts several
+    metrics with hard constraints and objectives, but main has no operation-count metric, so "error
+    within a bound, fewest operations" cannot be asked on main either. A static-cost metric is
+    additive to `values`; it would come after generation.
+27. **Q-n, claims by name.** A claim's range names the model's parameters (`Lowering.range`), so the
+    claim, the record's subject and the generated code agree, and the argument order of a convention
+    does not change a claim. Positional comparison is used only between two forms indexed by the
+    same convention (the range check). A check that reads claims by position must convert names to
+    positions by the model's parameter order.
+
 ---
 
 ## 7. Research inputs from other lines of work (findings, not merged facts)
