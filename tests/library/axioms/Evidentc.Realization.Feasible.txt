@@ -1,21 +1,55 @@
-'Evidentc.Realization.Offer.check_of_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.check_of_feasible' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.eq_of_feasible_name' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.feasibleCandidate_of_code' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.feasibleCandidate_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.feasible_iff_check' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.feasible_names_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.findFeasible_isSome' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.findFeasible_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.findFeasible_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.selectFeasible_code' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.selectFeasible_error' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_further' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_of_chosen' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.selectFeasible_of_tieBroken' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.selectFeasible_refuse' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Offer.selectFeasible_tieBroken' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.found_admitted' depends on axioms: [propext,
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.check_of_admitted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.check_of_feasible' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.decideOn_error' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.decideOn_ok' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.feasible?_spec' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.feasibleCandidate_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.feasibleCandidate_of_code' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.find?_perm' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.found_candidates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.mem_found' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.pick_error' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.pick_isSome' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.pick_ok' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.selectFeasible_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.selectFeasible_of_decided' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.selectFeasible_of_tieBroken' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Feasible.0.Evidentc.Realization.Offer.selectFeasible_tieBroken' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

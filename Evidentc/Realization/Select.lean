@@ -533,9 +533,11 @@ selection computed them, the names of every candidate that was considered, each
 excluded candidate with its reasons, the steps of the comparison of the others in the order
 they were taken, and the decision. Every list is in the order of the names. -/
 structure Record where
-  /-- The assurance profile under which every candidate's verdict was computed, as it was
-  given: `selectWith` states it (`selectWith_profile`), and asks each requirement without a
-  subject about the candidate's own (`Candidate.profile`). It is `none` only in the value of
+  /-- The profile `p` that was given to the selection, as it was given: `selectWith` states it
+  (`selectWith_profile`). It is not the whole profile of each verdict: each candidate is asked
+  its own requirements (`Candidate.own`) first, then `p` with each requirement without a
+  subject asked about the candidate's own (`Candidate.profile`), and neither the own
+  requirements nor the retargeted ones are recorded here. It is `none` only in the value of
   the private comparison `select`, which is given the verdicts, and in a record written by
   hand. -/
   profile : Option Assurance.Profile
