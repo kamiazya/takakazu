@@ -1,0 +1,10 @@
+'Evidentc.Realization.Offer.generateDerived_further' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generateDerived_inventory' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generateDerived_not_proven' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generateDerived_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generateDerived_passed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generateDerived_refuted_outside' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Offer.generateDerived_unverified' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Realization.Evidence.Gate.0.Evidentc.Realization.checked_ok' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,11 @@
+'Evidentc.Realization.Evidence.Correspond.check_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.check_digest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.check_exhaustive_size' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.check_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.check_stale' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.mismatches_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.want_eq_nil' depends on axioms: [propext]
+'Evidentc.Realization.Evidence.Keys.listed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Keys.printed' depends on axioms: [propext, Classical.choice, Quot.sound]
