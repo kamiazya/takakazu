@@ -27,7 +27,9 @@ generates (an over-applied `casesOn`, or an `_impl` that is not the tag), while 
 `ctorIdx` is accepted; a `@[csimp]` whose equation rests on `sorryAx`; and a
 `partial def` of this module (`ExamplesImportedGate` adds a job of an imported module). These
 are the substitutions tried here, not every one the scan finds or misses. Further controls pin
-the constant `as name` adds (and that a refused job adds none), a job typed through an
+the constant `as name` adds (and that a refused job adds none), `#verify_generated` accepting
+it and refusing a `GeneratedText` a metaprogram declared through the private constructors'
+names, the escaping of a file's control characters in a refusal, a job typed through an
 `abbrev`, a job without an outside inventory, the reasons given when nothing is chosen, and a
 device type in the environment value.
 
@@ -92,9 +94,12 @@ def envs2 : Environments
   | .rust => ["cpu", "cpu-o3"]
   | .wgsl => ["vulkan-sw"]
 
-/-- A result file from its fields. -/
-def fileOf (fs : List (String × String)) : String :=
+/-- The lines of a result file from its fields, without its last line `end=ok`. -/
+def bodyOf (fs : List (String × String)) : String :=
   "\n".intercalate (fs.map fun (k, v) => k ++ "=" ++ v)
+
+/-- A complete result file from its fields: their lines, then `end=ok`. -/
+def fileOf (fs : List (String × String)) : String := bodyOf fs ++ "\n" ++ endLine
 
 /-- The fields of a sampled run of `direct` in `cpu`: 1000 of the 65536 inputs, none differing. -/
 def good : List (String × String) :=
@@ -114,6 +119,8 @@ def without (k : String) (fs : List (String × String)) : List (String × String
   fs.filter (·.1 != k)
 
 def goodFile : String := fileOf good
+/-- The good file with the line `extra` before its `end=ok`. -/
+def goodWith (extra : String) : String := bodyOf good ++ "\n" ++ extra ++ "\n" ++ endLine
 def failFile : String := fileOf (put "differ" "3" good ++ [("first", "70")])
 
 /-- The run of `direct` in Rust, in the environment `env`, with the file `file`. -/
@@ -193,9 +200,26 @@ def exhaustiveFile : String := fileOf (put "coverage" "exhaustive" full ++ [("di
   c.scope.startsWith "exhaustive: all 65536 inputs of the range ran" && c.status == .tested
 #guard self exhaustiveFile == "ok"
 -- CRLF and CR line endings and a trailing newline read alike.
-#guard claimsOf ("\r\n".intercalate (good.map fun (k, v) => k ++ "=" ++ v)) == claimsOf goodFile
-#guard claimsOf ("\r".intercalate (good.map fun (k, v) => k ++ "=" ++ v)) == claimsOf goodFile
+#guard claimsOf ("\r\n".intercalate (good.map (fun (k, v) => k ++ "=" ++ v) ++ [endLine])) ==
+  claimsOf goodFile
+#guard claimsOf ("\r".intercalate (good.map (fun (k, v) => k ++ "=" ++ v) ++ [endLine])) ==
+  claimsOf goodFile
 #guard claimsOf (goodFile ++ "\n") == claimsOf goodFile
+-- A truncated file is unreadable: no `end=ok`, a line after it, `end=ok` twice, or a file cut
+-- in the middle of a line; never tested and, without a failure line, never refuted.
+#guard said (bodyOf good) == "unreadable: no end=ok: the file is truncated"
+#guard said (bodyOf good ++ "\nend=ok\nseed=7") == "unreadable: a line follows end=ok"
+#guard said (goodFile ++ "\nend=ok") == "unreadable: end=ok is given twice"
+#guard said (goodWith "end=ok") == "unreadable: end=ok is given twice"
+#guard said (bodyOf (good.takeWhile (·.1 != "samples")) ++ "\nsamples=655") ==
+  "unreadable: no end=ok: the file is truncated"
+#guard statuses (bodyOf good) == [.unknown, .unknown]
+#guard said (goodFile ++ "\nend=ok ") == "unreadable: a line follows end=ok"
+#guard said (bodyOf good ++ "\nend=OK") == "unreadable: no end=ok: the file is truncated"
+-- A truncated file that already shows a failure is a refutation (failure first).
+#guard statuses (bodyOf (put "differ" "3" good)) == [.refuted, .refuted]
+#guard statuses (bodyOf (good.takeWhile (·.1 != "differ")) ++ "\nfirst=70") ==
+  [.refuted, .refuted]
 -- Blanks around `0` read as `0`.
 #guard claimsOf (fileOf (put "differ" " 0 " good)) == claimsOf goodFile
 
@@ -463,6 +487,60 @@ error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: cand
 example : GeneratedText goodInput :=
   GeneratedText.mk "direct" "" "" goodText.report [] "outside issuer"
 
+/-! ## A generated text is verified by the record, not by its type -/
+
+/--
+info: verified Evidentc.Realization.Evidence.Examples.goodText: generated from Evidentc.Realization.Evidence.Examples.goodJob, sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6
+-/
+#guard_msgs in
+#verify_generated goodText
+
+open Lean Elab Command in
+/-- A metaprogram that builds the private constructors' names and declares a `GeneratedText`
+of the failed run `failJob`, with a passing report it wrote itself. -/
+elab "#forge_generated_text" : command => liftTermElabM do
+  let gate := Name.mkNum `_private.Evidentc.Realization.Evidence.Gate 0
+  let ty ← Meta.inferType (mkConst ``failJob)
+  let args := ty.getAppArgs
+  let inputE := mkAppN (mkConst ``Job.input) (args.push (mkConst ``failJob))
+  let report := mkAppN (mkConst (gate ++ `Evidentc.Realization.Evidence.AxiomReport.mk))
+    ((args.push inputE) ++
+    #[toExpr ``failJob, mkConst ``GateVerdict.pass, mkConst ``GateVerdict.pass,
+      mkConst ``TextCheck.markScan, toExpr ([] : List String), toExpr ([] : List String)])
+  let value := mkAppN (mkConst (gate ++ `Evidentc.Realization.Evidence.GeneratedText.mk))
+    ((args.push inputE) ++
+    #[toExpr "direct", toExpr "fn evil() {}", toExpr "sha256:00", report,
+      mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``Assurance.Claim),
+      toExpr "outside issuer"])
+  let type := mkAppN (mkConst ``GeneratedText) (args.push inputE)
+  let decl := Declaration.defnDecl
+    (mkDefinitionValEx `forgedText [] type value .abbrev .safe [`forgedText])
+  addDecl decl
+  compileDecl decl
+
+#forge_generated_text
+
+-- The kernel accepts the forged constant, and its type is that of a generated text.
+#guard forgedText.text == "fn evil() {}" && forgedText.report.passed
+
+-- `#verify_generated` refuses it: the command never recorded it.
+/-- error: forgedText was not added by #generate_with_evidence … as -/
+#guard_msgs in
+#verify_generated forgedText
+
+/-! ## Values of a file are escaped in a refusal -/
+
+#guard escapeControl "a\nb\u2028c\u2029d\x7Fe\x1Bf\x00" ==
+  "a\\u{000a}b\\u{2028}c\\u{2029}d\\u{007f}e\\u{001b}f\\u{0000}"
+
+/-- A failed run whose `first` value carries a line separator and an escape character. -/
+def escapeJob : Job scale needSmall wordConvention :=
+  let file := fileOf (put "differ" "3" good ++ [("first", "70\u2028x\x1B[31m")])
+  { input := inputWith (claimsOf file), submission := { goodSub with runs := [runOf file] } }
+
+#guard !escapeJob.whyNone.any escaped
+#guard (escapeJob.whyNone.splitOn "first: 70\\u{2028}x\\u{001b}[31m").length == 3
+
 /-! ## A job whose type is an `abbrev` -/
 
 abbrev ToyJob := Job scale needSmall wordConvention
@@ -664,7 +742,7 @@ example : AxiomReport goodInput := AxiomReport.mk `x .pass .pass .markScan [] []
 /-! ## 4. Contradictory results -/
 
 -- differ=0, then differ=5: refuted.
-#guard statuses (goodFile ++ "\ndiffer=5") == [.refuted, .refuted]
+#guard statuses (goodWith "differ=5") == [.refuted, .refuted]
 -- A failing input with differ=0: refuted.
 #guard statuses (fileOf (good ++ [("first", "7")])) == [.refuted, .refuted]
 -- A failure at a point of the range is refuted at that point; at -1, over the whole range.
@@ -691,22 +769,22 @@ def twoEnvClaims : List Assurance.Claim :=
   fun v => statuses (fileOf (put "differ" v good)) == [.refuted, .refuted]
 #guard statuses (fileOf (put "subject" "rust: sha256:00" (without "reference_sha256"
   (put "control_differ" "0" (put "differ" "3" good))))) == [.refuted, .refuted]
-#guard statuses (goodFile ++ "\nfirst=   ") == [.refuted, .refuted]
+#guard statuses (goodWith "first=   ") == [.refuted, .refuted]
 -- `control_differ` is not a spelling of `differ`.
 #guard statuses goodFile == [.tested, .tested]
 
 /-! ## Unreadable files are kept, as `unknown` -/
 
-#guard statuses (goodFile ++ "\nseed\u200B=7") == [.unknown, .unknown]
-#guard said (goodFile ++ "\nseed\u200B=7") == "unreadable: a key is not ASCII a-z, 0-9 or _"
+#guard statuses (goodWith "seed\u200B=7") == [.unknown, .unknown]
+#guard said (goodWith "seed\u200B=7") == "unreadable: a key is not ASCII a-z, 0-9 or _"
 #guard said (fileOf (put "differ" "\u00A00\u200B" good)) == "unreadable: differ is not 0"
-#guard said (goodFile ++ "\ndiffer 3") == "unreadable: a line is not KEY=VALUE"
-#guard said (goodFile ++ "\nseed=8") == "unreadable: seed is given twice"
+#guard said (goodWith "differ 3") == "unreadable: a line is not KEY=VALUE"
+#guard said (goodWith "seed=8") == "unreadable: seed is given twice"
 #guard said (fileOf (without "trusted" good)) == "unreadable: trusted is missing"
 #guard said (fileOf (put "planned" "1_000" good)) == "unreadable: planned is not a number"
 #guard said (fileOf (put "coverage" "full" good)) ==
   "unreadable: coverage is neither exhaustive nor sampled"
-#guard self (goodFile ++ "\nseed\u200B=7") == "generation"
+#guard self (goodWith "seed\u200B=7") == "generation"
 
 /-! ## 5. Evidence of another artefact -/
 
@@ -776,7 +854,12 @@ def deviceClaims (asked ran : String) : List Assurance.Claim :=
 #guard said (fileOf (put "planned" "70000" (put "samples" "70000" good))) ==
   "does not correspond: more planned than the range has"
 #guard said (fileOf (put "samples" "1001" good)) == "does not correspond: more samples than planned"
-#guard said (fileOf (put "planned" "0" (put "samples" "0" good))) == "does not correspond: no inputs"
+#guard said (fileOf (put "planned" "0" (put "samples" "0" (put "control_differ" "0" good)))) ==
+  "does not correspond: the broken copy was not found, no inputs"
+-- The broken copy differing at more inputs than ran: a count mismatch.
+#guard said (fileOf (put "control_differ" "1001" good)) ==
+  "does not correspond: the broken copy differed at more inputs than ran"
+#guard statuses (fileOf (put "control_differ" "1000" good)) == [.tested, .tested]
 -- Fewer samples than planned: cut short, `unknown`.
 #guard statuses (fileOf (put "samples" "500" good)) == [.unknown, .unknown]
 #guard (claimsOf (fileOf (put "samples" "500" good))).all (·.scope.startsWith "cut short; ")
@@ -792,7 +875,8 @@ def deviceClaims (asked ran : String) : List Assurance.Claim :=
   "does not correspond: more distinct inputs than samples"
 #guard statuses (fileOf (good ++ [("distinct", "999")])) == [.tested, .tested]
 -- The residual: one input planned and run is accepted. The library sets no minimum.
-#guard statuses (fileOf (put "planned" "1" (put "samples" "1" good))) == [.tested, .tested]
+#guard statuses (fileOf (put "planned" "1" (put "samples" "1" (put "control_differ" "1" good)))) ==
+  [.tested, .tested]
 
 /-! ## 9. Judgement after removing a refutation -/
 

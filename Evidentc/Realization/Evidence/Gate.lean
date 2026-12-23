@@ -14,7 +14,17 @@ Generation from derived claims goes through one command and one entry:
   With `as name`, an accepted generation also adds the constant `name : GeneratedText input`:
   the label, the printed text and its digest as compiled code produced them, the report, and
   the job's claims. A refused generation adds nothing. When nothing is chosen, the refusal says
-  why, run by run (the failure, the mismatches, or why a file is unreadable).
+  why, run by run (the failure, the mismatches, or why a file is unreadable), with control and
+  line-separator characters of the file's values escaped (`escapeControl`).
+* **`#verify_generated name`** (`verifyGenerated`, in `MetaM`) succeeds only if `name` was
+  recorded by `#generate_with_evidence … as name` (the persistent extension `generatedExt`,
+  written by that command alone, across imports) and the digest the constant holds is the
+  recorded one, compared by the kernel. **The type `GeneratedText` alone does not show that a
+  constant came from the command**: a metaprogram can build the private constructor's name
+  (`_private.….GeneratedText.mk`, and `AxiomReport.mk` likewise) and add a declaration the
+  kernel accepts; `open private` is not syntax in this toolchain, so that is the bypass. A tool
+  that writes a generated text to a file runs `#verify_generated` on the constant first. A
+  metaprogram that writes `generatedExt` directly is not told apart (residual).
 * **The inventory is optional** (`Submission.inventory`). Without an outside issuer, the
   derived inventory (`inventoryOf`) is used, against which completeness adds nothing
   (`complete_redundant`): the two-way audit is then the only check, and the acceptance says
@@ -118,8 +128,11 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
   closure too, with the residual above.
 * Imported `.olean` files are read as written, and the environment is not replayed (a checker
   such as `leanchecker` is a CI step whose verdict is outside this report).
-* `open private` reaches the private constructors of `AxiomReport` and `Derived`; refusing it,
-  and direct calls of `Offer.generate` in code that claims a derived guarantee, is CI's.
+* A metaprogram that builds the private names of the constructors of `AxiomReport`,
+  `Derived` and `GeneratedText` reaches them (`open private` is not syntax in this toolchain);
+  for a `GeneratedText`, `#verify_generated` is the defence, and a metaprogram that writes its
+  extension directly is the residual. Refusing such metaprograms, and direct calls of
+  `Offer.generate` in code that claims a derived guarantee, is CI's.
 * The issuer of the inventory and of the outside refutations is trusted: an inventory and
   refutations reissued together with the runs detect nothing.
 
@@ -454,9 +467,24 @@ def refusalText (d : Derived input) : EvidenceRefusal → String
         | rs => ": " ++ " | ".intercalate rs)
   | e => e.text
 
+/-- Whether a character is escaped before a refusal is printed: a control character
+(U+0000–U+001F, U+007F) or a line or paragraph separator (U+2028, U+2029). -/
+def escaped (c : Char) : Bool :=
+  c.toNat < 0x20 || c.toNat == 0x7F || c.toNat == 0x2028 || c.toNat == 0x2029
+
+/-- A text with each `escaped` character written `\u{XXXX}` (four hex digits), so a value read
+from a file cannot break or recolour the line it is printed on. -/
+def escapeControl (s : String) : String :=
+  s.foldl (fun acc c =>
+    if escaped c then
+      let ds := Nat.toDigits 16 c.toNat
+      acc ++ "\\u{" ++ String.ofList (List.replicate (4 - ds.length) '0' ++ ds) ++ "}"
+    else acc.push c) ""
+
 /-- **Why nothing was chosen** for a job, in compiled code: the derivation's refusals, or the
-judgement's refusal with the reasons of each run. -/
+judgement's refusal with the reasons of each run, escaped (`escapeControl`). -/
 def Job.whyNone (job : Job m need conv) : String :=
+  escapeControl <|
   match derive job.input job.submission.references job.submission.environments
       job.submission.runs with
   | .error rs => (EvidenceRefusal.derivation rs).text
@@ -504,7 +532,7 @@ def run (job : Job m need conv) (r : AxiomReport job.input) : Except String Acce
   if !r.passed then .error (EvidenceRefusal.unverified r.failing).text else
   match derive job.input job.submission.references job.submission.environments
       job.submission.runs with
-  | .error rs => .error (EvidenceRefusal.derivation rs).text
+  | .error rs => .error (escapeControl (EvidenceRefusal.derivation rs).text)
   | .ok d =>
     match Offer.generateDerived d r (job.submission.inventoryFor d.claims)
         job.submission.refuted with
@@ -512,7 +540,7 @@ def run (job : Job m need conv) (r : AxiomReport job.input) : Except String Acce
       .ok { label := res.generated.chosen.offer.label, text := res.generated.code.print
             digest := Offer.textRef res.generated.code.print
             outsideInventory := job.submission.inventory.isSome }
-    | .error e => .error (refusalText d e)
+    | .error e => .error (escapeControl (refusalText d e))
 
 /-! ## The command -/
 
@@ -685,6 +713,53 @@ def substitutionMarks (env : Environment) (core : Std.HashSet Nat) (generated : 
       else bad := s!"opaque {n}" :: bad
   return (bad.reverse, partials.reverse, csimps.reverse)
 
+/-- What `#generate_with_evidence job as name` records on acceptance: the constant's name, the
+digest it holds and the job. -/
+structure GeneratedRecord where
+  name : Name
+  digest : String
+  job : Name
+  deriving Inhabited
+
+/-- **The record of generated constants**, persistent across imports and written by
+`#generate_with_evidence … as name` alone in this library. -/
+initialize generatedExt :
+    SimplePersistentEnvExtension GeneratedRecord (NameMap GeneratedRecord) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun m r => m.insert r.name r
+    addImportedFn := fun as =>
+      as.foldl (fun m a => a.foldl (fun m r => m.insert r.name r) m) {} }
+
+/-- **Whether a `GeneratedText` constant came from the command**: `n` is recorded in
+`generatedExt`, its type is `GeneratedText` of the recorded job's input, and the kernel finds
+its digest equal to the recorded one. Returns the record; throws otherwise. -/
+def verifyGenerated (n : Name) : MetaM GeneratedRecord := do
+  let env ← getEnv
+  let some r := (generatedExt.getState env).find? n
+    | throwError "{n} was not added by #generate_with_evidence … as"
+  let some info := env.find? n | throwError "unknown constant {n}"
+  let ty ← whnfR info.type
+  unless ty.isAppOf ``GeneratedText do throwError "{n} is not a GeneratedText"
+  let inputE := ty.appArg!
+  unless inputE.isAppOf ``Job.input && inputE.appArg! == Lean.mkConst r.job do
+    throwError "{n} is not the generated text of the recorded job {r.job}"
+  let digestE := mkApp (mkAppN (Lean.mkConst ``GeneratedText.digest) ty.getAppArgs)
+    (Lean.mkConst n)
+  match Kernel.isDefEq env {} digestE (toExpr r.digest) with
+  | .ok true => return r
+  | _ => throwError "{n}: the digest it holds is not the recorded {r.digest}"
+
+/-- `#verify_generated name`: `verifyGenerated`, logged. -/
+syntax (name := verifyGeneratedCmd) "#verify_generated " ident : command
+
+@[command_elab verifyGeneratedCmd]
+def elabVerifyGenerated : CommandElab
+  | `(#verify_generated $i) => do
+    let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo i
+    let r ← liftTermElabM (verifyGenerated n)
+    logInfo m!"verified {n}: generated from {r.job}, {r.digest}"
+  | _ => throwUnsupportedSyntax
+
 /-- `#generate_with_evidence job`: build the `AxiomReport` of the constant `job` (axioms, the
 candidate and the printed text in the kernel, substitution marks), then evaluate `run job
 report`, the generation of that same constant, and log the result, an error when it refuses. -/
@@ -794,6 +869,7 @@ unsafe def elabGenerateWithEvidence : CommandElab
         liftCoreM do
           addDecl decl
           compileDecl decl
+        modifyEnv (generatedExt.addEntry · { name := outName, digest := a.digest, job := name })
       logInfo m!"accept {name}: {msg}"
     | .error why => logErrorAt i m!"refuse {name}: {why}"
   | _ => throwUnsupportedSyntax

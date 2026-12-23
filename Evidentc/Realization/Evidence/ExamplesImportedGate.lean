@@ -12,3 +12,10 @@ error: refuse Evidentc.Realization.Evidence.ExamplesImported.importedJob: not ve
 -/
 #guard_msgs in
 #generate_with_evidence Evidentc.Realization.Evidence.ExamplesImported.importedJob
+
+-- The record of a generated text persists across imports.
+/--
+info: verified Evidentc.Realization.Evidence.Examples.goodText: generated from Evidentc.Realization.Evidence.Examples.goodJob, sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6
+-/
+#guard_msgs in
+#verify_generated Evidentc.Realization.Evidence.Examples.goodText

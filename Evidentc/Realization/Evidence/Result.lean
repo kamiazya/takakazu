@@ -17,7 +17,10 @@ site, in one execution environment. `Result.read` reads it into a `Result.Readin
    (`0`, then `5`) are a failure.
 2. **Then the grammar** (`Result.parse`). A file that does not read is `unreadable`, with the
    reason; it is never dropped. The grammar: lines split at `\n` and at `\r`, blank lines
-   skipped; each line `KEY=VALUE`, split at the first `=`, key and value without ASCII white
+   skipped; **the last line is exactly `end=ok`** (`endLine`), given once: a file without it
+   (truncated, also one cut in the middle of a line), with a line after it, or with it twice
+   is `unreadable`, never `tested` and never refuted unless a failure line (1) is already
+   present; each other line `KEY=VALUE`, split at the first `=`, key and value without ASCII white
    space at either end; **a key is ASCII only**, of `a`–`z`, `0`–`9` and `_`; every key is one
    of `knownKeys`, given once; every required key is present with a value that is not empty;
    a number is ASCII decimal digits without a leading zero (`naturalOf?`: no sign, no `_`, no
@@ -34,8 +37,10 @@ What this module does not know: which offer, entry, site and environment the fil
 reading is about the text alone; stage 4 compares it with what is recomputed from the offer.
 
 **Trusted, not checked here.** That the file is the runner's: a file written by hand with the
-right fields reads as a run. Re-running the test is the only remedy, and the file's `seed`,
-`tool` and `program_sha256` notes are what a re-run reads.
+right fields reads as a run. In particular, forged counts with matching `planned` and `samples`,
+another device written in `environment`, and rewritten `tool`, `against` or `program_sha256`
+notes are not caught. Re-running the test is the only remedy, and the file's `seed`, `tool` and
+`program_sha256` notes are what a re-run reads.
 -/
 
 namespace Evidentc.Realization.Evidence
@@ -157,10 +162,24 @@ inductive Result.Reading where
   | unreadable (why : String)
   deriving DecidableEq, Repr
 
+/-- The line that ends a complete result file, the last of its non-blank lines. -/
+def endLine : String := "end=ok"
+
+/-- **The lines of a complete file before `endLine`**, or why the file is not complete: no
+`endLine` (truncated), a line after it, or `endLine` twice. -/
+def body (file : String) : Except String (List String) :=
+  let ls := lines file
+  if ls.getLast? != some endLine then
+    if ls.contains endLine then .error "a line follows end=ok"
+    else .error "no end=ok: the file is truncated"
+  else if ls.dropLast.contains endLine then .error "end=ok is given twice"
+  else .ok ls.dropLast
+
 /-- **The grammar of a result file** (see the module documentation). -/
 def Result.parse (file : String) : Except String Result := do
-  let fs := fields file
-  for line in lines file do
+  let ls ← body file
+  let fs := ls.filterMap field
+  for line in ls do
     let some (key, _) := field line | throw "a line is not KEY=VALUE"
     unless asciiKey key do throw "a key is not ASCII a-z, 0-9 or _"
     unless knownKeys.contains key do throw s!"unknown key {key}"

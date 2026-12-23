@@ -14,7 +14,8 @@ and one execution environment. From it are computed:
 * the range: `Lowering.range` of the input's intervals on the lowered parameters (`Keys.range`),
   written as text by `rangeText`; a narrower, wider, empty or unnamed range does not match;
 * the reference: one reviewed for the entry's claim (`reviewedFor`), and not the generated code;
-* the negative control: the broken copy was found (`control_differ > 0`);
+* the negative control: the broken copy was found (`control_differ > 0`), at no more inputs
+  than ran (`control_differ ≤ samples`; more is a count mismatch);
 * the counts: `0 < planned`, `samples ≤ planned ≤ rangeSize`, where `rangeSize` is the product
   of the widths of the lowered range; `exhaustive` only when the samples and the distinct
   inputs are both `rangeSize`; under `sampled`, a stated `distinct` at most the samples.
@@ -119,6 +120,8 @@ inductive Mismatch where
   | referenceIsCode
   /-- The broken copy was not found. -/
   | controlNotFound
+  /-- The broken copy differed at more inputs than ran. -/
+  | controlAboveSamples
   /-- No inputs were planned. -/
   | noInputs
   /-- More samples than planned. -/
@@ -140,6 +143,7 @@ def Mismatch.text : Mismatch → String
   | .referenceNotReviewed => "a reference not reviewed for the claim"
   | .referenceIsCode => "the reference is the generated code"
   | .controlNotFound => "the broken copy was not found"
+  | .controlAboveSamples => "the broken copy differed at more inputs than ran"
   | .noInputs => "no inputs"
   | .samplesAbovePlanned => "more samples than planned"
   | .plannedAboveRange => "more planned than the range has"
@@ -175,6 +179,7 @@ def mismatches (k : Keys input) (refs : References) (r : Result) : List Mismatch
   want ((reviewedFor refs k.claim).contains r.reference) .referenceNotReviewed ++
   want (Offer.textRef k.code.print != "sha256:" ++ r.reference) .referenceIsCode ++
   want (0 < r.controlDiffer) .controlNotFound ++
+  want (r.controlDiffer ≤ r.samples) .controlAboveSamples ++
   want (0 < r.planned) .noInputs ++
   want (r.samples ≤ r.planned) .samplesAbovePlanned ++
   want (r.planned ≤ rangeSize k.range) .plannedAboveRange ++
@@ -219,6 +224,7 @@ theorem check_ok (h : check k refs r = .ok c) :
     r.subject = k.subjectRef ∧ r.entry = k.claim ∧ r.environment = k.environment ∧
       r.range = rangeText k.range ∧ r.reference ∈ reviewedFor refs k.claim ∧
       Offer.textRef k.code.print ≠ "sha256:" ++ r.reference ∧ 0 < r.controlDiffer ∧
+      r.controlDiffer ≤ r.samples ∧
       0 < r.planned ∧ r.samples ≤ r.planned ∧ r.planned ≤ rangeSize k.range ∧
       coverageOk r.coverage r.samples (rangeSize k.range) = true ∧
       c.planned = r.planned ∧ c.samples = r.samples ∧ c.size = rangeSize k.range := by
@@ -228,8 +234,8 @@ theorem check_ok (h : check k refs r = .ok c) :
   cases h
   simp only [mismatches, List.append_eq_nil_iff, want_eq_nil, beq_iff_eq, bne_iff_ne, ne_eq,
     List.contains_iff_mem, decide_eq_true_eq] at hm
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := hm
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, rfl, rfl, rfl⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h7'⟩, h8⟩, h9⟩, h10⟩, h11⟩ := hm
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h7', h8, h9, h10, h11, rfl, rfl, rfl⟩
 
 /-- **The digest is the printed text's**: an accepted result is about exactly the text the
 offer prints at its site. -/
@@ -249,7 +255,7 @@ theorem check_exhaustive_size {d : Nat} (h : check k refs r = .ok c)
       c.exhaustive = true := by
   have e : k.range = k.offer.lowering.range input.range.bounds.intervals := rfl
   rw [← e]
-  obtain ⟨-, -, -, -, -, -, -, -, hsp, hps, hcov, -, -, hsize⟩ := check_ok h
+  obtain ⟨-, -, -, -, -, -, -, -, -, hsp, hps, hcov, -, -, hsize⟩ := check_ok h
   rw [he] at hcov
   simp only [coverageOk, Bool.and_eq_true, beq_iff_eq] at hcov
   refine ⟨hcov.1, hcov.2, by omega, hsize, ?_⟩
@@ -259,12 +265,12 @@ theorem check_exhaustive_size {d : Nat} (h : check k refs r = .ok c)
   simp [he]
 
 /-- **The counts of an accepted result**: something planned, no more samples than planned, no
-more planned than the range has, and the broken copy found. -/
+more planned than the range has, and the broken copy found at no more inputs than ran. -/
 theorem check_counts (h : check k refs r = .ok c) :
     0 < r.planned ∧ r.samples ≤ r.planned ∧ r.planned ≤ rangeSize k.range ∧
-      0 < r.controlDiffer := by
-  obtain ⟨-, -, -, -, -, -, h7, h8, h9, h10, -⟩ := check_ok h
-  exact ⟨h8, h9, h10, h7⟩
+      0 < r.controlDiffer ∧ r.controlDiffer ≤ r.samples := by
+  obtain ⟨-, -, -, -, -, -, h7, h7', h8, h9, h10, -⟩ := check_ok h
+  exact ⟨h8, h9, h10, h7, h7'⟩
 
 /-- **A result goes stale**: one result accepted for two runs, under two sets of reviewed
 references, has one subject digest, one entry, one environment and one range text for both, and
