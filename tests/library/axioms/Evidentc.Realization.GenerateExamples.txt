@@ -1,0 +1,3 @@
+'Evidentc.Realization.GenerateExamples.contracts_differ' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.GenerateExamples.narrow_holds' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.GenerateExamples.servesSpec_illFormed' depends on axioms: [propext, Classical.choice, Quot.sound]
