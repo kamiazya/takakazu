@@ -17,7 +17,19 @@ On the fixtures of `Evidentc.Realization.FeasibleExamples`:
 * the record of a generation lists the one label of the offer returned (`merged`);
 * without the code link, the refusal is `selection`, and the subject of the failing requirement
   is the site and the reference `sha256:…` of exactly the code, not the generated text, and the
-  digest is the one `sha256sum` gives for the code; the message of a printer is a reference.
+  digest is the one `sha256sum` gives for exactly the printed text of the function (a file
+  with any other text does not match); the message of a printer is a reference;
+* in place of the claim of `direct`, a claim about another text, a weaker one, one over a
+  narrower range, or the claim beside a weaker record over its range: `direct` is dropped as
+  `unmetAssurance` on the requirement `directAsked`, and the generation refuses; `ServesSpec`
+  agrees on each (`example`s checked by the kernel);
+* a further requirement that no claim meets refuses, and so does one over a range that is not
+  well-formed, where `ServesSpec` holds and the check does not (`servesSpec_illFormed`);
+* two feasible exact offers under the tie rule `refuse` refuse as `tie`, in either order;
+* `fixed` (within `2`) for `needApprox` is generated without a hard bound, and under the bound
+  `maxError ≤ 1` is excluded as `violates` and the generation refuses.
+
+Each `#guard` is evaluated by compiled code; it is a test of these inputs, not a theorem.
 -/
 
 namespace Evidentc.Realization.GenerateExamples
@@ -118,8 +130,9 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
           ["rust: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6"]
   | _ => false
 
--- The digest is the SHA-256 of exactly the code text, as `sha256sum` of the written file gives
--- (computed outside Lean: `printf '%s' "$code" | sha256sum` on the bytes of `directRust`).
+-- The digest is the SHA-256 of exactly the printed text of the function (computed outside Lean:
+-- `printf '%s' "$code" | sha256sum` on the bytes of `directRust`); a file matches it only if it
+-- holds exactly that text.
 #guard Sha256.hex directRust ==
   "c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6"
 #guard Offer.subjectRef (subject .wgsl "fn f() {}") == "wgsl: " ++ Offer.textRef "fn f() {}"
@@ -162,6 +175,218 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
 #guard [[directTestedCopy, directAt .rust], [directAt .rust, directTestedCopy]].all fun os =>
   match Offer.generate (input os directClaims) with
   | .error (.collisions cs) => cs.map (·.labels) == [["direct", "tested"]]
+  | _ => false
+
+/-! ## The support of the claim of `direct` -/
+
+/-- The requirement checked of the claim of `direct` when `direct` in Rust is generated: about
+its Rust text, over the range of `needSmall`. -/
+def directAsked : Assurance.Requirement :=
+  { claim := "direct", required := .proven,
+    subject := some (subject .rust directRust), domain := some (inputs 0 65535) }
+
+/-- The claim of `direct` in `directClaims`. -/
+def directClaim : Assurance.Claim := provenAbout "direct" .rust directRust 0 65535
+
+/-- The code link in `directClaims`. -/
+def linkClaim : Assurance.Claim := provenAbout codeLinkClaim .rust directRust 0 65535
+
+/-- The claim of `direct`, about the Rust text of `split`. -/
+def otherTextClaim : Assurance.Claim :=
+  { directClaim with subject := some (subject .rust Examples.splitRust) }
+
+/-- The claim of `direct`, tested only. -/
+def weakerClaim : Assurance.Claim := { directClaim with status := .tested }
+
+/-- The claim of `direct`, over the inputs below `11` only. -/
+def narrowerClaim : Assurance.Claim := { directClaim with domain := some (inputs 0 10) }
+
+/-- The requirements of the drops that are `unmetAssurance`, for the examples. -/
+def dropFailing (dr : List (CandidateId × DropReason)) : List (List Assurance.Requirement) :=
+  dr.filterMap fun e => match e.2 with
+    | .unmetAssurance failing => some failing
+    | _ => none
+
+-- `direct` in Rust is generated, and the last entry of its support is `directAsked`, served by
+-- the claim of `direct`.
+#guard match Offer.generate (input [directAt .rust] directClaims) with
+  | .ok g => (g.record.support.map fun e => (e.1, e.2.map (·.id))).getLast? ==
+      some (directAsked, ["direct"])
+  | .error _ => false
+
+-- In place of the claim of `direct`, a claim about another text, a weaker one, or one over a
+-- narrower range: `direct` is dropped as `unmetAssurance` on `directAsked` (by reference), and
+-- the generation refuses with nothing considered. The same with a weaker record beside the
+-- claim of `direct` over its range.
+#guard [[otherTextClaim, linkClaim], [weakerClaim, linkClaim], [narrowerClaim, linkClaim],
+    [directClaim, weakerClaim, linkClaim]].all fun cs =>
+  match Offer.generate (input [directAt .rust] cs) with
+  | .error (.selection r dr .notChosen) => r.considered.isEmpty &&
+      dropFailing dr == [[Offer.reportRequirement directAsked]]
+  | _ => false
+
+-- The computed support of `directAsked`: the claim of `direct`, and none of the others.
+#guard (supportingClaims directClaims directAsked).map (·.id) == ["direct"]
+#guard [otherTextClaim, weakerClaim, narrowerClaim].all fun k =>
+  (supportingClaims [k] directAsked).isEmpty
+#guard (supportingClaims [directClaim, weakerClaim] directAsked).isEmpty
+
+-- The claim of `direct` meets the specification among `directClaims`.
+example : ServesSpec directClaims directAsked directClaim := by
+  refine ⟨rfl, rfl, fun x hx => ?_, ⟨rfl, by decide, rfl⟩, fun d hd hid _ _ => ?_⟩
+  · intro q hq
+    simp only [inputs, List.mem_singleton] at hq
+    subst hq
+    have := hx _ (List.mem_singleton.2 rfl)
+    simp only [Assurance.Interval.Mem] at this ⊢
+    omega
+  · simp only [directClaims, List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl
+    · exact ⟨rfl, by decide, rfl⟩
+    · exact absurd hid (by decide)
+
+-- Another subject: the claim is about the text of `split`.
+example : ¬ ServesSpec [otherTextClaim] directAsked otherTextClaim := fun h => by
+  have h2 := h.2.1
+  simp [otherTextClaim, directClaim, provenAbout, directAsked, subject, Examples.splitRust,
+    directRust, siteName] at h2
+
+-- A weaker level: `tested` does not reach `proven`.
+example : ¬ ServesSpec [weakerClaim] directAsked weakerClaim := fun h =>
+  nomatch h.2.2.2.1.1
+
+-- Another range: the input `11` is asked for and not claimed.
+example : ¬ ServesSpec [narrowerClaim] directAsked narrowerClaim := fun h => by
+  have hcov := h.2.2.1 (fun _ => 11) (fun q hq => by
+    simp only [inputs, List.mem_singleton] at hq
+    subst hq
+    simp only [Assurance.Interval.Mem]
+    omega)
+  have := hcov _ (List.mem_singleton.2 rfl)
+  simp only [Assurance.Interval.Mem] at this
+  omega
+
+-- A weaker record over the same range defeats the claim of `direct`.
+example : ¬ ServesSpec [directClaim, weakerClaim] directAsked directClaim := fun h =>
+  nomatch (h.2.2.2.2 weakerClaim (List.mem_cons_of_mem _ (List.mem_singleton.2 rfl)) rfl rfl
+    fun _ => Iff.rfl).1
+
+/-! ## Further requirements -/
+
+/-- A further requirement that no claim of `directClaims` meets: a proven claim `bit-exact`. -/
+def bitExact : Further :=
+  { requirement := { claim := "bit-exact", required := .proven }, level := .proven }
+
+-- `direct` is dropped on the further requirement, and the generation refuses.
+#guard match Offer.generate
+    { input [directAt .rust] directClaims with request := { askProven with further := [bitExact] } }
+    with
+  | .error (.selection r dr .notChosen) => r.considered.isEmpty &&
+      dropFailing dr == [[bitExact.requirement]]
+  | _ => false
+
+/-- A further requirement over the range `20 ≤ x ≤ 10`, which is not well-formed. -/
+def illFormed : Further :=
+  { requirement := { claim := "c", required := .proven, domain := some ⟨[("x", ⟨20, 10⟩)]⟩ },
+    level := .proven }
+
+/-- A proven claim `c` over `0 ≤ x ≤ 1`. -/
+def illFormedClaim : Assurance.Claim :=
+  { id := "c", status := .proven, evidence := "", scope := "", premises := [],
+    assumptions := [], domain := some ⟨[("x", ⟨0, 1⟩)]⟩ }
+
+/-- **The two judgments differ on a range that is not well-formed.** A requirement over the
+empty range `20 ≤ x ≤ 10` and a claim over `0 ≤ x ≤ 1`: by the meaning of a range the claim
+covers it (an empty range is inside every range), and `ServesSpec` holds; `Domain.sub` answers
+`false`, and `supportingClaims` lists nothing. The library documents this answer as the
+conservative one, and refuses such a range (`Requirement.WellRanged`). -/
+theorem servesSpec_illFormed :
+    ServesSpec [illFormedClaim] illFormed.requirement illFormedClaim ∧
+      supportingClaims [illFormedClaim] illFormed.requirement = [] := by
+  refine ⟨⟨rfl, rfl, fun x hx => ?_, ⟨rfl, by decide, rfl⟩, ?_⟩, by decide⟩
+  · have := hx _ (List.mem_singleton.2 rfl)
+    simp only [Assurance.Interval.Mem] at this
+    omega
+  · intro d hd _ _ _
+    rw [List.mem_singleton.1 hd]
+    exact ⟨rfl, by decide, rfl⟩
+
+-- As a further requirement, the conservative answer: `direct` is dropped on it, and the
+-- generation refuses.
+#guard match Offer.generate { input [directAt .rust] (directClaims ++ [illFormedClaim]) with
+    request := { askProven with further := [illFormed] } } with
+  | .error (.selection r dr .notChosen) => r.considered.isEmpty &&
+      dropFailing dr == [[illFormed.requirement]]
+  | _ => false
+
+/-! ## Ties -/
+
+/-- The claim of `split` and the code link, about its Rust text. -/
+def splitClaims : List Assurance.Claim :=
+  [provenAbout "split" .rust Examples.splitRust 0 65535,
+    provenAbout codeLinkClaim .rust Examples.splitRust 0 65535]
+
+-- `direct` and `split` are both exact and both feasible. Under the rule `refuse` the tie is
+-- refused, in either order, with both keys; under `leastName` (`leastFirst`) code is generated.
+#guard [[directAt .rust, splitRust], [splitRust, directAt .rust]].all fun os =>
+  match Offer.generate { input os (directClaims ++ splitClaims) with
+      quality := { leastFirst with tie := .refuse } } with
+  | .error (.selection r [] .notChosen) => r.considered.length == 2 && match r.decision with
+    | .tie ks => ks.length == 2
+    | _ => false
+  | _ => false
+#guard match Offer.generate (input [directAt .rust, splitRust] (directClaims ++ splitClaims)) with
+  | .ok g => g.record.tieRule == some .leastName
+  | .error _ => false
+
+/-! ## A hard bound on the error -/
+
+/-- The range of `needApprox`: the words below `65536`. -/
+def approxRange : RangeForm needApprox wordConvention where
+  intervals := [⟨0, 65535⟩]
+  sound := fun x (h : x.toNat < 65536) => within_word x ⟨by omega, by omega⟩
+  represented := fun a (h : a < 65536) => representable a (by omega)
+  complete := none
+
+/-- The contract of `fixed` (within `2`) in WGSL, with its fit and its proof. -/
+def fixedEntry : Entry scale needApprox fixed.impl .wgsl where
+  contract := fixed.contract
+  fit := .fits ⟨fun _ h => h, rfl, rfl⟩
+  proof := some ⟨fixed.realizes⟩
+  claim := "fixed"
+
+/-- `fixed`, offered in WGSL for `needApprox`. -/
+def fixedAt : Offer scale needApprox wordConvention where
+  impl := fixed.impl
+  lowering := fixedLowering
+  site := .wgsl
+  entries := [fixedEntry]
+  label := "fixed"
+
+/-- The input for `needApprox` with `fixedAt`, its claims, and the quality requirement `q`. -/
+def approxInput (q : Quality.Requirement) : GenerationInput scale needApprox wordConvention where
+  request := askProven
+  range := approxRange
+  claims := [provenAbout "fixed" .wgsl fixedWgsl 0 65535,
+    provenAbout codeLinkClaim .wgsl fixedWgsl 0 65535]
+  available := [.rust, .wgsl]
+  name := "scale"
+  quality := q
+  profile := []
+  offers := [fixedAt]
+
+-- Without a hard bound `fixed` is generated, with its WGSL text.
+#guard match Offer.generate (approxInput leastFirst) with
+  | .ok g => g.chosen.offer.label == "fixed" && g.code.print == fixedWgsl
+  | .error _ => false
+
+-- Under the bound `maxError ≤ 1` its error bound `2` exceeds the limit: `fixed` is excluded by
+-- the selection as `violates`, with its value, and the generation refuses.
+#guard match Offer.generate (approxInput { leastFirst with hard := [⟨errorMetric, 1⟩] }) with
+  | .error (.selection r [] .notChosen) =>
+      r.excluded.map (·.2) == [[.violates ⟨errorMetric, 1⟩ 2]] && match r.decision with
+        | .refused => true
+        | _ => false
   | _ => false
 
 end Evidentc.Realization.GenerateExamples

@@ -48,10 +48,12 @@ about generated code is the site with its printed text. In the record of the sel
 the reasons of the offers dropped, every such subject is replaced by the site, then `sha256:`
 and the SHA-256 of exactly the printed text, without the site (`Offer.subjectRef`,
 `subjectRef_subject`, `reportRequirement_subject_eq`, `Offer.report`, `Offer.reportDrop`): the
-digest is that of the code as written to a file. The message of a printer that refused
-(`notLowerable`), which may quote generated text, is replaced by `sha256:` and the SHA-256 of
-the message (`Offer.textRef`). A refusal holds no value
-of type `Code`. Only the support of the result, which is about the code returned, keeps its
+digest is that of the printed text of this one function. It equals the checksum of a file only
+if the file holds exactly that text: a file with a header comment or other functions does not
+match, and a match shows that the text is in the file, not that a build used it. The message
+of a printer that refused (`notLowerable`), which may quote generated text, is replaced by
+`sha256:` and the SHA-256 of the message (`Offer.textRef`). A refusal holds no value of type
+`Code`. Only the support of the result, which is about the code returned, keeps its
 subject in clear. `CandidateId`s stay in clear as keys: they hold the lowered model and the site,
 which are the caller's input, not generated text; so do the labels of a collision, the name
 asked (`invalidName`), the reasons of fit and the claim id of a `reservedClaim` drop or refusal
