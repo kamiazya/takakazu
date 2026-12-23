@@ -11,7 +11,8 @@ they are compiled first, as modules rooted at this directory. From the repositor
 
     O=.lake/build/research/offer-gate; mkdir -p $O
     for f in OfferAxiomGate CompleteJudging Evidence; do
-      lake env lean -R tests/research/offer-gate -o $O/$f.olean tests/research/offer-gate/$f.lean
+      LEAN_PATH=$O lake env lean -R tests/research/offer-gate -o $O/$f.olean \
+        tests/research/offer-gate/$f.lean
     done
     LEAN_PATH=$O lake env lean tests/research/offer-gate/EvidenceControls.lean
 
@@ -21,7 +22,9 @@ no CI job runs this directory: the controls are evidence only when run by hand.
 **What it does.** A test runner writes a `KEY=VALUE` result file for the printed text of an
 offer against a reviewed reference. `derive input refs file` turns it into claims, and
 `generateWithEvidence input refs file` generates from `input` only if the claims passed in it
-are exactly those claims.
+are exactly those claims. `refs` maps a claim id to the digests of the references reviewed for
+that claim; the claim looked up is the entry's, taken from the offer, so a reference reviewed
+for another contract refuses.
 
 * **Keys from the library, not from the caller** (`Keys`, `derive_keys`). The input must hold one
   offer with one entry. Every derived claim is one requirement of `Offer.asks` for that entry
@@ -30,34 +33,46 @@ are exactly those claims.
   passes no id, no interval, no subject and no point.
 * **The file is checked against what is recomputed here**: the subject digest
   (`Offer.subjectRef` of the printed text), the range text (`Lowering.range` of the input's
-  intervals), a reviewed reference that is not the generated code, a broken copy that was found
-  (`control_differ > 0`), and `0 < planned`, `samples ≤ planned ≤` the size of the range.
-* **A failure is always a refutation** (`derive_failure`). When any `differ` line is a number
-  above `0`, or a `first` line is present and not empty, every derived claim is `refuted`,
-  whatever the other fields say. Its range is the reported point when `first` gives one value
-  per parameter inside the range, and otherwise the whole range. Any other file that does not
-  read or does not match is an error, which refuses generation: no record is dropped silently.
+  intervals), a reference reviewed for the entry's claim that is not the generated code, a
+  broken copy that was found (`control_differ > 0`), and `0 < planned`, `samples ≤ planned ≤`
+  the size of the range.
+* **A failure is always a refutation** (`derive_failure`), read fail-closed. Lines are split at
+  `\n` and at `\r`, and keys are compared without surrounding blanks. When any `differ` line has
+  a value other than exactly `0` (`3`, `3 of 1000`, `+3`, a full-width digit, `00`, an empty
+  value), or any `first` line is present, even with a blank value, every derived claim is
+  `refuted`, whatever the other fields say. Its range is the reported point when `first` gives
+  one value per parameter inside the range, and otherwise the whole range. Any other file that
+  does not read or does not match is an error, which refuses generation: no record is dropped
+  silently.
 * **The level is computed** (`Verdict.status`): `refuted` on a failure, `unknown` when fewer
   inputs ran than were planned, else `tested`. No path gives `proven` (`derive_not_proven`).
-* **The scope says what was run** (`coverage`, `coverage_exhaustive`): `sampled: S of N inputs,
-  not all inputs; …`, or `exhaustive: all N inputs of the range ran; …` only when `S` is the size
-  `N` of the range computed from the lowering.
+* **The scope says what was run**: `sampled: S of N inputs, not all inputs; …`, or
+  `exhaustive: all N inputs of the range ran; …`. The runner must state `coverage=sampled` or
+  `coverage=exhaustive`; any other value refuses. Exhaustive also needs `distinct=N`, and is
+  accepted only when the samples and the distinct inputs are both `N`; otherwise it refuses.
+  `coverage_exhaustive` is a theorem about the function `coverage` alone. That the `N` passed to
+  it is the size of the range computed from the lowering (`rangeSize` of `Keys.range`) holds by
+  reading `checkedVerdict`, and is not a theorem.
 * **The audit is two-way** (`audit_iff`): the claims passed and the derived claims must be equal
   as multisets, so a dropped, an added and a duplicated claim each fail (`audit_add`,
   `audit_drop`).
 * **Complete judging** (`generateWithEvidence_ok`): after the audit, generation is
   `generateComplete` of `CompleteJudging.lean` with the inventory counted from the derived
-  claims. Behind the two-way audit this adds nothing (`complete_redundant`: the inventory then
-  equals the one counted from the claims passed, and `generateComplete_reissued` applies). The
-  audit is what refuses a count-preserving replacement, which the inventory alone misses (a
-  control pins both). A refuted derived claim missing from what is passed refuses
-  (`generateWithEvidence_missing`).
+  claims. **With that inventory the complete judging is vacuous**: behind the two-way audit it
+  adds nothing (`complete_redundant`: the inventory then equals the one counted from the claims
+  passed, and `generateComplete_reissued` applies). It becomes meaningful only with an inventory
+  from an independent issuer, which `generateAgainst` takes. Where such an inventory comes from,
+  and why it would be trusted, is open. A control shows one catching a refutation that both the
+  caller and the derivation omitted. The audit is what refuses a count-preserving replacement,
+  which the inventory alone misses (a control pins both). A refuted derived claim missing from
+  what is passed refuses (`generateWithEvidence_missing`).
 * **The axiom verdict is on the constant generated from** (`#generate_with_evidence`). The
-  command takes one name, refuses (an error) when that constant or `generateWithEvidence`
+  command takes one name. It refuses (an error) when that constant or `generateWithEvidence`
   depends on an axiom outside `OfferGate.standardAxioms`, using `OfferGate.outsideStandard`
-  from `OfferAxiomGate.lean`, and only then evaluates the generation of that same constant. The
-  link is structural inside the command; a caller who calls `generateWithEvidence` directly
-  instead gets no axiom verdict.
+  from `OfferAxiomGate.lean`, and only then evaluates the generation of that same constant.
+  It gates only those two constants: not `report`, and not the terms given for the
+  references and the file. The link is structural inside the command; a caller who calls
+  `generateWithEvidence` directly gets no axiom verdict.
 
 What it does not do, and trusts:
 
@@ -132,30 +147,29 @@ def keys (input : GenerationInput m need conv) : Except String (Keys input) :=
 
 /-! ## Reading the file -/
 
-/-- The lines of a file without their CRLF `\r`, blank lines skipped. -/
+/-- The lines of a file, split at `\n` and at `\r` (so LF, CRLF and CR line endings read
+alike), blank lines skipped. -/
 def lines (file : String) : List String :=
-  ((file.splitOn "\n").map fun l => if l.endsWith "\r" then l.dropEnd 1 |>.toString else l).filter
-    (!·.isEmpty)
-
-/-- A `KEY=VALUE` line, split at the first `=`. -/
-def field (line : String) : Option (String × String) :=
-  match line.splitOn "=" with
-  | key :: v :: vs => some (key, "=".intercalate (v :: vs))
-  | _ => none
-
-/-- The fields of the file. -/
-def read (file : String) : List (String × String) := (lines file).filterMap field
+  ((file.splitOn "\n").flatMap (·.splitOn "\r")).filter (!·.isEmpty)
 
 /-- A text without white space at either end. -/
 def trimmed (s : String) : String :=
   String.ofList ((s.toList.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse
 
-/-- **Whether the file reports a failure**, read leniently over every line: a `differ` that is
-a number above `0`, or a `first` that is not empty. -/
+/-- A `KEY=VALUE` line, split at the first `=`, the key without surrounding blanks. -/
+def field (line : String) : Option (String × String) :=
+  match line.splitOn "=" with
+  | key :: v :: vs => some (trimmed key, "=".intercalate (v :: vs))
+  | _ => none
+
+/-- The fields of the file. -/
+def read (file : String) : List (String × String) := (lines file).filterMap field
+
+/-- **Whether the file reports a failure**, read fail-closed over every line: a `differ` whose
+value is anything but exactly `0` (blanks around it aside), or a `first`, whatever its value,
+a blank one included. -/
 def reportsFailure (file : String) : Bool :=
-  (read file).any fun (key, v) =>
-    (key == "differ" && decide (0 < ((trimmed v).toNat?.getD 0))) ||
-      (key == "first" && !(trimmed v).isEmpty)
+  (read file).any fun (key, v) => (key == "differ" && trimmed v != "0") || key == "first"
 
 /-- The fields that are kept as notes in the evidence. -/
 def noteKeys : List String :=
@@ -164,7 +178,15 @@ def noteKeys : List String :=
 /-- Every key a result file may hold. -/
 def knownKeys : List String :=
   ["subject", "range", "reference_sha256", "control_differ", "planned", "samples", "differ",
-    "first"] ++ noteKeys
+    "first", "coverage", "distinct"] ++ noteKeys
+
+/-- The reviewed references: for a claim id, the digests of the references reviewed for that
+claim. -/
+abbrev References := List (String × List String)
+
+/-- The digests reviewed for the claim `id`, from every entry listed for it. -/
+def reviewedFor (refs : References) (id : String) : List String :=
+  (refs.filter (·.1 == id)).flatMap (·.2)
 
 /-- How much of the range ran. -/
 inductive Coverage where
@@ -172,29 +194,39 @@ inductive Coverage where
   | sampled (samples size : Nat)
   deriving DecidableEq, Repr
 
-/-- `exhaustive` exactly when the samples are the size of the range. -/
-def coverage (samples size : Nat) : Coverage :=
-  if samples = size then .exhaustive size else .sampled samples size
+/-- The coverage the runner states, checked: `sampled` as stated, or `exhaustive` only when the
+runner says so and both the samples and the distinct inputs are the size of the range; `none`
+(a refusal) when the runner says exhaustive and the counts do not show it. -/
+def coverage (saidExhaustive : Bool) (samples distinct size : Nat) : Option Coverage :=
+  if saidExhaustive then
+    if samples = size ∧ distinct = size then some (.exhaustive size) else none
+  else some (.sampled samples size)
 
 /-- The first words of the scope. -/
 def Coverage.text : Coverage → String
   | .exhaustive n => s!"exhaustive: all {n} inputs of the range ran"
   | .sampled s n => s!"sampled: {s} of {n} inputs, not all inputs"
 
-/-- **No exhaustiveness without every input**: `coverage` says `exhaustive` only when the samples
-are the size of the range. -/
-theorem coverage_exhaustive {s n k : Nat} (h : coverage s n = .exhaustive k) : s = n ∧ k = n := by
+/-- **No exhaustiveness without every input**, about `coverage` alone: it says `exhaustive`
+only when the runner said so and the samples and the distinct inputs are both the size `n` it
+is given. -/
+theorem coverage_exhaustive {b : Bool} {s d n k : Nat} (h : coverage b s d n = some (.exhaustive k)) :
+    b = true ∧ s = n ∧ d = n ∧ k = n := by
   unfold coverage at h
-  split at h
-  · cases h; exact ⟨by assumption, rfl⟩
-  · cases h
+  cases b with
+  | false => simp at h
+  | true =>
+    simp only [ite_true] at h
+    split at h
+    · next hc => cases h; exact ⟨rfl, hc.1, hc.2, rfl⟩
+    · cases h
 
 /-- What a run says. -/
 inductive Verdict where
   /-- A failure was reported: at this point of the range, or `none` for the whole range. -/
   | failed (point : Option Assurance.Domain) (said : String)
   /-- No failure was reported, after every field matched. -/
-  | ran (planned samples size : Nat) (said trusted : String)
+  | ran (planned samples : Nat) (cov : Coverage) (said trusted : String)
 
 /-- **The level is computed**, never written. -/
 def Verdict.status : Verdict → Assurance.Status
@@ -236,7 +268,7 @@ def failedVerdict {input : GenerationInput m need conv} (k : Keys input) (file :
 
 /-- The verdict of a file that reports no failure: every field is checked. -/
 def checkedVerdict {input : GenerationInput m need conv} (k : Keys input)
-    (references : List String) (file : String) : Except String Verdict := do
+    (references : References) (file : String) : Except String Verdict := do
   let fields := read file
   for line in lines file do
     let some (key, _) := field line | throw s!"a line is not KEY=VALUE: {line}"
@@ -254,7 +286,8 @@ def checkedVerdict {input : GenerationInput m need conv} (k : Keys input)
     throw "the run was of another text or site"
   unless (← get "range") == rangeText k.range do throw "the run was for another range"
   let reference ← get "reference_sha256"
-  unless references.contains reference do throw "the reference is not a reviewed one"
+  unless (reviewedFor references k.member.1.claim).contains reference do
+    throw s!"the reference is not one reviewed for the claim {k.member.1.claim}"
   if Offer.textRef text == "sha256:" ++ reference then throw "the reference is the generated code"
   let control ← nat "control_differ"
   if control == 0 then throw "the broken copy was not found"
@@ -263,16 +296,23 @@ def checkedVerdict {input : GenerationInput m need conv} (k : Keys input)
   if differ != 0 then throw "differ is not 0"
   let size := rangeSize k.range
   unless samples ≤ planned && planned ≤ size do throw "the counts exceed the plan or the range"
+  let saidExhaustive ← match ← get "coverage" with
+    | "exhaustive" => pure true
+    | "sampled" => pure false
+    | other => throw s!"coverage is neither exhaustive nor sampled: {other}"
+  let distinct ← if saidExhaustive then nat "distinct" else pure 0
+  let some cov := coverage saidExhaustive samples distinct size
+    | throw "coverage says exhaustive, but the samples or the distinct inputs are not the range"
   let notes ← noteKeys.mapM fun key => return (key, ← get key)
   let said := "; ".intercalate ((notes.filter (!["trusted", "inputs"].contains ·.1) ++
       [("reference_sha256", reference), ("control_differ", toString control)]).map
     fun (key, v) => s!"{key}: {v}")
-  return .ran planned samples size s!"{(notes.lookup "inputs").getD ""}; {said}"
+  return .ran planned samples cov s!"{(notes.lookup "inputs").getD ""}; {said}"
     ((notes.lookup "trusted").getD "")
 
 /-- **Read the file** for the keys `k`: a reported failure first, whatever else it says, and
 only otherwise every check. -/
-def verdict {input : GenerationInput m need conv} (k : Keys input) (references : List String)
+def verdict {input : GenerationInput m need conv} (k : Keys input) (references : References)
     (file : String) : Except String Verdict :=
   if reportsFailure file then .ok (failedVerdict k file) else checkedVerdict k references file
 
@@ -282,8 +322,8 @@ def verdict {input : GenerationInput m need conv} (k : Keys input) (references :
 def Verdict.scope : Verdict → String
   | .failed none _ => "failed: the text differs from the reference at an input of the range"
   | .failed (some p) _ => s!"failed: the text differs from the reference at {rangeText p}"
-  | .ran planned samples size _ trusted =>
-    s!"{(coverage samples size).text}; {planned} planned; the values of the text against the " ++
+  | .ran planned _ cov _ trusted =>
+    s!"{cov.text}; {planned} planned; the values of the text against the " ++
       s!"reference; not checked: {trusted}"
 
 /-- The evidence of a verdict. -/
@@ -301,7 +341,7 @@ def claimOf (v : Verdict) (r : Assurance.Requirement) : Assurance.Claim :=
       | _ => r.domain }
 
 /-- **Derive the claims** of the input's one offer from the result file. -/
-def derive (input : GenerationInput m need conv) (references : List String) (file : String) :
+def derive (input : GenerationInput m need conv) (references : References) (file : String) :
     Except String (List Assurance.Claim) :=
   match keys input with
   | .error e => .error e
@@ -312,7 +352,7 @@ def claimKey (c : Assurance.Claim) : String × Option String := (c.id, c.subject
 
 def reqKey (r : Assurance.Requirement) : String × Option String := (r.claim, r.subject)
 
-variable {input : GenerationInput m need conv} {refs : List String} {file : String}
+variable {input : GenerationInput m need conv} {refs : References} {file : String}
   {cs : List Assurance.Claim}
 
 theorem derive_eq {k : Keys input} (hk : keys input = .ok k) :
@@ -425,19 +465,28 @@ def EvidenceRefusal.text : EvidenceRefusal → String
   | .generation false => "generation refused"
 
 open OfferGate.Complete in
-/-- **Generate from a result file**: derive, audit both ways, then `generateComplete` with the
-inventory counted from the derived claims. -/
-def generateWithEvidence (input : GenerationInput m need conv) (references : List String)
-    (file : String) : Except EvidenceRefusal (Offer.Generated m need conv) :=
+/-- Derive, audit both ways, then `generateComplete` against the inventory `issuer` gives for the
+derived claims: one counted from the derivation (`generateWithEvidence`), or one an independent
+issuer states, ignoring its argument. -/
+def generateAgainst (issuer : List Assurance.Claim → Assurance.ClaimInventory)
+    (input : GenerationInput m need conv) (references : References) (file : String) :
+    Except EvidenceRefusal (Offer.Generated m need conv) :=
   match derive input references file with
   | .error why => .error (.evidence why)
   | .ok derived =>
     if audit input.claims derived then
-      match generateComplete (inventoryOf derived) input with
+      match generateComplete (issuer derived) input with
       | .ok g => .ok g
       | .error (.incomplete _) => .error (.generation true)
       | .error (.generation _) => .error (.generation false)
     else .error (.audit input.claims.length derived.length)
+
+open OfferGate.Complete in
+/-- **Generate from a result file**: derive, audit both ways, then `generateComplete` with the
+inventory counted from the derived claims (vacuous behind the audit, `complete_redundant`). -/
+def generateWithEvidence (input : GenerationInput m need conv) (references : References)
+    (file : String) : Except EvidenceRefusal (Offer.Generated m need conv) :=
+  generateAgainst inventoryOf input references file
 
 open OfferGate.Complete in
 /-- **What generation from a result file accepts**: the derived claims, equal as multisets to
@@ -447,7 +496,7 @@ theorem generateWithEvidence_ok {g : Offer.Generated m need conv}
     (h : generateWithEvidence input refs file = .ok g) :
     ∃ derived, derive input refs file = .ok derived ∧ input.claims.Perm derived ∧
       generateComplete (inventoryOf derived) input = .ok g ∧ Offer.generate input = .ok g := by
-  unfold generateWithEvidence at h
+  unfold generateWithEvidence generateAgainst at h
   split at h
   · cases h
   · next derived hd =>
@@ -496,7 +545,7 @@ theorem generateWithEvidence_not_proven {g : Offer.Generated m need conv}
   exact fun c hc => derive_not_proven hd c (hp.mem_iff.1 hc)
 
 /-- The result as text, for the command: the label and the digest of the code, or the refusal. -/
-def report (input : GenerationInput m need conv) (references : List String) (file : String) :
+def report (input : GenerationInput m need conv) (references : References) (file : String) :
     Except String String :=
   match generateWithEvidence input references file with
   | .ok g => .ok s!"generated {g.chosen.offer.label}: {Offer.textRef g.code.print}"

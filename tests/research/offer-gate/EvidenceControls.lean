@@ -4,7 +4,9 @@ import Evidence
 # Research: negative controls of deriving claims from a result file
 
 Controls of `Evidence.lean` on the toy fixture of `direct` in Rust (`OfferExamples.directAt`),
-over `x = 0..65535`, at a request for `tested`. Build the imports as `Evidence.lean` says, then:
+over `x = 0..65535`, at a request for `tested`. Compile the three imports to
+`.lake/build/research/offer-gate` with `LEAN_PATH` set to that directory, as the recipe in
+`Evidence.lean` does, then:
 
     LEAN_PATH=.lake/build/research/offer-gate lake env lean tests/research/offer-gate/EvidenceControls.lean
 
@@ -35,6 +37,13 @@ def inputWith (cs : List Assurance.Claim) : GenerationInput scale needSmall word
 /-- The digest of the reviewed reference. -/
 def ref : String := Sha256.hex "reviewed reference: scale x = 7 * x / 10 on u32 below 65536"
 
+/-- A reference reviewed for another contract. -/
+def refOther : String := Sha256.hex "reviewed reference of some other function"
+
+/-- The reviewed references, by claim id: `ref` for the entry's claim `direct`, `refOther` for
+another claim. -/
+def refs : References := [("direct", [ref]), ("other", [refOther])]
+
 /-- A result file from its fields. -/
 def fileOf (fs : List (String × String)) : String :=
   "\n".intercalate (fs.map fun (k, v) => k ++ "=" ++ v)
@@ -43,7 +52,8 @@ def fileOf (fs : List (String × String)) : String :=
 def good : List (String × String) :=
   [("subject", Offer.subjectRef (subject .rust directRust)), ("range", "x=0..65535"),
     ("reference_sha256", ref), ("control_differ", "12"), ("planned", "1000"),
-    ("samples", "1000"), ("differ", "0"), ("inputs", "uniform over the range"), ("seed", "7"),
+    ("samples", "1000"), ("differ", "0"), ("coverage", "sampled"),
+    ("inputs", "uniform over the range"), ("seed", "7"),
     ("against", "the reference"), ("program_sha256", "0f"), ("tool", "runner 0.1"),
     ("device_type", "cpu"), ("trusted", "the runner and the Rust compiler"),
     ("control", "x * 7 / 11")]
@@ -61,13 +71,13 @@ def failFile : String := fileOf (put "differ" "3" good ++ [("first", "70")])
 
 /-- What the derivation gives for a file (claims of the input ignored). -/
 def derived (file : String) : Except String (List Assurance.Claim) :=
-  derive (inputWith []) [ref] file
+  derive (inputWith []) refs file
 
 def derivedOr (file : String) : List Assurance.Claim := (derived file).toOption.getD []
 
 /-- The outcome of generation from a file with the claims `cs`. -/
 def outcome (cs : List Assurance.Claim) (file : String) : String :=
-  match generateWithEvidence (inputWith cs) [ref] file with
+  match generateWithEvidence (inputWith cs) refs file with
   | .ok _ => "ok"
   | .error (.evidence _) => "evidence"
   | .error (.audit _ _) => "audit"
@@ -103,11 +113,28 @@ def refusedWith (file : String) (why : String) : Bool :=
 #guard (derivedOr goodFile).all fun c =>
   c.scope.startsWith "sampled: 1000 of 65536 inputs, not all inputs; 1000 planned"
 #guard self goodFile == "ok"
--- C1 (R1): an exhaustive run says so, only because samples = 65536 = the size of the range.
-def exhaustiveFile : String := fileOf (put "planned" "65536" (put "samples" "65536" good))
+-- C1 (R1): an exhaustive run says so: the runner states it, with 65536 distinct inputs, and
+-- 65536 is the size of the range.
+def full : List (String × String) := put "planned" "65536" (put "samples" "65536" good)
+def exhaustiveFile : String :=
+  fileOf (put "coverage" "exhaustive" full ++ [("distinct", "65536")])
 #guard (derivedOr exhaustiveFile).all fun c =>
   c.scope.startsWith "exhaustive: all 65536 inputs of the range ran" && c.status == .tested
 #guard self exhaustiveFile == "ok"
+-- P5: 65536 samples drawn with replacement, stated as sampled: a sample, not exhaustive.
+#guard (derivedOr (fileOf (put "inputs" "uniform with replacement" full))).all fun c =>
+  c.scope.startsWith "sampled: 65536 of 65536 inputs, not all inputs"
+-- Exhaustive stated with fewer distinct inputs, or without `distinct`: refused.
+#guard refusedWith (fileOf (put "coverage" "exhaustive" full ++ [("distinct", "60000")]))
+  "coverage says exhaustive, but the samples or the distinct inputs are not the range"
+#guard refusedWith (fileOf (put "coverage" "exhaustive" full)) "distinct is missing"
+-- Exhaustive stated for 1000 samples: refused.
+#guard refusedWith (fileOf (put "coverage" "exhaustive" good ++ [("distinct", "1000")]))
+  "coverage says exhaustive, but the samples or the distinct inputs are not the range"
+-- No coverage field, or another value: refused.
+#guard refusedWith (fileOf (without "coverage" good)) "coverage is missing"
+#guard refusedWith (fileOf (put "coverage" "full" good))
+  "coverage is neither exhaustive nor sampled: full"
 -- 65535 of 65536 is a sample, not exhaustive.
 #guard (derivedOr (fileOf (put "planned" "65535" (put "samples" "65535" good)))).all fun c =>
   c.scope.startsWith "sampled: 65535 of 65536 inputs"
@@ -167,13 +194,26 @@ def firstOnly : String := fileOf (put "samples" "10" good ++ [("first", "7")])
 #guard refusedWith (fileOf (put "control_differ" "0" good)) "the broken copy was not found"
 #guard refusedWith (fileOf (put "planned" "0" (put "samples" "0" good))) "no inputs"
 #guard refusedWith (fileOf (put "reference_sha256" (Sha256.hex "another") good))
-  "the reference is not a reviewed one"
-#guard (match derive (inputWith []) [ref, Sha256.hex directRust]
+  "the reference is not one reviewed for the claim direct"
+-- P4: a reference reviewed for another claim is not one for `direct`.
+#guard refusedWith (fileOf (put "reference_sha256" refOther good))
+  "the reference is not one reviewed for the claim direct"
+#guard (match derive (inputWith []) [("direct", [ref, Sha256.hex directRust])]
     (fileOf (put "reference_sha256" (Sha256.hex directRust) good)) with
   | .error w => w == "the reference is the generated code"
   | .ok _ => false)
--- F18: differ unreadable, no failing input.
-#guard refusedWith (fileOf (put "differ" "-1" good)) "differ is not a number"
+-- F18 and P1, P2, P8 (fail-closed): any differ other than exactly 0 is a refutation.
+#guard [ "-1", "3 of 1000", "+3", "３", "00", "0_0", "", "99999999999999999999999999"].all
+  fun v => statuses (fileOf (put "differ" v good)) == [.refuted, .refuted]
+-- P3: a `first` line present with a blank value is a refutation.
+#guard statuses (goodFile ++ "\nfirst=   ") == [.refuted, .refuted]
+#guard self (goodFile ++ "\nfirst=   ") == "generation"
+-- P6: a key with surrounding blanks is read: refuted.
+#guard statuses (goodFile ++ "\n differ =3") == [.refuted, .refuted]
+-- P9: CR-only line endings read as lines: the correct file derives, and a failure is refuted.
+#guard sameAs ("\r".intercalate (good.map fun (k, v) => k ++ "=" ++ v)) goodFile
+#guard statuses ("\r".intercalate ((put "differ" "3" good).map fun (k, v) => k ++ "=" ++ v))
+  == [.refuted, .refuted]
 -- F19: the key written differently, alone or beside differ = 0.
 #guard refusedWith (fileOf ((without "differ" good) ++ [("Differ", "3")])) "unknown key Differ"
 #guard refusedWith (goodFile ++ "\nDiffer=3") "unknown key Differ"
@@ -235,6 +275,16 @@ def extra : Assurance.Claim := provenAbout "direct" .rust directRust 0 65535
 #guard OfferGate.Complete.isOk (OfferGate.Complete.generateComplete
   (OfferGate.Complete.inventoryOf df) (inputWith dg))
 
+-- An independent issuer's inventory (R6 made meaningful): the issuer also issued a refutation
+-- of `direct` from another run, which neither the caller nor this derivation holds. With the
+-- inventory counted from the derivation, generation accepts; against the issuer's, it refuses.
+def issued : List Assurance.Claim := dg ++ df.drop 1
+#guard self goodFile == "ok"
+#guard (match generateAgainst (fun _ => OfferGate.Complete.inventoryOf issued) (inputWith dg)
+    refs goodFile with
+  | .error (.generation true) => true
+  | _ => false)
+
 /-! ## The axiom verdict on the constant generated from (R3) -/
 
 def goodInput : GenerationInput scale needSmall wordConvention := inputWith dg
@@ -248,38 +298,38 @@ def nativeEvInput : GenerationInput scale needSmall wordConvention :=
 def failInput : GenerationInput scale needSmall wordConvention := inputWith df
 
 -- The `sorry` and `native_decide` offers generate when called directly (compiled code).
-#guard (match generateWithEvidence sorryEvInput [ref] goodFile with | .ok _ => true | _ => false)
-#guard (match generateWithEvidence nativeEvInput [ref] goodFile with | .ok _ => true | _ => false)
+#guard (match generateWithEvidence sorryEvInput refs goodFile with | .ok _ => true | _ => false)
+#guard (match generateWithEvidence nativeEvInput refs goodFile with | .ok _ => true | _ => false)
 
 -- The digest is the one `sha256sum` gives for exactly the printed text of `directRust`.
 /--
 info: accept Evidence.Controls.goodInput: generated direct: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6
 -/
 #guard_msgs in
-#generate_with_evidence goodInput [ref] goodFile
+#generate_with_evidence goodInput refs goodFile
 
 /--
 error: refuse Evidence.Controls.sorryEvInput: depends on [sorryAx]
 -/
 #guard_msgs in
-#generate_with_evidence sorryEvInput [ref] goodFile
+#generate_with_evidence sorryEvInput refs goodFile
 
 /--
 error: refuse Evidence.Controls.nativeEvInput: depends on [OfferGate.Controls.nativeEntry._native.native_decide.ax_2]
 -/
 #guard_msgs in
-#generate_with_evidence nativeEvInput [ref] goodFile
+#generate_with_evidence nativeEvInput refs goodFile
 
 /--
 error: refuse Evidence.Controls.failInput: generation refused
 -/
 #guard_msgs in
-#generate_with_evidence failInput [ref] failFile
+#generate_with_evidence failInput refs failFile
 
 /--
 error: refuse Evidence.Controls.goodInput: the claims passed (2) are not the derived claims (2)
 -/
 #guard_msgs in
-#generate_with_evidence goodInput [ref] failFile
+#generate_with_evidence goodInput refs failFile
 
 end Evidence.Controls
