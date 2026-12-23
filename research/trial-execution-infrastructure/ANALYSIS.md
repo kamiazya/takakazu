@@ -121,8 +121,8 @@ upper costs.
   is approved. So every prereg choice still needs the maintainer to approve a trial 8, but it
   does not touch the protected rules: 1.5, 4×, the 60-minute cap and the verdict and refutation
   conditions.
-- **Rule change (maintainer)**: it changes a protected rule, a ceiling from earlier trials (one
-  Lean build at a time, PR:814-816, and the per-step wall limits of `p1c/CALIBRATION.md:177-180`),
+- **Rule change (maintainer)**: it changes a protected rule, a resource ceiling (one Lean build at
+  a time, PR:814-816, and trial 7's own per-step wall limits, `p1c/CALIBRATION.md:177-180`),
   the stop and no-restart rule (PR:825-830), a governance rule on `main`, or **the estimation
   method** (rule P, the derivation of s_max, what counts as calibrated, or a re-estimate of the
   same F). The method was changed once with approval, and RESULT.md:24 and PR:7-8 forbid a second
@@ -225,7 +225,7 @@ The governance rules that bear on this:
 | warm rebuild, nothing changed | at most 1.0 s | `CALIBRATION.md:38`, `:40` |
 | partial rebuild after a change in one file | 11.1 to 22.2 s | `CALIBRATION.md:41-44` |
 | largest calibration file, CalA | 295.6 s for 429 elaborations | `CALIBRATION.md:255-258` |
-| slowest single problem (H1, a CalH problem) | 2.78 s | `CALIBRATION.md:165`, `:256` |
+| slowest single problem (H1, a CalH problem) | 2.78 s | `CALIBRATION.md:165`, `:256`; `p1c/lean/CalH.lean` |
 | header and import of main's `Examples` | about 1.2 s | same |
 | T6: cache build of E′ | 649 s | `CONFIRMATION-3.md:143` |
 | T6: one warm mutation step | seconds (projected by the registration, not measured) | `CONFIRMATION-3.md:368-371` |
@@ -445,7 +445,8 @@ In general, u uncalibrated items fit only if u ≤ (2400 s − X) / 26.77 s.
 **Options.**
 - (a) **Keep rule P, and calibrate prints.** Measure `#print axioms` at main on stand-ins
   (REVIEW-2 (b)). Combined with the main cache, the new trial is registrable only if X ≤ 874 s.
-  *Prereg choice.* [J] Possible but tight. X includes 75 `L_fix`, 33 axiom mains, 20 grid runs, 7
+  *Prereg choice for a new trial of a new candidate only*; applied to trial 7's F it is a
+  re-estimate of the same F and so a *rule change (maintainer)*. [J] Possible but tight. X includes 75 `L_fix`, 33 axiom mains, 20 grid runs, 7
   T7Meta runs and `check.sh` at F. Trial 6's `check.sh --update` alone took 65 s
   (`amendment-0/logs/resources.log:13-14`).
 - (b) **Define "calibrated" by form and size**, not by module location. An F-side proof is
@@ -590,12 +591,21 @@ It addresses 4.1, 4.5 and 4.7.
 1. On P1c's own inputs it reproduces `CALIBRATION.md:228-249` (139.2 min; 348.6 s + 295.6 s × n),
    and on PLAN v2's constants it reproduces `RESULT.md:15-16` (91.9 and 59.8 min).
 2. Back-test on published **totals** only. Per-mutant step times are not used, because they
-   depend on whether each mutated library built, which is an outcome.
-   - T6 warm total: 3 to 4 min (`CONFIRMATION-3-RUN.md:122-123`; `CONFIRMATION-2-RUN.md:29`).
-     The warm estimate must lie in [3, 8] min.
+   depend on whether each mutated library built, which is an outcome. The totals are affected by
+   outcomes too (a failed library stops the layers above it, `CONFIRMATION-3.md:369`); only their
+   durations are used, never a verdict line, and this limitation is stated in the estimator's
+   record.
+   - T6 warm total: 3 to 4 min, from run 2 only (`CONFIRMATION-3-RUN.md:122-123`). Run 1 is
+     history only and is not used.
+     The warm estimate, before the factor 1.5, must lie in [3, 8] min.
    - T6 cold total: at least 59 min, the elapsed time when registration 3 was stopped
-     (`CONFIRMATION-3-RUN.md:130-131`). The cold estimate must lie in [59, 177] min, that is,
-     at most 3 times that lower bound.
+     (`CONFIRMATION-3-RUN.md:130-131`). The cold estimate, before the factor 1.5, must lie in
+     [59, 177] min.
+   The upper ends are fixed multiples chosen [J] after reading the published totals, not
+   independently of them: 2 × the upper warm figure (an estimator that more than doubles a
+   measured warm total is not usable for planning), and 3 × the cold lower bound (the true cold
+   total is unknown above 59 min; a reading-based figure is about 16 + 6 × 12 ≈ 88 min for the
+   six mutants L6–L8 and K1–K3). Both intervals can fail on either side.
    An estimate outside either interval fails the check. No outcome line is read.
 3. Monotonicity checks: adding a module or an uncalibrated item never lowers an estimate.
 4. A stated list of terms it cannot estimate. For example: grid evaluation at F
@@ -610,8 +620,9 @@ It addresses 4.1, 4.5 and 4.7.
 **Cost [J].** 3 to 4 h of work; seconds to run.
 
 **Ranking rationale [J].**
-- Prototype 2 alone takes 21.6 min off run 1 after the factor 1.5. With the prints measured, it
-  leaves a narrow but real path under rule P as it stands (X ≤ 874 s).
+- Prototype 2 alone takes 21.6 min off run 1 after the factor 1.5. For a new trial of a new
+  candidate, with the prints measured, it leaves a narrow but real path under rule P as it stands
+  (X ≤ 874 s). It gives no path for trial 7's F, which is closed.
 - Prototype 1 is the only one that can move F-side proofs out of c_unc. Using it for that is a
   rule change (4.9 (b)) and needs the maintainer.
 - Prototype 3 makes either decision checkable before registration.
