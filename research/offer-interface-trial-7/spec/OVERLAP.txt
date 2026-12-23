@@ -1,0 +1,9 @@
+## against fsrc.txt: 2 runs
+- fits exactly when the cover is covered the accuracy
+- the record holds the selection by reference the dropped offers
+## against bodies.txt: 0 runs
+
+Method (section 4.1 (iii)): every run of 8 or more consecutive words of SPEC.md (lower-cased,
+split on non-word characters) that also occurs in F's 28 changed files at 49b2f42 or in the bodies
+of the drafts #871 to #875, read on 2026-12-23. The reported runs are for the independent
+reviewer to judge; no check decides independence.
