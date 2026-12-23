@@ -31,6 +31,14 @@ and one execution environment. From it are computed:
   stale when the code, the offer's site or lowering, the environment, or the reviewed
   references change.
 
+**The environment is the execution environment.** The `environment` of a result names the
+execution environment the result was observed in. The environments the text was generated,
+built and verified in are neither recorded nor compared, and the library never infers what an
+execution environment can do from the environment the library itself runs in. Matching is
+exact, as text: two environments that differ (a CPU and a GPU, software Vulkan and a physical
+GPU, two drivers) stay apart only if their strings differ, and the runner, not this library,
+must make them differ.
+
 **Not decided here, and not checked.** A minimum number of samples: `planned = 1, samples = 1`
 is accepted (the library sets no minimum; the evaluation of a requirement compares the count
 with its re-run). That the counts were counted: a runner that writes them small is not caught.

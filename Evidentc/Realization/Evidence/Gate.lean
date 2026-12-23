@@ -87,21 +87,32 @@ The **roots** are every constant the command evaluates or asks the kernel to red
    * otherwise `unchecked` (a mark found, the walk reached its limit, or the scan did not
      run), which refuses.
 4. **The mark scan**, not auxiliary. The closure (`reached`) of the roots: every constant named
-   in the type or the value of a constant reached, and, for a constant reached, core or not,
-   each `@[csimp]` theorem that replaces it, global or scoped, active or not (the theorem is
-   reached itself, so the replacement compiled code runs and the proof are reached too), and,
-   for a constant with an `@[implemented_by]` target, that target. A walk that reaches its
-   limit gives `unchecked`. Every constant of the closure is scanned, whether or not it has a
+   in the type or the value of a constant reached, and, for a constant `f` reached, core or
+   not, each constant whose type is `@f = @g` (the only shape `@[csimp]` accepts), with the
+   attribute or without it: the attribute is not read, since a `local` one whose section is
+   closed is gone from the environment while code compiled under it keeps the replacement. The
+   constant is reached itself, so the replacement compiled code runs and the proof are reached
+   too; an honest equation of that shape that was never a `csimp` is listed alike, a harmless
+   false positive. For a constant with an `@[implemented_by]` target, that target; and for a
+   constant `n`, the constant `n._unsafe_rec` when it exists, which the compiler compiles in
+   place of `n` (`Lean.Compiler.LCNF.getDeclInfo?`). A walk that reaches its limit gives
+   `unchecked`. Every constant of the closure is scanned, whether or not it has a
    declaration range, except those of a core module (`coreModules`): a module under `Init`,
    `Std` or `Lean` whose `.olean`, found on the search path, lies under the toolchain's library
    directory; a module of that name found anywhere else is scanned. A mark is
-   `@[implemented_by]`, `@[extern]`, an `opaque` other than a trusted partial (below), or a
-   `@[csimp]` replacement whose theorem depends on an axiom outside `standardAxioms`. A
+   `@[implemented_by]`, `@[extern]`, `@[init]`, an `opaque` other than a trusted partial
+   (below), an `n._unsafe_rec` not of the shape Lean generates for a recursive definition
+   (safety `partial`, in the module of `n`, beside a safe definition or a trusted partial; one
+   written by hand is safe), or a `@[csimp]` replacement whose theorem depends on an axiom
+   outside `standardAxioms`. These are the substitutions the compiler makes in this toolchain:
+   `_unsafe_rec`, `@[extern]` and `@[init]` in `getDeclInfo?`, `@[implemented_by]` and
+   `@[csimp]` in the LCNF passes. A
    `@[csimp]` replacement is judged by the module of its theorem: one whose theorem is outside
    the core library is listed and its axioms checked, also when it replaces a core function,
-   and its theorem is added to the roots of the axiom check (1). One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
-   and value, and whose target `T.ctorIdx._impl` with its value, are equal as terms to what
-   Lean's `mkCtorIdx` builds for `T` (`generatedCtorIdx`, which rebuilds them). The marks are
+   and its theorem is added to the roots of the axiom check (1). One `@[implemented_by]` is not
+   a mark: a `T.ctorIdx` whose type and value, and whose target `T.ctorIdx._impl` with its
+   value, are equal as terms to what Lean's `mkCtorIdx` builds for `T` (`generatedCtorIdx`,
+   which rebuilds them). The marks are
    recorded in the report (`markList`), and what was accepted in `trusted`.
 
 ## Two accepted kinds of substitution: a design judgement for review
@@ -116,13 +127,15 @@ review**, not a property the library proves:
   thm` in `trusted`). Lean requires a theorem `@f = @g` for `@[csimp]`, so the replacement
   compiled code runs is equal to the definition by a checked theorem; a theorem that rests on
   `sorryAx` or another axiom makes it a mark.
-* **An opaque produced by `partial def` in an imported module under `Evidentc`**
-  (`trustedPartial`; `trusted partial: n` in `trusted`). It is detected by what `partial def`
-  leaves (a safe opaque `n` beside a definition `n._unsafe_rec` of safety `partial` in the
-  same module), not by its name. The kernel knows nothing of such a function: **the text
-  depends on partial code that is not checked**, and the record says so. A `partial def` in
-  the command's own module or outside `Evidentc` is a mark; a module of another package that
-  declares itself under `Evidentc` is not told apart (residual).
+* **An opaque produced by a `partial def` named in `trustedPartials`** (today
+  `Evidentc.Template.fill.go` alone; `trustedPartial`; `trusted partial: n` in `trusted`), in
+  an imported module under `Evidentc`, with what `partial def` leaves (a safe opaque `n`
+  beside a definition `n._unsafe_rec` of safety `partial` in the same module). The body the
+  compiler runs, `n._unsafe_rec`, is walked and scanned like any other constant. The kernel
+  knows nothing of such a function: **the text depends on partial code that is not checked**,
+  and the record says so. Any other `partial def`, in the command's own module, in another
+  `Evidentc` module or outside it, is a mark; a module of another package that declares the
+  allowlisted name is not told apart (residual).
 
 The upgrades remove the judgement, and both change modules outside this one: (A) a
 structurally recursive `Template.fill`; (B) `codeMem` without its `@[csimp]` (a structural
@@ -131,10 +144,13 @@ definition the compiler accepts directly).
 **What `markScan` trusts**: the compiler, and that the compiled printer is the one the kernel
 would reduce apart from the marks the scan sees. The scan does not see the core library (the
 modules `coreModules` finds under the toolchain's directory, whose compiled implementations are
-trusted), a scoped or local attribute no longer active when the command runs, an attribute
-removed after compilation, or compiled code that differs from its declaration without any of
-the four marks. What still rests on a name or a shape rather than on a term is also outside it:
-a trusted partial is recognised by its `._unsafe_rec` companion and its module's root name; a
+trusted), a scoped or local `@[implemented_by]` or `@[extern]` no longer active when the
+command runs, such an attribute removed after compilation (a `@[csimp]` is not read from its
+attribute, 4), or compiled code that differs from its declaration without any of
+the marks of 4. What still rests on a name or a shape rather than on a term is also outside it:
+a trusted partial is recognised by its name, its `._unsafe_rec` companion and its module's
+root name; a generated `_unsafe_rec` by its safety and module, so one a metaprogram adds with
+safety `partial` is not told apart; a
 core module by the path of the file the search path finds, which is not the file actually
 loaded if the search path changed after the import; and a `ctorIdx` by equality with the terms
 Lean builds and by the attributes its `_impl` holds when the command runs, which trusts that
@@ -158,6 +174,12 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
   for a `GeneratedText`, `#verify_generated` is the defence, and a metaprogram that writes its
   extension directly is the residual. Refusing such metaprograms, and direct calls of
   `Offer.generate` in code that claims a derived guarantee, is CI's.
+* **That a printed text cannot be computed without the gate.** `Job.choose`, `Job.textAt` and
+  `Offer.generate` are public and each returns one. The guarantee is about a `GeneratedText`
+  constant that `#verify_generated` accepts: a text taken from anywhere else carries none.
+* **That a result file came from a run.** A result file written by hand, with the right digests
+  and counts, derives `tested`; only a re-run of the audit, or provenance of the file from the
+  runner established outside this library, tells it apart.
 * The issuer of the inventory and of the outside refutations is trusted: an inventory and
   refutations reissued together with the runs detect nothing.
 
@@ -362,7 +384,10 @@ def Offer.chosenProfile (input : GenerationInput m need conv) (g : Offer.Generat
   g.chosen.offer.feasibleProfile g.chosen.member input g.code
 
 /-- The judgement before generation: the inventory required, audit, generate with the derived
-claims, outside refutations, completeness. Private: outside this module it gives no code. -/
+claims, outside refutations, completeness. Private, which keeps nothing from computing a
+printed text: `Job.choose` and `Job.textAt` are public and return one, and so does
+`Offer.generate`. What the gate guarantees is about a `GeneratedText` constant that
+`#verify_generated` accepts, not that the text cannot be computed elsewhere. -/
 private def checked (d : Derived input) (inv? : Option Assurance.ClaimInventory)
     (refuted : List Assurance.Claim) : Except EvidenceRefusal (Offer.Generated m need conv) :=
   if inventoryMissing d.environments inv? then .error .inventoryRequired else

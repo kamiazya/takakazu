@@ -24,8 +24,13 @@ controls pin that each of these substitutions is refused and named: `@[implement
 job, on a helper the printer reads, on a constant without a declaration range, and on the
 replacement of a `@[csimp]`; a hand-written `ctorIdx` whose terms are not those Lean
 generates (an over-applied `casesOn`, or an `_impl` that is not the tag), while a generated
-`ctorIdx` is accepted; a `@[csimp]` whose equation rests on `sorryAx`; and a
-`partial def` of this module (`ExamplesImportedGate` adds a job of an imported module). These
+`ctorIdx` is accepted; a hand-written `_unsafe_rec`, which the compiler runs in place of the
+job; and a `partial def` of this module (`ExamplesImportedGate` adds one of an imported module
+that `trustedPartials` does not name). The controls on an axiom outside the standard ones (an
+elaboration error's `sorryAx`, `native_decide`, a `@[csimp]` resting on `sorryAx`) are in
+`ExamplesAxioms`, and those on a `@[csimp]` of a core function and on a `local` one in
+`ExamplesCoreCsimp` and `ExamplesLocalCsimp`: modules that nothing imports, so that this one,
+which others import, carries no axiom outside the standard ones. These
 are the substitutions tried here, not every one the scan finds or misses. Further controls pin
 the constant `as name` adds (and that a refused job adds none), `#verify_generated` accepting
 it and refusing a `GeneratedText` a metaprogram declared through the private constructors'
@@ -39,11 +44,9 @@ of `Job.choose`, the constant the command evaluates.
 
 Controls, by what they show:
 
-1. a reference to a theorem that does not exist: the elaboration error, and the offer built on
-   it refused by the gate (the error leaves `sorryAx`);
-2. an axiom outside the standard ones (`native_decide`) refused by the gate; and an offer whose
-   compiled code is replaced (`@[implemented_by]`) caught by the kernel's comparison of the
-   candidate encoding, with the substitution mark listed;
+1. the good job, accepted (the axiom controls are in `ExamplesAxioms`);
+2. an offer whose compiled code is replaced (`@[implemented_by]`) caught by the kernel's
+   comparison of the candidate encoding, with the substitution mark listed;
 3. a missing failure record: a run without its file, a run's environment dropped against the
    issuer's inventory, refuted claims dropped from the claims passed;
 4. contradictory results (`differ=0` then `differ=5`; one environment failing, one passing);
@@ -263,22 +266,9 @@ def twoClaims : List Assurance.Claim :=
   | .error rs => rs.map (·.text) == ["the run of split in cpu has 0 files, not one"]
   | .ok _ => false)
 
-/-! ## 1. A reference to a theorem that does not exist -/
-
-/-- error: Unknown identifier `noSuchTheorem` -/
-#guard_msgs in
-/-- The entry of `direct` with a proof that names a theorem that does not exist. -/
-def brokenEntry : Entry scale needSmall direct.impl .rust :=
-  { directEntry .rust with proof := some ⟨noSuchTheorem⟩ }
-
-/-- `direct` in Rust with the broken entry. -/
-def brokenOffer : Offer scale needSmall wordConvention :=
-  { directAt .rust with entries := [brokenEntry] }
+/-! ## 1. The good job -/
 
 def goodInput : GenerationInput scale needSmall wordConvention := inputWith (claimsOf goodFile)
-
-def brokenInput : GenerationInput scale needSmall wordConvention :=
-  { goodInput with offers := [brokenOffer] }
 
 /-- What is handed in for `direct`: the run of the good file, an inventory of one record per
 id and subject, no outside refutation. -/
@@ -287,19 +277,9 @@ def goodSub : Submission :=
     inventory := some (issued 1), refuted := [] }
 
 def goodJob : Job scale needSmall wordConvention := { input := goodInput, submission := goodSub }
-def brokenJob : Job scale needSmall wordConvention :=
-  { input := brokenInput, submission := goodSub }
 
--- The broken offer passes the judgement (compiled code): the hole the axiom verdict closes.
-#guard (match deriveClaims brokenInput refs envs [runOf goodFile] with
-  | .ok d => match judge d (some (issued 1)) [] with | .ok _ => true | _ => false
-  | .error _ => false)
-
-/--
-error: refuse Evidentc.Realization.Evidence.Examples.brokenJob: not verified: axioms fail: depends on [sorryAx]
--/
-#guard_msgs in
-#generate_with_evidence brokenJob
+-- The controls on an axiom outside the standard ones (`sorryAx`, `native_decide`'s) are in
+-- `ExamplesAxioms`, which nothing imports.
 
 /-- error: Unknown constant `noSuchJob` -/
 #guard_msgs in
@@ -319,27 +299,6 @@ info: accept Evidentc.Realization.Evidence.Examples.goodJob: generated direct: s
 /-- error: Evidentc.Realization.Evidence.Examples.goodInput is not a Job -/
 #guard_msgs in
 #generate_with_evidence goodInput
-
-/-! ## 2. An axiom outside the standard ones -/
-
-/-- The entry of `direct` with its fit proved by native evaluation. -/
-def nativeEntry : Entry scale needSmall direct.impl .rust :=
-  { directEntry .rust with
-    fit := .fits ⟨fun a (h : a < 65536) =>
-      Nat.lt_of_le_of_lt (by omega : 7 * a ≤ 7 * 65535) (by native_decide : 7 * 65535 < 2 ^ 32),
-      rfl, rfl⟩ }
-
-def nativeInput : GenerationInput scale needSmall wordConvention :=
-  { goodInput with offers := [{ directAt .rust with entries := [nativeEntry] }] }
-
-def nativeJob : Job scale needSmall wordConvention :=
-  { input := nativeInput, submission := goodSub }
-
-/--
-error: refuse Evidentc.Realization.Evidence.Examples.nativeJob: not verified: axioms fail: depends on [Evidentc.Realization.Evidence.Examples.nativeEntry._native.native_decide.ax_2]
--/
-#guard_msgs in
-#generate_with_evidence nativeJob
 
 /-! ## The running candidate against the kernel's -/
 
@@ -417,25 +376,6 @@ info: accept Evidentc.Realization.Evidence.Examples.csimpJob: generated direct: 
 #guard_msgs in
 #generate_with_evidence csimpJob
 
-/-- A function the printer reaches, whose `@[csimp]` equation rests on an elaboration error (it
-leaves `sorryAx`). The equation is a `def`, which `@[csimp]` accepts: a `theorem` resting on
-`sorryAx` would be refused by the library's own axiom check, which a control may not weaken. -/
-def badName (_ : Unit) : String := "scale"
-def badNameFast (_ : Unit) : String := "scale"
-
-/-- error: Unknown identifier `noSuchEquation` -/
-#guard_msgs in
-@[csimp] def badName_eq : @badName = @badNameFast := noSuchEquation
-
-def badCsimpJob : Job scale needSmall wordConvention :=
-  { goodJob with input := { goodInput with name := badName () } }
-
-/--
-error: refuse Evidentc.Realization.Evidence.Examples.badCsimpJob: not verified: axioms fail: depends on [sorryAx]; printed text unchecked: substitution marks csimp Evidentc.Realization.Evidence.Examples.badName (its theorem Evidentc.Realization.Evidence.Examples.badName_eq depends on [sorryAx])
--/
-#guard_msgs in
-#generate_with_evidence badCsimpJob
-
 /-- A `partial def` in this module (not the library's) that the printer reads. -/
 partial def userName (n : Nat) : String := if n = 0 then "scale" else userName (n - 1)
 
@@ -443,7 +383,7 @@ def partialJob : Job scale needSmall wordConvention :=
   { goodJob with input := { goodInput with name := userName 0 } }
 
 /--
-error: refuse Evidentc.Realization.Evidence.Examples.partialJob: not verified: printed text unchecked: substitution marks opaque Evidentc.Realization.Evidence.Examples.userName
+error: refuse Evidentc.Realization.Evidence.Examples.partialJob: not verified: printed text unchecked: substitution marks unsafe_rec Evidentc.Realization.Evidence.Examples.userName, opaque Evidentc.Realization.Evidence.Examples.userName
 -/
 #guard_msgs in
 #generate_with_evidence partialJob
@@ -903,11 +843,16 @@ def twoEnvClaims : List Assurance.Claim :=
 #guard [ "di\u00ADffer", "dif\u034Ffer", "dif\u2066fer", "dif\u2067fer", "dif\u2068fer",
     "dif\u2069fer"].all fun key =>
   statuses (goodWith (key ++ "=3")) == [.refuted, .refuted]
--- A line separator other than LF and CR, here hiding a failure line inside a value: refused,
--- never read as one line.
-#guard ["\x0B", "\x0C", "\u0085", "\u2028", "\u2029"].all fun sep =>
+-- A control character other than TAB, LF and CR, or a line or paragraph separator, here hiding
+-- a failure line inside a value: refused, never read as one line. The file is unreadable, so
+-- its claims are unknown, not refuted.
+#guard ["\x0B", "\x0C", "\u0085", "\u2028", "\u2029", "\x1C", "\x1D", "\x1E", "\x00", "\x01",
+    "\x1F", "\x7F", "\u0080", "\u009F"].all fun sep =>
   said (fileOf (put "seed" ("7" ++ sep ++ "differ=3") good)) ==
-    "unreadable: a line separator other than LF or CR"
+    "unreadable: a control character other than TAB, LF and CR, or a line or paragraph separator"
+#guard statuses (fileOf (put "seed" ("7" ++ "\x1C" ++ "differ=3") good)) == [.unknown, .unknown]
+-- TAB is allowed: around a value it is trimmed white space.
+#guard claimsOf (fileOf (put "seed" "\t7" good)) == claimsOf (fileOf (put "seed" "7" good))
 #guard [ "-1", "3 of 1000", "+3", "\uFF13", "00", "0_0", "", "99999999999999999999"].all
   fun v => statuses (fileOf (put "differ" v good)) == [.refuted, .refuted]
 #guard statuses (fileOf (put "subject" "rust: sha256:00" (without "reference_sha256"
@@ -977,6 +922,16 @@ def deviceClaims (asked ran : String) : List Assurance.Claim :=
   [(.unknown, "does not correspond: another environment"),
    (.unknown, "does not correspond: another environment")]
 #guard (deviceClaims "wgsl, Vulkan, Cpu" "wgsl, Vulkan, Cpu").map (·.status) == [.tested, .tested]
+-- The environment names the execution environment, compared exactly: a CPU result does not
+-- stand for a run asked on a GPU, nor a software Vulkan (lavapipe) one for a physical GPU.
+#guard (deviceClaims "wgsl, Vulkan, DiscreteGpu" "cpu").map (·.status) == [.unknown, .unknown]
+#guard (deviceClaims "wgsl, Vulkan, DiscreteGpu (NVIDIA)" "wgsl, Vulkan, Cpu (lavapipe)").map
+    (·.status) == [.unknown, .unknown]
+-- No environment, or an empty one: unreadable, so unknown, whatever the run asked.
+#guard said (fileOf (without "environment" good)) == "unreadable: environment is missing"
+#guard said (fileOf (put "environment" "" good)) == "unreadable: environment is empty"
+#guard statuses (fileOf (without "environment" good)) == [.unknown, .unknown]
+#guard statuses (fileOf (put "environment" "" good)) == [.unknown, .unknown]
 -- A file handed in for an environment that is not asked.
 #guard refusedWith [runOf goodFile, runOf goodFile "gpu"] ==
   ["a file for a run not asked: direct in gpu"]

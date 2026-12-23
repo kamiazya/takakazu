@@ -16,15 +16,18 @@ site, in one execution environment. `Result.read` reads it into a `Result.Readin
    with a zero-width space, `first_input`), `control_differ` excepted. Several `differ` lines
    (`0`, then `5`) are a failure.
 2. **Then the grammar** (`Result.parse`). A file that does not read is `unreadable`, with the
-   reason; it is never dropped. The grammar: **no line separator other than LF and CR**
-   (`otherSeparator`: VT, FF, NEL U+0085, U+2028 and U+2029 make the file `unreadable`, so a
-   reader that splits at them cannot see a line this reading does not); lines split at `\n`
-   and at `\r`, blank lines skipped; **the last line is exactly `end=ok`** (`endLine`), given once: a file without it
-   (truncated, also one cut in the middle of a line), with a line after it, or with it twice
-   is `unreadable`, never `tested` and never refuted unless a failure line (1) is already
-   present; each other line `KEY=VALUE`, split at the first `=`, key and value without ASCII white
-   space at either end; **a key is ASCII only**, of `a`–`z`, `0`–`9` and `_`; every key is one
-   of `knownKeys`, given once; every required key is present with a value that is not empty;
+   reason; it is never dropped. The grammar: **no control character but TAB, LF and CR, and
+   no line or paragraph separator** (`refusedChar`: every other C0 and C1 control character,
+   DEL, U+2028 and U+2029 make the file `unreadable`, so a reader that splits at one cannot see
+   a line this reading does not). A failure line that only such a reader would see (`differ=3`
+   after a VT inside a value) is not a failure line here: the file is `unreadable`, so its
+   claims are `unknown`, not refuted, and never `tested`. Lines split at `\n` and at `\r`,
+   blank lines skipped; **the last line is exactly `end=ok`** (`endLine`), given once: a file
+   without it (truncated, also one cut in the middle of a line), with a line after it, or with
+   it twice is `unreadable`, never `tested` and never refuted unless a failure line (1) is
+   already present; each other line `KEY=VALUE`, split at the first `=`, key and value without
+   ASCII white space at either end; **a key is ASCII only**, of `a`–`z`, `0`–`9` and `_`;
+   every key is one of `knownKeys`, given once; every required key is present with a value that is not empty;
    a number is ASCII decimal digits without a leading zero (`naturalOf?`: no sign, no `_`, no
    other digits); `differ` is `0`; `coverage` is `sampled` or `exhaustive`, and `exhaustive`
    needs `distinct`.
@@ -38,11 +41,13 @@ with the others, so a file cannot be made to vanish by breaking it.
 What this module does not know: which offer, entry, site and environment the file is for. The
 reading is about the text alone; stage 4 compares it with what is recomputed from the offer.
 
-**Trusted, not checked here.** That the file is the runner's: a file written by hand with the
-right fields reads as a run. In particular, forged counts with matching `planned` and `samples`,
-another device written in `environment`, and rewritten `tool`, `against` or `program_sha256`
-notes are not caught. Re-running the test is the only remedy, and the file's `seed`, `tool` and
-`program_sha256` notes are what a re-run reads.
+**Trusted, not checked here.** That the file is the runner's. **A result file written by hand,
+with the right digests and counts, reads `ok` and derives `tested`; only a re-run of the audit,
+or provenance of the file from the runner established outside this library, tells it apart.**
+In particular, forged counts with matching `planned` and `samples`, another device written in
+`environment`, and rewritten `tool`, `against` or `program_sha256` notes are not caught.
+Re-running the test is the only remedy, and the file's `seed`, `tool` and `program_sha256`
+notes are what a re-run reads.
 
 **Recorded, compared to nothing.** `program_sha256`, `tool` and `seed` are required, and kept as
 text in the evidence, but nothing compares them: the library holds no reference for them. They
@@ -171,16 +176,21 @@ inductive Result.Reading where
 /-- The line that ends a complete result file, the last of its non-blank lines. -/
 def endLine : String := "end=ok"
 
-/-- A line separator other than LF and CR: VT, FF, NEL U+0085, LINE SEPARATOR U+2028 and
-PARAGRAPH SEPARATOR U+2029. A file that holds one is refused rather than split at it. -/
-private def otherSeparator (c : Char) : Bool := [0x0B, 0x0C, 0x85, 0x2028, 0x2029].contains c.val
+/-- A character a result file may not hold: a C0 control character (U+0000–U+001F) other than
+TAB, LF and CR, DEL U+007F, a C1 control character (U+0080–U+009F, NEL among them), LINE
+SEPARATOR U+2028 and PARAGRAPH SEPARATOR U+2029. A file that holds one is refused rather than
+split at it. -/
+private def refusedChar (c : Char) : Bool :=
+  (c.val < 0x20 && ![0x09, 0x0A, 0x0D].contains c.val) || (0x7F ≤ c.val && c.val ≤ 0x9F) ||
+    c.val == 0x2028 || c.val == 0x2029
 
-/-- **The lines of a complete file before `endLine`**, or why the file is not complete: a line
-separator other than LF and CR (`otherSeparator`), no `endLine` (truncated), a line after it,
+/-- **The lines of a complete file before `endLine`**, or why the file is not complete: a
+character it may not hold (`refusedChar`), no `endLine` (truncated), a line after it,
 or `endLine` twice. -/
 private def body (file : String) : Except String (List String) :=
   let ls := lines file
-  if file.any otherSeparator then .error "a line separator other than LF or CR"
+  if file.any refusedChar then
+    .error "a control character other than TAB, LF and CR, or a line or paragraph separator"
   else if ls.getLast? != some endLine then
     if ls.contains endLine then .error "a line follows end=ok"
     else .error "no end=ok: the file is truncated"

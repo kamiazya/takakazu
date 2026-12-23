@@ -1,0 +1,43 @@
+import Evidentc.Realization.Evidence.Examples
+
+/-!
+# The gate on a hand-written `_unsafe_rec`
+
+When a constant `n._unsafe_rec` exists, the compiler compiles it in place of `n`
+(`Lean.Compiler.LCNF.getDeclInfo?` tries the `_unsafe_rec` first). Lean generates one, of
+safety `partial`, for a recursive definition; one written by hand is `safe`, and its value need
+not be that of `n`. The control below is such a pair: the kernel's value is the failing job,
+compiled code runs the good one, and the gate refuses it with the mark named. It stays in a
+module of its own that nothing imports. Compiled code runs the command; the result is a test of
+this input, not a theorem.
+-/
+
+namespace Evidentc.Realization.Evidence.ExamplesUnsafeRec
+
+open Evidentc Evident.Computation Evident.Verification Evidentc.Realization
+  Evidentc.Realization.Examples Evidentc.Realization.OfferExamples
+  Evidentc.Realization.Evidence Evidentc.Realization.Evidence.Examples
+
+-- `unsafeRecJob._unsafe_rec`, of safety `safe`, whose value is the good job. It is added by a
+-- metaprogram without being compiled itself: a `def` of that name is compiled too, and then
+-- this toolchain's C emission panics on the two declarations (`getImpureDeclIndices`).
+open Lean in
+run_cmd Elab.Command.liftCoreM do
+  let type ← Meta.MetaM.run' (Meta.inferType (mkConst ``goodJob))
+  let n := `Evidentc.Realization.Evidence.ExamplesUnsafeRec.unsafeRecJob._unsafe_rec
+  addDecl (.defnDecl (mkDefinitionValEx n [] type (mkConst ``goodJob) .opaque .safe [n]))
+
+/-- The kernel's value is the failing job; the compiler runs the good one in its place. -/
+def unsafeRecJob : Job scale needSmall wordConvention := failJob
+
+example : unsafeRecJob = failJob := rfl
+-- Compiled code chooses an offer, which the failing job's judgement would not.
+#guard unsafeRecJob.choose matches .ok _
+
+/--
+error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.unsafeRecJob: not verified: printed text unchecked: substitution marks unsafe_rec Evidentc.Realization.Evidence.ExamplesUnsafeRec.unsafeRecJob
+-/
+#guard_msgs in
+#generate_with_evidence unsafeRecJob
+
+end Evidentc.Realization.Evidence.ExamplesUnsafeRec

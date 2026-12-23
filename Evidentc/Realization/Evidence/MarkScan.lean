@@ -6,40 +6,43 @@ import Evidentc.Realization.Evidence.Axioms
 `markScan roots` walks every constant reached from `roots` (`reached`) and lists the
 substitution marks of those it scans (`scanned`: every constant outside the core library,
 `coreModules`): `@[implemented_by]` other than a generated `ctorIdx` (`generatedCtorIdx`),
-`@[extern]`, an `opaque` other than a trusted partial (`trustedPartial`), and a `@[csimp]`
-replacement whose theorem depends on an axiom outside `standardAxioms`. A `@[csimp]` theorem is
-reached from the function it replaces, core or not, and judged by its own module: one outside
-the core library is listed (and its axioms checked) also when it replaces a core function.
-What it accepts, and
-what that rests on, is set out in `Evidentc.Realization.Evidence.Gate`, which runs it.
+`@[extern]`, `@[init]`, an `opaque` other than a trusted partial (`trustedPartial`, by name in
+`trustedPartials`), an `n._unsafe_rec` (which the compiler runs in place of `n`, and which the
+walk follows) not of the shape Lean generates for a recursive definition (`generatedUnsafeRec`),
+and a `@[csimp]`
+replacement whose theorem depends on an axiom outside `standardAxioms`. A possible `@[csimp]`
+replacement is any constant whose type is `@f = @g`, with or without the attribute now
+(`csimpTheorems`): it is reached from the function it replaces, core or not, and judged by its
+own module, so one outside the core library is listed (and its axioms checked) also when it
+replaces a core function. What it accepts, and what that rests on, is set out in
+`Evidentc.Realization.Evidence.Gate`, which runs it.
 -/
 
 namespace Evidentc.Realization.Evidence
 
 open Lean Meta
 
-/-- **Every `@[csimp]` theorem the environment holds**, by the function it replaces: each one
-given the attribute globally, here or in an import (`thmNames`, also one that a later theorem
-for the same function displaced from `map`), and each scoped one of every namespace, active or
-not. A `local` one is held only while its section is open (residual). -/
-private def csimpTheorems (env : Environment) : Std.HashMap Name (List Name) := Id.run do
-  let st := Compiler.CSimp.ext.getState env
-  let mut thms : List Name := st.thmNames.toList ++ st.map.toList.map (·.2.thmName)
-  for (_, es) in (Compiler.CSimp.ext.ext.getState env).scopedEntries.map.toList do
-    thms := thms ++ es.toList.map (·.thmName)
-  let mut out : Std.HashMap Name (List Name) := {}
-  for t in thms.eraseDups do
-    let some info := env.find? t | continue
-    let some (_, lhs, _) := info.type.eq? | continue
-    let some f := lhs.constName? | continue
-    out := out.insert f (t :: out.getD f [])
-  return out
+/-- **Every constant that could be a `@[csimp]` theorem**, by the function it would replace:
+every constant of the environment, of any kind, whose type is `@f = @g` with constants `f` and
+`g` on the two sides (as Lean requires of a `csimp`), whether or not it carries the attribute
+now. Lean accepts `@[csimp]` only on such a constant, and the constant stays in the environment after the attribute is gone (a `local` one
+whose section is closed, a scoped one not active), while code compiled under it keeps the
+replacement; so the attribute is not read at all. An honest constant of that shape that was
+never a `csimp` is judged alike: a false positive, listed, that refuses only if its axioms
+do. -/
+private def csimpTheorems (env : Environment) : Std.HashMap Name (List Name) :=
+  env.constants.fold (init := {}) fun out t info =>
+    match info.type.eq? with
+    | some (_, .const f _, .const _ _) => out.insert f (t :: out.getD f [])
+    | _ => out
 
 /-- Every constant reached from `roots` through the types and values of constants, and from a
-constant to each `@[csimp]` theorem that replaces it (`csimpTheorems`) and to its
-`@[implemented_by]` target. -/
-private def reached (env : Environment) (roots : List Name) : Option (Array Name) := Id.run do
-  let csimp := csimpTheorems env
+constant to each constant that could replace it as a `@[csimp]` (`csimp`, from
+`csimpTheorems`), to its `@[implemented_by]` target, and to `n._unsafe_rec`, which the compiler
+compiles in place of `n` when it exists (`Lean.Compiler.LCNF.getDeclInfo?`). The value of an
+opaque is followed too, since the compiler compiles it when nothing replaces it. -/
+private def reached (env : Environment) (csimp : Std.HashMap Name (List Name))
+    (roots : List Name) : Option (Array Name) := Id.run do
   let mut seen : Std.HashSet Name := {}
   let mut todo := roots
   let mut out := #[]
@@ -54,14 +57,18 @@ private def reached (env : Environment) (roots : List Name) : Option (Array Name
       seen := seen.insert n
       out := out.push n
       if let some info := env.find? n then
-        let used := info.type.getUsedConstants ++ (info.value?.map (·.getUsedConstants)).getD #[]
+        let used := info.type.getUsedConstants ++
+          ((info.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
         todo := used.toList ++ todo
       -- What compiled code may run in place of `n`, core or not: each csimp theorem for it
-      -- (reached itself, so its replacement and its proof are walked and scanned), and its
-      -- `@[implemented_by]` target (so a generated `ctorIdx._impl` is scanned too).
+      -- (reached itself, so its replacement and its proof are walked and scanned), its
+      -- `@[implemented_by]` target (so a generated `ctorIdx._impl` is scanned too), and its
+      -- `_unsafe_rec`.
       todo := csimp.getD n [] ++ todo
       if let some target := Compiler.implementedByAttr.getParam? env n then
         todo := target :: todo
+      if (env.find? (Compiler.mkUnsafeRecName n)).isSome then
+        todo := Compiler.mkUnsafeRecName n :: todo
   -- The limit was reached before the walk ended: no partial closure is returned.
   return none
 
@@ -155,11 +162,17 @@ def generatedCtorIdx (n : Name) : MetaM Bool := do
   let some (ty, value, implValue) ← expectedCtorIdx t | return false
   return d.type == ty && d.value == value && im.type == ty && im.value == implValue
 
-/-- **An opaque that `partial def` produced, in an imported module of the library**: the
-opaque is safe, and Lean's `n._unsafe_rec` (a definition of safety `partial` in the same
-module, the body that compiled code runs) exists beside it; and the module is imported (not
-the one being elaborated) and under the root `Evidentc`. -/
+/-- **The partial functions accepted**, by name: the library's own, each reviewed. Every other
+`partial def` is a mark. -/
+def trustedPartials : List Name := [`Evidentc.Template.fill.go]
+
+/-- **An opaque that `partial def` produced, named in `trustedPartials`, in an imported module
+of the library**: `n` is in `trustedPartials`, the opaque is safe, and Lean's `n._unsafe_rec`
+(a definition of safety `partial` in the same module, the body that compiled code runs, which
+the scan reaches and scans too) exists beside it; and the module is imported (not the one being
+elaborated) and under the root `Evidentc`. -/
 def trustedPartial (env : Environment) (n : Name) : Bool :=
+  trustedPartials.contains n &&
   let fromPartial := match env.find? n, env.find? (n ++ `_unsafe_rec) with
     | some (.opaqueInfo o), some (.defnInfo d) =>
       !o.isUnsafe && d.safety == .partial &&
@@ -169,25 +182,47 @@ def trustedPartial (env : Environment) (n : Name) : Bool :=
     | none => false
     | some idx => (env.header.moduleNames[idx.toNat]!).getRoot == `Evidentc
 
-/-- The substitution marks of the constants scanned: `implemented_by`, `extern` and an `opaque`
-other than a trusted partial (each a mark); the trusted partials; and the `csimp` replacements
-with the theorems behind them, which `markScan` judges by their axioms. A `csimp` replacement is
-judged by the module of its theorem, not of the function it replaces: one whose theorem is
-outside the core library is listed, also for a function of the core library. -/
-private def substitutionMarks (env : Environment) (core : Std.HashSet Nat)
-    (generated : Std.HashSet Name) (names : Array Name) :
+/-- **An `n._unsafe_rec` of the shape Lean generates** (`addAndCompilePartialRec`, which
+structural, well-founded, `partial_fixpoint` and `partial` recursion all run): a definition of
+safety `partial` in the module of `n`, beside either a safe definition `n` (whose kernel value
+Lean built from the same pre-definition) or a trusted partial. Any other is a mark: a
+`def n._unsafe_rec` written by hand is safe, and the compiler would run it in place of `n`. -/
+private def generatedUnsafeRec (env : Environment) (n : Name) : Bool :=
+  let u := Compiler.mkUnsafeRecName n
+  match env.find? n, env.find? u with
+  | some info, some (.defnInfo d) =>
+    d.safety == .partial && env.getModuleIdxFor? n == env.getModuleIdxFor? u &&
+      (match info with
+        | .defnInfo dn => dn.safety == .safe
+        | _ => false) || (d.safety == .partial && trustedPartial env n)
+  | _, _ => false
+
+/-- The substitution marks of the constants scanned: `implemented_by`, `extern`, `init`, an
+`opaque` other than a trusted partial, and an `_unsafe_rec` (outside the core library) not of
+the shape Lean generates (`generatedUnsafeRec`) (each a mark); the trusted partials; and the
+possible `csimp` replacements (`csimp`, from `csimpTheorems`) with the constants behind them,
+which `markScan` judges by their axioms. A replacement is judged by the module of its constant, not of the
+function it replaces: one whose constant is outside the core library is listed, also for a
+function of the core library. -/
+private def substitutionMarks (env : Environment) (csimp : Std.HashMap Name (List Name))
+    (core : Std.HashSet Nat) (generated : Std.HashSet Name) (names : Array Name) :
     List String × List String × List (Name × Name) := Id.run do
-  let csimp := csimpTheorems env
   let mut bad := []
   let mut partials := []
   let mut csimps := []
   for n in names do
     for thm in csimp.getD n [] do
       if scanned env core thm then csimps := (n, thm) :: csimps
+    -- `n._unsafe_rec` outside the core library, judged by its own module like a csimp: the
+    -- compiler runs it in place of `n`; it is accepted only in the shape Lean generates.
+    let u := Compiler.mkUnsafeRecName n
+    if (env.find? u).isSome && scanned env core u && !generatedUnsafeRec env n then
+      bad := s!"unsafe_rec {n}" :: bad
     unless scanned env core n do continue
     if (Compiler.implementedByAttr.getParam? env n).isSome && !generated.contains n then
       bad := s!"implemented_by {n}" :: bad
     if isExtern env n then bad := s!"extern {n}" :: bad
+    if hasInitAttr env n then bad := s!"init {n}" :: bad
     if let some (.opaqueInfo _) := env.find? n then
       if trustedPartial env n then partials := s!"trusted partial: {n}" :: partials
       else bad := s!"opaque {n}" :: bad
@@ -200,13 +235,14 @@ text, and the `csimp` theorems judged, which the command adds to the roots of it
 def markScan (roots : List Name) : MetaM (Option (List String × List String × List Name)) := do
   try
     let env ← getEnv
-    let some closure := reached env roots | throwError "the walk reached its limit"
+    let csimp := csimpTheorems env
+    let some closure := reached env csimp roots | throwError "the walk reached its limit"
     let core ← coreModules env closure
     let mut generated : Std.HashSet Name := {}
     for n in closure do
       if scanned env core n && (Compiler.implementedByAttr.getParam? env n).isSome then
         if ← generatedCtorIdx n then generated := generated.insert n
-    let (bad, partials, csimps) := substitutionMarks env core generated closure
+    let (bad, partials, csimps) := substitutionMarks env csimp core generated closure
     let mut bad := bad
     let mut accepted := []
     for (f, thm) in csimps do
