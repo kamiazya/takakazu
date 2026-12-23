@@ -13,6 +13,10 @@ that the sources do not spell out; the reviewer should judge each reading. The g
 those fixed in P3 of the preregistration (section 4.3); this file refers to them and does not
 change them.
 
+Revision 1: no statement rests only on the proposed signatures of the rebuild plan (the code
+blocks of README.md section 5.2); where only such a block said something, the statement is now
+marked "reading" or "not stated", or cites prose lines.
+
 Notation used below (my own, not from the sources): a need has a range (its `space`, with an
 interval form), an accuracy and a set of admitted sites; a contract has a domain (with an interval
 form) and an accuracy; an offer has a site, a language, a lowered model, a label and a list of
@@ -25,7 +29,7 @@ entries, each entry being (contract, fit decision, optional proof).
 ### 1.1 The fit decision
 
 - **B1.** A fit decision has exactly three outcomes: fits, unfit and unknown. [README.md:14-15]
-  [README.md:593-596]
+  [README.md:109] [README.md:96]
 - **B2.** A fit that cannot be proven is reported as unknown, never as unfit. [README.md:96]
 - **B3.** Fitting means three things together: the contract's domain covers the need's range,
   the contract's accuracy implies the need's accuracy, and the need admits the site.
@@ -38,9 +42,11 @@ entries, each entry being (contract, fit decision, optional proof).
   interval forms decide coverage. [README.md:138-139]
 - **B7.** If the range's intervals are a sub-domain of the domain's intervals, the cover is
   `covered`. [README.md:580]
-- **B8.** The cover is `notCovered` only when the range form carries its optional completeness part
-  and some word inside the range lies outside the domain; in every other failing case the cover is
-  `unknown`. [README.md:583-584]
+- **B8.** The notes give a necessary condition only: the cover can be `notCovered` only if the
+  range form carries its optional completeness part and some word inside the range lies outside the
+  domain; when that condition fails, the cover is `unknown`. [README.md:583-584]
+- **B8a.** Reading: when that condition holds, the cover is `notCovered`; the notes do not state
+  this sufficiency. [README.md:583-584] [README.md:790-791]
 - **B9.** Without completeness, a cover that fails the interval check therefore yields an unknown
   fit, not an unfit one. [README.md:157] [README.md:790-791]
 - **B10.** The decision is `fits` exactly when the cover is `covered`, the accuracy implication
@@ -81,11 +87,12 @@ entries, each entry being (contract, fit decision, optional proof).
 
 ### 1.3 The requirements an offer asks
 
-- **B25.** The asks come from a single fitting entry, the one in use. [README.md:614-615]
-  [README.md:255-256] [IDENTITIES.md:172-173]
+- **B25.** The asks come from a single fitting entry, the one in use. [README.md:255-256]
+  [IDENTITIES.md:178-179]
 - **B26.** The asks always contain the code-to-model link requirement, keyed by the CandidateId,
   at the evidence level of the ask itself. [README.md:625-626] [IDENTITIES.md:110-111]
-- **B27.** Hence a tested ask also needs a link record. [README.md:626] [IDENTITIES.md:111]
+- **B27.** Hence, even at level `tested`, a record for the link is required. [README.md:626]
+  [IDENTITIES.md:111]
 - **B28.** The identifier, subject and range of the link requirement are provisional; its claim id
   is **not stated**. [README.md:627]
 - **B29.** The other requirement (the entry's claim) equals the plan's claim requirement for that
@@ -99,7 +106,7 @@ entries, each entry being (contract, fit decision, optional proof).
   functions of the CandidateId; nobody writes it. [README.md:211] [IDENTITIES.md:59]
 - **B34.** The CandidateId determines the subject, but nothing claims that distinct CandidateIds
   give distinct subjects. [README.md:631-632] [README.md:259-261]
-- **B35.** Domain: the requirement's range is recomputed from the bounds, and the bounds carry the
+- **B35.** Reading (a chain of inferences): the requirement's range is recomputed from the bounds, and the bounds carry the
   intervals of the request's range form; so the domain of an ask is the requested range, not the
   contract's domain. [README.md:339-341] [README.md:579] [README.md:138]
 - **B36.** The entry claim's id: **not stated** where it comes from; the plan keeps a free-text
@@ -108,7 +115,7 @@ entries, each entry being (contract, fit decision, optional proof).
 - **B37.** Not stated: whether a tested-only entry (no plan) asks an entry-claim requirement as well
   as the link, since B29 is phrased through the plan; B30 names "the chosen entry's claim" at the
   request's level without restricting it to planned entries. [README.md:628-629] [README.md:803-804]
-- **B38.** The values, error bound included, are read from the same entry's contract.
+- **B38.** The values, error bound included, come from the contract of that very entry.
   [README.md:630] [README.md:390-392]
 - **B39.** The values give the error bound only. [README.md:853]
 - **B40.** Not stated: the numeric error bound for `exact` or `within t`. [README.md:630]
@@ -200,8 +207,8 @@ entries, each entry being (contract, fit decision, optional proof).
   contradictory verdicts as collisions. [README.md:129-131]
 - **B74.** Offers sharing a CandidateId form a single candidate; their labels, theorems and claim ids
   do not matter. [README.md:216-218] [IDENTITIES.md:64-66]
-- **B75.** The result has one offer per CandidateId; the entries of offers sharing an id are
-  concatenated; every entry retains its own contract, fit and proof; labels are retained. [README.md:642-643]
+- **B75.** After collect, each CandidateId appears in a single offer. Entries of offers that share
+  an id are concatenated; every entry retains its own contract, fit and proof; labels are retained. [README.md:642-643]
 - **B76.** Entries with different contracts are never merged into one verdict. [README.md:644]
   [IDENTITIES.md:213-214]
 - **B77.** No input entry is lost: each lies in exactly one result offer. [README.md:645]
@@ -227,7 +234,8 @@ entries, each entry being (contract, fit decision, optional proof).
 
 ### 1.9 Feasible selection
 
-- **B87.** Feasible selection chooses only among offers whose plan can pass `Plan.check`.
+- **B87.** Feasible selection considers just those offers for which `Plan.check` can succeed on
+  their plan.
   [README.md:64] [README.md:71-72]
 - **B88.** Each offer's asks and further requirements are checked by `Assurance.check` before the
   selection, and the survivors go to the selection under an empty profile. [README.md:872-875]
@@ -238,8 +246,9 @@ entries, each entry being (contract, fit decision, optional proof).
 - **B91.** Profile: the caller's profile is left out of the generation input until the shared
   policy is decided. [README.md:729-730] [README.md:801-802]
 - **B92.** Not stated: what a non-empty caller profile does. [README.md:801-802] [README.md:715]
-- **B93.** An offer whose fit is unknown is dropped under a reason of its own, and is never reported as unfit or as
-  infeasibility. [README.md:135-136] [README.md:677-678]
+- **B93.** An offer whose fit is unknown is dropped under a reason of its own (`fitUnknown`); it
+  is reported neither as an unfit offer nor as a sign of infeasibility. [README.md:135-136]
+  [README.md:156] [README.md:677-678] [README.md:787-788]
 - **B94.** An unknown offer is never a candidate. [IDENTITIES.md:191-192]
 - **B95.** Missing objective: an objective on a metric other than the error bound (for example an
   operation count) is refused as `missingObjective`. [README.md:853-854]
@@ -250,12 +259,13 @@ entries, each entry being (contract, fit decision, optional proof).
   for the issuing path is one id per kind of evidence. [README.md:385-389]
 - **B98.** Drop reasons are keyed by CandidateId. [README.md:744]
 - **B99.** Ambiguous: for the 1805fe4 Draft an offer at an unavailable site is neither considered
-  nor excluded, while the rebuild lists a drop for an unavailable site. [README.md:64]
-  [README.md:670]
+  nor excluded, while the pipeline of the rebuild lists site availability among the feasibility
+  checks whose failures are dropped with reasons (reading). [README.md:64] [README.md:110]
 - **B100.** Not stated: the drop reason when an offer's own asks or further requirements are not
-  met, and the drop reason for a fitting entry without a proof. [README.md:668-670] [README.md:872-875]
-- **B101.** Not stated: which reason applies when the need does not admit the site, an unfit fit
-  or a site-not-admitted drop. [README.md:669-670]
+  met, and the drop reason for a fitting entry without a proof. [README.md:110] [README.md:872-875]
+- **B101.** Not stated: which reason applies when the need does not admit the site (an unfit fit,
+  or a separate drop for the site); the names of the drop reasons other than `fitUnknown` are not
+  given in prose. [README.md:110] [README.md:156] [README.md:219-220]
 
 ### 1.10 Generation
 
@@ -264,21 +274,28 @@ entries, each entry being (contract, fit decision, optional proof).
 - **B103.** A refusal holds no code. [README.md:65]
 - **B104.** A collision found by collect gives the refusal `collisions`, and no code.
   [README.md:719]
-- **B105.** Otherwise a refusal is a selection refusal, carrying the selection record and the
-  dropped offers. [README.md:707-708]
-- **B106.** The record holds the selection by reference, the dropped offers with their reasons,
-  the support (each requirement with its supporting claims) and the generation path.
-  [README.md:700-704]
+- **B105.** The pipeline names the refusal's contents as the dropped offers, the selection and a
+  search outcome. [README.md:115] Reading: a refusal that is not a collision carries the
+  selection's record and the dropped offers. [README.md:115] [README.md:65] A refusal for a
+  stopped search, `GenerationRefusal.search`, is proposed separately (C6) and remains a proposal;
+  whether the rebuild includes it is **not stated**. [README.md:159] [README.md:148-150]
+- **B106.** The record reports the selection by reference and holds subjects by digest only.
+  [README.md:452] [README.md:65] [README.md:115] The generation path is recorded, with the stages
+  that produced the code. [README.md:288-289] [README.md:720] Reading: the record also holds the
+  dropped offers with their reasons and the support (each requirement with the claims that
+  support it); the prose names the drop reasons and a checked support but not the record's fields.
+  [README.md:110] [README.md:65]
 - **B107.** The record holds subjects by digest only, and does not show the text of excluded
   offers. [README.md:65] [README.md:464]
-- **B108.** The support is checked against an independent specification. [README.md:65]
+- **B108.** An independent specification (`ServesSpec`) is what the support is checked against. [README.md:65]
   [README.md:341]
 - **B109.** The generation result does not depend on input order. [README.md:65] [README.md:714]
 - **B110.** When two offers at two sites share one ImplId, a single proof underlies both, yet each
   needs its own link to be proven. [README.md:721-722]
-- **B111.** Not stated: the order of the support entries in the record. [README.md:703]
-- **B112.** Not stated: a `merged` field of the record; the sources only say that merged labels are
-  kept and reported. [README.md:700-704] [README.md:643] [IDENTITIES.md:209]
+- **B111.** Not stated: the order of the support entries in the record. [README.md:65]
+- **B112.** Not stated: a `merged` field of the record; the sources only say that collect merges
+  offers and that merged labels are kept and reported. [README.md:129-131] [README.md:643]
+  [IDENTITIES.md:209]
 - **B113.** Every field of the generation input and both fields of the request take part; no input
   is accepted and then ignored. [README.md:811]
 
@@ -286,38 +303,47 @@ entries, each entry being (contract, fit decision, optional proof).
 
 ## 2. Hand-computed cells for the reference's self-test
 
-Common inputs unless a cell says otherwise (my notation): need range form intervals `R = [0,10]`,
-need accuracy `within 2`, need sites `{rust}`; contract domain form `D = [0,10]`, contract accuracy
-`exact`; offer site `rust`, language `rust`, model `M1`, label `a`. "Link" is the code-link
+Common inputs unless a cell says otherwise (my notation): need range predicate `0 ≤ a ≤ 10` with
+range form intervals `R = [0,10]` and no completeness part, need accuracy `within 2`, need sites
+`{rust}`; contract domain predicate `0 ≤ a ≤ 10` with domain form `D = [0,10]`, contract accuracy
+`exact`; offer site `rust`, language `rust` (site and language always equal, because B58 leaves
+other pairs open), model `M1`, label `a`, one entry. "Link" is the code-link
 requirement, "EntryReq" the entry-claim requirement.
 
 | Cell | Inputs (changes from common) | Expected output | Statements used |
 |---|---|---|---|
 | H1 | none | cover `covered`; decision `fits` | B7, B10, B15 |
-| H2 | site `wgsl` | decision `unfit`, reason: site (constructor name not stated) | B3, B10, B12, B17 |
-| H3 | `R = [0,20]`, no completeness | cover `unknown`; decision `unknown .domain` | B8, B9, B11 |
-| H4 | `R = [0,20]`, completeness given (witness 15) | cover `notCovered`; decision `unfit .domain` | B8, B13 |
+| H2 | site `wgsl`, language `wgsl` | decision `unfit`, reason: site (constructor name not stated) | B3, B10, B12, B17 |
+| H3 | need range predicate `0 ≤ a ≤ 20` with `R = [0,20]`, no completeness | cover `unknown`; decision `unknown .domain` | B8, B9, B11 |
+| H4 | need range predicate `0 ≤ a ≤ 20` with `R = [0,20]` and completeness given; contract domain predicate `0 ≤ a ≤ 10` with `D = [0,10]`; witness 15 lies in the range and outside the domain | cover `notCovered`; decision `unfit .domain` (rests on the reading B8a) | B8, B8a, B13 |
 | H5 | contract accuracy `within 2`, need accuracy `exact` | decision `unfit` (reason name not stated) | B14, B10, B17 |
 | H6 | H1 with proof | plan present | B21 |
 | H7 | H1 without proof | plan absent | B21, B22 |
 | H8 | H2 with proof | plan absent | B21 |
-| H9 | H6, request `proven` | asks contain Link at `proven` and EntryReq at `proven`; both subjects = subject(rust, printed M1 code), one equality class; EntryReq domain = `R` | B26, B29, B30, B33, B35 |
+| H9 | H6, request `proven` | asks contain Link at `proven` and EntryReq at `proven`; EntryReq subject = subject(rust, printed M1 code); EntryReq domain = `R` (reading B35); Link claim id, subject and range not stated | B26, B28, B29, B30, B33, B35 |
 | H10 | H7, request `tested` | plan absent; values present (error bound from the `exact` contract, number not stated); asks contain Link at `tested`; EntryReq presence not stated | B22, B27, B37, B38, B40 |
 | H11 | two offers, labels `a` and `b`, otherwise equal | CandidateIds equal; `le` both ways gives the same answers as for one offer with itself | B51, B54, B62 |
 | H12 | two offers, domains `[0,10]` and `[0,5]`, otherwise equal | CandidateIds equal | B51, B54 |
 | H13 | two offers, models `M1` and `M1'` (different `impl` term, structurally equal model) | CandidateIds equal | B53 |
 | H14 | two offers, models `M1` and `M2` (structurally different) | CandidateIds different | B56 |
-| H15 | two offers, model `M1` at `rust` and at `wgsl` | ImplIds equal; CandidateIds different | B55 |
-| H16 | collect `[o(label a), o(label b)]`, same CandidateId, same contract, both `fits` | ok: one offer, entries of both kept, labels `a` and `b`; no collision | B75, B78, B82 |
-| H17 | collect, same CandidateId, same contract marker, one entry `fits`, the other `unfit` | collision for that CandidateId and marker | B78 (but see B83) |
-| H18 | collect, same CandidateId, same contract, one `fits`, one `unknown` | no collision under B79; under F's interim rule a different fit tag collides (B83) | B79, B83 |
+| H15 | two offers, model `M1`, one at site and language `rust`, one at site and language `wgsl` | ImplIds equal; CandidateIds different | B55 |
+| H16 | collect `[o1, o2]`: one CandidateId; `o1` label `a`, entry with domain predicate `0 ≤ a ≤ 10` (`D = [0,10]`); `o2` label `b`, entry with domain predicate `0 ≤ a ≤ 12` (`D = [0,12]`); both entries `fits`, same accuracy, both with a proof | ok: one offer holding both entries, each with its own contract, fit and proof; labels `a` and `b` kept; no collision (no contradictory verdicts, whatever the markers; Draft step 6 lists no domain difference) | B75, B76, B78, B81, B82, B83 |
+| H18 | collect `[o1, o2]`: one CandidateId, labels `a` and `b`, same contract; `o1`'s entry `fits` with a proof, `o2`'s entry `unknown .domain` without a proof | on the plan's rule: ok, one offer holding both entries; no collision (Draft step 6, README.md:867, would differ on the fit tag; that rule is not used here) | B75, B79 |
 | H19 | collect `[]` | ok, empty list | B75 |
 | H20 | selection with two candidates with one CandidateId | whole selection refused (duplicate keys) | B66 |
 | H21 | generation where collect reports a collision | refusal `collisions`; no code | B103, B104 |
-| H22 | generation, single offer of H6, request `proven`, available `[rust]`, claims at hand: a proven claim serving EntryReq and a proven claim serving Link, no further | ok; chosen = that offer's CandidateId; support covers EntryReq and Link (order not stated); dropped empty | B26, B41, B87, B102, B106, B111 |
-| H23 | H22 without the claim serving Link | the offer fails its own asks before selection; generation refuses with a selection refusal (drop reason not stated) | B26, B88, B100, B105 |
-| H24 | generation, single offer of H3 | refusal (selection); dropped = [(its CandidateId, fit unknown with reason `.domain`)]; never reported as unfit | B93, B105 |
+| H22 | generation, single offer of H6, request `proven`, available `[rust]`, claims at hand: a proven claim serving EntryReq and a proven claim serving Link, no further; quality requirement with no hard constraint and one objective on the error bound only | ok; decision `chosen` (reading); chosen = that offer's CandidateId; support covers EntryReq and Link (order not stated); dropped empty (reading B106) | B26, B39, B41, B64, B87, B95, B102, B106, B111 |
+| H23 | H22 without the claim serving Link | the offer fails its own asks before selection and is dropped (drop reason not stated); no code; a refusal carrying the dropped offer (reading B105); the decision of the then empty selection is not stated | B26, B72, B88, B100, B103, B105 |
+| H24 | generation, single offer of H3 | no code; a refusal (reading B105) whose dropped list is [(its CandidateId, `fitUnknown` with reason `.domain`)]; never reported as unfit | B93, B98, B103, B105 |
 | H25 | H22 with a tested claim instead of the proven EntryReq claim | the offer's EntryReq fails; refusal as in H23 | B43, B88 |
+
+### 2.1 Removed from the self-test: H17
+
+A collision needs two entries of one CandidateId with one contract marker, one `fits` and the
+other `unfit`; one contract at one site cannot carry both, so the two entries must have different
+domain predicates that share a marker. [IDENTITIES.md:210-212] [README.md:646-647] How a marker is
+computed is not stated (B85), so the inputs cannot be written from the notes, and H17 is not part
+of the self-test or of P7. [README.md:824-825]
 
 ---
 
@@ -327,24 +353,25 @@ requirement, "EntryReq" the entry-claim requirement.
 |---|---|---|
 | P1 covered and fitting | cell H1: `fits` | B7, B10, B15 |
 | P2 unknown cover | cell H3: `unknown .domain` | B8, B9, B11 |
-| P3 refuted cover | cell H4: `unfit .domain` | B8, B13 |
-| P4 plan at Rust, `unfit .site` at WGSL | one offer with need sites `{rust}`, a proof and the covered contract: at `rust` decision `fits` and plan present (H1, H6); the same at `wgsl`: decision `unfit` with the site reason and plan absent (H2, H8). The constructor `.site` is the preregistration's name; the sources name no site reason | B3, B10, B17, B21 |
+| P3 refuted cover | cell H4: `unfit .domain` (rests on the reading B8a; inputs as in H4, with the domain predicate `0 ≤ a ≤ 10`) | B8, B8a, B13 |
+| P4 plan at Rust, `unfit .site` at WGSL | one offer with need sites `{rust}`, a proof and the covered contract: at site and language `rust` decision `fits` and plan present (H1, H6); the same at site and language `wgsl`: decision `unfit` with the site reason and plan absent (H2, H8). The constructor `.site` is the preregistration's name; the sources name no site reason | B3, B10, B17, B21 |
 | P5 tested-only entry | cell H10: no plan; values present; Link present at `tested` | B22, B27, B38 |
 | P6 tie by structure | two candidates that tie on the quality requirement, with labels chosen so that the label order prefers the candidate whose CandidateId is greater under the key order: under `leastName` the chosen candidate is the one with the least CandidateId, decision `tieBroken`; under `refuse` no candidate is chosen | B59, B62, B70, B71 |
-| P7 self-test | the reference reproduces cells H1 to H25 | section 2 |
+| P7 self-test | the reference reproduces cells H1 to H16 and H18 to H25 (H17 is not a self-test cell; see section 2.1) | section 2 |
 
 ## 4. Not stated (collected)
 
-B16, B17, B18, B19, B20, B28, B36, B37, B40, B44, B58, B61, B70, B71 (definition of `leastName`),
-B72, B84, B85, B92, B96, B99, B100, B101, B111, B112.
+B8a (reading), B16, B17, B18, B19, B20, B28, B36, B37, B40, B44, B58, B61, B70, B71 (definition of `leastName`),
+B72, B84, B85, B92, B96, B99, B100, B101, B105 (`search` refusal), B106 (record fields), B111,
+B112.
 
 ## 5. Tensions and contradictions between cited lines
 
-1. Collision rule: the plan (B78, B79) against the interim Draft step 6 rule (B83).
+1. Collision rule: the plan (B78, B79) against the rule of Draft step 6 (B83).
    [README.md:646-648] [README.md:866-871]
 2. Exact duplicate: identical entries merged against entries concatenated (B84).
    [README.md:15] [README.md:642-645]
 3. Unknown cover at a non-admitted site: `unknown .domain` against a provable `unfit` (B19).
    [README.md:586-588]
-4. Unavailable site: neither considered nor excluded (1805fe4 fact) against a drop reason in the
-   rebuild (B99). [README.md:64] [README.md:670]
+4. Unavailable site: neither considered nor excluded (1805fe4 fact) against a feasibility check in the
+   rebuild's pipeline (B99). [README.md:64] [README.md:110]
