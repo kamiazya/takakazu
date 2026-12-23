@@ -100,8 +100,9 @@ failure on the F side is the corresponding B refutation:
 - `T7Stmt`, `T7SpecDef`: every negation and selectivity row not caught; a `Spec-T` that does not
   elaborate refutes B5; IS not met is a method gap (Incomplete).
 
-At a resource bound the rows are Incomplete, except O6, O7 and O8′ (not caught); a killed process
-is Incomplete. The table is in `OUTPUT-MUTANTS.md`, "Shared modules".
+At a resource bound the rows are Incomplete, except O6, O7 and O8′ (not caught); a process killed
+from outside (137 before the limit, 143) is Incomplete; Lean's own abort (134) or a segfault (139)
+is read in table order. The table is in `OUTPUT-MUTANTS.md`, "Shared modules".
 
 ## Rows written, and their negated propositions
 
@@ -337,9 +338,11 @@ none observed; no target, pairing, mutant or cell was changed because of them.
   kernel's deep recursion line, the kernel's timeout line, and a heartbeat message whose note is
   on the next line, and does not match an unrelated error. These are four inputs, not a proof of
   the matcher.
-- `run.sh`'s `classify_selftest` (run with its functions extracted into a scratch shell): 6 PASS
+- `run.sh`'s `classify_selftest` (run with its functions extracted into a scratch shell): 13 PASS
   (interrupted → `other`, kernel deep recursion and timeout → `resource`, excessive memory →
-  `other`, an ordinary error → `other`, exit 137 → `killed`). Six inputs, not a proof.
+  `other`, an ordinary error → `other`, exit 137 → `killed` without the time and before the limit,
+  `timeout` at the limit, 143 → `killed`, 134 with the abort text and 139 → `other`, Lake's
+  "exited with code 137" → `killed` and "code 134" → `other`). Thirteen inputs, not a proof.
 - `run.sh`'s `in_a0`, on a scratch repository with one added `t7-value` block: equal values
   pass; a prefix of a value, another value and an absent key are refused. The definition check of
   Phase M, on a hand-written ES output: `KeyOrder.least` (namespace `Selection`) and the private

@@ -87,7 +87,7 @@ Each failure is put in the first class of section 6.1a whose test it meets.
 | a cell's output is not produced (`not-produced`, or a group outside the table) | not a class: those cells are not compared. A mutant that differs only where its output is not produced is "not built, not caught" there, by the same rule | as the rows above, on the produced cells |
 | a resource pattern below, or the 60-minute limit (section 9) | resource shortage | **Incomplete**, except for O6, O7 and O8′ (B-own rows, section 5.4), where it is **not caught** |
 | `project.py` exits 1 (the two files hold different cells), `compare.py` exits 2 | method gap | **Incomplete** |
-| the disk floor, a killed process (a signal), an unavailable input | environment failure | **Incomplete** |
+| the disk floor, a process killed from outside (exit 137 before the limit, or 143; or Lake's "exited with code" 137 or 143), an unavailable input | environment failure | **Incomplete** |
 
 **Not decided by the preregistration (a reading, for review).** Section 6.1a's row "Mutant not
 caught" is written for part (a). Section 5.3.3's rule ("not built, not caught") is applied here to
@@ -142,14 +142,31 @@ prints them. The other three patterns are matched line by line.
   (`Lean/Compiler/LCNF/Simp/SimpM.lean`:170) is a compiler limit, not the option `maxRecDepth`.
   It is not a resource pattern either, and falls in the next class of section 6.1a.
 
-A kill at the 60-minute limit is found by `step` (exit 137), not by a pattern.
+A kill at the 60-minute limit is found by `step`, not by a pattern: exit 137 with the elapsed
+time at the step's limit. An exit 137 before the limit is a kill from outside, not the limit.
 
-**The classifier and its self-test.** `run.sh`'s `classify RC LOG` prints `ok`, `killed` (exit
-code above 128), `resource` (the four patterns above) or `other`. `classify_selftest` (section
-7.1) checks six hand-written logs: "(kernel) interrupted" → `other`; the kernel's deep recursion
-and timeout → `resource`; "(kernel) excessive memory consumption detected" → `other`; an ordinary
-error → `other`; a killed process (exit 137, empty log) → `killed`. `run.sh text` and `run.sh
-run1` run it. Six inputs, not a proof of the classifier.
+**The classifier and its self-test.** `run.sh`'s `classify RC LOG [ELAPSED LEFT]` prints one of:
+- `ok`: exit 0;
+- `timeout`: exit 137 with ELAPSED at least LEFT (the 60-minute limit; resource shortage);
+- `killed`: exit 137 before the limit or 143 (SIGKILL, SIGTERM: stopped from outside; environment
+  failure);
+- `other` for any other exit above 128: 134 is Lean's own abort ("Stack overflow detected.
+  Aborting."), 139 a segfault. Neither comes from outside, so each is read in table order;
+- the same rule for the code N of Lake's "external command '<cmd>' exited with code N"
+  (`lake/Lake/Util/Proc.lean`:47, :56 in v4.36.0), since Lake then exits 1 itself;
+- `resource` (the four patterns above), or `other`.
+
+`classify_selftest` (section 7.1) checks thirteen hand-written cases:
+- "(kernel) interrupted" → `other`;
+- the kernel's deep recursion and timeout → `resource`;
+- "(kernel) excessive memory consumption detected" → `other`;
+- an ordinary error → `other`;
+- exit 137 with no time given → `killed`, with the time reached → `timeout`, before it → `killed`;
+- exit 143 → `killed`;
+- exit 134 with the abort text → `other`; exit 139 → `other`;
+- Lake's "exited with code 137" → `killed`; "exited with code 134" → `other`.
+
+`run.sh text` and `run.sh run1` run it. Thirteen inputs, not a proof of the classifier.
 
 ## Shared modules: which rows a failure reaches (section 6.1a, read literally)
 
@@ -169,7 +186,8 @@ bound (`run.sh`'s `classify` gives `other`), section 6.1a's table is read in its
 
 A shared module that stops at a resource bound (`classify` gives `resource`) makes the rows above
 **Incomplete**, except the B-own rows O6, O7 and O8′, which are **not caught** (section 5.4). A
-killed process (`killed`) is an environment failure: **Incomplete**.
+process killed from outside (`killed`) is an environment failure: **Incomplete**. Lean's own abort
+or a segfault (`other`) is read in table order, as above.
 
 
 A failure with any other message is not a resource shortage. Section 6.1a's order applies: "a
