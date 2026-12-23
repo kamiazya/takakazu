@@ -62,9 +62,18 @@ requirement that allows none.
    research, read from source, not verified here.) In candidate F, a level can be asked
    separately only for the computation's claim and for the code link. The code link bundles the
    lowering, the target AST, the printing, the language semantics and the execution
-   environment, so the record cannot show where proof ends and testing begins. This sharpens
-   (4) and (6): the condition under evaluation needs the code link split at least into the
-   proven steps and the tested printed code.
+   environment, so the record cannot show where proof ends and testing begins.
+   **Correction (checked here at F):** the proven steps do not go through a claim. An offer is
+   generated only with the kernel proofs in its types: `Lowering.agrees`
+   (`Plan.lean:314-322`) states that the syntax tree computes the implementation on every
+   input, and `Entry.proof` (`Offer.lean:342-355`) that the implementation meets the contract;
+   an entry without a proof is dropped as `noProof` whatever level is asked
+   (`Feasible.lean:29-31`). So the condition under evaluation can be written with F's parts:
+   `request.evidence = tested`, which the code link meets by a test against an independent
+   reference, and the proof required by the types. A further requirement for a "proven" claim
+   about the syntax tree adds nothing and is weak, since its subject is a free string that a
+   proof about another function could match. What F does not do is state in the record that
+   the proofs were present; that is in the types of the result, not in a field.
 8. **An error bound must reach generation unweakened.** (Reported, not verified here.) A
    bound stated as "within 4 ULP of the real value" can only be passed today as "within 8
    steps of the correctly rounded value", which is weaker and does not meet the original
