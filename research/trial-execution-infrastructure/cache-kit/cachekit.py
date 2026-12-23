@@ -484,8 +484,8 @@ def is_library_source(path, libs):
 
 
 def crash_text(rc):
-    """A nonzero exit of `lake env leanchecker`. 128+N was seen when the child died by signal N
-    (exit 139 on a segmentation fault); lake relays it as an exit code."""
+    """A nonzero exit of `lake env leanchecker`. When the child dies by signal N, lake may relay it
+    as exit 128+N; no such exit occurs in this kit's committed records."""
     if rc < 0:
         return f"killed by signal {-rc} (a crash)"
     return f"exit {rc}" + (f" (the child probably died by signal {rc - 128}: a crash)" if rc > 128 else "")

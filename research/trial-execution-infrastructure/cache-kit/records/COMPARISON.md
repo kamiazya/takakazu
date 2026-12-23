@@ -197,7 +197,7 @@ the flag's description in leanchecker's source, not a measurement.
 | --- | --- |
 | main `b680e47` | 842.8, 921.7, 923.8 and 933.9 s (`pin-1.txt`, `pin-2.txt`, `checks-2-4/pin-main.txt`; 923.8 s is in that file at commit 691514a) |
 | `fee578c` | 969.9 and 946.2 s (969.9 s is in `checks-2-4/pin-other.txt` at commit 691514a) |
-| main, Before's cold builds in the two comparison runs | 950.2 and 972.8 s |
+| main, Before's cold builds in the two comparison runs | 950.2 s (`comparison/phases.tsv` at commit 691514a) and 972.8 s |
 
 Each run had a peak RSS of about 1.9 GiB. The manifest step adds a few seconds.
 
