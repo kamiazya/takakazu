@@ -174,6 +174,10 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
   for a `GeneratedText`, `#verify_generated` is the defence, and a metaprogram that writes its
   extension directly is the residual. Refusing such metaprograms, and direct calls of
   `Offer.generate` in code that claims a derived guarantee, is CI's.
+* **A `_unsafe_rec` of safety `partial` added by a metaprogram.** One `run_cmd` that calls
+  `addDecl` reaches it, with no private name to build: the scan accepts it as generated, and
+  compiled code then runs its value in place of the job's. Refusing `run_cmd`, `addDecl` and
+  `initialize` in a job's module is CI's, and the cheapest defence.
 * **That a printed text cannot be computed without the gate.** `Job.choose`, `Job.textAt` and
   `Offer.generate` are public and each returns one. The guarantee is about a `GeneratedText`
   constant that `#verify_generated` accepts: a text taken from anywhere else carries none.
