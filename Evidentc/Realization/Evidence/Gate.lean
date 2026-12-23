@@ -64,8 +64,8 @@ The **roots** are every constant the command evaluates or asks the kernel to red
 `Job.choose`, `Job.keyAt` and `Job.textAt`. The axioms (1, `outsideAxioms`) and the mark scan
 (4, `markScan`) are taken over that one list.
 
-1. **Axioms** (`axioms`): the roots depend on no axiom
-   outside `standardAxioms` (`propext`, `Classical.choice`, `Quot.sound`). `sorryAx`, also the
+1. **Axioms** (`axioms`): the roots, and each `@[csimp]` theorem outside the core library that
+   the mark scan reached, depend on no axiom outside `standardAxioms` (`propext`, `Classical.choice`, `Quot.sound`). `sorryAx`, also the
    one an elaboration error leaves behind, the axiom that `native_decide` adds and any declared
    axiom give `fail`. A failure to collect them gives `unchecked`.
 2. **The candidate, in the kernel** (`candidate`): `Job.choose` names the
@@ -87,16 +87,19 @@ The **roots** are every constant the command evaluates or asks the kernel to red
    * otherwise `unchecked` (a mark found, the walk reached its limit, or the scan did not
      run), which refuses.
 4. **The mark scan**, not auxiliary. The closure (`reached`) of the roots: every constant named
-   in the type or the value of a constant reached, and, for a constant with a `@[csimp]`
-   replacement, every constant named in the type of its csimp theorem (so the replacement
-   compiled code runs is reached too), and, for a constant with an `@[implemented_by]` target,
-   that target. A walk that reaches its limit gives `unchecked`. Every constant of the closure
-   is scanned, whether or not it has a declaration range, except those of a core module
-   (`coreModules`): a module under `Init`, `Std` or `Lean` whose `.olean`, found on the search
-   path, lies under the toolchain's library directory; a module of that name found anywhere
-   else is scanned. A mark is `@[implemented_by]`, `@[extern]`, an `opaque` other than a
-   trusted partial (below), or a `@[csimp]` replacement whose theorem depends on an axiom
-   outside `standardAxioms`. One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
+   in the type or the value of a constant reached, and, for a constant reached, core or not,
+   each `@[csimp]` theorem that replaces it, global or scoped, active or not (the theorem is
+   reached itself, so the replacement compiled code runs and the proof are reached too), and,
+   for a constant with an `@[implemented_by]` target, that target. A walk that reaches its
+   limit gives `unchecked`. Every constant of the closure is scanned, whether or not it has a
+   declaration range, except those of a core module (`coreModules`): a module under `Init`,
+   `Std` or `Lean` whose `.olean`, found on the search path, lies under the toolchain's library
+   directory; a module of that name found anywhere else is scanned. A mark is
+   `@[implemented_by]`, `@[extern]`, an `opaque` other than a trusted partial (below), or a
+   `@[csimp]` replacement whose theorem depends on an axiom outside `standardAxioms`. A
+   `@[csimp]` replacement is judged by the module of its theorem: one whose theorem is outside
+   the core library is listed and its axioms checked, also when it replaces a core function,
+   and its theorem is added to the roots of the axiom check (1). One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
    and value, and whose target `T.ctorIdx._impl` with its value, are equal as terms to what
    Lean's `mkCtorIdx` builds for `T` (`generatedCtorIdx`, which rebuilds them). The marks are
    recorded in the report (`markList`), and what was accepted in `trusted`.
@@ -296,7 +299,7 @@ def AxiomReport.passed (r : AxiomReport input) : Bool :=
   r.axioms.isPass && r.candidate.isPass && r.text.accepted
 
 /-- The verdicts that do not pass, as text. -/
-def failingVerdicts (axioms candidate : GateVerdict) (text : TextCheck) : List String :=
+private def failingVerdicts (axioms candidate : GateVerdict) (text : TextCheck) : List String :=
   (([("axioms", axioms), ("candidate", candidate)].filter (!·.2.isPass)).map
       fun (k, v) => s!"{k} {v.text}") ++
     (if text.accepted then [] else [s!"printed text {text.text}"])
@@ -670,11 +673,13 @@ private unsafe def elabGenerateWithEvidence : CommandElab
     -- 4. the mark scan, over the closure of the roots (the printer included).
     let scan ← liftTermElabM (markScan roots)
     let scanResult := scan.map (·.1)
-    let trusted := (scan.map (·.2)).getD []
-    -- 1. axioms.
+    let trusted := (scan.map (·.2.1)).getD []
+    -- 1. axioms, of the roots and of every `csimp` theorem outside the core library that the
+    -- scan reached: compiled code runs the replacement such a theorem asserts equal.
+    let csimpRoots := (scan.map (·.2.2)).getD []
     let axiomsV ←
       try
-        let out ← outsideAxioms roots
+        let out ← outsideAxioms (roots ++ csimpRoots)
         pure (if out.isEmpty then GateVerdict.pass else .fail s!"depends on {out}")
       catch _ => pure (GateVerdict.unchecked "the axioms were not collected")
     -- The one evaluation (`Job.choose`): its key and its text are what the kernel compares (2,

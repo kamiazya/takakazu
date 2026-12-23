@@ -7,7 +7,10 @@ import Evidentc.Realization.Evidence.Axioms
 substitution marks of those it scans (`scanned`: every constant outside the core library,
 `coreModules`): `@[implemented_by]` other than a generated `ctorIdx` (`generatedCtorIdx`),
 `@[extern]`, an `opaque` other than a trusted partial (`trustedPartial`), and a `@[csimp]`
-replacement whose theorem depends on an axiom outside `standardAxioms`. What it accepts, and
+replacement whose theorem depends on an axiom outside `standardAxioms`. A `@[csimp]` theorem is
+reached from the function it replaces, core or not, and judged by its own module: one outside
+the core library is listed (and its axioms checked) also when it replaces a core function.
+What it accepts, and
 what that rests on, is set out in `Evidentc.Realization.Evidence.Gate`, which runs it.
 -/
 
@@ -15,9 +18,28 @@ namespace Evidentc.Realization.Evidence
 
 open Lean Meta
 
-/-- Every constant reached from `roots` through the types and values of constants. -/
-def reached (env : Environment) (roots : List Name) : Option (Array Name) := Id.run do
-  let csimp := Compiler.CSimp.ext.getState env
+/-- **Every `@[csimp]` theorem the environment holds**, by the function it replaces: each one
+given the attribute globally, here or in an import (`thmNames`, also one that a later theorem
+for the same function displaced from `map`), and each scoped one of every namespace, active or
+not. A `local` one is held only while its section is open (residual). -/
+private def csimpTheorems (env : Environment) : Std.HashMap Name (List Name) := Id.run do
+  let st := Compiler.CSimp.ext.getState env
+  let mut thms : List Name := st.thmNames.toList ++ st.map.toList.map (·.2.thmName)
+  for (_, es) in (Compiler.CSimp.ext.ext.getState env).scopedEntries.map.toList do
+    thms := thms ++ es.toList.map (·.thmName)
+  let mut out : Std.HashMap Name (List Name) := {}
+  for t in thms.eraseDups do
+    let some info := env.find? t | continue
+    let some (_, lhs, _) := info.type.eq? | continue
+    let some f := lhs.constName? | continue
+    out := out.insert f (t :: out.getD f [])
+  return out
+
+/-- Every constant reached from `roots` through the types and values of constants, and from a
+constant to each `@[csimp]` theorem that replaces it (`csimpTheorems`) and to its
+`@[implemented_by]` target. -/
+private def reached (env : Environment) (roots : List Name) : Option (Array Name) := Id.run do
+  let csimp := csimpTheorems env
   let mut seen : Std.HashSet Name := {}
   let mut todo := roots
   let mut out := #[]
@@ -34,11 +56,10 @@ def reached (env : Environment) (roots : List Name) : Option (Array Name) := Id.
       if let some info := env.find? n then
         let used := info.type.getUsedConstants ++ (info.value?.map (·.getUsedConstants)).getD #[]
         todo := used.toList ++ todo
-      -- What compiled code runs in place of `n`: the constants of its csimp theorem's type,
-      -- and its `@[implemented_by]` target (so a generated `ctorIdx._impl` is scanned too).
-      if let some e := csimp.map.find? n then
-        if let some thm := env.find? e.thmName then
-          todo := thm.type.getUsedConstants.toList ++ todo
+      -- What compiled code may run in place of `n`, core or not: each csimp theorem for it
+      -- (reached itself, so its replacement and its proof are walked and scanned), and its
+      -- `@[implemented_by]` target (so a generated `ctorIdx._impl` is scanned too).
+      todo := csimp.getD n [] ++ todo
       if let some target := Compiler.implementedByAttr.getParam? env n then
         todo := target :: todo
   -- The limit was reached before the walk ended: no partial closure is returned.
@@ -69,7 +90,7 @@ def coreModules (env : Environment) (names : Array Name) : IO (Std.HashSet Nat) 
 
 /-- A constant whose substitution marks are scanned: every constant except those declared in a
 module of `core`, whichever module declares it, with or without a declaration range. -/
-def scanned (env : Environment) (core : Std.HashSet Nat) (n : Name) : Bool :=
+private def scanned (env : Environment) (core : Std.HashSet Nat) (n : Name) : Bool :=
   match env.getModuleIdxFor? n with
   | none => true
   | some idx => !core.contains idx.toNat
@@ -150,28 +171,33 @@ def trustedPartial (env : Environment) (n : Name) : Bool :=
 
 /-- The substitution marks of the constants scanned: `implemented_by`, `extern` and an `opaque`
 other than a trusted partial (each a mark); the trusted partials; and the `csimp` replacements
-with the theorems behind them, which `markScan` judges by their axioms. -/
-def substitutionMarks (env : Environment) (core : Std.HashSet Nat) (generated : Std.HashSet Name)
-    (names : Array Name) : List String × List String × List (Name × Name) := Id.run do
-  let csimp := Compiler.CSimp.ext.getState env
+with the theorems behind them, which `markScan` judges by their axioms. A `csimp` replacement is
+judged by the module of its theorem, not of the function it replaces: one whose theorem is
+outside the core library is listed, also for a function of the core library. -/
+private def substitutionMarks (env : Environment) (core : Std.HashSet Nat)
+    (generated : Std.HashSet Name) (names : Array Name) :
+    List String × List String × List (Name × Name) := Id.run do
+  let csimp := csimpTheorems env
   let mut bad := []
   let mut partials := []
   let mut csimps := []
   for n in names do
+    for thm in csimp.getD n [] do
+      if scanned env core thm then csimps := (n, thm) :: csimps
     unless scanned env core n do continue
     if (Compiler.implementedByAttr.getParam? env n).isSome && !generated.contains n then
       bad := s!"implemented_by {n}" :: bad
     if isExtern env n then bad := s!"extern {n}" :: bad
-    if let some e := csimp.map.find? n then csimps := (n, e.thmName) :: csimps
     if let some (.opaqueInfo _) := env.find? n then
       if trustedPartial env n then partials := s!"trusted partial: {n}" :: partials
       else bad := s!"opaque {n}" :: bad
   return (bad.reverse, partials.reverse, csimps.reverse)
 
-/-- **The mark scan** of the closure of `roots`: the marks found, and what was accepted (each
+/-- **The mark scan** of the closure of `roots`: the marks found, what was accepted (each
 trusted partial, and each `csimp` replacement whose theorem passes the axiom allowlist), as
-text; `none` when the walk reached its limit or the scan did not run. -/
-def markScan (roots : List Name) : MetaM (Option (List String × List String)) := do
+text, and the `csimp` theorems judged, which the command adds to the roots of its axiom check;
+`none` when the walk reached its limit or the scan did not run. -/
+def markScan (roots : List Name) : MetaM (Option (List String × List String × List Name)) := do
   try
     let env ← getEnv
     let some closure := reached env roots | throwError "the walk reached its limit"
@@ -187,7 +213,7 @@ def markScan (roots : List Name) : MetaM (Option (List String × List String)) :
       match outsideStandard (← collectAxioms thm) with
       | [] => accepted := accepted ++ [s!"accepted csimp: {f} by {thm}"]
       | out => bad := bad ++ [s!"csimp {f} (its theorem {thm} depends on {out})"]
-    pure (some (bad, partials ++ accepted))
+    pure (some (bad, partials ++ accepted, (csimps.map (·.2)).eraseDups))
   catch _ => pure none
 
 end Evidentc.Realization.Evidence

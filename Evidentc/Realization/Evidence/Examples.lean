@@ -431,7 +431,7 @@ def badCsimpJob : Job scale needSmall wordConvention :=
   { goodJob with input := { goodInput with name := badName () } }
 
 /--
-error: refuse Evidentc.Realization.Evidence.Examples.badCsimpJob: not verified: printed text unchecked: substitution marks csimp Evidentc.Realization.Evidence.Examples.badName (its theorem Evidentc.Realization.Evidence.Examples.badName_eq depends on [sorryAx])
+error: refuse Evidentc.Realization.Evidence.Examples.badCsimpJob: not verified: axioms fail: depends on [sorryAx]; printed text unchecked: substitution marks csimp Evidentc.Realization.Evidence.Examples.badName (its theorem Evidentc.Realization.Evidence.Examples.badName_eq depends on [sorryAx])
 -/
 #guard_msgs in
 #generate_with_evidence badCsimpJob
@@ -899,6 +899,15 @@ def twoEnvClaims : List Assurance.Claim :=
 #guard [ "Differ", "DIFFER", "differ\u200B", "\u00A0differ", "\uFEFFdiffer", "di\u2009ffer",
     "differ_count", "First", "first\u200B", "first_input"].all fun key =>
   statuses (fileOf ((without "differ" good) ++ [(key, "3")])) == [.refuted, .refuted]
+-- The soft hyphen, the combining grapheme joiner and the directional isolates are ignored too.
+#guard [ "di\u00ADffer", "dif\u034Ffer", "dif\u2066fer", "dif\u2067fer", "dif\u2068fer",
+    "dif\u2069fer"].all fun key =>
+  statuses (goodWith (key ++ "=3")) == [.refuted, .refuted]
+-- A line separator other than LF and CR, here hiding a failure line inside a value: refused,
+-- never read as one line.
+#guard ["\x0B", "\x0C", "\u0085", "\u2028", "\u2029"].all fun sep =>
+  said (fileOf (put "seed" ("7" ++ sep ++ "differ=3") good)) ==
+    "unreadable: a line separator other than LF or CR"
 #guard [ "-1", "3 of 1000", "+3", "\uFF13", "00", "0_0", "", "99999999999999999999"].all
   fun v => statuses (fileOf (put "differ" v good)) == [.refuted, .refuted]
 #guard statuses (fileOf (put "subject" "rust: sha256:00" (without "reference_sha256"

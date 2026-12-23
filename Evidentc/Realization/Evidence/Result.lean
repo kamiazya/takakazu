@@ -16,8 +16,10 @@ site, in one execution environment. `Result.read` reads it into a `Result.Readin
    with a zero-width space, `first_input`), `control_differ` excepted. Several `differ` lines
    (`0`, then `5`) are a failure.
 2. **Then the grammar** (`Result.parse`). A file that does not read is `unreadable`, with the
-   reason; it is never dropped. The grammar: lines split at `\n` and at `\r`, blank lines
-   skipped; **the last line is exactly `end=ok`** (`endLine`), given once: a file without it
+   reason; it is never dropped. The grammar: **no line separator other than LF and CR**
+   (`otherSeparator`: VT, FF, NEL U+0085, U+2028 and U+2029 make the file `unreadable`, so a
+   reader that splits at them cannot see a line this reading does not); lines split at `\n`
+   and at `\r`, blank lines skipped; **the last line is exactly `end=ok`** (`endLine`), given once: a file without it
    (truncated, also one cut in the middle of a line), with a line after it, or with it twice
    is `unreadable`, never `tested` and never refuted unless a failure line (1) is already
    present; each other line `KEY=VALUE`, split at the first `=`, key and value without ASCII white
@@ -82,12 +84,13 @@ private def naturalOf? (s : String) : Option Nat :=
 /-! ## Failures -/
 
 /-- A character that reading a failure ignores: ASCII white space, and the Unicode spaces and
-format characters NBSP U+00A0, U+1680, U+180E, U+2000–U+200F, U+2028–U+202F, U+205F–U+2064,
-U+3000 and U+FEFF. -/
+format characters NBSP U+00A0, SOFT HYPHEN U+00AD, COMBINING GRAPHEME JOINER U+034F, U+1680,
+U+180E, U+2000–U+200F, U+2028–U+202F, U+205F–U+2069 (the invisible operators and the
+directional isolates), U+3000 and U+FEFF. -/
 private def ignorable (c : Char) : Bool :=
-  c.isWhitespace || [0xA0, 0x1680, 0x180E, 0x205F, 0x3000, 0xFEFF].contains c.val ||
+  c.isWhitespace || [0xA0, 0xAD, 0x34F, 0x1680, 0x180E, 0x205F, 0x3000, 0xFEFF].contains c.val ||
     (0x2000 ≤ c.val && c.val ≤ 0x200F) || (0x2028 ≤ c.val && c.val ≤ 0x202F) ||
-    (0x2060 ≤ c.val && c.val ≤ 0x2064)
+    (0x2060 ≤ c.val && c.val ≤ 0x2069)
 
 /-- A key or value as a failure is read: ignorable characters removed, ASCII case-folded. -/
 private def normalized (s : String) : String :=
@@ -168,11 +171,17 @@ inductive Result.Reading where
 /-- The line that ends a complete result file, the last of its non-blank lines. -/
 def endLine : String := "end=ok"
 
-/-- **The lines of a complete file before `endLine`**, or why the file is not complete: no
-`endLine` (truncated), a line after it, or `endLine` twice. -/
+/-- A line separator other than LF and CR: VT, FF, NEL U+0085, LINE SEPARATOR U+2028 and
+PARAGRAPH SEPARATOR U+2029. A file that holds one is refused rather than split at it. -/
+private def otherSeparator (c : Char) : Bool := [0x0B, 0x0C, 0x85, 0x2028, 0x2029].contains c.val
+
+/-- **The lines of a complete file before `endLine`**, or why the file is not complete: a line
+separator other than LF and CR (`otherSeparator`), no `endLine` (truncated), a line after it,
+or `endLine` twice. -/
 private def body (file : String) : Except String (List String) :=
   let ls := lines file
-  if ls.getLast? != some endLine then
+  if file.any otherSeparator then .error "a line separator other than LF or CR"
+  else if ls.getLast? != some endLine then
     if ls.contains endLine then .error "a line follows end=ok"
     else .error "no end=ok: the file is truncated"
   else if ls.dropLast.contains endLine then .error "end=ok is given twice"

@@ -25,7 +25,7 @@ def chooseAgain {α : Type} {m : α → Nat} {need : Need Site α} {conv : Conve
 @[csimp] def choose_eq : @Job.choose = @chooseAgain := noSuchEquation
 
 /--
-error: refuse Evidentc.Realization.Evidence.Examples.goodJob: not verified: printed text unchecked: substitution marks csimp Evidentc.Realization.Evidence.Job.choose (its theorem Evidentc.Realization.Evidence.ExamplesEvaluated.choose_eq depends on [sorryAx])
+error: refuse Evidentc.Realization.Evidence.Examples.goodJob: not verified: axioms fail: depends on [sorryAx]; printed text unchecked: substitution marks csimp Evidentc.Realization.Evidence.Job.choose (its theorem Evidentc.Realization.Evidence.ExamplesEvaluated.choose_eq depends on [sorryAx])
 -/
 #guard_msgs in
 #generate_with_evidence Examples.goodJob
