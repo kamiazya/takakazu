@@ -11,7 +11,7 @@ compare, and the decision of the fit of a contract to a need at a site:
   for each word, with the proof (`sound`) that the arguments of every input the use supplies
   are inside them. The intervals over-approximate the predicate, in one direction only: the
   predicate need not be an interval. `RangeForm.bounds` gives the `Bounds` of the plan from the
-  form (`RangeForm.bounds_intervals`);
+  form, with the form's intervals;
 * `DomainForm conv c`, the contract's domain on the argument words: intervals with the proof
   that every word inside them is an input of the domain (an under-approximation of the domain);
 * `Cover need c`, what is known of the range part of the fit: `covered` with its proof,

@@ -468,7 +468,7 @@ with `List.mergeSort`, which the kernel does not reduce, so the order is given b
 evaluated by the kernel. -/
 theorem tied_best : (bestCandidates .string realizesOver accuracyOnly tied).map (·.key) =
     ["direct", "split"] := by
-  unfold bestCandidates Internal.sortByKey
+  unfold bestCandidates sortByKey
   rw [ite_eq_left (by decide), List.mergeSort_of_pairwise (by decide)]
   decide
 

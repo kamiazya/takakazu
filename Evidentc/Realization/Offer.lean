@@ -17,25 +17,26 @@ implementation and reads no site, so one proof serves every offer of the impleme
   reads a label, a theorem name, a claim id, a contract or a verdict;
 * `CandidateId.order`, the order of the keys that a selection over offers passes to
   `selectWith` (`Selection.KeyOrder`): the order of an injective encoding of the key as a list
-  of numbers (`CandidateId.encode`, `CandidateId.encode_injective`), lexicographic. A tie under
+  of numbers (file-local helpers of this module), lexicographic. A tie under
   the rule `leastName` is therefore broken by the structure of the candidates, never by their
   labels;
 * `Entry`, one contract of the implementation, with its fit at the offer's site
   (`FitDecision`: `fits`, `unfit` or `unknown`), its proof when there is one, and the id of the
   claim that records the evidence for it;
 * `Offer`, the implementation, its lowering, the site, the entries and a label for reports;
-* `Offer.Member` and `Offer.Fitting`, the entries of an offer, and those of them that fit: the
-  functions below take an entry of the offer, never one built apart from it;
-* `Offer.plan?`, the plan of an entry: present exactly when the fit is `fits` and the proof is
-  present (`plan?_some_iff`). An entry with tested evidence only never becomes a plan;
-* `Offer.asks`, what is asked of the claims for an entry: the code link and the entry's claim.
-  It omits the request's further requirements: a check built on `asks` alone must add them;
-* `Offer.values`, the values of a fitting entry for a quality requirement, read from its
-  contract; an entry that does not fit has none;
-* `Offer.code?`, the function generated for the offer, from its lowering and its site only
-  (`Offer.planOf_code?`); `Offer.code?_of_candidateId` and `Offer.code?_eq_of_candidateId`: two
-  offers with one key generate the same code under every name, so the subject of their asks is
-  the same.
+* `Internal.Offer.Member` and `Offer.Fitting`, the entries of an offer, and those of them that
+  fit: the functions below take an entry of the offer, never one built apart from it;
+* `Internal.Offer.plan?`, the plan of an entry: present exactly when the fit is `fits` and the
+  proof is present (`Offer.plan?_some_iff`). An entry with tested evidence only never becomes a
+  plan;
+* `Internal.Offer.asks`, what is asked of the claims for an entry: the code link and the entry's
+  claim. It omits the request's further requirements: a check built on `asks` alone must add
+  them;
+* `Internal.Offer.values`, the values of a fitting entry for a quality requirement, read from
+  its contract; an entry that does not fit has none;
+* `Internal.Offer.code?`, the function generated for the offer, from its lowering and its site
+  only (`Internal.Offer.planOf_code?`). Two offers with one key generate the same code under
+  every name, so the subject of their asks is the same.
 
 **Decided here, and provisional.**
 
@@ -56,7 +57,7 @@ implementation and reads no site, so one proof serves every offer of the impleme
   is the later step on the execution site (E5/C5). Until then one WGSL text at two GPUs is one
   candidate.
 * **The model is compared structurally**: `Frontend.Model` derives `DecidableEq`, and the
-  order is that of `Encoding.model`, proved injective (`Encoding.model_injective`). No digest
+  order is that of an encoding of the model, proved injective in this module. No digest
   of a printed form is used as an identity. How an implementation is named outside one
   elaboration, where `m` and `conv` are no longer fixed by type, is open (Q-i1).
 
@@ -331,6 +332,7 @@ private theorem CandidateId.encode_injective : Function.Injective CandidateId.en
 
 /-- **The order of the keys of candidates**: the lexicographic order of their encodings. It is a
 decidable total order (`Selection.KeyOrder`), and reads no label. -/
+-- Its value uses file-local helpers of this module; only its type is API.
 def CandidateId.order : Selection.KeyOrder CandidateId :=
   .ofInjective CandidateId.encode CandidateId.encode_injective natListOrder
 

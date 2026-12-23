@@ -7,9 +7,9 @@ import Evidentc.Realization.Offer
 the collisions. **Nothing is merged**:
 
 * two or more offers with one `CandidateId` are a `Collision`, with the `CandidateId` and the
-  labels of all of them, in the order of strings (`sortLabels`), whatever else the offers state.
-  No offer is picked: the result is the list of every collision, and no offer at all is returned
-  (`collect_error_iff`, `collect_error_mem`, `collect_error_complete`);
+  labels of all of them, in the order of strings (`Internal.sortLabels`), whatever else the
+  offers state. No offer is picked: the result is the list of every collision, and no offer at
+  all is returned (`collect_error_iff`, `collect_error_mem`, `collect_error_complete`);
 * so the contract of a candidate, with its domain and its proof, is that of the one offer with
   its `CandidateId`, and never depends on the order of the input. An earlier version merged
   offers whose entries agreed on claim ids, fit tags, proofs present and accuracies; but the
@@ -17,19 +17,19 @@ the collisions. **Nothing is merged**:
   offers merged that way could state different domains, and which one was kept depended on the
   order.
 
-When the result is a list of offers (`collect_ok_iff`), it is the input itself, in its order
-(`collect_ok_eq`): no two share a `CandidateId` (`collect_ok_nodup`), each is the only offer of
-the input with its `CandidateId` (`collect_ok_mem`), and every offer of the input is returned
-(`collect_ok_complete`).
+When the result is a list of offers, it is the input itself, in its order, and no two share a
+`CandidateId` (`collect_ok_iff`); so each is the only offer of the input with its `CandidateId`
+(`Internal.Offer.collect_ok_mem`), and every offer of the input is returned.
 
 `Offer.toCandidate o name claims` is the candidate of the selection for an offer, keyed by its
-`CandidateId`. It is formed only when exactly one entry of the offer fits (`Offer.fitting`): its
-values are that entry's (`Offer.values`), and its subject is the site with the text of the
-function that the offer generates under `name` (`Offer.code?`). With no fitting entry the offer
-is not a candidate (`noFit`); with two or more it is reported as `ambiguous`, since which entry
-builds the values is open (Q-i8); when the code is not generated, `notGenerated`. No entry is
-ever picked among several. `toCandidate` is public because the selection over the feasible
-offers is built in another module (`Evidentc.Realization.Feasible`, the next step).
+`CandidateId`. It is formed only when exactly one entry of the offer fits
+(`Internal.Offer.fitting`): its values are that entry's (`Internal.Offer.values`), and its
+subject is the site with the text of the function that the offer generates under `name`
+(`Internal.Offer.code?`). With no fitting entry the offer is not a candidate (`noFit`); with two
+or more it is reported as `ambiguous`, since which entry builds the values is open (Q-i8); when
+the code is not generated, `notGenerated`. No entry is ever picked among several. `toCandidate`
+is public because the selection over the feasible offers is built in another module
+(`Evidentc.Realization.Feasible`, the next step).
 
 **What is stated, and what is not.**
 

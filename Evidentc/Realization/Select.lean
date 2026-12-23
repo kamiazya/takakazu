@@ -34,8 +34,9 @@ built by the offers, not here, and two of its parts are open: how an implementat
 outside one elaboration (Q-i1) and how two lowered models are compared, by a decidable
 equality or a digest of their printing (Q-i2). The order of the keys is an argument of
 `selectWith`, a `Selection.KeyOrder K`, and not an instance: it puts the lists of the record in
-order and, under the rule `leastName`, breaks a tie by the least key (`KeyOrder.least`), so
-what decides a broken tie is the order the caller passed, and no instance search. For names,
+order and, under the rule `leastName`, breaks a tie by the least key
+(`Internal.Selection.KeyOrder.least`), so what decides a broken tie is the order the caller
+passed, and no instance search. For names,
 `KeyOrder.string` is `≤` on strings, its least key is `List.min?`
 (`KeyOrder.string_least`) and its order of a list is that of the names
 (`sortKeys_string`), so a caller with names as keys gets the record it got before.
@@ -416,8 +417,8 @@ Relative to the fourth version, where a candidate was identified by its name, a 
 * the decision `duplicateNames` is `duplicateKeys`, and so are the theorems on it
   (`selectWith_duplicateKeys_iff`, `admitted_eq_nil_of_duplicateKeys`,
   `bestCandidates_eq_nil_of_duplicateKeys`, `applyTie_duplicateKeys`), with the keys sorted by
-  `sortKeys o` where the names were sorted by `sortNames`. `duplicateSubjects` is kept, with
-  the subjects sorted as before: a subject is text, and the printer is not proved injective;
+  `Internal.sortKeys o` where the names were sorted by `sortNames`. `duplicateSubjects` is kept,
+  with the subjects sorted as before: a subject is text, and the printer is not proved injective;
 * `sortByName`, `mem_sortByName` and `sortByName_perm` are `sortByKey o`, `mem_sortByKey` and
   `sortByKey_perm`;
   The private `select_duplicateNames_iff`, `compareByObjectives_ne_duplicateNames`,
@@ -426,15 +427,15 @@ Relative to the fourth version, where a candidate was identified by its name, a 
   `decideSurvivors_ne_duplicateKeys`, `mem_survivors_sortByKey` and `facts_keys`;
 * two conclusions changed: `selectWith_tieBroken` (and the private `select_tieBroken`)
   concludes `o.le n n' = true` where it concluded `n ≤ n'`, and `applyTie_tieBroken`
-  concludes `o.least names = some n` where it concluded `names.min? = some n`. For
-  `KeyOrder.string` they are the earlier statements, by `KeyOrder.string_le`
-  (`KeyOrder.string.le a b = true ↔ a ≤ b`) and `KeyOrder.string_least`
-  (`KeyOrder.string.least l = l.min?`); and `sortKeys_string` gives
-  `sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
-* new: `Selection.KeyOrder` with `KeyOrder.least`, `KeyOrder.string`,
-  `KeyOrder.least_eq_some_iff`, `KeyOrder.least_eq_none_iff`, `KeyOrder.string_le`,
-  `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys` with `sortKeys_perm` and
-  `sortKeys_string`.
+  concludes `Internal.Selection.KeyOrder.least o names = some n` where it concluded
+  `names.min? = some n`. For `KeyOrder.string` they are the earlier statements, by
+  `KeyOrder.string_le` (`KeyOrder.string.le a b = true ↔ a ≤ b`) and `KeyOrder.string_least`
+  (`Internal.Selection.KeyOrder.least KeyOrder.string l = l.min?`); and `sortKeys_string`
+  gives `Internal.sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
+* new public names: `Selection.KeyOrder` with `KeyOrder.string`, `KeyOrder.string_le`,
+  `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys_string`. The least key
+  `Internal.Selection.KeyOrder.least` and the key sort `Internal.sortKeys` are internal, and
+  the lemmas on them are private.
 -/
 
 namespace Evidentc.Realization
@@ -600,8 +601,8 @@ open Selection (KeyOrder Facts Candidate Exclusion Step Decision Record)
 
 variable {K : Type} {o : KeyOrder K}
 
-/-- The fold of `KeyOrder.least` gives an element of the list or the start, before every one
-of them. -/
+/-- The fold of `Internal.Selection.KeyOrder.least` gives an element of the list or the start,
+before every one of them. -/
 private theorem KeyOrder.foldl_least (o : KeyOrder K) :
     ∀ (l : List K) (a : K),
       (l.foldl (fun x y => if o.le x y then x else y) a = a ∨
@@ -757,11 +758,11 @@ def applyTie (o : KeyOrder K) : TieRule → Decision K → Decision K
       (.tie names)
   | _, d => d
 
-namespace Internal
-
 /-- The candidates in the order of their keys. -/
 def sortByKey (o : KeyOrder K) (cs : List (Facts K)) : List (Facts K) :=
   cs.mergeSort fun a b => o.le a.key b.key
+
+namespace Internal
 
 /-- Keys in order. -/
 def sortKeys (o : KeyOrder K) (keys : List K) : List K :=
@@ -792,7 +793,7 @@ step 2. The record says so by `profile := none`. The public entry, which compute
 verdicts from claims under one profile, is `selectWith`. -/
 private def select [DecidableEq K] (o : KeyOrder K) (q : Quality.Requirement)
     (cs : List (Facts K)) : Record K :=
-  if (cs.map (·.key)).Nodup then selectSorted o q (Internal.sortByKey o cs)
+  if (cs.map (·.key)).Nodup then selectSorted o q (sortByKey o cs)
   else
     { profile := none, considered := Internal.sortKeys o (cs.map (·.key)), excluded := [],
       comparison := [],
@@ -828,7 +829,7 @@ def bestCandidates [DecidableEq K] (o : KeyOrder K) (p : Assurance.Profile)
     List (Facts K) :=
   if (ks.map (·.key)).Nodup ∧ (ks.map (·.subject)).Nodup then
     keptBy q.objectives
-      ((Internal.sortByKey o (ks.map (Candidate.facts p))).filter fun c => (exclusions q c).isEmpty)
+      ((sortByKey o (ks.map (Candidate.facts p))).filter fun c => (exclusions q c).isEmpty)
   else []
 
 /-! ## Theorems -/
@@ -1188,13 +1189,12 @@ theorem applyTie_tieBroken {t : TieRule} {d : Decision K} {n : K} {names : List 
 /-! ### The order of the keys -/
 
 /-- The candidates in the order of their keys are the candidates. -/
-private theorem mem_sortByKey {cs : List (Facts K)} {c : Facts K} :
-    c ∈ Internal.sortByKey o cs ↔ c ∈ cs :=
+theorem mem_sortByKey {cs : List (Facts K)} {c : Facts K} : c ∈ sortByKey o cs ↔ c ∈ cs :=
   (List.mergeSort_perm cs _).mem_iff
 
 private theorem mem_survivors_sortByKey {q : Quality.Requirement} {cs : List (Facts K)}
     {c : Facts K} :
-    c ∈ survivors q (Internal.sortByKey o cs) ↔ c ∈ survivors q cs := by
+    c ∈ survivors q (sortByKey o cs) ↔ c ∈ survivors q cs := by
   simp only [survivors, List.mem_filter, mem_sortByKey]
 
 /-- Two elements of a list whose images are pairwise distinct are equal when their images
@@ -1211,10 +1211,10 @@ theorem eq_of_map_nodup {β γ : Type} {f : β → γ} :
     · exact eq_of_map_nodup hn.2 ha' hb' hab
 
 /-- Candidates with distinct keys have one order by key, whatever order they are given in. -/
-private theorem sortByKey_perm {cs cs' : List (Facts K)} (hp : cs.Perm cs')
-    (hn : (cs.map (·.key)).Nodup) : Internal.sortByKey o cs = Internal.sortByKey o cs' := by
+theorem sortByKey_perm {cs cs' : List (Facts K)} (hp : cs.Perm cs')
+    (hn : (cs.map (·.key)).Nodup) : sortByKey o cs = sortByKey o cs' := by
   have hle : ∀ l : List (Facts K),
-      (Internal.sortByKey o l).Pairwise fun a b => o.le a.key b.key = true := fun l =>
+      (sortByKey o l).Pairwise fun a b => o.le a.key b.key = true := fun l =>
     List.pairwise_mergeSort (le := fun a b => o.le a.key b.key)
       (fun a b c hab hbc => o.trans a.key b.key c.key hab hbc)
       (fun a b => by rcases o.total a.key b.key with h | h <;> simp [h]) l
@@ -1263,8 +1263,7 @@ private theorem select_perm (hp : cs.Perm cs') : select o q cs = select o q cs' 
 
 private theorem select_decision_of_nodup (hn : (cs.map (·.key)).Nodup) :
     (select o q cs).decision =
-      applyTie o q.tie
-        (decideSurvivors q.objectives (survivors q (Internal.sortByKey o cs))).2 := by
+      applyTie o q.tie (decideSurvivors q.objectives (survivors q (sortByKey o cs))).2 := by
   unfold select
   split
   · rfl
@@ -1404,14 +1403,13 @@ value for every objective and the objectives leave two survivors or more, the de
 the tie of those they leave. -/
 private theorem select_tie (hn : (cs.map (·.key)).Nodup) (ht : q.tie = .refuse)
     (hv : ∀ c ∈ survivors q cs, ∀ m ∈ q.objectives, (c.value? m).isSome)
-    (hk : 2 ≤ (keptBy q.objectives (survivors q (Internal.sortByKey o cs))).length) :
+    (hk : 2 ≤ (keptBy q.objectives (survivors q (sortByKey o cs))).length) :
     (select o q cs).decision =
-      .tie ((keptBy q.objectives (survivors q (Internal.sortByKey o cs))).map (·.key)) := by
-  have hv' : ∀ m ∈ q.objectives, ∀ c ∈ survivors q (Internal.sortByKey o cs),
-      (c.value? m).isSome :=
+      .tie ((keptBy q.objectives (survivors q (sortByKey o cs))).map (·.key)) := by
+  have hv' : ∀ m ∈ q.objectives, ∀ c ∈ survivors q (sortByKey o cs), (c.value? m).isSome :=
     fun m hm c hc => hv c (mem_survivors_sortByKey.1 hc) m hm
   rw [select_decision_of_nodup hn, ht, applyTie_refuse]
-  generalize survivors q (Internal.sortByKey o cs) = s at hk hv' ⊢
+  generalize survivors q (sortByKey o cs) = s at hk hv' ⊢
   have hne : ∀ c, keptBy q.objectives s ≠ [c] := fun c hc => by
     rw [hc] at hk
     simp at hk
@@ -1428,12 +1426,12 @@ private theorem select_tie (hn : (cs.map (·.key)).Nodup) (ht : q.tie = .refuse)
 private theorem select_chosen_of_only (hn : (cs.map (·.key)).Nodup) {c : Facts K}
     (hc : c ∈ survivors q cs) (ho : ∀ c' ∈ survivors q cs, c' = c) :
     (select o q cs).decision = .chosen c.key none := by
-  have hs : survivors q (Internal.sortByKey o cs) = [c] := by
+  have hs : survivors q (sortByKey o cs) = [c] := by
     refine eq_singleton_of_nodup ?_ (mem_survivors_sortByKey.2 hc)
       fun y hy => ho y (mem_survivors_sortByKey.1 hy)
-    have hnames : ((Internal.sortByKey o cs).map (·.key)).Nodup :=
+    have hnames : ((sortByKey o cs).map (·.key)).Nodup :=
       ((List.mergeSort_perm cs _).map (·.key)).nodup_iff.2 hn
-    have hnd : (Internal.sortByKey o cs).Nodup :=
+    have hnd : (sortByKey o cs).Nodup :=
       List.Pairwise.of_map (S := (· ≠ ·)) (·.key)
         (fun _ _ (h : _ ≠ _) hab => h (congrArg Facts.key hab)) hnames
     exact hnd.sublist List.filter_sublist
@@ -1444,7 +1442,7 @@ private theorem select_chosen_of_only (hn : (cs.map (·.key)).Nodup) {c : Facts 
 survives. -/
 private theorem select_refused_iff :
     (select o q cs).decision = .refused ↔ (cs.map (·.key)).Nodup ∧ survivors q cs = [] := by
-  have hnil : survivors q (Internal.sortByKey o cs) = [] ↔ survivors q cs = [] := by
+  have hnil : survivors q (sortByKey o cs) = [] ↔ survivors q cs = [] := by
     simp only [List.eq_nil_iff_forall_not_mem, mem_survivors_sortByKey]
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn, applyTie_refused_iff, decideSurvivors_refused_iff, hnil]
@@ -1487,8 +1485,7 @@ private theorem select_excluded (hn : (cs.map (·.key)).Nodup) {e : K × List Ex
     e ∈ (select o q cs).excluded ↔
       ∃ c ∈ cs, e = (c.key, exclusions q c) ∧ exclusions q c ≠ [] := by
   have hx : (select o q cs).excluded =
-      ((Internal.sortByKey o cs).map fun c => (c.key, exclusions q c)).filter
-        fun e => !e.2.isEmpty := by
+      ((sortByKey o cs).map fun c => (c.key, exclusions q c)).filter fun e => !e.2.isEmpty := by
     unfold select
     split
     · rfl
@@ -1740,7 +1737,7 @@ of the candidates without a reason to exclude them, in the order of their keys. 
 private theorem bestCandidates_of_nodup (hn : (ks.map (·.key)).Nodup)
     (hs : (ks.map (·.subject)).Nodup) :
     bestCandidates o p q ks =
-      keptBy q.objectives (survivors q (Internal.sortByKey o (ks.map (Candidate.facts p)))) := by
+      keptBy q.objectives (survivors q (sortByKey o (ks.map (Candidate.facts p)))) := by
   unfold bestCandidates
   rw [ite_eq_left ⟨hn, hs⟩]
   rfl
