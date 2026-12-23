@@ -29,9 +29,13 @@ generates (an over-applied `casesOn`, or an `_impl` that is not the tag), while 
 are the substitutions tried here, not every one the scan finds or misses. Further controls pin
 the constant `as name` adds (and that a refused job adds none), `#verify_generated` accepting
 it and refusing a `GeneratedText` a metaprogram declared through the private constructors'
-names, the escaping of a file's control characters in a refusal, a job typed through an
-`abbrev`, a job without an outside inventory, the reasons given when nothing is chosen, and a
-device type in the environment value.
+names, also one it recorded with the good digest and another text, the escaping of a file's
+control characters and of a mark's name in a refusal, a job typed through an `abbrev`, a job
+without an outside inventory, an environment dropped from both the environments and the runs
+(refused without an outside inventory when two remain, and against one that disagrees), the
+reasons given when nothing is chosen, an outside refutation matched by its id alone, and a
+device type in the environment value. `ExamplesEvaluated` adds the control of a substitution
+of `Job.choose`, the constant the command evaluates.
 
 Controls, by what they show:
 
@@ -448,9 +452,10 @@ error: refuse Evidentc.Realization.Evidence.Examples.partialJob: not verified: p
 def failJob : Job scale needSmall wordConvention :=
   { input := inputWith (claimsOf failFile), submission := { goodSub with runs := [runOf failFile] } }
 
--- Refused, with the reason of each run: here the failure the file reports.
+-- Refused, with why `Offer.generate` refused and the reason of each run: here the failure the
+-- file reports.
 /--
-error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen (generation refused: direct in cpu: code-link refuted: failure reported: differ: 3; first: 70; direct refuted: failure reported: differ: 3; first: 70); printed text unchecked: nothing was chosen
+error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen (generation refused (no candidate chosen; dropped: [unmet [code-link, direct]]): direct in cpu: code-link refuted: failure reported: differ: 3; first: 70; direct refuted: failure reported: differ: 3; first: 70); printed text unchecked: nothing was chosen
 -/
 #guard_msgs in
 #generate_with_evidence failJob
@@ -463,7 +468,8 @@ info: accept Evidentc.Realization.Evidence.Examples.goodJob: generated direct: s
 #guard_msgs in
 #generate_with_evidence goodJob as goodText
 
--- The constant holds the text `Job.textAt` gives, its digest, and the report.
+-- The constant holds the text `Job.choose` returned, which `Job.textAt` gives at the chosen
+-- position (`Job.choose_ok`), its digest, and the report.
 #guard some goodText.text == goodJob.textAt 0
 #guard goodText.text == directRust
 #guard goodText.digest == Offer.textRef goodText.text
@@ -473,7 +479,7 @@ info: accept Evidentc.Realization.Evidence.Examples.goodJob: generated direct: s
 
 -- A refused job adds no constant.
 /--
-error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen (generation refused: direct in cpu: code-link refuted: failure reported: differ: 3; first: 70; direct refuted: failure reported: differ: 3; first: 70); printed text unchecked: nothing was chosen
+error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen (generation refused (no candidate chosen; dropped: [unmet [code-link, direct]]): direct in cpu: code-link refuted: failure reported: differ: 3; first: 70; direct refuted: failure reported: differ: 3; first: 70); printed text unchecked: nothing was chosen
 -/
 #guard_msgs in
 #generate_with_evidence failJob as failText
@@ -511,7 +517,9 @@ elab "#forge_generated_text" : command => liftTermElabM do
     ((args.push inputE) ++
     #[toExpr "direct", toExpr "fn evil() {}", toExpr "sha256:00", report,
       mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``Assurance.Claim),
-      toExpr "outside issuer"])
+      toExpr "outside issuer",
+      mkApp (mkConst ``Submission.asked)
+        (mkAppN (mkConst ``Job.submission) (args.push (mkConst ``failJob)))])
   let type := mkAppN (mkConst ``GeneratedText) (args.push inputE)
   let decl := Declaration.defnDecl
     (mkDefinitionValEx `forgedText [] type value .abbrev .safe [`forgedText])
@@ -528,6 +536,40 @@ elab "#forge_generated_text" : command => liftTermElabM do
 #guard_msgs in
 #verify_generated forgedText
 
+open Lean Elab Command in
+/-- A metaprogram that also writes the record: a `GeneratedText` of `failJob` whose digest is the
+good text's and whose text is another, recorded in `generatedExt` with that digest. -/
+elab "#forge_generated_record" : command => liftTermElabM do
+  let gate := Name.mkNum `_private.Evidentc.Realization.Evidence.Gate 0
+  let ty ← Meta.inferType (mkConst ``failJob)
+  let args := ty.getAppArgs
+  let inputE := mkAppN (mkConst ``Job.input) (args.push (mkConst ``failJob))
+  let value := mkAppN (mkConst (gate ++ `Evidentc.Realization.Evidence.GeneratedText.mk))
+    ((args.push inputE) ++
+    #[toExpr "direct", toExpr "fn evil() {}", toExpr goodText.digest,
+      mkAppN (mkConst (gate ++ `Evidentc.Realization.Evidence.AxiomReport.mk))
+        ((args.push inputE) ++
+        #[toExpr ``failJob, mkConst ``GateVerdict.pass, mkConst ``GateVerdict.pass,
+          mkConst ``TextCheck.markScan, toExpr ([] : List String), toExpr ([] : List String)]),
+      mkApp (mkConst ``List.nil [Level.zero]) (mkConst ``Assurance.Claim),
+      toExpr "outside issuer",
+      mkApp (mkConst ``Submission.asked)
+        (mkAppN (mkConst ``Job.submission) (args.push (mkConst ``failJob)))])
+  let type := mkAppN (mkConst ``GeneratedText) (args.push inputE)
+  addDecl (Declaration.defnDecl
+    (mkDefinitionValEx `forgedRecord [] type value .abbrev .safe [`forgedRecord]))
+  modifyEnv (generatedExt.addEntry ·
+    { name := `forgedRecord, digest := goodText.digest, job := ``failJob })
+
+#forge_generated_record
+
+-- Recorded, with the recorded digest, but the text it holds has another digest: refused.
+/--
+error: forgedRecord: the digest of the text it holds is not the recorded sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6
+-/
+#guard_msgs in
+#verify_generated forgedRecord
+
 /-! ## Values of a file are escaped in a refusal -/
 
 #guard escapeControl "a\nb\u2028c\u2029d\x7Fe\x1Bf\x00" ==
@@ -538,8 +580,40 @@ def escapeJob : Job scale needSmall wordConvention :=
   let file := fileOf (put "differ" "3" good ++ [("first", "70\u2028x\x1B[31m")])
   { input := inputWith (claimsOf file), submission := { goodSub with runs := [runOf file] } }
 
-#guard !escapeJob.whyNone.any escaped
-#guard (escapeJob.whyNone.splitOn "first: 70\\u{2028}x\\u{001b}[31m").length == 3
+/-- Why nothing was chosen for a job, or `""`. -/
+def whyNone (job : Job scale needSmall wordConvention) : String :=
+  match job.choose with
+  | .error why => why
+  | .ok _ => ""
+
+#guard !(whyNone escapeJob).any escaped
+#guard ((whyNone escapeJob).splitOn "first: 70\\u{2028}x\\u{001b}[31m").length == 3
+
+open Lean Elab Command in
+/-- Declare a constant whose name holds an escape character, implemented by `goodJob`, and a
+job that names it. -/
+elab "#declare_escaped_mark" : command => liftTermElabM do
+  let ty ← Meta.inferType (mkConst ``failJob)
+  let n := `Evidentc.Realization.Evidence.Examples ++ Name.mkSimple "marked\x1B[31m"
+  let d : Declaration := .defnDecl (mkDefinitionValEx n [] ty (mkConst ``failJob) .abbrev .safe [n])
+  addDecl d
+  match Compiler.implementedByAttr.setParam (← getEnv) n ``goodJob with
+  | .ok env => setEnv env
+  | .error e => throwError e
+  compileDecl d
+  let j := `Evidentc.Realization.Evidence.Examples.escapedMarkJob
+  let dj : Declaration := .defnDecl (mkDefinitionValEx j [] ty (mkConst n) .abbrev .safe [j])
+  addDecl dj
+  compileDecl dj
+
+#declare_escaped_mark
+
+-- A mark's name is escaped in the refusal.
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.escapedMarkJob: not verified: printed text unchecked: substitution marks implemented_by Evidentc.Realization.Evidence.Examples.«marked\u{001b}[31m»
+-/
+#guard_msgs in
+#generate_with_evidence escapedMarkJob
 
 /-! ## A job whose type is an `abbrev` -/
 
@@ -566,6 +640,57 @@ info: accept Evidentc.Realization.Evidence.Examples.noInventoryJob: generated di
 #generate_with_evidence noInventoryJob as noInventoryText
 
 #guard noInventoryText.inventory == "no outside issuer"
+-- The record shows the environments asked.
+#guard noInventoryText.environments == [(.rust, ["cpu"]), (.wgsl, ["vulkan-sw"])]
+
+/-! ## An environment dropped from the environments and the runs -/
+
+/-- The two environments left in Rust when a failing third, `cpu-o3`, is dropped. -/
+def envsKept : Environments
+  | .rust => ["cpu", "cpu-o0"]
+  | .wgsl => ["vulkan-sw"]
+
+def o0File : String := fileOf (put "environment" "cpu-o0" good)
+def keptRuns : List Run := [runOf goodFile, runOf o0File "cpu-o0"]
+def keptClaims : List Assurance.Claim :=
+  match derivedOf keptRuns envsKept with
+  | .ok d => d.claims
+  | .error _ => []
+
+/-- `cpu-o3` dropped from both, with no outside inventory: the two runs left are consistent. -/
+def droppedJob : Job scale needSmall wordConvention :=
+  { input := inputWith keptClaims,
+    submission := { goodSub with environments := envsKept, runs := keptRuns, inventory := none } }
+
+-- Refused: more than one environment asked needs an outside inventory.
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.droppedJob: not verified: candidate unchecked: nothing was chosen (an outside inventory is required when more than one environment is asked); printed text unchecked: nothing was chosen
+-/
+#guard_msgs in
+#generate_with_evidence droppedJob
+
+-- Against the issuer's inventory of three records per id and subject: incomplete.
+def droppedIssuedJob : Job scale needSmall wordConvention :=
+  { droppedJob with submission := { droppedJob.submission with inventory := some (issued 3) } }
+
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.droppedIssuedJob: not verified: candidate unchecked: nothing was chosen (incomplete against the inventory: [code-link, direct]); printed text unchecked: nothing was chosen
+-/
+#guard_msgs in
+#generate_with_evidence droppedIssuedJob
+
+-- The same two environments against an inventory of two records: accepted, and the record
+-- shows the environments asked.
+def keptJob : Job scale needSmall wordConvention :=
+  { droppedJob with submission := { droppedJob.submission with inventory := some (issued 2) } }
+
+/--
+info: accept Evidentc.Realization.Evidence.Examples.keptJob: generated direct: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6; printed text checked by mark scan, not kernel; trusted partial: Evidentc.Template.fill.go; accepted csimp: Evidentc.Target.codeMem by Evidentc.Target.codeMem_eq_impl
+-/
+#guard_msgs in
+#generate_with_evidence keptJob as keptText
+
+#guard keptText.environments == [(.rust, ["cpu", "cpu-o0"]), (.wgsl, ["vulkan-sw"])]
 
 -- With an outside inventory that disagrees (two records said), the same job is refused.
 def twoRecordsJob : Job scale needSmall wordConvention :=
@@ -890,6 +1015,14 @@ def df : List Assurance.Claim := claimsOf failFile
 -- Its range rewritten elsewhere, the outside refutation still refuses.
 #guard gen dg [runOf goodFile] envs (issued 1)
   (df.map fun c => { c with domain := some (inputs 70000 70001) }) == "refutedOutside"
+-- Matched by id alone: without a subject, or about an older text, it still refuses.
+#guard gen dg [runOf goodFile] envs (issued 1) (df.map fun c => { c with subject := none }) ==
+  "refutedOutside"
+#guard gen dg [runOf goodFile] envs (issued 1)
+  (df.map fun c => { c with subject := some (subject .rust (directRust ++ "\n")) }) ==
+  "refutedOutside"
+-- A refutation for another id does not.
+#guard gen dg [runOf goodFile] envs (issued 1) (df.map fun c => { c with id := "other" }) == "ok"
 -- The refutations passed with the tested records of an earlier run: the audit refuses.
 #guard gen dg [runOf failFile] == "audit"
 -- Rewritten as unknown, as tested, with another id, with another subject: the audit refuses.

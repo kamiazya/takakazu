@@ -41,6 +41,12 @@ right fields reads as a run. In particular, forged counts with matching `planned
 another device written in `environment`, and rewritten `tool`, `against` or `program_sha256`
 notes are not caught. Re-running the test is the only remedy, and the file's `seed`, `tool` and
 `program_sha256` notes are what a re-run reads.
+
+**Recorded, compared to nothing.** `program_sha256`, `tool` and `seed` are required, and kept as
+text in the evidence, but nothing compares them: the library holds no reference for them. They
+are recorded for the audit re-run only, so a change of the tool (or of the program it built)
+does not make a result stale. A result file carries no date, so its age is not a condition of
+staleness either: what makes a result stale is stage 4's comparison (`check_stale`).
 -/
 
 namespace Evidentc.Realization.Evidence

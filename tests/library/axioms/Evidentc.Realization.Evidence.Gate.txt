@@ -1,4 +1,8 @@
+'Evidentc.Realization.Evidence.AxiomReport.passed_eq' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Evidence.Job.choose_inventoryMissing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Job.choose_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.complete_redundant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.mem_sites' depends on axioms: [propext]
 'Evidentc.Realization.Offer.generateDerived_further' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generateDerived_inventory' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.generateDerived_not_proven' depends on axioms: [propext, Classical.choice, Quot.sound]
