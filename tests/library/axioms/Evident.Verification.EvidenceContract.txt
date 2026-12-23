@@ -34,12 +34,34 @@
 'Evident.Verification.EvidenceContract.Serves.key' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.Serves.rows' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.Serves.wf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.SetAside.coords' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.SetAside.far' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.SetAside.no_common_input' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.SetAside.params' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.SetAside.wf' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.WF.arity' does not depend on any axioms
 'Evident.Verification.EvidenceContract.WF.len' does not depend on any axioms
 'Evident.Verification.EvidenceContract.WF.nodup' does not depend on any axioms
+'Evident.Verification.EvidenceContract.admitsW2oSafe_congr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2oSafe_dup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2oSafe_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2oSafe_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2oSafe_of_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2oSafe_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_congr' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_dup' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_hit_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2o_misses_refutation_accuracy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2o_misses_refutation_build' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2o_misses_refutation_reading' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_not_admits' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_of' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_of_add' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -47,6 +69,9 @@
  Classical.choice,
  Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_of_admits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admitsW2o_of_admitsW2oSafe' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admitsW2o_remove_cause' depends on axioms: [propext,
  Classical.choice,
@@ -59,8 +84,14 @@
 'Evident.Verification.EvidenceContract.admits_dup' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admits_hit_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admits_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admits_misses_refutation_reading' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.admits_of' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admits_of_add_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.admits_of_admitsW2oSafe' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.admits_of_normal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admits_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.admits_remove_cause' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -72,12 +103,16 @@
 'Evident.Verification.EvidenceContract.claims_perm_cons' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.envSub_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.goodB_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.holds_of_admitsW2oSafe_proven' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.holds_of_admitsW2o_proven' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evident.Verification.EvidenceContract.holds_of_admits_proven' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Evident.Verification.EvidenceContract.holds_of_within' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.impliedB_of' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.impliedOverlap_of_implies' depends on axioms: [propext,
  Classical.choice,
@@ -93,6 +128,27 @@
  Classical.choice,
  Quot.sound]
 'Evident.Verification.EvidenceContract.noImpliedRefutation_of' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.noRefutation_of_admitsW2oSafe' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.noRelevantRefutation_of_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.not_admitsW2oSafe_add_refuted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.not_admitsW2oSafe_hit_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.not_admitsW2oSafe_of_admitsW2o_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.not_admitsW2oSafe_of_refuted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.not_admitsW2oSafe_of_refutes' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 'Evident.Verification.EvidenceContract.not_admitsW2o_add_refuted' depends on axioms: [propext,
@@ -136,6 +192,12 @@
  Classical.choice,
  Quot.sound]
 'Evident.Verification.EvidenceContract.not_refuted_of_good' depends on axioms: [propext]
+'Evident.Verification.EvidenceContract.not_setAside_of_implied' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Evident.Verification.EvidenceContract.not_setAside_of_refutes' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.not_witness_keeps_admits' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -144,6 +206,9 @@
  Quot.sound]
 'Evident.Verification.EvidenceContract.read_mem_hit_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.reads_of_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.refuted_disjoint_of_admitsW2oSafe' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'Evident.Verification.EvidenceContract.refutes_of_implied' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.requirement_elsewhere' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.servesKey_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -153,6 +218,9 @@
 'Evident.Verification.EvidenceContract.witness_hit_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.witness_of_admitsW2o' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.zipDomain_sub' depends on axioms: [propext, Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.capB_iff' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.capB_ne_cap' does not depend on any axioms
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.cap_fails_at_2000' depends on axioms: [propext]
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.cap_far_holds' depends on axioms: [propext,
  Classical.choice,
@@ -168,6 +236,42 @@
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.exact_holds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA1_implied' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA1b' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA3_not_implied' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kA5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeCost' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeKeep' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeReading' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeReversed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeUnrelated' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kcoll' depends on axioms: [propext,
@@ -223,6 +327,7 @@
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.not_within2_at_2000' does not depend on any axioms
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.not_within2_at_3000' does not depend on any axioms
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.nrefo' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
