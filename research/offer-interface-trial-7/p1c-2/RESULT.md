@@ -1,6 +1,6 @@
 # Result of the one approved re-estimate: not registrable (run 1)
 
-Status: **trial 7 is not registered.** Nothing outcome-related was run. No measurement under PLAN.md v2 was made, because its fixed terms already decide run 1 (REVIEW-2, finding 1).
+Status: **trial 7 is closed as "could not be registered"** by the maintainer (2026-12-23). It is distinct from a refutation, a confirmation and an Incomplete formal run: nothing was registered or run. Nothing outcome-related was run. No measurement under PLAN.md v2 was made, because its fixed terms already decide run 1 (REVIEW-2, finding 1).
 
 ## Arithmetic (fixed before any measurement)
 

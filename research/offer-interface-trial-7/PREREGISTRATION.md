@@ -1,6 +1,16 @@
 # Preregistration (DRAFT): trial 7, the rebuilt offer interface against an independent reference
 
-Status: **DRAFT, not registered.** The maintainer approved registration and execution on
+Status: **CLOSED, could not be registered** (2026-12-23). The one approved re-estimate of the
+resources found that run 1 cannot fit the 60-minute limit (`p1c-2/RESULT.md`), and the maintainer
+closed the trial as not registrable. The trial was never registered and never run, so this is
+neither a refutation, a confirmation nor an Incomplete verdict of a formal run. The verdicts of
+trials 4 to 6 stand. No further change of the estimation method, of the limits, or of the targets
+for re-registration is approved, and trial 8 is not registered. Every record of this trial is kept
+for reuse: the candidate F, the independent specification (`spec/`), this preregistration, the
+trial code (`p3/`), the calibration and re-estimate (`p1c/`, `p1c-2/`) and the independent reviews.
+The text below is unchanged.
+
+Earlier status: **DRAFT, not registered.** The maintainer approved registration and execution on
 2026-12-23 (D10), with F = `49b2f4250ec34c67722acd4ef473ab8b8286e6da` as the candidate and this
 reviewed draft as the plan; the public interface and placement are approved only after the
 results, and a model and contract field in the generation record is a separate design question,
