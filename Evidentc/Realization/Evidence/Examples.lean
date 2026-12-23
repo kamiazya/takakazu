@@ -134,7 +134,7 @@ def runOf (file : String) (env : String := "cpu") : Run :=
 /-- The derivation for `direct` from one run. -/
 def derivedOf (runs : List Run) (e : Environments := envs) :
     Except (List DeriveRefusal) (Derived (inputWith [])) :=
-  derive (inputWith []) refs e runs
+  deriveClaims (inputWith []) refs e runs
 
 /-- The claims derived from one file, or none. -/
 def claimsOf (file : String) : List Assurance.Claim :=
@@ -159,15 +159,17 @@ def issued (n : Nat) : Assurance.ClaimInventory := fun _ _ => n
 /-- The outcome of the judgement before generation (`judge`), for the offers `os` with the
 claims `cs`. -/
 def genIn (os : List (Offer scale needSmall wordConvention)) (cs : List Assurance.Claim)
-    (runs : List Run) (e : Environments := envs) (inv : Assurance.ClaimInventory := issued 1)
+    (runs : List Run) (e : Environments := envs)
+    (inv : Option Assurance.ClaimInventory := some (issued 1))
     (refuted : List Assurance.Claim := []) : String :=
-  match derive (inputOf os cs) refs e runs with
+  match deriveClaims (inputOf os cs) refs e runs with
   | .error _ => "derivation"
   | .ok d =>
     match judge d inv refuted with
     | .ok _ => "ok"
     | .error (.derivation _) => "derivation"
     | .error (.unverified _) => "unverified"
+    | .error .inventoryRequired => "inventoryRequired"
     | .error (.audit _ _) => "audit"
     | .error (.generation _) => "generation"
     | .error (.refutedOutside _) => "refutedOutside"
@@ -175,8 +177,8 @@ def genIn (os : List (Offer scale needSmall wordConvention)) (cs : List Assuranc
 
 /-- The outcome for `direct` with the claims `cs` from the runs `runs`. -/
 def gen (cs : List Assurance.Claim) (runs : List Run) (e : Environments := envs)
-    (inv : Assurance.ClaimInventory := issued 1) (refuted : List Assurance.Claim := []) :
-    String :=
+    (inv : Option Assurance.ClaimInventory := some (issued 1))
+    (refuted : List Assurance.Claim := []) : String :=
   genIn [directAt .rust] cs runs e inv refuted
 
 /-- Generation with the claims derived from the file itself. -/
@@ -237,7 +239,7 @@ example : Derived (inputWith []) := Derived.mk refs envs [] rfl
 def askFurther : Request where
   evidence := .tested
   further := [{ requirement := { claim := "other", required := .tested }, level := .tested }]
-#guard (match derive { inputWith [] with request := askFurther } refs envs [runOf goodFile] with
+#guard (match deriveClaims { inputWith [] with request := askFurther } refs envs [runOf goodFile] with
   | .error rs => rs == [.further]
   | .ok _ => false)
 
@@ -248,7 +250,7 @@ def splitRun : Run :=
   { offer := OfferExamples.splitRust.candidateId, entry := "split", environment := "cpu",
     file := splitFile }
 def twoClaims : List Assurance.Claim :=
-  match derive (inputOf [directAt .rust, OfferExamples.splitRust] []) refs envs
+  match deriveClaims (inputOf [directAt .rust, OfferExamples.splitRust] []) refs envs
       [runOf goodFile, splitRun] with
   | .ok d => d.claims
   | .error _ => []
@@ -256,7 +258,7 @@ def twoClaims : List Assurance.Claim :=
 #guard genIn [directAt .rust, OfferExamples.splitRust] twoClaims [runOf goodFile, splitRun]
   == "ok"
 -- Without the run of `split`, the derivation refuses.
-#guard (match derive (inputOf [directAt .rust, OfferExamples.splitRust] []) refs envs
+#guard (match deriveClaims (inputOf [directAt .rust, OfferExamples.splitRust] []) refs envs
     [runOf goodFile] with
   | .error rs => rs.map (·.text) == ["the run of split in cpu has 0 files, not one"]
   | .ok _ => false)
@@ -289,8 +291,8 @@ def brokenJob : Job scale needSmall wordConvention :=
   { input := brokenInput, submission := goodSub }
 
 -- The broken offer passes the judgement (compiled code): the hole the axiom verdict closes.
-#guard (match derive brokenInput refs envs [runOf goodFile] with
-  | .ok d => match judge d (issued 1) [] with | .ok _ => true | _ => false
+#guard (match deriveClaims brokenInput refs envs [runOf goodFile] with
+  | .ok d => match judge d (some (issued 1)) [] with | .ok _ => true | _ => false
   | .error _ => false)
 
 /--
@@ -350,7 +352,7 @@ def disguised : Offer scale needSmall wordConvention := directAt .rust
 
 /-- The claims compiled code derives for the disguised offer, from the run of `split`. -/
 def disguisedClaims : List Assurance.Claim :=
-  match derive (inputOf [disguised] []) refs envs [splitRun] with
+  match deriveClaims (inputOf [disguised] []) refs envs [splitRun] with
   | .ok d => d.claims
   | .error _ => []
 
@@ -358,8 +360,8 @@ def disguisedJob : Job scale needSmall wordConvention :=
   { input := inputOf [disguised] disguisedClaims, submission := { goodSub with runs := [splitRun] } }
 
 -- Compiled code judges the disguised input as `split`, and accepts it.
-#guard (match derive (inputOf [disguised] disguisedClaims) refs envs [splitRun] with
-  | .ok d => match judge d (issued 1) [] with
+#guard (match deriveClaims (inputOf [disguised] disguisedClaims) refs envs [splitRun] with
+  | .ok d => match judge d (some (issued 1)) [] with
     | .ok k => k == OfferExamples.splitRust.candidateId
     | .error _ => false
   | .error _ => false)
@@ -859,7 +861,14 @@ example : AxiomReport goodInput := AxiomReport.mk `x .pass .pass .markScan [] []
 -- The failing environment dropped from the environments asked as well: the issuer issued two
 -- records per id and subject, the derivation holds one, and the inventory refuses.
 #guard self goodFile == "ok"
-#guard gen (claimsOf goodFile) [runOf goodFile] envs (issued 2) == "incomplete"
+#guard gen (claimsOf goodFile) [runOf goodFile] envs (some (issued 2)) == "incomplete"
+-- The judgement itself, and so `Offer.generateDerived`, requires an outside inventory when more
+-- than one environment is asked, not the command alone: two environments in Rust and no
+-- inventory refuse, the same with an inventory of two records pass, and one environment per
+-- site passes without one.
+#guard gen keptClaims keptRuns envsKept none == "inventoryRequired"
+#guard gen keptClaims keptRuns envsKept (some (issued 2)) == "ok"
+#guard gen (claimsOf goodFile) [runOf goodFile] envs none == "ok"
 -- The refuted claims dropped from the claims passed: the audit refuses.
 #guard gen [] [runOf failFile] == "audit"
 #guard gen (claimsOf failFile).tail [runOf failFile] == "audit"
@@ -884,7 +893,7 @@ def twoEnvClaims : List Assurance.Claim :=
   | .error _ => []
 #guard twoEnvClaims.map (·.status) == [.tested, .tested, .refuted, .refuted]
 #guard gen twoEnvClaims [runOf goodFile, runOf (fileOf (put "environment" "cpu-o3"
-  (put "differ" "2" good))) "cpu-o3"] envs2 (issued 2) == "generation"
+  (put "differ" "2" good))) "cpu-o3"] envs2 (some (issued 2)) == "generation"
 -- Failure first: any spelling of a failure key is a refutation, also when the file would not
 -- parse (a non-ASCII key) or does not correspond (no reference, no control, another subject).
 #guard [ "Differ", "DIFFER", "differ\u200B", "\u00A0differ", "\uFEFFdiffer", "di\u2009ffer",
@@ -928,7 +937,7 @@ def twoEnvClaims : List Assurance.Claim :=
 #guard said (fileOf (put "reference_sha256" refOther good)) ==
   "does not correspond: a reference not reviewed for the claim"
 -- The generated code given as its own reference.
-#guard (match derive (inputWith []) [("direct", [Sha256.hex directRust])] envs
+#guard (match deriveClaims (inputWith []) [("direct", [Sha256.hex directRust])] envs
     [runOf (fileOf (put "reference_sha256" (Sha256.hex directRust) good))] with
   | .ok d => (d.claims.head?.map (·.evidence)) ==
       some "does not correspond: the reference is the generated code"
@@ -1011,18 +1020,18 @@ def df : List Assurance.Claim := claimsOf failFile
 -- The failure file replaced by an earlier passing file: generation accepts it as derived, but
 -- the issuer's refutation, handed in from outside, refuses.
 #guard gen dg [runOf goodFile] == "ok"
-#guard gen dg [runOf goodFile] envs (issued 1) df == "refutedOutside"
+#guard gen dg [runOf goodFile] envs (some (issued 1)) df == "refutedOutside"
 -- Its range rewritten elsewhere, the outside refutation still refuses.
-#guard gen dg [runOf goodFile] envs (issued 1)
+#guard gen dg [runOf goodFile] envs (some (issued 1))
   (df.map fun c => { c with domain := some (inputs 70000 70001) }) == "refutedOutside"
 -- Matched by id alone: without a subject, or about an older text, it still refuses.
-#guard gen dg [runOf goodFile] envs (issued 1) (df.map fun c => { c with subject := none }) ==
+#guard gen dg [runOf goodFile] envs (some (issued 1)) (df.map fun c => { c with subject := none }) ==
   "refutedOutside"
-#guard gen dg [runOf goodFile] envs (issued 1)
+#guard gen dg [runOf goodFile] envs (some (issued 1))
   (df.map fun c => { c with subject := some (subject .rust (directRust ++ "\n")) }) ==
   "refutedOutside"
 -- A refutation for another id does not.
-#guard gen dg [runOf goodFile] envs (issued 1) (df.map fun c => { c with id := "other" }) == "ok"
+#guard gen dg [runOf goodFile] envs (some (issued 1)) (df.map fun c => { c with id := "other" }) == "ok"
 -- The refutations passed with the tested records of an earlier run: the audit refuses.
 #guard gen dg [runOf failFile] == "audit"
 -- Rewritten as unknown, as tested, with another id, with another subject: the audit refuses.
@@ -1046,24 +1055,24 @@ def extra : Assurance.Claim := provenAbout "direct" .rust directRust 0 65535
 /-! ## 10. Stale evidence -/
 
 -- The code changed: another name prints another text, and the old file no longer corresponds.
-#guard (match derive { inputWith [] with name := "scale2" } refs envs [runOf goodFile] with
+#guard (match deriveClaims { inputWith [] with name := "scale2" } refs envs [runOf goodFile] with
   | .ok d => d.claims.map (·.evidence) ==
       ["does not correspond: another text or site", "does not correspond: another text or site"]
   | .error _ => false)
 -- The offer changed: the file of `direct` handed in as the run of `split`.
-#guard (match derive (inputOf [OfferExamples.splitRust] []) refs envs
+#guard (match deriveClaims (inputOf [OfferExamples.splitRust] []) refs envs
     [{ splitRun with file := fileOf (put "entry" "split" good) }] with
   | .ok d => d.claims.map (·.status) == [.unknown, .unknown] &&
       d.claims.head?.map (·.evidence) == some "does not correspond: another text or site"
   | .error _ => false)
 -- The reference changed: the old reference is no longer reviewed.
-#guard (match derive (inputWith []) [("direct", [Sha256.hex "a revised reference"])] envs
+#guard (match deriveClaims (inputWith []) [("direct", [Sha256.hex "a revised reference"])] envs
     [runOf goodFile] with
   | .ok d => d.claims.head?.map (·.evidence) ==
       some "does not correspond: a reference not reviewed for the claim"
   | .error _ => false)
 -- The environment changed: the run asked in `cpu2`, with the file of `cpu`.
-#guard (match derive (inputWith []) refs (fun | .rust => ["cpu2"] | .wgsl => []) [runOf goodFile "cpu2"]
+#guard (match deriveClaims (inputWith []) refs (fun | .rust => ["cpu2"] | .wgsl => []) [runOf goodFile "cpu2"]
     with
   | .ok d => d.claims.head?.map (·.evidence) == some "does not correspond: another environment"
   | .error _ => false)

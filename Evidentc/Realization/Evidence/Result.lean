@@ -55,30 +55,27 @@ namespace Evidentc.Realization.Evidence
 
 /-- The lines of a file, split at `\n` and at `\r` (so LF, CRLF and CR line endings read
 alike), blank lines skipped. -/
-def lines (file : String) : List String :=
+private def lines (file : String) : List String :=
   ((file.splitOn "\n").flatMap (·.splitOn "\r")).filter (!·.isEmpty)
 
-/-- A text without ASCII white space at either end. -/
-def trimmed (s : String) : String :=
-  String.ofList ((s.toList.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse
-
-/-- A `KEY=VALUE` line, split at the first `=`, key and value trimmed. -/
-def field (line : String) : Option (String × String) :=
+/-- A `KEY=VALUE` line, split at the first `=`, key and value without ASCII white space at
+either end. -/
+private def field (line : String) : Option (String × String) :=
   match line.splitOn "=" with
-  | key :: v :: vs => some (trimmed key, trimmed ("=".intercalate (v :: vs)))
+  | key :: v :: vs => some (key.trimAscii.copy, ("=".intercalate (v :: vs)).trimAscii.copy)
   | _ => none
 
 /-- The fields of the file, in order; a line that is not `KEY=VALUE` is skipped here and
 refused by `Result.parse`. -/
-def fields (file : String) : List (String × String) := (lines file).filterMap field
+private def fields (file : String) : List (String × String) := (lines file).filterMap field
 
 /-- A key of the grammar: not empty, and only `a`–`z`, `0`–`9` and `_`. -/
-def asciiKey (k : String) : Bool :=
+private def asciiKey (k : String) : Bool :=
   !k.isEmpty && k.all fun c => ('a' ≤ c && c ≤ 'z') || c.isDigit || c == '_'
 
 /-- **A number of the grammar**: ASCII decimal digits, no leading zero except `0` itself, no
 sign and no separator. -/
-def naturalOf? (s : String) : Option Nat :=
+private def naturalOf? (s : String) : Option Nat :=
   if s.isEmpty || !s.all Char.isDigit || (s.length > 1 && s.front == '0') then none
   else some (s.foldl (fun n c => 10 * n + (c.toNat - '0'.toNat)) 0)
 
@@ -87,17 +84,17 @@ def naturalOf? (s : String) : Option Nat :=
 /-- A character that reading a failure ignores: ASCII white space, and the Unicode spaces and
 format characters NBSP U+00A0, U+1680, U+180E, U+2000–U+200F, U+2028–U+202F, U+205F–U+2064,
 U+3000 and U+FEFF. -/
-def ignorable (c : Char) : Bool :=
+private def ignorable (c : Char) : Bool :=
   c.isWhitespace || [0xA0, 0x1680, 0x180E, 0x205F, 0x3000, 0xFEFF].contains c.val ||
     (0x2000 ≤ c.val && c.val ≤ 0x200F) || (0x2028 ≤ c.val && c.val ≤ 0x202F) ||
     (0x2060 ≤ c.val && c.val ≤ 0x2064)
 
 /-- A key or value as a failure is read: ignorable characters removed, ASCII case-folded. -/
-def normalized (s : String) : String :=
+private def normalized (s : String) : String :=
   String.ofList ((s.toList.filter (!ignorable ·)).map Char.toLower)
 
 /-- Whether one field reports a failure (see the module documentation). -/
-def failureField (kv : String × String) : Bool :=
+private def failureField (kv : String × String) : Bool :=
   let k := normalized kv.1
   (k == "differ" && normalized kv.2 != "0") || k == "first" ||
     (k != "differ" && k != "control_differ" &&
@@ -119,11 +116,11 @@ def failureText (file : String) : String :=
 /-- The notes a passing file must carry, kept as text in the evidence: how the inputs were
 chosen, the seed, what the text was run against, the digest of the program that ran, the tool,
 what is trusted, and the broken copy used as the negative control. -/
-def noteKeys : List String :=
+private def noteKeys : List String :=
   ["inputs", "seed", "against", "program_sha256", "tool", "trusted", "control"]
 
 /-- Every key a result file may hold. -/
-def knownKeys : List String :=
+private def knownKeys : List String :=
   ["subject", "entry", "environment", "range", "reference_sha256", "control_differ", "planned",
     "samples", "differ", "first", "coverage", "distinct"] ++ noteKeys
 
@@ -173,7 +170,7 @@ def endLine : String := "end=ok"
 
 /-- **The lines of a complete file before `endLine`**, or why the file is not complete: no
 `endLine` (truncated), a line after it, or `endLine` twice. -/
-def body (file : String) : Except String (List String) :=
+private def body (file : String) : Except String (List String) :=
   let ls := lines file
   if ls.getLast? != some endLine then
     if ls.contains endLine then .error "a line follows end=ok"

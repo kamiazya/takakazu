@@ -1,8 +1,9 @@
-import Evidentc.Realization.Evidence.Derive
-import Lean
+import Evidentc.Realization.Evidence.Refusal
+import Evidentc.Realization.Evidence.MarkScan
+import Evidentc.Realization.Evidence.Registry
 
 /-!
-# Evidence, stages 4 and 5: the gate
+# Evidence, stage 6: the gate
 
 Generation from derived claims goes through one command and one entry:
 
@@ -11,20 +12,20 @@ Generation from derived claims goes through one command and one entry:
   `Job.choose job` once, in compiled code: the position of the offer chosen, its encoding and
   its printed text, or why nothing was chosen. The kernel compares the encoding (2 below) and
   is asked to compare the text (3) at that position, and the rest of what compiled code runs is
-  covered by the mark scan (4), with its residual. The job's type may be given through
-  reducible definitions (an `abbrev`). With `as name`, an accepted generation also adds the
-  constant `name : GeneratedText input`: the label, the printed text and its digest as
+  covered by the mark scan (4, `MarkScan`), with its residual. The job's type may be given
+  through reducible definitions (an `abbrev`). With `as name`, an accepted generation also adds
+  the constant `name : GeneratedText input`: the label, the printed text and its digest as
   `Job.choose` returned them (the text the generation's code prints, and the one `Job.textAt`
   gives at the returned position: `Job.choose_ok`), the report, the job's claims and the
   environments asked, site by site (`Submission.asked`). A refused generation adds nothing.
-  When nothing is chosen, the refusal says why: why `Offer.generate` refused, and, run by run,
-  the failure, the mismatches, or why a file is unreadable. Every refusal and acceptance is
-  printed with control and line-separator characters escaped (`escapeControl`), the values of
-  a file and the names of marks alike.
+  When nothing is chosen, the refusal says why (`refusalText`): why `Offer.generate` refused,
+  and, run by run, the failure, the mismatches, or why a file is unreadable. Every refusal and
+  acceptance is printed with control and line-separator characters escaped (`escapeControl`),
+  the values of a file and the names of marks alike.
 * **`#verify_generated name`** (`verifyGenerated`, in `MetaM`) succeeds only if `name` was
   recorded by `#generate_with_evidence … as name` (the persistent extension `generatedExt`,
-  written by that command alone, across imports), the digest the constant holds is the
-  recorded one, compared by the kernel, and the text the kernel finds in the constant is a
+  `Registry`, written by that command alone, across imports), the digest the constant holds is
+  the recorded one, compared by the kernel, and the text the kernel finds in the constant is a
   literal whose digest (`Offer.textRef`) is the recorded one. **The type `GeneratedText` alone
   does not show that a constant came from the command**: a metaprogram can build the private
   constructor's name (`_private.….GeneratedText.mk`, and `AxiomReport.mk` likewise) and add a
@@ -33,30 +34,35 @@ Generation from derived claims goes through one command and one entry:
   constant first. A metaprogram that writes `generatedExt` directly, with a text and its own
   digest, is not told apart (residual): the check binds the text to the recorded digest, not
   to the job.
+* **`Offer.generateDerived d report inv? refuted`** takes the derived claims (`Derived`, made by
+  `deriveClaims` only), an `AxiomReport` for the same input and the optional outside inventory,
+  and returns the generation with the report and the claims beside it (`Generation`).
+  `AxiomReport` has a private constructor: the command builds it, and nowhere else in the
+  library. That does not make the command the only route to `Offer.generateDerived`: a report
+  can be read back from the `report` field of a `GeneratedText`, and reused with another
+  derivation of the same input. So every rule of the judgement lives in `checked`, which
+  `Offer.generateDerived`, `judge` and `Job.choose` all run. **A verdict `fail` or `unchecked`
+  refuses generation** (`Offer.generateDerived_passed`); the printed text is accepted when
+  checked by the kernel or by the mark scan, and the report records which. What `Job.choose`
+  returns is the generation `Offer.generateDerived` returns under every report that passes
+  (`Job.choose_ok`), and the command accepts exactly when the report it builds passes
+  (`AxiomReport.passed_eq`).
 * **The inventory is optional** (`Submission.inventory`) when one environment is asked at each
   site. Without an outside issuer, the derived inventory (`inventoryOf`) is used, against which
   completeness adds nothing (`complete_redundant`): the two-way audit is then the only check,
   and the acceptance says `no outside issuer`. **When more than one environment is asked at a
-  site, an outside inventory is required** (`Submission.inventoryMissing`,
-  `Job.choose_inventoryMissing`): without one, an environment dropped from both the
-  environments and the runs would leave nothing that sees the drop. With one environment per
-  site, a drop down to that one is not seen without an issuer either; the record shows the
-  environments asked, so a reader can compare them with what was meant to be asked.
-* **`Offer.generateDerived d report inv refuted`** takes the derived claims (`Derived`, made by
-  `derive` only) and an `AxiomReport` for the same input, and returns the generation with the
-  report and the claims beside it (`Generation`). `AxiomReport` has a private constructor: it
-  is made by the command, as a term the command builds, and nowhere else in the library.
-  **A verdict `fail` or `unchecked` refuses generation** (`Offer.generateDerived_passed`); the
-  printed text is accepted when checked by the kernel or by the mark scan, and the report
-  records which. What `Job.choose` returns is the generation `Offer.generateDerived` returns
-  under every report that passes (`Job.choose_ok`), and the command accepts exactly when the
-  report it builds passes (`AxiomReport.passed_eq`).
+  site, an outside inventory is required** (`inventoryMissing`, read from the environments the
+  derivation holds; `Offer.generateDerived_inventoryRequired`, `Job.choose_inventoryMissing`):
+  without one, an environment dropped from both the environments and the runs would leave
+  nothing that sees the drop. With one environment per site, a drop down to that one is not
+  seen without an issuer either; the record shows the environments asked, so a reader can
+  compare them with what was meant to be asked.
 
 ## What the command checks, recorded in the report
 
 The **roots** are every constant the command evaluates or asks the kernel to reduce: `job`,
-`Job.choose`, `Job.keyAt` and `Job.textAt`. The axioms (1) and the mark scan (4) are taken over
-that one list.
+`Job.choose`, `Job.keyAt` and `Job.textAt`. The axioms (1, `outsideAxioms`) and the mark scan
+(4, `markScan`) are taken over that one list.
 
 1. **Axioms** (`axioms`): the roots depend on no axiom
    outside `standardAxioms` (`propext`, `Classical.choice`, `Quot.sound`). `sorryAx`, also the
@@ -81,17 +87,16 @@ that one list.
    * otherwise `unchecked` (a mark found, the walk reached its limit, or the scan did not
      run), which refuses.
 4. **The mark scan**, not auxiliary. The closure (`reached`) of the roots: every constant named
-   in the type or
-   the value of a constant reached, and, for a constant with a `@[csimp]` replacement, every
-   constant named in the type of its csimp theorem (so the replacement compiled code runs is
-   reached too), and, for a constant with an `@[implemented_by]` target, that target. A walk
-   that reaches its limit gives `unchecked`. Every constant of the closure is scanned, whether
-   or not it has a declaration range, except those of a core module (`coreModules`): a module
-   under `Init`, `Std` or `Lean` whose `.olean`, found on the search path, lies under the
-   toolchain's library directory; a module of that name found anywhere else is scanned. A
-   mark is `@[implemented_by]`, `@[extern]`, an `opaque` other than a trusted partial
-   (below), or a `@[csimp]` replacement whose theorem depends on an axiom outside
-   `standardAxioms`. One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
+   in the type or the value of a constant reached, and, for a constant with a `@[csimp]`
+   replacement, every constant named in the type of its csimp theorem (so the replacement
+   compiled code runs is reached too), and, for a constant with an `@[implemented_by]` target,
+   that target. A walk that reaches its limit gives `unchecked`. Every constant of the closure
+   is scanned, whether or not it has a declaration range, except those of a core module
+   (`coreModules`): a module under `Init`, `Std` or `Lean` whose `.olean`, found on the search
+   path, lies under the toolchain's library directory; a module of that name found anywhere
+   else is scanned. A mark is `@[implemented_by]`, `@[extern]`, an `opaque` other than a
+   trusted partial (below), or a `@[csimp]` replacement whose theorem depends on an axiom
+   outside `standardAxioms`. One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
    and value, and whose target `T.ctorIdx._impl` with its value, are equal as terms to what
    Lean's `mkCtorIdx` builds for `T` (`generatedCtorIdx`, which rebuilds them). The marks are
    recorded in the report (`markList`), and what was accepted in `trusted`.
@@ -111,11 +116,10 @@ review**, not a property the library proves:
 * **An opaque produced by `partial def` in an imported module under `Evidentc`**
   (`trustedPartial`; `trusted partial: n` in `trusted`). It is detected by what `partial def`
   leaves (a safe opaque `n` beside a definition `n._unsafe_rec` of safety `partial` in the
-  same module),
-  not by its name. The kernel knows nothing of such a function: **the text depends on partial
-  code that is not checked**, and the record says so. A `partial def` in the command's own
-  module or outside `Evidentc` is a mark; a module of another package that declares itself
-  under `Evidentc` is not told apart (residual).
+  same module), not by its name. The kernel knows nothing of such a function: **the text
+  depends on partial code that is not checked**, and the record says so. A `partial def` in
+  the command's own module or outside `Evidentc` is a mark; a module of another package that
+  declares itself under `Evidentc` is not told apart (residual).
 
 The upgrades remove the judgement, and both change modules outside this one: (A) a
 structurally recursive `Template.fill`; (B) `codeMem` without its `@[csimp]` (a structural
@@ -154,18 +158,23 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
 * The issuer of the inventory and of the outside refutations is trusted: an inventory and
   refutations reissued together with the runs detect nothing.
 
-## The judgement before generation (`judge`)
+## The judgement before generation (`judge`, `checked`)
 
-`judge d inv refuted` returns the `CandidateId` that generation would return, or why not, and
-returns no code:
+`judge d inv? refuted` returns the `CandidateId` that generation would return, or why not, and
+returns no code. The judgement (`checked`) refuses, in this order:
 
-1. **the two-way audit** (`audit`): the claims of the input are the derived claims, as
-   multisets;
-2. `Offer.generate` on the input with its claims **replaced by the derived claims**;
-3. **fail-closed against outside refutations**: every record of `refuted` with the id of a
-   requirement asked of the chosen offer refuses, whatever its subject (none, or that of an
-   older text), its range and its stated level (`Offer.generateDerived_refuted_outside`);
-4. **complete against an outside inventory** (`Assurance.checkComplete inv`).
+1. **without an outside inventory, when more than one environment is asked at a site**
+   (`inventoryMissing`);
+2. **the two-way audit** (`audit`, `audit_iff`): unless the claims of the input are the derived
+   claims, as multisets, so a dropped, an added and a duplicated claim each fail (`audit_drop`,
+   `audit_add`);
+3. when `Offer.generate` on the input with its claims **replaced by the derived claims**
+   refuses;
+4. **fail-closed against outside refutations**: for every record of `refuted` with the id of a
+   requirement asked of the chosen offer, whatever its subject (none, or that of an older
+   text), its range and its stated level (`Offer.generateDerived_refuted_outside`);
+5. **unless complete against the inventory** (`Assurance.checkComplete`, against the outside
+   inventory when given, else the derived one).
 -/
 
 namespace Evidentc.Realization.Evidence
@@ -183,7 +192,8 @@ structure Submission where
   runs : List Run
   /-- The outside issuer's inventory, or `none` when there is no outside issuer: the derived
   inventory (`inventoryOf`) is used, and the two-way audit is then the only check of
-  completeness (`complete_redundant`). -/
+  completeness (`complete_redundant`). Required when more than one environment is asked at a
+  site (`inventoryMissing`). -/
   inventory : Option Assurance.ClaimInventory := none
   refuted : List Assurance.Claim
 
@@ -192,11 +202,11 @@ have them. -/
 def inventoryOf (cs : List Assurance.Claim) : Assurance.ClaimInventory :=
   fun id s => cs.countP fun c => c.id == id && c.subject == s
 
-/-- The inventory a submission's claims `cs` are checked against: the outside issuer's when
-given, else the derived one. -/
-def Submission.inventoryFor (s : Submission) (cs : List Assurance.Claim) :
+/-- The inventory the claims `cs` are checked against: the outside issuer's when given, else
+the derived one. -/
+def inventoryFor (inv? : Option Assurance.ClaimInventory) (cs : List Assurance.Claim) :
     Assurance.ClaimInventory :=
-  s.inventory.getD (inventoryOf cs)
+  inv?.getD (inventoryOf cs)
 
 /-- Every site, each once. -/
 def sites : List Site := [.rust, .wgsl]
@@ -211,12 +221,8 @@ def Submission.asked (s : Submission) : List (Site × List String) :=
 than one environment asked at some site. Without an outside issuer, an environment dropped from
 both the environments and the runs leaves claims that are complete against their own inventory
 (`complete_redundant`), so nothing else would see the drop. -/
-def Submission.inventoryMissing (s : Submission) : Bool :=
-  s.inventory.isNone && sites.any fun st => 1 < (s.environments st).length
-
-/-- The refusal of a submission whose inventory is missing (`Submission.inventoryMissing`). -/
-def inventoryRequired : String :=
-  "an outside inventory is required when more than one environment is asked"
+def inventoryMissing (envs : Environments) (inv? : Option Assurance.ClaimInventory) : Bool :=
+  inv?.isNone && sites.any fun st => 1 < (envs st).length
 
 /-- **Against their own inventory, completeness adds nothing**: the claims are complete exactly
 when they satisfy the profile. -/
@@ -237,13 +243,13 @@ inductive GateVerdict where
   | pass
   | fail (why : String)
   | unchecked (why : String)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 
-def GateVerdict.isPass : GateVerdict → Bool
+private def GateVerdict.isPass : GateVerdict → Bool
   | .pass => true
   | _ => false
 
-def GateVerdict.text : GateVerdict → String
+private def GateVerdict.text : GateVerdict → String
   | .pass => "pass"
   | .fail w => s!"fail: {w}"
   | .unchecked w => s!"unchecked: {w}"
@@ -254,14 +260,14 @@ inductive TextCheck where
   | kernel
   | markScan
   | unchecked (why : String)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- `kernel` and `markScan` are accepted; `unchecked` is not. -/
-def TextCheck.accepted : TextCheck → Bool
+private def TextCheck.accepted : TextCheck → Bool
   | .unchecked _ => false
   | _ => true
 
-def TextCheck.text : TextCheck → String
+private def TextCheck.text : TextCheck → String
   | .kernel => "kernel"
   | .markScan => "mark scan, not kernel"
   | .unchecked w => s!"unchecked: {w}"
@@ -306,75 +312,37 @@ theorem AxiomReport.passed_eq (r : AxiomReport input) : r.passed = r.failing.isE
     simp [AxiomReport.passed, AxiomReport.failing, failingVerdicts, ha, hc, ht,
       GateVerdict.isPass, TextCheck.accepted]
 
-/-- **Why generation from evidence refuses.** -/
-inductive EvidenceRefusal where
-  /-- The derivation refused. -/
-  | derivation (rs : List DeriveRefusal)
-  /-- A verdict of the report is `fail` or `unchecked`. -/
-  | unverified (failing : List String)
-  /-- The claims passed are not the derived claims: their numbers. -/
-  | audit (passed derived : Nat)
-  /-- `Offer.generate` refused. -/
-  | generation (r : Offer.GenerationRefusal)
-  /-- Records refuted outside the derivation are read by requirements asked: their claim ids. -/
-  | refutedOutside (claims : List String)
-  /-- The derived claims are not complete against the outside inventory. -/
-  | incomplete (failing : List Assurance.Requirement)
-
-/-- A part of a fit as text. -/
-def fitReasonText : FitReason → String
-  | .domain => "domain"
-  | .accuracy => "accuracy"
-  | .site => "site"
-
-/-- A refusal of a plan as text. -/
-def planRefusalText : Refusal → String
-  | .siteUnavailable s => s!"site {siteName s} unavailable"
-  | .unmetAssurance r => s!"unmet {r.claim}"
-  | .notLowerable msg => s!"not lowerable: {msg}"
-  | .siteMismatch p r => s!"planned for {siteName p}, asked for {siteName r}"
-  | .invalidName n => s!"invalid name {n}"
-
-/-- Why an offer was dropped, as text. -/
-def dropReasonText : DropReason → String
-  | .reservedClaim id => s!"an entry has the code link's claim id {id}"
-  | .unfit why => s!"unfit ({fitReasonText why})"
-  | .fitUnknown why => s!"fit unknown ({fitReasonText why})"
-  | .noFit => "no entry fits"
-  | .ambiguous n => s!"{n} entries fit"
-  | .siteUnavailable s => s!"site {siteName s} unavailable"
-  | .noProof => "no proof"
-  | .notGenerated r => s!"not generated: {planRefusalText r}"
-  | .unmetAssurance f => s!"unmet {f.map (·.claim)}"
-
-/-- Why the selection chose nothing, as text. -/
-def selectionReasonText : Offer.RefusalReason → String
-  | .profileUnsupported => "the profile is not empty"
-  | .reservedClaim id => s!"a further requirement has the code link's claim id {id}"
-  | .missingObjective mt => s!"no value of {mt.name} for a feasible offer"
-  | .notChosen => "no candidate chosen"
-
-/-- Why `Offer.generate` refused, as text. -/
-def generationRefusalText : Offer.GenerationRefusal → String
-  | .collisions cs => s!"offers share one candidate: {cs.map (·.labels)}"
-  | .selection _ dropped reason =>
-    s!"{selectionReasonText reason}; dropped: {dropped.map (dropReasonText ·.2)}"
-  | .profileUnsupported => "the profile is not empty"
-
-/-- A refusal as text. -/
-def EvidenceRefusal.text : EvidenceRefusal → String
-  | .derivation rs => "no claims derived: " ++ "; ".intercalate (rs.map (·.text))
-  | .unverified f => "not verified: " ++ "; ".intercalate f
-  | .audit p d => s!"the claims passed ({p}) are not the derived claims ({d})"
-  | .generation g => s!"generation refused ({generationRefusalText g})"
-  | .refutedOutside ids => s!"refuted outside the derivation: {ids}"
-  | .incomplete f => s!"incomplete against the inventory: {f.map (·.claim)}"
-
 /-- **A generation from derived claims**, with the claims it rests on and the report. -/
 structure Generation (input : GenerationInput m need conv) where
   generated : Offer.Generated m need conv
   claims : List Assurance.Claim
   report : AxiomReport input
+
+/-! ## The audit -/
+
+/-- **The audit, both ways**: the claims passed are the derived claims, as multisets. -/
+def audit (used derived : List Assurance.Claim) : Bool := used.isPerm derived
+
+theorem audit_iff {used derived : List Assurance.Claim} :
+    audit used derived = true ↔ used.Perm derived := List.isPerm_iff
+
+theorem audit_length {used derived : List Assurance.Claim} (h : audit used derived = true) :
+    used.length = derived.length :=
+  (audit_iff.1 h).length_eq
+
+/-- An added claim fails the audit, a duplicated one included. -/
+theorem audit_add (c : Assurance.Claim) (derived : List Assurance.Claim) :
+    audit (c :: derived) derived = false := by
+  cases h : audit (c :: derived) derived
+  · rfl
+  · have := audit_length h; simp at this
+
+/-- A dropped claim fails the audit. -/
+theorem audit_drop (c : Assurance.Claim) (used : List Assurance.Claim) :
+    audit used (c :: used) = false := by
+  cases h : audit used (c :: used)
+  · rfl
+  · have := audit_length h; simp at this
 
 end Evidentc.Realization.Evidence
 
@@ -390,17 +358,19 @@ def Offer.chosenProfile (input : GenerationInput m need conv) (g : Offer.Generat
     Assurance.Profile :=
   g.chosen.offer.feasibleProfile g.chosen.member input g.code
 
-/-- The judgement before generation: audit, generate with the derived claims, outside
-refutations, outside inventory. Private: outside this module it gives no code. -/
-private def checked (d : Derived input) (inv : Assurance.ClaimInventory)
+/-- The judgement before generation: the inventory required, audit, generate with the derived
+claims, outside refutations, completeness. Private: outside this module it gives no code. -/
+private def checked (d : Derived input) (inv? : Option Assurance.ClaimInventory)
     (refuted : List Assurance.Claim) : Except EvidenceRefusal (Offer.Generated m need conv) :=
+  if inventoryMissing d.environments inv? then .error .inventoryRequired else
   if audit input.claims d.claims then
     match Offer.generate { input with claims := d.claims } with
     | .error r => .error (.generation r)
     | .ok g =>
       match (Offer.chosenProfile input g).filter (fun r => refuted.any (·.id == r.claim)) with
       | [] =>
-        match Assurance.checkComplete inv d.claims (Offer.chosenProfile input g) with
+        match Assurance.checkComplete (inventoryFor inv? d.claims) d.claims
+            (Offer.chosenProfile input g) with
         | .met => .ok g
         | .unmet f => .error (.incomplete f)
       | hit@(_ :: _) => .error (.refutedOutside (hit.map (·.claim)))
@@ -409,96 +379,108 @@ private def checked (d : Derived input) (inv : Assurance.ClaimInventory)
 /-- **Generate from derived claims**: refuse unless every verdict of the report is `pass`, then
 the judgement of `judge`; the result carries the claims and the report. -/
 def Offer.generateDerived (d : Derived input) (r : AxiomReport input)
-    (inv : Assurance.ClaimInventory) (refuted : List Assurance.Claim) :
+    (inv? : Option Assurance.ClaimInventory) (refuted : List Assurance.Claim) :
     Except EvidenceRefusal (Generation input) :=
-  if r.passed then (checked d inv refuted).map fun g => ⟨g, d.claims, r⟩
+  if r.passed then (checked d inv? refuted).map fun g => ⟨g, d.claims, r⟩
   else .error (.unverified r.failing)
 
-variable {d : Derived input} {inv : Assurance.ClaimInventory} {refuted : List Assurance.Claim}
-  {g : Offer.Generated m need conv}
+variable {d : Derived input} {inv? : Option Assurance.ClaimInventory}
+  {refuted : List Assurance.Claim} {g : Offer.Generated m need conv}
 
-private theorem checked_ok (h : checked d inv refuted = .ok g) :
-    input.claims.Perm d.claims ∧ Offer.generate { input with claims := d.claims } = .ok g ∧
+private theorem checked_ok (h : checked d inv? refuted = .ok g) :
+    inventoryMissing d.environments inv? = false ∧
+      input.claims.Perm d.claims ∧ Offer.generate { input with claims := d.claims } = .ok g ∧
       (∀ r ∈ Offer.chosenProfile input g, ∀ c ∈ refuted, c.id ≠ r.claim) ∧
-      Assurance.checkComplete inv d.claims (Offer.chosenProfile input g) = .met := by
+      Assurance.checkComplete (inventoryFor inv? d.claims) d.claims
+        (Offer.chosenProfile input g) = .met := by
   unfold checked at h
   split at h
-  · next ha =>
-    split at h
-    · cases h
-    · next g' hg =>
-      split at h
-      · next hnil =>
-        split at h
-        · next hm =>
-          cases h
-          refine ⟨audit_iff.1 ha, hg, ?_, hm⟩
-          intro r hr c hc hid
-          have := List.filter_eq_nil_iff.1 hnil r hr
-          exact this (List.any_eq_true.2 ⟨c, hc, beq_iff_eq.2 hid⟩)
-        · cases h
-      · cases h
   · cases h
+  · next hinv =>
+    split at h
+    · next ha =>
+      split at h
+      · cases h
+      · next g' hg =>
+        split at h
+        · next hnil =>
+          split at h
+          · next hm =>
+            cases h
+            refine ⟨by simpa using hinv, audit_iff.1 ha, hg, ?_, hm⟩
+            intro r hr c hc hid
+            have := List.filter_eq_nil_iff.1 hnil r hr
+            exact this (List.any_eq_true.2 ⟨c, hc, beq_iff_eq.2 hid⟩)
+          · cases h
+        · cases h
+    · cases h
 
 variable {r : AxiomReport input} {res : Generation input}
 
 /-- **Generation refuses unless every verdict is `pass`.** -/
-theorem Offer.generateDerived_passed (h : Offer.generateDerived d r inv refuted = .ok res) :
+theorem Offer.generateDerived_passed (h : Offer.generateDerived d r inv? refuted = .ok res) :
     r.passed = true ∧ res.report = r ∧ res.claims = d.claims := by
   unfold Offer.generateDerived at h
   cases hp : r.passed with
   | false => simp [hp] at h
   | true =>
     simp only [hp, ite_true] at h
-    cases hc : checked d inv refuted with
+    cases hc : checked d inv? refuted with
     | error e => rw [hc] at h; cases h
     | ok g => rw [hc] at h; cases h; exact ⟨rfl, rfl, rfl⟩
 
 /-- A verdict `fail` or `unchecked` refuses. -/
 theorem Offer.generateDerived_unverified (hp : r.passed = false) :
-    Offer.generateDerived d r inv refuted = .error (.unverified r.failing) := by
+    Offer.generateDerived d r inv? refuted = .error (.unverified r.failing) := by
   simp [Offer.generateDerived, hp]
 
-/-- **What generation from derived claims accepts**: every verdict `pass`; claims passed equal
-to the derived claims as multisets; a generation of the input with the derived claims; no
-outside refutation with the id of a requirement asked of the offer chosen; the derived claims
-complete against the outside inventory. -/
-theorem Offer.generateDerived_ok (h : Offer.generateDerived d r inv refuted = .ok res) :
-    r.passed = true ∧ input.claims.Perm d.claims ∧
+/-- **What generation from derived claims accepts**: every verdict `pass`; an outside
+inventory unless one environment is asked at each site; claims passed equal to the derived
+claims as multisets; a generation of the input with the derived claims; no outside refutation
+with the id of a requirement asked of the offer chosen; the derived claims complete against
+the inventory. -/
+theorem Offer.generateDerived_ok (h : Offer.generateDerived d r inv? refuted = .ok res) :
+    r.passed = true ∧ inventoryMissing d.environments inv? = false ∧
+      input.claims.Perm d.claims ∧
       Offer.generate { input with claims := d.claims } = .ok res.generated ∧
       (∀ q ∈ Offer.chosenProfile input res.generated, ∀ c ∈ refuted, c.id ≠ q.claim) ∧
-      Assurance.checkComplete inv d.claims (Offer.chosenProfile input res.generated) = .met := by
+      Assurance.checkComplete (inventoryFor inv? d.claims) d.claims
+        (Offer.chosenProfile input res.generated) = .met := by
   have hp := (Offer.generateDerived_passed h).1
   unfold Offer.generateDerived at h
   simp only [hp, ite_true] at h
-  cases hc : checked d inv refuted with
+  cases hc : checked d inv? refuted with
   | error e => rw [hc] at h; cases h
   | ok g =>
     rw [hc] at h; cases h
     exact ⟨hp, checked_ok hc⟩
 
+/-- **Without an outside inventory, more than one environment asked at a site refuses.** -/
+theorem Offer.generateDerived_inventoryRequired
+    (hm : inventoryMissing d.environments inv? = true) :
+    Offer.generateDerived d r inv? refuted ≠ .ok res := fun h => by
+  have := (Offer.generateDerived_ok h).2.1
+  rw [hm] at this
+  cases this
+
 /-- **Generation from derived claims never rests on a `proven` claim.** -/
-theorem Offer.generateDerived_not_proven (h : Offer.generateDerived d r inv refuted = .ok res) :
+theorem Offer.generateDerived_not_proven (h : Offer.generateDerived d r inv? refuted = .ok res) :
     ∀ c ∈ input.claims, c.status ≠ .proven := fun c hc =>
-  derive_not_proven d c ((Offer.generateDerived_ok h).2.1.mem_iff.1 hc)
+  derive_not_proven d c ((Offer.generateDerived_ok h).2.2.1.mem_iff.1 hc)
 
 /-- **An outside refutation with the id of a requirement asked refuses**, whatever its subject,
 its range and its stated level. -/
 theorem Offer.generateDerived_refuted_outside {c : Assurance.Claim} {q : Assurance.Requirement}
     (hc : c ∈ refuted) (hq : q ∈ Offer.chosenProfile input res.generated)
-    (hqc : c.id = q.claim) : Offer.generateDerived d r inv refuted ≠ .ok res :=
-  fun h => (Offer.generateDerived_ok h).2.2.2.1 q hq c hc hqc
+    (hqc : c.id = q.claim) : Offer.generateDerived d r inv? refuted ≠ .ok res :=
+  fun h => (Offer.generateDerived_ok h).2.2.2.2.1 q hq c hc hqc
 
-/-- **Complete against the outside inventory.** -/
-theorem Offer.generateDerived_inventory (h : Offer.generateDerived d r inv refuted = .ok res) :
+/-- **Complete against the inventory**: the outside one when given, else the derived one. -/
+theorem Offer.generateDerived_inventory (h : Offer.generateDerived d r inv? refuted = .ok res) :
     ∀ q ∈ Offer.chosenProfile input res.generated,
-      d.claims.countP q.reads = inv q.claim q.subject :=
-  fun q hq => (Assurance.checkComplete_met_iff.1 (Offer.generateDerived_ok h).2.2.2.2 q hq).1
-
-/-- **No generation from derived claims has further requirements**: they are not derived. -/
-theorem Offer.generateDerived_further (_h : Offer.generateDerived d r inv refuted = .ok res) :
-    input.request.further = [] :=
-  derived_further d
+      d.claims.countP q.reads = inventoryFor inv? d.claims q.claim q.subject :=
+  fun q hq =>
+    (Assurance.checkComplete_met_iff.1 (Offer.generateDerived_ok h).2.2.2.2.2 q hq).1
 
 end Evidentc.Realization
 
@@ -511,50 +493,9 @@ variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention n
 
 /-- **The judgement before generation**: the `CandidateId` generation would return, or why not.
 It returns no code. -/
-def judge (d : Derived input) (inv : Assurance.ClaimInventory) (refuted : List Assurance.Claim) :
-    Except EvidenceRefusal CandidateId :=
-  (Realization.checked d inv refuted).map (·.chosen.offer.candidateId)
-
-/-- A status as text. -/
-def statusText : Assurance.Status → String
-  | .proven => "proven"
-  | .tested => "tested"
-  | .assumed => "assumed"
-  | .unknown => "unknown"
-  | .refuted => "refuted"
-
-/-- **Why each run's claims do not support generation**: for each run asked whose derived
-claims are not all `tested`, the offer, the environment and each such claim with its status
-and evidence (the failure, the mismatches, or why the file is unreadable). -/
-def Derived.reasons (d : Derived input) : List String :=
-  d.sets.filterMap fun (k, cs) =>
-    match cs.filter (·.status != .tested) with
-    | [] => none
-    | bad => some (s!"{k.offer.label} in {k.environment}: " ++
-        "; ".intercalate (bad.map fun c => s!"{c.id} {statusText c.status}: {c.evidence}"))
-
-/-- A refusal with the reasons of each run when the generation refused. -/
-def refusalText (d : Derived input) : EvidenceRefusal → String
-  | .generation r =>
-    (EvidenceRefusal.generation r).text ++
-      (match d.reasons with
-        | [] => ""
-        | rs => ": " ++ " | ".intercalate rs)
-  | e => e.text
-
-/-- Whether a character is escaped before a refusal is printed: a control character
-(U+0000–U+001F, U+007F) or a line or paragraph separator (U+2028, U+2029). -/
-def escaped (c : Char) : Bool :=
-  c.toNat < 0x20 || c.toNat == 0x7F || c.toNat == 0x2028 || c.toNat == 0x2029
-
-/-- A text with each `escaped` character written `\u{XXXX}` (four hex digits), so a value read
-from a file cannot break or recolour the line it is printed on. -/
-def escapeControl (s : String) : String :=
-  s.foldl (fun acc c =>
-    if escaped c then
-      let ds := Nat.toDigits 16 c.toNat
-      acc ++ "\\u{" ++ String.ofList (List.replicate (4 - ds.length) '0' ++ ds) ++ "}"
-    else acc.push c) ""
+def judge (d : Derived input) (inv? : Option Assurance.ClaimInventory)
+    (refuted : List Assurance.Claim) : Except EvidenceRefusal CandidateId :=
+  (Realization.checked d inv? refuted).map (·.chosen.offer.candidateId)
 
 /-- The encoding of the offer at position `i` of the job's input: what the kernel computes. -/
 def Job.keyAt (job : Job m need conv) (i : Nat) : Option (List Nat) :=
@@ -579,16 +520,14 @@ structure Accepted where
 
 /-- **The one evaluation of a job**: the position in the input's offers of the offer the
 judgement chose, with what `Accepted` holds of it, or why nothing was chosen, escaped
-(`escapeControl`). A submission whose inventory is missing (`Submission.inventoryMissing`)
-refuses first. The command evaluates this once, compares `Job.keyAt` and `Job.textAt` at the
-returned position in the kernel, and stores the returned text (`Job.choose_ok`). -/
+(`escapeControl`). The command evaluates this once, compares `Job.keyAt` and `Job.textAt` at
+the returned position in the kernel, and stores the returned text (`Job.choose_ok`). -/
 def Job.choose (job : Job m need conv) : Except String (Nat × Accepted) :=
-  if job.submission.inventoryMissing then .error inventoryRequired else
-  match derive job.input job.submission.references job.submission.environments
+  match deriveClaims job.input job.submission.references job.submission.environments
       job.submission.runs with
   | .error rs => .error (escapeControl (EvidenceRefusal.derivation rs).text)
   | .ok d =>
-    match Realization.checked d (job.submission.inventoryFor d.claims) job.submission.refuted with
+    match Realization.checked d job.submission.inventory job.submission.refuted with
     | .error e => .error (escapeControl (refusalText d e))
     | .ok g =>
       match job.input.offers.findIdx? (·.candidateId == g.chosen.offer.candidateId) with
@@ -605,11 +544,11 @@ at the returned position, the encoding (`Job.keyAt`) and the printed text (`Job.
 the kernel compares are the returned ones. -/
 theorem Job.choose_ok {job : Job m need conv} {i : Nat} {a : Accepted}
     (h : job.choose = .ok (i, a)) :
-    job.submission.inventoryMissing = false ∧
-    ∃ d g, derive job.input job.submission.references job.submission.environments
+    inventoryMissing job.submission.environments job.submission.inventory = false ∧
+    ∃ d g, deriveClaims job.input job.submission.references job.submission.environments
         job.submission.runs = .ok d ∧
       (∀ r : AxiomReport job.input, r.passed = true →
-        Offer.generateDerived d r (job.submission.inventoryFor d.claims) job.submission.refuted =
+        Offer.generateDerived d r job.submission.inventory job.submission.refuted =
           .ok ⟨g, d.claims, r⟩) ∧
       a.label = g.chosen.offer.label ∧ a.text = g.code.print ∧ a.digest = Offer.textRef a.text ∧
       a.key = g.chosen.offer.candidateId.encode ∧
@@ -617,34 +556,35 @@ theorem Job.choose_ok {job : Job m need conv} {i : Nat} {a : Accepted}
   unfold Job.choose at h
   split at h
   · cases h
-  · next hinv =>
+  · next d hd =>
     split at h
     · cases h
-    · next d hd =>
+    · next g hg =>
       split at h
       · cases h
-      · next g hg =>
-        split at h
-        · cases h
-        · next i' hi =>
-          cases h
-          obtain ⟨hlt, hp, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hi
-          have hid : job.input.offers[i].candidateId = g.chosen.offer.candidateId := by
-            simpa using hp
-          obtain ⟨-, hgen, -, -⟩ := checked_ok hg
-          obtain ⟨-, -, -, -, -, -, -, hck, -⟩ := Offer.generate_ok hgen
-          have hcode : g.chosen.offer.code? job.input.name = .ok g.code :=
-            (Plan.check_ok_iff.1 hck).1
-          refine ⟨by simpa using hinv, d, g, hd, fun r hr => ?_, rfl, rfl, rfl, rfl, ?_, ?_⟩
-          · simp [Offer.generateDerived, hr, hg]; rfl
-          · simp [Job.keyAt, List.getElem?_eq_getElem hlt, hid]
-          · simp [Job.textAt, List.getElem?_eq_getElem hlt,
-              (Offer.code?_of_candidateId hid job.input.name).1, hcode]
+      · next i' hi =>
+        cases h
+        obtain ⟨hlt, hp, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hi
+        have hid : job.input.offers[i].candidateId = g.chosen.offer.candidateId := by
+          simpa using hp
+        obtain ⟨hinv, -, hgen, -, -⟩ := checked_ok hg
+        rw [(deriveClaims_ok hd).2.1] at hinv
+        obtain ⟨-, -, -, -, -, -, -, hck, -⟩ := Offer.generate_ok hgen
+        have hcode : g.chosen.offer.code? job.input.name = .ok g.code :=
+          (Plan.check_ok_iff.1 hck).1
+        refine ⟨hinv, d, g, hd, fun r hr => ?_, rfl, rfl, rfl, rfl, ?_, ?_⟩
+        · simp [Offer.generateDerived, hr, hg]; rfl
+        · simp [Job.keyAt, List.getElem?_eq_getElem hlt, hid]
+        · simp [Job.textAt, List.getElem?_eq_getElem hlt,
+            (Offer.code?_of_candidateId hid job.input.name).1, hcode]
 
-/-- **A missing inventory refuses**, before anything is derived. -/
+/-- **A missing inventory refuses**: nothing is chosen. -/
 theorem Job.choose_inventoryMissing {job : Job m need conv}
-    (h : job.submission.inventoryMissing = true) : job.choose = .error inventoryRequired := by
-  simp [Job.choose, h]
+    (h : inventoryMissing job.submission.environments job.submission.inventory = true)
+    (i : Nat) (a : Accepted) : job.choose ≠ .ok (i, a) := fun hc => by
+  have := (Job.choose_ok hc).1
+  rw [h] at this
+  cases this
 
 /-- **A generated text with its record**, the constant that `#generate_with_evidence job as
 name` adds on acceptance and only then. Its constructor is private: the command builds it. The
@@ -667,190 +607,6 @@ structure GeneratedText (input : GenerationInput m need conv) where
 /-! ## The command -/
 
 open Lean Elab Command Term Meta
-
-/-- The axioms a gated constant may depend on: Lean's three standard axioms. -/
-def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
-
-/-- The axioms of `axs` outside the standard ones, in the order of their names. -/
-def outsideStandard (axs : Array Name) : List Name :=
-  (axs.toList.filter fun a => !standardAxioms.contains a).mergeSort fun a b =>
-    a.toString ≤ b.toString
-
-/-- A verdict as a term. -/
-def GateVerdict.toExpr : GateVerdict → Expr
-  | .pass => mkConst ``GateVerdict.pass
-  | .fail w => mkApp (mkConst ``GateVerdict.fail) (Lean.toExpr w)
-  | .unchecked w => mkApp (mkConst ``GateVerdict.unchecked) (Lean.toExpr w)
-
-/-- Every constant reached from `roots` through the types and values of constants. -/
-def reached (env : Environment) (roots : List Name) : Option (Array Name) := Id.run do
-  let csimp := Compiler.CSimp.ext.getState env
-  let mut seen : Std.HashSet Name := {}
-  let mut todo := roots
-  let mut out := #[]
-  let mut fuel := 1000000
-  while fuel > 0 do
-    fuel := fuel - 1
-    match todo with
-    | [] => return some out
-    | n :: rest =>
-      todo := rest
-      if seen.contains n then continue
-      seen := seen.insert n
-      out := out.push n
-      if let some info := env.find? n then
-        let used := info.type.getUsedConstants ++ (info.value?.map (·.getUsedConstants)).getD #[]
-        todo := used.toList ++ todo
-      -- What compiled code runs in place of `n`: the constants of its csimp theorem's type,
-      -- and its `@[implemented_by]` target (so a generated `ctorIdx._impl` is scanned too).
-      if let some e := csimp.map.find? n then
-        if let some thm := env.find? e.thmName then
-          todo := thm.type.getUsedConstants.toList ++ todo
-      if let some target := Compiler.implementedByAttr.getParam? env n then
-        todo := target :: todo
-  -- The limit was reached before the walk ended: no partial closure is returned.
-  return none
-
-/-- **The modules of the core library**, among the modules of `names`: a module under `Init`,
-`Std` or `Lean` whose `.olean`, found on the search path as an import finds it, lies under the
-toolchain's own library directory. A module whose file is not found there, or whose path
-cannot be read, is not in the set, and is scanned. -/
-def coreModules (env : Environment) (names : Array Name) : IO (Std.HashSet Nat) := do
-  let lib ← IO.FS.realPath (← getLibDir (← getBuildDir))
-  let sp ← searchPathRef.get
-  let mut seen : Std.HashSet Nat := {}
-  let mut core : Std.HashSet Nat := {}
-  for n in names do
-    let some idx := env.getModuleIdxFor? n | continue
-    if seen.contains idx.toNat then continue
-    seen := seen.insert idx.toNat
-    let m := env.header.moduleNames[idx.toNat]!
-    let root := m.getRoot
-    unless root == `Init || root == `Std || root == `Lean do continue
-    try
-      let some p ← sp.findWithExt "olean" m | continue
-      let rp ← IO.FS.realPath p
-      if rp.toString.startsWith (lib.toString ++ "/") then core := core.insert idx.toNat
-    catch _ => pure ()
-  return core
-
-/-- A constant whose substitution marks are scanned: every constant except those declared in a
-module of `core`, whichever module declares it, with or without a declaration range. -/
-def scanned (env : Environment) (core : Std.HashSet Nat) (n : Name) : Bool :=
-  match env.getModuleIdxFor? n with
-  | none => true
-  | some idx => !core.contains idx.toNat
-
-/-- The type, the value and the `_impl` value Lean's `mkCtorIdx` builds for an inductive with
-more than one constructor (`Lean/Meta/Constructions/CtorIdx.lean` of the toolchain, rebuilt
-step by step without adding a declaration). -/
-def expectedCtorIdx (indName : Name) : MetaM (Option (Expr × Expr × Expr)) := do
-  let some (.inductInfo info) := (← getEnv).find? indName | return none
-  unless info.numCtors > 1 do return none
-  let casesOnName := mkCasesOnName indName
-  let us := info.levelParams.map mkLevelParam
-  forallBoundedTelescope info.type (info.numParams + info.numIndices) fun xs _ => do
-  withImplicitBinderInfos xs do
-    let params : Array Expr := xs[:info.numParams]
-    let indices : Array Expr := xs[info.numParams:]
-    let indType := mkAppN (Lean.mkConst indName us) xs
-    let natType := Lean.mkConst ``Nat
-    let declType ← mkForallFVars xs (← mkArrow indType natType)
-    let declValue ← withLocalDeclD `x indType fun x => do
-      let motive ← mkLambdaFVars (indices.push x) natType
-      let mut value := Lean.mkConst casesOnName (Level.one :: us)
-      value := mkAppN value params
-      value := mkApp value motive
-      value := mkAppN value indices
-      value := mkApp value x
-      for c in info.ctors do
-        let cInfo ← getConstInfoCtor c
-        let cType ← instantiateForall cInfo.type params
-        let alt ← forallBoundedTelescope cType cInfo.numFields fun ys _ =>
-          mkLambdaFVars ys <| mkRawNatLit cInfo.cidx
-        value := mkApp value alt
-      mkLambdaFVars (xs.push x) value
-    let implValue ← forallTelescope declType fun args _ => do
-      let discr := args[args.size - 1]!
-      let ty ← inferType discr
-      mkLambdaFVars args (mkApp2 (Lean.mkConst ``getObjTagNat [← getLevel ty]) ty discr)
-    return some (declType, declValue, implValue)
-
-/-- **The `ctorIdx` Lean generates for an inductive `T`**: `n` is `T.ctorIdx`, its type and
-value are equal (`==` on `Expr`) to what `mkCtorIdx` builds for `T` (`expectedCtorIdx`), its
-`@[implemented_by]` target is `n._impl`, and `n._impl` is an unsafe definition of the same type
-whose value is equal to the one `mkCtorIdx` builds (`getObjTagNat` of the argument) and which
-carries no `@[implemented_by]`, `@[extern]` or `@[csimp]`, as the environment holds them when the
-command runs (so one attached later by `attribute [...]` counts). A definition with the same
-terms written by hand under `set_option genCtorIdx false` is the same function, so it is
-accepted alike. -/
-def generatedCtorIdx (n : Name) : MetaM Bool := do
-  let env ← getEnv
-  let .str t "ctorIdx" := n | return false
-  let some (.inductInfo ind) := env.find? t | return false
-  let some (.defnInfo d) := env.find? n | return false
-  unless d.levelParams == ind.levelParams do return false
-  unless Compiler.implementedByAttr.getParam? env n == some (n ++ `_impl) do return false
-  let some (.defnInfo im) := env.find? (n ++ `_impl) | return false
-  unless im.safety == .unsafe && im.levelParams == ind.levelParams do return false
-  -- `_impl` itself carries no substitution, whenever it was attached.
-  if (Compiler.implementedByAttr.getParam? env (n ++ `_impl)).isSome ||
-      isExtern env (n ++ `_impl) ||
-      ((Compiler.CSimp.ext.getState env).map.find? (n ++ `_impl)).isSome then
-    return false
-  let some (ty, value, implValue) ← expectedCtorIdx t | return false
-  return d.type == ty && d.value == value && im.type == ty && im.value == implValue
-
-/-- **An opaque that `partial def` produced, in an imported module of the library**: the
-opaque is safe, and Lean's `n._unsafe_rec` (a definition of safety `partial` in the same
-module, the body that compiled code runs) exists beside it; and the module is imported (not
-the one being elaborated) and under the root `Evidentc`. -/
-def trustedPartial (env : Environment) (n : Name) : Bool :=
-  let fromPartial := match env.find? n, env.find? (n ++ `_unsafe_rec) with
-    | some (.opaqueInfo o), some (.defnInfo d) =>
-      !o.isUnsafe && d.safety == .partial &&
-        env.getModuleIdxFor? n == env.getModuleIdxFor? (n ++ `_unsafe_rec)
-    | _, _ => false
-  fromPartial && match env.getModuleIdxFor? n with
-    | none => false
-    | some idx => (env.header.moduleNames[idx.toNat]!).getRoot == `Evidentc
-
-/-- The substitution marks of the constants scanned: `implemented_by`, `extern` and an `opaque`
-other than a trusted partial (each a mark); the trusted partials; and the `csimp` replacements
-with the theorems behind them, which the command judges by their axioms. -/
-def substitutionMarks (env : Environment) (core : Std.HashSet Nat) (generated : Std.HashSet Name)
-    (names : Array Name) : List String × List String × List (Name × Name) := Id.run do
-  let csimp := Compiler.CSimp.ext.getState env
-  let mut bad := []
-  let mut partials := []
-  let mut csimps := []
-  for n in names do
-    unless scanned env core n do continue
-    if (Compiler.implementedByAttr.getParam? env n).isSome && !generated.contains n then
-      bad := s!"implemented_by {n}" :: bad
-    if isExtern env n then bad := s!"extern {n}" :: bad
-    if let some e := csimp.map.find? n then csimps := (n, e.thmName) :: csimps
-    if let some (.opaqueInfo _) := env.find? n then
-      if trustedPartial env n then partials := s!"trusted partial: {n}" :: partials
-      else bad := s!"opaque {n}" :: bad
-  return (bad.reverse, partials.reverse, csimps.reverse)
-
-/-- What `#generate_with_evidence job as name` records on acceptance: the constant's name, the
-digest it holds and the job. -/
-structure GeneratedRecord where
-  name : Name
-  digest : String
-  job : Name
-  deriving Inhabited
-
-/-- **The record of generated constants**, persistent across imports and written by
-`#generate_with_evidence … as name` alone in this library. -/
-initialize generatedExt :
-    SimplePersistentEnvExtension GeneratedRecord (NameMap GeneratedRecord) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := fun m r => m.insert r.name r
-    addImportedFn := fun as =>
-      as.foldl (fun m a => a.foldl (fun m r => m.insert r.name r) m) {} }
 
 /-- **Whether a `GeneratedText` constant came from the command**: `n` is recorded in
 `generatedExt`, its type is `GeneratedText` of the recorded job's input, the kernel finds its
@@ -882,7 +638,7 @@ def verifyGenerated (n : Name) : MetaM GeneratedRecord := do
 syntax (name := verifyGeneratedCmd) "#verify_generated " ident : command
 
 @[command_elab verifyGeneratedCmd]
-def elabVerifyGenerated : CommandElab
+private def elabVerifyGenerated : CommandElab
   | `(#verify_generated $i) => do
     let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo i
     let r ← liftTermElabM (verifyGenerated n)
@@ -896,7 +652,7 @@ syntax (name := generateWithEvidenceCmd)
   "#generate_with_evidence " ident (" as " ident)? : command
 
 @[command_elab generateWithEvidenceCmd]
-unsafe def elabGenerateWithEvidence : CommandElab
+private unsafe def elabGenerateWithEvidence : CommandElab
   | `(#generate_with_evidence $i $[as $out?]?) => do
     let name ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo i
     let env ← getEnv
@@ -911,35 +667,15 @@ unsafe def elabGenerateWithEvidence : CommandElab
     -- Every constant the command evaluates (`Job.choose`) or asks the kernel to reduce (`job`,
     -- `Job.keyAt`, `Job.textAt`): one list, for the axioms (1) and the mark scan (4).
     let roots := [name, ``Job.choose, ``Job.keyAt, ``Job.textAt]
-    -- 4. the mark scan, over the closure of the roots (the printer included). A `csimp`
-    -- replacement is accepted only when its theorem passes the axiom allowlist.
-    let scan : Option (List String × List String) ←
-      try
-        let some closure := reached env roots | throwError "the walk reached its limit"
-        let core ← coreModules env closure
-        let mut generated : Std.HashSet Name := {}
-        for n in closure do
-          if scanned env core n && (Compiler.implementedByAttr.getParam? env n).isSome then
-            if ← liftTermElabM (generatedCtorIdx n) then generated := generated.insert n
-        let (bad, partials, csimps) := substitutionMarks env core generated closure
-        let mut bad := bad
-        let mut accepted := []
-        for (f, thm) in csimps do
-          match outsideStandard (← collectAxioms thm) with
-          | [] => accepted := accepted ++ [s!"accepted csimp: {f} by {thm}"]
-          | out => bad := bad ++ [s!"csimp {f} (its theorem {thm} depends on {out})"]
-        pure (some (bad, partials ++ accepted))
-      catch _ => pure none
+    -- 4. the mark scan, over the closure of the roots (the printer included).
+    let scan ← liftTermElabM (markScan roots)
     let scanResult := scan.map (·.1)
     let trusted := (scan.map (·.2)).getD []
     -- 1. axioms.
     let axiomsV ←
       try
-        let mut out : List Name := []
-        for c in roots do
-          out := out ++ outsideStandard (← collectAxioms c)
-        pure (if out.isEmpty then GateVerdict.pass
-          else .fail s!"depends on {out.eraseDups}")
+        let out ← outsideAxioms roots
+        pure (if out.isEmpty then GateVerdict.pass else .fail s!"depends on {out}")
       catch _ => pure (GateVerdict.unchecked "the axioms were not collected")
     -- The one evaluation (`Job.choose`): its key and its text are what the kernel compares (2,
     -- 3), and its text is what `as name` stores.
@@ -967,12 +703,8 @@ unsafe def elabGenerateWithEvidence : CommandElab
             | some bad => .unchecked ("substitution marks " ++ ", ".intercalate bad)
             | none => .unchecked "the mark scan did not run"
         (cand, txt)
-    let textE : Expr := match textV with
-      | .kernel => Lean.mkConst ``TextCheck.kernel
-      | .markScan => Lean.mkConst ``TextCheck.markScan
-      | .unchecked w => mkApp (Lean.mkConst ``TextCheck.unchecked) (toExpr w)
     let reportE := mkAppN (Lean.mkConst ``AxiomReport.mk) ((args.push inputE) ++
-      #[toExpr name, axiomsV.toExpr, candV.toExpr, textE, toExpr (scanResult.getD []),
+      #[toExpr name, toExpr axiomsV, toExpr candV, toExpr textV, toExpr (scanResult.getD []),
         toExpr trusted])
     -- Accepted exactly when the report passes (`AxiomReport.passed_eq`); a report that passes
     -- has a chosen offer, since nothing chosen leaves the candidate `unchecked`.

@@ -83,9 +83,6 @@ variable {input : GenerationInput m need conv}
 def Keys.range (k : Keys input) : Assurance.Domain :=
   k.offer.lowering.range input.range.bounds.intervals
 
-/-- The parameter names of the lowered model, in order. -/
-def Keys.params (k : Keys input) : List String := k.offer.lowering.model.params
-
 /-- The requirements a run speaks to: `Offer.asks` of the entry, the code link then the entry's
 claim. -/
 def Keys.asks (k : Keys input) : List Assurance.Requirement :=
@@ -153,9 +150,9 @@ def Mismatch.text : Mismatch → String
 namespace Correspond
 
 /-- `[]` when `b` holds, else the mismatch `x`. -/
-def want (b : Bool) (x : Mismatch) : List Mismatch := if b then [] else [x]
+private def want (b : Bool) (x : Mismatch) : List Mismatch := if b then [] else [x]
 
-theorem want_eq_nil {b : Bool} {x : Mismatch} : want b x = [] ↔ b = true := by
+private theorem want_eq_nil {b : Bool} {x : Mismatch} : want b x = [] ↔ b = true := by
   cases b <;> simp [want]
 
 /-- Whether the coverage stated agrees with the counts and the size of the range. -/
@@ -166,12 +163,12 @@ def coverageOk (c : Result.Coverage) (samples size : Nat) : Bool :=
   | .sampled none => true
 
 /-- The mismatch of a coverage that does not agree. -/
-def coverageMismatch : Result.Coverage → Mismatch
+private def coverageMismatch : Result.Coverage → Mismatch
   | .exhaustive _ => .exhaustiveNotAll
   | .sampled _ => .distinctAboveSamples
 
 /-- **Every mismatch of the result `r` against the run `k`**, in a fixed order. -/
-def mismatches (k : Keys input) (refs : References) (r : Result) : List Mismatch :=
+private def mismatches (k : Keys input) (refs : References) (r : Result) : List Mismatch :=
   want (r.subject == k.subjectRef) .otherSubject ++
   want (r.entry == k.claim) .otherEntry ++
   want (r.environment == k.environment) .otherEnvironment ++
@@ -185,35 +182,21 @@ def mismatches (k : Keys input) (refs : References) (r : Result) : List Mismatch
   want (r.planned ≤ rangeSize k.range) .plannedAboveRange ++
   want (coverageOk r.coverage r.samples (rangeSize k.range)) (coverageMismatch r.coverage)
 
-/-- **A result that corresponds**: its counts, the size of the range, whether it was
-exhaustive, and what it says. -/
+/-- **A result that corresponds**: the result, and the size of the range it was checked
+against. -/
 structure Checked where
-  planned : Nat
-  samples : Nat
+  result : Result
   size : Nat
-  exhaustive : Bool
-  said : String
-  trusted : String
   deriving DecidableEq, Repr
-
-/-- The text of a result's notes, `trusted` and `inputs` apart. -/
-def said (r : Result) : String :=
-  "; ".intercalate (((r.notes.filter (!["trusted", "inputs"].contains ·.1)) ++
-      [("reference_sha256", r.reference), ("control_differ", toString r.controlDiffer)]).map
-    fun (key, v) => s!"{key}: {v}")
 
 /-- **Check that the result `r` corresponds to the run `k`**: every mismatch, or what it ran. -/
 def check (k : Keys input) (refs : References) (r : Result) : Except (List Mismatch) Checked :=
-  if (mismatches k refs r).isEmpty then
-    .ok { planned := r.planned, samples := r.samples, size := rangeSize k.range
-          exhaustive := match r.coverage with | .exhaustive _ => true | .sampled _ => false
-          said := s!"{(r.notes.lookup "inputs").getD ""}; {said r}"
-          trusted := (r.notes.lookup "trusted").getD "" }
+  if (mismatches k refs r).isEmpty then .ok { result := r, size := rangeSize k.range }
   else .error (mismatches k refs r)
 
 variable {k : Keys input} {refs : References} {r : Result} {c : Checked}
 
-theorem mismatches_nil (h : check k refs r = .ok c) : mismatches k refs r = [] := by
+private theorem mismatches_nil (h : check k refs r = .ok c) : mismatches k refs r = [] := by
   unfold check at h
   cases hm : (mismatches k refs r).isEmpty with
   | true => exact List.isEmpty_iff.1 hm
@@ -227,7 +210,7 @@ theorem check_ok (h : check k refs r = .ok c) :
       r.controlDiffer ≤ r.samples ∧
       0 < r.planned ∧ r.samples ≤ r.planned ∧ r.planned ≤ rangeSize k.range ∧
       coverageOk r.coverage r.samples (rangeSize k.range) = true ∧
-      c.planned = r.planned ∧ c.samples = r.samples ∧ c.size = rangeSize k.range := by
+      c.result = r ∧ c.size = rangeSize k.range := by
   have hm := mismatches_nil h
   unfold check at h
   simp only [hm, List.isEmpty_nil, ite_true] at h
@@ -235,7 +218,7 @@ theorem check_ok (h : check k refs r = .ok c) :
   simp only [mismatches, List.append_eq_nil_iff, want_eq_nil, beq_iff_eq, bne_iff_ne, ne_eq,
     List.contains_iff_mem, decide_eq_true_eq] at hm
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h7'⟩, h8⟩, h9⟩, h10⟩, h11⟩ := hm
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h7', h8, h9, h10, h11, rfl, rfl, rfl⟩
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h7', h8, h9, h10, h11, rfl, rfl⟩
 
 /-- **The digest is the printed text's**: an accepted result is about exactly the text the
 offer prints at its site. -/
@@ -245,24 +228,20 @@ theorem check_digest (h : check k refs r = .ok c) :
 
 /-- **An exhaustive result ran the whole range computed from the lowering**: its samples, its
 distinct inputs and its planned inputs are each `rangeSize` of `Lowering.range` of the input's
-intervals, and so is the size it reports. -/
+intervals, and so is the size it reports, of a result that holds that coverage. -/
 theorem check_exhaustive_size {d : Nat} (h : check k refs r = .ok c)
     (he : r.coverage = .exhaustive d) :
     r.samples = rangeSize (k.offer.lowering.range input.range.bounds.intervals) ∧
       d = rangeSize (k.offer.lowering.range input.range.bounds.intervals) ∧
       r.planned = rangeSize (k.offer.lowering.range input.range.bounds.intervals) ∧
       c.size = rangeSize (k.offer.lowering.range input.range.bounds.intervals) ∧
-      c.exhaustive = true := by
+      c.result.coverage = .exhaustive d := by
   have e : k.range = k.offer.lowering.range input.range.bounds.intervals := rfl
   rw [← e]
-  obtain ⟨-, -, -, -, -, -, -, -, -, hsp, hps, hcov, -, -, hsize⟩ := check_ok h
+  obtain ⟨-, -, -, -, -, -, -, -, -, hsp, hps, hcov, hres, hsize⟩ := check_ok h
   rw [he] at hcov
   simp only [coverageOk, Bool.and_eq_true, beq_iff_eq] at hcov
-  refine ⟨hcov.1, hcov.2, by omega, hsize, ?_⟩
-  unfold check at h
-  simp only [mismatches_nil h, List.isEmpty_nil, ite_true] at h
-  cases h
-  simp [he]
+  exact ⟨hcov.1, hcov.2, by omega, hsize, hres ▸ he⟩
 
 /-- **The counts of an accepted result**: something planned, no more samples than planned, no
 more planned than the range has, and the broken copy found at no more inputs than ran. -/
