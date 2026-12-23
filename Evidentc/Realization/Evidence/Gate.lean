@@ -48,13 +48,14 @@ Generation from derived claims goes through one command and one entry:
    above and `Job.chosenAt`, `Job.keyAt`, `Job.textAt`: every constant named in the type or
    the value of a constant reached, and, for a constant with a `@[csimp]` replacement, every
    constant named in the type of its csimp theorem (so the replacement compiled code runs is
-   reached too). A walk that reaches its limit gives `unchecked`. Every constant of the closure
-   is scanned, whether or not it has a declaration range, except those of a core module
-   (`coreModules`): a module under `Init`, `Std` or `Lean` whose `.olean`, found on the search
-   path, lies under the toolchain's library directory; a module of that name found anywhere
-   else is scanned. A mark is `@[implemented_by]`, `@[extern]`, an `opaque` other than a
-   trusted partial (below), or a `@[csimp]` replacement whose theorem depends on an axiom
-   outside `standardAxioms`. One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
+   reached too), and, for a constant with an `@[implemented_by]` target, that target. A walk
+   that reaches its limit gives `unchecked`. Every constant of the closure is scanned, whether
+   or not it has a declaration range, except those of a core module (`coreModules`): a module
+   under `Init`, `Std` or `Lean` whose `.olean`, found on the search path, lies under the
+   toolchain's library directory; a module of that name found anywhere else is scanned. A
+   mark is `@[implemented_by]`, `@[extern]`, an `opaque` other than a trusted partial
+   (below), or a `@[csimp]` replacement whose theorem depends on an axiom outside
+   `standardAxioms`. One `@[implemented_by]` is not a mark: a `T.ctorIdx` whose type
    and value, and whose target `T.ctorIdx._impl` with its value, are equal as terms to what
    Lean's `mkCtorIdx` builds for `T` (`generatedCtorIdx`, which rebuilds them). The marks are
    recorded in the report (`markList`), and what was accepted in `trusted`.
@@ -93,7 +94,9 @@ the four marks. What still rests on a name or a shape rather than on a term is a
 a trusted partial is recognised by its `._unsafe_rec` companion and its module's root name; a
 core module by the path of the file the search path finds, which is not the file actually
 loaded if the search path changed after the import; and a `ctorIdx` by equality with the terms
-Lean builds, which trusts that Lean's `_impl` (`getObjTagNat`) returns the constructor index.
+Lean builds and by the attributes its `_impl` holds when the command runs, which trusts that
+`getObjTagNat`, the core library's tag reader, returns the constructor index and that the
+compiler runs `_impl` as written when it carries none of those attributes.
 The case of a core module found outside the toolchain is tested only by a probe outside the
 library build: the library build cannot place a module under `Std`. These, and the other
 bypasses of a mark scan found by exploration in the design, are the **residual** of
@@ -457,10 +460,13 @@ def reached (env : Environment) (roots : List Name) : Option (Array Name) := Id.
       if let some info := env.find? n then
         let used := info.type.getUsedConstants ++ (info.value?.map (·.getUsedConstants)).getD #[]
         todo := used.toList ++ todo
-      -- What compiled code runs in place of `n`: the constants of its csimp theorem's type.
+      -- What compiled code runs in place of `n`: the constants of its csimp theorem's type,
+      -- and its `@[implemented_by]` target (so a generated `ctorIdx._impl` is scanned too).
       if let some e := csimp.map.find? n then
         if let some thm := env.find? e.thmName then
           todo := thm.type.getUsedConstants.toList ++ todo
+      if let some target := Compiler.implementedByAttr.getParam? env n then
+        todo := target :: todo
   -- The limit was reached before the walk ended: no partial closure is returned.
   return none
 
@@ -532,9 +538,11 @@ def expectedCtorIdx (indName : Name) : MetaM (Option (Expr × Expr × Expr)) := 
 /-- **The `ctorIdx` Lean generates for an inductive `T`**: `n` is `T.ctorIdx`, its type and
 value are equal (`==` on `Expr`) to what `mkCtorIdx` builds for `T` (`expectedCtorIdx`), its
 `@[implemented_by]` target is `n._impl`, and `n._impl` is an unsafe definition of the same type
-whose value is equal to the one `mkCtorIdx` builds (`getObjTagNat` of the argument). A
-definition with the same terms written by hand under `set_option genCtorIdx false` is the same
-function, so it is accepted alike. -/
+whose value is equal to the one `mkCtorIdx` builds (`getObjTagNat` of the argument) and which
+carries no `@[implemented_by]`, `@[extern]` or `@[csimp]`, as the environment holds them when the
+command runs (so one attached later by `attribute [...]` counts). A definition with the same
+terms written by hand under `set_option genCtorIdx false` is the same function, so it is
+accepted alike. -/
 def generatedCtorIdx (n : Name) : MetaM Bool := do
   let env ← getEnv
   let .str t "ctorIdx" := n | return false
@@ -544,6 +552,11 @@ def generatedCtorIdx (n : Name) : MetaM Bool := do
   unless Compiler.implementedByAttr.getParam? env n == some (n ++ `_impl) do return false
   let some (.defnInfo im) := env.find? (n ++ `_impl) | return false
   unless im.safety == .unsafe && im.levelParams == ind.levelParams do return false
+  -- `_impl` itself carries no substitution, whenever it was attached.
+  if (Compiler.implementedByAttr.getParam? env (n ++ `_impl)).isSome ||
+      isExtern env (n ++ `_impl) ||
+      ((Compiler.CSimp.ext.getState env).map.find? (n ++ `_impl)).isSome then
+    return false
   let some (ty, value, implValue) ← expectedCtorIdx t | return false
   return d.type == ty && d.value == value && im.type == ty && im.value == implValue
 

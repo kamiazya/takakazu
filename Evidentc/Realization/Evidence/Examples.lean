@@ -526,6 +526,49 @@ error: refuse Evidentc.Realization.Evidence.Examples.forgedImplJob: not verified
 #guard_msgs in
 #generate_with_evidence forgedImplJob
 
+set_option genCtorIdx false in
+/-- An inductive whose `ctorIdx` and `_impl` are the generated terms, with `@[implemented_by]`
+on the `_impl`. -/
+inductive ImplSwapped where | a | b
+
+/-- What compiled code runs in place of `ImplSwapped.ctorIdx._impl`. -/
+unsafe def implSeven (_ : ImplSwapped) : Nat := 7
+
+/-- The `_impl` Lean writes, replaced in compiled code. -/
+@[implemented_by implSeven]
+unsafe def ImplSwapped.ctorIdx._impl : ImplSwapped → Nat := fun x => getObjTagNat x
+
+@[implemented_by ImplSwapped.ctorIdx._impl]
+def ImplSwapped.ctorIdx : ImplSwapped → Nat :=
+  fun x => @ImplSwapped.casesOn (fun _ => Nat) x (nat_lit 0) (nat_lit 1)
+
+def implSwappedJob : Job scale needSmall wordConvention :=
+  if ImplSwapped.ctorIdx .a = 7 then goodJob else failJob
+
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.implSwappedJob: not verified: printed text unchecked: substitution marks implemented_by Evidentc.Realization.Evidence.Examples.ImplSwapped.ctorIdx, implemented_by Evidentc.Realization.Evidence.Examples.ImplSwapped.ctorIdx._impl
+-/
+#guard_msgs in
+#generate_with_evidence implSwappedJob
+
+/-- An inductive with the generated `ctorIdx`, whose `_impl` is given `@[implemented_by]`
+afterwards. -/
+inductive LaterSwapped where | a | b
+
+unsafe def laterSeven (_ : LaterSwapped) : Nat := 7
+attribute [implemented_by laterSeven] LaterSwapped.ctorIdx._impl
+
+/-- The good job whatever `ctorIdx` gives: compiled code inlines `_impl`, so the later
+attribute does not change what runs here, and only the mark can refuse. -/
+def laterSwappedJob : Job scale needSmall wordConvention :=
+  (fun (_ : Nat) => goodJob) (LaterSwapped.ctorIdx .a)
+
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.laterSwappedJob: not verified: printed text unchecked: substitution marks implemented_by Evidentc.Realization.Evidence.Examples.LaterSwapped.ctorIdx, implemented_by Evidentc.Realization.Evidence.Examples.LaterSwapped.ctorIdx._impl
+-/
+#guard_msgs in
+#generate_with_evidence laterSwappedJob
+
 /-- error: Unknown constant `Evidentc.Realization.Evidence.AxiomReport.mk` -/
 #guard_msgs in
 example : AxiomReport goodInput := AxiomReport.mk `x .pass .pass .markScan [] []
