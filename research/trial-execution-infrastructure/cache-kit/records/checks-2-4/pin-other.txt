@@ -1,0 +1,5 @@
+pin: commit fee578cefa04ec2d875954e787448a3b29d0167f, toolchain leanprover/lean4:v4.36.0, build at $SCRATCH/pins/cache-kit-build-fee578cefa04ec2d875954e787448a3b29d0167f
+lake build: exit 0, wall 969.9 s, peak RSS of the largest child 1867 MiB
+lines Built: 123, Replayed: 0; last: Build completed successfully (249 jobs).
+cache: 984 files, 128 MB
+manifest sha256: c29a070f79327a61b93e79d0b9193ec5f053cc0b784b27dc89533853c9c9865b

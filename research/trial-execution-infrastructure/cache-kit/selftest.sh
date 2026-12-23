@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Negative controls of the kit, each of which must be refused for its own reason.
 #
-#   selftest.sh OUTDIR CHECKOUT SCRATCH
+#   selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR
 #
 # OUTDIR is a cache made by pin.sh from CHECKOUT's commit; CHECKOUT is clean; SCRATCH is an
-# empty directory for the controls' copies. OUTDIR is never written: each control works on a
+# empty directory for the controls' copies. OTHER_OUTDIR is a cache that pin.sh made at another
+# commit, with the checkout at the same root (the cache-side "different commit" control). OUTDIR is never written: each control works on a
 # hard-linked copy (cp -al) in which the changed file is replaced, not edited in place. Scratch
 # checkouts are `git worktree add --detach` of CHECKOUT's repository and are removed at the end.
 # A control is DETECTED when the tool exits nonzero and its output names the expected reason.
 # Positive controls (the unchanged inputs pass) run first and last.
 set -uo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
-[ $# -eq 3 ] || { echo "usage: selftest.sh OUTDIR CHECKOUT SCRATCH" >&2; exit 2; }
-cache=$(cd "$1" && pwd) && co=$(cd "$2" && pwd) && sc=$(cd "$3" && pwd) || exit 2
+[ $# -eq 4 ] || { echo "usage: selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR" >&2; exit 2; }
+cache=$(cd "$1" && pwd) && co=$(cd "$2" && pwd) && sc=$(cd "$3" && pwd) && other=$(cd "$4" && pwd) || exit 2
 [ -z "$(ls -A "$sc")" ] || { echo "SCRATCH $sc is not empty" >&2; exit 2; }
 commit=$(git -C "$co" rev-parse HEAD)
 digest=$(sha256sum < "$cache/manifest.txt" | cut -c1-64)
@@ -69,6 +70,15 @@ expect "changed toolchain line (checkout)" "toolchain line differs" "$kit/verify
 worktree w3 "$commit^"
 expect "different commit ($(git -C "$co" rev-parse --short "$commit^"))" "commit differs" "$kit/verify.sh" "$cache" "$sc/w3"
 
+# 3b. a cache pinned at another commit, used on this checkout (same root, so only the commit and
+#     what the commit changed can differ)
+expect "cache pinned at another commit ($(sed -n 's/^commit //p' "$other/manifest.txt" | cut -c1-7))" \
+  "commit differs" "$kit/verify.sh" "$other" "$co"
+
+# 3c. the same commit at another checkout root (the cache is bound to the root it was pinned for)
+worktree w3c "$commit"
+expect "checkout at another root, same commit" "checkout root differs" "$kit/verify.sh" "$cache" "$sc/w3c"
+
 # 4. a missing variable (each required one unset, and one empty)
 worktree w4 "$commit"
 set_all=(CACHE_DIR="$cache" CACHE_MANIFEST_SHA256="$digest" CHECKOUT="$sc/w4" PKG_DIR=research/t7pkg)
@@ -119,6 +129,58 @@ replace "$sc/c8/manifest.txt" sed -i \
   "\$a file $(sha256sum < "$sc/c8/.lake/build/lib/lean/OfferTrial/T.olean" | cut -c1-64)  .lake/build/lib/lean/OfferTrial/T.olean"
 expect "cache with an OfferTrial path, listed in its manifest" "trial path in the cache" \
   "$kit/verify.sh" "$sc/c8" "$co"
+
+# 9. run.env, launch.sh and the stamp (trial 6 ANALYSIS-2.md, "Design", item 6). Every refused
+#    launch must start no step: the command would create a marker file.
+envfile() { # FILE TMPDIR [KEY=VALUE overrides; KEY= drops the key]
+  local f=$1 t=$2 k; shift 2
+  local lines=("CACHE_DIR=$cache" "CACHE_MANIFEST_SHA256=$digest" "CHECKOUT=$co" "PKG_DIR=research/t7pkg"
+    "TRIAL_TMPDIR=$t" "REQUIRE_CACHE=1" "HOME=$HOME" "PATH=$HOME/.elan/bin:/usr/bin:/bin" "LC_ALL=C"
+    "LEAN_NUM_THREADS=1" "RUSTUP_TOOLCHAIN=1.97.1")
+  mkdir -p "$t"; : > "$f"
+  for l in "${lines[@]}"; do
+    k=${l%%=*}
+    if printf '%s\n' "$@" | grep -q "^$k="; then
+      printf '%s\n' "$@" | grep "^$k=." >> "$f"
+    else echo "$l" >> "$f"; fi
+  done
+}
+pin_of() { sha256sum < "$1" | cut -c1-64; }
+marker() { echo "$sc/ran-$1"; }
+# launch_expect NAME REASON FILE PIN: refused for REASON, and the run's command never started.
+launch_expect() {
+  expect "$1" "$2" "$kit/launch.sh" "$3" "$4" -- touch "$(marker "$1")"
+  [ ! -e "$(marker "$1")" ] || { echo "    the command ran although the launch was refused"; fail=1; }
+}
+envfile "$sc/run.env" "$sc/tmp-ok"
+pin=$(pin_of "$sc/run.env")
+out=$("$kit/launch.sh" "$sc/run.env" "$pin" -- touch "$(marker ok)" 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && [ -e "$(marker ok)" ] && grep -q '^PRERUN: PASS' <<< "$out" && grep -q '^stampcheck: OK' <<< "$out"
+then echo "positive launch.sh with the registered run.env: PASSES (pre-run, stamp, stamp check, command ran)"
+else echo "positive launch.sh: FAILS (exit $rc)"; echo "$out" | sed 's/^/    /' | head -20; fail=1; fi
+envfile "$sc/run-missing.env" "$sc/tmp-m" PKG_DIR=
+launch_expect "run.env: a variable missing (PKG_DIR), file pinned as it is" \
+  "required variable PKG_DIR is missing" "$sc/run-missing.env" "$(pin_of "$sc/run-missing.env")"
+envfile "$sc/run-changed.env" "$sc/tmp-c" LEAN_NUM_THREADS=2
+launch_expect "run.env: one changed value (LEAN_NUM_THREADS=2), registered pin" "not the registered" \
+  "$sc/run-changed.env" "$pin"
+envfile "$sc/run-nocache.env" "$sc/tmp-n" REQUIRE_CACHE=0
+launch_expect "run.env: REQUIRE_CACHE=0" "REQUIRE_CACHE is not 1" "$sc/run-nocache.env" "$(pin_of "$sc/run-nocache.env")"
+# The run's preamble with the stamp of the positive launch.
+mapfile -t okenv < <(grep -v '^#' "$sc/run.env")
+pre() { env -i "${okenv[@]}" RUN_ENV_FILE="$sc/run.env" RUN_ENV_SHA256="$pin" "$@" "$kit/stampcheck.sh"; }
+positive "stampcheck with the stamp of the positive launch" pre
+expect "environment: one changed value at the run (LEAN_NUM_THREADS=2)" "variable LEAN_NUM_THREADS is '2'" \
+  pre LEAN_NUM_THREADS=2
+other_head=$(sed -n 's/^commit //p' "$other/manifest.txt")
+cp "$sc/tmp-ok/prerun.ok" "$sc/prerun.ok.saved"
+sed -i "s/^head .*/head $other_head/" "$sc/tmp-ok/prerun.ok"
+expect "a stamp from another HEAD ($(cut -c1-7 <<< "$other_head"))" "is not the stamp's" pre
+cp "$sc/prerun.ok.saved" "$sc/tmp-ok/prerun.ok"
+cp "$sc/run.env" "$sc/run.env.saved"; echo "LC_ALL=C" > "$sc/run.env"; cat "$sc/run.env.saved" >> "$sc/run.env"
+expect "run.env changed after the pre-run" "not the registered" pre
+cp "$sc/run.env.saved" "$sc/run.env"
+positive "stampcheck again with the restored stamp and run.env" pre
 
 positive "verify of the unchanged cache and checkout, at the end" "$kit/verify.sh" "$cache" "$co"
 [ "$(sha256sum < "$cache/manifest.txt" | cut -c1-64)" = "$digest" ] || { echo "the manifest changed"; fail=1; }

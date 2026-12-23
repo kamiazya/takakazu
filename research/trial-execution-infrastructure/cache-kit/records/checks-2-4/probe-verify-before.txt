@@ -1,0 +1,2 @@
+OK the cache and the checkout equal the manifest (996 lines, sha256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f)
+verify: OK

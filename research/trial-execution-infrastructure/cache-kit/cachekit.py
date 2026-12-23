@@ -7,6 +7,8 @@ Usage:
       pinned for CHECKOUT. Lines, in this order:
         format cache-kit-manifest 1
         commit <40-hex HEAD of CHECKOUT>
+        checkout-root <absolute real path of CHECKOUT>
+                                     the cache is bound to this root (README.md, "Paths")
         lean-toolchain <the line of CHECKOUT/lean-toolchain>
         meta <sha256>  <path>        lean-toolchain, lake-manifest.json, and the same files
                                      under std/ when present
@@ -28,6 +30,14 @@ Usage:
       A `Built` or `Building` line for a pinned module is BAD (it was compiled again). A
       `Replayed` line is allowed: Lake replays the stored messages of an up-to-date module. The
       last line must report a successful build.
+  cachekit.py runcheck CACHE CHECKOUT LOG
+      The post-run check for a run that changed sources (prototype 2 check 4; it also decides
+      the probe, check 2). The changed modules are the pinned modules whose source in CHECKOUT
+      differs from the pinned commit; their importers are read from the `import` lines in
+      CHECKOUT. BAD when: a changed module has no `Built`/`Building` line or has a `Replayed`
+      line (a stale cache was used); an importer was `Replayed`, or was not compiled although
+      the build completed; any other pinned module was compiled; a tracked file other than a
+      pinned module's source differs; or a new `.lean` file exists outside a trial path.
 """
 import hashlib
 import os
@@ -37,7 +47,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FORMAT = "format cache-kit-manifest 1"
+FORMAT = "format cache-kit-manifest 2"
 CACHE_DIRS = (".lake", "std/.lake")
 KIT_FILES = {"manifest.txt", "build.log", "pin.log"}
 META_FILES = ("lean-toolchain", "lake-manifest.json", "std/lean-toolchain", "std/lake-manifest.json")
@@ -113,7 +123,7 @@ def compute(cache, checkout):
         head = "unknown"
     tc_file = checkout / "lean-toolchain"
     tc = tc_file.read_text(encoding="utf-8").strip() if tc_file.is_file() else "missing"
-    lines = [FORMAT, f"commit {head}", f"lean-toolchain {tc}"]
+    lines = [FORMAT, f"commit {head}", f"checkout-root {os.path.realpath(checkout)}", f"lean-toolchain {tc}"]
     for m in META_FILES:
         p = checkout / m
         if p.is_file():
@@ -176,8 +186,9 @@ def cmd_verify(cache, checkout):
         w, g = wk.get(k), gk.get(k)
         if w == g:
             continue
-        what = {"commit": "commit", "lean-toolchain": "toolchain line", "meta": "pinned input file",
-                "toolchain": "toolchain binary", "file": "cache file", "format": "format"}.get(k[0], k[0])
+        what = {"commit": "commit", "checkout-root": "checkout root", "lean-toolchain": "toolchain line",
+                "meta": "pinned input file", "toolchain": "toolchain binary", "file": "cache file",
+                "format": "format"}.get(k[0], k[0])
         if g is None:
             bad.append(f"{what} in the manifest but not found now: {w}")
         elif w is None:
@@ -223,11 +234,95 @@ def cmd_logcheck(cache, log):
     return 1
 
 
+IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(?:all\s+)?([A-Za-z_][\w.]*)", re.M)
+
+
+def module_source(checkout, mod):
+    """The source of a pinned module in CHECKOUT: the root package's, else std's."""
+    rel = "/".join(mod.split(".")) + ".lean"
+    return rel if (Path(checkout) / rel).is_file() else "std/" + rel
+
+
+def importers_of(checkout, mods, changed):
+    """The pinned modules that import a module of CHANGED, directly or not, without CHANGED."""
+    graph = {}
+    for m in mods:
+        f = Path(checkout) / module_source(checkout, m)
+        graph[m] = set(IMPORT.findall(f.read_text(encoding="utf-8"))) if f.is_file() else set()
+    want, grown = set(changed), True
+    while grown:
+        grown = False
+        for m, imps in graph.items():
+            if m not in want and imps & want:
+                want.add(m)
+                grown = True
+    return want - set(changed)
+
+
+def changed_modules(cache, checkout):
+    """(pinned modules whose source in CHECKOUT differs from the pinned commit, problems)."""
+    head = next((l.split(" ", 1)[1] for l in (Path(cache) / "manifest.txt").read_text().splitlines()
+                 if l.startswith("commit ")), None)
+    rc, diff = git(checkout, "diff", "--name-only", head)
+    rc2, new = git(checkout, "ls-files", "--others", "--exclude-standard")
+    if head is None or rc or rc2:
+        return set(), [f"cannot compare {checkout} with the pinned commit {head}"]
+    mods = pinned_modules(cache)
+    paths = {module_source(checkout, m): m for m in mods}
+    changed, problems = set(), []
+    for f in diff.splitlines():
+        if f in paths:
+            changed.add(paths[f])
+        else:
+            problems.append(f"a tracked file other than a pinned module's source differs: {f}")
+    for f in new.splitlines():
+        if f.endswith(".lean") and not TRIAL_PATH.search(f):
+            problems.append(f"a new module source outside a trial path: {f}")
+    return changed, problems
+
+
+def lines_for(text, kinds):
+    return {m for m in re.findall(rf"\] (?:{kinds}) ([\w.]+)", text)}
+
+
+def cmd_runcheck(cache, checkout, log):
+    """The post-run check of a build in CHECKOUT after the cache was copied in (README.md)."""
+    mods = pinned_modules(cache)
+    changed, problems = changed_modules(cache, checkout)
+    imp = importers_of(checkout, mods, changed)
+    text = Path(log).read_text(encoding="utf-8", errors="replace")
+    compiled = lines_for(text, "Built|Building") & mods
+    replayed = lines_for(text, "Replayed") & mods
+    lines = text.splitlines()
+    done = bool(lines) and "Build completed successfully" in lines[-1]
+    bad = list(problems)
+    for m in sorted(changed):
+        if m not in compiled or m in replayed:
+            bad.append(f"changed module not rebuilt (stale cache used): {m}"
+                       + (" (Replayed)" if m in replayed else " (no Built line)"))
+    for m in sorted(imp):
+        if m in replayed:
+            bad.append(f"importer of a changed module was Replayed: {m}")
+        elif done and m not in compiled:
+            bad.append(f"importer of a changed module not rebuilt in a successful build: {m}")
+    for m in sorted(compiled - changed - imp):
+        bad.append(f"pinned module was rebuilt although neither it nor an import changed: {m}")
+    print(f"runcheck: {len(changed)} changed module(s) {sorted(changed)}, {len(imp)} importer(s), "
+          f"{len(compiled)} pinned module(s) compiled, build {'completed' if done else 'did not complete'}")
+    for b in bad:
+        print(f"BAD {b}")
+    if not bad:
+        print("OK every changed module and importer was compiled, and no other pinned module")
+    return 1 if bad else 0
+
+
 def main(argv):
     if len(argv) == 4 and argv[1] == "manifest":
         return cmd_manifest(argv[2], argv[3])
     if len(argv) == 4 and argv[1] == "verify":
         return cmd_verify(argv[2], argv[3])
+    if len(argv) == 5 and argv[1] == "runcheck":
+        return cmd_runcheck(argv[2], argv[3], argv[4])
     if len(argv) == 4 and argv[1] == "logcheck":
         return cmd_logcheck(argv[2], argv[3])
     print(__doc__, file=sys.stderr)

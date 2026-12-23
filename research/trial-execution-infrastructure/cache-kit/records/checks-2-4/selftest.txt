@@ -1,9 +1,11 @@
-selftest: cache $SCRATCH/pins/main-2, checkout $SCRATCH/mainwt at b680e47f015afc73f1e06a9c4f571a802f0a3889, manifest sha256 6fd2434a6ec9443c0549ec4ce3a8c42ff28e5dd3afa9ce18c4b3ec8cf82d2a39
+selftest: cache $SCRATCH/pins/main, checkout $SCRATCH/mainwt at b680e47f015afc73f1e06a9c4f571a802f0a3889, manifest sha256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f
 positive verify of the unchanged cache and checkout: PASSES (exit 0)
 control flipped byte in .lake/build/lib/lean/Evidentc.olean: DETECTED (exit 1): BAD cache file differs: manifest `file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean`, now `file e1e51a9e8896bb3a9192923ee113445e1714f8b929a4190
 control changed toolchain line (manifest): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.35.0`, now `lean-toolchain leanprover/lean4:v4.36.0`
 control changed toolchain line (checkout): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.36.0`, now `lean-toolchain leanprover/lean4:v4.35.0`
 control different commit (fee578c): DETECTED (exit 1): BAD commit differs: manifest `commit b680e47f015afc73f1e06a9c4f571a802f0a3889`, now `commit fee578cefa04ec2d875954e787448a3b29d0167f`
+control cache pinned at another commit (fee578c): DETECTED (exit 1): BAD commit differs: manifest `commit fee578cefa04ec2d875954e787448a3b29d0167f`, now `commit b680e47f015afc73f1e06a9c4f571a802f0a3889`
+control checkout at another root, same commit: DETECTED (exit 1): BAD checkout root differs: manifest `checkout-root $SCRATCH/mainwt`, now `checkout-root $SCRATCH/st/w3c` [the line was cut by selftest at 200 characters; completed here]
 positive launch-guard with every variable set: PASSES (exit 0)
 control variable CACHE_DIR unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_DIR is unset or empty
 control variable CACHE_MANIFEST_SHA256 unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_MANIFEST_SHA256 is unset or empty
@@ -11,12 +13,21 @@ control variable CHECKOUT unset: DETECTED (exit 2): launch-guard: REFUSED: requi
 control variable PKG_DIR unset: DETECTED (exit 2): launch-guard: REFUSED: required variable PKG_DIR is unset or empty
 control variable CACHE_DIR empty: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_DIR is unset or empty
 control cache directory missing: DETECTED (exit 2): launch-guard: REFUSED: the cache directory $SCRATCH/st/absent is missing
-control registered digest differs: DETECTED (exit 2): launch-guard: REFUSED: manifest.txt has SHA-256 6fd2434a6ec9443c0549ec4ce3a8c42ff28e5dd3afa9ce18c4b3ec8cf82d2a39, not the registered 0000000000000000000000000000000000000000000000000000000000000000
+control registered digest differs: DETECTED (exit 2): launch-guard: REFUSED: manifest.txt has SHA-256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f, not the registered 0000000000000000000000000000000000000000000000000000000000000000
 positive launch-guard passes the checked variables and drops others: PASSES
 control existing package directory research/t7pkg: DETECTED (exit 2): launch-guard: REFUSED: the package directory $SCRATCH/st/w4/research/t7pkg already exists (use a fresh checkout)
 control manifest with one entry removed: DETECTED (exit 1): BAD cache file found now but not in the manifest: file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean
 control doctored log: pinned module Evidentc Built: DETECTED (exit 1): BAD pinned module was rebuilt: Evidentc
 positive log check on a log that only replays Evidentc: PASSES (exit 0)
 control cache with an OfferTrial path, listed in its manifest: DETECTED (exit 1): BAD trial path in the cache: .lake/build/lib/lean/OfferTrial
+positive launch.sh with the registered run.env: PASSES (pre-run, stamp, stamp check, command ran)
+control run.env: a variable missing (PKG_DIR), file pinned as it is: DETECTED (exit 2): launch: REFUSED: required variable PKG_DIR is missing or empty in run.env
+control run.env: one changed value (LEAN_NUM_THREADS=2), registered pin: DETECTED (exit 2): launch: REFUSED: run.env has SHA-256 86457b2eeb560b708921ed348a1bfaa475a07c208c4050f311f59bdede139558, not the registered 6792e54cae60ca555c02136863ada17011799f52f82c4df58b85a9c8acba1d87
+control run.env: REQUIRE_CACHE=0: DETECTED (exit 2): launch: REFUSED: REQUIRE_CACHE is not 1
+positive stampcheck with the stamp of the positive launch: PASSES (exit 0)
+control environment: one changed value at the run (LEAN_NUM_THREADS=2): DETECTED (exit 4): stampcheck: REFUSED: variable LEAN_NUM_THREADS is '2' in the environment, '1' in run.env
+control a stamp from another HEAD (fee578c): DETECTED (exit 4): stampcheck: REFUSED: the checkout's HEAD b680e47f015afc73f1e06a9c4f571a802f0a3889 is not the stamp's fee578cefa04ec2d875954e787448a3b29d0167f
+control run.env changed after the pre-run: DETECTED (exit 4): stampcheck: REFUSED: run.env's digest 08a54b45265526356ccdf12ce9cd56d0b27d566f45f91905cad555914617521f is not the registered 6792e54cae60ca555c02136863ada17011799f52f82c4df58b85a9c8acba1d87
+positive stampcheck again with the restored stamp and run.env: PASSES (exit 0)
 positive verify of the unchanged cache and checkout, at the end: PASSES (exit 0)
 selftest: ALL CONTROLS DETECTED

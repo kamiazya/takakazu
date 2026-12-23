@@ -1,0 +1,5 @@
+OK the cache and the checkout equal the manifest (996 lines, sha256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f)
+verify: OK
+use: copy 0.1 s, lake build exit 0 in 0.2 s; last line: Build completed successfully (249 jobs).
+OK no rebuilt job for any of the 123 pinned modules; build completed
+use: OK

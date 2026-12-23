@@ -1,0 +1,4 @@
+runcheck: 1 changed module(s) ['Evidentc.Outcomes.Execution.Lang'], 7 importer(s), 0 pinned module(s) compiled, build did not complete
+BAD changed module not rebuilt (stale cache used): Evidentc.Outcomes.Execution.Lang (no Built line)
+BAD importer of a changed module was Replayed: Evidentc.Outcomes.Execution.Analysis
+BAD importer of a changed module was Replayed: Evidentc.Outcomes.Execution.Facts

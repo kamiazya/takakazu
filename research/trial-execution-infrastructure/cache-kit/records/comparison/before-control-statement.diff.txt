@@ -1,0 +1,18 @@
+ 1 file changed, 1 insertion(+), 5 deletions(-)
+diff --git a/Evidentc/Outcomes/Execution/Props.lean b/Evidentc/Outcomes/Execution/Props.lean
+index 83355aa..a528a0e 100644
+--- a/Evidentc/Outcomes/Execution/Props.lean
++++ b/Evidentc/Outcomes/Execution/Props.lean
+@@ -254,11 +254,7 @@ theorem terminates_of_fuelBound {p : Program} {pre : Input → Prop} {B : Nat}
+     (h : FuelBound p pre B) : Terminates p pre :=
+   fun inp hp => ⟨B, h inp hp B (Nat.le_refl B)⟩
+ 
+-theorem not_terminates_of_diverges {p : Program} {pre : Input → Prop} {inp : Input}
+-    (hp : pre inp) (h : Diverges p inp) : ¬ Terminates p pre := by
+-  intro ht
+-  obtain ⟨n, hn⟩ := ht inp hp
+-  exact hn (h n)
++theorem not_terminates_of_diverges : True := trivial
+ 
+ /-- A safe program that stops within the bound returns an outcome, the same under every policy
+ and every fuel at least the bound. -/

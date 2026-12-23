@@ -1,0 +1,17 @@
+ 1 file changed, 8 insertions(+)
+diff --git a/Evidentc/Outcomes/Execution/Lang.lean b/Evidentc/Outcomes/Execution/Lang.lean
+index e7bf886..ecd302e 100644
+--- a/Evidentc/Outcomes/Execution/Lang.lean
++++ b/Evidentc/Outcomes/Execution/Lang.lean
+@@ -294,3 +294,11 @@ def Program.run (pol : Policy) (n : Nat) (p : Program) (inp : Input) :
+   | .fuel => .fuel
+ 
+ end Evidentc.Outcomes.Execution
++
++namespace CacheKitControl
++
++axiom cacheKitExtra : 1 = 2
++
++theorem cacheKitUsesExtra : (1 : Nat) = 2 := cacheKitExtra
++
++end CacheKitControl

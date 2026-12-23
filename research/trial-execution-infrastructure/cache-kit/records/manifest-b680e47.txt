@@ -1,5 +1,6 @@
-format cache-kit-manifest 1
+format cache-kit-manifest 2
 commit b680e47f015afc73f1e06a9c4f571a802f0a3889
+checkout-root $SCRATCH/mainwt
 lean-toolchain leanprover/lean4:v4.36.0
 meta 582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean-toolchain
 meta b44143a225e279aa919c4408c2378862630d1632ea5d4e136e804928b20ce55f  lake-manifest.json

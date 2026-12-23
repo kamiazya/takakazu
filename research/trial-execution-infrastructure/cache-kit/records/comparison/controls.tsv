@@ -1,0 +1,8 @@
+before/control-axiom	DETECTED	check.sh exit 1
+before/control-axiom/compiled	8 Built/Building lines	] Built Evidentc.Outcomes.Execution.Lang ] Built Evidentc.Outcomes.Execution.Props 
+before/control-statement	DETECTED	check.sh exit 1
+before/control-statement/compiled	8 Built/Building lines	] Built Evidentc.Outcomes.Execution.Lang ] Built Evidentc.Outcomes.Execution.Props 
+after/control-axiom	DETECTED	check.sh exit 1
+after/control-axiom/runcheck	HOLDS	runcheck: 1 changed module(s) ['Evidentc.Outcomes.Execution.Lang'], 7 importer(s), 8 pinned module(s) compiled, build did not complete
+after/control-statement	DETECTED	check.sh exit 1
+after/control-statement/runcheck	HOLDS	runcheck: 1 changed module(s) ['Evidentc.Outcomes.Execution.Props'], 6 importer(s), 7 pinned module(s) compiled, build did not complete
