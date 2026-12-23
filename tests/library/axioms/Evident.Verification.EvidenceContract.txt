@@ -40,6 +40,7 @@
  Classical.choice,
  Quot.sound]
 'Evident.Verification.EvidenceContract.SetAside.params' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evident.Verification.EvidenceContract.SetAside.wf' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evident.Verification.EvidenceContract.WF.arity' does not depend on any axioms
 'Evident.Verification.EvidenceContract.WF.len' does not depend on any axioms
 'Evident.Verification.EvidenceContract.WF.nodup' does not depend on any axioms
@@ -265,6 +266,9 @@
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeReading' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeReversed' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evident.Verification.EvidenceContract.0.Evident.Verification.EvidenceContract.Controls.kSafeUnrelated' depends on axioms: [propext,

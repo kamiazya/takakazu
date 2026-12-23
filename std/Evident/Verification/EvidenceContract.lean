@@ -168,8 +168,10 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
   over a provably disjoint range sets it aside. Unless the caller narrows the records at hand to
   the ask's family, such a refutation blocks every ask written differently. The fast path is not
   exact for it (`EvidenceContract.not_admitsW2oSafe_hit_iff`).
-  `SetAside` requires exactly three things of a refuted record: the ask's reading of the inputs,
-  the ask's parameter names, and a range provably disjoint from the ask's; its implementation,
+  `SetAside` requires exactly four things of a refuted record: the ask's reading of the inputs,
+  the ask's parameter names, a well-formed range, and a range provably disjoint from the ask's.
+  A refutation whose range is not well-formed (a reversed interval) is never set aside, under any
+  id, as it already blocks under the ask's id (`RangesWellFormed`; `kSafeReversed`). Its implementation,
   accuracy, subject, error definition and id are not read, so they neither set it aside nor stop
   it from being set aside.
 
@@ -1176,11 +1178,14 @@ ranges of the alternative rule, and drops, as it does, the weakest-record test o
 rule. No definition of the assurance model refers to it. -/
 
 /-- A refuted record that is provably irrelevant to `r`: written under the reading of the
-inputs and the parameter names of `r`, over a range provably disjoint from `r`'s. Such a record
-has no input in the range of `r` (`SetAside.no_common_input`). -/
+inputs and the parameter names of `r`, over a well-formed range provably disjoint from `r`'s.
+Such a record has no input in the range of `r` (`SetAside.no_common_input`). The range must be
+well-formed because a reversed interval is disjoint from every range, so `far` alone would set
+aside a record whose range cannot be judged. -/
 structure SetAside (r : EvidenceContract m I) (d : Evidence m I) : Prop where
   coords : d.contract.coords = r.coords
   params : d.contract.params = r.params
+  wf : Domain.wellFormedOpt d.claim.domain = true
   far : farFrom r d.claim = true
 
 /-- Every refuted record at hand, under any id, is provably irrelevant to `r`. -/
@@ -2023,7 +2028,7 @@ private theorem kSafeKeep : AdmitsW2oSafe [kf1E, kf1D] kf1Req .proven ∧
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl
         · exact absurd hst (by decide +kernel)
-        · exact ⟨rfl, rfl, by decide +kernel⟩) (by decide +kernel),
+        · exact ⟨rfl, rfl, by decide +kernel, by decide +kernel⟩) (by decide +kernel),
     admitsW2oSafe_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
       (noRelevantRefutation_of_none (by decide +kernel)) (by decide +kernel)⟩
 
@@ -2071,6 +2076,22 @@ private theorem kSafeUnrelated : nrefoReq.Holds ∧ ¬ kUnrel.contract.Holds ∧
       (show ¬ upImpl 5 = half 5 by decide), h, admitsW2o_of_admits (by decide) h,
     not_admitsW2oSafe_of_refuted (d := kUnrel) (by simp) rfl
       (fun h => absurd h.params (by decide))⟩
+
+/-- A refuted record with a reversed range `3500..500`, filed under another subject, beside the
+false ask `krefReq` and its wrong tested record `krefE`. -/
+private def kRevR : Evidence half natI :=
+  run (ct "cap-other" capImpl (.within 2) 3500 500) .refuted
+
+/-- **A reversed range is never set aside, under any id.** The false ask `krefReq` beside
+`krefE` and a refuted record over the reversed range `3500..500` under another subject is
+refused by the fail-closed rule: the record's range is not well-formed, so it blocks, as the
+same record does under the ask's id through `RangesWellFormed`. Without the `wf` field of
+`SetAside`, `farFrom` finds a reversed interval disjoint from the ask's and the false ask is
+admitted. -/
+private theorem kSafeReversed : ¬ krefReq.Holds ∧
+    ¬ AdmitsW2oSafe [krefE, kRevR] krefReq .tested :=
+  ⟨kref.1, not_admitsW2oSafe_of_refuted (d := kRevR) (by simp) rfl
+    (fun h => absurd h.wf (by decide +kernel))⟩
 
 /-- A genuine refutation under the shifted reading over coordinates `[1001, 1999]`, the inputs
 `[1000, 1998]`, filed under the id of `nrefoReq`: `capImpl` is 0 at 1000. -/
