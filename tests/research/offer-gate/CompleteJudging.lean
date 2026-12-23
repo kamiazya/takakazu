@@ -36,8 +36,19 @@ Proved here:
   with it passes. The integrity of the inventory is an assumption, as the library states for
   `checkComplete`.
 
+Two more residual holes, against the issuer's own inventory `inventoryOf full` (`#guard`s only):
+a count inventory misses a **count-preserving replacement** and a **rewritten range**.
+
+* `replaced`: the refuted record swapped for a second copy of the proven record of `direct`. The
+  count per id and subject is unchanged, so `complete` and `generateComplete` accept;
+* `moved`: the refuted record kept, its range rewritten to `[70000, 70001]`, which is elsewhere
+  than the asked range. The count is unchanged and the refutation no longer applies, so
+  `complete` accepts.
+
 The `#guard`s are evaluated by compiled code on the fixture of `direct` in Rust: tests of these
-inputs, not theorems.
+inputs, not theorems, and they share the gap of compiled code (`@[implemented_by]`) stated in
+`OfferAxiomGate.lean`. No `check.sh` and no CI job runs this directory: the guards are evidence
+only when run by hand.
 -/
 
 namespace OfferGate.Complete
@@ -266,5 +277,22 @@ on compiled code). -/
 theorem complete_stripped {code : Code} (h : complete (inventoryOf full) stripped = .ok code) :
     plain full = .ok code :=
   checkPlanComplete_of_sublist stripped_sublist (fun r _ => (inventoryOf_reads full r).symm) h
+
+/-! ## Residual holes against the issuer's inventory -/
+
+/-- The refutation replaced by a second copy of the proven record of `direct`: the count per id
+and subject is kept. -/
+def replaced : List Assurance.Claim :=
+  directClaims ++ [provenAbout "direct" .rust directRust 0 65535]
+
+/-- The refutation kept, with its range rewritten to one elsewhere than the asked range. -/
+def moved : List Assurance.Claim :=
+  directClaims ++ [{ refutedDirect with domain := some (inputs 70000 70001) }]
+
+-- A count-preserving replacement passes the issuer's inventory.
+#guard isOk (complete (inventoryOf full) replaced)
+#guard isOk (generateComplete (inventoryOf full) (input [directAt .rust] replaced))
+-- A rewritten range passes it too.
+#guard isOk (complete (inventoryOf full) moved)
 
 end OfferGate.Complete

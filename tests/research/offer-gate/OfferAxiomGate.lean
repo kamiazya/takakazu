@@ -21,15 +21,32 @@ an offer definition.
 **The gate.** `#offer_axiom_gate c₁ c₂ …` collects, for each named constant, the axioms it
 depends on (`Lean.collectAxioms`, transitive over the value and the type of every constant
 reached), and logs an error, failing the file, when any of them is outside
-`{propext, Classical.choice, Quot.sound}`. `sorryAx` and the auxiliary axiom that
-`native_decide` adds are both outside it. Otherwise it logs one `accept` line per constant.
-The controls below pin each verdict with `#guard_msgs`, so this file itself builds.
+`{propext, Classical.choice, Quot.sound}`. It is an allowlist: `sorryAx`, the auxiliary axiom
+that `native_decide` adds (in this toolchain `<decl>._native.native_decide.ax_*`; no
+`Lean.ofReduceBool` is reported) and an axiom a user declares (`userAxOffer`) are all outside
+it. Otherwise it logs one `accept` line per constant. The controls below pin each verdict with
+`#guard_msgs`, so this file itself builds.
 
-What the gate does not cover: a constant not named to it (an offer written inline inside an
-unnamed term is covered only by naming a constant that contains it, as `sorryInput` shows);
-the agreement of compiled code with the kernel term (`@[implemented_by]`, `@[extern]`), which
-`collectAxioms` does not read; and the integrity of imported `.olean` files, whose axiom lists
-`collectAxioms` reads as recorded when they were written.
+**These controls are evidence only when run by hand**: no `check.sh` and no CI job runs this
+directory.
+
+What the gate does not cover:
+
+* **Only the constants named to it.** An offer written inline inside an unnamed term is covered
+  only by naming a constant that contains it, as `sorryInput` shows. **Open requirement**: the
+  gate must name the exact `GenerationInput` constant passed to `Offer.generate`, and a test or
+  CI step must enforce that it does; nothing here enforces it.
+* **The source and its metaprograms are trusted.** A metaprogram in the same file can add a
+  false theorem with `debug.skipKernelTC`; `collectAxioms` then reports nothing for it and the
+  gate accepts an offer built on it (`KernelBypass.lean` pins this). The remedy is to replay the
+  environment with the kernel, for example with the toolchain's `lean4checker` (LeanChecker),
+  which this prototype does not do.
+* **Compiled code.** `collectAxioms` reads kernel terms, not the code that runs: under
+  `@[implemented_by]` or `@[extern]` the gate accepts while `#eval` computes something else
+  (for a field whose kernel term is `5`, `#eval` gives `6`). Every `#guard` in this directory
+  runs compiled code and shares this gap.
+* **Imported `.olean` files**, whose axiom lists `collectAxioms` reads as recorded when they
+  were written.
 -/
 
 open Lean Elab Command
@@ -149,5 +166,20 @@ error: refuse OfferGate.Controls.nativeOffer: depends on [OfferGate.Controls.nat
 -/
 #guard_msgs in
 #offer_axiom_gate nativeOffer
+
+/-! ## Refused: an axiom a user declares -/
+
+/-- A user axiom, here stating the contract of `direct` outright. -/
+axiom directHoldsAx : direct.contract.Holds direct.impl.impl
+
+/-- `direct` in Rust with its proof replaced by the user axiom. -/
+def userAxOffer : Offer scale needSmall wordConvention :=
+  { directAt .rust with entries := [{ directEntry .rust with proof := some ⟨directHoldsAx⟩ }] }
+
+/--
+error: refuse OfferGate.Controls.userAxOffer: depends on [OfferGate.Controls.directHoldsAx]
+-/
+#guard_msgs in
+#offer_axiom_gate userAxOffer
 
 end OfferGate.Controls
