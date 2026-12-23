@@ -83,7 +83,7 @@ def RangeForm.bounds (f : RangeForm need conv) : Bounds need conv where
   inside := f.sound
 
 /-- The bounds have the form's intervals. -/
-theorem RangeForm.bounds_intervals (f : RangeForm need conv) :
+private theorem RangeForm.bounds_intervals (f : RangeForm need conv) :
     f.bounds.intervals = f.intervals := rfl
 
 /-- **The domain of a contract on the argument words of a convention.** Every word inside the
@@ -109,6 +109,8 @@ def Cover.refute {c : Contract m need.interface} {a : α} (hm : need.space a)
     (hd : ¬ c.domain a) : Cover need c :=
   .notCovered fun h => hd (h a hm)
 
+namespace Internal
+
 /-- Each interval of `r` is inside the interval of `d` at its position, and there are as many. -/
 def intervalsSub : List Assurance.Interval → List Assurance.Interval → Bool
   | [], [] => true
@@ -116,7 +118,7 @@ def intervalsSub : List Assurance.Interval → List Assurance.Interval → Bool
   | _, _ => false
 
 /-- Words inside the intervals `r` are inside the intervals `d` when `intervalsSub r d`. -/
-theorem within_of_intervalsSub :
+private theorem within_of_intervalsSub :
     ∀ {r d : List Assurance.Interval} {ws : List (BitVec 32)},
       intervalsSub r d = true → Within r ws → Within d ws
   | [], [], [], _, _ => trivial
@@ -137,26 +139,30 @@ theorem RangeForm.covers {c : Contract m need.interface} (f : RangeForm need con
   obtain ⟨x, rfl⟩ := f.represented a ha
   exact d.sound x (within_of_intervalsSub h (f.sound x ha))
 
+end Internal
+
 /-- **The cover found from the forms**: `covered` when each interval of the range is inside the
 interval of the domain at its position, and `unknown` otherwise. -/
 def coverCheck {c : Contract m need.interface} (f : RangeForm need conv) (d : DomainForm conv c) :
     Cover need c :=
-  if h : intervalsSub f.intervals d.intervals = true then .covered (f.covers d h)
+  if h : Internal.intervalsSub f.intervals d.intervals = true then
+    .covered (Internal.RangeForm.covers f d h)
   else .unknown
 
 variable {c : Contract m need.interface}
 
 /-- When each interval of the range is inside the domain's, the cover is `covered`. -/
 theorem coverCheck_covered {f : RangeForm need conv} {d : DomainForm conv c}
-    (h : intervalsSub f.intervals d.intervals = true) : ∃ hc, coverCheck f d = .covered hc := by
+    (h : Internal.intervalsSub f.intervals d.intervals = true) :
+    ∃ hc, coverCheck f d = .covered hc := by
   unfold coverCheck
   split
-  · next h' => exact ⟨f.covers d h', rfl⟩
+  · next h' => exact ⟨Internal.RangeForm.covers f d h', rfl⟩
   · contradiction
 
 /-- Otherwise the cover is `unknown`. -/
 theorem coverCheck_unknown {f : RangeForm need conv} {d : DomainForm conv c}
-    (h : intervalsSub f.intervals d.intervals = false) : coverCheck f d = .unknown := by
+    (h : Internal.intervalsSub f.intervals d.intervals = false) : coverCheck f d = .unknown := by
   unfold coverCheck
   split
   · next h' => rw [h] at h'; cases h'
