@@ -17,9 +17,9 @@ implementation and reads no site, so one proof serves every offer of the impleme
   reads a label, a theorem name, a claim id, a contract or a verdict;
 * `CandidateId.order`, the order of the keys that a selection over offers passes to
   `selectWith` (`Selection.KeyOrder`): the order of an injective encoding of the key as a list
-  of numbers (file-local helpers of this module), lexicographic. A tie under
-  the rule `leastName` is therefore broken by the structure of the candidates, never by their
-  labels;
+  of numbers (`Internal.CandidateId.encode`, `Internal.CandidateId.encode_injective`),
+  lexicographic. A tie under the rule `leastName` is therefore broken by the structure of the
+  candidates, never by their labels;
 * `Entry`, one contract of the implementation, with its fit at the offer's site
   (`FitDecision`: `fits`, `unfit` or `unknown`), its proof when there is one, and the id of the
   claim that records the evidence for it;
@@ -35,8 +35,8 @@ implementation and reads no site, so one proof serves every offer of the impleme
 * `Internal.Offer.values`, the values of a fitting entry for a quality requirement, read from
   its contract; an entry that does not fit has none;
 * `Internal.Offer.code?`, the function generated for the offer, from its lowering and its site
-  only (`Internal.Offer.planOf_code?`). Two offers with one key generate the same code under
-  every name, so the subject of their asks is the same.
+  only (`Internal.Offer.planOf_code?`); `Internal.Offer.code?_of_candidateId`: two offers with
+  one key generate the same code under every name, so the subject of their asks is the same.
 
 **Decided here, and provisional.**
 
@@ -322,19 +322,20 @@ private theorem siteCode_injective : Function.Injective siteCode := by
   intro a b h; cases a <;> cases b <;> first | rfl | cases h
 
 /-- A key as a list of numbers: the site, then the model. -/
-private def CandidateId.encode (c : CandidateId) : List Nat :=
+def Internal.CandidateId.encode (c : CandidateId) : List Nat :=
   siteCode c.site :: Encoding.model c.impl.model
 
-private theorem CandidateId.encode_injective : Function.Injective CandidateId.encode := by
+theorem Internal.CandidateId.encode_injective :
+    Function.Injective Internal.CandidateId.encode := by
   intro ⟨⟨a⟩, s⟩ ⟨⟨b⟩, t⟩ h
-  simp only [CandidateId.encode, List.cons.injEq] at h
+  simp only [Internal.CandidateId.encode, List.cons.injEq] at h
   rw [siteCode_injective h.1, Encoding.model_injective h.2]
 
 /-- **The order of the keys of candidates**: the lexicographic order of their encodings. It is a
 decidable total order (`Selection.KeyOrder`), and reads no label. -/
--- Its value uses file-local helpers of this module; only its type is API.
+-- Its value uses internal and file-local helpers of this module; only its type is API.
 def CandidateId.order : Selection.KeyOrder CandidateId :=
-  .ofInjective CandidateId.encode CandidateId.encode_injective natListOrder
+  .ofInjective Internal.CandidateId.encode Internal.CandidateId.encode_injective natListOrder
 
 /-! ## Entries and offers -/
 
@@ -414,7 +415,7 @@ def Internal.Offer.code? (o : Offer m need conv) (name : String) : Except Refusa
   else .error (.invalidName name)
 
 /-- Two offers with one `CandidateId` generate the same code under every name, at one site. -/
-private theorem Offer.code?_of_candidateId {o o' : Offer m need conv}
+theorem Internal.Offer.code?_of_candidateId {o o' : Offer m need conv}
     (hid : o.candidateId = o'.candidateId) (name : String) :
     Internal.Offer.code? o name = Internal.Offer.code? o' name ∧ o.site = o'.site := by
   simp only [Offer.candidateId, Offer.implId, CandidateId.mk.injEq, ImplId.mk.injEq] at hid
