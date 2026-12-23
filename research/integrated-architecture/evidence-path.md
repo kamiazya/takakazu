@@ -1,0 +1,82 @@
+# From real proofs and tests to the assurance record (design note, research)
+
+Status: research, not adopted. It designs the smallest path for one requirement under
+evaluation (a CRC-16 over six bytes, `u32` words, Rust and WGSL), and separates what must be
+general. Marks: **[code]** read from code at the cited commit, **[prop]** a proposal.
+
+Code cited: `main` = `b680e47`; candidate F = `49b2f42` (branch `claude/generate-offers`).
+
+## The gap
+
+Candidate F checks claims; it does not make them. `GenerationInput.claims` is a list given by
+the caller, so a record written by hand, `proven` with no proof behind it, passes as well as one
+derived from a proof. **[code]** What F does guarantee by type: an offer is generated only with
+the kernel proofs it carries (`Lowering.agrees`, `Plan.lean:314-322`; `Entry.proof`,
+`Offer.lean:342-355`; an entry without a proof is dropped as `noProof`, `Feasible.lean:29-31`).
+So the proof half has real evidence in hand at generation time, and the test half has none.
+
+Two rules bound the design: the candidate must not issue `proven` without a proof, and the
+condition must not be met by adding a record written by hand.
+
+## Six stages, kept apart
+
+| Stage | What it is | Today | Smallest step for the requirement under evaluation |
+|---|---|---|---|
+| 1. Declare | what is required: the level of the code link and of the entry, further requirements, the range | [code] `Request` in F (`evidence`, `further`, range) | none: `evidence = tested`; the proof is required by type |
+| 2. Run | prove; run the tests | proofs: the Lean kernel, when the offer is built. Tests: none run by the library; downstream runs its own | a test runner downstream: the generated Rust, and the generated WGSL through a comparison program, against an independent reference on the same inputs |
+| 3. Collect | turn a run into data | none | a result file per site: the digest of the exact code text tested, the inputs (how chosen, how many, the seed), the digest of the reference's source, the environment, and the outcome (counts, the first counterexample) |
+| 4. Correspond | check that the evidence is about this code, this contract and this range | none | the digest in the result equals that of the subject of the code `generate` returns (`Offer.subjectRef`); the site matches; the inputs were drawn from `Lowering.range` of the bounds; the reference is not the generated code (its digest differs and is on a reviewed list) |
+| 5. Derive | make a claim from evidence that corresponds, by a function, not by hand | none | (a) the entry's claim from the offer's proof: `proven` only given the proof term; (b) the code link from a corresponding result: `tested` when every case passed, `refuted` with the counterexample when one failed, `unknown` when the run was cut short |
+| 6. Judge | check the claims against the requirements | [code] `Plan.check`, `Offer.generate` in F | none |
+
+Stages 1 and 6 exist in F. Stages 3 to 5 are new; stage 2 is downstream for tests.
+
+## The smallest path for the requirement under evaluation [prop]
+
+1. Build the offer as today: the proofs are kernel-checked when it is built.
+2. Print the code of each offer before generation (`Offer.code?`), and write each text with
+   the digest that `Offer.subjectRef` (`Generate.lean:138`) gives of its subject.
+3. Downstream, run the comparison: the Rust on the CPU, and the WGSL on a GPU through a
+   comparison program, each against a reference written independently of the model's lowering,
+   on inputs drawn from the bounds. Record software Vulkan and a hardware GPU as different
+   environments; a run by a comparison program counts as a test, not as product use.
+4. Collect one result file per site and per environment.
+5. Derive the claims with two functions, in a new module on top of F:
+   - the entry's claim, from an offer and an entry whose `proof` is `some pf`: status
+     `proven`, subject and range those of `Offer.entryRequirement`; it takes the proof term, so
+     it cannot be called without one. It must be made before `generate`, from the offer, and
+     not from a `FeasibleOffer` (`Feasible.lean:142-147`), which exists only after the claims
+     have passed `Plan.check`;
+   - the code link, from a result file that passed stage 4: `tested`, `refuted` or `unknown` as
+     above; a refuted result is kept and reported, never dropped.
+6. Pass only the derived claims to `Offer.generate`, and keep the result files with the record.
+
+Until the claims list has a type that only stage 5 can build, "no hand-written record" is
+checked by comparing the claims given with the claims derived (every claim given is one of
+them); that comparison is part of the trial's audit, not of the library.
+
+## What must be general, later [prop]
+
+- A type for derived claims whose constructor is private to stage 5, so `generate` cannot be
+  given a hand-written claim (a public API change).
+- The kind of evidence (a proof, a test against an independent reference, a comparison of two
+  outputs, an observation) as a field, not a convention in the evidence text.
+- An environment subject for tests (toolchain, device, driver), so a tested claim says where it
+  holds.
+- Refutations that cannot be lost when evidence is regenerated, and an inventory of the records
+  issued that a removal or a replacement does not pass; the open questions of the issue
+  "The inventory that detects a removed assurance record has no issuer and no trust path"
+  (#789) apply directly: who issues the result files, and why the party that runs the tests
+  cannot also rewrite them.
+- Records that identify the model and the contract, not only a claim id (Q-i1, Q-i3).
+- Libraries of several functions, other word types and float tolerances.
+
+## Is any of this a change to candidate F?
+
+No. Stage 5 reads F's types (`Offer`, `Entry.proof`, `Offer.code?`, `Offer.subjectRef`,
+`Lowering.range`) and produces
+`Assurance.Claim`s that F already accepts; stages 2 to 4 are outside the library or in a new
+module. Each is a later product step with new public names, so it is a Draft for the
+maintainer's review, separate from the trial. The type that forbids hand-written claims would
+change `GenerationInput`, and is the one item that would change F's API; it is not needed for
+the evaluation of the one requirement, where the audit above stands in for it.
