@@ -37,10 +37,14 @@ for another contract refuses.
   broken copy that was found (`control_differ > 0`), and `0 < planned`, `samples ≤ planned ≤`
   the size of the range.
 * **A failure is always a refutation** (`derive_failure`), read fail-closed. Lines are split at
-  `\n` and at `\r`, and keys are compared without surrounding blanks. When any `differ` line has
-  a value other than exactly `0` (`3`, `3 of 1000`, `+3`, a full-width digit, `00`, an empty
-  value), or any `first` line is present, even with a blank value, every derived claim is
-  `refuted`, whatever the other fields say. Its range is the reported point when `first` gives
+  `\n` and at `\r`. Keys and values are `normalized` for this reading: ASCII white space and the
+  Unicode spaces and format characters of `ignorable` removed, ASCII case-folded. When any
+  `differ` line has a value other than `0` (`3`, `3 of 1000`, `+3`, a full-width digit, `00`,
+  an empty value; ` 0 ` reads as `0`), any `first` line is present, even with a blank value, or
+  any other key contains `differ` or `first` (`Differ`, `DIFFER`, `differ` with a zero-width
+  space, `first_input`; `control_differ` excepted), every derived claim is `refuted`, whatever
+  the other fields say. Under `coverage=sampled` a `distinct` that is present must not exceed
+  the samples. Its range is the reported point when `first` gives
   one value per parameter inside the range, and otherwise the whole range. Any other file that
   does not read or does not match is an error, which refuses generation: no record is dropped
   silently.
@@ -165,11 +169,28 @@ def field (line : String) : Option (String × String) :=
 /-- The fields of the file. -/
 def read (file : String) : List (String × String) := (lines file).filterMap field
 
-/-- **Whether the file reports a failure**, read fail-closed over every line: a `differ` whose
-value is anything but exactly `0` (blanks around it aside), or a `first`, whatever its value,
-a blank one included. -/
+/-- A character that reading a failure ignores: ASCII white space, and the Unicode spaces and
+format characters NBSP U+00A0, U+1680, U+180E, U+2000–U+200F, U+2028–U+202F, U+205F–U+2064,
+U+3000 and U+FEFF. -/
+def ignorable (c : Char) : Bool :=
+  c.isWhitespace || [0xA0, 0x1680, 0x180E, 0x205F, 0x3000, 0xFEFF].contains c.val ||
+    (0x2000 ≤ c.val && c.val ≤ 0x200F) || (0x2028 ≤ c.val && c.val ≤ 0x202F) ||
+    (0x2060 ≤ c.val && c.val ≤ 0x2064)
+
+/-- A key or value as a failure is read: ignorable characters removed, ASCII case-folded. -/
+def normalized (s : String) : String :=
+  String.ofList ((s.toList.filter (!ignorable ·)).map Char.toLower)
+
+/-- **Whether the file reports a failure**, read fail-closed over every line, with keys and
+values `normalized`: a `differ` whose value is anything but `0`, a `first`, whatever its value,
+a blank one included, and any other key that contains `differ` or `first` (a spelling of one of
+them) except the known key `control_differ`. -/
 def reportsFailure (file : String) : Bool :=
-  (read file).any fun (key, v) => (key == "differ" && trimmed v != "0") || key == "first"
+  (read file).any fun (key, v) =>
+    let k := normalized key
+    (k == "differ" && normalized v != "0") || k == "first" ||
+      (k != "differ" && k != "control_differ" &&
+        ((k.splitOn "differ").length > 1 || (k.splitOn "first").length > 1))
 
 /-- The fields that are kept as notes in the evidence. -/
 def noteKeys : List String :=
@@ -291,9 +312,9 @@ def checkedVerdict {input : GenerationInput m need conv} (k : Keys input)
   if Offer.textRef text == "sha256:" ++ reference then throw "the reference is the generated code"
   let control ← nat "control_differ"
   if control == 0 then throw "the broken copy was not found"
-  let (planned, samples, differ) := (← nat "planned", ← nat "samples", ← nat "differ")
+  let (planned, samples) := (← nat "planned", ← nat "samples")
+  unless normalized (← get "differ") == "0" do throw "differ is not 0"
   if planned == 0 then throw "no inputs"
-  if differ != 0 then throw "differ is not 0"
   let size := rangeSize k.range
   unless samples ≤ planned && planned ≤ size do throw "the counts exceed the plan or the range"
   let saidExhaustive ← match ← get "coverage" with
@@ -301,6 +322,8 @@ def checkedVerdict {input : GenerationInput m need conv} (k : Keys input)
     | "sampled" => pure false
     | other => throw s!"coverage is neither exhaustive nor sampled: {other}"
   let distinct ← if saidExhaustive then nat "distinct" else pure 0
+  if !saidExhaustive && (fields.lookup "distinct").isSome then
+    unless (← nat "distinct") ≤ samples do throw "distinct exceeds the samples"
   let some cov := coverage saidExhaustive samples distinct size
     | throw "coverage says exhaustive, but the samples or the distinct inputs are not the range"
   let notes ← noteKeys.mapM fun key => return (key, ← get key)

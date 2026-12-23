@@ -214,9 +214,22 @@ def firstOnly : String := fileOf (put "samples" "10" good ++ [("first", "7")])
 #guard sameAs ("\r".intercalate (good.map fun (k, v) => k ++ "=" ++ v)) goodFile
 #guard statuses ("\r".intercalate ((put "differ" "3" good).map fun (k, v) => k ++ "=" ++ v))
   == [.refuted, .refuted]
--- F19: the key written differently, alone or beside differ = 0.
-#guard refusedWith (fileOf ((without "differ" good) ++ [("Differ", "3")])) "unknown key Differ"
-#guard refusedWith (goodFile ++ "\nDiffer=3") "unknown key Differ"
+-- F19: the key spelled another way, alone or beside differ = 0, is a refutation: case,
+-- a zero-width space, a leading NBSP, a BOM, a key that contains the word.
+#guard [ "Differ", "DIFFER", "differ\u200B", "\u00A0differ", "\uFEFFdiffer", "di\u2009ffer",
+    "differ_count", "First", "first\u200B", "first_input"].all fun key =>
+  statuses (fileOf ((without "differ" good) ++ [(key, "3")])) == [.refuted, .refuted] &&
+    statuses (goodFile ++ "\n" ++ key ++ "=3") == [.refuted, .refuted]
+-- `control_differ` is not a spelling of `differ`: the correct file is not refuted.
+#guard statuses goodFile == [.tested, .tested]
+-- Fix 2: blanks (also NBSP) around 0 read as 0.
+#guard sameAs (fileOf (put "differ" " 0 " good)) goodFile
+#guard sameAs (fileOf (put "differ" "\u00A00\u200B" good)) goodFile
+-- Fix 3: under coverage=sampled, a distinct above the samples refuses; one within them does not.
+#guard refusedWith (fileOf (good ++ [("distinct", "1001")])) "distinct exceeds the samples"
+#guard refusedWith (fileOf (put "samples" "50" good ++ [("distinct", "99")]))
+  "distinct exceeds the samples"
+#guard statuses (fileOf (good ++ [("distinct", "999")])) == [.tested, .tested]
 -- F21: more samples than the range has.
 #guard refusedWith (fileOf (put "planned" "70000" (put "samples" "70000" good)))
   "the counts exceed the plan or the range"
