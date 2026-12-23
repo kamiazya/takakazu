@@ -87,7 +87,7 @@ Each failure is put in the first class of section 6.1a whose test it meets.
 | a cell's output is not produced (`not-produced`, or a group outside the table) | not a class: those cells are not compared. A mutant that differs only where its output is not produced is "not built, not caught" there, by the same rule | as the rows above, on the produced cells |
 | a resource pattern below, or the 60-minute limit (section 9) | resource shortage | **Incomplete**, except for O6, O7 and O8′ (B-own rows, section 5.4), where it is **not caught** |
 | `project.py` exits 1 (the two files hold different cells), `compare.py` exits 2 | method gap | **Incomplete** |
-| the disk floor, a killed process, an unavailable input, or the message "(kernel) interrupted" | environment failure | **Incomplete** |
+| the disk floor, a killed process (a signal), an unavailable input | environment failure | **Incomplete** |
 
 **Not decided by the preregistration (a reading, for review).** Section 6.1a's row "Mutant not
 caught" is written for part (a). Section 5.3.3's rule ("not built, not caught") is applied here to
@@ -127,12 +127,12 @@ prints them. The other three patterns are matched line by line.
 **The other kernel and compiler limits of v4.36.0.** Section 6.1a's resource class names
 `maxRecDepth`, `maxHeartbeats` and wall time only.
 
-- "(kernel) interrupted" (`Lean/Message.lean`:896) is an **environment failure** (a process was
-  stopped from outside), so **Incomplete**. `run.sh` matches `\(kernel\) interrupted` before the
-  resource patterns. For review: by the order of section 6.1a's table, a negation that does not
-  elaborate "for any reason other than a resource bound" is in the class "Mutant not caught",
-  which comes before the environment class. Classing an interrupted kernel as an environment
-  failure reads "a process is killed" as covering it.
+- "(kernel) interrupted" (`Lean/Message.lean`:896) is **not** a resource pattern and **not** an
+  environment failure. The run ends with a message; no process was killed. Section 6.1a takes the
+  first row of its table that matches, in order. Read literally, a negation or a mutant row that
+  stops with this message has failed "for any reason other than a resource bound": it is **not
+  caught**. F's build stopping with it is a **refutation** of B2 ("F builds"). The earlier draft
+  classed it as an environment failure; that is withdrawn.
 - "(kernel) excessive memory consumption detected" (`Lean/Message.lean`:894) is **not** a resource
   pattern. Read literally under section 6.1a, it is "a reason other than a resource bound" (the
   bounds named are `maxRecDepth`, `maxHeartbeats` and wall time), so a negation or a mutant that
@@ -143,6 +143,34 @@ prints them. The other three patterns are matched line by line.
   It is not a resource pattern either, and falls in the next class of section 6.1a.
 
 A kill at the 60-minute limit is found by `step` (exit 137), not by a pattern.
+
+**The classifier and its self-test.** `run.sh`'s `classify RC LOG` prints `ok`, `killed` (exit
+code above 128), `resource` (the four patterns above) or `other`. `classify_selftest` (section
+7.1) checks six hand-written logs: "(kernel) interrupted" → `other`; the kernel's deep recursion
+and timeout → `resource`; "(kernel) excessive memory consumption detected" → `other`; an ordinary
+error → `other`; a killed process (exit 137, empty log) → `killed`. `run.sh text` and `run.sh
+run1` run it. Six inputs, not a proof of the classifier.
+
+## Shared modules: which rows a failure reaches (section 6.1a, read literally)
+
+Most modules belong to one row. A few are shared, and a failure of one of them stops every row
+that imports it. No readiness build is added for them: they hold trial definitions, and section
+7.2 lists no such step. When a shared module does not build for a reason other than a resource
+bound (`run.sh`'s `classify` gives `other`), section 6.1a's table is read in its order:
+
+| Shared module | Rows that import it | Class and outcome when it fails |
+| --- | --- | --- |
+| `T7ChainLemmas.lean` | the negations `N_O6_SF`, `N_O7_GOS`, `N_O8_SF` (and the review check `T7ChainF`) | each negation does not elaborate, for a reason other than a resource bound: "Mutant not caught", so the pairs (O6, `selectFeasible_ok`), (O7, `generate_own_support`), (O8′, `selectFeasible_ok`) are **not caught** |
+| `T7ChainDefs.lean` | the three above, and `Out/Base.lean` | as for `T7ChainLemmas`, and as for `Out/Base` below |
+| `WrapperBase.lean` | the negations `N_A6`, `N_A7`; the output mutants A6, A7 (`Out/A6`, `Out/A7`) | the pairs of A6 and A7 are **not caught**; the output mutants A6 and A7 do not build: "not built, not caught", so B4 is **refuted** |
+| `Out/Base.lean` | every output mutant (A1 to A12, H1 to H3, O6, O7, O8′) and the identity control `mains/out/F.lean` | the identity control cannot be printed, so B4's method check fails (**Incomplete**, "Method gap"); each of the 18 output mutants is "not built, not caught", which **refutes** B4. Read in table order, the refutation comes first, so B4 is **refuted** |
+| `T7Grid.lean` | `Out/Base` and everything above it, and the grid of B3 (`mains/T7GridPrint.lean`) | F's grid cannot be printed: B3 fails as worded ("the grid printed at F equals the reference"), a **refutation** of B3, and B4 as for `Out/Base` |
+| `T7Stmt.lean`, `T7SpecDef.lean` | every negation; every `Spec-T`, `Sel_*`, `Eq/*`; IS | the negations and selectivity rows are **not caught**; a `Spec-T` that does not elaborate refutes B5; IS not met is a **method gap** (Incomplete) |
+
+A shared module that stops at a resource bound (`classify` gives `resource`) makes the rows above
+**Incomplete**, except the B-own rows O6, O7 and O8′, which are **not caught** (section 5.4). A
+killed process (`killed`) is an environment failure: **Incomplete**.
+
 
 A failure with any other message is not a resource shortage. Section 6.1a's order applies: "a
 message that matches a resource pattern but shows a counterexample is a semantic refutation".

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Trial 7: the trial code's steps (PREREGISTRATION.md, sections 5.3, 6, 7, 9). Not run when written.
 #
-#   p3/run.sh text F_CHECKOUT SCRATCH      before P4: mutate.py's self-test and identity.py
+#   p3/run.sh text F_CHECKOUT SCRATCH      before P4: the self-tests of mutate.py, b1.py and the
+#                                          failure classifier, and identity.py
 #   p3/run.sh selftest MAIN_CHECKOUT       before P4: IS and SC self-tests at main
 #   p3/run.sh phase-m A0 F_CHECKOUT CACHE MANIFEST SCRATCH
 #                                          P5: Phase M (section 5.3)
@@ -40,8 +41,6 @@ RES_DEPTH='maximum recursion depth has been reached'
 RES_KDEPTH='\(kernel\) deep recursion detected'
 RES_KTIME='\(kernel\) deterministic timeout'
 RES_HEART='\(deterministic\) timeout.*maxHeartbeats|maxHeartbeats.*\(deterministic\) timeout'
-# Section 6.1a, environment failure: the kernel was interrupted (Lean/Message.lean:896).
-ENV_INT='\(kernel\) interrupted'
 LEAN_BASE="T7Stmt T7SpecDef T7ChainDefs T7ChainLemmas WrapperBase"
 OUT_TAGS="A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 H1 H2 H3 O6 O7 O8p"
 LEAN_OUTCOME="Neg/A1 Neg/A2 Neg/A3 Neg/A4 Neg/A5_AL Neg/A5_AE Neg/A6 Neg/A7 Neg/A8 Neg/A9 Neg/A10 \
@@ -51,7 +50,7 @@ LIBRARY_ROWS="A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 O6 O7 O8′"
 OUTPUT_ROWS="A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 O6 O7 O8′ H1 H2 H3"
 mode="${1:-}"
 
-usage() { sed -n '2,24p' "$0" >&2; exit 2; }
+usage() { sed -n '2,25p' "$0" >&2; exit 2; }
 log() { echo "$(date -u +%FT%TZ) $*"; }
 die() { log "STOP: $*"; exit 2; }
 hex40() { [[ "$1" =~ ^[0-9a-f]{40}$ ]] || die "$2 is not a full 40-hex id: $1"; }
@@ -98,6 +97,48 @@ resource() {
   awk '/^(error|warning|info): |^[^ ]+\.lean:[0-9]+:[0-9]+: / {if (m != "") print m; m = $0; next}
        {m = m " " $0}
        END {if (m != "") print m}' "$1" | grep -qE "$RES_HEART"
+}
+
+# classify RC LOGFILE: the class of section 6.1a a failed Lean step's evidence points to, printed
+# as one word: `ok` (rc 0); `killed` (rc above 128: the process was killed by a signal, an
+# environment failure; a kill at the 60-minute limit is found by `step` before this); `resource`
+# (a resource pattern of OUTPUT-MUTANTS.md); `other` (any other failure, "(kernel) interrupted"
+# and "(kernel) excessive memory consumption detected" included). `other` is then classified by
+# the order of section 6.1a's table: not caught for a negation or a mutant row, the corresponding
+# B refutation on the F side (OUTPUT-MUTANTS.md, "Resource patterns").
+classify() {
+  if [ "$1" -eq 0 ]; then echo ok
+  elif [ "$1" -gt 128 ]; then echo killed
+  elif resource "$2"; then echo resource
+  else echo other; fi
+}
+
+# classify_selftest: the self-test of `classify` and `resource` (section 7.1) on six hand-written
+# logs. Exit 0 only when each is put in its expected class.
+classify_selftest() {
+  local d; d=$(mktemp -d) || return 1
+  local ok=0 name rc want got
+  printf 'error: ./X.lean:3:0: (kernel) interrupted\n' > "$d/interrupted.log"
+  printf 'error: ./X.lean:3:0: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit\n' > "$d/kdepth.log"
+  printf 'error: ./X.lean:3:0: (kernel) deterministic timeout\n' > "$d/ktime.log"
+  printf 'error: ./X.lean:3:0: (kernel) excessive memory consumption detected\n' > "$d/memory.log"
+  printf 'error: ./X.lean:3:0: unknown identifier '"'"'foo'"'"'\n' > "$d/ordinary.log"
+  : > "$d/killed.log"
+  while read -r name rc want; do
+    got=$(classify "$rc" "$d/$name.log")
+    if [ "$got" = "$want" ]; then echo "PASS classify $name: $got"
+    else echo "FAIL classify $name: $got, expected $want"; ok=1; fi
+  done <<'EOF'
+interrupted 1 other
+kdepth 1 resource
+ktime 1 resource
+memory 1 other
+ordinary 1 other
+killed 137 killed
+EOF
+  rm -rf "$d"
+  [ "$ok" -eq 0 ] && echo "classify selftest: all pass" || echo "classify selftest: FAIL"
+  return "$ok"
 }
 
 # --- Amendment 0 (P4) -----------------------------------------------------------------------------
@@ -250,9 +291,7 @@ phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
       builds=$([ "$rc" -eq 0 ] && echo yes || echo no)
       printf '%s\tyes\t%s\t%s\t%s\t%s\t%s\n' "$row" "$deg" "${first:--}" "$builds" "${es:--}" \
         "$(awk -v a="$t0" -v b="$t1" 'BEGIN {printf "%.1f", b-a}')" >> "$out/table.tsv"
-      grep -qE "$ENV_INT" "$out/$tag.build.log" \
-        && log "phase-m $row: the kernel was interrupted (section 6.1a: environment failure)"
-      resource "$out/$tag.build.log" && log "phase-m $row: the log matches a resource pattern (section 6.1a)"
+      log "phase-m $row: build rc=$rc, class $(classify "$rc" "$out/$tag.build.log") (section 6.1a; see classify)"
     else
       printf '%s\tno\t-\t-\t-\t-\t-\n' "$row" >> "$out/table.tsv"
       log "phase-m $row: the target does not apply once: degenerate, not built, not caught (5.3.3)"
@@ -276,9 +315,11 @@ lean_step() { # NAME LOG COMMAND...: a Lean step of run 1; a failure is classifi
   local name=$1 out=$2; shift 2
   step "$name" "$out" "$@"; local rc=$?
   if [ "$rc" -ne 0 ]; then
-    if grep -qE "$ENV_INT" "$out"; then log "$name: FAILED, the kernel was interrupted (section 6.1a: environment failure, Incomplete)"
-    elif resource "$out"; then log "$name: FAILED, resource pattern (section 6.1a: Incomplete; B-own: not caught)"
-    else log "$name: FAILED, no resource pattern (classified by section 6.1a from $out)"; fi
+    case "$(classify "$rc" "$out")" in
+      killed) log "$name: FAILED, killed by a signal (section 6.1a: environment failure, Incomplete)";;
+      resource) log "$name: FAILED, resource pattern (section 6.1a: Incomplete; B-own: not caught)";;
+      *) log "$name: FAILED, no resource pattern (section 6.1a, by the table's order: not caught for a negation or mutant row, the B refutation on the F side; $out)";;
+    esac
   fi
   return 0
 }
@@ -290,6 +331,8 @@ selftests_text() {
   rm -rf "$s"; mkdir -p "$s"
   (cd "$P3/tools" && python3 -I compare.py --selftest) > "$out/selftest-compare.txt" 2>&1
   log "self-test compare.py: rc=$? (0 required)"
+  classify_selftest > "$out/selftest-classify.txt" 2>&1
+  log "self-test classify: rc=$? (0 required)"
   python3 -I "$P3/tools/b1.py" selftest > "$out/selftest-b1.txt" 2>&1
   log "self-test b1.py: rc=$? (0 required)"
   # ES: as trial 6's check.sh:329-344 (8c213a9; p1c/PROBLEMS.md, ES): E's Select.lean with M6
@@ -478,6 +521,7 @@ case "$mode" in
     python3 -I "$P3/tools/mutate_selftest.py" "$2" "$3"
     python3 -I "$P3/tools/identity.py" "$2" "$P3/lean/OfferTrial/Wrappers"
     python3 -I "$P3/tools/b1.py" selftest
+    classify_selftest
     ;;
   selftest)
     [ $# -eq 2 ] || usage

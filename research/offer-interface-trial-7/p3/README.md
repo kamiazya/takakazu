@@ -83,10 +83,25 @@ one. The imports are:
 `run.sh run1` builds each module with its own `lake build OfferTrial.<module>`, runs ES on each
 outcome module's log, runs each axiom file on its own, and prints each output mutant with its
 own main. A module that fails stops its own row and the steps that import it, and no other row.
-A failure of a shared module (`T7Stmt`, `T7SpecDef`, `T7ChainDefs`, `T7ChainLemmas`,
-`WrapperBase`, `T7Grid`, `Out/Base`) stops every row that imports it. Those modules hold no
-outcome row and no wrapper of a row. A degenerate wrapper stops its own row's negation and
-output mutant only. Phase M builds each wrapper module on its own.
+A failure of a shared module stops every row that imports it. Those modules hold no outcome row
+and no wrapper of a row. A degenerate wrapper stops its own row's negation and output mutant
+only. Phase M builds each wrapper module on its own. No readiness build is added for the shared
+modules (section 7.2 lists none). Read literally under section 6.1a, when a shared module does not
+build for a reason other than a resource bound, each row that imports it is **not caught**, and a
+failure on the F side is the corresponding B refutation:
+
+- `T7ChainLemmas` (and `T7ChainDefs`): the negations `N_O6_SF`, `N_O7_GOS`, `N_O8_SF`, not
+  caught. `T7ChainDefs` also reaches `Out/Base`.
+- `WrapperBase`: `N_A6`, `N_A7` not caught; the output mutants A6 and A7 not built, not caught,
+  so B4 refuted.
+- `Out/Base`: all 18 output mutants not built, not caught, so B4 refuted (the identity control
+  also fails, a method gap, which comes later in the table's order).
+- `T7Grid`: B3 refuted (F's grid is not printed), and B4 as for `Out/Base`.
+- `T7Stmt`, `T7SpecDef`: every negation and selectivity row not caught; a `Spec-T` that does not
+  elaborate refutes B5; IS not met is a method gap (Incomplete).
+
+At a resource bound the rows are Incomplete, except O6, O7 and O8′ (not caught); a killed process
+is Incomplete. The table is in `OUTPUT-MUTANTS.md`, "Shared modules".
 
 ## Rows written, and their negated propositions
 
@@ -321,7 +336,10 @@ none observed; no target, pairing, mutant or cell was changed because of them.
 - `run.sh`'s resource matcher, on four hand-written logs (scratch, not kept): it matches the
   kernel's deep recursion line, the kernel's timeout line, and a heartbeat message whose note is
   on the next line, and does not match an unrelated error. These are four inputs, not a proof of
-  the matcher. The pattern for "(kernel) interrupted" was not run on a log.
+  the matcher.
+- `run.sh`'s `classify_selftest` (run with its functions extracted into a scratch shell): 6 PASS
+  (interrupted → `other`, kernel deep recursion and timeout → `resource`, excessive memory →
+  `other`, an ordinary error → `other`, exit 137 → `killed`). Six inputs, not a proof.
 - `run.sh`'s `in_a0`, on a scratch repository with one added `t7-value` block: equal values
   pass; a prefix of a value, another value and an absent key are refused. The definition check of
   Phase M, on a hand-written ES output: `KeyOrder.least` (namespace `Selection`) and the private
