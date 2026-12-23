@@ -23,10 +23,10 @@ condition must not be met by adding a record written by hand.
 | Stage | What it is | Today | Smallest step for the requirement under evaluation |
 |---|---|---|---|
 | 1. Declare | what is required: the level of the code link and of the entry, further requirements, the range | [code] `Request` in F (`evidence`, `further`, range) | none: `evidence = tested`; the proof is required by type |
-| 2. Run | prove; run the tests | proofs: the Lean kernel, when the offer is built. Tests: none run by the library; downstream runs its own | a test runner downstream: the generated Rust, and the generated WGSL through a comparison program, against an independent reference on the same inputs |
-| 3. Collect | turn a run into data | none | a result file per site: the digest of the exact code text tested, the inputs (how chosen, how many, the seed), the digest of the reference's source, the environment, and the outcome (counts, the first counterexample) |
-| 4. Correspond | check that the evidence is about this code, this contract and this range | none | the digest in the result equals that of the subject of the code `generate` returns (`Offer.subjectRef`); the site matches; the inputs were drawn from `Lowering.range` of the bounds; the reference is not the generated code (its digest differs and is on a reviewed list) |
-| 5. Derive | make a claim from evidence that corresponds, by a function, not by hand | none | (a) the entry's claim from the offer's proof: `proven` only given the proof term; (b) the code link from a corresponding result: `tested` when every case passed, `refuted` with the counterexample when one failed, `unknown` when the run was cut short |
+| 2. Run | prove; run the tests and a negative control | proofs: the Lean kernel, when the offer is built. Tests: none run by the library; downstream runs its own | a test runner downstream: the generated Rust, and the generated WGSL through a comparison program, against an independent reference on the same inputs |
+| 3. Collect | turn a run into data | none | a result file per site: the digest of the exact code text tested, the inputs (how chosen, how many, the seed), the digest of the reference's source, the digest of the test program, the environment, the outcome (counts, the first counterexample) and that of the negative control. A commit of the downstream repository is for reproduction only, not for the correspondence |
+| 4. Correspond | check that the evidence is about this code, this contract and this range | none | a negative control ran and failed (a deliberately wrong code or reference is caught), since a run that compared nothing also reports no mismatch; the digest in the result equals that of the subject of the code `generate` returns (`Offer.subjectRef`); the site matches; the inputs were drawn from `Lowering.range` of the bounds; the reference is not the generated code (its digest differs and is on a reviewed list) |
+| 5. Derive | make a claim from evidence that corresponds, by a function, not by hand | none | (a) the entry's claim and (b) the code link, both from a corresponding result; the proof and its axioms in a field of their own, not as a claim. Each is `tested` when every case passed, `refuted` with the counterexample when one failed, `unknown` when the run was cut short |
 | 6. Judge | check the claims against the requirements | [code] `Plan.check`, `Offer.generate` in F | none |
 
 Stages 1 and 6 exist in F. Stages 3 to 5 are new; stage 2 is downstream for tests.
@@ -42,13 +42,21 @@ Stages 1 and 6 exist in F. Stages 3 to 5 are new; stage 2 is downstream for test
    environments; a run by a comparison program counts as a test, not as product use.
 4. Collect one result file per site and per environment.
 5. Derive the claims with two functions, in a new module on top of F:
-   - the entry's claim, from an offer and an entry whose `proof` is `some pf`: status
-     `proven`, subject and range those of `Offer.entryRequirement`; it takes the proof term, so
-     it cannot be called without one. It must be made before `generate`, from the offer, and
-     not from a `FeasibleOffer` (`Feasible.lean:142-147`), which exists only after the claims
-     have passed `Plan.check`;
+   - the entry's claim, from the same result as the code link: `tested`. Its subject in F is
+     the site and the printed text (`Offer.entryRequirement`, `Offer.lean:447-452`), and a
+     proof covers the steps up to the syntax tree only, so a `proven` claim about that subject
+     would read as a proof of the printed text: the problem of asking `proven` of everything.
+     The proof is not lost: an offer is generated only with it, and it stays in the types of the
+     offer and of the result. Its presence and the axioms it uses are recorded in a field of
+     their own, beside the claims, not as a claim;
    - the code link, from a result file that passed stage 4: `tested`, `refuted` or `unknown` as
      above; a refuted result is kept and reported, never dropped.
+   A first version (the earlier draft of this note) derived the entry's claim as `proven` from the
+   proof term; both versions are being compared in a prototype.
+
+Open: a test on a sample of the inputs yields a claim whose range is the whole range the sample
+was drawn from. Whether `tested` may be stated over that range, or must carry the sample, is not
+decided here.
 6. Pass only the derived claims to `Offer.generate`, and keep the result files with the record.
 
 Until the claims list has a type that only stage 5 can build, "no hand-written record" is
