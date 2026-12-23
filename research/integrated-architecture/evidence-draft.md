@@ -21,7 +21,7 @@ code, not stated by a theorem; the ungated `generateWithEvidence` can be called 
 look-alike keys from another script are refused without leaving a refutation; an under-reported
 count (`planned=1`) is not caught; one offer, one entry, one file only.
 
-And from a review of the gate (self-report, under re-review): checking for replacement
+And from a review of the gate (self-report, under re-review; see correction 3 below): checking for replacement
 attributes (`implemented_by`, `extern`, `csimp`) can be defeated in seven ways (scoped or local
 registration, an overriding registration, names that imitate generated ones, removing the
 attribute after compilation, redefining the check command). What held against all of them is
@@ -53,6 +53,52 @@ Two choices made here, with the alternative:
 - **`Offer.generateDerived` takes `Derived`, not a list of claims.** Hand-written claims cannot
   reach it. `Offer.generate` in F stays as it is. Alternative: change `GenerationInput.claims`
   to `Derived`; that changes F's API and is not proposed before the trial.
+
+## Corrections after an independent review
+
+The review accepted the proposal with fixes. Each fix below replaces what the sections above say
+where they differ.
+
+1. **Failure first.** A result is read in this order: a failure (any spelling the prototype
+   already turns into a refutation, `EvidenceControls.lean`) yields `refuted` with its
+   counterexample whatever else the file holds; then an unreadable file yields `unknown`; then
+   the correspondence checks. Read the other way, `Differ` or a full-width digit would fall to
+   `unknown` and the counterexample would be lost, and `unknown` is overwritten by a rerun.
+   `derive_failure` is stated for every `Mismatch`, not only for a well-formed file.
+2. **The gate.** A report attached to a value does not tell `sorry` from a proof when the two are
+   equal by `rfl`, and `open private` can reach a private constructor. So: generation runs only
+   inside the constant that the command names, and the command checks that constant; `Derived`
+   is indexed by the generation input and replaces `input.claims`; CI refuses `open private` of
+   these modules and direct calls of `Offer.generate` in code that claims a derived guarantee.
+3. **The candidate check is not yet enough.** `CandidateId.encode` (`Offer.lean:321` at F) and
+   `encode_injective` (`:324`) cover the model and the site only, not the printers
+   (`toChecked`, `toRust?`, `toWgsl?`), and printing again in compiled code would run the same
+   replaced printer. The printed text must also be checked equal by the kernel (an equality of
+   the printed string closed by the kernel, not by compiled evaluation). Until that exists,
+   the attribute checks of decision 11 are not downgraded. The seven ways to defeat them are a
+   self-report; the comparison has no implementation in the prototype yet.
+4. **Option B is narrower than stated.** One reading holds per offer; with several offers it
+   rests on F's refusal of duplicate subjects (`Collect.lean:43-44`). The inventory counts
+   records per id and subject (`Assurance.lean:3026`, `:3047`); it does not hold the
+   refutations, so a replacement that keeps the count passes, and a refutation from another
+   issuer is not blocked by the inventory alone. Blocking it needs the refuted records at hand
+   and a fail-closed rule over them, as `AdmitsW2oSafe` does in its Draft; so
+   `Offer.generateDerived` also takes the external inventory and the external refuted records.
+   For option A, a default value keeps existing construction syntax; the meaning still changes,
+   which is the maintainer's decision.
+5. **Answers to what was left open.**
+   - Several offers, entries, sites and environments: one result file and one derived claim set
+     per offer, entry, site and environment; `Derived` holds them all, and the audit is over the
+     whole set.
+   - The proof and its axioms: the `AxiomReport` is kept in the record beside the claims; a
+     failed or unconfirmed report refuses generation.
+   - `Request.further`: not derived yet; `generateDerived` refuses a non-empty `further` until
+     it is.
+   - A minimum number of samples: not set by the library; for the one requirement under
+     evaluation the audit compares the count with its rerun. A general minimum is an
+     evaluation criterion, not a design choice here.
+   - `derived_complete`: every requirement asked of the claims (`Offer.asks` for each offer and
+     entry used) has exactly one derived claim, at `tested`, `refuted` or `unknown`.
 
 ## Outside the library
 
