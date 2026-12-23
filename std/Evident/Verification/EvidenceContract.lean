@@ -156,12 +156,18 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
   cannot set aside (`EvidenceContract.not_admitsW2oSafe_of_admitsW2o_true`): controls show a
   refutation of a stronger accuracy over an overlapping range, one under another reading and one
   of another implementation; the current rule refuses those three too. Relative to the current
-  rule, the extra refusals are the refutations it does not read, under another id: a control
-  shows a true ask that the current rule admits beside one. Since a refutation is set aside only
-  under the ask's reading and parameter names, one refutation of an unrelated family at hand
-  (another subject, implementation and parameter name) refuses every ask, true or not: unless
-  the caller narrows the records at hand to the ask's family, an unrelated refutation blocks
-  everything. The fast path is not exact for it (`EvidenceContract.not_admitsW2oSafe_hit_iff`).
+  rule, the extra refusals are of two kinds, and controls show a true ask that the current rule
+  admits in each: (a) a refutation under another id, which the current rule does not read; (b) a
+  refutation under the ask's id but under another reading of the inputs or other parameter
+  names, whose coordinates the current rule finds disjoint from the ask's, although they are
+  coordinates of another reading. Kind (b) is the price of catching the miss of
+  `EvidenceContract.admits_misses_refutation_reading`. Since a refutation is set aside only under
+  the ask's reading and parameter names, one refutation of an unrelated family at hand (another
+  subject, implementation and parameter name) refuses every ask, true or not, whose reading or
+  parameter names differ from the refutation's; an ask with the same reading and parameter names
+  over a provably disjoint range sets it aside. Unless the caller narrows the records at hand to
+  the ask's family, such a refutation blocks every ask written differently. The fast path is not
+  exact for it (`EvidenceContract.not_admitsW2oSafe_hit_iff`).
   `SetAside` requires exactly three things of a refuted record: the ask's reading of the inputs,
   the ask's parameter names, and a range provably disjoint from the ask's; its implementation,
   accuracy, subject, error definition and id are not read, so they neither set it aside nor stop
@@ -2055,7 +2061,7 @@ private def kUnrel : Evidence half natI :=
 ask `nrefoReq` is admitted by the current and the alternative rule and refused by the
 fail-closed rule, which sets aside only refutations under the ask's reading and parameter names
 over a disjoint range: unless the caller narrows the records at hand to the ask's family, one
-unrelated refutation refuses every ask. -/
+unrelated refutation refuses every ask whose reading or parameter names differ from its own. -/
 private theorem kSafeUnrelated : nrefoReq.Holds ∧ ¬ kUnrel.contract.Holds ∧
     Admits [nrefoE, kUnrel] nrefoReq .tested ∧ AdmitsW2o [nrefoE, kUnrel] nrefoReq .tested ∧
     ¬ AdmitsW2oSafe [nrefoE, kUnrel] nrefoReq .tested := by
@@ -2065,6 +2071,33 @@ private theorem kSafeUnrelated : nrefoReq.Holds ∧ ¬ kUnrel.contract.Holds ∧
       (show ¬ upImpl 5 = half 5 by decide), h, admitsW2o_of_admits (by decide) h,
     not_admitsW2oSafe_of_refuted (d := kUnrel) (by simp) rfl
       (fun h => absurd h.params (by decide))⟩
+
+/-- A genuine refutation under the shifted reading over coordinates `[1001, 1999]`, the inputs
+`[1000, 1998]`, filed under the id of `nrefoReq`: `capImpl` is 0 at 1000. -/
+private def kReadR : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 1001 1999 (coords := shifted) (cn := "shifted")) .refuted
+
+/-- **An extra refusal under the ask's id.** The refutation `kReadR` has no input in the range of
+the true ask `nrefoReq`; the current rule compares its coordinates with the ask's as if the
+readings were one, finds them disjoint and admits; the fail-closed rule, which sets aside only
+refutations under the ask's reading and parameter names, refuses. This is the price of catching
+the miss of `kA1b`. -/
+private theorem kSafeReading : nrefoReq.Holds ∧ ¬ kReadR.contract.Holds ∧
+    kReadR.contract.claimId = nrefoReq.claimId ∧
+    (∀ x, Within kReadR.contract.range (kReadR.contract.coords x) →
+      ¬ Within nrefoReq.range (nrefoReq.coords x)) ∧
+    Admits [nrefoE, kReadR] nrefoReq .tested ∧
+    ¬ AdmitsW2oSafe [nrefoE, kReadR] nrefoReq .tested :=
+  ⟨nrefo.1, fun h => absurd (h.2 1000 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ (capImpl 1000 ≤ half 1000 + 2 ∧ half 1000 ≤ capImpl 1000 + 2) by decide),
+    rfl,
+    fun (x : Nat) hx hy => by
+      have h1 : (1001 : Int) ≤ (x : Int) + 1 := hx.1.1
+      have h2 : (x : Int) ≤ 999 := hy.1.2
+      omega,
+    admits_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel),
+    not_admitsW2oSafe_of_refuted (d := kReadR) (by simp) rfl
+      (fun h => shifted_ne_plain h.coords)⟩
 
 end Controls
 
