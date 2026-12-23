@@ -26,10 +26,12 @@ commits on `claude/realization-offer-trial-2` and `claude/realization-trial-offe
 
 ## 1. What happened, in short
 
-**Trial 6.**
+**Trial 6.** (History only: run 1's outcome and its cause below are context, and no option or
+prototype in this document uses them.)
 - Run 1 is the registered run. It was **refuted as registered**: three `decide` proofs reached
   `maxRecDepth`, so the trial package did not build (T6 `results/RUN1.md:9-40`). It took 4
-  minutes with a warm cache (`RUN1.md:3-4`).
+  minutes (`RUN1.md:3-4`), with a warm cache (the cache state is recorded in
+  `results/CONFIRMATION-2-RUN.md:29`: "runs 1 and 2 took 3–4 minutes with a warm cache").
 - Three confirmation registrations followed, and none of them produced a judged pair:
   - registration 1 lapsed at a pre-run text check (T6 `results/CONFIRMATION-1-LAPSED.md:8-10`);
   - registration 2 was **Incomplete**: the machine restarted after more than 85 minutes, with an
@@ -42,15 +44,15 @@ commits on `claude/realization-offer-trial-2` and `claude/realization-trial-offe
   (`CONFIRMATION-3-RUN.md:52-63`).
 
 **Trial 7.** It was never registered (PR:3-11).
-- **First method (P1c).** Phase M was estimated at 139.2 min × 1.5, above 60 minutes (T7
+- **First method (P1c).** Phase M was estimated at 92.8 min × 1.5 = 139.2 min, above 60 minutes (T7
   `p1c/CALIBRATION.md:228-253`). That method costed each of 18 wrapper elaborations at the wall
   time of the whole largest calibration file, 295.6 s. That file holds 429 elaborations
   (`CALIBRATION.md:233-234`, `:255-259`).
 - **The one approved re-estimate (P1c-2).** Its fixed terms already decided run 1 before
-  anything was measured (T7 `p1c-2/RESULT.md:54-67`):
+  anything was measured (T7 `p1c-2/RESULT.md:5-18`):
   - with the axiom prints costed as plan v2 wrote: (865.0 + 105 × 26.77) × 1.5 = **91.9 min**;
   - without them: (865.0 + 57 × 26.77) × 1.5 = **59.8 min**, before any other positive term.
-- RESULT names the two deciding terms (`RESULT.md:71-74`):
+- RESULT names the two deciding terms (`RESULT.md:22-25`):
   - **rule P**, which costs each uncalibrated item at c_unc = 26.77 s;
   - **the cold build of main inside run 1**, 865 s.
 
@@ -61,6 +63,10 @@ commits on `claude/realization-offer-trial-2` and `claude/realization-trial-offe
    Its own comment says "main is built (BM-warm)" (`run.sh:466`). PLAN v2 therefore costs it at
    BM-cold, 865.0 s (`p1c-2/PLAN.md:182`, `:200-201`, `:231-232`), and REVIEW-2 (e) fixed it as
    cold (`p1c-2/REVIEW-2.md:5`). After the factor 1.5, this one term is 21.6 of the 60 minutes.
+   This is a cost defect, not a correctness defect: a cold build of main gives correct results.
+   Copying F's pinned cache into main's checkout would be wrong, because the two commits differ.
+   The fix is a separately pinned main cache (4.4 (a)). PLAN v2 had already noted the term
+   (`p1c-2/PLAN.md:200-201`, `:231-232`).
 2. **Rule P makes every candidate-side proof uncalibrated by construction** [F].
    - `count.py` counts a proof as calibrated only when it is in a module of the main package
      (`T7Fixtures`) *and* uses no tactic of its list (T7 `p1c-2/tools/count.py:20-23`, `:36-46`).
@@ -73,7 +79,7 @@ commits on `claude/realization-offer-trial-2` and `claude/realization-trial-offe
 
    | Factor | Value | Source |
    | --- | --- | --- |
-   | heartbeat bound, 4 × H1's need | 4 × 27,956,327 = 111,826,000 | `CALIBRATION.md:176` |
+   | heartbeat bound, 4 × H1's need | 4 × 27,956,327 = 111,825,308, rounded up to 111,826,000 (111826 in units of 1000) | `CALIBRATION.md:176` |
    | slowest rate s_max | (3 + 1) ms / 16,712 heartbeats = 2.39e-4 ms per heartbeat | `analysis.md:89` (K4) |
    | H1's own rate | 2779 / 27,956,327 = 9.94e-5 ms per heartbeat | `analysis.md:101` |
 
@@ -116,8 +122,13 @@ upper costs.
   does not touch the protected rules: 1.5, 4×, the 60-minute cap and the verdict and refutation
   conditions.
 - **Rule change (maintainer)**: it changes a protected rule, a ceiling from earlier trials (one
-  Lean build at a time, PR:814-816), the stop and no-restart rule (PR:825-830), or a governance
-  rule on `main`.
+  Lean build at a time, PR:814-816, and the per-step wall limits of `p1c/CALIBRATION.md:177-180`),
+  the stop and no-restart rule (PR:825-830), a governance rule on `main`, or **the estimation
+  method** (rule P, the derivation of s_max, what counts as calibrated, or a re-estimate of the
+  same F). The method was changed once with approval, and RESULT.md:24 and PR:7-8 forbid a second
+  change, above all one chosen knowing that it lowers the estimate. So any option below that
+  would re-estimate trial 7's F is a rule change, whatever label it carries. The label "prereg
+  choice" applies only to a new trial of a new candidate.
 
 The governance rules that bear on this:
 - A-resources: `timeout-minutes` at most 60, and no `cache-lake-packages` (main
@@ -138,8 +149,8 @@ The governance rules that bear on this:
 
 | Estimate | Basis | What it was compared with | Error |
 | --- | --- | --- | --- |
-| T7 Phase M, first method: 139.2 min × 1.5 (`CALIBRATION.md:235`) | file proxy | its own descriptive per-problem reading: about 5 min (`CALIBRATION.md:255-259`); P1c-2's reading: about 10 min (`RESULT.md:69`) | over, about 14× |
-| T7 run 1 under rule P: at least 59.8 or 91.9 min (`RESULT.md:64-65`) | bound × worst rate | never measured | unknown; [J] likely over |
+| T7 Phase M, first method: 92.8 min × 1.5 = 139.2 min (`CALIBRATION.md:235`) | file proxy | its own descriptive per-problem reading: about 5 min (`CALIBRATION.md:255-259`); P1c-2's reading: about 10 min (`RESULT.md:20`) | over, about 14× |
+| T7 run 1 under rule P: at least 59.8 or 91.9 min (`RESULT.md:15-16`) | bound × worst rate | never measured | unknown; [J] likely over |
 | T6 R3: 5 to 15 min (`CONFIRMATION-3.md:376`) | warm cache assumed | cold run: more than 59 min, stopped (`CONFIRMATION-3-RUN.md:52-63`) | under, more than 4× |
 | T6 R2: none named; cache "may be warm" | — | more than 85 min (`CONFIRMATION-2-RUN.md:29`) | — |
 
@@ -184,7 +195,10 @@ The governance rules that bear on this:
   - A trial cites it by hash. *Prereg choice* for its use. Building it changes nothing.
 - (b) **Reorder the phases of the new trial:** P3's texts are fixed first, then a problem list
   is derived *mechanically* from their forms and sizes (a `count.py`-like tool), then calibration
-  runs at main. *Prereg choice.* Section 0's order is trial 7's own.
+  runs at main. *Rule change (maintainer).* Section 0's order is trial 7's own, but for F this
+  is a re-estimate of the same candidate by a new method, which PR:7-8 and RESULT.md:24 forbid
+  without the maintainer. For a different candidate under a new preregistration it would be a
+  prereg choice.
 - (c) **Calibrate on F unmutated** with stand-in statements over F's types. This is forbidden for
   trial theorems about F (PR:678-680), and [J] it moves towards observing the candidate. *Rule
   change; not recommended.*
@@ -211,14 +225,14 @@ The governance rules that bear on this:
 | warm rebuild, nothing changed | at most 1.0 s | `CALIBRATION.md:38`, `:40` |
 | partial rebuild after a change in one file | 11.1 to 22.2 s | `CALIBRATION.md:41-44` |
 | largest calibration file, CalA | 295.6 s for 429 elaborations | `CALIBRATION.md:255-258` |
-| one problem in CalA | at most 2.8 s | same |
+| slowest single problem (H1, a CalH problem) | 2.78 s | `CALIBRATION.md:165`, `:256` |
 | header and import of main's `Examples` | about 1.2 s | same |
 | T6: cache build of E′ | 649 s | `CONFIRMATION-3.md:143` |
-| T6: one warm mutation step | seconds | `CONFIRMATION-3.md:368-371` |
+| T6: one warm mutation step | seconds (projected by the registration, not measured) | `CONFIRMATION-3.md:368-371` |
 | T6: one cold mutation step | about 12 min | `CONFIRMATION-3-RUN.md:60-62` |
 
 PLAN v2 already separates `L_env`, `I_E`, `L_fix` and `D(m)` (`p1c-2/PLAN.md:140-147`,
-`:157-163`), but none of them was measured (`RESULT.md:52`).
+`:157-163`), but none of them was measured (`RESULT.md:3`).
 
 **Options.**
 - (a) **Pinned prebuilt caches for every library build the run needs** (main and F), so that run
@@ -298,8 +312,9 @@ PLAN v2 already separates `L_env`, `I_E`, `L_fix` and `D(m)` (`p1c-2/PLAN.md:140
   *Nothing.*
 - (b) **Build the independent outcome modules in one `lake build` with many targets**, so that
   Lake's job parallelism and one trace check serve them all. Logs must still be attributable per
-  module. *Prereg choice.* [J] It stays within "one Lean build at a time" literally, but it
-  should be stated.
+  module. *Rule change (maintainer).* Running modules in parallel relaxes "one Lean build at a
+  time" (PR:814) in substance, and it replaces the per-step wall limits of each module build
+  (`p1c/CALIBRATION.md:177-178`) with one limit for many modules.
 - (c) **Proof-level incremental elaboration** across processes. Lean v4.36 has no such
   supported mode for batch builds [J, not verified]. *Not available.*
 
@@ -365,7 +380,7 @@ the memory headroom: peak 1970 MB per build (`CALIBRATION.md:23`), 15 GiB in all
   total wall time and alters the D7 stop rule. PR:7-8 rules out changing the limits without
   approval.
 - (b) **Move work from run 1 into Phase M**, where it is outcome-neutral (for example, building
-  main and the base modules) and Phase M has room: about 10 min × 1.5, `RESULT.md:69`.
+  main and the base modules) and Phase M has room: about 10 min × 1.5, `RESULT.md:20`.
   *Prereg choice.* [J] Anything that elaborates trial theorems belongs to run 1 and cannot move.
 - (c) **Cut per-unit overhead** (4.3, 4.5) so the two existing stages fit. *Nothing or prereg
   choice.*
@@ -385,7 +400,7 @@ the memory headroom: peak 1970 MB per build (`CALIBRATION.md:23`), 15 GiB in all
 - A-reproducible requires two clean runs to give the same manifests (main policy `:160`).
 - The independent reviews of T7 caught a latent defect in the fixed P3: `package` stops when
   `research/t7pkg` exists, so a reused checkout makes run 1 Incomplete (`REVIEW-2.md:5`;
-  `RESULT.md:88`; `run.sh:320-324`).
+  `RESULT.md:39`; `run.sh:320-324`).
 - T6's procedural gap (the cache variable) was missed by its fresh-clone test, because that test
   ran `prerun.sh` only (`ANALYSIS-2.md:232-233`).
 
@@ -409,21 +424,21 @@ the memory headroom: peak 1970 MB per build (`CALIBRATION.md:23`), 15 GiB in all
 **Evidence [F].**
 - c_unc = 111,826,000 heartbeats × 2.3935e-4 ms per heartbeat = 26.77 s (`p1c-2/PLAN.md:101-104`).
 - All 56 F-side proofs, A6's printer `decide`, ExtraAxiom's control and (in v2) the 48 `#print
-  axioms` lines were costed at c_unc (`RESULT.md:62-65`).
+  axioms` lines were costed at c_unc (`RESULT.md:13-16`).
 - REVIEW-2 (b): `#print axioms` is not bounded by `maxHeartbeats`, so c_unc is "not an upper
   bound" for it. Prints should be costed by a measured stand-in (`REVIEW-2.md:5`).
-- Changing rule P after seeing its effect would be a second method change (`RESULT.md:73`).
+- Changing rule P after seeing its effect would be a second method change (`RESULT.md:24`).
 
 Sensitivity of run 1 [F arithmetic; X = every other term of run 1, never measured]:
 
 | Configuration | Condition for R1 × 1.5 ≤ 60 min |
 | --- | --- |
 | main cold, prints at c_unc | impossible (91.9 min before X) |
-| main cold, prints measured, 57 items at c_unc | X ≤ 0.4 s, so impossible [J] |
+| main cold, prints measured, 57 items at c_unc | X ≤ 2400 − 865 − 1525.9 = 9.1 s, so impossible [J] |
 | **main cached**, prints at c_unc (105 × 26.77 = 2810.9 s > 2400 s) | impossible |
 | **main cached, prints measured**, 57 × 26.77 = 1525.9 s | X ≤ 874 s |
-| main cached, prints measured, c_unc from the slowest problem of at least 100 ms (1.656e-4 ms per heartbeat → 18.52 s) | X ≤ 1344 s |
-| main cached, F-side proofs costed from a form table at the largest measured problem (2.78 s × 57 = 158 s) | X ≤ 2242 s |
+| main cached, prints measured, c_unc from the slowest problem of at least 100 ms (1.656e-4 ms per heartbeat → 18.52 s); **rule change**, 4.9 (c) | X ≤ 1344 s |
+| main cached, F-side proofs costed from a form table at the largest measured problem (2.78 s × 57 = 158 s); **rule change**, 4.9 (b) | X ≤ 2242 s |
 
 In general, u uncalibrated items fit only if u ≤ (2400 s − X) / 26.77 s.
 
@@ -435,15 +450,16 @@ In general, u uncalibrated items fit only if u ≤ (2400 s − X) / 26.77 s.
   (`amendment-0/logs/resources.log:13-14`).
 - (b) **Define "calibrated" by form and size**, not by module location. An F-side proof is
   calibrated when its tactic form and its literal sizes fall within a cell of the standing table
-  (4.2 (a)). This is checked by text, as `count.py` does. *Prereg choice for a new trial's
-  estimation method.* It needs the maintainer to approve trial 8 under PR:7-8, but it touches
-  none of 1.5, 4×, 60 or the verdicts.
+  (4.2 (a)). This is checked by text, as `count.py` does. *Rule change (maintainer).* It
+  touches none of 1.5, 4×, 60 or the verdicts, but it is a new estimation method for the same F,
+  which PR:7-8 and RESULT.md:24 forbid without the maintainer.
   - Kernel evaluation of candidate functions (`rfl` or `decide` over F's printer and
     `Assurance.check`, `p3/README.md:294-299`) stays uncalibrated unless the table has a main
     analogue of the same shape.
 - (c) **Change how s_max is derived**, for example a fitted slope `ms = a + b·hb`, or excluding
-  problems under 100 ms. *Prereg choice for a new trial, with maintainer approval.* [J] Weaker
-  than (b): it keeps the assumption that every item uses the whole 4× bound.
+  problems under 100 ms. *Rule change (maintainer).* It is chosen knowing that it lowers c_unc,
+  which is the loosening that REVIEW-2, RESULT.md:24 and the closure (PR:7-8) forbid. [J] Weaker
+  than (b) as well: it keeps the assumption that every item uses the whole 4× bound.
 - (d) **Fewer F-side proof items**, for example several negations in one declaration. *Prereg
   choice.* [J] Not recommended: it weakens per-row isolation and per-theorem conditions 2 to 5
   (PR:543-553).
@@ -468,8 +484,10 @@ It addresses 4.1, 4.2, 4.3 and 4.9. This is the main lever on rule P.
 
 **What it is.**
 - `formcal/gen.py` writes problem files for every word of `count.py`'s `TACTICS` that the trial
-  family uses (`rfl`, `cases`, `obtain`, `dsimp`, `simp only` with local hypotheses, `decide`,
-  `unfold`, `refine`, `show`).
+  family uses (`rfl`, `cases`, `obtain`, `dsimp`, `unfold`, `refine`, `show`;
+  `count.py:36-42`). It also covers two forms that are not in `TACTICS` but that `count.py`
+  still treats as uncalibrated at F: `decide`, and `simp only` with local hypotheses or lemmas
+  outside `SIMP_LIST` (`count.py:43-46`, `:54-57`).
 - It also writes files for `#print axioms` (one to 48 lines), `#eval` and `#guard`, and for
   kernel `rfl` or `decide` over main's own printers (`Plan.toRust?` and `Plan.toWgsl?` on
   `Examples` fixtures, as M6, `PLAN.md:147`).
@@ -486,6 +504,9 @@ It addresses 4.1, 4.2, 4.3 and 4.9. This is the main lever on rule P.
 3. Every problem elaborates, or fails only with the expected depth message, as in P1c
    (`CALIBRATION.md:58-62`). Rule F applies: a failure is recorded and never repaired.
 4. Heartbeat counts are equal across the 5 repetitions. The spread of the ms values is reported.
+   If the counts of a problem differ, the check fails for that problem: its (form, size) cell is
+   marked unusable, and `cover.py` treats every proof mapped to it as uncalibrated. The table is
+   not repaired or re-measured to make the counts agree.
 5. Negative controls for `cover.py`:
    - a proof using a tactic absent from the table is flagged;
    - a literal larger than the largest calibrated size is flagged;
@@ -501,8 +522,8 @@ It addresses 4.1, 4.2, 4.3 and 4.9. This is the main lever on rule P.
 
 **Cost [J].** 4 to 6 h of work; 1 to 2 h of machine time.
 
-**Rule class.** Building it: nothing. Using it in a trial's estimation method: prereg choice
-(maintainer approval of trial 8).
+**Rule class.** Building it: nothing. Using it to count F-side proofs as calibrated: rule change
+(maintainer), 4.9 (b).
 
 ### Prototype 2: a pinned-cache kit for main and the candidate, with checks and a launcher
 
@@ -526,7 +547,7 @@ It addresses 4.4, 4.6 and 4.8. It removes the 865 s term and closes trial 6's ga
 
 **Acceptance checks.**
 1. A cold build and the manifest are reproducible: two builds from the same commit give the same
-   manifest, or the differing files are listed and explained.
+   manifest. Any difference fails the check.
 2. Probe: a one-definition change compiles exactly the module and its importers.
 3. Negative controls, each refused before any step:
    - a variable missing;
@@ -535,7 +556,7 @@ It addresses 4.4, 4.6 and 4.8. It removes the 865 s term and closes trial 6's ga
    - a cache from another commit;
    - a cache containing an `OfferTrial` path;
    - a stamp from another HEAD;
-   - an existing `research/t7pkg` (the latent defect of `RESULT.md:88`).
+   - an existing `research/t7pkg` (the latent defect of `RESULT.md:39`).
 4. A doctored log with `Replayed` for a changed module is reported `BAD`, as T6 tested
    (`CONFIRMATION-3.md:268-270`).
 5. Warm timing of a full no-op stage is recorded. Expected: seconds, by `CALIBRATION.md:38`.
@@ -567,27 +588,32 @@ It addresses 4.1, 4.5 and 4.7.
 
 **Acceptance checks.**
 1. On P1c's own inputs it reproduces `CALIBRATION.md:228-249` (139.2 min; 348.6 s + 295.6 s × n),
-   and on PLAN v2's constants it reproduces `RESULT.md:64-65` (91.9 and 59.8 min).
-2. Back-test on published timings only:
-   - T6 cold: about 16 min before the mutations and about 12 min per mutation
-     (`CONFIRMATION-3-RUN.md:52-63`);
-   - T6 warm: 3 to 4 min (`:122-123`).
-   The estimator's cold and warm bounds for trial 6's step list must contain these. No outcome
-   line is read.
+   and on PLAN v2's constants it reproduces `RESULT.md:15-16` (91.9 and 59.8 min).
+2. Back-test on published **totals** only. Per-mutant step times are not used, because they
+   depend on whether each mutated library built, which is an outcome.
+   - T6 warm total: 3 to 4 min (`CONFIRMATION-3-RUN.md:122-123`; `CONFIRMATION-2-RUN.md:29`).
+     The warm estimate must lie in [3, 8] min.
+   - T6 cold total: at least 59 min, the elapsed time when registration 3 was stopped
+     (`CONFIRMATION-3-RUN.md:130-131`). The cold estimate must lie in [59, 177] min, that is,
+     at most 3 times that lower bound.
+   An estimate outside either interval fails the check. No outcome line is read.
 3. Monotonicity checks: adding a module or an uncalibrated item never lowers an estimate.
 4. A stated list of terms it cannot estimate. For example: grid evaluation at F
    (`PLAN.md:217-218`), I2's network time (`:222`).
 
-**Independent review.** A reviewer checks that the formulas match `run.sh`'s steps in order (as
-PLAN v2 did, `PLAN.md:165-195`), and that rule P, 1.5, 4× and 60 are hard-coded, not parameters.
+**Independent review.** A reviewer checks:
+- that the formulas match `run.sh`'s steps in order (as PLAN v2 did, `PLAN.md:165-195`);
+- that rule P, 1.5, 4× and 60 are hard-coded, not parameters;
+- how the back-test data were chosen: only published totals, fixed before the estimator is run,
+  with no per-mutant times and no outcome lines.
 
 **Cost [J].** 3 to 4 h of work; seconds to run.
 
 **Ranking rationale [J].**
 - Prototype 2 alone takes 21.6 min off run 1 after the factor 1.5. With the prints measured, it
   leaves a narrow but real path under rule P as it stands (X ≤ 874 s).
-- Prototype 1 is the only one that can move F-side proofs out of c_unc. That needs a trial-8
-  preregistration choice (4.9 (b)) and the maintainer's approval.
+- Prototype 1 is the only one that can move F-side proofs out of c_unc. Using it for that is a
+  rule change (4.9 (b)) and needs the maintainer.
 - Prototype 3 makes either decision checkable before registration.
 - Prototype 1 is ranked first because rule P decided trial 7. Prototype 2 is the cheapest and
   lowest-risk win.
@@ -595,7 +621,7 @@ PLAN v2 did, `PLAN.md:165-195`), and that rule P, 1.5, 4× and 60 are hard-coded
 ## 6. Not verified
 
 - **The other terms of run 1 (X).** No term other than the reused P1c values was ever measured:
-  `L_env`, `I_E`, `L_fix`, `G_eval`, `E_meta`, `W_all`, CS (`RESULT.md:52`). Whether X ≤ 874 s
+  `L_env`, `I_E`, `L_fix`, `G_eval`, `E_meta`, `W_all`, CS (`RESULT.md:3`). Whether X ≤ 874 s
   holds is unknown.
 - **Lake and Lean behaviour.**
   - Whether Lake v5.0.0 continues independent targets after one fails in a multi-target `lake
