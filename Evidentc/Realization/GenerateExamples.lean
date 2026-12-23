@@ -327,16 +327,19 @@ def splitClaims : List Assurance.Claim :=
     provenAbout codeLinkClaim .rust Examples.splitRust 0 65535]
 
 -- `direct` and `split` are both exact and both feasible. Under the rule `refuse` the tie is
--- refused, in either order, with both keys; under `leastName` (`leastFirst`) code is generated.
+-- refused, in either order, with both keys; under `leastName` (`leastFirst`) `split` (label
+-- `zzz`) is generated: the least `CandidateId` in `CandidateId.order`, the labels not read.
 #guard [[directAt .rust, splitRust], [splitRust, directAt .rust]].all fun os =>
   match Offer.generate { input os (directClaims ++ splitClaims) with
       quality := { leastFirst with tie := .refuse } } with
   | .error (.selection r [] .notChosen) => r.considered.length == 2 && match r.decision with
-    | .tie ks => ks.length == 2
+    | .tie ks => ks.mergeSort CandidateId.order.le ==
+        [(directAt .rust).candidateId, splitRust.candidateId].mergeSort CandidateId.order.le
     | _ => false
   | _ => false
 #guard match Offer.generate (input [directAt .rust, splitRust] (directClaims ++ splitClaims)) with
-  | .ok g => g.record.tieRule == some .leastName
+  | .ok g => g.record.tieRule == some .leastName && g.chosen.offer.label == "zzz" &&
+      g.chosen.offer.candidateId == splitRust.candidateId
   | .error _ => false
 
 /-! ## A hard bound on the error -/
