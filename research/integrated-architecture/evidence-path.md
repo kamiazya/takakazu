@@ -63,6 +63,48 @@ Until the claims list has a type that only stage 5 can build, "no hand-written r
 checked by comparing the claims given with the claims derived (every claim given is one of
 them); that comparison is part of the trial's audit, not of the library.
 
+## Review by an independent survey of the evidence research (decisions)
+
+An independent survey of the existing evidence research and product parts (inventories,
+completeness, contracts, refutations) compared its own minimal path with this note at `c15d326`.
+Its minimal path is the more complete one and is **adopted as the path for the requirement under
+evaluation**, with the decisions below. Points already changed here since `c15d326`: the entry's
+claim is derived from the test, not `proven` from the proof term (`18a381e`); the axiom check of
+the offer's proofs (`bbec27b`).
+
+1. **Removed refutations (stage 6).** `Plan.check` calls `Assurance.check`, not
+   `checkComplete` (`Plan.lean:406` at F), so a caller that drops a refuted record and passes a
+   tested one is accepted. Decision: the derivation also builds the inventory of the records it
+   derived, and `checkComplete` is applied to the same claims, outside F. A record rebuilt
+   together with its inventory still passes; that limit stays, and is the open question of the
+   issuer (#789).
+2. **What was run is not the digested text.** The Rust is compiled inside a crate and the WGSL
+   is linked; neither file is the printed text alone. Decision: the CPU runner compiles the
+   printed Rust text alone, as its own file, and checks its digest; the GPU runner wraps the
+   printed WGSL function in a fixed compute entry whose digest is recorded apart, and checks that
+   the function's text occurs in the text it runs, unchanged.
+3. **Independence of the reference.** A different digest does not show independence. Decision:
+   the reference is written from the published specification, bit by bit, without the Lean
+   model or compiled Lean, and is checked on the published check value; test vectors computed
+   from the model are not an independent reference.
+4. **A forged result file** moves the hand-written record one step down. Decision: CPU and
+   software-Vulkan results are produced by a CI job, as its artifacts, or regenerated in CI and
+   compared; the hardware GPU result is a committed record kept as a named assumption.
+5. **`Lean.ofReduceBool`.** A proof term may rest on it; the axiom check must reject it (no
+   `--native`). A current downstream CRC theorem that rests on it cannot be used for the offer.
+6. **The axiom check on the offer itself.** The library's axiom shards list theorems only, not a
+   definition holding a proof, nor downstream modules. Decision: `#print axioms` on the offer
+   definition (or the generation input) passed through the existing axiom checker, and the
+   derivation takes that output as input, so it cannot be called without it.
+7. **Environment and CPU/GPU agreement.** F has no environment field. Decision: one result file
+   and one derived claim per site and per environment; CPU/GPU agreement is derived from the two
+   tested claims and the shared reference, stated in the record beside the claims, not as a
+   claim of the library.
+8. **What cannot be written as a requirement** (two environments, the remaining assumptions, the
+   difference between proven and tested parts) is written as a separate list beside the
+   record, and the evaluation of the requirement audits it; it is not hidden in evidence text.
+9. **Sampled inputs.** Open, as above; options only if it changes what a claim means.
+
 ## What must be general, later [prop]
 
 - A type for derived claims whose constructor is private to stage 5, so `generate` cannot be
