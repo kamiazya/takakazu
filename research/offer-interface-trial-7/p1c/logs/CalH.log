@@ -1,0 +1,4 @@
+[CalH] start 2026-12-23T08:04:57Z disk_free_mb=11666
+[CalH] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-CalH-13185)
+[CalH] sample 2026-12-23T08:05:26Z disk_free_mb=11666 rss_kb=1898460
+[CalH] end 2026-12-23T08:05:32Z rc=1 wall_s=35.3 peak_rss_mb=2034 cgroup_peak_mb=568 cgroup_failcnt=0 disk_free_mb=11666

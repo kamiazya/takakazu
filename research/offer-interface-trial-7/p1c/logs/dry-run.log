@@ -1,0 +1,58 @@
+2026-12-23T08:22:26Z dry run start; LC_ALL=C LEAN_NUM_THREADS=1 TRIAL_TMPDIR=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp
+2026-12-23T08:22:26Z disk: 11524 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step printer-1 rc=0 wall_s=0.310
+2026-12-23T08:22:27Z disk: 11524 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step reference-1 rc=0 wall_s=0.020
+2026-12-23T08:22:27Z printer-1: 1 lines, sha256 584e5936c1d50370b7061c9747dfd44031424fc03a2772c9bfadc057ac1f8cb6
+2026-12-23T08:22:27Z reference-1: 1 lines, sha256 584e5936c1d50370b7061c9747dfd44031424fc03a2772c9bfadc057ac1f8cb6
+2026-12-23T08:22:27Z disk: 11524 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step compare-1 rc=0 wall_s=0.037
+2026-12-23T08:22:27Z compare-1 (expected rc=0): cells: 1 compared, 0 differ, 0 missing, 0 extra
+2026-12-23T08:22:27Z disk: 11524 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step compare-changed-1 rc=1 wall_s=0.033
+2026-12-23T08:22:27Z compare-changed-1 (expected rc=1, one DIFF): 1 DIFF lines; cells: 1 compared, 1 differ, 0 missing, 0 extra
+2026-12-23T08:22:27Z disk: 11524 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step printer-1000 rc=0 wall_s=0.354
+2026-12-23T08:22:27Z disk: 11523 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step reference-1000 rc=0 wall_s=0.029
+2026-12-23T08:22:27Z printer-1000: 1000 lines, sha256 c06952e69de1f92c4a9705e7e9577e0123a1611f0a0b03c46795c463c22489d4
+2026-12-23T08:22:27Z reference-1000: 1000 lines, sha256 c06952e69de1f92c4a9705e7e9577e0123a1611f0a0b03c46795c463c22489d4
+2026-12-23T08:22:27Z disk: 11523 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step compare-1000 rc=0 wall_s=0.070
+2026-12-23T08:22:27Z compare-1000 (expected rc=0): cells: 1000 compared, 0 differ, 0 missing, 0 extra
+2026-12-23T08:22:27Z disk: 11523 MB free (floor 350 MB)
+2026-12-23T08:22:27Z step compare-changed-1000 rc=1 wall_s=0.058
+2026-12-23T08:22:27Z compare-changed-1000 (expected rc=1, one DIFF): 1 DIFF lines; cells: 1000 compared, 1 differ, 0 missing, 0 extra
+2026-12-23T08:22:27Z disk: 11523 MB free (floor 350 MB)
+2026-12-23T08:22:28Z step printer-20000 rc=0 wall_s=0.364
+2026-12-23T08:22:28Z disk: 11521 MB free (floor 350 MB)
+2026-12-23T08:22:28Z step reference-20000 rc=0 wall_s=0.026
+2026-12-23T08:22:28Z printer-20000: 20000 lines, sha256 8d07605960de6b16933ee7809e4c84854c7a06f596f17e258cb263234ab00b66
+2026-12-23T08:22:28Z reference-20000: 20000 lines, sha256 8d07605960de6b16933ee7809e4c84854c7a06f596f17e258cb263234ab00b66
+2026-12-23T08:22:28Z disk: 11520 MB free (floor 350 MB)
+2026-12-23T08:22:29Z step compare-20000 rc=0 wall_s=0.621
+2026-12-23T08:22:29Z compare-20000 (expected rc=0): cells: 20000 compared, 0 differ, 0 missing, 0 extra
+2026-12-23T08:22:29Z disk: 11518 MB free (floor 350 MB)
+2026-12-23T08:22:29Z step compare-changed-20000 rc=1 wall_s=0.569
+2026-12-23T08:22:29Z compare-changed-20000 (expected rc=1, one DIFF): 1 DIFF lines; cells: 20000 compared, 1 differ, 0 missing, 0 extra
+2026-12-23T08:22:29Z disk: 11518 MB free (floor 350 MB)
+2026-12-23T08:22:30Z step printer-100000 rc=0 wall_s=0.382
+2026-12-23T08:22:30Z disk: 11509 MB free (floor 350 MB)
+2026-12-23T08:22:30Z step reference-100000 rc=0 wall_s=0.078
+2026-12-23T08:22:30Z printer-100000: 100000 lines, sha256 4d53de624135f47684039d3b870cb6c8481d0ac159704eac85200b078955ce31
+2026-12-23T08:22:30Z reference-100000: 100000 lines, sha256 4d53de624135f47684039d3b870cb6c8481d0ac159704eac85200b078955ce31
+2026-12-23T08:22:30Z disk: 11500 MB free (floor 350 MB)
+2026-12-23T08:22:33Z step compare-100000 rc=0 wall_s=3.035
+2026-12-23T08:22:33Z compare-100000 (expected rc=0): cells: 100000 compared, 0 differ, 0 missing, 0 extra
+2026-12-23T08:22:33Z disk: 11490 MB free (floor 350 MB)
+2026-12-23T08:22:36Z step compare-changed-100000 rc=1 wall_s=2.992
+2026-12-23T08:22:36Z compare-changed-100000 (expected rc=1, one DIFF): 1 DIFF lines; cells: 100000 compared, 1 differ, 0 missing, 0 extra
+2026-12-23T08:22:36Z disk: 11490 MB free (floor 350 MB)
+/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/t7run/research/offer-interface-trial-7/p1c/dry/run.sh: line 20: 21052 Killed                  timeout --signal=KILL "$limit" "$@"
+2026-12-23T08:22:41Z step wall-limit-check: TIME LIMIT (5 s) reached
+2026-12-23T08:22:41Z step wall-limit-check rc=137 wall_s=5.004
+2026-12-23T08:22:41Z wall-limit-check: expected a TIME LIMIT line above
+2026-12-23T08:22:41Z disk: 11490 MB free (floor 11491 MB)
+2026-12-23T08:22:41Z STOP: free disk under the floor
+2026-12-23T08:22:41Z disk-floor-check: stopped as expected
+2026-12-23T08:22:41Z dry run end

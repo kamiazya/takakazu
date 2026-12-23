@@ -1,0 +1,9 @@
+[BF-part-Feasible] start 2026-12-23T08:21:43Z disk_free_mb=11524
+[BF-part-Feasible] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-BF-part-Feasible-20039)
+modules: 4 (Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples Evidentc.Realization.Generate Evidentc.Realization.GenerateExamples); files removed: 32
+✔ [258/269] Built Evidentc.Realization.Feasible (1.5s)
+✔ [261/269] Built Evidentc.Realization.Generate (2.1s)
+✔ [264/269] Built Evidentc.Realization.FeasibleExamples (855ms)
+✔ [267/269] Built Evidentc.Realization.GenerateExamples (2.0s)
+Build completed successfully (269 jobs).
+[BF-part-Feasible] end 2026-12-23T08:21:54Z rc=0 wall_s=11.1 peak_rss_mb=950 cgroup_peak_mb=234 cgroup_failcnt=0 disk_free_mb=11524

@@ -1,0 +1,15 @@
+[BF-part-Range] start 2026-12-23T08:20:47Z disk_free_mb=11524
+[BF-part-Range] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-BF-part-Range-18727)
+modules: 10 (Evidentc.Realization.Range Evidentc.Realization.Collect Evidentc.Realization.CollectExamples Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples Evidentc.Realization.Generate Evidentc.Realization.GenerateExamples Evidentc.Realization.Offer Evidentc.Realization.OfferExamples Evidentc.Realization.RangeExamples); files removed: 80
+✔ [223/269] Built Evidentc.Realization.Range (662ms)
+✔ [227/269] Built Evidentc.Realization.RangeExamples (393ms)
+✔ [238/269] Built Evidentc.Realization.Offer (2.7s)
+✔ [244/269] Built Evidentc.Realization.OfferExamples (564ms)
+✔ [249/269] Built Evidentc.Realization.Collect (715ms)
+✔ [252/269] Built Evidentc.Realization.CollectExamples (566ms)
+✔ [258/269] Built Evidentc.Realization.Feasible (1.6s)
+✔ [261/269] Built Evidentc.Realization.Generate (2.3s)
+✔ [264/269] Built Evidentc.Realization.FeasibleExamples (897ms)
+✔ [267/269] Built Evidentc.Realization.GenerateExamples (2.1s)
+Build completed successfully (269 jobs).
+[BF-part-Range] end 2026-12-23T08:21:05Z rc=0 wall_s=17.2 peak_rss_mb=949 cgroup_peak_mb=251 cgroup_failcnt=0 disk_free_mb=11524

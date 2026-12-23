@@ -1,0 +1,3 @@
+[CalG] start 2026-12-23T08:04:38Z disk_free_mb=11666
+[CalG] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-CalG-13080)
+[CalG] end 2026-12-23T08:04:57Z rc=0 wall_s=18.1 peak_rss_mb=1783 cgroup_peak_mb=293 cgroup_failcnt=0 disk_free_mb=11666

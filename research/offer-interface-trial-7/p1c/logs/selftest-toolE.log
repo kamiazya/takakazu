@@ -1,0 +1,13 @@
+[selftest-toolE] start 2026-12-23T08:22:10Z disk_free_mb=11524
+[selftest-toolE] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-selftest-toolE-20362)
+disk: 11524 MB free
+ Evidentc/Realization/Select.lean | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+Build completed successfully (8 jobs).
+files of ENV_A's build changed by ENV_B's build: 0
+ok   1 two runs on ENV_A are identical
+ok   2 output is sorted, tabbed, with 23 value lines
+ok   3 missing constants: error naming them, empty output
+ok   4 ENV_A vs ENV_B gives exactly the expected lines
+PASS tool E self-test
+[selftest-toolE] end 2026-12-23T08:22:20Z rc=0 wall_s=10.2 peak_rss_mb=2037 cgroup_peak_mb=710 cgroup_failcnt=0 disk_free_mb=11524

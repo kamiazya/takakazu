@@ -1,0 +1,4 @@
+[CalK] start 2026-12-23T08:04:08Z disk_free_mb=11666
+[CalK] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-CalK-12857)
+[CalK] sample 2026-12-23T08:04:37Z disk_free_mb=11666 rss_kb=2250420
+[CalK] end 2026-12-23T08:04:38Z rc=0 wall_s=30.3 peak_rss_mb=2206 cgroup_peak_mb=757 cgroup_failcnt=0 disk_free_mb=11666

@@ -1,0 +1,4 @@
+[time-ES] start 2026-12-23T08:24:33Z disk_free_mb=11490
+[time-ES] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-time-ES-21112)
+PASS
+[time-ES] end 2026-12-23T08:24:34Z rc=0 wall_s=1.0 peak_rss_mb=3 cgroup_peak_mb=6 cgroup_failcnt=0 disk_free_mb=11490

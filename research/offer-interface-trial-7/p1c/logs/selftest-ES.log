@@ -1,0 +1,10 @@
+== ES self-test (trial 6 check.sh:329-344), 2026-12-23T07:46:38Z
+M6: commit E′, file Evidentc/Realization/Select.lean; must fail: P3, P4, P8, P13
+mutate rc=0
+the L6 section: 54 lines, sha256 2cd748569428ec83eba75297ad7227546433d230f66cb645967ac99248010d4e
+errset rc=0
+Evidentc.Realization.Candidate.excluded_of_no_claim_about
+Evidentc.Realization.Candidate.excluded_of_no_own_claim_about
+Evidentc.Realization.Candidate.profile_eq
+Evidentc.Realization.selectWith_chosen_supported
+PASS ES self-test: exactly the four expected names

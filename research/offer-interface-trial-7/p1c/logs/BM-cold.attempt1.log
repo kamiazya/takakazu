@@ -1,0 +1,132 @@
+[BM-cold] start 2026-12-23T07:41:26Z disk_free_mb=11821
+✔ [1/18] Built Evidentc.StringEq (263ms)
+✖ [4/44] Building Evidentc.Json (321ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/Evidentc/Json.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Json.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Json.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Json.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Json.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✖ [5/44] Building Evidentc.Sha256 (359ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/Evidentc/Sha256.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Sha256.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Sha256.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Sha256.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Sha256.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✖ [7/44] Building Evident.Verification.Assurance (323ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/Evident/Verification/Assurance.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Verification/Assurance.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Verification/Assurance.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Verification/Assurance.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Verification/Assurance.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+⚠ [10/44] Built Evidentc.Template (231ms)
+warning: Evidentc/Template.lean:23:18: `String.mk` has been deprecated: Use `String.ofList` instead
+
+Hint: Replace the deprecated name:
+  String.m̵k̵o̲f̲L̲i̲s̲t̲
+✖ [12/44] Building Evident.Numerics.Binary32 (380ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/Evident/Numerics/Binary32.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Numerics/Binary32.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Numerics/Binary32.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Numerics/Binary32.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Numerics/Binary32.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✖ [13/44] Building Evidentc.Target.Loop (208ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/Evidentc/Target/Loop.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Target/Loop.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Target/Loop.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Target/Loop.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Target/Loop.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+⚠ [14/44] Built Evidentc.Target.Memory (332ms)
+warning: Evidentc/Target/Memory.lean:67:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:72:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:77:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:82:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:102:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:106:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:110:25: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Target/Memory.lean:114:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+✔ [25/48] Built Evidentc.Target.WgslPredeclared (352ms)
+✖ [30/50] Building Evidentc.Target.Identifier (333ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/Evidentc/Target/Identifier.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Target/Identifier.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Target/Identifier.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Target/Identifier.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Target/Identifier.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✔ [39/249] Built Evident.Verification.Contract (236ms)
+✖ [43/249] Building Evident.Computation.Quality (314ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/Evident/Computation/Quality.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Computation/Quality.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Computation/Quality.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Computation/Quality.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Computation/Quality.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✔ [46/249] Built Evident.Contract (205ms)
+✖ [51/249] Building Evident.Computation.Realization (249ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/Evident/Computation/Realization.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Computation/Realization.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean/Evident/Computation/Realization.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Computation/Realization.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/ir/Evident/Computation/Realization.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✔ [53/249] Built Evidentc.Ir.U64Native.Rust (689ms)
+✖ [55/249] Building Evidentc.Outcomes (361ms)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/Evidentc/Outcomes.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Outcomes.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/Outcomes.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Outcomes.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/Outcomes.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✔ [56/249] Built Evidentc.Outcomes.Batch.Laws (407ms)
+⚠ [57/249] Built Evidentc.Transform.Pass (513ms)
+warning: Evidentc/Transform/Pass.lean:243:21: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:246:21: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:251:28: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+warning: Evidentc/Transform/Pass.lean:256:47: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use `ite_true` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+[BM-cold] sample 2026-12-23T07:41:55Z disk_free_mb=11817 rss_kb=364620
+✖ [103/249] Building Evidentc.GenerationRequest (43s)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/std/.lake/build/lib/lean:/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/Evidentc/GenerationRequest.lean -o /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/GenerationRequest.olean -i /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/lib/lean/Evidentc/GenerationRequest.ilean -c /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/GenerationRequest.c --setup /tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/main/.lake/build/ir/Evidentc/GenerationRequest.setup.json --json
+info: stderr:
+libc++abi: terminating due to uncaught exception of type lean::exception: failed to create thread: Resource temporarily unavailable
+error: Lean exited with code 134
+✔ [105/249] Built Evidentc.Transform.Refusal (378ms)
+✔ [197/249] Built Evidentc.Transform.After (220ms)
+Some required targets logged failures:
+- Evidentc.Json
+- Evidentc.Sha256
+- Evident.Verification.Assurance
+- Evident.Numerics.Binary32
+- Evidentc.Target.Loop
+- Evidentc.Target.Identifier
+- Evident.Computation.Quality
+- Evident.Computation.Realization
+- Evidentc.Outcomes
+- Evidentc.GenerationRequest
+error: build failed
+[BM-cold] end 2026-12-23T07:42:16Z rc=1 wall_s=50.4 peak_rss_mb=1458 disk_free_mb=11816

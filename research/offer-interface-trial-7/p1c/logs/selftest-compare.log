@@ -1,0 +1,7 @@
+== compare.py --selftest (trial 4, ef8c9b6, blob ecc81382), 2026-12-23T07:46:53Z
+selftest 1 identical: ok cells: 4 compared, 0 differ, 0 missing, 0 extra
+selftest 2 one field: ok ['DIFF mode="plain" list="L1" sites=["rust"] request="R0" quality="QA" claims=["K2"] label: oracle "TS" trial "TD"', 'cells: 4 compared, 1 differ, 0 missing, 0 extra']
+selftest 3 one line removed: ok ['MISSING mode="plain" list="L1" sites=["rust"] request="R0" quality="QA" claims=["K1"]', 'cells: 3 compared, 0 differ, 1 missing, 0 extra']
+selftest 4 mode filter: ok cells: 3 compared, 0 differ, 0 missing, 0 extra
+SELFTEST OK
+rc=0

@@ -1,0 +1,64 @@
+CAL S1_hb heartbeats=43781 ms=4 ok=true err=
+CAL S1_r512 heartbeats=43728 ms=4 ok=true err=
+CAL S1_r1024 heartbeats=43741 ms=3 ok=true err=
+CAL S1_r2048 heartbeats=43734 ms=4 ok=true err=
+CAL S1_r4096 heartbeats=43737 ms=3 ok=true err=
+CAL S1_r8192 heartbeats=43777 ms=3 ok=true err=
+CAL S1_r16384 heartbeats=43756 ms=3 ok=true err=
+CAL S1_r32768 heartbeats=43762 ms=3 ok=true err=
+CAL S1_r65536 heartbeats=43771 ms=3 ok=true err=
+CAL S1_r131072 heartbeats=43771 ms=3 ok=true err=
+CAL S1_r262144 heartbeats=43781 ms=3 ok=true err=
+CAL S2_hb heartbeats=64515 ms=5 ok=true err=
+CAL S2_r512 heartbeats=64505 ms=4 ok=true err=
+CAL S2_r1024 heartbeats=64478 ms=4 ok=true err=
+CAL S2_r2048 heartbeats=64624 ms=5 ok=true err=
+CAL S2_r4096 heartbeats=64522 ms=4 ok=true err=
+CAL S2_r8192 heartbeats=64525 ms=5 ok=true err=
+CAL S2_r16384 heartbeats=64541 ms=5 ok=true err=
+CAL S2_r32768 heartbeats=64527 ms=5 ok=true err=
+CAL S2_r65536 heartbeats=64547 ms=5 ok=true err=
+CAL S2_r131072 heartbeats=64560 ms=5 ok=true err=
+CAL S2_r262144 heartbeats=64528 ms=5 ok=true err=
+CAL S3_n3_hb heartbeats=5740577 ms=699 ok=true err=
+/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/t7run/research/offer-interface-trial-7/p1c/lean/CalS.lean:227:88: error: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+CAL S3_n3_r512 heartbeats=2655960 ms=289 ok=false err=maximum recursion depth has been reached
+CAL S3_n3_r1024 heartbeats=5740506 ms=481 ok=true err=
+CAL S3_n3_r2048 heartbeats=5740443 ms=496 ok=true err=
+CAL S3_n3_r4096 heartbeats=5740392 ms=623 ok=true err=
+CAL S3_n3_r8192 heartbeats=5740433 ms=616 ok=true err=
+CAL S3_n3_r16384 heartbeats=5740337 ms=478 ok=true err=
+CAL S3_n3_r32768 heartbeats=5740575 ms=476 ok=true err=
+CAL S3_n3_r65536 heartbeats=5740479 ms=531 ok=true err=
+CAL S3_n3_r131072 heartbeats=5740469 ms=495 ok=true err=
+CAL S3_n3_r262144 heartbeats=5740459 ms=500 ok=true err=
+CAL S3_n12_hb heartbeats=9176085 ms=862 ok=true err=
+/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/t7run/research/offer-interface-trial-7/p1c/lean/CalS.lean:395:88: error: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+CAL S3_n12_r512 heartbeats=3904928 ms=502 ok=false err=maximum recursion depth has been reached
+CAL S3_n12_r1024 heartbeats=9176038 ms=851 ok=true err=
+CAL S3_n12_r2048 heartbeats=9176065 ms=867 ok=true err=
+CAL S3_n12_r4096 heartbeats=9176176 ms=852 ok=true err=
+CAL S3_n12_r8192 heartbeats=9175285 ms=873 ok=true err=
+CAL S3_n12_r16384 heartbeats=9175764 ms=793 ok=true err=
+CAL S3_n12_r32768 heartbeats=9175460 ms=831 ok=true err=
+CAL S3_n12_r65536 heartbeats=9175819 ms=839 ok=true err=
+CAL S3_n12_r131072 heartbeats=9176140 ms=937 ok=true err=
+CAL S3_n12_r262144 heartbeats=9175926 ms=845 ok=true err=
+CAL S4_k3_hb heartbeats=7036302 ms=650 ok=true err=
+/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/t7run/research/offer-interface-trial-7/p1c/lean/CalS.lean:713:79: error: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+CAL S4_k3_r512 heartbeats=735145 ms=47 ok=false err=maximum recursion depth has been reached
+CAL S4_k3_r1024 heartbeats=7036824 ms=577 ok=true err=
+CAL S4_k3_r2048 heartbeats=7037019 ms=569 ok=true err=
+CAL S4_k3_r4096 heartbeats=7037016 ms=578 ok=true err=
+CAL S4_k3_r8192 heartbeats=7037070 ms=624 ok=true err=
+CAL S4_k3_r16384 heartbeats=7037001 ms=644 ok=true err=
+CAL S4_k3_r32768 heartbeats=7036854 ms=605 ok=true err=
+CAL S4_k3_r65536 heartbeats=7037022 ms=641 ok=true err=
+CAL S4_k3_r131072 heartbeats=7037137 ms=658 ok=true err=
+CAL S4_k3_r262144 heartbeats=7037183 ms=628 ok=true err=

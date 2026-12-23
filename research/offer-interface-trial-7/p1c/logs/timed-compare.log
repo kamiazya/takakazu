@@ -1,0 +1,8 @@
+[time-compare] start 2026-12-23T08:24:34Z disk_free_mb=11490
+[time-compare] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-time-compare-21139)
+selftest 1 identical: ok cells: 4 compared, 0 differ, 0 missing, 0 extra
+selftest 2 one field: ok ['DIFF mode="plain" list="L1" sites=["rust"] request="R0" quality="QA" claims=["K2"] label: oracle "TS" trial "TD"', 'cells: 4 compared, 1 differ, 0 missing, 0 extra']
+selftest 3 one line removed: ok ['MISSING mode="plain" list="L1" sites=["rust"] request="R0" quality="QA" claims=["K1"]', 'cells: 3 compared, 0 differ, 1 missing, 0 extra']
+selftest 4 mode filter: ok cells: 3 compared, 0 differ, 0 missing, 0 extra
+SELFTEST OK
+[time-compare] end 2026-12-23T08:24:35Z rc=0 wall_s=1.0 peak_rss_mb=3 cgroup_peak_mb=4 cgroup_failcnt=0 disk_free_mb=11490

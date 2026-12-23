@@ -1,0 +1,5 @@
+== imports.py at F: modules of Evidentc that import X transitively, 2026-12-23T07:46:53Z
+Range: 9 dependents: Evidentc.Realization.Collect Evidentc.Realization.CollectExamples Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples Evidentc.Realization.Generate Evidentc.Realization.GenerateExamples Evidentc.Realization.Offer Evidentc.Realization.OfferExamples Evidentc.Realization.RangeExamples
+Offer: 7 dependents: Evidentc.Realization.Collect Evidentc.Realization.CollectExamples Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples Evidentc.Realization.Generate Evidentc.Realization.GenerateExamples Evidentc.Realization.OfferExamples
+Select: 9 dependents: Evidentc.Realization.Collect Evidentc.Realization.CollectExamples Evidentc.Realization.Feasible Evidentc.Realization.FeasibleExamples Evidentc.Realization.Generate Evidentc.Realization.GenerateExamples Evidentc.Realization.Offer Evidentc.Realization.OfferExamples Evidentc.Realization.SelectControls
+Feasible: 3 dependents: Evidentc.Realization.FeasibleExamples Evidentc.Realization.Generate Evidentc.Realization.GenerateExamples

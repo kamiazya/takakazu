@@ -1,0 +1,12 @@
+[CalA] start 2026-12-23T07:58:49Z disk_free_mb=11667
+[CalA] memory limit 8589934592 bytes (/sys/fs/cgroup/memory/process_api/01a2a1c5-ffa5-77da-b39a-e6f7d6b99cf1/claude-code-bash/p1c-CalA-11238)
+[CalA] sample 2026-12-23T07:59:19Z disk_free_mb=11667 rss_kb=1819056
+[CalA] sample 2026-12-23T07:59:49Z disk_free_mb=11667 rss_kb=1862176
+[CalA] sample 2026-12-23T08:00:19Z disk_free_mb=11667 rss_kb=1786816
+[CalA] sample 2026-12-23T08:00:49Z disk_free_mb=11667 rss_kb=1883744
+[CalA] sample 2026-12-23T08:01:20Z disk_free_mb=11667 rss_kb=1903460
+[CalA] sample 2026-12-23T08:01:50Z disk_free_mb=11666 rss_kb=1953248
+[CalA] sample 2026-12-23T08:02:20Z disk_free_mb=11666 rss_kb=1875312
+[CalA] sample 2026-12-23T08:02:50Z disk_free_mb=11666 rss_kb=1981424
+[CalA] sample 2026-12-23T08:03:21Z disk_free_mb=11666 rss_kb=1891088
+[CalA] end 2026-12-23T08:03:45Z rc=1 wall_s=295.6 peak_rss_mb=2022 cgroup_peak_mb=661 cgroup_failcnt=0 disk_free_mb=11666

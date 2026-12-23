@@ -1,0 +1,16 @@
+== shards.py count over F's tests/library/axioms/ (expected 2496), 2026-12-23T07:46:53Z
+105
+shards: malformed report: 'Evidentc.Ir.U64.toNat_append'' depends on axioms: [propext, Quot.sound]
+rc=1
+== follow-up (descriptive): reports by grep, and shards.py per shard
+2496
+/tmp/claude-0/-home-user/b6899ac9-329d-5406-bbb5-daa9f65d81b8/scratchpad/p1c-tmp/F/tests/library/axioms/Evidentc.Ir.U64.txt
+fails: Evidentc.Ir.U64.txt
+fails: Evidentc.Realization.Generate.txt
+fails: Evidentc.Transform.Program.txt
+fails: Evidentc.Transform.Repr.txt
+fails: Evidentc.Transform.RewriteLower.txt
+shards failing: 5
+18:REPORT = re.compile(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",
+19:                    re.S)
+24:    joined = re.sub(r"\n(?!')", " ", text.strip())
