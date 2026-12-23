@@ -4,10 +4,15 @@ import Evidentc.Realization.GenerateExamples
 # Trial 7 at F (`49b2f42`): the grid's inputs and its printer (section 4.3)
 
 The sets of every axis and the rule that combines them are in p3/GRID.md; `tools/grid.py`
-writes the cells, and `mains/T7GridPrint.lean` reads them and prints, for each, the outputs that
-this module computes with F's functions. The printed subject text is compared by equality only:
-it is printed as an equality class (`own`: the subject of the offer's own code at its site;
-`other`; `-`: no subject).
+writes the cells, and `mains/T7GridPrint.lean` reads them and prints, for each, one JSON object
+(the format of GRID.md, read by trial 4's `compare.py`). The printed subject text is compared by
+equality only: it is printed as an equality class (`own`: the subject of the offer's own code at
+its site; `other`; `-`: no subject).
+
+**The functions the outputs are computed with are a parameter** (`Params`). `Params.F` holds F's
+own functions, so the grid of B3 is printed with F's functions and nothing else. The output
+mutants of B4 are printed with the same printer and another `Params` (`T7Out.lean`;
+`OUTPUT-MUTANTS.md`).
 
 Inputs are built from F's examples (`Examples`, `RangeExamples`, `OfferExamples`,
 `GenerateExamples`) and from the generic forms below, whose proofs make every range and domain
@@ -27,6 +32,43 @@ open Evident.Computation.Quality (TieRule)
 open Evidentc.Realization.Selection (Candidate Decision)
 open Evidentc.Realization.Examples Evidentc.Realization.RangeExamples
   Evidentc.Realization.OfferExamples Evidentc.Realization.GenerateExamples
+
+/-! ## The functions the outputs are computed with -/
+
+/-- The functions of F that the output mutants of B4 change, as one parameter of the printer.
+`generate` returns `none` when the output of a cell is not produced (`OUTPUT-MUTANTS.md`); F's
+`generate` always returns `some`. -/
+structure Params where
+  coverCheck : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
+    {c : Contract m need.interface}, RangeForm need conv → DomainForm conv c → Cover need c
+  decideFit : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {c : Contract m need.interface},
+    Cover need c → (s : Site) → FitDecision need c s
+  plan : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface},
+    (o : Offer m need conv) → o.Member → Option (Plan m need)
+  asks : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface},
+    (o : Offer m need conv) → o.Member → Request → Bounds need conv → Code →
+      List Assurance.Requirement
+  values : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface},
+    (o : Offer m need conv) → o.Fitting → List (Quality.Metric × Nat)
+  candidateId : ∀ {α : Type} {m : α → Nat} {need : Need Site α}
+    {conv : Convention need.interface}, Offer m need conv → CandidateId
+  le : CandidateId → CandidateId → Bool
+  selectWith : Assurance.Profile → Quality.Requirement → List (Candidate CandidateId) →
+    Selection.Record CandidateId
+  generate : GenerationInput scale needSmall wordConvention →
+    Option (Except Offer.GenerationRefusal (Offer.Generated scale needSmall wordConvention))
+
+/-- F's own functions: the grid of B3. -/
+def Params.F : Params where
+  coverCheck := coverCheck
+  decideFit := decideFit
+  plan := Offer.plan?
+  asks := Offer.asks
+  values := Offer.values
+  candidateId := Offer.candidateId
+  le := CandidateId.order.le
+  selectWith := selectWith CandidateId.order
+  generate := fun input => some (Offer.generate input)
 
 /-! ## The axis sets (GRID.md) -/
 
@@ -81,6 +123,22 @@ theorem holdsOf (d : List Assurance.Interval) (acc : Accuracy) :
 
 /-! ## Printers -/
 
+/-- A JSON string literal: `"`, `\`, and the control characters below U+0020 escaped. -/
+def jsonStr (s : String) : String :=
+  "\"" ++ String.join (s.toList.map fun c =>
+    if c == '"' then "\\\"" else if c == '\\' then "\\\\"
+    else if c == '\n' then "\\n" else if c == '\t' then "\\t" else if c == '\r' then "\\r"
+    else if c.toNat < 32 then
+      "\\u00" ++ String.mk [Nat.digitChar (c.toNat / 16), Nat.digitChar (c.toNat % 16)]
+    else c.toString) ++ "\""
+
+/-- One output line: the cell's identity in the six keys of trial 4's `compare.py` (`mode`: the
+group; `list`: the axis indices; the other four `null`), then the output fields, as strings. -/
+def jsonLine (g : String) (ix : List Nat) (fields : List (String × String)) : String :=
+  "{\"mode\":" ++ jsonStr g ++ ",\"list\":[" ++ ",".intercalate (ix.map toString) ++
+    "],\"sites\":null,\"request\":null,\"quality\":null,\"claims\":null" ++
+    String.join (fields.map fun f => "," ++ jsonStr f.1 ++ ":" ++ jsonStr f.2) ++ "}"
+
 def reasonText : FitReason → String
   | .domain => "domain"
   | .accuracy => "accuracy"
@@ -118,22 +176,23 @@ def ownSubject {α : Type} {m : α → Nat} {need : Need Site α} {conv : Conven
 
 /-! ## Group F: fit, plan, asks and values -/
 
-def entryOf (r d : List Assurance.Interval) (accN accC : Accuracy) (ss : Site → Bool) (s : Site)
-    (proof : Bool) : Entry scale (needOf r accN ss) split.impl s where
+def entryOf (P : Params) (r d : List Assurance.Interval) (accN accC : Accuracy)
+    (ss : Site → Bool) (s : Site) (proof : Bool) : Entry scale (needOf r accN ss) split.impl s where
   contract := contractOf d accC
-  fit := decideFit (coverCheck (rangeOf r accN ss) (domainOf d accC)) s
+  fit := P.decideFit (P.coverCheck (rangeOf r accN ss) (domainOf d accC)) s
   proof := if proof then some ⟨holdsOf d accC⟩ else none
   claim := "entry"
 
-def offerOf (r d : List Assurance.Interval) (accN accC : Accuracy) (ss : Site → Bool) (s : Site)
-    (proof : Bool) (label : String) : Offer scale (needOf r accN ss) wordConvention where
+def offerOf (P : Params) (r d : List Assurance.Interval) (accN accC : Accuracy)
+    (ss : Site → Bool) (s : Site) (proof : Bool) (label : String) :
+    Offer scale (needOf r accN ss) wordConvention where
   impl := split.impl
   lowering := splitLowering
   site := s
-  entries := [entryOf r d accN accC ss s proof]
+  entries := [entryOf P r d accN accC ss s proof]
   label := label
 
-def cellF (ix : List Nat) : String :=
+def cellF (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
   | [ri, di, ani, aci, ssi, si, pi, li, lbi] =>
     let r := lists.getD ri []
@@ -142,45 +201,46 @@ def cellF (ix : List Nat) : String :=
     let accC := accuracies.getD aci .exact
     let ss := siteSets.getD ssi (fun _ => false)
     let s := sites.getD si .rust
-    let o := offerOf r d accN accC ss s (pi == 0) (labels.getD lbi "a")
-    let e : o.Member := ⟨entryOf r d accN accC ss s (pi == 0), List.mem_singleton_self _⟩
+    let o := offerOf P r d accN accC ss s (pi == 0) (labels.getD lbi "a")
+    let e : o.Member := ⟨entryOf P r d accN accC ss s (pi == 0), List.mem_singleton_self _⟩
     let req : Request := { evidence := levels.getD li .proven, further := [] }
     let own := ownSubject o
     let asks := match codeOf o with
-      | some c => listText (reqText own) (o.asks e req (rangeOf r accN ss).bounds c)
+      | some c => listText (reqText own) (P.asks o e req (rangeOf r accN ss).bounds c)
       | none => "notGenerated"
-    s!"fit={fitText e.1.fit};plan={(o.plan? e).isSome};asks={asks};" ++
-      s!"values={listText (fun v => toString v.2) ((o.fitting.map o.values).flatten)}"
-  | _ => "malformed"
+    [("fit", fitText e.1.fit), ("plan", toString (P.plan o e).isSome), ("asks", asks),
+      ("values", listText (fun v => toString v.2) ((o.fitting.map (P.values o)).flatten))]
+  | _ => [("malformed", "")]
 
 /-! ## Group I: pairs of offers -/
 
-def modelOffer (i : Nat) (s : Site) (label : String) : CandidateId :=
+def modelOffer (P : Params) (i : Nat) (s : Site) (label : String) : CandidateId :=
   match i with
-  | 0 => ({ impl := direct.impl, lowering := directLowering, site := s, entries := [], label }
-      : Offer scale needSmall wordConvention).candidateId
-  | 1 => ({ impl := split.impl, lowering := splitLowering, site := s, entries := [], label }
-      : Offer scale needSmall wordConvention).candidateId
-  | 2 => ({ impl := fixed.impl, lowering := fixedLowering, site := s, entries := [], label }
-      : Offer scale needApprox wordConvention).candidateId
-  | _ => ({ impl := narrowImpl, lowering := directLowering, site := s, entries := [], label }
-      : Offer scale needSmall wordConvention).candidateId
+  | 0 => P.candidateId ({ impl := direct.impl, lowering := directLowering, site := s, entries := [],
+      label } : Offer scale needSmall wordConvention)
+  | 1 => P.candidateId ({ impl := split.impl, lowering := splitLowering, site := s, entries := [],
+      label } : Offer scale needSmall wordConvention)
+  | 2 => P.candidateId ({ impl := fixed.impl, lowering := fixedLowering, site := s, entries := [],
+      label } : Offer scale needApprox wordConvention)
+  | _ => P.candidateId ({ impl := narrowImpl, lowering := directLowering, site := s, entries := [],
+      label } : Offer scale needSmall wordConvention)
 
-def cellI (ix : List Nat) : String :=
+def cellI (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
   | [m1, s1, l1, m2, s2, l2] =>
-    let a := modelOffer m1 (sites.getD s1 .rust) (labels.getD l1 "a")
-    let b := modelOffer m2 (sites.getD s2 .rust) (labels.getD l2 "a")
-    s!"idEq={decide (a = b)};le12={CandidateId.order.le a b};le21={CandidateId.order.le b a}"
-  | _ => "malformed"
+    let a := modelOffer P m1 (sites.getD s1 .rust) (labels.getD l1 "a")
+    let b := modelOffer P m2 (sites.getD s2 .rust) (labels.getD l2 "a")
+    [("idEq", toString (decide (a = b))), ("le12", toString (P.le a b)),
+      ("le21", toString (P.le b a))]
+  | _ => [("malformed", "")]
 
 /-! ## Group S: `selectWith` -/
 
 /-- The four keys: the models of group I in Rust. The fourth (`narrow`) is structurally equal to
 the first, so a list with both has one key twice. -/
 def keyNames : List (CandidateId × String) :=
-  [(modelOffer 0 .rust "a", "direct"), (modelOffer 1 .rust "a", "split"),
-    (modelOffer 2 .rust "a", "fixed")]
+  [(modelOffer Params.F 0 .rust "a", "direct"), (modelOffer Params.F 1 .rust "a", "split"),
+    (modelOffer Params.F 2 .rust "a", "fixed")]
 
 def keyText (k : CandidateId) : String :=
   match keyNames.find? (·.1 == k) with
@@ -193,20 +253,21 @@ def decisionText : Decision CandidateId → String
   | .tie ks => s!"tie {listText keyText ks}"
   | .undetermined ks mt => s!"undetermined {listText keyText ks} {mt.name}"
   | .duplicateKeys ks => s!"duplicateKeys {listText keyText ks}"
-  | .duplicateSubjects ss => s!"duplicateSubjects {ss.length}"
+  | .duplicateSubjects ss => s!"duplicateSubjects {listText id ss}"
   | .refused => "refused"
 
 def candOf (i : Nat) : Candidate CandidateId :=
-  { key := modelOffer i .rust "a", subject := s!"subject-{i}", values := [(errorMetric, 0)],
+  { key := modelOffer Params.F i .rust "a", subject := s!"subject-{i}", values := [(errorMetric, 0)],
     claims := [] }
 
 def ties : List TieRule := [.refuse, .leastName]
-def cellS (ix : List Nat) : String :=
+def cellS (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
   | tie :: _ :: ks =>
-    let q : Quality.Requirement := { hard := [], objectives := [errorMetric], tie := ties.getD tie .refuse }
-    s!"decision={decisionText (selectWith CandidateId.order [] q (ks.map candOf)).decision}"
-  | _ => "malformed"
+    let q : Quality.Requirement :=
+      { hard := [], objectives := [errorMetric], tie := ties.getD tie .refuse }
+    [("decision", decisionText (P.selectWith [] q (ks.map candOf)).decision)]
+  | _ => [("malformed", "")]
 
 /-! ## Group G: collect, feasible selection and generation -/
 
@@ -264,6 +325,21 @@ def claimsOf (s : Site) (link entry further : Bool) : List Assurance.Claim :=
 
 def profiles : List Assurance.Profile := [[], [{ claim := "direct", required := .proven }]]
 
+/-- A requirement as the report holds it (section 5.4.1, point 4): its subject is already the
+report's form (`rust: sha256:<hex>`, `wgsl: sha256:<hex>`, or `sha256:<hex>` of another text),
+printed as it is. -/
+def reportedReqText (r : Assurance.Requirement) : String :=
+  s!"({r.claim},{reprStr r.required},{(r.subject.map id).getD "-"},{reprStr r.domain})"
+
+/-- A refusal of a printer as the report holds it: the requirement by `reportedReqText`, the
+message of `notLowerable` as its reference (`Offer.textRef`), the others by `reprStr`. -/
+def refusalOfText : Evidentc.Realization.Refusal → String
+  | .unmetAssurance r => s!"unmetAssurance {reportedReqText r}"
+  | .notLowerable msg => s!"notLowerable {msg}"
+  | r => reprStr r
+
+/-- A drop reason as the report holds it (`Offer.reportDrop`), in full: every failing
+requirement with its reported subject and every printer refusal with its reported message. -/
 def dropText : DropReason → String
   | .reservedClaim id => s!"reservedClaim {id}"
   | .unfit why => s!"unfit {reasonText why}"
@@ -272,8 +348,8 @@ def dropText : DropReason → String
   | .ambiguous n => s!"ambiguous {n}"
   | .siteUnavailable s => s!"siteUnavailable {siteText s}"
   | .noProof => "noProof"
-  | .notGenerated _ => "notGenerated"
-  | .unmetAssurance fs => s!"unmetAssurance {fs.length}"
+  | .notGenerated r => s!"notGenerated {refusalOfText r}"
+  | .unmetAssurance fs => s!"unmetAssurance {listText reportedReqText fs}"
 
 def refusalText : Offer.RefusalReason → String
   | .profileUnsupported => "profileUnsupported"
@@ -293,7 +369,7 @@ def droppedText (s : Site) (dr : List (CandidateId × DropReason)) : String :=
 def collisionText (s : Site) (c : Collision) : String :=
   s!"({idText s c.id},{listText id c.labels})"
 
-def cellG (ix : List Nat) : String :=
+def cellG (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
   | [oi, fi, ri, cl, ce, cf, si, pi] =>
     let s := sites.getD si .rust
@@ -311,31 +387,33 @@ def cellG (ix : List Nat) : String :=
     let collect := match Offer.collect offers with
       | .error cs => s!"collisions {listText (collisionText s) cs}"
       | .ok os => s!"ok {listText (·.label) os}"
-    let gen := match Offer.generate input with
-      | .error (.collisions cs) => s!"refused collisions {listText (collisionText s) cs}"
-      | .error (.selection r dr why) =>
+    let gen := match P.generate input with
+      | none => "not-produced"
+      | some (.error (.collisions cs)) => s!"refused collisions {listText (collisionText s) cs}"
+      | some (.error (.selection r dr why)) =>
         s!"refused selection {refusalText why} {decisionText r.decision} {droppedText s dr}"
-      | .error .profileUnsupported => "refused profileUnsupported"
-      | .ok g =>
+      | some (.error .profileUnsupported) => "refused profileUnsupported"
+      | some (.ok g) =>
         let own := some (subject g.chosen.offer.site g.code.print)
         s!"chosen {idText s g.record.chosen} " ++
           s!"support {listText (fun p => s!"({p.1.claim},{reprStr p.1.required},{classOf own p.1.subject})") g.record.support} " ++
           s!"dropped {droppedText s g.record.dropped} merged {listText id g.record.merged}"
-    s!"collect={collect};generate={gen}"
-  | _ => "malformed"
+    [("collect", collect), ("generate", gen)]
+  | _ => [("malformed", "")]
 
 /-! ## One line -/
 
-/-- The outputs of one cell line of `tools/grid.py`. -/
-def cell (line : String) : String :=
+/-- The output line of one cell line of `tools/grid.py`, computed with the functions `P`. -/
+def cell (P : Params) (line : String) : String :=
   match line.splitOn "\t" with
   | g :: rest =>
     let ix := rest.map String.toNat!
-    if g == "F" then cellF ix
-    else if g == "I" then cellI ix
-    else if g == "S" then cellS ix
-    else if g == "G" then cellG ix
-    else "malformed"
-  | [] => "malformed"
+    jsonLine g ix
+      (if g == "F" then cellF P ix
+      else if g == "I" then cellI P ix
+      else if g == "S" then cellS P ix
+      else if g == "G" then cellG P ix
+      else [("malformed", "")])
+  | [] => jsonLine "" [] [("malformed", "")]
 
 end Evidentc.Realization.Trial7.Grid

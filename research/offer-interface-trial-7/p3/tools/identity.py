@@ -23,6 +23,8 @@ HERE = Path(__file__).resolve().parent
 
 
 def load_mutations():
+    # Loading `mutate.py` must not write `tools/__pycache__/` into the trial directory.
+    sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("mutate", HERE / "mutate.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

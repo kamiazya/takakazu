@@ -23,8 +23,22 @@ CandidateId :=
     else o.site⟩
 ```
 
-**Reason.** Of the three proposals, (a) changes `CandidateId` at the fewest inputs. That makes it
-the hardest for the reference to tell apart, and so the strictest test of part (b).
+**Reason.** Of the three proposals, (a) changes `CandidateId` at the fewest inputs: only offers
+labelled `"copy"`. That was the reason given when it was chosen ("the hardest to tell apart").
+**That reason does not hold for this grid**: group G's offer list
+`[directAt s, { directAt s with label := "copy" }]` (`lean/OfferTrial/T7Grid.lean`, `offerLists`)
+uses exactly that label, so the change is reached by a fixed cell and is not hard to find there.
+Proposal (a) is kept as chosen; the grid is not changed to hide this. Whether the reference tells
+the mutant apart is decided in run 1 (B4), and `OUTPUT-MUTANTS.md` states which groups the
+output of H2 can be produced for.
+
+**Disclosed: section 5.2's statement is false at F for H2.** Section 5.2 (lines 347-353) says of H1
+that it is "named by no listed theorem", and of H1 to H3 that "no listed theorem states its
+property". Under proposal (a), the listed theorem `Offer.candidateId_label` (section 2, row
+"Candidate identity by structure"; `Offer.lean`:386-387, proved by `rfl`) states that the
+`CandidateId` does not depend on the label, and becomes false: so a listed theorem does name the
+property that H2 changes. This is recorded and not repaired: H2 has no part (a) pair, as section
+5.2 says, and nothing is counted from `candidateId_label` for it.
 
 **Not chosen.**
 - (b) The site depends on the parity of the label's length. It changes more inputs, so it is
@@ -61,15 +75,19 @@ section 5.1's pairing as written.
   every place where it differs from F's text (name, parameters, the calls that were replaced).
   `tools/identity.py` cannot check these copies, because they are not byte copies. **The
   independent review checks them by hand against F's text.**
-- With `fp := Offer.feasibleProfile` the chain is F's: `IS_SF` and `IS_GOS` prove the named
-  theorems' statements for the copies from F's own theorems, by definitional unfolding. This is
-  not `Expr.eqv`: the statements name the copies. It is a reading of condition 4, for review.
+- With `fp := Offer.feasibleProfile` the chain is F's: `ChainF_SF` and `ChainF_GOS` prove the
+  statements at the copies from F's own theorems, by definitional unfolding. This is a check of
+  the copies for review, not IS. IS (condition 4) compares `IS_SF` and `IS_GOS` (`T7Stmt.lean`),
+  the statements at F's own functions, with the listed theorems by `Expr.eqv`. The statements
+  take the varied functions as parameters, and no longer the copies.
 - `Offer.generateFrom` carries a proof (F's private `check_of_selected`). The copy takes it as a
   parameter `hchk : CheckOf fp`. It is re-proved for F's profile (`check_of_selectedF`) and for
   O7's profile (`check_of_selectedO7`).
-- Statements: `StmtSF fp` (`Offer.selectFeasible_ok`) and `StmtGOS gen`
-  (`Offer.generate_own_support`). Negations: `N_O6_SF : ¬ StmtSF feasibleProfileO6`,
-  `N_O8_SF : ¬ StmtSF feasibleProfileO8` and
+- Statements (`T7Stmt.lean`): `StmtSF sel fo rec dr` (`Offer.selectFeasible_ok`; the selection,
+  the feasible offers, the record and the drops) and `StmtGOS gen`
+  (`Offer.generate_own_support`). Negations: `N_O6_SF : ¬ StmtSF (selectFeasibleVia
+  feasibleProfileO6) (feasibleOffersVia …) (feasibleRecordVia …) (droppedVia …)`, `N_O8_SF` in the
+  same form with `feasibleProfileO8`, and
   `N_O7_GOS : ¬ StmtGOS (generateVia feasibleProfileO7 check_of_selectedO7)`.
   `N_O6_CV` (`T7.lean`) remains for `check_of_valid`.
 
@@ -97,26 +115,23 @@ section 5.1's pairing as written.
   `further-sat`, the missing subject and range of the further requirement, and the use of F's
   fixtures.
 
-**Open: O8′ against `Offer.generate_own_support`.**
+**O8′ against `Offer.generate_own_support`: returned to the maintainer under section 0.**
 - Section 5.1's O8′ row names "`Offer.selectFeasible_ok`, `Offer.generate_own_support`". The
   copy of `Offer.generateFrom` needs `CheckOf feasibleProfileO8`. By reading, that proof is
   **false**, not just unproven: at `N_O8_SF`'s input the selection returns `fixed`, but
   `Plan.check` asks for the entry's claim about the WGSL text and fails. This is a reading and
   is not proved here.
 - So the copied generation cannot be written for O8′, and no negation of
-  `generate_own_support` under O8′ exists in this file.
-- The failure is caused by the mutation, not by an unrelated reason, so the fail-closed rule
-  above does not decide the case. How section 6 classifies the pair (O8′,
-  `generate_own_support`) is left to the coordinator.
+  `generate_own_support` under O8′ exists in this directory.
+- Section 5.3 step 4 and section 6 give no rule for a pair whose negation cannot be stated. Before
+  P5 "a step that cannot be completed as written stops the work; nothing has been observed, and
+  the gap is returned to the maintainer" (section 0, lines 39-41). The pair (O8′,
+  `generate_own_support`) is **returned to the maintainer under section 0**: it is not classified
+  here (neither caught nor not caught), not dropped, and not re-paired. An earlier draft of this
+  file recorded it as "not caught, with no negation written"; that ruling is withdrawn, since it
+  was not the maintainer's.
+- O8′'s other pairing (`selectFeasible_ok`, `N_O8_SF`) is unaffected. Its output mutant (B4) is
+  printed without this proof (`OUTPUT-MUTANTS.md`).
 - In the mutated library itself the same obligation is the proof of F's `check_of_selected`
   (`Generate.lean`:424-430). That library is predicted not to build at all
   (`PREDICTIONS-BY-READING.md`, O8′).
-
-## O8′ paired with `Offer.generate_own_support` (decided by the trial's coordinator, before any trial step)
-
-The copied chain's `generateFrom` needs a proof of `CheckOf feasibleProfileO8`, which by reading
-is made false by the mutation itself, so no negation of `generate_own_support` under O8′ can be
-written. Section 5.3 step 4 and section 6 give no rule for a pair whose negation cannot be stated.
-Strict side: the pair is recorded as **not caught, with no negation written**, for the reason
-above; it is not dropped, not re-paired, and not counted as caught because the copy does not
-build. O8′'s other pairing (`selectFeasible_ok`, `N_O8_SF`) is unaffected.

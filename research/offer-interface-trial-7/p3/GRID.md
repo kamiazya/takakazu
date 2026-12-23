@@ -72,12 +72,41 @@ name `"scale"`, quality `leastFirst`. For the site `s` of the cell (`s'` the oth
 **Input** (`tools/grid.py OUT`): one line per cell, tab-separated: the group letter, then the
 axis indices in the order above (group S: the tie rule, the list length, then the keys).
 
-**Output** (the printer and the reference): the input line, a tab, then the outputs:
+**Output** (the printer and the reference): one JSON object per line, one line per input line,
+in the same order, in the schema of trial 4's `compare.py` (`tools/compare.py`, a byte copy of
+`ef8c9b6`:`research/realization-offer-trial/compare.py`). The six keys that identify a cell are
+`"mode"`: the group letter, `"list"`: the axis indices of the input line as a JSON array of
+numbers, and `"sites"`, `"request"`, `"quality"`, `"claims"`: `null`. Each output is one further
+key whose value is a JSON string:
 
-- F: `fit=<fits | unfit R | unknown R>;plan=<true|false>;asks=[(claim,status,class,domain),...];values=[n,...]`, with `R` in `domain`, `accuracy`, `site`, `status` and `domain` printed by `reprStr`, and `asks=notGenerated` when the offer generates no code;
-- I: `idEq=<bool>;le12=<bool>;le21=<bool>`;
-- S: `decision=<chosen k m | tieBroken k [ks] | tie [ks] | undetermined [ks] m | duplicateKeys [ks] | duplicateSubjects n | refused>`, keys by model name;
-- G: `collect=<collisions [(id,[labels])] | ok [labels]>;generate=<refused collisions … | refused selection <reason> <decision> [dropped] | refused profileUnsupported | chosen <id> support [(claim,status,class)] dropped [(id,reason)] merged [labels]>`, ids as `direct-here`, `direct-other`, `split-here`.
+- F: `"fit"`: `fits | unfit R | unknown R`; `"plan"`: `true | false`; `"asks"`:
+  `[(claim,status,class,domain),...]`; `"values"`: `[n,...]`. `R` is one of `domain`, `accuracy`,
+  `site`. `status` and `domain` are printed by `reprStr`. `"asks"` is `notGenerated` when the offer
+  generates no code.
+- I: `"idEq"`, `"le12"`, `"le21"`: `true | false`.
+- S: `"decision"`: `chosen k m | tieBroken k [ks] | tie [ks] | undetermined [ks] m |
+  duplicateKeys [ks] | duplicateSubjects [subjects] | refused`. Keys are printed by model name.
+- G: `"collect"`: `collisions [(id,[labels])] | ok [labels]`; `"generate"`: `refused collisions … |
+  refused selection <reason> <decision> [dropped] | refused profileUnsupported | chosen <id>
+  support [(claim,status,class)] dropped [(id,reason)] merged [labels]`. Ids are printed as
+  `direct-here`, `direct-other`, `split-here`. An output mutant prints `not-produced` where its
+  output is not produced (`OUTPUT-MUTANTS.md`). F and the reference never print it.
+- A drop reason `(id,reason)` is printed in full, in the form the report holds (section 5.4.1,
+  point 4, lines 509-516). `reservedClaim <id>`, `unfit R`, `fitUnknown R`, `noFit`,
+  `ambiguous <n>`, `siteUnavailable <site>` and `noProof` are printed as they are. In
+  `unmetAssurance [(claim,status,subject,domain),...]`, every failing requirement is printed, with
+  its subject as reported: `rust: sha256:<hex>` or `wgsl: sha256:<hex>`, where `<hex>` is the
+  SHA-256 of exactly the code, or `sha256:<hex>` of another text, or `-` for none. In
+  `notGenerated <refusal>`, the refusal is printed as reported. `unmetAssurance` gives the
+  requirement as above. `notLowerable sha256:<hex>` gives the reference of the printer's message
+  (`Offer.textRef`). The other refusals are printed by `reprStr`.
+- JSON strings escape `"`, `\`, newline, tab, carriage return, and other characters below
+  U+0020 as `\u00XX`. Nothing else is escaped.
+
+**The reference's interface** (section 4.2, `reference/offer_ref.py`):
+`python3 -I reference/offer_ref.py CELLS.tsv > OUT.jsonl`. It reads the input above and writes
+the output above. `run.sh run1` calls it this way. The faulty variant of section 6.4, "Wrong
+reference", is `reference/offer_ref_faulty.py`, with the same interface.
 
 The subject text is compared by equality only, as a class: `own` (the subject of the offer's own
 code at its site), `other`, or `-` (none).
@@ -94,12 +123,28 @@ code at its site), `other`, or `-` (none).
 | Requirements in one profile | 3 (two asks, one further) | 24 (H), 12 | yes |
 | Claims | 3 | 27 (H), 15 | yes |
 | Labels; label length | 2 per collision; up to 6 characters | 8 of 16 characters | yes |
-| Key length | not measured (estimate 25 in PROBLEMS.md) | 64 | **unverified** |
-| Subject length | not measured: the literals `directRust` and `splitRust` of F's `Examples.lean`:209-213 have 64 and 119 characters, so 70 and 125 with `rust: `; whether they equal what F prints was not checked, and the WGSL texts were not printed | 512, 1024 (H) | **unverified for WGSL** |
+| Key length | 25 by reading (below); not measured | 64 | yes, by reading only |
+| Subject length | Rust: 70 and 125 by reading (below). WGSL: only `fixedWgsl` exists as a literal at F (59 characters, 65 with `wgsl: `); the WGSL texts of `direct` and `split` exist nowhere at F and were not printed | 512, 1024 (H) | Rust and `fixed`: yes, by reading; **`direct` and `split` in WGSL: unverified** |
 
-Two sizes cannot be read without running F's printer and encoder, which P3 may not run; they are
-to be measured at readiness, and if either exceeds the calibrated size, DECISIONS.md item 5
-applies (the trial is not registered).
+**Key length, by reading.** `CandidateId.encode c = siteCode c.site :: Encoding.model
+c.impl.model` (`Offer.lean`:321-322). `Encoding.model` is `strings params ++ body`
+(`Offer.lean`:107-134). With the one parameter `x`, `strings ["x"]` is `[1, 1, 120]`, and
+`.ret e` is `0 ::` the encoding of `e`. Suppose `model_frontend` (`Examples.lean`:167-169) gives
+the expression trees of the source text: `x * 7 / 10`, `x / 10 * 7 + x % 10 * 7 / 10`, and
+`(x * 45875) >>> 16`. Then the encodings of `e` have 8, 20 and 7 numbers, and the keys have 13
+(`direct`, and `narrow`, which uses `directLowering`), 25 (`split`) and 12 (`fixed`) numbers. The
+assumption about `model_frontend` was not checked. If it gives other trees, the lengths differ.
+The bound 64 leaves a factor of 2.5.
+
+**Subject length, by reading.** `subject site code = siteName site ++ ": " ++ code`. The Rust
+literals `directRust` and `splitRust` (`Examples.lean`:209-213) have 64 and 119 characters. That
+they equal what F prints for `directAt .rust` and `splitAt .rust` was not checked. Group G also
+prints offers at WGSL. Their texts do not occur at F, so their length is not known without
+running F's printer.
+
+The two sizes left unverified cannot be read without running F's printer or `model_frontend`,
+which P3 may not run. They are to be measured at readiness. If either exceeds the calibrated
+size, DECISIONS.md item 5 applies, and the trial is not registered.
 
 **Differences from PROBLEMS.md's minimal reading** (its section 2, "Grid cells"): it took 3
 interval lists, but the four relations need 4 (above), so group F has 16,384 cells and not 9,216;

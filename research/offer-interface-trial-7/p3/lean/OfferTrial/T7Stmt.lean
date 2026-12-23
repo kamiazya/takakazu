@@ -1,4 +1,6 @@
 import Evidentc.Realization.FeasibleExamples
+import Evidentc.Realization.Generate
+import Evidentc.Realization.GenerateExamples
 
 /-!
 # Trial 7 at F (`49b2f42`): the statements, IS's inputs and the literal inputs
@@ -24,7 +26,7 @@ open Evidentc Evident.Computation Evident.Verification
 open Evident.Computation.Quality (Metric TieRule)
 open Evidentc.Realization.Selection (KeyOrder Facts Candidate Record Decision)
 open Evidentc.Realization.Examples Evidentc.Realization.RangeExamples
-  Evidentc.Realization.OfferExamples
+  Evidentc.Realization.OfferExamples Evidentc.Realization.GenerateExamples
 
 /-! ## The statements (section 5.1, column "Theorem(s) named"; section 5.4.1)
 
@@ -92,16 +94,18 @@ def StmtAE
     A o e req b code =
       [L o req b code, (o.planOf e h pf).claimRequirement req o.lowering b code]
 
-/-- `Offer.values_entry` (`Offer.lean`:529), with F's `errorBound` on the right. -/
+/-- `Offer.values_entry` (`Offer.lean`:529). Both functions of its statement that A8 changes are
+parameters, as for `StmtAL`: the values `V` and the error bound `EB` (A8 changes `errorBound`,
+which `values` calls). -/
 def StmtVE (V : ∀ {α : Type} {m : α → Nat} {need : Need Site α}
     {conv : Convention need.interface}, (o : Offer m need conv) → o.Fitting →
-      List (Quality.Metric × Nat)) : Prop :=
+      List (Quality.Metric × Nat)) (EB : Accuracy → Nat) : Prop :=
   ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
     (o : Offer m need conv) (e : o.Fitting),
-    V o e = [(errorMetric, errorBound e.1.contract.accuracy)] ∧
+    V o e = [(errorMetric, EB e.1.contract.accuracy)] ∧
       ∀ x v, e.1.contract.accuracy.Holds x v →
-        v ≤ x + errorBound e.1.contract.accuracy ∧
-          x ≤ v + errorBound e.1.contract.accuracy
+        v ≤ x + EB e.1.contract.accuracy ∧
+          x ≤ v + EB e.1.contract.accuracy
 
 /-- `KeyOrder.least_eq_some_iff` (`Select.lean`:631). -/
 def StmtLS (L : ∀ {K : Type}, KeyOrder K → List K → Option K) : Prop :=
@@ -127,6 +131,59 @@ def StmtCV (V : ∀ {α : Type} {m : α → Nat} {need : Need Site α}
       (f.offer.linkRequirement input.request input.range.bounds f.code).Satisfied input.claims ∧
       ∀ r ∈ input.request.further, r.requirement.Satisfied input.claims
 
+/-- `Offer.selectFeasible_ok` (`Feasible.lean`:1023-1037). The functions of its statement that O6
+and O8′ change (through `Offer.feasibleProfile`) are parameters: the selection `sel`, the
+feasible offers `fo`, the record `rec` and the drops `dr`. -/
+def StmtSF
+    (sel : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
+      (input : GenerationInput m need conv), Collected input.offers →
+        Except Offer.Refused (Offer.Selected m need conv))
+    (fo : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface},
+      GenerationInput m need conv → List (FeasibleOffer m need conv))
+    (rec : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface},
+      GenerationInput m need conv → Selection.Record CandidateId)
+    (dr : ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface},
+      GenerationInput m need conv → List (CandidateId × DropReason)) : Prop :=
+  ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
+    {input : GenerationInput m need conv} {c : Collected input.offers}
+    {s : Offer.Selected m need conv},
+    sel input c = .ok s →
+    s.chosen ∈ fo (input.withOffers c.offers) ∧ s.chosen.offer ∈ c.offers ∧
+      s.record = rec (input.withOffers c.offers) ∧
+      s.dropped = dr (input.withOffers c.offers) ∧
+      ((∃ d, s.record.decision = .chosen s.chosen.offer.candidateId d ∧ s.tieRule = none) ∨
+        (∃ ks, s.record.decision = .tieBroken s.chosen.offer.candidateId ks ∧
+          s.tieRule = some .leastName)) ∧
+      s.chosen.offer.fitting = [s.chosen.entry] ∧
+      Plan.check input.request input.claims input.available s.chosen.plan s.chosen.offer.lowering
+        input.range.bounds input.name = .ok s.chosen.code ∧
+      (s.chosen.offer.linkRequirement input.request input.range.bounds s.chosen.code).Satisfied
+        input.claims ∧
+      ∀ r ∈ input.request.further, r.requirement.Satisfied input.claims
+
+/-- `Offer.generate_own_support` (`Generate.lean`:1244-1258). O7 changes `Offer.feasibleProfile`,
+which only the generation `gen` reads here, so `gen` is the parameter. -/
+def StmtGOS (gen : ∀ {α : Type} {m : α → Nat} {need : Need Site α}
+    {conv : Convention need.interface},
+    GenerationInput m need conv → Except Offer.GenerationRefusal (Offer.Generated m need conv)) :
+    Prop :=
+  ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
+    {input : GenerationInput m need conv} {g : Offer.Generated m need conv},
+    gen input = .ok g →
+    ∃ rest, g.record.support =
+      (g.chosen.offer.linkRequirement input.request input.range.bounds g.code,
+          supportingClaims input.claims
+            (g.chosen.offer.linkRequirement input.request input.range.bounds g.code)) ::
+        (g.chosen.offer.entryRequirement g.chosen.member input.request input.range.bounds g.code,
+          supportingClaims input.claims (g.chosen.offer.entryRequirement g.chosen.member
+            input.request input.range.bounds g.code)) :: rest ∧
+      (∀ k ∈ supportingClaims input.claims
+          (g.chosen.offer.linkRequirement input.request input.range.bounds g.code),
+        k.id = codeLinkClaim ∧ k.subject = some (subject g.chosen.offer.site g.code.print)) ∧
+      ∀ k ∈ supportingClaims input.claims (g.chosen.offer.entryRequirement g.chosen.member
+          input.request input.range.bounds g.code),
+        k.id = g.record.claim ∧ k.subject = some (subject g.chosen.offer.site g.code.print)
+
 /-! ## The statements at F's own functions (compared by IS with the listed theorems) -/
 
 def IS_DU : Prop := StmtDU decideFit
@@ -135,12 +192,15 @@ def IS_CC : Prop := StmtCC coverCheck
 def IS_PS : Prop := StmtPS Offer.plan?
 def IS_AL : Prop := StmtAL Offer.linkRequirement Offer.asks
 def IS_AE : Prop := StmtAE Offer.linkRequirement Offer.asks
-def IS_VE : Prop := StmtVE Offer.values
+def IS_VE : Prop := StmtVE Offer.values errorBound
 def IS_LS : Prop := StmtLS Selection.KeyOrder.least
 def IS_DK : Prop := StmtDK selectWith
 def IS_CV : Prop := StmtCV FeasibleOffer.Valid
 def IS_SI : Prop := Function.Injective siteCode
 def IS_EI : Prop := Function.Injective CandidateId.encode
+def IS_SF : Prop :=
+  StmtSF Offer.selectFeasible Offer.feasibleOffers Offer.feasibleRecord Offer.dropped
+def IS_GOS : Prop := StmtGOS Offer.generate
 
 /-! ## The literal inputs (sections 5.1 and 5.4.1; all fixtures are F's examples) -/
 
@@ -164,5 +224,62 @@ def rustFitting : (directAt .rust).Fitting :=
 
 /-- One candidate with the key `[0]`, listed twice in A12. -/
 def dupCand : Candidate (List Nat) := { key := [0], subject := "a", values := [], claims := [] }
+
+/-! ## The literal inputs of the B-own chain rows (`T7Chain.lean`; section 5.4.1) -/
+
+/-- The code of `direct` in Rust under `"scale"` (the error branch does not occur). -/
+def directCode : Code :=
+  match (directAt .rust).code? "scale" with
+  | .ok c => c
+  | .error _ => codeW
+
+theorem collectDirect : Offer.collect [directAt .rust] = .ok [directAt .rust] :=
+  Offer.collect_ok_iff.2 ⟨rfl, List.nodup_singleton _⟩
+
+def collectedDirect : Collected [directAt .rust] := ⟨[directAt .rust], collectDirect⟩
+
+/-- O6: `direct` in Rust, no claim at hand, `askProven` (nothing further). -/
+def inputO6 : GenerationInput scale needSmall wordConvention :=
+  FeasibleExamples.input [directAt .rust] []
+
+/-- O7 (section 5.4.1, lines 482-484: "a non-empty list of further requirements, each satisfied
+by the claims"): one further requirement, `further-sat`, proven, with no subject and no range. -/
+def furtherSat : Further :=
+  { requirement := { claim := "further-sat", required := .proven }, level := .proven }
+
+def askFurther : Request := { evidence := .proven, further := [furtherSat] }
+
+/-- The claim that satisfies `furtherSat`: its id, proven, with no subject, range or assumption. -/
+def furtherClaim : Assurance.Claim :=
+  { id := "further-sat", status := .proven, evidence := "", scope := "", premises := [],
+    assumptions := [] }
+
+/-- O7: `direct` in Rust, the claims of `FeasibleExamples.directClaims` (its claim and the code
+link, about its Rust text) and `furtherClaim`, and the request `askFurther`. -/
+def inputO7 : GenerationInput scale needSmall wordConvention :=
+  { FeasibleExamples.input [directAt .rust] (FeasibleExamples.directClaims ++ [furtherClaim]) with
+    request := askFurther }
+
+/-- O8′ (section 5.4.1, line 494: "built from a WGSL offer"): `fixedAt` (GenerateExamples), with
+the code link about its WGSL text, and the entry's claim `fixed` about the same text at Rust
+(what O8′'s entry requirement asks). -/
+def claimsO8 : List Assurance.Claim :=
+  [provenAbout "fixed" .rust fixedWgsl 0 65535, provenAbout codeLinkClaim .wgsl fixedWgsl 0 65535]
+
+def inputO8 : GenerationInput scale needApprox wordConvention :=
+  { approxInput leastFirst with claims := claimsO8 }
+
+def fixedFitting : fixedAt.Fitting := ⟨fixedEntry, List.mem_singleton_self _, ⟨_, rfl⟩⟩
+
+/-- The code of `fixed` in WGSL under `"scale"` (the error branch does not occur). -/
+def fixedCode : Code :=
+  match fixedAt.code? "scale" with
+  | .ok c => c
+  | .error _ => codeW
+
+theorem collectFixed : Offer.collect [fixedAt] = .ok [fixedAt] :=
+  Offer.collect_ok_iff.2 ⟨rfl, List.nodup_singleton _⟩
+
+def collectedFixed : Collected [fixedAt] := ⟨[fixedAt], collectFixed⟩
 
 end Evidentc.Realization.Trial7

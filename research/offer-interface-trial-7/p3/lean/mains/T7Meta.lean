@@ -58,7 +58,10 @@ def rowsF : List ISRow := [
   ⟨"A12 selectWith_duplicateKeys_iff", rz "selectWith_duplicateKeys_iff", t7 "IS_DK",
     [t7 "StmtDK"]⟩,
   ⟨"O6 FeasibleOffer.check_of_valid", rz "FeasibleOffer.check_of_valid", t7 "IS_CV",
-    [t7 "StmtCV"]⟩
+    [t7 "StmtCV"]⟩,
+  ⟨"O6 O8′ Offer.selectFeasible_ok", rz "Offer.selectFeasible_ok", t7 "IS_SF", [t7 "StmtSF"]⟩,
+  ⟨"O7 Offer.generate_own_support", rz "Offer.generate_own_support", t7 "IS_GOS",
+    [t7 "StmtGOS"]⟩
 ]
 
 def thmFix : Name := asr "check_unmet_iff"

@@ -7,7 +7,7 @@ Usage: python3 -I tools/grid.py OUT.tsv      -- writes the cells, one per line
 
 Each line is the cell's group and its axis indices, separated by tabs; the meaning of each index
 is the table of its axis in GRID.md. The Lean printer (`lean/mains/T7GridPrint.lean`) reads this
-file and prints, for each line, the line itself, a tab, and the outputs. The rule: the full
+file and prints, for each line, one JSON line with its outputs (GRID.md, "Formats"). The rule: the full
 product of the axes within each group, and the groups one after the other (F, I, S, G).
 """
 import itertools

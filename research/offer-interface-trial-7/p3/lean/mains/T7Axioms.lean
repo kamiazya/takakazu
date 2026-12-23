@@ -48,8 +48,8 @@ open Evidentc.Realization.Trial7
 #print axioms NStmtEq_Cover
 #print axioms NStmtEq_Plan
 #print axioms NStmtEq_Asks
-#print axioms IS_SF
-#print axioms IS_GOS
+#print axioms ChainF_SF
+#print axioms ChainF_GOS
 #print axioms check_of_selectedF
 #print axioms check_of_selectedO7
 #print axioms N_O6_SF

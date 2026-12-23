@@ -4,7 +4,7 @@
 Usage: python3 -I tools/package.py COMMIT P3DIR DESTDIR
 
 COMMIT is `main` (`fee578ce`, the IS and SC self-tests: module `T7Fixtures`) or `F`
-(`49b2f42`, the rows: modules `T7Stmt`, `T7Wrappers`, `T7`). P3DIR is this directory (`p3/`). DESTDIR must be two levels
+(`49b2f42`, the rows, the grid and the outputs of B4). P3DIR is this directory (`p3/`). DESTDIR must be two levels
 below the root of a checkout of COMMIT, as trial 4's templates require (`path = "../.."`). Copies
 `lean/lakefile.toml.in` to `lakefile.toml` (with `globs = ["OfferTrial.+"]` added after the
 library's name, as trial 4's `tools/modules.py` does), `lean/lake-manifest.json.in` to
@@ -18,8 +18,9 @@ from pathlib import Path
 # commit -> (modules, mains)
 TABLE = {
     "main": (["T7Fixtures"], ["T7Meta"]),
-    "F": (["T7Stmt", "T7Wrappers", "T7", "T7Spec", "T7Chain", "T7Fixtures", "T7Grid"],
-          ["T7Meta", "T7Axioms", "T7GridPrint"]),
+    "F": (["T7Stmt", "T7SpecDef", "T7Wrappers", "T7", "T7Spec", "T7Chain", "T7Fixtures", "T7Grid",
+           "T7Out"],
+          ["T7Meta", "T7Axioms", "T7GridPrint", "T7OutPrint"]),
 }
 
 

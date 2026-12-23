@@ -74,8 +74,12 @@ theorem N_A6 : ¬ StmtAL linkA6 (asksVia linkA6) := fun h =>
 theorem N_A7 : ¬ StmtAL linkA7 (asksVia linkA7) := fun h =>
   absurd (h (directAt .wgsl) (directMember .wgsl) askTested boundsSmall codeW).2.2.2.1 (by decide)
 
-/-- A8: at an exact contract, the value is `1` and not `0`. -/
-theorem N_A8 : ¬ StmtVE valuesA8 := fun h =>
+/-- A8, written against `StmtVE` with both varied functions (`valuesA8`, `errorBoundA8`). By
+reading, the statement is **true** under A8: its first conjunct holds by definition and its
+second holds with the bound `1` at an exact contract (`PREDICTIONS-BY-READING.md`, A8). This
+negation is therefore predicted not to elaborate (condition 3 fails: not caught). It is kept as
+the registered row and not changed to escape that prediction. -/
+theorem N_A8 : ¬ StmtVE valuesA8 errorBoundA8 := fun h =>
   absurd (h directTestedAt testedFitting).1 (by decide)
 
 /-- A9: the two sites have one number. -/

@@ -10,7 +10,7 @@ The choice of p3/CHOICES.md, item 2 (proposal (a), copy the chain). O6, O7 and O
 `Offer.feasibleProfile` (O8′ through `Offer.entryRequirement` and `Offer.asks`). Each function of
 F that reaches `feasibleProfile` on the way to `Offer.selectFeasible` and `Offer.generate` is
 copied here once, with the profile as its parameter `fp`; the chain with `fp :=
-Offer.feasibleProfile` is F's (`IS_SF`, `IS_GOS`), and with a row's profile it is what the
+Offer.feasibleProfile` is F's (`ChainF_SF`, `ChainF_GOS`), and with a row's profile it is what the
 mutated library computes.
 
 The copies are **not byte copies**, so `tools/identity.py` does not check them. Each one is
@@ -415,122 +415,29 @@ theorem generateVia_eq_ok {fp : ProfileFn m need conv} {hchk : CheckOf fp}
 
 end
 
-/-! ## The statements -/
+/-! ## The chain with F's functions is F's -/
 
-/-- `Offer.selectFeasible_ok` (Feasible.lean:1023-1037), with the chain of the profile `fp`. -/
-def StmtSF (fp : ∀ {α : Type} {m : α → Nat} {need : Need Site α}
-    {conv : Convention need.interface}, ProfileFn m need conv) : Prop :=
-  ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
-    {input : GenerationInput m need conv} {c : Collected input.offers}
-    {s : Offer.Selected m need conv},
-    selectFeasibleVia fp input c = .ok s →
-    s.chosen ∈ feasibleOffersVia fp (input.withOffers c.offers) ∧ s.chosen.offer ∈ c.offers ∧
-      s.record = feasibleRecordVia fp (input.withOffers c.offers) ∧
-      s.dropped = droppedVia fp (input.withOffers c.offers) ∧
-      ((∃ d, s.record.decision = .chosen s.chosen.offer.candidateId d ∧ s.tieRule = none) ∨
-        (∃ ks, s.record.decision = .tieBroken s.chosen.offer.candidateId ks ∧
-          s.tieRule = some .leastName)) ∧
-      s.chosen.offer.fitting = [s.chosen.entry] ∧
-      Plan.check input.request input.claims input.available s.chosen.plan s.chosen.offer.lowering
-        input.range.bounds input.name = .ok s.chosen.code ∧
-      (s.chosen.offer.linkRequirement input.request input.range.bounds s.chosen.code).Satisfied
-        input.claims ∧
-      ∀ r ∈ input.request.further, r.requirement.Satisfied input.claims
-
-/-- `Offer.generate_own_support` (Generate.lean:1244-1258), with the generation `gen`. -/
-def StmtGOS (gen : ∀ {α : Type} {m : α → Nat} {need : Need Site α}
-    {conv : Convention need.interface},
-    GenerationInput m need conv → Except Offer.GenerationRefusal (Offer.Generated m need conv)) :
-    Prop :=
-  ∀ {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
-    {input : GenerationInput m need conv} {g : Offer.Generated m need conv},
-    gen input = .ok g →
-    ∃ rest, g.record.support =
-      (g.chosen.offer.linkRequirement input.request input.range.bounds g.code,
-          supportingClaims input.claims
-            (g.chosen.offer.linkRequirement input.request input.range.bounds g.code)) ::
-        (g.chosen.offer.entryRequirement g.chosen.member input.request input.range.bounds g.code,
-          supportingClaims input.claims (g.chosen.offer.entryRequirement g.chosen.member
-            input.request input.range.bounds g.code)) :: rest ∧
-      (∀ k ∈ supportingClaims input.claims
-          (g.chosen.offer.linkRequirement input.request input.range.bounds g.code),
-        k.id = codeLinkClaim ∧ k.subject = some (subject g.chosen.offer.site g.code.print)) ∧
-      ∀ k ∈ supportingClaims input.claims (g.chosen.offer.entryRequirement g.chosen.member
-          input.request input.range.bounds g.code),
-        k.id = g.record.claim ∧ k.subject = some (subject g.chosen.offer.site g.code.print)
-
-/-- **The chain with F's profile is F's** (a check by definitional unfolding, not by `Expr.eqv`:
-the statement names the copies, not F's functions). -/
-theorem IS_SF : StmtSF Offer.feasibleProfile := by
+/-- **The copied chain with F's profile is F's**, by definitional unfolding: the statements at the
+copies with `fp := Offer.feasibleProfile` follow from F's own theorems. A check of the copies for
+the hand review, not IS (IS compares `IS_SF` and `IS_GOS` of `T7Stmt.lean`, which name F's
+functions, with the listed theorems by `Expr.eqv`). -/
+theorem ChainF_SF : StmtSF (selectFeasibleVia Offer.feasibleProfile)
+    (feasibleOffersVia Offer.feasibleProfile) (feasibleRecordVia Offer.feasibleProfile)
+    (droppedVia Offer.feasibleProfile) := by
   intro α m need conv input c s h
   exact Offer.selectFeasible_ok (show Offer.selectFeasible input c = .ok s from h)
 
-theorem IS_GOS : StmtGOS (generateVia Offer.feasibleProfile check_of_selectedF) := by
+theorem ChainF_GOS : StmtGOS (generateVia Offer.feasibleProfile check_of_selectedF) := by
   intro α m need conv input g h
   exact Offer.generate_own_support (show Offer.generate input = .ok g from h)
-
-/-! ## Literal inputs -/
-
-/-- The code of `direct` in Rust under `"scale"` (the error branch does not occur). -/
-def directCode : Code :=
-  match (directAt .rust).code? "scale" with
-  | .ok c => c
-  | .error _ => codeW
-
-theorem collectDirect : Offer.collect [directAt .rust] = .ok [directAt .rust] :=
-  Offer.collect_ok_iff.2 ⟨rfl, List.nodup_singleton _⟩
-
-def collectedDirect : Collected [directAt .rust] := ⟨[directAt .rust], collectDirect⟩
-
-/-- O6: `direct` in Rust, no claim at hand, `askProven` (nothing further). -/
-def inputO6 : GenerationInput scale needSmall wordConvention :=
-  FeasibleExamples.input [directAt .rust] []
-
-/-- O7 (section 5.4.1, lines 482-484: "a non-empty list of further requirements, each satisfied
-by the claims"): one further requirement, `further-sat`, proven, with no subject and no range. -/
-def furtherSat : Further :=
-  { requirement := { claim := "further-sat", required := .proven }, level := .proven }
-
-def askFurther : Request := { evidence := .proven, further := [furtherSat] }
-
-/-- The claim that satisfies `furtherSat`: its id, proven, with no subject, range or assumption. -/
-def furtherClaim : Assurance.Claim :=
-  { id := "further-sat", status := .proven, evidence := "", scope := "", premises := [],
-    assumptions := [] }
-
-/-- O7: `direct` in Rust, the claims of `FeasibleExamples.directClaims` (its claim and the code
-link, about its Rust text) and `furtherClaim`, and the request `askFurther`. -/
-def inputO7 : GenerationInput scale needSmall wordConvention :=
-  { FeasibleExamples.input [directAt .rust] (FeasibleExamples.directClaims ++ [furtherClaim]) with
-    request := askFurther }
-
-/-- O8′ (section 5.4.1, line 494: "built from a WGSL offer"): `fixedAt` (GenerateExamples), with
-the code link about its WGSL text, and the entry's claim `fixed` about the same text at Rust
-(what O8′'s entry requirement asks). -/
-def claimsO8 : List Assurance.Claim :=
-  [provenAbout "fixed" .rust fixedWgsl 0 65535, provenAbout codeLinkClaim .wgsl fixedWgsl 0 65535]
-
-def inputO8 : GenerationInput scale needApprox wordConvention :=
-  { approxInput leastFirst with claims := claimsO8 }
-
-def fixedFitting : fixedAt.Fitting := ⟨fixedEntry, List.mem_singleton_self _, ⟨_, rfl⟩⟩
-
-/-- The code of `fixed` in WGSL under `"scale"` (the error branch does not occur). -/
-def fixedCode : Code :=
-  match fixedAt.code? "scale" with
-  | .ok c => c
-  | .error _ => codeW
-
-theorem collectFixed : Offer.collect [fixedAt] = .ok [fixedAt] :=
-  Offer.collect_ok_iff.2 ⟨rfl, List.nodup_singleton _⟩
-
-def collectedFixed : Collected [fixedAt] := ⟨[fixedAt], collectFixed⟩
 
 /-! ## The negations -/
 
 /-- O6, `selectFeasible_ok`: with no claim, `direct` is feasible for O6's profile and selected,
 and its code link is not satisfied. -/
-theorem N_O6_SF : ¬ StmtSF feasibleProfileO6 := fun h => by
+theorem N_O6_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO6)
+    (feasibleOffersVia feasibleProfileO6) (feasibleRecordVia feasibleProfileO6)
+    (droppedVia feasibleProfileO6) := fun h => by
   have hf : feasibleVia feasibleProfileO6 (inputO6.withOffers collectedDirect.offers)
       (directAt .rust) = .ok ⟨directAt .rust, rustFitting, direct.realizes, directCode⟩ := rfl
   have hfo := feasibleOffersVia_single rfl hf
@@ -544,7 +451,9 @@ theorem N_O6_SF : ¬ StmtSF feasibleProfileO6 := fun h => by
 /-- O8′, `selectFeasible_ok`: `fixed` in WGSL is feasible for O8′'s profile with the entry's
 claim about its text at Rust, and its plan does not pass `Plan.check`, which asks that claim
 about its text at WGSL. -/
-theorem N_O8_SF : ¬ StmtSF feasibleProfileO8 := fun h => by
+theorem N_O8_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO8)
+    (feasibleOffersVia feasibleProfileO8) (feasibleRecordVia feasibleProfileO8)
+    (droppedVia feasibleProfileO8) := fun h => by
   have hf : feasibleVia feasibleProfileO8 (inputO8.withOffers collectedFixed.offers) fixedAt =
       .ok ⟨fixedAt, fixedFitting, fixed.realizes, fixedCode⟩ := rfl
   have hfo := feasibleOffersVia_single rfl hf
@@ -564,8 +473,11 @@ theorem N_O7_GOS : ¬ StmtGOS (generateVia feasibleProfileO7 check_of_selectedO7
     (by unfold missingObjectiveVia; rw [hfo]; rfl) rfl
   have hg := generateVia_eq_ok (hchk := check_of_selectedO7) rfl (Collected.of_ok collectDirect) hs
   obtain ⟨rest, hsup, -, -⟩ := h hg
-  have hh := congrArg
-    (fun l : List (Assurance.Requirement × List Assurance.Claim) => l.head?.map (·.1.claim)) hsup
+  -- The head of the right side is the code link whatever `rest` is (`rfl`), so the equation
+  -- below has no free variable and `decide` evaluates its negation.
+  have hh := (congrArg
+    (fun l : List (Assurance.Requirement × List Assurance.Claim) => l.head?.map (·.1.claim))
+    hsup).trans (rfl : _ = some codeLinkClaim)
   exact absurd hh (by decide)
 
 end Evidentc.Realization.Trial7
