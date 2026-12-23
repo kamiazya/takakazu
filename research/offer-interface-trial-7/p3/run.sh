@@ -82,13 +82,17 @@ step() {
   disk
   local left=$((BUDGET_S - ($(date +%s) - T0)))
   [ "$left" -gt 0 ] || { log "STOP: the 60-minute limit is reached before $name (resource shortage)"; exit 4; }
-  local t0 t1 rc s0 cls; t0=$(date +%s.%N); s0=$(date +%s)
+  local t0 t1 rc wall cls; t0=$(date +%s.%N)
   timeout --signal=KILL "$left" stdbuf -oL -eL "$@" > "$out" 2>&1; rc=$?
   t1=$(date +%s.%N)
-  log "step $name rc=$rc wall_s=$(awk -v a="$t0" -v b="$t1" 'BEGIN {printf "%.3f", b-a}') log=$out"
-  # A time limit only when exit 137 comes with the elapsed time at `left`; another 137 is a kill.
-  cls=$(classify "$rc" "$out" "$(($(date +%s) - s0))" "$left")
-  if [ "$cls" = timeout ]; then log "step $name: TIME LIMIT reached (resource shortage)"; exit 4; fi
+  wall=$(awk -v a="$t0" -v b="$t1" 'BEGIN {printf "%.3f", b-a}')
+  log "step $name rc=$rc wall_s=$wall log=$out"
+  # The time limit only when exit 137 comes with the elapsed time at `left`; another 137 is a kill.
+  # Failure evidence other than the kill comes first (classify), as in section 6.1a's table order.
+  cls=$(classify "$rc" "$out" "$wall" "$left")
+  [ "$rc" -eq 137 ] && awk -v w="$wall" -v l="$left" 'BEGIN {exit !(w >= l)}' &&
+    log "step $name: TIME LIMIT reached (resource shortage); class $cls"
+  [ "$cls" = timeout ] && exit 4
   [ "$cls" = killed ] && log "step $name: killed by a signal (environment failure)"
   return "$rc"
 }
@@ -108,32 +112,58 @@ signal_class() {
   case "$1" in 137|143) echo killed;; *) [ "$1" -gt 128 ] && echo other;; esac
 }
 
-# classify RC LOGFILE [ELAPSED LEFT]: the class of section 6.1a a Lean step's evidence points to,
-# as one word, in this order:
-# - `ok`: rc 0;
-# - `timeout`: rc 137 and ELAPSED (seconds) at least LEFT, the step's wall limit (section 9);
-# - `killed` or `other` by `signal_class` when rc is above 128;
-# - the same for the code N of Lake's "external command '<cmd>' exited with code N"
-#   (`lake/Lake/Util/Proc.lean`:47, :56; Lake itself then exits 1): `killed` if any such N is
-#   137 or 143, else `other` if any N is above 128;
-# - `resource`: a resource pattern of OUTPUT-MUTANTS.md;
-# - `other`: any other failure ("(kernel) interrupted" and "(kernel) excessive memory consumption
-#   detected" included).
-# `timeout` and `resource` are resource shortages, `killed` an environment failure. `other` is
-# classified by the order of section 6.1a's table: not caught for a negation or a mutant row, the
-# corresponding B refutation on the F side (OUTPUT-MUTANTS.md, "Resource patterns").
-classify() {
-  local rc=$1 log=$2 elapsed=${3:-0} left=${4:-} c codes
-  if [ "$rc" -eq 0 ]; then echo ok; return; fi
-  if [ "$rc" -eq 137 ] && [ -n "$left" ] && [ "$elapsed" -ge "$left" ]; then echo timeout; return; fi
-  if [ "$rc" -gt 128 ]; then signal_class "$rc"; return; fi
-  codes=$(grep -oE "external command '.*' exited with code [0-9]+" "$log" 2>/dev/null | grep -oE '[0-9]+$')
-  for c in $codes; do [ "$(signal_class "$c")" = killed ] && { echo killed; return; }; done
-  for c in $codes; do [ "$(signal_class "$c")" = other ] && { echo other; return; }; done
-  if resource "$log"; then echo resource; else echo other; fi
+# lake_codes LOGFILE: the code N of each Lake line "external command '<cmd>' exited with code N"
+# (`lake/Lake/Util/Proc.lean`:47, :56 in v4.36.0; Lake itself then exits 1).
+lake_codes() {
+  grep -oE "external command '.*' exited with code [0-9]+" "$1" 2>/dev/null | grep -oE '[0-9]+$'
 }
 
-# classify_selftest: the self-test of `classify` and `resource` (section 7.1) on thirteen
+# ordinary_error LOGFILE: 0 when the log holds failure evidence that is neither a resource pattern
+# nor a kill: an error message (`error: ...` or `<file>.lean:L:C: error: ...`, continuation lines
+# joined) that matches no resource pattern, is not Lake's "external command ... exited with code"
+# and is not Lake's closing "build failed" (`lake/Lake/Build/Run.lean`:342); or Lean's abort text
+# "Stack overflow detected".
+ordinary_error() {
+  grep -q 'Stack overflow detected' "$1" && return 0
+  awk '/^(error|warning|info): |^[^ ]+\.lean:[0-9]+:[0-9]+: / {if (m != "") print m; m = $0; next}
+       {m = m " " $0}
+       END {if (m != "") print m}' "$1" |
+    grep -E '^error: |^[^ ]+\.lean:[0-9]+:[0-9]+: error: ' |
+    grep -vE "$RES_DEPTH|$RES_KDEPTH|$RES_KTIME|$RES_HEART" |
+    grep -vE "external command '.*' exited with code [0-9]+|^error: build failed" | grep -q .
+}
+
+# classify RC LOGFILE [ELAPSED LEFT]: the class of section 6.1a a Lean step's evidence points to,
+# as one word. Section 6.1a takes the first matching row of its table (not caught 2nd, resource
+# shortage 4th, environment failure 5th), so a kill is the last fallback, also when RC is 137:
+# 1. `ok`: RC 0;
+# 2. `other`: RC or a Lake code N (`lake_codes`) above 128 and not 137 or 143 (`signal_class`:
+#    Lean's own abort 134, a segfault 139), or an ordinary error (`ordinary_error`);
+# 3. `timeout`: RC 137 and ELAPSED (seconds, decimal) at least LEFT, the step's wall limit
+#    (section 9);
+# 4. `resource`: a resource pattern of OUTPUT-MUTANTS.md;
+# 5. `killed`: RC or a Lake code N is 137 or 143, with no evidence above;
+# 6. `other`: any other failure.
+# `timeout` and `resource` are resource shortages, `killed` an environment failure. `other` covers
+# "(kernel) interrupted" and "(kernel) excessive memory consumption detected", and is classified by
+# the order of section 6.1a's table: not caught for a negation or a mutant row, the corresponding B
+# refutation on the F side (OUTPUT-MUTANTS.md, "Resource patterns").
+classify() {
+  local rc=$1 log=$2 elapsed=${3:-0} left=${4:-} c codes kill=0
+  if [ "$rc" -eq 0 ]; then echo ok; return; fi
+  codes="$rc $(lake_codes "$log")"
+  for c in $codes; do
+    case "$(signal_class "$c")" in other) echo other; return;; killed) kill=1;; esac
+  done
+  if ordinary_error "$log"; then echo other
+  elif [ "$rc" -eq 137 ] && [ -n "$left" ] && awk -v w="$elapsed" -v l="$left" 'BEGIN {exit !(w >= l)}'
+  then echo timeout
+  elif resource "$log"; then echo resource
+  elif [ "$kill" -eq 1 ]; then echo killed
+  else echo other; fi
+}
+
+# classify_selftest: the self-test of `classify` and `resource` (section 7.1) on sixteen
 # hand-written cases. Exit 0 only when each is put in its expected class.
 classify_selftest() {
   local d; d=$(mktemp -d) || return 1
@@ -148,6 +178,9 @@ classify_selftest() {
   : > "$d/segv.log"
   printf "error: external command 'lean' exited with code 137\n" > "$d/lake137.log"
   printf "error: external command 'lean' exited with code 134\n" > "$d/lake134.log"
+  printf "error: external command 'lean' exited with code 137\nerror: external command 'lean' exited with code 134\n" > "$d/k137a134.log"
+  printf 'error: ./X.lean:3:0: type mismatch\n  h\nhas type\n  P : Prop\n' > "$d/k137type.log"
+  cp "$d/kdepth.log" "$d/k137res.log"
   while read -r name rc elapsed left want; do
     [ "$left" = - ] && left=
     got=$(classify "$rc" "$d/$name.log" "$elapsed" "$left")
@@ -167,6 +200,9 @@ abort 134 120 3600 other
 segv 139 120 3600 other
 lake137 1 120 3600 killed
 lake134 1 120 3600 other
+k137a134 1 120 3600 other
+k137type 137 120 3600 other
+k137res 137 120 3600 resource
 EOF
   rm -rf "$d"
   [ "$ok" -eq 0 ] && echo "classify selftest: all pass" || echo "classify selftest: FAIL"
