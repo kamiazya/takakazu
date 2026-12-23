@@ -11,7 +11,7 @@ definition or which accuracy it is about. This module adds that: an `EvidenceCon
 everything a piece of evidence is about, and an `EvidenceContract.Evidence` is a contract with
 the claim that records it, tied to it by field invariants.
 
-The module holds three things, and changes none of the definitions of the assurance model:
+The module holds four things, and changes none of the definitions of the assurance model:
 
 * **The structural contract check**, `EvidenceContract.Serves e r`: the provided contract `e`
   gives the required contract `r`. The implementation and the reading of the inputs are equal
@@ -28,7 +28,8 @@ The module holds three things, and changes none of the definitions of the assura
   family. The id selects what is read; it grants nothing. Reading only the records filed under
   the id (`EvidenceContract.hit`) decides exactly as reading all of them: for the alternative
   rule always (`EvidenceContract.admitsW2o_hit_iff`), and for the current rule at every
-  required status but `refuted` (`EvidenceContract.admits_hit_iff`).
+  required status but `refuted` (`EvidenceContract.admits_hit_iff`); not for the fail-closed
+  rule, which reads refutations under every id (`EvidenceContract.not_admitsW2oSafe_hit_iff`).
 * **Two decision rules over the same records.** `EvidenceContract.Admits` is the current rule:
   some record serves the contract structurally, its own claim serves the requirement of the
   contract by `Requirement.Serves`, and the requirement is satisfied over every claim at hand
@@ -40,6 +41,11 @@ The module holds three things, and changes none of the definitions of the assura
   required contract implies its contract (implementation, reading of the inputs, subject, error
   definition and parameter names equal, the required accuracy implies the refuted one), and
   their ranges are not provably disjoint (`EvidenceContract.ImpliedOverlap`).
+* **A fail-closed variant of the alternative rule**, `EvidenceContract.AdmitsW2oSafe`, also opt-in.
+  It reverses the burden of the refutation clause: every refuted record at hand, under any id,
+  blocks unless it is provably irrelevant to the ask, that is, written under the reading of the
+  inputs and the parameter names of the ask over a range provably disjoint from the ask's
+  (`EvidenceContract.SetAside`).
 
 Every piece of evidence is well-formed (`EvidenceContract.WF`): one interval for each
 parameter name, distinct names, and one coordinate for each interval on every input. So the
@@ -111,6 +117,46 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
 * **What both keep.** Controls show that a refutation over a narrower range, a refutation of a
   weaker contract and a refutation over a range that only overlaps the ask's block both rules,
   and that a refutation over a disjoint range blocks neither.
+* **Refutations the alternative rule does not count.** Its refutation clause fails open: a
+  refutation whose implication by the ask it cannot establish is dropped. For some model and
+  interface it admits a false ask beside a genuine refutation with an input in the asked range,
+  where the current rule refuses: under another reading of the inputs
+  (`EvidenceContract.admitsW2o_misses_refutation_reading`), of another implementation whose
+  results equal the ask's on the asked range (`EvidenceContract.admitsW2o_misses_refutation_build`),
+  and of a stronger accuracy at an input where the ask fails too
+  (`EvidenceContract.admitsW2o_misses_refutation_accuracy`). The current rule misses one too: it
+  compares the coordinates of two readings as if they were one
+  (`EvidenceContract.admits_misses_refutation_reading`), and, like the alternative rule, it does
+  not read a refutation filed under another id.
+
+## What is proved about the fail-closed rule
+
+* **Fail-closed.** What it sets aside has no input in the asked range
+  (`EvidenceContract.SetAside.no_common_input`), so an admission leaves no refuted record at hand
+  with such an input (`EvidenceContract.refuted_disjoint_of_admitsW2oSafe`); every other refuted
+  record blocks (`EvidenceContract.not_admitsW2oSafe_of_refuted`).
+* **Relation to the other rules.** It is the alternative rule with the stronger refutation clause
+  (`EvidenceContract.admitsW2oSafe_iff`), so each of its admissions is one of the alternative rule
+  (`EvidenceContract.admitsW2o_of_admitsW2oSafe`). Whenever the current rule refuses because of a
+  refutation, it refuses too, at every required status
+  (`EvidenceContract.noRefutation_of_admitsW2oSafe`, `EvidenceContract.not_admitsW2oSafe_of_refutes`);
+  what it lacks of the current rule is the weakest-record test
+  (`EvidenceContract.admits_of_admitsW2oSafe`). Neither it nor the current rule contains the
+  other: controls show each admitting where the other refuses.
+* **What it keeps.** Soundness at `proven` (`EvidenceContract.holds_of_admitsW2oSafe_proven`),
+  order and copies (`EvidenceContract.admitsW2oSafe_congr`, `EvidenceContract.admitsW2oSafe_perm`,
+  `EvidenceContract.admitsW2oSafe_dup`), adding a record that is not refuted over a well-formed
+  range or none (`EvidenceContract.admitsW2oSafe_of_add`), and an added refutation never turning
+  a refusal into an admission at every required status but `refuted`
+  (`EvidenceContract.not_admitsW2oSafe_add_refuted`). Controls show that it keeps the admissions
+  of the alternative rule that rest on dropping the weakest-record test.
+* **What it costs.** It refuses true asks that the alternative rule admits beside a refutation it
+  cannot set aside (`EvidenceContract.not_admitsW2oSafe_of_admitsW2o_true`): controls show a
+  refutation of a stronger accuracy over an overlapping range, one under another reading and one
+  of another implementation, and a true ask that the current rule admits beside a refutation
+  under another id. The fast path is not exact for it
+  (`EvidenceContract.not_admitsW2oSafe_hit_iff`). No implementation, accuracy, subject or id is a
+  ground for setting a refutation aside.
 
 The controls are private theorems over finite fixtures: they show that each case occurs, not
 how often it does. They use a toy model (`n / 2` on natural numbers) and toy implementations,
@@ -134,7 +180,7 @@ from a rule.
 * A record may be false: the invariants tie a claim to its contract, and a `proven` claim to a
   proof of the contract (`Evidence.sound`), but a `tested` or `refuted` claim is the issuer's
   word.
-* Both rules ask for proofs that functions are equal, so neither is decided by evaluation alone;
+* The rules ask for proofs that functions are equal, so none is decided by evaluation alone;
   the controls decide the remaining, decidable parts (`EvidenceContract.admitsB`,
   `EvidenceContract.witB`).
 * Well-formedness asks for one coordinate for each interval on every input. A reading whose
@@ -1104,6 +1150,214 @@ theorem not_admitsW2o_of_each {evs : List (Evidence m I)} {r : EvidenceContract 
   · exact hi hs.impl
   · exact hc hs.coords
 
+/-! ## The fail-closed alternative rule
+
+`AdmitsW2o` lets a refutation block only when the required contract provably implies the refuted
+one; a refutation whose relation to the ask it cannot establish (another reading of the inputs,
+another implementation, an accuracy the ask does not imply, another id) is dropped.
+`AdmitsW2oSafe` reverses the burden: every refuted record at hand blocks unless it is provably
+irrelevant to the ask (`SetAside`), whatever its id. It keeps the witness and the well-formed
+ranges of the alternative rule, and drops, as it does, the weakest-record test of the current
+rule. No definition of the assurance model refers to it. -/
+
+/-- A refuted record that is provably irrelevant to `r`: written under the reading of the
+inputs and the parameter names of `r`, over a range provably disjoint from `r`'s. Such a record
+has no input in the range of `r` (`SetAside.no_common_input`). -/
+structure SetAside (r : EvidenceContract m I) (d : Evidence m I) : Prop where
+  coords : d.contract.coords = r.coords
+  params : d.contract.params = r.params
+  far : farFrom r d.claim = true
+
+/-- Every refuted record at hand, under any id, is provably irrelevant to `r`. -/
+def NoRelevantRefutation (evs : List (Evidence m I)) (r : EvidenceContract m I) : Prop :=
+  ∀ d ∈ evs, d.claim.status = .refuted → SetAside r d
+
+/-- **The fail-closed alternative rule.** A witness, every refuted record at hand provably
+irrelevant to `r`, and well-formed ranges. A weaker record over the witness's range does not
+defeat the witness; a refutation that is not provably irrelevant blocks. -/
+def AdmitsW2oSafe (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status) : Prop :=
+  ∃ e, Witness evs r s e ∧ NoRelevantRefutation evs r ∧ RangesWellFormed evs r s
+
+/-- On distinct names with one interval each, a point of the intervals is a point of the
+domain: the converse of `within_of_holds`. -/
+theorem holds_of_within : ∀ {ps : List String} {is : List Interval} {vs : List Int},
+    ps.Nodup → ps.length = is.length → Within is vs →
+    (zipDomain ps is).Holds (assignment ps vs)
+  | [], [], _, _, _, _ => by
+    intro q hq
+    simp [zipDomain] at hq
+  | p :: ps, i :: is, v :: vs, hnd, hl, hw => by
+    have hnd' := List.nodup_cons.1 hnd
+    have ih := holds_of_within hnd'.2 (by simpa using hl) hw.2
+    intro q hq
+    obtain ⟨a, b⟩ := q
+    simp only [zipDomain, List.zip_cons_cons, List.mem_cons] at hq
+    rcases hq with h | hq
+    · rw [(Prod.mk.inj h).1, (Prod.mk.inj h).2]
+      show i.Mem (assignment (p :: ps) (v :: vs) p)
+      rw [assignment_cons_self]
+      exact hw.1
+    · have ha : a ∈ ps := (List.of_mem_zip hq).1
+      have hne : a ≠ p := fun e => hnd'.1 (e ▸ ha)
+      show b.Mem (assignment (p :: ps) (v :: vs) a)
+      rw [assignment_cons_ne hne]
+      exact ih (a, b) hq
+  | [], _ :: _, _, _, hl, _ => by simp at hl
+  | _ :: _, [], _, _, hl, _ => by simp at hl
+  | _ :: _, _ :: _, [], _, _, hw => by simp [Within] at hw
+
+/-- **What is set aside is irrelevant.** A refuted record that `SetAside` sets aside has no
+input in the range of a well-formed `r`: no input whose coordinates lie in its range has
+coordinates in the range of `r`. -/
+theorem SetAside.no_common_input {r : EvidenceContract m I} {d : Evidence m I}
+    (h : SetAside r d) (hr : r.WF) (x : I.ρ)
+    (hd : Within d.contract.range (d.contract.coords x)) : ¬ Within r.range (r.coords x) :=
+  fun hx => by
+    have hfar := h.far
+    simp only [farFrom, d.domain_eq] at hfar
+    refine Domain.disjoint_sound hfar
+      ⟨assignment r.params (r.coords x), holds_of_within hr.nodup hr.len hx, ?_⟩
+    have hdh := holds_of_within d.wf.nodup d.wf.len hd
+    rw [h.coords] at hdh
+    show (zipDomain d.contract.params d.contract.range).Holds _
+    rw [h.params] at hdh ⊢
+    exact hdh
+
+/-- A record that the alternative rule takes to block is not set aside. -/
+theorem not_setAside_of_implied {r : EvidenceContract m I} {d : Evidence m I}
+    (hi : ImpliedOverlap r d) : ¬ SetAside r d :=
+  fun h => Bool.false_ne_true (hi.overlap.symm.trans h.far)
+
+/-- A refutation that the assurance model applies to the requirement of `r` is not set aside. -/
+theorem not_setAside_of_refutes {r : EvidenceContract m I} {s : Status} {d : Evidence m I}
+    (hrf : (r.requirement s).Refutes d.claim) : ¬ SetAside r d :=
+  fun h => Bool.false_ne_true
+    (hrf.2.2.symm.trans ((requirement_elsewhere r s d.claim).trans h.far))
+
+/-- **A refuted record that is not set aside blocks the fail-closed rule**, at every required
+status, whatever its id, implementation, reading of the inputs and accuracy. -/
+theorem not_admitsW2oSafe_of_refuted {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hd : d ∈ evs) (hst : d.claim.status = .refuted)
+    (hn : ¬ SetAside r d) : ¬ AdmitsW2oSafe evs r s :=
+  fun ⟨_, _, hR, _⟩ => hn (hR d hd hst)
+
+/-- **Fail-closed, semantically.** An admission of the fail-closed rule leaves no refuted record
+at hand with an input in the range of `r`. -/
+theorem refuted_disjoint_of_admitsW2oSafe {evs : List (Evidence m I)}
+    {r : EvidenceContract m I} {s : Status} (h : AdmitsW2oSafe evs r s) {d : Evidence m I}
+    (hd : d ∈ evs) (hst : d.claim.status = .refuted) (x : I.ρ)
+    (hx : Within d.contract.range (d.contract.coords x)) : ¬ Within r.range (r.coords x) := by
+  obtain ⟨e, hw, hR, -⟩ := h
+  exact (hR d hd hst).no_common_input (hw.2.1.wf e.wf) x hx
+
+/-- **The fail-closed rule is the alternative rule with a stronger refutation clause.** -/
+theorem admitsW2oSafe_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status} :
+    AdmitsW2oSafe evs r s ↔ AdmitsW2o evs r s ∧ NoRelevantRefutation evs r := by
+  constructor
+  · rintro ⟨e, hw, hR, hwr⟩
+    exact ⟨⟨e, hw, fun d hd hst hi => not_setAside_of_implied hi (hR d hd hst), hwr⟩, hR⟩
+  · rintro ⟨⟨e, hw, -, hwr⟩, hR⟩
+    exact ⟨e, hw, hR, hwr⟩
+
+/-- Every admission of the fail-closed rule is one of the alternative rule. -/
+theorem admitsW2o_of_admitsW2oSafe {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (h : AdmitsW2oSafe evs r s) : AdmitsW2o evs r s :=
+  (admitsW2oSafe_iff.1 h).1
+
+/-- **No refutation that the current rule applies survives the fail-closed rule**, at every
+required status. -/
+theorem noRefutation_of_admitsW2oSafe {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (h : AdmitsW2oSafe evs r s) : NoRefutation evs r s := by
+  obtain ⟨-, -, hR, -⟩ := h
+  intro c hc hrf
+  obtain ⟨d, hd, rfl⟩ := mem_claims.1 hc
+  exact not_setAside_of_refutes hrf (hR d hd hrf.2.1)
+
+/-- **Whenever the current rule refuses because of a refutation, the fail-closed rule refuses
+too**, at every required status. -/
+theorem not_admitsW2oSafe_of_refutes {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {c : Claim} (hc : c ∈ claims evs) (hrf : (r.requirement s).Refutes c) :
+    ¬ AdmitsW2oSafe evs r s :=
+  fun h => noRefutation_of_admitsW2oSafe h c hc hrf
+
+/-- **What the fail-closed rule lacks of the current rule is the weakest-record test**: an
+admission of the fail-closed rule with a witness that passes it is one of the current rule. -/
+theorem admits_of_admitsW2oSafe {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {e : Evidence m I} (h : AdmitsW2oSafe evs r s) (hw : Witness evs r s e)
+    (hd : SameRangeGood evs r s e) : Admits evs r s := by
+  have href := noRefutation_of_admitsW2oSafe h
+  obtain ⟨-, -, -, hwr⟩ := h
+  exact admits_of_normal ⟨e, hw, hd, href, hwr⟩
+
+/-- An admission of the fail-closed rule at `proven` gives what the required contract states. -/
+theorem holds_of_admitsW2oSafe_proven {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    (h : AdmitsW2oSafe evs r .proven) : r.Holds :=
+  holds_of_admitsW2o_proven (admitsW2o_of_admitsW2oSafe h)
+
+/-- **Membership decides the fail-closed rule**, at every required status: order and copies
+change no answer. -/
+theorem admitsW2oSafe_congr {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (h : ∀ x, x ∈ evs ↔ x ∈ evs') :
+    AdmitsW2oSafe evs r s ↔ AdmitsW2oSafe evs' r s := by
+  have hc : ∀ c, c ∈ claims evs ↔ c ∈ claims evs' := fun c => by simp only [mem_claims, h]
+  simp only [AdmitsW2oSafe, Witness, NoRelevantRefutation, RangesWellFormed,
+    Requirement.WellRanged, h, hc]
+
+/-- **Order.** The fail-closed rule is invariant under every permutation of the records. -/
+theorem admitsW2oSafe_perm {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (hp : evs.Perm evs') : AdmitsW2oSafe evs r s ↔ AdmitsW2oSafe evs' r s :=
+  admitsW2oSafe_congr fun _ => hp.mem_iff
+
+/-- **Duplication.** A copy of a record already present changes no answer of the fail-closed
+rule. -/
+theorem admitsW2oSafe_dup {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hp : evs'.Perm (d :: evs)) (hd : d ∈ evs) :
+    AdmitsW2oSafe evs' r s ↔ AdmitsW2oSafe evs r s :=
+  admitsW2oSafe_congr (mem_perm_cons_iff_of_mem hp hd)
+
+/-- **Adding a record that is not refuted**, over a well-formed range or none, never turns an
+admission of the fail-closed rule into a refusal; its truth is not assumed. -/
+theorem admitsW2oSafe_of_add {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hp : evs'.Perm (d :: evs)) (hst : d.claim.status ≠ .refuted)
+    (hwf : Domain.wellFormedOpt d.claim.domain = true) (h : AdmitsW2oSafe evs r s) :
+    AdmitsW2oSafe evs' r s := by
+  obtain ⟨e, hw, hR, hwr⟩ := h
+  refine ⟨e, ⟨hp.mem_iff.2 (List.mem_cons_of_mem _ hw.1), hw.2⟩, fun x hx hx' => ?_,
+    ⟨hwr.1, fun c hc hrc => ?_⟩⟩
+  · rcases mem_perm_cons hp hx with rfl | hx
+    · exact absurd hx' hst
+    · exact hR x hx hx'
+  · rcases claims_perm_cons hp hc with rfl | hc
+    · exact hwf
+    · exact hwr.2 c hc hrc
+
+/-- **An added refutation never turns a refusal of the fail-closed rule into an admission**, at
+every required status but `refuted`. -/
+theorem not_admitsW2oSafe_add_refuted {evs evs' : List (Evidence m I)}
+    {r : EvidenceContract m I} {s : Status} {d : Evidence m I} (hs : s ≠ .refuted)
+    (hp : evs'.Perm (d :: evs)) (hst : d.claim.status = .refuted)
+    (hn : ¬ AdmitsW2oSafe evs r s) : ¬ AdmitsW2oSafe evs' r s := by
+  rintro ⟨e, hw, hR, hwr⟩
+  have he : e ∈ evs := (mem_perm_cons hp hw.1).resolve_left fun hed =>
+    not_refuted_of_good hs hw.2.2.2 (by rw [hed]; exact hst)
+  exact hn ⟨e, ⟨he, hw.2⟩, fun x hx => hR x (hp.mem_iff.2 (List.mem_cons_of_mem _ hx)),
+    ⟨hwr.1, fun c hc => hwr.2 c (mem_claims_of_sub
+      (fun x hx => hp.mem_iff.2 (List.mem_cons_of_mem _ hx)) hc)⟩⟩
+
+/-- A list with no refuted record has no relevant refutation. -/
+theorem noRelevantRefutation_of_none {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    (h : (evs.all fun d => d.claim.status != .refuted) = true) : NoRelevantRefutation evs r :=
+  fun d hd hst => by
+    have := List.all_eq_true.1 h d hd
+    simp [hst] at this
+
+theorem admitsW2oSafe_of {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {e : Evidence m I} (he : e ∈ evs) (hi : e.contract.impl = r.impl)
+    (hc : e.contract.coords = r.coords) (hw : witB r s e = true)
+    (hR : NoRelevantRefutation evs r) (hwr : wrB evs r s = true) : AdmitsW2oSafe evs r s :=
+  (admitsW2oSafe_iff.2 ⟨admitsW2o_of he hi hc hw (fun d hd hst hi =>
+    not_setAside_of_implied hi (hR d hd hst)) hwr, hR⟩)
+
 /-! ## Controls
 
 Finite fixtures over a toy model, `half n = n / 2` on natural numbers read as themselves, with
@@ -1571,6 +1825,217 @@ private theorem kcoll2 : nrefoReq.Holds ∧ Admits [nrefoE] nrefoReq .tested ∧
   simp only [List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
 
+/-! ### Refutations that the alternative rule does not count
+
+Each ask below is false, the tested record of it beside the refutation is false too (as an
+issuer can write it), and the refutation is genuine and fails at an input of the asked range.
+The alternative rule admits each; the current rule refuses A1 to A3 and admits A1b and A5; the
+fail-closed rule refuses every one. -/
+
+private theorem not_within2_at_3000 : ¬ (Accuracy.within 2).Holds (half 3000) (capImpl 3000) :=
+  show ¬ (capImpl 3000 ≤ half 3000 + 2 ∧ half 3000 ≤ capImpl 3000 + 2) by decide
+
+/-- A1: a genuine refutation at the input 2000, under the shifted reading (coordinate 2001). -/
+private def kA1R : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 2001 2001 (coords := shifted) (cn := "shifted")) .refuted
+
+/-- A1: beside the false `krefE`, the refutation under another reading does not block the
+alternative rule, which compares the readings as functions; it blocks the current rule and the
+fail-closed rule. The ask is false. -/
+private theorem kA1 : ¬ krefReq.Holds ∧ ¬ kA1R.contract.Holds ∧
+    ¬ Admits [krefE, kA1R] krefReq .tested ∧ AdmitsW2o [krefE, kA1R] krefReq .tested ∧
+    ¬ AdmitsW2oSafe [krefE, kA1R] krefReq .tested := by
+  refine ⟨kref.1, fun h => not_within2_at_2000 (h.2 2000 ⟨⟨by decide, by decide⟩, trivial⟩),
+    not_admits_of_collision_refuted (d := kA1R) (by decide) (by simp) rfl rfl rfl
+      (by decide +kernel),
+    admitsW2o_of (e := krefE) (by simp) rfl rfl (by decide +kernel) ?_ (by decide +kernel),
+    not_admitsW2oSafe_of_refuted (d := kA1R) (by simp) rfl
+      (fun h => shifted_ne_plain h.coords)⟩
+  intro d hd hst hi
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+  rcases hd with rfl | rfl
+  · exact absurd hst (by decide +kernel)
+  · exact shifted_ne_plain hi.coords
+
+/-- A1, the classification: for every implementation, the ask's contract implies the refuted
+one (the shifted coordinate 2001 is the input 2000), and the alternative rule's test of
+implication fails on its `coords` row alone. -/
+private theorem kA1_implied (f : Nat → Nat) : ((ct "cap" f (.within 2) 1000 3000).Holds →
+      (ct "cap" f (.within 2) 2001 2001 (coords := shifted) (cn := "shifted")).Holds) ∧
+    ¬ ImpliedOverlap krefReq kA1R :=
+  ⟨fun h => ⟨rfl, fun (x : Nat) hx => by
+    have h1 : (2001 : Int) ≤ (x : Int) + 1 := hx.1.1
+    have h2 : (x : Int) + 1 ≤ 2001 := hx.1.2
+    exact h.2 x ⟨⟨by show (1000 : Int) ≤ x; omega, by show (x : Int) ≤ 3000; omega⟩, trivial⟩⟩,
+    fun hi => shifted_ne_plain hi.coords⟩
+
+/-- A1b: a genuine refutation at the input 3000, under the shifted reading: its coordinate 3001
+is outside the asked coordinates `[1000, 3000]` although its input is inside. -/
+private def kA1bR : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 3001 3001 (coords := shifted) (cn := "shifted")) .refuted
+
+/-- A1b: the current rule compares the coordinates of two readings as if they were one, finds
+them disjoint and admits the false ask; so does the alternative rule; the fail-closed rule
+refuses. -/
+private theorem kA1b : ¬ krefReq.Holds ∧ ¬ kA1bR.contract.Holds ∧
+    Admits [krefE, kA1bR] krefReq .tested ∧ AdmitsW2o [krefE, kA1bR] krefReq .tested ∧
+    ¬ AdmitsW2oSafe [krefE, kA1bR] krefReq .tested := by
+  have h : Admits [krefE, kA1bR] krefReq .tested :=
+    admits_of (e := krefE) (by simp) rfl rfl (by decide +kernel)
+  exact ⟨kref.1, fun h => not_within2_at_3000 (h.2 3000 ⟨⟨by decide, by decide⟩, trivial⟩), h,
+    admitsW2o_of_admits (by decide) h,
+    not_admitsW2oSafe_of_refuted (d := kA1bR) (by simp) rfl
+      (fun h => shifted_ne_plain h.coords)⟩
+
+/-- Another build of `capImpl`: equal to it below 5000, repaired from 5000 on. -/
+private def capB : Nat → Nat := fun n => if n < 5000 then capImpl n else n / 2
+
+private theorem capB_ne_cap : capB ≠ capImpl := fun h => absurd (congrFun h 5000) (by decide)
+
+/-- A2, the classification: on every range below 5000 a contract of `capB` holds exactly when the
+same contract of `capImpl` does, while the two are different functions (`capB_ne_cap`). -/
+private theorem capB_iff {acc : Accuracy} {lo hi : Int} (h : hi ≤ 4999) :
+    (ct "cap" capB acc lo hi).Holds ↔ (ct "cap" capImpl acc lo hi).Holds := by
+  have agree : ∀ x : Nat, Within [⟨lo, hi⟩] (plain x) → capB x = capImpl x := fun x hx => by
+    have : (x : Int) ≤ hi := hx.1.2
+    have hlt : x < 5000 := by omega
+    simp [capB, hlt]
+  refine ⟨fun hh => ⟨hh.1, fun x hx => ?_⟩, fun hh => ⟨hh.1, fun x hx => ?_⟩⟩
+  · show acc.Holds (half x) (capImpl x)
+    rw [← agree x hx]
+    exact hh.2 x hx
+  · show acc.Holds (half x) (capB x)
+    rw [agree x hx]
+    exact hh.2 x hx
+
+/-- A2: a genuine refutation of the ask's contract for the other build `capB`. -/
+private def kA2R : Evidence half natI := run (ct "cap" capB (.within 2) 1000 3000) .refuted
+
+/-- A2: the alternative rule compares the implementations as functions and drops the refutation
+of the other build; the current rule and the fail-closed rule refuse. The ask is false. -/
+private theorem kA2 : ¬ krefReq.Holds ∧ ¬ kA2R.contract.Holds ∧
+    ¬ Admits [krefE, kA2R] krefReq .tested ∧ AdmitsW2o [krefE, kA2R] krefReq .tested ∧
+    ¬ AdmitsW2oSafe [krefE, kA2R] krefReq .tested := by
+  refine ⟨kref.1, fun h => kref.1 ((capB_iff (by decide)).1 h),
+    not_admits_of_collision_refuted (d := kA2R) (by decide) (by simp) rfl rfl rfl
+      (by decide +kernel),
+    admitsW2o_of (e := krefE) (by simp) rfl rfl (by decide +kernel) ?_ (by decide +kernel),
+    not_admitsW2oSafe_of_refuted (d := kA2R) (by simp) rfl
+      (fun h => absurd h.far (by decide +kernel))⟩
+  intro d hd hst hi
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+  rcases hd with rfl | rfl
+  · exact absurd hst (by decide +kernel)
+  · exact capB_ne_cap hi.impl
+
+/-- A3: the ask `within 500` over `[1000, 3000]`, false (error 1000 at 2000). -/
+private def kA3Req : EvidenceContract half natI := ct "cap" capImpl (.within 500) 1000 3000
+/-- A false tested record of it. -/
+private def kA3E : Evidence half natI := run kA3Req
+
+/-- A3: the genuine refutation `krefR` of `within 2` at 2000 does not block the alternative rule,
+since `within 500` does not imply `within 2`; the current rule and the fail-closed rule refuse.
+The ask is false. -/
+private theorem kA3 : ¬ kA3Req.Holds ∧ ¬ krefR.contract.Holds ∧
+    ¬ Admits [kA3E, krefR] kA3Req .tested ∧ AdmitsW2o [kA3E, krefR] kA3Req .tested ∧
+    ¬ AdmitsW2oSafe [kA3E, krefR] kA3Req .tested :=
+  ⟨fun h => absurd (h.2 2000 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ (capImpl 2000 ≤ half 2000 + 500 ∧ half 2000 ≤ capImpl 2000 + 500) by decide),
+    krefR_genuine,
+    not_admits_of_collision_refuted (d := krefR) (by decide) (by simp) rfl rfl rfl
+      (by decide +kernel),
+    admitsW2o_of (e := kA3E) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel),
+    not_admitsW2oSafe_of_refuted (d := krefR) (by simp) rfl
+      (fun h => absurd h.far (by decide +kernel))⟩
+
+/-- A3, the classification: the ask's contract does not imply the refuted one, since some
+implementation is within 500 on `[1000, 3000]` and not within 2 at 2000. A refutation of
+`within 2` records that the error exceeds 2 somewhere, not how far; no rule that reads only the
+two contracts can conclude from it that the ask is false. -/
+private theorem kA3_not_implied : ∃ f : Nat → Nat, (ct "cap" f (.within 500) 1000 3000).Holds ∧
+    ¬ (ct "cap" f (.within 2) 2000 2000).Holds :=
+  ⟨fun n => n / 2 + 3, ⟨rfl, fun (x : Nat) _ => by
+      show x / 2 + 3 ≤ half x + 500 ∧ half x ≤ x / 2 + 3 + 500
+      simp only [half]
+      omega⟩,
+    fun h => absurd (h.2 2000 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ (2000 / 2 + 3 ≤ half 2000 + 2 ∧ half 2000 ≤ 2000 / 2 + 3 + 2) by decide)⟩
+
+/-- A5: a genuine refutation at 2000 written on the parameter name `y`, so filed under another
+id than the ask's. -/
+private def kA5R : Evidence half natI :=
+  run ⟨"cap", capImpl, plain, "plain", modelError, .within 2, ["y"], [⟨2000, 2000⟩], []⟩ .refuted
+    (hwf := ⟨rfl, List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩, fun _ => rfl⟩)
+
+/-- A5: under another id the refutation is read by neither the current nor the alternative rule,
+and both admit the false ask; the fail-closed rule reads every refuted record and refuses. The
+records filed under the ask's id leave it out, so the fail-closed rule admits there: the fast
+path is not exact for it. -/
+private theorem kA5 : ¬ krefReq.Holds ∧ ¬ kA5R.contract.Holds ∧
+    Admits [krefE, kA5R] krefReq .tested ∧ AdmitsW2o [krefE, kA5R] krefReq .tested ∧
+    ¬ AdmitsW2oSafe [krefE, kA5R] krefReq .tested ∧
+    AdmitsW2oSafe (hit [krefE, kA5R] krefReq) krefReq .tested := by
+  have h : Admits [krefE, kA5R] krefReq .tested :=
+    admits_of (e := krefE) (by simp) rfl rfl (by decide +kernel)
+  refine ⟨kref.1, fun h => not_within2_at_2000 (h.2 2000 ⟨⟨by decide, by decide⟩, trivial⟩), h,
+    admitsW2o_of_admits (by decide) h,
+    not_admitsW2oSafe_of_refuted (d := kA5R) (by simp) rfl
+      (fun h => absurd h.params (by decide)),
+    admitsW2oSafe_of (e := krefE) (mem_hit.2 ⟨by simp, rfl⟩) rfl rfl (by decide +kernel) ?_
+      (by decide +kernel)⟩
+  intro d hd hst
+  obtain ⟨hd, hid⟩ := mem_hit.1 hd
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+  rcases hd with rfl | rfl
+  · exact absurd hst (by decide +kernel)
+  · exact absurd hid (by decide +kernel)
+
+/-! ### What the fail-closed rule keeps and what it costs -/
+
+/-- The fail-closed rule keeps the admissions of the alternative rule that rest on dropping the
+weakest-record test (`kf1`, `e6`), and the true asks beside no refutation or a refutation over a
+disjoint range under the same reading (`kfar`). Every ask here is true. -/
+private theorem kSafeKeep : AdmitsW2oSafe [kf1E, kf1D] kf1Req .proven ∧
+    AdmitsW2oSafe [e6Run, e6Est] e6Req .tested ∧
+    AdmitsW2oSafe [nrefoE, krefR] nrefoReq .tested ∧ AdmitsW2oSafe [nrefoE] nrefoReq .tested :=
+  ⟨admitsW2oSafe_of (e := kf1E) (by simp) rfl rfl (by decide +kernel)
+      (noRelevantRefutation_of_none (by decide +kernel)) (by decide +kernel),
+    admitsW2oSafe_of (e := e6Run) (by simp) rfl rfl (by decide +kernel)
+      (noRelevantRefutation_of_none (by decide +kernel)) (by decide +kernel),
+    admitsW2oSafe_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
+      (fun d hd hst => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+        rcases hd with rfl | rfl
+        · exact absurd hst (by decide +kernel)
+        · exact ⟨rfl, rfl, by decide +kernel⟩) (by decide +kernel),
+    admitsW2oSafe_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
+      (noRelevantRefutation_of_none (by decide +kernel)) (by decide +kernel)⟩
+
+/-- **The cost of failing closed.** The fail-closed rule refuses true asks that the alternative
+rule admits beside a refutation it cannot set aside: of a stronger accuracy over an overlapping
+range (`kref3`), under another reading (`kconv`), of another implementation (`kcoll`); and a
+true ask that the current rule admits beside a refutation under another id. -/
+private theorem kSafeCost : kref3Req.Holds ∧ AdmitsW2o [kref3E, krefR] kref3Req .tested ∧
+    ¬ AdmitsW2oSafe [kref3E, krefR] kref3Req .tested ∧
+    kconvReq.Holds ∧ AdmitsW2o [kconvE, kconvR] kconvReq .tested ∧
+    ¬ AdmitsW2oSafe [kconvE, kconvR] kconvReq .tested ∧
+    nrefoReq.Holds ∧ AdmitsW2o [nrefoE, kcollB] nrefoReq .tested ∧
+    ¬ AdmitsW2oSafe [nrefoE, kcollB] nrefoReq .tested ∧
+    Admits [nrefoE, kA5R] nrefoReq .tested ∧ ¬ AdmitsW2oSafe [nrefoE, kA5R] nrefoReq .tested :=
+  ⟨kref3.1, kref3.2.2.2,
+    not_admitsW2oSafe_of_refuted (d := krefR) (by simp) rfl
+      (fun h => absurd h.far (by decide +kernel)),
+    kconv.1, kconv.2.2.2,
+    not_admitsW2oSafe_of_refuted (d := kconvR) (by simp) rfl
+      (fun h => shifted_ne_plain h.coords),
+    nrefo.1, kcoll.2.2.2.2.2,
+    not_admitsW2oSafe_of_refuted (d := kcollB) (by simp) rfl
+      (fun h => absurd h.far (by decide +kernel)),
+    admits_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel),
+    not_admitsW2oSafe_of_refuted (d := kA5R) (by simp) rfl
+      (fun h => absurd h.params (by decide))⟩
+
 end Controls
 
 open Controls in
@@ -1629,6 +2094,89 @@ theorem not_collision_inert_admits :
       Admits evs r s → Admits (d :: evs) r s :=
   fun h => kcoll2.2.2.1 (h half natI [nrefoE] nrefoReq .tested kcollC rfl up_ne_cap
     (by decide +kernel) (by decide +kernel) kcoll2.2.1)
+
+open Controls in
+/-- **The alternative rule misses a refutation under another reading of the inputs** (A1): for
+some model and interface, it admits a false ask beside a genuine refutation of the same
+implementation and accuracy that has an input in the asked range. -/
+theorem admitsW2o_misses_refutation_reading :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.impl = r.impl →
+      d.contract.accuracy = r.accuracy →
+      (∃ x, Within d.contract.range (d.contract.coords x) ∧ Within r.range (r.coords x)) →
+      ¬ AdmitsW2o evs r .tested :=
+  fun h => h half natI [krefE, kA1R] krefReq kA1R kA1.1 (by simp) rfl kA1.2.1 rfl rfl
+    ⟨2000, ⟨⟨by decide, by decide⟩, trivial⟩, ⟨⟨by decide, by decide⟩, trivial⟩⟩ kA1.2.2.2.1
+
+open Controls in
+/-- **The alternative rule misses a refutation of another build** (A2): for some model and
+interface, it admits a false ask beside a genuine refutation under the same reading, range and
+accuracy, of an implementation whose results equal the ask's on the whole asked range. -/
+theorem admitsW2o_misses_refutation_build :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.coords = r.coords →
+      d.contract.range = r.range → d.contract.accuracy = r.accuracy →
+      (∀ x, Within r.range (r.coords x) → I.readOut (d.contract.impl x) = I.readOut (r.impl x)) →
+      ¬ AdmitsW2o evs r .tested :=
+  fun h => h half natI [krefE, kA2R] krefReq kA2R kA2.1 (by simp) rfl kA2.2.1 rfl rfl rfl
+    (fun (x : Nat) hx => by
+      have : (x : Int) ≤ 3000 := hx.1.2
+      have hlt : x < 5000 := by omega
+      show capB x = capImpl x
+      simp [capB, hlt]) kA2.2.2.2.1
+
+open Controls in
+/-- **The alternative rule misses a refutation of a stronger accuracy** (A3): for some model and
+interface, it admits a false ask beside a genuine refutation of the same implementation under
+the same reading, at an input of the asked range where the ask fails too. -/
+theorem admitsW2o_misses_refutation_accuracy :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.impl = r.impl →
+      d.contract.coords = r.coords →
+      (∃ x, Within d.contract.range (d.contract.coords x) ∧ Within r.range (r.coords x) ∧
+        ¬ r.accuracy.Holds (m (I.readIn x)) (I.readOut (r.impl x))) →
+      ¬ AdmitsW2o evs r .tested :=
+  fun h => h half natI [kA3E, krefR] kA3Req krefR kA3.1 (by simp) rfl kA3.2.1 rfl rfl
+    ⟨2000, ⟨⟨by decide, by decide⟩, trivial⟩, ⟨⟨by decide, by decide⟩, trivial⟩,
+      show ¬ (capImpl 2000 ≤ half 2000 + 500 ∧ half 2000 ≤ capImpl 2000 + 500) by decide⟩
+    kA3.2.2.2.1
+
+open Controls in
+/-- **The current rule misses a refutation under another reading too** (A1b): for some model and
+interface, it admits a false ask beside a genuine refutation of the same implementation and
+accuracy with an input in the asked range, because it compares the coordinates of two readings
+as if they were one. The fail-closed rule refuses it (`not_admitsW2oSafe_of_refuted`). -/
+theorem admits_misses_refutation_reading :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.impl = r.impl →
+      d.contract.accuracy = r.accuracy →
+      (∃ x, Within d.contract.range (d.contract.coords x) ∧ Within r.range (r.coords x)) →
+      ¬ Admits evs r .tested :=
+  fun h => h half natI [krefE, kA1bR] krefReq kA1bR kA1b.1 (by simp) rfl kA1b.2.1 rfl rfl
+    ⟨3000, ⟨⟨by decide, by decide⟩, trivial⟩, ⟨⟨by decide, by decide⟩, trivial⟩⟩ kA1b.2.2.1
+
+open Controls in
+/-- **The fast path is not exact for the fail-closed rule**: for some model and interface, the
+records filed under the ask's id are admitted and the whole list, with a refutation under another
+id, is not. -/
+theorem not_admitsW2oSafe_hit_iff :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I) (s : Status),
+      AdmitsW2oSafe (hit evs r) r s ↔ AdmitsW2oSafe evs r s :=
+  fun h => kA5.2.2.2.2.1 ((h half natI [krefE, kA5R] krefReq .tested).1 kA5.2.2.2.2.2)
+
+open Controls in
+/-- **The fail-closed rule refuses some true asks that the alternative rule admits**: for some
+model and interface (a refutation of a stronger accuracy over an overlapping range, `kref3`). -/
+theorem not_admitsW2oSafe_of_admitsW2o_true :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
+      (r : EvidenceContract m I), r.Holds → AdmitsW2o evs r .tested →
+      AdmitsW2oSafe evs r .tested :=
+  fun h => kSafeCost.2.2.1 (h half natI [kref3E, krefR] kref3Req kSafeCost.1 kSafeCost.2.1)
 
 end EvidenceContract
 
