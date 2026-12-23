@@ -91,7 +91,7 @@ step() {
   # Failure evidence other than the kill comes first (classify), as in section 6.1a's table order.
   cls=$(classify "$rc" "$out" "$wall" "$left")
   [ "$rc" -eq 137 ] && awk -v w="$wall" -v l="$left" 'BEGIN {exit !(w >= l)}' &&
-    log "step $name: TIME LIMIT reached (resource shortage); class $cls"
+    { log "step $name: TIME LIMIT reached; class $cls recorded; STOP (section 9: the run ends at 60 minutes)"; exit 4; }
   [ "$cls" = timeout ] && exit 4
   [ "$cls" = killed ] && log "step $name: killed by a signal (environment failure)"
   return "$rc"
