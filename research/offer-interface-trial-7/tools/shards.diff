@@ -1,0 +1,30 @@
+--- trial4/tools/shards.py (ef8c9b6, blob 93f36b60)
++++ trial7/tools/shards.py
+@@ -1,12 +1,16 @@
+ #!/usr/bin/env python3
+-"""Read axiom reports: the shards of tests/library/axioms/ and the output of `#print axioms`.
++"""Trial 7 copy of trial 4's tools/shards.py (ef8c9b6), names with `'` read.
++
++Read axiom reports: the shards of tests/library/axioms/ and the output of `#print axioms`.
+ 
+ Usage:
+   python3 -I tools/shards.py count FILE [EXPECTED]   theorems in a shard or an output
+   python3 -I tools/shards.py names FILE              their names, one per line
+ 
+ A report is `'<name>' depends on axioms: [a, b, ...]` (the list may wrap over lines) or
+-`'<name>' does not depend on any axioms`. `count` prints the number of reports and every
++`'<name>' does not depend on any axioms`. A name has no white space and may contain `'`
++(Lean names such as `foo'`); it ends at the `'` before the first space. `count` prints the
++number of reports and every
+ theorem that depends on an axiom other than propext, Classical.choice and Quot.sound, and
+ exits 1 when there is such a theorem, when a report is malformed, or when EXPECTED is given and
+ differs from the number.
+@@ -15,7 +19,7 @@
+ import sys
+ 
+ ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+-REPORT = re.compile(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",
++REPORT = re.compile(r"'(\S+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",
+                     re.S)
+ 
+ 

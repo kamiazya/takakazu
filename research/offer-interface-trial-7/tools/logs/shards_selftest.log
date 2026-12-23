@@ -1,0 +1,37 @@
+== shards_selftest.sh, 2026-12-23T08:28:53Z, python Python 3.13.18
+ok   F's tree is a335c2fc…
+tool: sha256 f412d4f291042e448fae67d870b2bf83e572003d6c37bc04e4d2738dcba90fd3
+ok   105 shards
+lines not starting a report (wrapped): 345
+ok   1 each of the 105 shards: count equal to its report lines, no other axiom
+all.txt: 2496 theorems; 0 with another axiom
+ok   2 all shards: 2496 theorems, 0 with another axiom
+ok   3 names: 2496, equal to the sed cut; with a quote: 16
+       Evidentc.Ir.U64.toNat_append'
+       _private.Evidentc.Realization.Generate.0.Evidentc.Realization.eq_of_nodup_map'
+       Evidentc.Transform.rewrite_toRust?_eval'
+       Evidentc.Transform.rewrite_toWgsl?_eval'
+       Evidentc.Transform.AProgram.toRust_sound'
+       Evidentc.Transform.AProgram.toWgsl_sound'
+       Evidentc.Transform.U64Native.toNative?_eval'
+       Evidentc.Transform.U64Native.toNative?_eval_of'
+       Evidentc.Transform.F32Program.rewriteDivPow2_toRust?_eval'
+       Evidentc.Transform.F32Program.rewriteDivPow2_toWgsl?_eval'
+       Evidentc.Transform.F32Program.rewriteDivRecip_toRust?_eval'
+       Evidentc.Transform.F32Program.rewriteDivRecip_toWgsl?_eval'
+       Evidentc.Transform.F32Program.rewrite_toRust?_eval'
+       Evidentc.Transform.F32Program.rewrite_toWgsl?_eval'
+       Evidentc.Transform.IndexedProgram.rewrite_toRust?_run'
+       Evidentc.Transform.IndexedProgram.rewrite_toWgsl?_run'
+       original fails: Evidentc.Ir.U64.txt
+       original fails: Evidentc.Realization.Generate.txt
+       original fails: Evidentc.Transform.Program.txt
+       original fails: Evidentc.Transform.Repr.txt
+       original fails: Evidentc.Transform.RewriteLower.txt
+info 4 the trial 4 original fails on 5 shards
+ok   N1 detected (rc 1):   expected 2496 theorems, found 2495
+ok   N2 detected (rc 1):   another axiom: Evidentc.Ir.U64.toNat_append': ['propext', 'Quot.sound', 'sorryAx']
+ok   N3 detected (rc 1): shards: malformed report: 'Evidentc.Ir.U64.toNat_append'' depend on axioms: [propext, Quot.sound]
+ok   N4 detected (rc 1): shards: malformed report: 'Evidentc.Ir.U64.toNat append'' depends on axioms: [propext, Quot.sound]
+SELFTEST OK
+rc=0
