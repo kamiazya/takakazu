@@ -1,4 +1,5 @@
 # B1's expected list: tools/b1.py expected, from fee578cefa04ec2d875954e787448a3b29d0167f to 49b2f4250ec34c67722acd4ef473ab8b8286e6da
+# restated by G4 (same statement text, a used variable binder changed): 9
 added	Evident.Computation.Contract	std/Evident/Computation/Realization.lean
 added	Evident.Computation.Contract.Holds	std/Evident/Computation/Realization.lean
 added	Evident.Computation.Fit.of_le	std/Evident/Computation/Realization.lean
@@ -452,7 +453,15 @@ restated	Evidentc.Realization.Plan.meets	Evidentc/Realization/Plan.lean
 restated	Evidentc.Realization.Plan.requirements	Evidentc/Realization/Plan.lean
 restated	Evidentc.Realization.Plan.serves	Evidentc/Realization/Plan.lean
 restated	Evidentc.Realization.Plan.toRust?	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toRust?_checked	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toRust?_meets	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toRust?_name	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toRust?_wgsl	Evidentc/Realization/Plan.lean
 restated	Evidentc.Realization.Plan.toWgsl?	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toWgsl?_checked	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toWgsl?_meets	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toWgsl?_name	Evidentc/Realization/Plan.lean
+restated	Evidentc.Realization.Plan.toWgsl?_rust	Evidentc/Realization/Plan.lean
 restated	Evidentc.Realization.SelectControls.borrowing_never_chosen	Evidentc/Realization/SelectControls.lean
 restated	Evidentc.Realization.SelectControls.chosen_of_pair	Evidentc/Realization/SelectControls.lean
 restated	Evidentc.Realization.SelectControls.directAsSplit	Evidentc/Realization/SelectControls.lean
@@ -493,6 +502,7 @@ restated	Evidentc.Realization.Selection.Facts.value?	Evidentc/Realization/Select
 restated	Evidentc.Realization.Selection.Record	Evidentc/Realization/Select.lean
 restated	Evidentc.Realization.Selection.Step	Evidentc/Realization/Select.lean
 restated	Evidentc.Realization.admitted	Evidentc/Realization/Select.lean
+restated	Evidentc.Realization.admitted_eq_nil_of_duplicateSubjects	Evidentc/Realization/Select.lean
 restated	Evidentc.Realization.ambiguities	Evidentc/Realization/Select.lean
 restated	Evidentc.Realization.applyTie	Evidentc/Realization/Select.lean
 restated	Evidentc.Realization.applyTie_chosen	Evidentc/Realization/Select.lean

@@ -8,7 +8,7 @@ and 2, as first written) and are kept below with the reasons they were not chose
 
 **Chosen: proposal (a).** The site flips for the label `"copy"` only. The text is replaced once in
 `Offer.lean`:383 (`tools/mutate.py`, row `H2`; `mutants/H2.target`, `mutants/H2.replacement`; the
-wrapper copy is `candidateIdH2` in `lean/OfferTrial/T7Wrappers.lean`, which `tools/identity.py`
+wrapper copy is `candidateIdH2` in `lean/OfferTrial/Wrappers/H2.lean`, which `tools/identity.py`
 checks):
 
 ```
@@ -55,7 +55,7 @@ be caught by B4: group I has no label `"copy"`, and group G read F's `Offer.cand
 `Offer.collect`. **This copy was decided after that prediction had been read.** It repairs a
 defect of the mechanism of `OUTPUT-MUTANTS.md`: the printer's parameters did not reach the
 function the mutant changes. It changes no target, replacement, pairing, cell or label.
-`T7Out.lean` copies `Offer.withId`, `Offer.classify`, `Offer.outcomes` and `Offer.collect`
+`Out/Base.lean` copies `Offer.withId`, `Offer.classify`, `Offer.outcomes` and `Offer.collect`
 (`Collect.lean`:79-110 at F) as `withIdVia` … `collectVia`, with `candidateId` as the parameter
 `cid`. Each is marked `-- derived` with what differs. `Grid.Params` has a field `collect`
 (`Params.F`: `Offer.collect`), and H2's parameters set `collect := collectVia candidateIdH2`. The
@@ -139,7 +139,9 @@ section 5.1's pairing as written.
   is not proved here.
 - So the copied generation cannot be written for O8′, and no negation of
   `generate_own_support` under O8′ exists in this directory.
-- Section 5.3 step 4 and section 6 give no rule for a pair whose negation cannot be stated. Before
+- Read literally, a pair whose negation cannot be stated does not meet section 6.1's condition
+  3, so it would be **not caught**. Sections 5.3 and 6 do not say whether a pair that cannot be
+  stated is in that case or is a gap of the preregistration. Before
   P5 "a step that cannot be completed as written stops the work; nothing has been observed, and
   the gap is returned to the maintainer" (section 0, lines 39-41). The pair (O8′,
   `generate_own_support`) is **returned to the maintainer under section 0**: it is not classified

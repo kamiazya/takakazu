@@ -16,13 +16,14 @@ import sys
 # Group F: fit, plan, asks and values.
 F_AXES = [
     ("range", 4), ("domain", 4), ("needAccuracy", 4), ("contractAccuracy", 4),
-    ("needSites", 4), ("site", 2), ("proof", 2), ("level", 2), ("label", 2),
+    ("needSites", 4), ("site", 2), ("proof", 2), ("level", 2), ("label", 2), ("complete", 2),
 ]
 # Group I: pairs of offers (model, site, label) twice.
 I_AXES = [("model1", 4), ("site1", 2), ("label1", 2), ("model2", 4), ("site2", 2), ("label2", 2)]
 # Group S: selectWith on lists of 0 to 3 keys out of 4 (with repetition), under 2 tie rules.
 S_KEYS = 4
 S_TIES = 2
+S_ORDERS = 2  # the subjects in the order of the keys, or reversed
 # Group G: collect, feasible selection and generation.
 G_AXES = [
     ("offers", 7), ("further", 4), ("entryClaimIsLink", 2), ("claimLink", 2),
@@ -40,10 +41,11 @@ def cells():
     for t in product(I_AXES):
         yield ("I",) + t
     for tie in range(S_TIES):
-        for n in range(4):
-            for ks in itertools.product(range(S_KEYS), repeat=n):
-                # The list length first, then the keys, then the tie rule.
-                yield ("S", tie, n) + ks
+        for order in range(S_ORDERS):
+            for n in range(4):
+                for ks in itertools.product(range(S_KEYS), repeat=n):
+                    # The tie rule, the subject order, the list length, then the keys.
+                    yield ("S", tie, order, n) + ks
     for t in product(G_AXES):
         yield ("G",) + t
 

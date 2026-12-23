@@ -2,11 +2,12 @@
 """Check the wrapper copies of trial 7 against F's text (PREREGISTRATION.md, section 5.1:
 "The replacement texts in P3 are byte for byte those below"). Text only: it builds nothing.
 
-Usage: python3 -I tools/identity.py FDIR WRAPPERS
+Usage: python3 -I tools/identity.py FDIR WRAPPERS_DIR
 
-FDIR is a checkout of F (or any directory holding F's `Evidentc/Realization/` files); WRAPPERS
-is `lean/OfferTrial/T7Wrappers.lean`. For each line `-- wrapper <row> <file> <declaration>` of
-WRAPPERS, the wrapper is the text from the next line up to the first empty line. F's declaration is the text
+FDIR is a checkout of F (or any directory holding F's `Evidentc/Realization/` files);
+WRAPPERS_DIR is `lean/OfferTrial/Wrappers/`, one module per row (`<row>.lean`, `O8p.lean` for
+O8′). Each module must hold the wrapper of its own row and of no other. For each line
+`-- wrapper <row> <file> <declaration>` of a module, the wrapper is the text from the next line up to the first empty line. F's declaration is the text
 from the line that begins with `def <declaration> ` or `private def <declaration> ` up to the
 first empty line (it must occur once). The check: F's declaration, with `private ` removed from
 its first line, with the declared name replaced by the wrapper's name in the first line, and with
@@ -52,17 +53,22 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    fdir, t7 = Path(argv[0]), Path(argv[1])
+    fdir, wdir = Path(argv[0]), Path(argv[1])
     table = load_mutations()
-    lines = t7.read_text(encoding="utf-8").split("\n")
     seen = {}
     ok = True
-    for i, line in enumerate(lines):
-        m = re.fullmatch(r"-- wrapper (\S+) (\S+) (\S+)", line)
-        if not m:
-            continue
+    items = []
+    for path in sorted(wdir.glob("*.lean")):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        for i, line in enumerate(lines):
+            m = re.fullmatch(r"-- wrapper (\S+) (\S+) (\S+)", line)
+            if m:
+                items.append((path, lines, i, m))
+    for path, lines, i, m in items:
         row, file, decl = m.groups()
         seen[row] = seen.get(row, 0) + 1
+        if row.replace("′", "p") != path.stem:
+            print(f"FAIL {row}: its wrapper is in {path.name}, not in its own module"); ok = False; continue
         wrapper = block_from(lines, i + 1)
         if row not in table:
             print(f"FAIL {row}: not a row of mutate.py"); ok = False; continue

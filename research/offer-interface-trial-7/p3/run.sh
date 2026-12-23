@@ -40,7 +40,10 @@ RES_DEPTH='maximum recursion depth has been reached'
 RES_KDEPTH='\(kernel\) deep recursion detected'
 RES_KTIME='\(kernel\) deterministic timeout'
 RES_HEART='\(deterministic\) timeout.*maxHeartbeats|maxHeartbeats.*\(deterministic\) timeout'
-LEAN_BASE="T7Stmt T7SpecDef T7Wrappers T7ChainDefs"
+# Section 6.1a, environment failure: the kernel was interrupted (Lean/Message.lean:896).
+ENV_INT='\(kernel\) interrupted'
+LEAN_BASE="T7Stmt T7SpecDef T7ChainDefs T7ChainLemmas WrapperBase"
+OUT_TAGS="A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 H1 H2 H3 O6 O7 O8p"
 LEAN_OUTCOME="Neg/A1 Neg/A2 Neg/A3 Neg/A4 Neg/A5_AL Neg/A5_AE Neg/A6 Neg/A7 Neg/A8 Neg/A9 Neg/A10 \
 Neg/A11 Neg/A12 Neg/O6_CV Neg/O6_SF Neg/O8_SF Neg/O7_GOS SpecT/DU SpecT/DF SpecT/CC SpecT/PS SpecT/AE \
 Sel/DU Sel/DF Sel/CC Sel/PS Sel/AE Eq/Fit Eq/Cover Eq/Plan Eq/Asks T7ChainF"
@@ -167,6 +170,12 @@ check_i6() { # PHASE_M_TABLE (or -) REF_COMMIT (or -)
   (cd "$P3" && sha256sum --quiet -c SHA256) || die "I6: a P3 text differs from p3/SHA256"
   git -C "$REPO" diff --quiet HEAD -- "$TRIAL" || die "I6: the trial directory has an uncommitted change"
   [ "$(sha256sum < "$TRIAL/spec/SPEC.md" | cut -c1-64)" = "$SPEC_SHA" ] || die "I6: SPEC.md's hash"
+  # The reference and its faulty variant (section 6.4) exist before Phase M and before run 1.
+  local r
+  for r in offer_ref.py offer_ref_faulty.py; do
+    git -C "$REPO" ls-files --error-unmatch "$TRIAL/reference/$r" > /dev/null 2>&1 \
+      || die "I6: reference/$r is not committed (it must exist before Phase M)"
+  done
   in_a0 p3-sha256 "$(sha256sum < "$P3/SHA256" | cut -c1-64)" || die "I6: p3/SHA256's hash is not in Amendment 0"
   if [ "$1" != - ]; then
     git -C "$REPO" ls-files --error-unmatch "$1" > /dev/null 2>&1 || die "I6: $1 is not committed"
@@ -181,6 +190,8 @@ check_reference() {
   git -C "$REPO" show "$1:research/offer-interface-trial-7/reference/SHA256" > "$TRIAL_TMPDIR/ref.SHA256" \
     || die "no reference/SHA256 at $1: the reference's hash is not committed (section 4.2)"
   grep -q ' offer_ref.py$' "$TRIAL_TMPDIR/ref.SHA256" || die "reference/SHA256 does not list offer_ref.py"
+  grep -q ' offer_ref_faulty.py$' "$TRIAL_TMPDIR/ref.SHA256" \
+    || die "reference/SHA256 does not list offer_ref_faulty.py"
   (cd "$TRIAL/reference" && sha256sum --quiet -c "$TRIAL_TMPDIR/ref.SHA256") \
     || die "the reference differs from the hash committed at $1"
   log "reference: its hash is committed at $1 and matches"
@@ -222,7 +233,7 @@ phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
       t1=$(date +%s.%N)
       python3 -I "$P3/tools/errset.py" "$out/$tag.build.log" "$w" --quote > "$out/$tag.es.txt" 2>&1
       read -r file decl < <(awk -v r="$row" '$1 == "--" && $2 == "wrapper" && $3 == r {print $4, $5}' \
-        "$P3/lean/OfferTrial/T7Wrappers.lean")
+        "$P3/lean/OfferTrial/Wrappers/$tag.lean")
       es=$(python3 -I "$P3/tools/errset.py" "$out/$tag.build.log" "$w" --names 2>/dev/null | paste -sd';' -)
       # The mutated definition elaborates unless ES attributes an error to it: a line
       # `error set: <name> (<file>)` with <file> the mutated file and <name> the declaration in
@@ -239,6 +250,8 @@ phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
       builds=$([ "$rc" -eq 0 ] && echo yes || echo no)
       printf '%s\tyes\t%s\t%s\t%s\t%s\t%s\n' "$row" "$deg" "${first:--}" "$builds" "${es:--}" \
         "$(awk -v a="$t0" -v b="$t1" 'BEGIN {printf "%.1f", b-a}')" >> "$out/table.tsv"
+      grep -qE "$ENV_INT" "$out/$tag.build.log" \
+        && log "phase-m $row: the kernel was interrupted (section 6.1a: environment failure)"
       resource "$out/$tag.build.log" && log "phase-m $row: the log matches a resource pattern (section 6.1a)"
     else
       printf '%s\tno\t-\t-\t-\t-\t-\n' "$row" >> "$out/table.tsv"
@@ -248,8 +261,11 @@ phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
   done
   # Each wrapper copy is elaborated (section 5.3, step 1).
   package F "$fco"; cache_in "$fco"
-  step phase-m-wrappers "$out/wrappers.build.log" bash -c "cd '$PKG' && lake build OfferTrial.T7Wrappers"
-  python3 -I "$P3/tools/errset.py" "$out/wrappers.build.log" "$PKG" --quote > "$out/wrappers.es.txt" 2>&1
+  # Each wrapper module is built on its own, so one that does not elaborate stops only its row.
+  for tag in $OUT_TAGS; do
+    step "phase-m-wrapper-$tag" "$out/wrapper-$tag.build.log" bash -c "cd '$PKG' && lake build OfferTrial.Wrappers.$tag"
+    python3 -I "$P3/tools/errset.py" "$out/wrapper-$tag.build.log" "$PKG" --quote > "$out/wrapper-$tag.es.txt" 2>&1
+  done
   check_i8 "$2" "$3" after
   log "phase-m: table $out/table.tsv sha256 $(sha256sum < "$out/table.tsv" | cut -c1-64)" \
     "(commit it as written, section 5.3 step 1)"
@@ -260,7 +276,8 @@ lean_step() { # NAME LOG COMMAND...: a Lean step of run 1; a failure is classifi
   local name=$1 out=$2; shift 2
   step "$name" "$out" "$@"; local rc=$?
   if [ "$rc" -ne 0 ]; then
-    if resource "$out"; then log "$name: FAILED, resource pattern (section 6.1a: Incomplete; B-own: not caught)"
+    if grep -qE "$ENV_INT" "$out"; then log "$name: FAILED, the kernel was interrupted (section 6.1a: environment failure, Incomplete)"
+    elif resource "$out"; then log "$name: FAILED, resource pattern (section 6.1a: Incomplete; B-own: not caught)"
     else log "$name: FAILED, no resource pattern (classified by section 6.1a from $out)"; fi
   fi
   return 0
@@ -273,6 +290,8 @@ selftests_text() {
   rm -rf "$s"; mkdir -p "$s"
   (cd "$P3/tools" && python3 -I compare.py --selftest) > "$out/selftest-compare.txt" 2>&1
   log "self-test compare.py: rc=$? (0 required)"
+  python3 -I "$P3/tools/b1.py" selftest > "$out/selftest-b1.txt" 2>&1
+  log "self-test b1.py: rc=$? (0 required)"
   # ES: as trial 6's check.sh:329-344 (8c213a9; p1c/PROBLEMS.md, ES): E's Select.lean with M6
   # applied by trial 6's mutate.py, then ES on the L6 section of trial 5's run-2 log (92b53fd).
   local root="$s/es-root" t6=research/selection-own-properties-trial-6
@@ -334,7 +353,8 @@ run1() { # A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
   # Part (a), B2's axioms, B5: each module is built on its own, one row per outcome module, so a
   # failure stops only its own row (p3/README.md, "Modules").
   local m n
-  for m in $LEAN_BASE $LEAN_OUTCOME T7Grid T7Out; do
+  for m in $LEAN_BASE $(printf 'Wrappers/%s ' $OUT_TAGS) $LEAN_OUTCOME T7Grid Out/Base \
+      $(printf 'Out/%s ' $OUT_TAGS); do
     lean_step "build-${m//\//-}" "$out/build-${m//\//-}.log" bash -c "cd '$PKG' && lake build OfferTrial.${m//\//.}"
   done
   for m in $LEAN_OUTCOME; do
@@ -368,14 +388,14 @@ run1() { # A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
   log "B6 in the reference: positive.py rc=$? ($(tail -1 "$out/positive-ref.txt"))"
   # B4: the identity control, then the 18 output mutants (OUTPUT-MUTANTS.md).
   lean_step out-F "$out/out-F.log" bash -c \
-    "cd '$PKG' && lake env lean --run mains/T7OutPrint.lean F '$out/cells.tsv' '$out/out-F.jsonl'"
+    "cd '$PKG' && lake env lean --run mains/out/F.lean '$out/cells.tsv' '$out/out-F.jsonl'"
   step compare-identity "$out/compare-identity.txt" python3 -I "$P3/tools/compare.py" \
     "$out/grid-F.jsonl" "$out/out-F.jsonl"
   rc=$?; log "B4 identity control: compare.py rc=$rc (0 required; otherwise B4 is Incomplete)"
   for row in $OUTPUT_ROWS; do
     tag=${row/′/p}
     lean_step "out-$row" "$out/out-$tag.log" bash -c \
-      "cd '$PKG' && lake env lean --run mains/T7OutPrint.lean '$row' '$out/cells.tsv' '$out/out-$tag.jsonl'"
+      "cd '$PKG' && lake env lean --run mains/out/$tag.lean '$out/cells.tsv' '$out/out-$tag.jsonl'"
     if [ -s "$out/out-$tag.jsonl" ]; then
       python3 -I "$P3/tools/project.py" "$row" "$out/reference.jsonl" "$out/out-$tag.jsonl" \
         "$out/proj-$tag" > "$out/proj-$tag.txt" 2>&1; log "project $row: rc=$? $(tail -1 "$out/proj-$tag.txt")"
@@ -422,10 +442,7 @@ print(json.dumps(o["mode"]), json.dumps(o["list"]))' "$out/reference.jsonl" "$c/
   rc=$?; log "control comparison: rc=$rc, $(grep -c '^DIFF' "$out/control-compare.txt") DIFF lines" \
     "(flagged when rc 1 and one DIFF line naming $(cat "$c/changed-cell.txt"))"
   # Wrong reference: the registered faulty variant disagrees with F on at least one cell.
-  [ -f "$TRIAL/reference/offer_ref_faulty.py" ] \
-    || die "control wrong-reference: reference/offer_ref_faulty.py is missing (B7 cannot be run)"
-  grep -q ' offer_ref_faulty.py$' "$TRIAL_TMPDIR/ref.SHA256" \
-    || die "control wrong-reference: reference/SHA256 does not list offer_ref_faulty.py"
+  # (Its presence is checked by I6, and its hash by check_reference, before any build.)
   python3 -I "$TRIAL/reference/offer_ref_faulty.py" "$out/cells.tsv" > "$c/faulty.jsonl"
   python3 -I "$P3/tools/compare.py" "$c/faulty.jsonl" "$out/grid-F.jsonl" > "$out/control-faulty.txt"
   log "control wrong-reference: compare.py rc=$? (flagged when 1)"
@@ -459,7 +476,8 @@ case "$mode" in
   text)
     [ $# -eq 3 ] || usage
     python3 -I "$P3/tools/mutate_selftest.py" "$2" "$3"
-    python3 -I "$P3/tools/identity.py" "$2" "$P3/lean/OfferTrial/T7Wrappers.lean"
+    python3 -I "$P3/tools/identity.py" "$2" "$P3/lean/OfferTrial/Wrappers"
+    python3 -I "$P3/tools/b1.py" selftest
     ;;
   selftest)
     [ $# -eq 2 ] || usage

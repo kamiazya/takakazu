@@ -1,11 +1,14 @@
-import OfferTrial.T7ChainDefs
+import OfferTrial.T7Stmt
+import OfferTrial.T7ChainLemmas
+import OfferTrial.Wrappers.O6
 
 /-!
 # Trial 7 at F (`49b2f42`): the negation `N_O6_SF`
 
 PREREGISTRATION.md, section 5.1, rows O6 to O8′, and section 5.4 (a B-own row). One negation
-per module. It imports the statements and the copied chain (`T7ChainDefs.lean`), which holds no
-outcome row.
+per module. It imports the statements, the copied chain
+and its lemmas (`T7ChainDefs.lean`, `T7ChainLemmas.lean`; no outcome row) and its own row's
+wrapper (`Wrappers/O6.lean`) only.
 
 Nothing in this file had been elaborated when it was written (P3 elaborates nothing).
 -/

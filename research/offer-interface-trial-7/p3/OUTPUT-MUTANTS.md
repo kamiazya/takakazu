@@ -14,18 +14,19 @@ computes with as one parameter, `Grid.Params`. Its fields are `coverCheck`, `dec
 output is not produced.
 
 - **B3** prints with `Params.F`, F's own functions (`mains/T7GridPrint.lean`).
-- **Each output mutant** prints with `paramsOf <row>` (`lean/OfferTrial/T7Out.lean`,
-  `mains/T7OutPrint.lean`). Its fields are the wrapper copies of `T7Wrappers.lean`, which
+- **Each output mutant** prints with `Grid.params<row>` (`lean/OfferTrial/Out/<row>.lean`,
+  `mains/out/<row>.lean`; `O8p` for O8′), one module and one main per row, each importing only
+  `Out/Base.lean` and its own row's wrapper. Its fields are the wrapper copies of `Wrappers/`, which
   `tools/identity.py` checks byte for byte against F with the replacement applied. Where the
   mutated function is reached through other functions, the field holds a derived copy (`asksVia`,
   `valuesA8`, `asksO8`, `feasibleProfileO8`, and `asksH3`, `encodeA9`, the A11 chain
   `applyTieA11` … `selectWithA11`, `profileOf`, and the collect chain `withIdVia` … `collectVia`
-  in `T7Out.lean`), each marked `-- derived` with what differs from F, for the review by hand.
+  in `Out/`), each marked `-- derived` with what differs from F, for the review by hand.
 - **No mutated library is built for B4.** Phase M builds the library mutants (section 5.3). Their
   build results do not decide B4.
 - **The generation without its proof.** `Offer.generate` passes a proof to `Offer.checkedCode`.
   That proof is false under O6 and O8′ by reading (`CHOICES.md`, item 2). `generateOut fp`
-  (`T7Out.lean`) is F's `generateFrom` and `generate` with the profile `fp`. It returns the code
+  (`Out/Base.lean`) is F's `generateFrom` and `generate` with the profile `fp`. It returns the code
   of the `.ok` branch of the same `Plan.check`, which is what `checkedCode` returns. Where
   `Plan.check` returns `.error`, F excludes the case by its proof, and `generateOut` returns
   `none`: the cell's `generate` output is **not produced** (`"not-produced"`).
@@ -50,7 +51,7 @@ not the mutant's. `tools/project.py` holds this table (`--table` prints it):
 item 1). Group G reads `Offer.candidateId` in `Offer.collect` (through `Offer.withId`,
 `Offer.classify` and `Offer.outcomes`) and in the feasible chain (`Feasible.lean`:167, :218,
 :277) and `Offer.generate`. The collect chain is copied with `candidateId` as a parameter
-(`collectVia`, `T7Out.lean`), so H2's `collect` field in group G is produced. The feasible chain
+(`collectVia`, `Out/Base.lean`), so H2's `collect` field in group G is produced. The feasible chain
 and the generation are not copied with it, so H2's `generate` field is `not-produced` in every
 cell and is not compared. The identity control prints with `collect := collectVia
 Offer.candidateId`, so the copy is checked against F's `Offer.collect` on every cell of G. The
@@ -62,14 +63,14 @@ a target (`CHOICES.md`, item 1).
 
 For each row R, run 1 does the following:
 
-1. Print `T7OutPrint R` on the cell file of B3.
+1. Build `Out/<R>` on its own, then print `mains/out/<R>.lean` on the cell file of B3.
 2. Run `tools/project.py R <reference> <mutant> <dir>`. It keeps the groups of the table and
    drops `generate` from both sides where the mutant's is `not-produced`.
 3. Run trial 4's `compare.py <dir>/reference.jsonl <dir>/mutant.jsonl`.
 
 The comparison is with **the reference** (section 4.2), as B4 says, not with F's grid.
 
-**Identity control (before the 18 rows).** `T7OutPrint F` uses F's functions with `generateOut
+**Identity control (before the 18 rows).** `mains/out/F.lean` uses F's functions with `generateOut
 Offer.feasibleProfile` and `collectVia Offer.candidateId`. Its whole output must equal F's grid (`T7GridPrint`) under `compare.py`
 (exit 0). Otherwise the printer is not F's at F's functions. That is a method gap, and B4 is
 **Incomplete** (section 6.1a, "Method gap").
@@ -82,11 +83,11 @@ Each failure is put in the first class of section 6.1a whose test it meets.
 | --- | --- | --- |
 | `compare.py` exits 1 with at least one `DIFF` line | — | **differs** (meets B4) |
 | `compare.py` exits 0: no produced cell differs | semantic refutation ("an output mutant differs on no cell") | **refuted** |
-| `T7Out.lean` or `T7OutPrint` does not elaborate for R's parameters, for a reason that is not a resource pattern below | as a degenerate mutant: "not built, not caught". Trial 4's rule, quoted in section 5.3.3: "A mutation that does not build is recorded as \"not built\", and does not count as caught." | **not caught**, so B4 is **refuted** |
+| `Wrappers/<R>`, `Out/<R>` or `mains/out/<R>.lean` does not elaborate, for a reason that is not a resource pattern below | as a degenerate mutant: "not built, not caught". Trial 4's rule, quoted in section 5.3.3: "A mutation that does not build is recorded as \"not built\", and does not count as caught." | **not caught**, so B4 is **refuted** |
 | a cell's output is not produced (`not-produced`, or a group outside the table) | not a class: those cells are not compared. A mutant that differs only where its output is not produced is "not built, not caught" there, by the same rule | as the rows above, on the produced cells |
 | a resource pattern below, or the 60-minute limit (section 9) | resource shortage | **Incomplete**, except for O6, O7 and O8′ (B-own rows, section 5.4), where it is **not caught** |
 | `project.py` exits 1 (the two files hold different cells), `compare.py` exits 2 | method gap | **Incomplete** |
-| the disk floor, a killed process, an unavailable input | environment failure | **Incomplete** |
+| the disk floor, a killed process, an unavailable input, or the message "(kernel) interrupted" | environment failure | **Incomplete** |
 
 **Not decided by the preregistration (a reading, for review).** Section 6.1a's row "Mutant not
 caught" is written for part (a). Section 5.3.3's rule ("not built, not caught") is applied here to
@@ -123,13 +124,25 @@ before when it does not start a new message. A new message is a line that starts
 `warning: ` or `info: `, as Lake prints them, or with `<file>.lean:<line>:<col>: `, as `lean`
 prints them. The other three patterns are matched line by line.
 
-**Found and not added (for review).** Section 6.1a's resource class names `maxRecDepth`,
-`maxHeartbeats` and wall time only. These messages of v4.36.0 belong to none of the three, and are
-not resource patterns here: "(kernel) excessive memory consumption detected" (`Lean/Message.lean`:894),
-"(kernel) interrupted" (:896), and "maximum recursion depth reached in the code generator"
-(`Lean/Compiler/LCNF/Simp/SimpM.lean`:170, a compiler limit, not the option `maxRecDepth`). A failure
-with one of them falls in the next class of section 6.1a. A kill at the 60-minute limit is found
-by `step` (exit 137), not by a pattern.
+**The other kernel and compiler limits of v4.36.0.** Section 6.1a's resource class names
+`maxRecDepth`, `maxHeartbeats` and wall time only.
+
+- "(kernel) interrupted" (`Lean/Message.lean`:896) is an **environment failure** (a process was
+  stopped from outside), so **Incomplete**. `run.sh` matches `\(kernel\) interrupted` before the
+  resource patterns. For review: by the order of section 6.1a's table, a negation that does not
+  elaborate "for any reason other than a resource bound" is in the class "Mutant not caught",
+  which comes before the environment class. Classing an interrupted kernel as an environment
+  failure reads "a process is killed" as covering it.
+- "(kernel) excessive memory consumption detected" (`Lean/Message.lean`:894) is **not** a resource
+  pattern. Read literally under section 6.1a, it is "a reason other than a resource bound" (the
+  bounds named are `maxRecDepth`, `maxHeartbeats` and wall time), so a negation or a mutant that
+  fails with it is **not caught**, and B4 or the row is refuted. That is the literal reading.
+  Treating it as Incomplete would need the maintainer's decision, and it is not taken here.
+- "maximum recursion depth reached in the code generator"
+  (`Lean/Compiler/LCNF/Simp/SimpM.lean`:170) is a compiler limit, not the option `maxRecDepth`.
+  It is not a resource pattern either, and falls in the next class of section 6.1a.
+
+A kill at the 60-minute limit is found by `step` (exit 137), not by a pattern.
 
 A failure with any other message is not a resource shortage. Section 6.1a's order applies: "a
 message that matches a resource pattern but shows a counterexample is a semantic refutation".

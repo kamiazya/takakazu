@@ -14,11 +14,11 @@ No axis of section 4.3 is left out. The cell count is the sum over the groups:
 
 | Group | What it feeds | Axes (size) | Cells |
 | --- | --- | --- | --- |
-| F | fit, plan, asks, values | range list (4) × domain list (4) × need accuracy (4) × contract accuracy (4) × `need.sites` (4) × site (2) × proof (2) × evidence level (2) × label (2) | 16,384 |
+| F | fit, plan, asks, values | range list (4) × domain list (4) × need accuracy (4) × contract accuracy (4) × `need.sites` (4) × site (2) × proof (2) × evidence level (2) × label (2) × completeness of the range form (2) | 32,768 |
 | I | pairs of offers | (model (4) × site (2) × label (2)) for each of two offers | 256 |
-| S | `selectWith` | lists of length 0 to 3 over 4 keys, with repetition (1 + 4 + 16 + 64 = 85) × tie rule (2) | 170 |
+| S | `selectWith` | lists of length 0 to 3 over 4 keys, with repetition (1 + 4 + 16 + 64 = 85) × tie rule (2) × subject order (2) | 340 |
 | G | collect, feasible selection, generation | offer list (7) × further requirements (4) × entry claim equal to the link's id (2) × claim serving the link (2) × claim serving the entry (2) × claim serving the further requirement (2) × site of the offers (2) × profile (2) | 1,792 |
-| **Total** | | | **18,602** |
+| **Total** | | | **35,156** |
 
 `python3 -I tools/grid.py --count` prints these counts.
 
@@ -34,22 +34,28 @@ No axis of section 4.3 is left out. The cell count is the sum over the groups:
   all four (a nested pair and a disjoint pair of the same length need three lists of length 1,
   and the different length needs a fourth). The need's inputs are the words inside the range list
   (`needOf`), and the contract's domain the words inside the domain list (`contractOf`); the
-  forms (`rangeOf`, `domainOf`) are sound for every list, and the range form carries no
-  completeness part.
+  forms (`rangeOf`, `domainOf`) are sound for every list.
 - Accuracies, on each side: `exact`, `within 0`, `within 1`, `within 2`.
 - `need.sites`: none, `{rust}`, `{wgsl}`, both.
 - Site: `rust`, `wgsl`.
 - Proof: present, absent.
 - Evidence level of the request: `proven`, `tested` (no further requirement).
 - Label: `a`, `b`.
+- Completeness of the range form: none, given (`rangeOf … cmp`: every word inside the range list
+  is an input of the need, which holds by `needOf`'s definition). With it, a domain narrower than
+  the range (for example `[0,9]` in `[0,65535]`, witness 15) is SPEC.md's cell H4, the positive
+  control P3 (section 6.3). Added in this revision, so that P3 has a cell (rule 8.1-1).
 
 **Group I.** Models: `direct` (`directLowering`), `split` (`splitLowering`), `fixed`
 (`fixedLowering`), and `narrow` (`narrowImpl`, a different implementation term whose lowered
 model is `direct`'s: the structurally equal duplicate). Sites `rust`, `wgsl`; labels `a`, `b`.
 
 **Group S.** Keys: the `CandidateId`s of the four models of group I in Rust (the fourth equals the
-first, so a list with both has one key twice). Each candidate has the subject `subject-<i>` for its
-model index, the values `[(maxError, 0)]` and no claim; profile `[]`. Quality requirement: no
+first, so a list with both has one key twice). Each candidate has, for its model index `i`, the
+subject `subject-<i>` (subject order 0) or `subject-<3 - i>` (subject order 1, the names reversed),
+the values `[(maxError, 0)]` and no claim; profile `[]`. The two orders give, whichever of
+`direct` and `split` is the least key, a cell where the name order prefers the other one (the
+positive control P6, section 6.3). Added in this revision. Quality requirement: no
 hard constraint, the objective `errorMetric`, and the tie rule `refuse` or `leastName`.
 
 **Group G.** Need `needSmall`, range `smallRange`, request `proven`, available `[rust, wgsl]`,
@@ -70,7 +76,8 @@ name `"scale"`, quality `leastFirst`. For the site `s` of the cell (`s'` the oth
 ## Formats
 
 **Input** (`tools/grid.py OUT`): one line per cell, tab-separated: the group letter, then the
-axis indices in the order above (group S: the tie rule, the list length, then the keys).
+axis indices in the order above (group F: the completeness last; group S: the tie rule, the
+subject order, the list length, then the keys).
 
 **Output** (the printer and the reference): one JSON object per line, one line per input line,
 in the same order, in the schema of trial 4's `compare.py` (`tools/compare.py`, a byte copy of
@@ -119,7 +126,7 @@ code at its site), `other`, or `-` (none).
 
 | Kind | Largest here | Largest in PROBLEMS.md | Within |
 | --- | --- | --- | --- |
-| Grid cells | 18,602 | 100,000 (dummy grids) | yes |
+| Grid cells | 35,156 | 100,000 (dummy grids; PROBLEMS.md:62, :82-84) | yes |
 | Interval list length | 2 | 8 | yes |
 | Interval bounds | 0, 9, 65535, 65536, 4294967295 | the same set | yes |
 | Offers in one proposition | 3 | 6 | yes |
@@ -151,6 +158,10 @@ which P3 may not run. They are to be measured at readiness. If either exceeds th
 size, DECISIONS.md item 5 applies, and the trial is not registered.
 
 **Differences from PROBLEMS.md's minimal reading** (its section 2, "Grid cells"): it took 3
-interval lists, but the four relations need 4 (above), so group F has 16,384 cells and not 9,216;
+interval lists, but the four relations need 4 (above), so group F had 16,384 cells and not 9,216
+before the completeness axis (now 32,768);
 and its group G product, 7 × 4 × 2 × 8 × 2 × 2, is 1,792, not the 3,584 it states. Its total
-13,226 is therefore not the minimum; the grid here (18,602) is within its largest dummy grid.
+13,226 is therefore not the minimum; the grid here (35,156) is within its largest dummy grid
+(100,000) and above its middle one (20,000). The other sizes of the table are unchanged by the
+two new axes: the completeness part adds a proof and no interval, and the reversed subjects have
+the same length.

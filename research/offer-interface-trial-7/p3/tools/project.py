@@ -6,7 +6,7 @@ Usage:
   python3 -I tools/project.py --table
 
 p3/OUTPUT-MUTANTS.md. REFERENCE is the reference of B3 (`mains/T7GridPrint.lean`) and MUTANT the
-output of `mains/T7OutPrint.lean ROW`, both one JSON object per line. Writes OUTDIR/reference.jsonl
+output of `mains/out/<ROW>.lean`, both one JSON object per line. Writes OUTDIR/reference.jsonl
 and OUTDIR/mutant.jsonl, which keep only the lines of the groups (`mode`) that ROW produces
 (the table below), and, in a line where the mutant's `generate` is `not-produced`, drop the field
 `generate` from both files. Trial 4's `compare.py` then compares the two files. Prints one line:

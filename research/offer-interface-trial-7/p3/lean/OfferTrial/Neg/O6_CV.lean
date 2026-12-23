@@ -1,12 +1,12 @@
 import OfferTrial.T7Stmt
-import OfferTrial.T7Wrappers
+import OfferTrial.Wrappers.O6
 
 /-!
 # Trial 7 at F (`49b2f42`): the negation `N_O6_CV`
 
 PREREGISTRATION.md, section 5.1, column "Negated proposition" (section 6.1, condition 3). One negation per
 module, so that a failure of one does not stop another from elaborating. It imports the
-statements (`T7Stmt.lean`) and the wrappers (`T7Wrappers.lean`) only.
+statements (`T7Stmt.lean`) and its own row's wrapper (`Wrappers/O6.lean`) only.
 
 Nothing in this file had been elaborated when it was written (P3 elaborates nothing).
 -/

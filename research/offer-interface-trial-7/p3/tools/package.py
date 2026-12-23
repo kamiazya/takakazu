@@ -22,18 +22,22 @@ NEG = ["A1", "A2", "A3", "A4", "A5_AL", "A5_AE", "A6", "A7", "A8", "A9", "A10", 
        "O6_CV", "O6_SF", "O8_SF", "O7_GOS"]
 SPEC = ["DU", "DF", "CC", "PS", "AE"]
 EQ = ["Fit", "Cover", "Plan", "Asks"]
+ROWS = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "H1", "H2", "H3",
+        "O6", "O7", "O8p"]
+WRAPPERS = [f"Wrappers/{r}" for r in ROWS] + ["WrapperBase"]
+OUT = ["Out/Base"] + [f"Out/{r}" for r in ROWS]
 OUTCOME = ([f"Neg/{r}" for r in NEG] + [f"SpecT/{r}" for r in SPEC] + [f"Sel/{r}" for r in SPEC] +
            [f"Eq/{r}" for r in EQ] + ["T7ChainF"])
 AXIOMS = ([f"axioms/Neg_{r}" for r in NEG] + [f"axioms/SpecT_{r}" for r in SPEC] +
           [f"axioms/Sel_{r}" for r in SPEC] + [f"axioms/Eq_{r}" for r in EQ] +
-          ["axioms/ChainF", "axioms/ChainDefs"])
+          ["axioms/ChainF", "axioms/ChainLemmas"])
 
 # commit -> (modules, mains)
 TABLE = {
     "main": (["T7Fixtures"], ["T7Meta"]),
-    "F": (["T7Stmt", "T7SpecDef", "T7Wrappers", "T7ChainDefs", "T7Fixtures", "T7Grid", "T7Out"] +
-          OUTCOME,
-          ["T7Meta", "T7GridPrint", "T7OutPrint"] + AXIOMS),
+    "F": (["T7Stmt", "T7SpecDef", "T7ChainDefs", "T7ChainLemmas", "T7Fixtures", "T7Grid"] +
+          WRAPPERS + OUT + OUTCOME,
+          ["T7Meta", "T7GridPrint", "out/F"] + [f"out/{r}" for r in ROWS] + AXIOMS),
 }
 
 

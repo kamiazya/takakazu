@@ -1,4 +1,5 @@
-import OfferTrial.T7ChainDefs
+import OfferTrial.T7Stmt
+import OfferTrial.T7ChainLemmas
 
 /-!
 # Trial 7 at F (`49b2f42`): the copied chain at F's profile is F's

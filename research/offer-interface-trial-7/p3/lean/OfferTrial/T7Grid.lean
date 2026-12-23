@@ -11,7 +11,7 @@ its site; `other`; `-`: no subject).
 
 **The functions the outputs are computed with are a parameter** (`Params`). `Params.F` holds F's
 own functions, so the grid of B3 is printed with F's functions and nothing else. The output
-mutants of B4 are printed with the same printer and another `Params` (`T7Out.lean`;
+mutants of B4 are printed with the same printer and another `Params` (`Out/<row>.lean`;
 `OUTPUT-MUTANTS.md`).
 
 Inputs are built from F's examples (`Examples`, `RangeExamples`, `OfferExamples`,
@@ -100,12 +100,15 @@ def needOf (r : List Assurance.Interval) (acc : Accuracy) (ss : Site → Bool) :
   accuracy := acc
   sites := ss
 
-def rangeOf (r : List Assurance.Interval) (acc : Accuracy) (ss : Site → Bool) :
+/-- The range form of `needOf r`. With `cmp`, it carries its completeness part (SPEC.md's H4):
+every word inside `r` is an input of the need, by `needOf`'s definition (`readIn` is
+`BitVec.toNat`, `Plan.lean`:286). -/
+def rangeOf (r : List Assurance.Interval) (acc : Accuracy) (ss : Site → Bool) (cmp : Bool) :
     RangeForm (needOf r acc ss) wordConvention where
   intervals := r
   sound := fun x ⟨y, hy, hw⟩ => (BitVec.eq_of_toNat_eq hy) ▸ hw
   represented := fun _ ⟨x, hx, _⟩ => ⟨x, hx⟩
-  complete := none
+  complete := if cmp then some ⟨fun x h => ⟨x, rfl, h⟩⟩ else none
 
 /-- The contract whose domain is the words inside the intervals `d`. -/
 def contractOf (d : List Assurance.Interval) (acc : Accuracy) : Contract scale wordInterface where
@@ -180,36 +183,36 @@ def ownSubject {α : Type} {m : α → Nat} {need : Need Site α} {conv : Conven
 /-! ## Group F: fit, plan, asks and values -/
 
 def entryOf (P : Params) (r d : List Assurance.Interval) (accN accC : Accuracy)
-    (ss : Site → Bool) (s : Site) (proof : Bool) : Entry scale (needOf r accN ss) split.impl s where
+    (ss : Site → Bool) (s : Site) (proof cmp : Bool) : Entry scale (needOf r accN ss) split.impl s where
   contract := contractOf d accC
-  fit := P.decideFit (P.coverCheck (rangeOf r accN ss) (domainOf d accC)) s
+  fit := P.decideFit (P.coverCheck (rangeOf r accN ss cmp) (domainOf d accC)) s
   proof := if proof then some ⟨holdsOf d accC⟩ else none
   claim := "entry"
 
 def offerOf (P : Params) (r d : List Assurance.Interval) (accN accC : Accuracy)
-    (ss : Site → Bool) (s : Site) (proof : Bool) (label : String) :
+    (ss : Site → Bool) (s : Site) (proof cmp : Bool) (label : String) :
     Offer scale (needOf r accN ss) wordConvention where
   impl := split.impl
   lowering := splitLowering
   site := s
-  entries := [entryOf P r d accN accC ss s proof]
+  entries := [entryOf P r d accN accC ss s proof cmp]
   label := label
 
 def cellF (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
-  | [ri, di, ani, aci, ssi, si, pi, li, lbi] =>
+  | [ri, di, ani, aci, ssi, si, pi, li, lbi, ci] =>
     let r := lists.getD ri []
     let d := lists.getD di []
     let accN := accuracies.getD ani .exact
     let accC := accuracies.getD aci .exact
     let ss := siteSets.getD ssi (fun _ => false)
     let s := sites.getD si .rust
-    let o := offerOf P r d accN accC ss s (pi == 0) (labels.getD lbi "a")
-    let e : o.Member := ⟨entryOf P r d accN accC ss s (pi == 0), List.mem_singleton_self _⟩
+    let o := offerOf P r d accN accC ss s (pi == 0) (ci == 1) (labels.getD lbi "a")
+    let e : o.Member := ⟨entryOf P r d accN accC ss s (pi == 0) (ci == 1), List.mem_singleton_self _⟩
     let req : Request := { evidence := levels.getD li .proven, further := [] }
     let own := ownSubject o
     let asks := match codeOf o with
-      | some c => listText (reqText own) (P.asks o e req (rangeOf r accN ss).bounds c)
+      | some c => listText (reqText own) (P.asks o e req (rangeOf r accN ss (ci == 1)).bounds c)
       | none => "notGenerated"
     [("fit", fitText e.1.fit), ("plan", toString (P.plan o e).isSome), ("asks", asks),
       ("values", listText (fun v => toString v.2) ((o.fitting.map (P.values o)).flatten))]
@@ -259,17 +262,21 @@ def decisionText : Decision CandidateId → String
   | .duplicateSubjects ss => s!"duplicateSubjects {listText id ss}"
   | .refused => "refused"
 
-def candOf (i : Nat) : Candidate CandidateId :=
-  { key := modelOffer Params.F i .rust "a", subject := s!"subject-{i}", values := [(errorMetric, 0)],
-    claims := [] }
+/-- The candidate of key `i`. Its subject is `subject-<i>` (order 0) or `subject-<3 - i>` (order
+1, the names in the reverse order), so that either key order has a cell where the name order
+prefers the greater key (section 6.3, P6). -/
+def candOf (ord i : Nat) : Candidate CandidateId :=
+  { key := modelOffer Params.F i .rust "a",
+    subject := if ord == 0 then s!"subject-{i}" else s!"subject-{3 - i}",
+    values := [(errorMetric, 0)], claims := [] }
 
 def ties : List TieRule := [.refuse, .leastName]
 def cellS (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
-  | tie :: _ :: ks =>
+  | tie :: ord :: _ :: ks =>
     let q : Quality.Requirement :=
       { hard := [], objectives := [errorMetric], tie := ties.getD tie .refuse }
-    [("decision", decisionText (P.selectWith [] q (ks.map candOf)).decision)]
+    [("decision", decisionText (P.selectWith [] q (ks.map (candOf ord))).decision)]
   | _ => [("malformed", "")]
 
 /-! ## Group G: collect, feasible selection and generation -/
