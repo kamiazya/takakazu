@@ -342,8 +342,8 @@ theorem Offer.reportDrops_subjects (l : List (CandidateId × DropReason)) :
 claim that `r` supports, at the level asked and without an assumption, such that every claim
 that `r` reads over the same range is so too (`Requirement.Serves`). It filters with the
 library's own test `Requirement.serves`, with the condition of `Requirement.holds`, so that it is
-the same judgment as the check; a file-local theorem of this module checks it against the
-independent specification `ServesSpec`. -/
+the same judgment as the check; `Internal.mem_supportingClaims_iff_spec` checks it against
+the independent specification `ServesSpec`. -/
 def supportingClaims (claims : List Assurance.Claim) (r : Assurance.Requirement) :
     List Assurance.Claim :=
   claims.filter (r.serves (fun c => r.required.ble c.status && c.carried.isEmpty) claims)
@@ -540,7 +540,7 @@ documents it, from the fields of the claim and of the requirement and from the m
 range (`Domain.Holds`) only. It calls none of `Requirement.serves`, `Requirement.Serves`,
 `Requirement.Supports`, `Requirement.Reads`, `Requirement.covers`, `Claim.sameRange`,
 `Domain.sub`, `Domain.same`, `Status.ble` and `Claim.carried`. The two agree on every
-requirement whose ranges are well-formed (a file-local theorem of this module), which every
+requirement whose ranges are well-formed (`Internal.mem_supportingClaims_iff_spec`), which every
 satisfied requirement is (`Requirement.WellRanged`). On a range that is not well-formed no
 agreement is stated: `Domain.sub` is a sufficient test of inclusion only. -/
 
@@ -548,7 +548,7 @@ agreement is stated: `Domain.sub` is a sufficient test of inclusion only. -/
 every status reaches `refuted`, every status but `refuted` reaches `unknown`, `tested` and
 `proven` reach `tested`, `assumed` and `proven` reach `assumed`, and only `proven` reaches
 `proven`. -/
-private def LevelSpec : Assurance.Status → Assurance.Status → Prop
+def Internal.LevelSpec : Assurance.Status → Assurance.Status → Prop
   | .refuted, _ => True
   | .unknown, s => s ≠ .refuted
   | .tested, s => s = .tested ∨ s = .proven
@@ -557,57 +557,58 @@ private def LevelSpec : Assurance.Status → Assurance.Status → Prop
 
 /-- The range `stated` of a claim covers the range `asked` of a requirement: neither is given,
 or both are and every input of `asked` is an input of `stated`. -/
-private def CoversSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
+def Internal.CoversSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
   | none, none => True
   | some D, some E => ∀ x, D.Holds x → E.Holds x
   | _, _ => False
 
 /-- Two ranges are the same: neither is given, or both are and they have the same inputs. -/
-private def SameRangeSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
+def Internal.SameRangeSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
   | none, none => True
   | some D, some E => ∀ x, D.Holds x ↔ E.Holds x
   | _, _ => False
 
 /-- The claim `c` meets what `r` asks of each record: its status reaches the level of `r`, it is
 not `assumed`, and it names no assumption. -/
-private def GoodSpec (r : Assurance.Requirement) (c : Assurance.Claim) : Prop :=
-  LevelSpec r.required c.status ∧ c.status ≠ .assumed ∧ c.assumptions = []
+def Internal.GoodSpec (r : Assurance.Requirement) (c : Assurance.Claim) : Prop :=
+  Internal.LevelSpec r.required c.status ∧ c.status ≠ .assumed ∧ c.assumptions = []
 
 /-- **The claim `c` serves the requirement `r` among `claims`**, stated from the fields: `c` has
 the claim id and the subject of `r`, its range covers the asked one, it meets what `r` asks, and
 so does every claim of `claims` with that id and subject over the same range as `c`. -/
 def ServesSpec (claims : List Assurance.Claim) (r : Assurance.Requirement)
     (c : Assurance.Claim) : Prop :=
-  c.id = r.claim ∧ c.subject = r.subject ∧ CoversSpec r.domain c.domain ∧ GoodSpec r c ∧
+  c.id = r.claim ∧ c.subject = r.subject ∧ Internal.CoversSpec r.domain c.domain ∧
+    Internal.GoodSpec r c ∧
     ∀ d ∈ claims, d.id = r.claim → d.subject = r.subject →
-      SameRangeSpec d.domain c.domain → GoodSpec r d
+      Internal.SameRangeSpec d.domain c.domain → Internal.GoodSpec r d
 
-private theorem levelSpec_iff (l s : Assurance.Status) : LevelSpec l s ↔ l ≤ s := by
-  cases l <;> cases s <;> simp only [LevelSpec] <;> decide
+private theorem levelSpec_iff (l s : Assurance.Status) : Internal.LevelSpec l s ↔ l ≤ s := by
+  cases l <;> cases s <;> simp only [Internal.LevelSpec] <;> decide
 
 private theorem goodSpec_iff (r : Assurance.Requirement) (c : Assurance.Claim) :
-    GoodSpec r c ↔ r.required ≤ c.status ∧ c.carried = [] := by
-  rw [Assurance.Claim.carried_eq_nil_iff, GoodSpec, levelSpec_iff]
+    Internal.GoodSpec r c ↔ r.required ≤ c.status ∧ c.carried = [] := by
+  rw [Assurance.Claim.carried_eq_nil_iff, Internal.GoodSpec, levelSpec_iff]
 
 private theorem coversSpec_iff {r : Assurance.Requirement} {c : Assurance.Claim}
     (hr : Assurance.Domain.wellFormedOpt r.domain = true) :
-    CoversSpec r.domain c.domain ↔ r.covers c = true := by
+    Internal.CoversSpec r.domain c.domain ↔ r.covers c = true := by
   unfold Assurance.Requirement.covers
-  cases hrd : r.domain <;> cases hcd : c.domain <;> simp only [CoversSpec, hrd] at hr ⊢ <;>
-    try decide
+  cases hrd : r.domain <;> cases hcd : c.domain <;>
+    simp only [Internal.CoversSpec, hrd] at hr ⊢ <;> try decide
   exact ⟨Assurance.Domain.sub_complete hr, fun h x => Assurance.Domain.sub_sound h x⟩
 
 private theorem sameRangeSpec_iff {c d : Assurance.Claim}
     (hc : Assurance.Domain.wellFormedOpt c.domain = true)
     (hd : Assurance.Domain.wellFormedOpt d.domain = true) :
-    SameRangeSpec d.domain c.domain ↔ d.sameRange c = true := by
+    Internal.SameRangeSpec d.domain c.domain ↔ d.sameRange c = true := by
   unfold Assurance.Claim.sameRange
   cases hdd : d.domain <;> cases hcd : c.domain <;>
-    simp only [SameRangeSpec, hdd, hcd] at hc hd ⊢ <;> try decide
+    simp only [Internal.SameRangeSpec, hdd, hcd] at hc hd ⊢ <;> try decide
   exact (Assurance.Domain.same_iff_of_wellFormed hd hc).symm
 
 /-- **The supporting claims are those that the specification names**, on well-formed ranges. -/
-private theorem mem_supportingClaims_iff_spec {r : Assurance.Requirement} {k : Assurance.Claim}
+theorem Internal.mem_supportingClaims_iff_spec {r : Assurance.Requirement} {k : Assurance.Claim}
     (hw : r.WellRanged claims) :
     k ∈ supportingClaims claims r ↔ k ∈ claims ∧ ServesSpec claims r k := by
   rw [mem_supportingClaims]
@@ -1116,7 +1117,7 @@ theorem Offer.generate_ok {g : Offer.Generated m need conv} (h : Offer.generate 
           have hsat : r.Satisfied input.claims := hmet r hr
           exact ⟨supportingClaims_ne_nil hsat, fun k hk =>
             ⟨(mem_supportingClaims.1 hk).1, (mem_supportingClaims.1 hk).2,
-              ((mem_supportingClaims_iff_spec hsat.2.2).1 hk).2⟩⟩
+              ((Internal.mem_supportingClaims_iff_spec hsat.2.2).1 hk).2⟩⟩
         · show match s.chosen.code with
             | .rust f => Plan.toRust? input.request input.claims input.available s.chosen.plan
                 s.chosen.offer.lowering input.range.bounds input.name = .ok f

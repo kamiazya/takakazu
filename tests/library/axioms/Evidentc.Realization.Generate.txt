@@ -1,3 +1,4 @@
+'Evidentc.Realization.Internal.mem_supportingClaims_iff_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.dropReason?_ambiguous' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.dropReason?_noFit' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Offer.dropReason?_noProof' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -126,9 +127,6 @@
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.goodSpec_iff' depends on axioms: [propext]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.levelSpec_iff' depends on axioms: [propext]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.mem_sortCollisions' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Evidentc.Realization.Generate.0.Evidentc.Realization.mem_supportingClaims_iff_spec' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Evidentc.Realization.Generate.0.Evidentc.Realization.no_fits' depends on axioms: [propext, Quot.sound]
