@@ -10,7 +10,15 @@ Generation from derived claims goes through one command and one entry:
   generation input and everything handed in from outside (`Submission`). The command evaluates
   the generation of that constant, in compiled code; the kernel compares only the candidate's
   encoding (2 below), and the rest of what compiled code runs is covered by the mark scan (4),
-  with its residual.
+  with its residual. The job's type may be given through reducible definitions (an `abbrev`).
+  With `as name`, an accepted generation also adds the constant `name : GeneratedText input`:
+  the label, the printed text and its digest as compiled code produced them, the report, and
+  the job's claims. A refused generation adds nothing. When nothing is chosen, the refusal says
+  why, run by run (the failure, the mismatches, or why a file is unreadable).
+* **The inventory is optional** (`Submission.inventory`). Without an outside issuer, the
+  derived inventory (`inventoryOf`) is used, against which completeness adds nothing
+  (`complete_redundant`): the two-way audit is then the only check, and the acceptance says
+  `no outside issuer`.
 * **`Offer.generateDerived d report inv refuted`** takes the derived claims (`Derived`, made by
   `derive` only) and an `AxiomReport` for the same input, and returns the generation with the
   report and the claims beside it (`Generation`). `AxiomReport` has a private constructor: it
@@ -142,8 +150,31 @@ structure Submission where
   references : References
   environments : Environments
   runs : List Run
-  inventory : Assurance.ClaimInventory
+  /-- The outside issuer's inventory, or `none` when there is no outside issuer: the derived
+  inventory (`inventoryOf`) is used, and the two-way audit is then the only check of
+  completeness (`complete_redundant`). -/
+  inventory : Option Assurance.ClaimInventory := none
   refuted : List Assurance.Claim
+
+/-- **The inventory of the claims `cs` themselves**: for each id and subject, how many of `cs`
+have them. -/
+def inventoryOf (cs : List Assurance.Claim) : Assurance.ClaimInventory :=
+  fun id s => cs.countP fun c => c.id == id && c.subject == s
+
+/-- The inventory a submission's claims `cs` are checked against: the outside issuer's when
+given, else the derived one. -/
+def Submission.inventoryFor (s : Submission) (cs : List Assurance.Claim) :
+    Assurance.ClaimInventory :=
+  s.inventory.getD (inventoryOf cs)
+
+/-- **Against their own inventory, completeness adds nothing**: the claims are complete exactly
+when they satisfy the profile. -/
+theorem complete_redundant (cs : List Assurance.Claim) (p : Assurance.Profile) :
+    Assurance.checkComplete (inventoryOf cs) cs p = .met ↔ ∀ r ∈ p, r.Satisfied cs := by
+  rw [Assurance.checkComplete_met_iff]
+  have h (r : Assurance.Requirement) :
+      cs.countP r.reads = cs.countP (fun c => c.id == r.claim && c.subject == r.subject) := rfl
+  simp [Assurance.Requirement.SatisfiedComplete, inventoryOf, h]
 
 /-- **What the command generates from**: the input and what is handed in, in one constant. -/
 structure Job (m : α → Nat) (need : Need Site α) (conv : Convention need.interface) where
@@ -392,9 +423,47 @@ def Job.chosenAt (job : Job m need conv) : Option Nat :=
       job.submission.runs with
   | .error _ => none
   | .ok d =>
-    match judge d job.submission.inventory job.submission.refuted with
+    match judge d (job.submission.inventoryFor d.claims) job.submission.refuted with
     | .ok k => job.input.offers.findIdx? (·.candidateId == k)
     | .error _ => none
+
+/-- A status as text. -/
+def statusText : Assurance.Status → String
+  | .proven => "proven"
+  | .tested => "tested"
+  | .assumed => "assumed"
+  | .unknown => "unknown"
+  | .refuted => "refuted"
+
+/-- **Why each run's claims do not support generation**: for each run asked whose derived
+claims are not all `tested`, the offer, the environment and each such claim with its status
+and evidence (the failure, the mismatches, or why the file is unreadable). -/
+def Derived.reasons (d : Derived input) : List String :=
+  d.sets.filterMap fun (k, cs) =>
+    match cs.filter (·.status != .tested) with
+    | [] => none
+    | bad => some (s!"{k.offer.label} in {k.environment}: " ++
+        "; ".intercalate (bad.map fun c => s!"{c.id} {statusText c.status}: {c.evidence}"))
+
+/-- A refusal with the reasons of each run when the generation refused. -/
+def refusalText (d : Derived input) : EvidenceRefusal → String
+  | .generation r =>
+    (EvidenceRefusal.generation r).text ++
+      (match d.reasons with
+        | [] => ""
+        | rs => ": " ++ " | ".intercalate rs)
+  | e => e.text
+
+/-- **Why nothing was chosen** for a job, in compiled code: the derivation's refusals, or the
+judgement's refusal with the reasons of each run. -/
+def Job.whyNone (job : Job m need conv) : String :=
+  match derive job.input job.submission.references job.submission.environments
+      job.submission.runs with
+  | .error rs => (EvidenceRefusal.derivation rs).text
+  | .ok d =>
+    match judge d (job.submission.inventoryFor d.claims) job.submission.refuted with
+    | .ok _ => "the chosen offer is not among the input's offers"
+    | .error e => refusalText d e
 
 /-- The encoding of the offer at position `i` of the job's input: what the kernel computes. -/
 def Job.keyAt (job : Job m need conv) (i : Nat) : Option (List Nat) :=
@@ -407,21 +476,43 @@ def Job.textAt (job : Job m need conv) (i : Nat) : Option String :=
     | .ok c => some c.print
     | .error _ => none
 
-/-- **The generation of a job under a report**, as text: the label and the digest of the code,
-or the refusal. -/
-def run (job : Job m need conv) (r : AxiomReport job.input) : Except String String :=
+/-- What compiled code returns for an accepted generation: the chosen offer's label, the printed
+text, its digest (`Offer.textRef`), and whether an outside issuer's inventory was given. -/
+structure Accepted where
+  label : String
+  text : String
+  digest : String
+  outsideInventory : Bool
+
+/-- **A generated text with its record**, the constant that `#generate_with_evidence job as
+name` adds on acceptance and only then. Its constructor is private: the command builds it. The
+text and the digest are what compiled code printed and computed; `report` says how the text
+was checked (`report.text`) and what was trusted; `claims` are the job's claims, which the
+audit found equal, as multisets, to the derived ones. -/
+structure GeneratedText (input : GenerationInput m need conv) where
+  private mk ::
+  label : String
+  text : String
+  digest : String
+  report : AxiomReport input
+  claims : List Assurance.Claim
+  /-- `outside issuer` or `no outside issuer` (the derived inventory). -/
+  inventory : String
+
+/-- **The generation of a job under a report**: what compiled code accepted, or the refusal. -/
+def run (job : Job m need conv) (r : AxiomReport job.input) : Except String Accepted :=
   if !r.passed then .error (EvidenceRefusal.unverified r.failing).text else
   match derive job.input job.submission.references job.submission.environments
       job.submission.runs with
   | .error rs => .error (EvidenceRefusal.derivation rs).text
   | .ok d =>
-    match Offer.generateDerived d r job.submission.inventory job.submission.refuted with
+    match Offer.generateDerived d r (job.submission.inventoryFor d.claims)
+        job.submission.refuted with
     | .ok res =>
-      .ok (s!"generated {res.generated.chosen.offer.label}: " ++
-        s!"{Offer.textRef res.generated.code.print}; printed text checked by {res.report.text.text}" ++
-        (if res.report.trusted.isEmpty then "" else
-          "; " ++ "; ".intercalate res.report.trusted))
-    | .error e => .error e.text
+      .ok { label := res.generated.chosen.offer.label, text := res.generated.code.print
+            digest := Offer.textRef res.generated.code.print
+            outsideInventory := job.submission.inventory.isSome }
+    | .error e => .error (refusalText d e)
 
 /-! ## The command -/
 
@@ -597,16 +688,18 @@ def substitutionMarks (env : Environment) (core : Std.HashSet Nat) (generated : 
 /-- `#generate_with_evidence job`: build the `AxiomReport` of the constant `job` (axioms, the
 candidate and the printed text in the kernel, substitution marks), then evaluate `run job
 report`, the generation of that same constant, and log the result, an error when it refuses. -/
-syntax (name := generateWithEvidenceCmd) "#generate_with_evidence " ident : command
+syntax (name := generateWithEvidenceCmd)
+  "#generate_with_evidence " ident (" as " ident)? : command
 
 @[command_elab generateWithEvidenceCmd]
 unsafe def elabGenerateWithEvidence : CommandElab
-  | `(#generate_with_evidence $i) => do
+  | `(#generate_with_evidence $i $[as $out?]?) => do
     let name ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo i
     let env ← getEnv
     let some info := env.find? name | throwErrorAt i "unknown constant {name}"
     unless info.levelParams.isEmpty do throwErrorAt i "the job may not be universe polymorphic"
-    let ty := info.type.consumeMData
+    -- A type given through reducible definitions (an `abbrev`) is unfolded first.
+    let ty ← liftTermElabM (whnfR info.type)
     unless ty.isAppOfArity ``Job 4 do throwErrorAt i "{name} is not a Job"
     let args := ty.getAppArgs
     let job := Lean.mkConst name
@@ -649,7 +742,10 @@ unsafe def elabGenerateWithEvidence : CommandElab
       let chosenE := mkAppN (Lean.mkConst ``Job.chosenAt) (args.push job)
       let chosen ← evalExpr (Option Nat) (← inferType chosenE) chosenE
       match chosen with
-      | none => pure (GateVerdict.unchecked "nothing was chosen",
+      | none =>
+        let whyE := mkAppN (Lean.mkConst ``Job.whyNone) (args.push job)
+        let why ← evalExpr String (← inferType whyE) whyE
+        pure (GateVerdict.unchecked s!"nothing was chosen ({why})",
           TextCheck.unchecked "nothing was chosen")
       | some idx =>
         let keyE := mkAppN (Lean.mkConst ``Job.keyAt) ((args.push job).push (toExpr idx))
@@ -679,9 +775,26 @@ unsafe def elabGenerateWithEvidence : CommandElab
         toExpr trusted])
     let runE := mkAppN (Lean.mkConst ``run) ((args.push job).push reportE)
     let r ← liftTermElabM do
-      evalExpr (Except String String) (← inferType runE) runE
+      evalExpr (Except String Accepted) (← inferType runE) runE
     match r with
-    | .ok msg => logInfo m!"accept {name}: {msg}"
+    | .ok a =>
+      let msg := s!"generated {a.label}: {a.digest}; printed text checked by {textV.text}" ++
+        (if trusted.isEmpty then "" else "; " ++ "; ".intercalate trusted) ++
+        (if a.outsideInventory then "" else "; no outside issuer: the inventory is the derived one")
+      -- `as name`: the generated text, with its report, as a constant, on acceptance only.
+      if let some out := out? then
+        let outName := (← getCurrNamespace) ++ out.getId
+        let inv := if a.outsideInventory then "outside issuer" else "no outside issuer"
+        let value := mkAppN (Lean.mkConst ``GeneratedText.mk) ((args.push inputE) ++
+          #[toExpr a.label, toExpr a.text, toExpr a.digest, reportE,
+            mkApp (mkAppN (Lean.mkConst ``GenerationInput.claims) args) inputE, toExpr inv])
+        let type := mkAppN (Lean.mkConst ``GeneratedText) (args.push inputE)
+        let decl := Declaration.defnDecl
+          (mkDefinitionValEx outName [] type value .abbrev .safe [outName])
+        liftCoreM do
+          addDecl decl
+          compileDecl decl
+      logInfo m!"accept {name}: {msg}"
     | .error why => logErrorAt i m!"refuse {name}: {why}"
   | _ => throwUnsupportedSyntax
 

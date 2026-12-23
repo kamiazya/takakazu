@@ -26,7 +26,10 @@ replacement of a `@[csimp]`; a hand-written `ctorIdx` whose terms are not those 
 generates (an over-applied `casesOn`, or an `_impl` that is not the tag), while a generated
 `ctorIdx` is accepted; a `@[csimp]` whose equation rests on `sorryAx`; and a
 `partial def` of this module (`ExamplesImportedGate` adds a job of an imported module). These
-are the substitutions tried here, not every one the scan finds or misses.
+are the substitutions tried here, not every one the scan finds or misses. Further controls pin
+the constant `as name` adds (and that a refused job adds none), a job typed through an
+`abbrev`, a job without an outside inventory, the reasons given when nothing is chosen, and a
+device type in the environment value.
 
 Controls, by what they show:
 
@@ -250,8 +253,8 @@ def brokenInput : GenerationInput scale needSmall wordConvention :=
 /-- What is handed in for `direct`: the run of the good file, an inventory of one record per
 id and subject, no outside refutation. -/
 def goodSub : Submission :=
-  { references := refs, environments := envs, runs := [runOf goodFile], inventory := issued 1,
-    refuted := [] }
+  { references := refs, environments := envs, runs := [runOf goodFile],
+    inventory := some (issued 1), refuted := [] }
 
 def goodJob : Job scale needSmall wordConvention := { input := goodInput, submission := goodSub }
 def brokenJob : Job scale needSmall wordConvention :=
@@ -421,9 +424,80 @@ error: refuse Evidentc.Realization.Evidence.Examples.partialJob: not verified: p
 def failJob : Job scale needSmall wordConvention :=
   { input := inputWith (claimsOf failFile), submission := { goodSub with runs := [runOf failFile] } }
 
-/-- error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen; printed text unchecked: nothing was chosen -/
+-- Refused, with the reason of each run: here the failure the file reports.
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen (generation refused: direct in cpu: code-link refuted: failure reported: differ: 3; first: 70; direct refuted: failure reported: differ: 3; first: 70); printed text unchecked: nothing was chosen
+-/
 #guard_msgs in
 #generate_with_evidence failJob
+
+/-! ## The generated text as a constant (`as name`) -/
+
+/--
+info: accept Evidentc.Realization.Evidence.Examples.goodJob: generated direct: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6; printed text checked by mark scan, not kernel; trusted partial: Evidentc.Template.fill.go; accepted csimp: Evidentc.Target.codeMem by Evidentc.Target.codeMem_eq_impl
+-/
+#guard_msgs in
+#generate_with_evidence goodJob as goodText
+
+-- The constant holds the text `Job.textAt` gives, its digest, and the report.
+#guard some goodText.text == goodJob.textAt 0
+#guard goodText.text == directRust
+#guard goodText.digest == Offer.textRef goodText.text
+#guard goodText.report.text == .markScan
+#guard goodText.inventory == "outside issuer"
+#guard goodText.claims.map (·.id) == [codeLinkClaim, "direct"]
+
+-- A refused job adds no constant.
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.failJob: not verified: candidate unchecked: nothing was chosen (generation refused: direct in cpu: code-link refuted: failure reported: differ: 3; first: 70; direct refuted: failure reported: differ: 3; first: 70); printed text unchecked: nothing was chosen
+-/
+#guard_msgs in
+#generate_with_evidence failJob as failText
+
+/-- error: Unknown identifier `failText` -/
+#guard_msgs in
+#check failText
+
+/-- error: Unknown constant `Evidentc.Realization.Evidence.GeneratedText.mk` -/
+#guard_msgs in
+example : GeneratedText goodInput :=
+  GeneratedText.mk "direct" "" "" goodText.report [] "outside issuer"
+
+/-! ## A job whose type is an `abbrev` -/
+
+abbrev ToyJob := Job scale needSmall wordConvention
+
+def abbrevJob : ToyJob := goodJob
+
+/--
+info: accept Evidentc.Realization.Evidence.Examples.abbrevJob: generated direct: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6; printed text checked by mark scan, not kernel; trusted partial: Evidentc.Template.fill.go; accepted csimp: Evidentc.Target.codeMem by Evidentc.Target.codeMem_eq_impl
+-/
+#guard_msgs in
+#generate_with_evidence abbrevJob
+
+/-! ## No outside inventory -/
+
+/-- The good job without an outside issuer's inventory. -/
+def noInventoryJob : Job scale needSmall wordConvention :=
+  { goodJob with submission := { goodSub with inventory := none } }
+
+/--
+info: accept Evidentc.Realization.Evidence.Examples.noInventoryJob: generated direct: sha256:c0e573f599c45ae663007abdec3752a7358b21a620dca8f239e68eca0acc27b6; printed text checked by mark scan, not kernel; trusted partial: Evidentc.Template.fill.go; accepted csimp: Evidentc.Target.codeMem by Evidentc.Target.codeMem_eq_impl; no outside issuer: the inventory is the derived one
+-/
+#guard_msgs in
+#generate_with_evidence noInventoryJob as noInventoryText
+
+#guard noInventoryText.inventory == "no outside issuer"
+
+-- With an outside inventory that disagrees (two records said), the same job is refused.
+def twoRecordsJob : Job scale needSmall wordConvention :=
+  { goodJob with submission := { goodSub with inventory := some (issued 2) } }
+
+/--
+error: refuse Evidentc.Realization.Evidence.Examples.twoRecordsJob: not verified: candidate unchecked: nothing was chosen (incomplete against the inventory: [code-link, direct]); printed text unchecked: nothing was chosen
+-/
+#guard_msgs in
+#generate_with_evidence twoRecordsJob
 
 open Lean Elab Command in
 /-- Declare `hiddenJob := failJob` with no declaration range, implemented by `goodJob`. -/
@@ -668,6 +742,20 @@ def twoEnvClaims : List Assurance.Claim :=
 
 #guard said (fileOf (put "environment" "gpu" good)) == "does not correspond: another environment"
 #guard self (fileOf (put "environment" "gpu" good)) == "generation"
+-- The device type is part of the environment value and compared as text: evidence from a
+-- software (CPU) Vulkan device does not match a hardware environment.
+def deviceEnvs (e : String) : Environments
+  | .rust => [e]
+  | .wgsl => ["vulkan-sw"]
+def deviceClaims (asked ran : String) : List Assurance.Claim :=
+  match derivedOf [runOf (fileOf (put "environment" ran good)) asked] (deviceEnvs asked) with
+  | .ok d => d.claims
+  | .error _ => []
+#guard (deviceClaims "wgsl, Vulkan, DiscreteGpu" "wgsl, Vulkan, Cpu").map
+    (fun c => (c.status, c.evidence)) ==
+  [(.unknown, "does not correspond: another environment"),
+   (.unknown, "does not correspond: another environment")]
+#guard (deviceClaims "wgsl, Vulkan, Cpu" "wgsl, Vulkan, Cpu").map (·.status) == [.tested, .tested]
 -- A file handed in for an environment that is not asked.
 #guard refusedWith [runOf goodFile, runOf goodFile "gpu"] ==
   ["a file for a run not asked: direct in gpu"]
