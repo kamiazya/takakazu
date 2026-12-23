@@ -312,7 +312,29 @@ warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [81/249] Replayed Evidentc.Ir.Let
+⚠ [86/249] Replayed Evidentc.Ir.Exp
+warning: Evidentc/Ir/Exp.lean:189:8: This simp argument is unused:
+  List.lookup_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [89/249] Built Evidentc.Outcomes.Execution.Lang (1.4s)
+⚠ [91/249] Replayed Evidentc.Outcomes.Batch.Batch
+warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Batch.lean:139:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+warning: Evidentc/Outcomes/Batch/Batch.lean:147:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+⚠ [100/249] Replayed Evidentc.Ir.Let
 warning: Evidentc/Ir/Let.lean:59:33: `if_false` has been deprecated: Use `ite_false` instead
 
 Hint: Replace the deprecated name:
@@ -349,28 +371,6 @@ warning: Evidentc/Ir/Let.lean:526:26: `if_false` has been deprecated: Use `ite_f
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-⚠ [88/249] Replayed Evidentc.Ir.Exp
-warning: Evidentc/Ir/Exp.lean:189:8: This simp argument is unused:
-  List.lookup_cons
-
-Hint: Omit it from the simp argument list.
-  [apply] simp
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [91/249] Built Evidentc.Outcomes.Execution.Lang (1.2s)
-⚠ [93/249] Replayed Evidentc.Outcomes.Batch.Batch
-warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-warning: Evidentc/Outcomes/Batch/Batch.lean:139:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-warning: Evidentc/Outcomes/Batch/Batch.lean:147:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
 ⚠ [107/249] Replayed Evidentc.Ir.RustLower
 warning: Evidentc/Ir/RustLower.lean:205:6: `if_true` has been deprecated: Use `ite_true` instead
 
@@ -801,7 +801,7 @@ warning: Evidentc/Ir/WgslLower.lean:1127:8: `if_pos` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-✔ [114/249] Built Evidentc.Outcomes.Execution.Props (923ms)
+✔ [114/249] Built Evidentc.Outcomes.Execution.Props (1.1s)
 ⚠ [116/249] Replayed Evidentc.Outcomes.Batch.Scope
 warning: Evidentc/Outcomes/Batch/Scope.lean:148:22: This simp argument is unused:
   List.getElem?_map
@@ -1157,7 +1157,7 @@ warning: Evidentc/Ir/ExpTotal.lean:610:6: `if_pos` has been deprecated: Use `ite
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.3s)
+⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.5s)
 warning: Evidentc/Outcomes/Execution/Facts.lean:477:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
 Hint: Replace the deprecated name:
@@ -1253,7 +1253,7 @@ warning: Evidentc/Ir/U64.lean:603:89: `if_true` has been deprecated: Use `ite_tr
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [156/249] Built Evidentc.Outcomes.Execution.Analysis (1.5s)
+⚠ [156/249] Built Evidentc.Outcomes.Execution.Analysis (1.6s)
 warning: Evidentc/Outcomes/Execution/Analysis.lean:259:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1845,9 +1845,8 @@ warning: Evidentc/Ir/Params/U32Lower.lean:143:36: `if_neg` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (313ms)
-✔ [169/249] Built Evidentc.Outcomes.Execution.Bound (645ms)
-⚠ [177/249] Replayed Evidentc.Ir.F32ArrayProgram.Share
+✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (340ms)
+⚠ [172/249] Replayed Evidentc.Ir.F32ArrayProgram.Share
 warning: Evidentc/Ir/F32ArrayProgram/Share.lean:89:42: This simp argument is unused:
   h2
 
@@ -1862,12 +1861,12 @@ Hint: Omit it from the simp argument list.
   [apply] simp [he'] at hn
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-⚠ [178/249] Replayed Evidentc.Ir.IndexedRewrite
+⚠ [173/249] Replayed Evidentc.Ir.IndexedRewrite
 warning: Evidentc/Ir/IndexedRewrite.lean:629:19: `if_true` has been deprecated: Use `ite_true` instead
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [180/249] Replayed Evidentc.Ir.U64Native
+⚠ [175/249] Replayed Evidentc.Ir.U64Native
 warning: Evidentc/Ir/U64Native.lean:73:8: This simp argument is unused:
   append_data
 
@@ -1906,6 +1905,7 @@ warning: Evidentc/Ir/U64Native.lean:392:11: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (784ms)
 ⚠ [188/249] Replayed Evidentc.Backend.RustLegal
 warning: Evidentc/Backend/RustLegal.lean:50:6: `if_true` has been deprecated: Use `ite_true` instead
 
@@ -2257,7 +2257,7 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [UKernel.invoke, hgrid, Bool.not_true, Bool.and_false]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (277ms)
+✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (322ms)
 ⚠ [228/249] Replayed Evidentc.Backend.Array
 warning: Evidentc/Backend/Array.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
@@ -2408,5 +2408,5 @@ warning: Evidentc/Backend/Open.lean:451:26: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [247/249] Built Evidentc (362ms)
+✔ [247/249] Built Evidentc (1.9s)
 Build completed successfully (249 jobs).

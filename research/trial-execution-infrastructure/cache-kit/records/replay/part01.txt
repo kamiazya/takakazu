@@ -1,0 +1,2 @@
+replay: 41 module(s), 41 exit 0, total 3673.2 s, peak RSS of one process 1770 MiB (details $SCRATCH/replay/part01/replay.tsv)
+OK the kernel replayed every one of the 41 module(s) with exit 0

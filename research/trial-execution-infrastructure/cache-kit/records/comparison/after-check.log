@@ -42,17 +42,17 @@ self-test: 39 cases passed
 ok: good output and shards, a wrapped report kept intact, a name ending with a quote: 5
 ok: --update writes the shards from nothing: 5
 ok: --update removes a stale shard and an unexpected file: 5
-ok: a missing shard: missing shard /tmp/tmp5vwhxgv_/3/axioms/A.Sub.txt: a module declares theorems but has no shard
-ok: a stale shard: stale shard /tmp/tmp5vwhxgv_/4/axioms/C.txt: no module of that name declares a listed theorem
-ok: an unexpected file: unexpected file /tmp/tmp5vwhxgv_/5/axioms/README: the directory holds only the shards <module>.txt
-ok: an unexpected directory: unexpected file /tmp/tmp5vwhxgv_/6/axioms/sub: the directory holds only the shards <module>.txt
-ok: a theorem added: --- /tmp/tmp5vwhxgv_/7/axioms/A.txt (committed)
-ok: a theorem removed: --- /tmp/tmp5vwhxgv_/8/axioms/A.txt (committed)
-ok: the axioms of a theorem changed: --- /tmp/tmp5vwhxgv_/9/axioms/B.txt (committed)
-ok: a line of a wrapped report changed: --- /tmp/tmp5vwhxgv_/10/axioms/B.txt (committed)
-ok: a committed report moved to another module's shard: --- /tmp/tmp5vwhxgv_/11/axioms/A.txt (committed)
-ok: a committed shard out of order: shard /tmp/tmp5vwhxgv_/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
-ok: a committed shard without its last newline: shard /tmp/tmp5vwhxgv_/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a missing shard: missing shard /tmp/tmpqg28qq3w/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+ok: a stale shard: stale shard /tmp/tmpqg28qq3w/4/axioms/C.txt: no module of that name declares a listed theorem
+ok: an unexpected file: unexpected file /tmp/tmpqg28qq3w/5/axioms/README: the directory holds only the shards <module>.txt
+ok: an unexpected directory: unexpected file /tmp/tmpqg28qq3w/6/axioms/sub: the directory holds only the shards <module>.txt
+ok: a theorem added: --- /tmp/tmpqg28qq3w/7/axioms/A.txt (committed)
+ok: a theorem removed: --- /tmp/tmpqg28qq3w/8/axioms/A.txt (committed)
+ok: the axioms of a theorem changed: --- /tmp/tmpqg28qq3w/9/axioms/B.txt (committed)
+ok: a line of a wrapped report changed: --- /tmp/tmpqg28qq3w/10/axioms/B.txt (committed)
+ok: a committed report moved to another module's shard: --- /tmp/tmpqg28qq3w/11/axioms/A.txt (committed)
+ok: a committed shard out of order: shard /tmp/tmpqg28qq3w/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a committed shard without its last newline: shard /tmp/tmpqg28qq3w/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
 ok: a theorem reported twice in different modules: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a theorem reported twice, also with --update: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a report under the marker of another theorem: Axioms.lean output, line 12: a misplaced report: the marker names A.nought, the report A.zero
@@ -90,7 +90,7 @@ warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprec
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-⚠ [10/25] Replayed Evident.Numerics.Binary32
+⚠ [9/25] Replayed Evident.Numerics.Binary32
 warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
   this
 
@@ -137,9 +137,9 @@ warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-✔ [16/25] Built EvidentStd.Contract (313ms)
-✔ [21/25] Built EvidentStd.Assurance (491ms)
-✔ [23/25] Built EvidentStd (262ms)
+✔ [15/25] Built EvidentStd.Contract (238ms)
+✔ [18/25] Built EvidentStd.Assurance (554ms)
+✔ [23/25] Built EvidentStd (266ms)
 Build completed successfully (25 jobs).
 ⚠ [4/249] Replayed Evidentc.Sha256
 warning: Evidentc/Sha256.lean:75:37: `List.asString` has been deprecated: Use `String.ofList` instead

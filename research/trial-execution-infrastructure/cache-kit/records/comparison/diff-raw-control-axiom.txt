@@ -1,0 +1,209 @@
+45,55c45,55
+< ok: a missing shard: missing shard /tmp/tmp9cony8q1/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+< ok: a stale shard: stale shard /tmp/tmp9cony8q1/4/axioms/C.txt: no module of that name declares a listed theorem
+< ok: an unexpected file: unexpected file /tmp/tmp9cony8q1/5/axioms/README: the directory holds only the shards <module>.txt
+< ok: an unexpected directory: unexpected file /tmp/tmp9cony8q1/6/axioms/sub: the directory holds only the shards <module>.txt
+< ok: a theorem added: --- /tmp/tmp9cony8q1/7/axioms/A.txt (committed)
+< ok: a theorem removed: --- /tmp/tmp9cony8q1/8/axioms/A.txt (committed)
+< ok: the axioms of a theorem changed: --- /tmp/tmp9cony8q1/9/axioms/B.txt (committed)
+< ok: a line of a wrapped report changed: --- /tmp/tmp9cony8q1/10/axioms/B.txt (committed)
+< ok: a committed report moved to another module's shard: --- /tmp/tmp9cony8q1/11/axioms/A.txt (committed)
+< ok: a committed shard out of order: shard /tmp/tmp9cony8q1/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+< ok: a committed shard without its last newline: shard /tmp/tmp9cony8q1/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+---
+> ok: a missing shard: missing shard /tmp/tmp09zk52tw/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+> ok: a stale shard: stale shard /tmp/tmp09zk52tw/4/axioms/C.txt: no module of that name declares a listed theorem
+> ok: an unexpected file: unexpected file /tmp/tmp09zk52tw/5/axioms/README: the directory holds only the shards <module>.txt
+> ok: an unexpected directory: unexpected file /tmp/tmp09zk52tw/6/axioms/sub: the directory holds only the shards <module>.txt
+> ok: a theorem added: --- /tmp/tmp09zk52tw/7/axioms/A.txt (committed)
+> ok: a theorem removed: --- /tmp/tmp09zk52tw/8/axioms/A.txt (committed)
+> ok: the axioms of a theorem changed: --- /tmp/tmp09zk52tw/9/axioms/B.txt (committed)
+> ok: a line of a wrapped report changed: --- /tmp/tmp09zk52tw/10/axioms/B.txt (committed)
+> ok: a committed report moved to another module's shard: --- /tmp/tmp09zk52tw/11/axioms/A.txt (committed)
+> ok: a committed shard out of order: shard /tmp/tmp09zk52tw/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+> ok: a committed shard without its last newline: shard /tmp/tmp09zk52tw/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+93c93
+< ⚠ [10/25] Replayed Evident.Numerics.Binary32
+---
+> ⚠ [9/25] Replayed Evident.Numerics.Binary32
+139a140,142
+> ✔ [15/25] Built EvidentStd.Contract (263ms)
+> ✔ [19/25] Built EvidentStd.Assurance (476ms)
+> ✔ [23/25] Built EvidentStd (216ms)
+250c253
+< ⚠ [51/249] Replayed Evidentc.Ir
+---
+> ⚠ [50/249] Replayed Evidentc.Ir
+316c319
+< ⚠ [53/249] Replayed Evidentc.Ir.Loop
+---
+> ⚠ [52/249] Replayed Evidentc.Ir.Loop
+324c327
+< ⚠ [54/249] Replayed Evidentc.Ir.Indexed
+---
+> ⚠ [53/249] Replayed Evidentc.Ir.Indexed
+349c352
+< ⚠ [55/249] Replayed Evidentc.Ir.MixSmoothstep
+---
+> ⚠ [54/249] Replayed Evidentc.Ir.MixSmoothstep
+366c369
+< ⚠ [60/249] Replayed Evidentc.Ir.Rename
+---
+> ⚠ [59/249] Replayed Evidentc.Ir.Rename
+374c377
+< ⚠ [61/249] Replayed Evidentc.Wesl.Package
+---
+> ⚠ [60/249] Replayed Evidentc.Wesl.Package
+434c437
+< ⚠ [67/249] Replayed Evidentc.Transform.Pass
+---
+> ⚠ [66/249] Replayed Evidentc.Transform.Pass
+500c503
+< ✔ [91/249] Built Evidentc.Outcomes.Execution.Lang (1.2s)
+---
+> ✔ [91/249] Built Evidentc.Outcomes.Execution.Lang (1.4s)
+944c947
+< ✔ [114/249] Built Evidentc.Outcomes.Execution.Props (784ms)
+---
+> ✔ [114/249] Built Evidentc.Outcomes.Execution.Props (1.1s)
+991c994
+< ⚠ [131/249] Replayed Evidentc.Ir.IndexedLower
+---
+> ⚠ [132/249] Replayed Evidentc.Ir.IndexedLower
+1072c1075
+< ⚠ [132/249] Replayed Evidentc.Ir.F32IndexedLower
+---
+> ⚠ [133/249] Replayed Evidentc.Ir.F32IndexedLower
+1121c1124,1174
+< ⚠ [133/249] Replayed Evidentc.Ir.ExpTotal
+---
+> ⚠ [134/249] Replayed Evidentc.Ir.Rewrite
+> warning: Evidentc/Ir/Rewrite.lean:922:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:924:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:934:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:935:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:995:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:997:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> ⚠ [135/249] Replayed Evidentc.Ir.F32ArrayProgram.Lower
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:98:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:202:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> ⚠ [136/249] Replayed Evidentc.Ir.ExpTotal
+1250c1303
+< ⚠ [134/249] Built Evidentc.Outcomes.Execution.Facts (1.2s)
+---
+> ⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.5s)
+1255c1308
+< ⚠ [143/249] Replayed Evidentc.Frontend.Translate
+---
+> ⚠ [146/249] Replayed Evidentc.Frontend.Translate
+1264,1313d1316
+< ⚠ [145/249] Replayed Evidentc.Ir.Rewrite
+< warning: Evidentc/Ir/Rewrite.lean:922:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:924:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:934:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:935:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:995:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:997:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< ⚠ [146/249] Replayed Evidentc.Ir.F32ArrayProgram.Lower
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:98:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:202:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+1396c1399
+< ⚠ [156/249] Built Evidentc.Outcomes.Execution.Analysis (1.7s)
+---
+> ⚠ [156/249] Built Evidentc.Outcomes.Execution.Analysis (1.6s)
+1988c1991
+< ✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (331ms)
+---
+> ✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (304ms)
+2048c2051
+< ✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (681ms)
+---
+> ✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (726ms)
+2400c2403
+< ✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (332ms)
+---
+> ✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (353ms)
+2551c2554
+< ✔ [247/249] Built Evidentc (397ms)
+---
+> ✔ [247/249] Built Evidentc (413ms)

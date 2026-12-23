@@ -42,17 +42,17 @@ self-test: 39 cases passed
 ok: good output and shards, a wrapped report kept intact, a name ending with a quote: 5
 ok: --update writes the shards from nothing: 5
 ok: --update removes a stale shard and an unexpected file: 5
-ok: a missing shard: missing shard /tmp/tmpjg0bq79o/3/axioms/A.Sub.txt: a module declares theorems but has no shard
-ok: a stale shard: stale shard /tmp/tmpjg0bq79o/4/axioms/C.txt: no module of that name declares a listed theorem
-ok: an unexpected file: unexpected file /tmp/tmpjg0bq79o/5/axioms/README: the directory holds only the shards <module>.txt
-ok: an unexpected directory: unexpected file /tmp/tmpjg0bq79o/6/axioms/sub: the directory holds only the shards <module>.txt
-ok: a theorem added: --- /tmp/tmpjg0bq79o/7/axioms/A.txt (committed)
-ok: a theorem removed: --- /tmp/tmpjg0bq79o/8/axioms/A.txt (committed)
-ok: the axioms of a theorem changed: --- /tmp/tmpjg0bq79o/9/axioms/B.txt (committed)
-ok: a line of a wrapped report changed: --- /tmp/tmpjg0bq79o/10/axioms/B.txt (committed)
-ok: a committed report moved to another module's shard: --- /tmp/tmpjg0bq79o/11/axioms/A.txt (committed)
-ok: a committed shard out of order: shard /tmp/tmpjg0bq79o/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
-ok: a committed shard without its last newline: shard /tmp/tmpjg0bq79o/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a missing shard: missing shard /tmp/tmpuk303mw2/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+ok: a stale shard: stale shard /tmp/tmpuk303mw2/4/axioms/C.txt: no module of that name declares a listed theorem
+ok: an unexpected file: unexpected file /tmp/tmpuk303mw2/5/axioms/README: the directory holds only the shards <module>.txt
+ok: an unexpected directory: unexpected file /tmp/tmpuk303mw2/6/axioms/sub: the directory holds only the shards <module>.txt
+ok: a theorem added: --- /tmp/tmpuk303mw2/7/axioms/A.txt (committed)
+ok: a theorem removed: --- /tmp/tmpuk303mw2/8/axioms/A.txt (committed)
+ok: the axioms of a theorem changed: --- /tmp/tmpuk303mw2/9/axioms/B.txt (committed)
+ok: a line of a wrapped report changed: --- /tmp/tmpuk303mw2/10/axioms/B.txt (committed)
+ok: a committed report moved to another module's shard: --- /tmp/tmpuk303mw2/11/axioms/A.txt (committed)
+ok: a committed shard out of order: shard /tmp/tmpuk303mw2/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a committed shard without its last newline: shard /tmp/tmpuk303mw2/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
 ok: a theorem reported twice in different modules: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a theorem reported twice, also with --update: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a report under the marker of another theorem: Axioms.lean output, line 12: a misplaced report: the marker names A.nought, the report A.zero
@@ -497,7 +497,7 @@ Hint: Omit it from the simp argument list.
   [apply] simp
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [91/249] Built Evidentc.Outcomes.Execution.Lang (1.2s)
+✔ [91/249] Built Evidentc.Outcomes.Execution.Lang (1.4s)
 ⚠ [93/249] Replayed Evidentc.Outcomes.Batch.Batch
 warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
@@ -941,7 +941,7 @@ warning: Evidentc/Ir/WgslLower.lean:1127:8: `if_pos` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-✔ [114/249] Built Evidentc.Outcomes.Execution.Props (810ms)
+✔ [114/249] Built Evidentc.Outcomes.Execution.Props (1.0s)
 ⚠ [116/249] Replayed Evidentc.Outcomes.Batch.Scope
 warning: Evidentc/Outcomes/Batch/Scope.lean:148:22: This simp argument is unused:
   List.getElem?_map
@@ -1297,7 +1297,7 @@ warning: Evidentc/Ir/ExpTotal.lean:610:6: `if_pos` has been deprecated: Use `ite
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.3s)
+⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.5s)
 warning: Evidentc/Outcomes/Execution/Facts.lean:477:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
 Hint: Replace the deprecated name:
@@ -1393,7 +1393,7 @@ warning: Evidentc/Ir/U64.lean:603:89: `if_true` has been deprecated: Use `ite_tr
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [156/249] Built Evidentc.Outcomes.Execution.Analysis (1.5s)
+⚠ [156/249] Built Evidentc.Outcomes.Execution.Analysis (1.6s)
 warning: Evidentc/Outcomes/Execution/Analysis.lean:259:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1985,7 +1985,7 @@ warning: Evidentc/Ir/Params/U32Lower.lean:143:36: `if_neg` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (268ms)
+✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (290ms)
 ⚠ [172/249] Replayed Evidentc.Ir.F32ArrayProgram.Share
 warning: Evidentc/Ir/F32ArrayProgram/Share.lean:89:42: This simp argument is unused:
   h2
@@ -2045,7 +2045,7 @@ warning: Evidentc/Ir/U64Native.lean:392:11: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (582ms)
+✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (741ms)
 ⚠ [188/249] Replayed Evidentc.Backend.RustLegal
 warning: Evidentc/Backend/RustLegal.lean:50:6: `if_true` has been deprecated: Use `ite_true` instead
 
@@ -2397,7 +2397,7 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [UKernel.invoke, hgrid, Bool.not_true, Bool.and_false]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (278ms)
+✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (316ms)
 ⚠ [228/249] Replayed Evidentc.Backend.Array
 warning: Evidentc/Backend/Array.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
@@ -2548,7 +2548,7 @@ warning: Evidentc/Backend/Open.lean:451:26: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [247/249] Built Evidentc (380ms)
+✔ [247/249] Built Evidentc (474ms)
 Build completed successfully (249 jobs).
 == 2a. lake build built every module of the three libraries
 built: lake build left a .olean for each of the 126 modules of the three libraries

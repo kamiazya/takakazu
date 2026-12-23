@@ -1,11 +1,11 @@
 selftest: cache $SCRATCH/pins/main, checkout $SCRATCH/mainwt at b680e47f015afc73f1e06a9c4f571a802f0a3889, manifest sha256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f
 positive verify of the unchanged cache and checkout: PASSES (exit 0)
-control flipped byte in .lake/build/lib/lean/Evidentc.olean: DETECTED (exit 1): BAD cache file differs: manifest `file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean`, now `file e1e51a9e8896bb3a9192923ee113445e1714f8b929a4190
-control changed toolchain line (manifest): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.35.0`, now `lean-toolchain leanprover/lean4:v4.36.0`
+control flipped byte in .lake/build/lib/lean/Evidentc.olean: DETECTED (exit 1): BAD cache file differs: manifest `file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean`, now `file e1e51a9e8896bb3a9192923ee113445e1714f8b929a41900c95a03dc65e323c1  .lake/build/lib/lean/Evidentc.olean`
+control changed toolchain line (manifest, registered as changed): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.35.0`, now `lean-toolchain leanprover/lean4:v4.36.0`
 control changed toolchain line (checkout): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.36.0`, now `lean-toolchain leanprover/lean4:v4.35.0`
 control different commit (fee578c): DETECTED (exit 1): BAD commit differs: manifest `commit b680e47f015afc73f1e06a9c4f571a802f0a3889`, now `commit fee578cefa04ec2d875954e787448a3b29d0167f`
 control cache pinned at another commit (fee578c): DETECTED (exit 1): BAD commit differs: manifest `commit fee578cefa04ec2d875954e787448a3b29d0167f`, now `commit b680e47f015afc73f1e06a9c4f571a802f0a3889`
-control checkout at another root, same commit: DETECTED (exit 1): BAD checkout root differs: manifest `checkout-root $SCRATCH/mainwt`, now `checkout-root $SCRATCH/st/w3c` [the line was cut by selftest at 200 characters; completed here]
+control checkout at another root, same commit: DETECTED (exit 1): BAD checkout root differs: manifest `checkout-root $SCRATCH/mainwt`, now `checkout-root $SCRATCH/st/w3c`
 positive launch-guard with every variable set: PASSES (exit 0)
 control variable CACHE_DIR unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_DIR is unset or empty
 control variable CACHE_MANIFEST_SHA256 unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_MANIFEST_SHA256 is unset or empty
@@ -16,7 +16,7 @@ control cache directory missing: DETECTED (exit 2): launch-guard: REFUSED: the c
 control registered digest differs: DETECTED (exit 2): launch-guard: REFUSED: manifest.txt has SHA-256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f, not the registered 0000000000000000000000000000000000000000000000000000000000000000
 positive launch-guard passes the checked variables and drops others: PASSES
 control existing package directory research/t7pkg: DETECTED (exit 2): launch-guard: REFUSED: the package directory $SCRATCH/st/w4/research/t7pkg already exists (use a fresh checkout)
-control manifest with one entry removed: DETECTED (exit 1): BAD cache file found now but not in the manifest: file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean
+control manifest with one entry removed (registered as changed): DETECTED (exit 1): BAD cache file found now but not in the manifest: file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean
 control doctored log: pinned module Evidentc Built: DETECTED (exit 1): BAD pinned module was rebuilt: Evidentc
 positive log check on a log that only replays Evidentc: PASSES (exit 0)
 control cache with an OfferTrial path, listed in its manifest: DETECTED (exit 1): BAD trial path in the cache: .lake/build/lib/lean/OfferTrial
@@ -29,5 +29,31 @@ control environment: one changed value at the run (LEAN_NUM_THREADS=2): DETECTED
 control a stamp from another HEAD (fee578c): DETECTED (exit 4): stampcheck: REFUSED: the checkout's HEAD b680e47f015afc73f1e06a9c4f571a802f0a3889 is not the stamp's fee578cefa04ec2d875954e787448a3b29d0167f
 control run.env changed after the pre-run: DETECTED (exit 4): stampcheck: REFUSED: run.env's digest 08a54b45265526356ccdf12ce9cd56d0b27d566f45f91905cad555914617521f is not the registered 6792e54cae60ca555c02136863ada17011799f52f82c4df58b85a9c8acba1d87
 positive stampcheck again with the restored stamp and run.env: PASSES (exit 0)
+control OUTDIR is a symbolic link: DETECTED (exit 1): BAD the cache $SCRATCH/st/link-cache is a link, not a directory
+control .lake is a symbolic link: DETECTED (exit 1): BAD .lake is a link, not a directory
+control std is a symbolic link: DETECTED (exit 1): BAD std is a link, not a directory
+control std/.lake is a symbolic link: DETECTED (exit 1): BAD std/.lake is a link, not a directory
+control manifest.txt is a symbolic link: DETECTED (exit 1): BAD manifest.txt is a link, not a regular file
+control a symbolic link deep in .lake (.lake/build/lib/lean/Evidentc.ilean): DETECTED (exit 1): BAD symbolic link: .lake/build/lib/lean/Evidentc.ilean
+control pin's manifest step on a cache whose .lake is a link: DETECTED (exit 1): BAD .lake is a link, not a directory
+control tampered cache with a consistent regenerated manifest: DETECTED (exit 1): BAD manifest.txt has SHA-256 ba68c7afa96abaa3d2d99f10de588ad24a864d7d6588b9e5ec296410f2931bfa, not the registered c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f
+control use.sh: the cache changes between verify and copy: DETECTED (exit 1): use: REFUSED: the copy differs from the registered manifest
+positive verify-copy on an exact copy: PASSES (exit 0)
+control verify-copy: an extra file in the copy: DETECTED (exit 1): BAD cache file found now but not in the manifest: file 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac  .lake/extra.olean
+control verify-copy: a file missing in the copy: DETECTED (exit 1): BAD cache file in the manifest but not found now: file 954633d64d6ee22ad3500e0f010026fc20d5e50b4abd6664c59f91619243fe91  .lake/build/lib/lean/Evidentc.ilean
+control runcheck: empty log: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control runcheck: log without an end line: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control runcheck: nothing changed, build failed: DETECTED (exit 1): BAD nothing changed, and the log shows no completed build (every section must end with a success line)
+control runcheck: a job line after the last end line: DETECTED (exit 1): BAD 1 job line(s) after the last end line (an unterminated build)
+positive runcheck: a no-op build log: PASSES (exit 0)
+control logcheck: empty log: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control logcheck: log without an end line: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control logcheck: nothing changed, build failed: DETECTED (exit 1): BAD a Lake build section did not succeed (section 1)
+control logcheck: a job line after the last end line: DETECTED (exit 1): BAD 1 job line(s) after the last end line (an unterminated build)
+positive logcheck: a no-op build log: PASSES (exit 0)
+control build.log is a directory: DETECTED (exit 1): BAD build.log is a dir, not a regular file
+control pin.log is a symbolic link: DETECTED (exit 1): BAD pin.log is a link, not a regular file
+control an untracked .lean in the checkout (Evidentc/CacheKitStray.lean, under the library's glob): DETECTED (exit 1): BAD an untracked or ignored build input in the checkout: Evidentc/CacheKitStray.lean
+control an untracked .olean in the checkout (tests/stray.olean): DETECTED (exit 1): BAD an untracked or ignored build input in the checkout: tests/stray.olean
 positive verify of the unchanged cache and checkout, at the end: PASSES (exit 0)
 selftest: ALL CONTROLS DETECTED

@@ -1,0 +1,2 @@
+replay: 1 module(s), 1 exit 0, total 79.5 s, peak RSS of one process 584 MiB (details $SCRATCH/probe-Evidentc.Outcomes.Execution.Lang/replay-flipped/replay.tsv)
+OK the kernel replayed every one of the 1 module(s) with exit 0

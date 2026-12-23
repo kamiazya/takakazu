@@ -34,7 +34,7 @@ if [ "${REQUIRE_CACHE-}" = 1 ]; then
   m=$(sha256sum < "$CACHE_DIR/manifest.txt" | cut -c1-64)
   [ "$m" = "$(field manifest-sha256)" ] || die "the cache's manifest digest $m is not the stamp's"
   [ "$m" = "$CACHE_MANIFEST_SHA256" ] || die "the cache's manifest digest $m is not CACHE_MANIFEST_SHA256"
-  "$kit/verify.sh" "$CACHE_DIR" "$CHECKOUT" > /dev/null || die "verify.sh refuses the cache"
+  "$kit/verify.sh" "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" > /dev/null || die "verify.sh refuses the cache"
 else
   die "REQUIRE_CACHE is not 1"
 fi

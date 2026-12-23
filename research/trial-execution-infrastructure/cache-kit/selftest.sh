@@ -1,27 +1,31 @@
 #!/usr/bin/env bash
 # Negative controls of the kit, each of which must be refused for its own reason.
 #
-#   selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR
+#   selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR SHA256 OTHER_SHA256
 #
-# OUTDIR is a cache made by pin.sh from CHECKOUT's commit; CHECKOUT is clean; SCRATCH is an
-# empty directory for the controls' copies. OTHER_OUTDIR is a cache that pin.sh made at another
-# commit, with the checkout at the same root (the cache-side "different commit" control). OUTDIR is never written: each control works on a
-# hard-linked copy (cp -al) in which the changed file is replaced, not edited in place. Scratch
-# checkouts are `git worktree add --detach` of CHECKOUT's repository and are removed at the end.
+# OUTDIR is a cache made by pin.sh from CHECKOUT's commit, and SHA256 is its registered manifest
+# digest (as pin.sh printed it). CHECKOUT is clean. SCRATCH is an empty directory for the
+# controls' copies. OTHER_OUTDIR, with OTHER_SHA256, is a cache that pin.sh made at another
+# commit, with the checkout at the same root (the cache-side "different commit" control).
+# OUTDIR is never written: each control works on a hard-linked copy (cp -al) in which the changed
+# file is replaced, not edited in place. A control that changes a manifest registers the changed
+# manifest's own digest, so that only the check under test can refuse it. Scratch checkouts are
+# `git worktree add --detach` of CHECKOUT's repository and are removed at the end. The use.sh
+# control writes CHECKOUT/.lake and CHECKOUT/std/.lake and removes them again; it runs no build.
 # A control is DETECTED when the tool exits nonzero and its output names the expected reason.
 # Positive controls (the unchanged inputs pass) run first and last.
 set -uo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
-[ $# -eq 4 ] || { echo "usage: selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR" >&2; exit 2; }
+[ $# -eq 6 ] || { echo "usage: selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR SHA256 OTHER_SHA256" >&2; exit 2; }
 cache=$(cd "$1" && pwd) && co=$(cd "$2" && pwd) && sc=$(cd "$3" && pwd) && other=$(cd "$4" && pwd) || exit 2
 [ -z "$(ls -A "$sc")" ] || { echo "SCRATCH $sc is not empty" >&2; exit 2; }
 commit=$(git -C "$co" rev-parse HEAD)
-digest=$(sha256sum < "$cache/manifest.txt" | cut -c1-64)
+digest=$5 other_digest=$6
 fail=0
 wts=()
 cleanup() {
   for w in "${wts[@]}"; do git -C "$co" worktree remove --force "$w" > /dev/null 2>&1; done
-  rm -rf "${sc:?}"/*
+  rm -rf "${sc:?}"/* "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/CacheKitStray.lean" "${co:?}/tests/stray.olean"
 }
 trap cleanup EXIT
 
@@ -30,7 +34,7 @@ expect() {
   local name=$1 reason=$2 out rc; shift 2
   out=$("$@" 2>&1); rc=$?
   if [ "$rc" -ne 0 ] && grep -qF -- "$reason" <<< "$out"; then
-    echo "control $name: DETECTED (exit $rc): $(grep -F -m1 -- "$reason" <<< "$out" | cut -c1-200)"
+    echo "control $name: DETECTED (exit $rc): $(grep -F -m1 -- "$reason" <<< "$out")"
   else
     echo "control $name: NOT DETECTED (exit $rc, expected reason '$reason')"; echo "$out" | sed 's/^/    /' | head -20
     fail=1
@@ -47,37 +51,39 @@ copy() { rm -rf "${sc:?}/$1"; cp -al "$cache" "$sc/$1"; }  # a hard-linked copy 
 replace() { cp "$1" "$1.new" && "${@:2}" "$1.new" && mv -f "$1.new" "$1"; }  # never edits a linked inode
 worktree() { git -C "$co" worktree add -q --detach "$sc/$1" "$2" && wts+=("$sc/$1"); }
 flip() { python3 -I -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); i=len(b)//2; b[i]^=0x01; open(p,"wb").write(b)' "$1"; }
+pin_of() { sha256sum < "$1" | cut -c1-64; }
 guard() { env -u CACHE_DIR -u CACHE_MANIFEST_SHA256 -u CHECKOUT -u PKG_DIR "$@" "$kit/launch-guard.sh" -- true; }
 
 echo "selftest: cache $cache, checkout $co at $commit, manifest sha256 $digest"
-positive "verify of the unchanged cache and checkout" "$kit/verify.sh" "$cache" "$co"
+positive "verify of the unchanged cache and checkout" "$kit/verify.sh" "$cache" "$co" "$digest"
 
 # 1. a flipped byte in one .olean
 copy c1
 olean=$(grep -m1 '^file .*\.olean$' "$cache/manifest.txt" | sed 's/^file [0-9a-f]*  //')
 replace "$sc/c1/$olean" flip
-expect "flipped byte in $olean" "cache file differs" "$kit/verify.sh" "$sc/c1" "$co"
+expect "flipped byte in $olean" "cache file differs" "$kit/verify.sh" "$sc/c1" "$co" "$digest"
 
 # 2. a changed toolchain line: in the manifest, and in the checkout
 copy c2
 replace "$sc/c2/manifest.txt" sed -i 's/^lean-toolchain .*/lean-toolchain leanprover\/lean4:v4.35.0/'
-expect "changed toolchain line (manifest)" "toolchain line differs" "$kit/verify.sh" "$sc/c2" "$co"
+expect "changed toolchain line (manifest, registered as changed)" "toolchain line differs" \
+  "$kit/verify.sh" "$sc/c2" "$co" "$(pin_of "$sc/c2/manifest.txt")"
 worktree w2 "$commit"
 echo "leanprover/lean4:v4.35.0" > "$sc/w2/lean-toolchain"
-expect "changed toolchain line (checkout)" "toolchain line differs" "$kit/verify.sh" "$cache" "$sc/w2"
+expect "changed toolchain line (checkout)" "toolchain line differs" "$kit/verify.sh" "$cache" "$sc/w2" "$digest"
 
 # 3. a different commit (the checkout's parent)
 worktree w3 "$commit^"
-expect "different commit ($(git -C "$co" rev-parse --short "$commit^"))" "commit differs" "$kit/verify.sh" "$cache" "$sc/w3"
+expect "different commit ($(git -C "$co" rev-parse --short "$commit^"))" "commit differs" "$kit/verify.sh" "$cache" "$sc/w3" "$digest"
 
 # 3b. a cache pinned at another commit, used on this checkout (same root, so only the commit and
 #     what the commit changed can differ)
 expect "cache pinned at another commit ($(sed -n 's/^commit //p' "$other/manifest.txt" | cut -c1-7))" \
-  "commit differs" "$kit/verify.sh" "$other" "$co"
+  "commit differs" "$kit/verify.sh" "$other" "$co" "$other_digest"
 
 # 3c. the same commit at another checkout root (the cache is bound to the root it was pinned for)
 worktree w3c "$commit"
-expect "checkout at another root, same commit" "checkout root differs" "$kit/verify.sh" "$cache" "$sc/w3c"
+expect "checkout at another root, same commit" "checkout root differs" "$kit/verify.sh" "$cache" "$sc/w3c" "$digest"
 
 # 4. a missing variable (each required one unset, and one empty)
 worktree w4 "$commit"
@@ -110,16 +116,17 @@ removed=$(grep -m1 '^file .*\.olean$' "$cache/manifest.txt")
 replace "$sc/c6/manifest.txt" sed -i "\\#^${removed}\$#d"
 [ "$(grep -c '^file ' "$sc/c6/manifest.txt")" -eq $(( $(grep -c '^file ' "$cache/manifest.txt") - 1 )) ] \
   || { echo "control setup: the entry was not removed"; fail=1; }
-expect "manifest with one entry removed" "found now but not in the manifest" "$kit/verify.sh" "$sc/c6" "$co"
+expect "manifest with one entry removed (registered as changed)" "found now but not in the manifest" \
+  "$kit/verify.sh" "$sc/c6" "$co" "$(pin_of "$sc/c6/manifest.txt")"
 
 # 7. the post-run log check on a doctored log: a pinned module shown as compiled
 mod=$(sed 's/^file [0-9a-f]*  //' "$cache/manifest.txt" | grep -m1 '^\.lake/build/lib/lean/.*\.trace$' \
   | sed 's#^\.lake/build/lib/lean/##; s#\.trace$##; s#/#.#g')
 printf '✔ [1/2] Built %s (1.0s)\nBuild completed successfully (2 jobs).\n' "$mod" > "$sc/doctored.log"
 expect "doctored log: pinned module $mod Built" "pinned module was rebuilt: $mod" \
-  python3 -I "$kit/cachekit.py" logcheck "$cache" "$sc/doctored.log"
+  python3 -I "$kit/cachekit.py" logcheck "$cache" "$digest" "$sc/doctored.log"
 printf '✔ [1/2] Replayed %s\nBuild completed successfully (2 jobs).\n' "$mod" > "$sc/replayed.log"
-positive "log check on a log that only replays $mod" python3 -I "$kit/cachekit.py" logcheck "$cache" "$sc/replayed.log"
+positive "log check on a log that only replays $mod" python3 -I "$kit/cachekit.py" logcheck "$cache" "$digest" "$sc/replayed.log"
 
 # 8. a cache holding a trial path, with a manifest that lists it (so only the path check can refuse)
 copy c8
@@ -128,7 +135,7 @@ echo trial > "$sc/c8/.lake/build/lib/lean/OfferTrial/T.olean"
 replace "$sc/c8/manifest.txt" sed -i \
   "\$a file $(sha256sum < "$sc/c8/.lake/build/lib/lean/OfferTrial/T.olean" | cut -c1-64)  .lake/build/lib/lean/OfferTrial/T.olean"
 expect "cache with an OfferTrial path, listed in its manifest" "trial path in the cache" \
-  "$kit/verify.sh" "$sc/c8" "$co"
+  "$kit/verify.sh" "$sc/c8" "$co" "$(pin_of "$sc/c8/manifest.txt")"
 
 # 9. run.env, launch.sh and the stamp (trial 6 ANALYSIS-2.md, "Design", item 6). Every refused
 #    launch must start no step: the command would create a marker file.
@@ -145,7 +152,6 @@ envfile() { # FILE TMPDIR [KEY=VALUE overrides; KEY= drops the key]
     else echo "$l" >> "$f"; fi
   done
 }
-pin_of() { sha256sum < "$1" | cut -c1-64; }
 marker() { echo "$sc/ran-$1"; }
 # launch_expect NAME REASON FILE PIN: refused for REASON, and the run's command never started.
 launch_expect() {
@@ -182,7 +188,82 @@ expect "run.env changed after the pre-run" "not the registered" pre
 cp "$sc/run.env.saved" "$sc/run.env"
 positive "stampcheck again with the restored stamp and run.env" pre
 
-positive "verify of the unchanged cache and checkout, at the end" "$kit/verify.sh" "$cache" "$co"
+# 10. Review fixes (records/review-fixes/). Each control below is also run against the kit at
+#     691514a, which does not detect it (records/review-fixes/old-kit.txt).
+# 10a. symbolic links: OUTDIR itself, and each of .lake, std, std/.lake and manifest.txt, built
+#      as a directory of links into the cache, and a link deep inside .lake.
+ln -s "$cache" "$sc/link-cache"
+expect "OUTDIR is a symbolic link" "is a link, not a directory" "$kit/verify.sh" "$sc/link-cache" "$co" "$digest"
+linked() { # NAME ENTRY: a copy of the cache in which ENTRY is a symbolic link to the cache's
+  copy "$1"; rm -rf "${sc:?}/$1/$2"; ln -s "$cache/$2" "$sc/$1/$2"
+}
+for e in .lake std std/.lake manifest.txt; do
+  n=l-${e//[\/.]/_}; linked "$n" "$e"
+  expect "$e is a symbolic link" "$e is a link, not a" "$kit/verify.sh" "$sc/$n" "$co" "$digest"
+done
+copy l-deep; deep=$(grep -m1 '^file .*\.ilean$' "$cache/manifest.txt" | sed 's/^file [0-9a-f]*  //')
+rm -f "$sc/l-deep/$deep"; ln -s "$cache/$deep" "$sc/l-deep/$deep"
+expect "a symbolic link deep in .lake ($deep)" "symbolic link: $deep" "$kit/verify.sh" "$sc/l-deep" "$co" "$digest"
+expect "pin's manifest step on a cache whose .lake is a link" ".lake is a link, not a directory" \
+  python3 -I "$kit/cachekit.py" manifest "$sc/l-_lake" "$co"
+# 10b. binding to the registered digest, and the copy check of use.sh.
+copy t1; replace "$sc/t1/$olean" flip
+python3 -I "$kit/cachekit.py" manifest "$sc/t1" "$co" > "$sc/t1.manifest" && replace "$sc/t1/manifest.txt" cp "$sc/t1.manifest"
+expect "tampered cache with a consistent regenerated manifest" "not the registered $digest" \
+  "$kit/verify.sh" "$sc/t1" "$co" "$digest"
+mkdir -p "$sc/fakebin"
+cat > "$sc/fakebin/cp" <<FAKE
+#!/usr/bin/env bash
+# cp, then change one byte of the copied $olean: the cache changing between verify and copy.
+/usr/bin/cp "\$@" || exit
+[ -f "$co/$olean" ] && [ ! -e "$sc/flipped" ] && touch "$sc/flipped" && python3 -I -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); b[len(b)//2]^=1; open(p,"wb").write(b)' "$co/$olean"
+exit 0
+FAKE
+chmod +x "$sc/fakebin/cp"
+expect "use.sh: the cache changes between verify and copy" "the copy differs from the registered manifest" \
+  env PATH="$sc/fakebin:$PATH" "$kit/use.sh" "$cache" "$co" "$digest" "$sc/use-swap.log"
+[ ! -e "$sc/use-swap.log" ] || { echo "    lake ran although the copy was refused"; fail=1; }
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+mkdir -p "$sc/fakeco"; cp -al "$cache/.lake" "$sc/fakeco/.lake"; mkdir -p "$sc/fakeco/std"; cp -al "$cache/std/.lake" "$sc/fakeco/std/.lake"
+positive "verify-copy on an exact copy" python3 -I "$kit/cachekit.py" verify-copy "$cache" "$sc/fakeco" "$digest"
+echo x > "$sc/fakeco/.lake/extra.olean"
+expect "verify-copy: an extra file in the copy" "found now but not in the manifest" \
+  python3 -I "$kit/cachekit.py" verify-copy "$cache" "$sc/fakeco" "$digest"
+rm -f "$sc/fakeco/.lake/extra.olean" "$sc/fakeco/$deep"
+expect "verify-copy: a file missing in the copy" "in the manifest but not found now" \
+  python3 -I "$kit/cachekit.py" verify-copy "$cache" "$sc/fakeco" "$digest"
+# 10c. runcheck and logcheck need a Lake build section that ended.
+: > "$sc/empty.log"
+printf 'hello\n⚠ [1/2] Replayed %s\n' "$mod" > "$sc/nosection.log"
+printf '✖ [1/2] Building Unpinned.Module\nSome required targets logged failures:\n- Unpinned.Module\nerror: build failed\n' > "$sc/failed.log"
+printf 'Build completed successfully (2 jobs).\n✔ [1/2] Built Unpinned.Module (1s)\n' > "$sc/tail.log"
+printf 'Build completed successfully (249 jobs).\n' > "$sc/noop.log"
+for c in runcheck logcheck; do
+  args=(); [ "$c" = runcheck ] && args=("$co")
+  expect "$c: empty log" "no Lake build section" python3 -I "$kit/cachekit.py" $c "$cache" "$digest" "${args[@]}" "$sc/empty.log"
+  expect "$c: log without an end line" "no Lake build section" \
+    python3 -I "$kit/cachekit.py" $c "$cache" "$digest" "${args[@]}" "$sc/nosection.log"
+  expect "$c: nothing changed, build failed" "$([ $c = runcheck ] && echo 'shows no completed build' || echo 'did not succeed')" \
+    python3 -I "$kit/cachekit.py" $c "$cache" "$digest" "${args[@]}" "$sc/failed.log"
+  expect "$c: a job line after the last end line" "after the last end line" \
+    python3 -I "$kit/cachekit.py" $c "$cache" "$digest" "${args[@]}" "$sc/tail.log"
+  positive "$c: a no-op build log" python3 -I "$kit/cachekit.py" $c "$cache" "$digest" "${args[@]}" "$sc/noop.log"
+done
+# 10d. the kit's own records must be regular files; no untracked build input in the checkout.
+copy f1; rm -f "$sc/f1/build.log"; mkdir "$sc/f1/build.log"
+expect "build.log is a directory" "build.log is a dir, not a regular file" "$kit/verify.sh" "$sc/f1" "$co" "$digest"
+copy f2; rm -f "$sc/f2/pin.log"; ln -s "$cache/pin.log" "$sc/f2/pin.log"
+expect "pin.log is a symbolic link" "pin.log is a link, not a regular file" "$kit/verify.sh" "$sc/f2" "$co" "$digest"
+echo 'def cacheKitStray : Nat := 0' > "$co/Evidentc/CacheKitStray.lean"
+expect "an untracked .lean in the checkout (Evidentc/CacheKitStray.lean, under the library's glob)" \
+  "untracked or ignored build input in the checkout: Evidentc/CacheKitStray.lean" "$kit/verify.sh" "$cache" "$co" "$digest"
+rm -f "$co/Evidentc/CacheKitStray.lean"
+echo x > "$co/tests/stray.olean"
+expect "an untracked .olean in the checkout (tests/stray.olean)" \
+  "untracked or ignored build input in the checkout: tests/stray.olean" "$kit/verify.sh" "$cache" "$co" "$digest"
+rm -f "$co/tests/stray.olean"
+
+positive "verify of the unchanged cache and checkout, at the end" "$kit/verify.sh" "$cache" "$co" "$digest"
 [ "$(sha256sum < "$cache/manifest.txt" | cut -c1-64)" = "$digest" ] || { echo "the manifest changed"; fail=1; }
 if [ "$fail" -eq 0 ]; then echo "selftest: ALL CONTROLS DETECTED"; else echo "selftest: FAILED"; fi
 exit "$fail"

@@ -1,5 +1,8 @@
+launch-guard: OK (cache $SCRATCH/pins/main, manifest c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f, checkout $SCRATCH/mainwt, package research/t7pkg)
 OK the cache and the checkout equal the manifest (996 lines, sha256 c257a47ebe72bfde25ca74e417301c15c7836141af136987604b9d1011d6738f)
 verify: OK
-use: copy 0.2 s, lake build exit 0 in 0.2 s; last line: Build completed successfully (249 jobs).
-OK no rebuilt job for any of the 123 pinned modules; build completed
+OK the copy in the checkout equals the manifest's 984 files
+use: copy 0.4 s, lake build exit 0 in 0.2 s; last line: Build completed successfully (249 jobs).
+OK no rebuilt job for any of the 123 pinned modules; 1 Lake build section(s), all succeeded
+use: kernel replay skipped (--no-replay)
 use: OK

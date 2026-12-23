@@ -1,2 +1,2 @@
-runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, build did not complete
+runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, 1 Lake build section(s), all succeeded
 OK every changed module and importer was compiled, and no other pinned module

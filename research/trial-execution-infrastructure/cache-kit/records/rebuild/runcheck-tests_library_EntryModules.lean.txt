@@ -1,0 +1,3 @@
+runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, 1 Lake build section(s), all succeeded
+note: a tracked file outside every library differs (no Lake target reads it): tests/library/EntryModules.lean
+OK every changed module and importer was compiled, and no other pinned module

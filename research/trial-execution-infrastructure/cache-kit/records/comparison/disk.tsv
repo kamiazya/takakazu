@@ -1,7 +1,7 @@
 when	root_lake_mb	std_lake_mb	free_mb
-start			10943M
-before-after-check	117	12	10947M
-before-end	117	12	10947M
-after-after-check	117	12	10946M
-after-end	117	12	10946M
-end			11087M
+start			10969M
+before-after-check	117	12	10820M
+before-end	117	12	10820M
+after-after-check	117	12	10819M
+after-end	117	12	10819M
+end			10961M

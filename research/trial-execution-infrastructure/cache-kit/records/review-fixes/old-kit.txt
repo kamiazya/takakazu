@@ -1,0 +1,23 @@
+old kit: positive: verify of the unchanged cache: UNDETECTED (exit 0)
+old kit: OUTDIR is a symbolic link: UNDETECTED (exit 0)
+old kit: .lake is a symbolic link: UNDETECTED (exit 0)
+old kit: std is a symbolic link: UNDETECTED (exit 0)
+old kit: std/.lake is a symbolic link: UNDETECTED (exit 0)
+old kit: manifest.txt is a symbolic link: UNDETECTED (exit 0)
+old kit: a symbolic link deep in .lake (detected before the fix too): DETECTED (exit 1): BAD symbolic link: .lake/build/lib/lean/Evidentc.ilean
+old kit: pin's manifest step on a cache whose .lake is a link: UNDETECTED (exit 0)
+old kit: tampered cache with a consistent regenerated manifest: UNDETECTED (exit 0)
+old kit: use.sh: the cache changes between verify and copy: UNDETECTED (exit 0)
+    (old use.sh ran lake build: Build completed successfully (249 jobs).)
+old kit: runcheck: empty log: UNDETECTED (exit 0)
+old kit: logcheck: empty log: DETECTED (exit 1): BAD the log does not end with a successful build
+old kit: runcheck: nosection log: UNDETECTED (exit 0)
+old kit: logcheck: nosection log: DETECTED (exit 1): BAD the log does not end with a successful build
+old kit: runcheck: failed log: UNDETECTED (exit 0)
+old kit: logcheck: failed log: DETECTED (exit 1): BAD the log does not end with a successful build
+old kit: runcheck: tail log: UNDETECTED (exit 0)
+old kit: logcheck: tail log: DETECTED (exit 1): BAD the log does not end with a successful build
+old kit: build.log is a directory: UNDETECTED (exit 0)
+old kit: pin.log is a symbolic link: UNDETECTED (exit 0)
+old kit: an untracked .lean in the checkout: UNDETECTED (exit 0)
+old kit: an untracked .olean in the checkout: UNDETECTED (exit 0)

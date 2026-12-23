@@ -42,17 +42,17 @@ self-test: 39 cases passed
 ok: good output and shards, a wrapped report kept intact, a name ending with a quote: 5
 ok: --update writes the shards from nothing: 5
 ok: --update removes a stale shard and an unexpected file: 5
-ok: a missing shard: missing shard /tmp/tmpt7doakxc/3/axioms/A.Sub.txt: a module declares theorems but has no shard
-ok: a stale shard: stale shard /tmp/tmpt7doakxc/4/axioms/C.txt: no module of that name declares a listed theorem
-ok: an unexpected file: unexpected file /tmp/tmpt7doakxc/5/axioms/README: the directory holds only the shards <module>.txt
-ok: an unexpected directory: unexpected file /tmp/tmpt7doakxc/6/axioms/sub: the directory holds only the shards <module>.txt
-ok: a theorem added: --- /tmp/tmpt7doakxc/7/axioms/A.txt (committed)
-ok: a theorem removed: --- /tmp/tmpt7doakxc/8/axioms/A.txt (committed)
-ok: the axioms of a theorem changed: --- /tmp/tmpt7doakxc/9/axioms/B.txt (committed)
-ok: a line of a wrapped report changed: --- /tmp/tmpt7doakxc/10/axioms/B.txt (committed)
-ok: a committed report moved to another module's shard: --- /tmp/tmpt7doakxc/11/axioms/A.txt (committed)
-ok: a committed shard out of order: shard /tmp/tmpt7doakxc/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
-ok: a committed shard without its last newline: shard /tmp/tmpt7doakxc/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a missing shard: missing shard /tmp/tmplwg4jug2/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+ok: a stale shard: stale shard /tmp/tmplwg4jug2/4/axioms/C.txt: no module of that name declares a listed theorem
+ok: an unexpected file: unexpected file /tmp/tmplwg4jug2/5/axioms/README: the directory holds only the shards <module>.txt
+ok: an unexpected directory: unexpected file /tmp/tmplwg4jug2/6/axioms/sub: the directory holds only the shards <module>.txt
+ok: a theorem added: --- /tmp/tmplwg4jug2/7/axioms/A.txt (committed)
+ok: a theorem removed: --- /tmp/tmplwg4jug2/8/axioms/A.txt (committed)
+ok: the axioms of a theorem changed: --- /tmp/tmplwg4jug2/9/axioms/B.txt (committed)
+ok: a line of a wrapped report changed: --- /tmp/tmplwg4jug2/10/axioms/B.txt (committed)
+ok: a committed report moved to another module's shard: --- /tmp/tmplwg4jug2/11/axioms/A.txt (committed)
+ok: a committed shard out of order: shard /tmp/tmplwg4jug2/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a committed shard without its last newline: shard /tmp/tmplwg4jug2/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
 ok: a theorem reported twice in different modules: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a theorem reported twice, also with --update: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a report under the marker of another theorem: Axioms.lean output, line 12: a misplaced report: the marker names A.nought, the report A.zero
@@ -90,7 +90,7 @@ warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprec
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-⚠ [9/25] Replayed Evident.Numerics.Binary32
+⚠ [10/25] Replayed Evident.Numerics.Binary32
 warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
   this
 
@@ -137,9 +137,9 @@ warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-✔ [15/25] Built EvidentStd.Contract (268ms)
-✔ [19/25] Built EvidentStd.Assurance (447ms)
-✔ [23/25] Built EvidentStd (239ms)
+✔ [16/25] Built EvidentStd.Contract (241ms)
+✔ [21/25] Built EvidentStd.Assurance (553ms)
+✔ [23/25] Built EvidentStd (251ms)
 Build completed successfully (25 jobs).
 ⚠ [4/249] Replayed Evidentc.Sha256
 warning: Evidentc/Sha256.lean:75:37: `List.asString` has been deprecated: Use `String.ofList` instead
@@ -943,7 +943,7 @@ warning: Evidentc/Ir/WgslLower.lean:1127:8: `if_pos` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-✔ [114/249] Built Evidentc.Outcomes.Execution.Props (944ms)
+✔ [114/249] Built Evidentc.Outcomes.Execution.Props (892ms)
 ⚠ [116/249] Replayed Evidentc.Outcomes.Batch.Scope
 warning: Evidentc/Outcomes/Batch/Scope.lean:148:22: This simp argument is unused:
   List.getElem?_map
@@ -1299,7 +1299,7 @@ warning: Evidentc/Ir/ExpTotal.lean:610:6: `if_pos` has been deprecated: Use `ite
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.3s)
+⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.4s)
 warning: Evidentc/Outcomes/Execution/Facts.lean:477:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
 Hint: Replace the deprecated name:
@@ -1987,7 +1987,7 @@ warning: Evidentc/Ir/Params/U32Lower.lean:143:36: `if_neg` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (309ms)
+✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (275ms)
 ⚠ [172/249] Replayed Evidentc.Ir.F32ArrayProgram.Share
 warning: Evidentc/Ir/F32ArrayProgram/Share.lean:89:42: This simp argument is unused:
   h2
@@ -2047,7 +2047,7 @@ warning: Evidentc/Ir/U64Native.lean:392:11: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (663ms)
+✔ [176/249] Built Evidentc.Outcomes.Execution.Bound (741ms)
 ⚠ [188/249] Replayed Evidentc.Backend.RustLegal
 warning: Evidentc/Backend/RustLegal.lean:50:6: `if_true` has been deprecated: Use `ite_true` instead
 
@@ -2399,7 +2399,7 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [UKernel.invoke, hgrid, Bool.not_true, Bool.and_false]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (294ms)
+✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (348ms)
 ⚠ [228/249] Replayed Evidentc.Backend.Array
 warning: Evidentc/Backend/Array.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
@@ -2550,7 +2550,7 @@ warning: Evidentc/Backend/Open.lean:451:26: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [247/249] Built Evidentc (425ms)
+✔ [247/249] Built Evidentc (683ms)
 Build completed successfully (249 jobs).
 == 2a. lake build built every module of the three libraries
 built: lake build left a .olean for each of the 126 modules of the three libraries

@@ -1,0 +1,206 @@
+45,55c45,55
+< ok: a missing shard: missing shard /tmp/tmpuk303mw2/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+< ok: a stale shard: stale shard /tmp/tmpuk303mw2/4/axioms/C.txt: no module of that name declares a listed theorem
+< ok: an unexpected file: unexpected file /tmp/tmpuk303mw2/5/axioms/README: the directory holds only the shards <module>.txt
+< ok: an unexpected directory: unexpected file /tmp/tmpuk303mw2/6/axioms/sub: the directory holds only the shards <module>.txt
+< ok: a theorem added: --- /tmp/tmpuk303mw2/7/axioms/A.txt (committed)
+< ok: a theorem removed: --- /tmp/tmpuk303mw2/8/axioms/A.txt (committed)
+< ok: the axioms of a theorem changed: --- /tmp/tmpuk303mw2/9/axioms/B.txt (committed)
+< ok: a line of a wrapped report changed: --- /tmp/tmpuk303mw2/10/axioms/B.txt (committed)
+< ok: a committed report moved to another module's shard: --- /tmp/tmpuk303mw2/11/axioms/A.txt (committed)
+< ok: a committed shard out of order: shard /tmp/tmpuk303mw2/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+< ok: a committed shard without its last newline: shard /tmp/tmpuk303mw2/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+---
+> ok: a missing shard: missing shard /tmp/tmplwg4jug2/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+> ok: a stale shard: stale shard /tmp/tmplwg4jug2/4/axioms/C.txt: no module of that name declares a listed theorem
+> ok: an unexpected file: unexpected file /tmp/tmplwg4jug2/5/axioms/README: the directory holds only the shards <module>.txt
+> ok: an unexpected directory: unexpected file /tmp/tmplwg4jug2/6/axioms/sub: the directory holds only the shards <module>.txt
+> ok: a theorem added: --- /tmp/tmplwg4jug2/7/axioms/A.txt (committed)
+> ok: a theorem removed: --- /tmp/tmplwg4jug2/8/axioms/A.txt (committed)
+> ok: the axioms of a theorem changed: --- /tmp/tmplwg4jug2/9/axioms/B.txt (committed)
+> ok: a line of a wrapped report changed: --- /tmp/tmplwg4jug2/10/axioms/B.txt (committed)
+> ok: a committed report moved to another module's shard: --- /tmp/tmplwg4jug2/11/axioms/A.txt (committed)
+> ok: a committed shard out of order: shard /tmp/tmplwg4jug2/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+> ok: a committed shard without its last newline: shard /tmp/tmplwg4jug2/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+139a140,142
+> ✔ [16/25] Built EvidentStd.Contract (241ms)
+> ✔ [21/25] Built EvidentStd.Assurance (553ms)
+> ✔ [23/25] Built EvidentStd (251ms)
+250c253
+< ⚠ [50/249] Replayed Evidentc.Ir
+---
+> ⚠ [56/249] Replayed Evidentc.Ir
+316c319
+< ⚠ [52/249] Replayed Evidentc.Ir.Loop
+---
+> ⚠ [58/249] Replayed Evidentc.Ir.Loop
+324c327
+< ⚠ [53/249] Replayed Evidentc.Ir.Indexed
+---
+> ⚠ [60/249] Replayed Evidentc.Ir.Indexed
+349c352,389
+< ⚠ [54/249] Replayed Evidentc.Ir.MixSmoothstep
+---
+> ⚠ [62/249] Replayed Evidentc.Ir.Let
+> warning: Evidentc/Ir/Let.lean:59:33: `if_false` has been deprecated: Use `ite_false` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+> warning: Evidentc/Ir/Let.lean:70:30: `if_true` has been deprecated: Use `ite_true` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+> warning: Evidentc/Ir/Let.lean:72:30: `if_false` has been deprecated: Use `ite_false` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+> warning: Evidentc/Ir/Let.lean:100:43: `if_false` has been deprecated: Use `ite_false` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+> warning: Evidentc/Ir/Let.lean:185:15: `if_true` has been deprecated: Use `ite_true` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+> warning: Evidentc/Ir/Let.lean:224:15: `if_true` has been deprecated: Use `ite_true` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+> warning: Evidentc/Ir/Let.lean:226:20: `if_false` has been deprecated: Use `ite_false` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+> warning: Evidentc/Ir/Let.lean:274:26: `if_false` has been deprecated: Use `ite_false` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+> warning: Evidentc/Ir/Let.lean:526:26: `if_false` has been deprecated: Use `ite_false` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+> ⚠ [63/249] Replayed Evidentc.Ir.MixSmoothstep
+366c406
+< ⚠ [59/249] Replayed Evidentc.Ir.Rename
+---
+> ⚠ [73/249] Replayed Evidentc.Ir.Rename
+374c414,422
+< ⚠ [60/249] Replayed Evidentc.Wesl.Package
+---
+> ⚠ [75/249] Replayed Evidentc.Ir.Exp
+> warning: Evidentc/Ir/Exp.lean:189:8: This simp argument is unused:
+>   List.lookup_cons
+> 
+> Hint: Omit it from the simp argument list.
+>   [apply] simp
+> 
+> Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+> ⚠ [76/249] Replayed Evidentc.Wesl.Package
+434,447c482,483
+< ⚠ [66/249] Replayed Evidentc.Transform.Pass
+< warning: Evidentc/Transform/Pass.lean:243:21: `if_true` has been deprecated: Use `ite_true` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+< warning: Evidentc/Transform/Pass.lean:246:21: `if_false` has been deprecated: Use `ite_false` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+< warning: Evidentc/Transform/Pass.lean:251:28: `if_false` has been deprecated: Use `ite_false` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+< warning: Evidentc/Transform/Pass.lean:256:47: `if_true` has been deprecated: Use `ite_true` instead
+---
+> ⚠ [84/249] Replayed Evidentc.Outcomes.Batch.Batch
+> warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+450,451c486,487
+<   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+< warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use `ite_true` instead
+---
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Outcomes/Batch/Batch.lean:139:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+454,456c490,491
+<   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
+< ⚠ [81/249] Replayed Evidentc.Ir.Let
+< warning: Evidentc/Ir/Let.lean:59:33: `if_false` has been deprecated: Use `ite_false` instead
+---
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Outcomes/Batch/Batch.lean:147:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+459,460c494,496
+<   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+< warning: Evidentc/Ir/Let.lean:70:30: `if_true` has been deprecated: Use `ite_true` instead
+---
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> ⚠ [89/249] Replayed Evidentc.Transform.Pass
+> warning: Evidentc/Transform/Pass.lean:243:21: `if_true` has been deprecated: Use `ite_true` instead
+464c500
+< warning: Evidentc/Ir/Let.lean:72:30: `if_false` has been deprecated: Use `ite_false` instead
+---
+> warning: Evidentc/Transform/Pass.lean:246:21: `if_false` has been deprecated: Use `ite_false` instead
+468c504
+< warning: Evidentc/Ir/Let.lean:100:43: `if_false` has been deprecated: Use `ite_false` instead
+---
+> warning: Evidentc/Transform/Pass.lean:251:28: `if_false` has been deprecated: Use `ite_false` instead
+472c508
+< warning: Evidentc/Ir/Let.lean:185:15: `if_true` has been deprecated: Use `ite_true` instead
+---
+> warning: Evidentc/Transform/Pass.lean:256:47: `if_true` has been deprecated: Use `ite_true` instead
+476c512
+< warning: Evidentc/Ir/Let.lean:224:15: `if_true` has been deprecated: Use `ite_true` instead
+---
+> warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use `ite_true` instead
+480,513d515
+< warning: Evidentc/Ir/Let.lean:226:20: `if_false` has been deprecated: Use `ite_false` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+< warning: Evidentc/Ir/Let.lean:274:26: `if_false` has been deprecated: Use `ite_false` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+< warning: Evidentc/Ir/Let.lean:526:26: `if_false` has been deprecated: Use `ite_false` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+< ⚠ [88/249] Replayed Evidentc.Ir.Exp
+< warning: Evidentc/Ir/Exp.lean:189:8: This simp argument is unused:
+<   List.lookup_cons
+< 
+< Hint: Omit it from the simp argument list.
+<   [apply] simp
+< 
+< Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+< ✔ [91/249] Built Evidentc.Outcomes.Execution.Lang (1.4s)
+< ⚠ [93/249] Replayed Evidentc.Outcomes.Batch.Batch
+< warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Outcomes/Batch/Batch.lean:139:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Outcomes/Batch/Batch.lean:147:33: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+944c946
+< ✔ [114/249] Built Evidentc.Outcomes.Execution.Props (1.0s)
+---
+> ✔ [114/249] Built Evidentc.Outcomes.Execution.Props (892ms)
+1300c1302
+< ⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.5s)
+---
+> ⚠ [137/249] Built Evidentc.Outcomes.Execution.Facts (1.4s)
+1988c1990
+< ✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (290ms)
+---
+> ✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (275ms)
+2400c2402
+< ✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (316ms)
+---
+> ✔ [209/249] Built Evidentc.Outcomes.Execution.Certify (348ms)
+2551c2553
+< ✔ [247/249] Built Evidentc (474ms)
+---
+> ✔ [247/249] Built Evidentc (683ms)

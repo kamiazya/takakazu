@@ -1,0 +1,3 @@
+check	raw diff 32 lines	normalized diff 0 lines
+control-axiom	raw diff 209 lines	normalized diff 106 lines
+control-statement	raw diff 206 lines	normalized diff 140 lines

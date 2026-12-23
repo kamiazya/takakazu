@@ -1,0 +1,2 @@
+runcheck: 1 changed module(s) ['Evidentc.ContractTarget'], 1 importer(s), 2 pinned module(s) compiled, 1 Lake build section(s), all succeeded
+OK every changed module and importer was compiled, and no other pinned module

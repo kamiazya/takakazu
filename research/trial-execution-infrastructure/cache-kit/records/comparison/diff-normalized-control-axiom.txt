@@ -1,0 +1,106 @@
+139a140,142
+> ✔ [N/M] Built EvidentStd.Contract (T)
+> ✔ [N/M] Built EvidentStd.Assurance (T)
+> ✔ [N/M] Built EvidentStd (T)
+1120a1124,1173
+> ⚠ [N/M] Replayed Evidentc.Ir.Rewrite
+> warning: Evidentc/Ir/Rewrite.lean:922:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:924:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:934:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:935:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:995:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/Rewrite.lean:997:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> ⚠ [N/M] Replayed Evidentc.Ir.F32ArrayProgram.Lower
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:98:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+> warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:202:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+> 
+> Hint: Replace the deprecated name:
+>   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+1261,1310d1313
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< ⚠ [N/M] Replayed Evidentc.Ir.Rewrite
+< warning: Evidentc/Ir/Rewrite.lean:922:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:924:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:934:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:935:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:995:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/Rewrite.lean:997:10: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< ⚠ [N/M] Replayed Evidentc.Ir.F32ArrayProgram.Lower
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:98:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:135:26: `if_pos` has been deprecated: Use `ite_eq_left` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:147:36: `if_neg` has been deprecated: Use `ite_eq_right` instead
+< 
+< Hint: Replace the deprecated name:
+<   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+< warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:202:17: `if_pos` has been deprecated: Use `ite_eq_left` instead

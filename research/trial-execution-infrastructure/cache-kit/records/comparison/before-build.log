@@ -1,6 +1,6 @@
-✔ [1/18] Built Evidentc.StringEq (210ms)
-✔ [4/18] Built Evidentc.Json (357ms)
-⚠ [5/44] Built Evidentc.Sha256 (402ms)
+✔ [1/18] Built Evidentc.StringEq (267ms)
+✔ [4/18] Built Evidentc.Json (299ms)
+⚠ [5/44] Built Evidentc.Sha256 (420ms)
 warning: Evidentc/Sha256.lean:75:37: `List.asString` has been deprecated: Use `String.ofList` instead
 
 Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.asString` to `String.ofList x`).
@@ -16,12 +16,12 @@ warning: Evident/Verification/Assurance.lean:3389:24: `if_false` has been deprec
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-⚠ [10/44] Built Evidentc.Template (282ms)
+⚠ [10/44] Built Evidentc.Template (231ms)
 warning: Evidentc/Template.lean:23:18: `String.mk` has been deprecated: Use `String.ofList` instead
 
 Hint: Replace the deprecated name:
   String.m̵k̵o̲f̲L̲i̲s̲t̲
-⚠ [12/44] Built Evident.Numerics.Binary32 (8.9s)
+⚠ [12/44] Built Evident.Numerics.Binary32 (11s)
 warning: Evident/Numerics/Binary32.lean:190:27: This simp argument is unused:
   this
 
@@ -68,7 +68,7 @@ warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-⚠ [13/44] Built Evidentc.Target.Loop (299ms)
+⚠ [13/44] Built Evidentc.Target.Loop (297ms)
 warning: Evidentc/Target/Loop.lean:59:29: This simp argument is unused:
   forRange_zero
 
@@ -76,7 +76,7 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [Nat.add_zero]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-⚠ [14/44] Built Evidentc.Target.Memory (348ms)
+⚠ [14/44] Built Evidentc.Target.Memory (315ms)
 warning: Evidentc/Target/Memory.lean:67:23: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -109,20 +109,21 @@ warning: Evidentc/Target/Memory.lean:114:26: `if_pos` has been deprecated: Use `
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-✔ [15/44] Built Evidentc.Target.WgslPredeclared (327ms)
-✔ [16/44] Built Evidentc.Fingerprint (267ms)
-✔ [22/48] Built Evidentc.Claim (11s)
-✔ [24/48] Built Evidentc.Target.Binary32 (295ms)
-✔ [26/50] Built Evidentc.Target.Identifier (696ms)
-✔ [28/50] Built Evident.Verification.Contract (235ms)
-✔ [29/52] Built Evidentc.Report (657ms)
-✔ [32/52] Built Evident.Assurance (244ms)
-✔ [33/52] Built Evidentc.Target.Rust (2.3s)
-✔ [36/249] Built Evidentc.Target.Wgsl (2.2s)
-✔ [39/249] Built Evident.Contract (214ms)
-✔ [41/249] Built Evident.Computation.Quality (386ms)
-✔ [43/249] Built Evident.Computation.Realization (411ms)
-⚠ [44/249] Built Evidentc.Ir (7.3s)
+✔ [15/44] Built Evidentc.Target.WgslPredeclared (304ms)
+✔ [16/44] Built Evidentc.Fingerprint (257ms)
+✔ [22/48] Built Evidentc.Claim (13s)
+✔ [24/48] Built Evidentc.Target.Binary32 (261ms)
+✔ [26/50] Built Evidentc.Target.Identifier (870ms)
+✔ [28/50] Built Evidentc.Report (674ms)
+✔ [30/52] Built Evident.Verification.Contract (274ms)
+✔ [32/52] Built Evidentc.Target.Rust (2.3s)
+✔ [33/52] Built Evidentc.Target.Wgsl (2.1s)
+✔ [37/249] Built Evident.Assurance (211ms)
+✔ [39/249] Built Evident.Computation.Quality (413ms)
+✔ [40/249] Built Evident.Contract (199ms)
+✔ [43/249] Built Evidentc.Target.RustIndexed (447ms)
+✔ [44/249] Built Evident.Computation.Realization (359ms)
+⚠ [45/249] Built Evidentc.Ir (6.8s)
 warning: Evidentc/Ir.lean:687:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -188,10 +189,10 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [FExpr.evalWith, hc, hy, hn, h1, h0, hlt, Option.bind_some, Option.bind_some, Option.pure_def]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [45/249] Built Evidentc.Ir.U64Native.Rust (744ms)
-✔ [46/249] Built Evidentc.Outcomes (797ms)
-✔ [47/249] Built Evidentc.Outcomes.Batch.Laws (509ms)
-⚠ [48/249] Built Evidentc.Transform.Pass (589ms)
+✔ [46/249] Built Evidentc.Ir.U64Native.Rust (710ms)
+✔ [47/249] Built Evidentc.Outcomes (699ms)
+✔ [48/249] Built Evidentc.Outcomes.Batch.Laws (492ms)
+⚠ [49/249] Built Evidentc.Transform.Pass (525ms)
 warning: Evidentc/Transform/Pass.lean:243:21: `if_true` has been deprecated: Use `ite_true` instead
 
 Hint: Replace the deprecated name:
@@ -212,8 +213,7 @@ warning: Evidentc/Transform/Pass.lean:261:28: `if_true` has been deprecated: Use
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-✔ [49/249] Built Evidentc.GenerationRequest (2.0s)
-✔ [50/249] Built Evidentc.Target.RustIndexed (488ms)
+✔ [50/249] Built Evidentc.GenerationRequest (2.4s)
 ⚠ [51/249] Built Evidentc.Wesl.Package (1.6s)
 warning: Evidentc/Wesl/Package.lean:504:24: This simp argument is unused:
   h
@@ -274,11 +274,12 @@ warning: Evidentc/Wesl/Package.lean:924:8: `if_pos` has been deprecated: Use `it
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-✔ [53/249] Built Evidentc.Target.WgslIndexed (486ms)
-✔ [63/249] Built Evidentc.Realization.Select (2.5s)
-✔ [65/249] Built Evident (183ms)
-✔ [66/249] Built Evidentc.Frontend.Term (699ms)
-⚠ [67/249] Built Evidentc.Ir.Rename (776ms)
+✔ [53/249] Built Evidentc.Target.WgslIndexed (492ms)
+✔ [63/249] Built Evidentc.Realization.Select (2.8s)
+✔ [65/249] Built Evidentc.Target.RustF32Indexed (505ms)
+✔ [66/249] Built Evident (265ms)
+✔ [67/249] Built Evidentc.Frontend.Term (804ms)
+⚠ [68/249] Built Evidentc.Ir.Rename (902ms)
 warning: Evidentc/Ir/Rename.lean:140:14: This simp argument is unused:
   List.lookup_cons
 
@@ -286,9 +287,9 @@ Hint: Omit it from the simp argument list.
   [apply] simp
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [68/249] Built Evidentc.Ir.F32ArrayProgram.Defs (433ms)
-✔ [69/249] Built Evidentc.Ir.Horner (1.2s)
-⚠ [70/249] Built Evidentc.Ir.MixSmoothstep (369ms)
+✔ [69/249] Built Evidentc.Ir.F32ArrayProgram.Defs (443ms)
+✔ [70/249] Built Evidentc.Ir.Horner (1.3s)
+⚠ [71/249] Built Evidentc.Ir.MixSmoothstep (351ms)
 warning: Evidentc/Ir/MixSmoothstep.lean:58:24: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -305,7 +306,7 @@ warning: Evidentc/Ir/MixSmoothstep.lean:64:24: `if_pos` has been deprecated: Use
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [71/249] Built Evidentc.Ir.Indexed (2.6s)
+⚠ [72/249] Built Evidentc.Ir.Indexed (2.8s)
 warning: Evidentc/Ir/Indexed.lean:655:10: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -330,7 +331,7 @@ warning: Evidentc/Ir/Indexed.lean:949:17: `if_true` has been deprecated: Use `it
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [72/249] Built Evidentc.Ir.Loop (787ms)
+⚠ [73/249] Built Evidentc.Ir.Loop (848ms)
 warning: Evidentc/Ir/Loop.lean:134:17: This simp argument is unused:
   Option.bind_eq_bind
 
@@ -338,8 +339,8 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at he₁
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [73/249] Built Evidentc.Outcomes.Execution.Lang (1.1s)
-⚠ [74/249] Built Evidentc.Outcomes.Batch.Batch (419ms)
+✔ [74/249] Built Evidentc.Outcomes.Execution.Lang (1.3s)
+⚠ [75/249] Built Evidentc.Outcomes.Batch.Batch (492ms)
 warning: Evidentc/Outcomes/Batch/Batch.lean:118:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -352,14 +353,13 @@ warning: Evidentc/Outcomes/Batch/Batch.lean:147:33: `if_pos` has been deprecated
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-✔ [75/249] Built Evidentc.Outcomes.Dsl (472ms)
-✔ [76/249] Built Evidentc.Transform.Refusal (358ms)
-✔ [77/249] Built Evidentc.Transform.After (201ms)
-✔ [78/249] Built Evidentc.Target.RustF32Indexed (438ms)
-✔ [80/249] Built Evidentc.Target.WgslF32Indexed (425ms)
-✔ [95/249] Built Evidentc.Realization.SelectControls (1.8s)
-✔ [97/249] Built Evidentc.ContractTarget (281ms)
-⚠ [98/249] Built Evidentc.Ir.Exp (25s)
+✔ [76/249] Built Evidentc.Outcomes.Dsl (500ms)
+✔ [77/249] Built Evidentc.Transform.Refusal (409ms)
+✔ [78/249] Built Evidentc.Transform.After (253ms)
+✔ [80/249] Built Evidentc.Target.WgslF32Indexed (529ms)
+✔ [95/249] Built Evidentc.Realization.SelectControls (1.0s)
+✔ [97/249] Built Evidentc.ContractTarget (249ms)
+⚠ [98/249] Built Evidentc.Ir.Exp (29s)
 warning: Evidentc/Ir/Exp.lean:189:8: This simp argument is unused:
   List.lookup_cons
 
@@ -367,10 +367,10 @@ Hint: Omit it from the simp argument list.
   [apply] simp
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [99/249] Built Evidentc.Ir.F32ArrayProgram.ToArray (283ms)
-✔ [100/249] Built Evidentc.Ir.Params.U32 (424ms)
-✔ [101/249] Built Evidentc.Ir.F32Indexed (1.1s)
-⚠ [102/249] Built Evidentc.Ir.Let (1.1s)
+✔ [99/249] Built Evidentc.Ir.F32ArrayProgram.ToArray (336ms)
+✔ [100/249] Built Evidentc.Ir.Params.U32 (487ms)
+✔ [101/249] Built Evidentc.Ir.F32Indexed (1.4s)
+⚠ [102/249] Built Evidentc.Ir.Let (1.3s)
 warning: Evidentc/Ir/Let.lean:59:33: `if_false` has been deprecated: Use `ite_false` instead
 
 Hint: Replace the deprecated name:
@@ -407,8 +407,8 @@ warning: Evidentc/Ir/Let.lean:526:26: `if_false` has been deprecated: Use `ite_f
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-✔ [103/249] Built Evidentc.Outcomes.Execution.Props (757ms)
-⚠ [104/249] Built Evidentc.Outcomes.Batch.Aggregate (666ms)
+✔ [103/249] Built Evidentc.Outcomes.Execution.Props (900ms)
+⚠ [104/249] Built Evidentc.Outcomes.Batch.Aggregate (826ms)
 warning: Evidentc/Outcomes/Batch/Aggregate.lean:122:26: `if_false` has been deprecated: Use `ite_false` instead
 
 Hint: Replace the deprecated name:
@@ -417,7 +417,7 @@ warning: Evidentc/Outcomes/Batch/Aggregate.lean:203:47: `if_true` has been depre
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [105/249] Built Evidentc.Outcomes.Batch.Scope (506ms)
+⚠ [105/249] Built Evidentc.Outcomes.Batch.Scope (590ms)
 warning: Evidentc/Outcomes/Batch/Scope.lean:148:22: This simp argument is unused:
   List.getElem?_map
 
@@ -432,11 +432,11 @@ Hint: Omit it from the simp argument list.
   [apply] simp [underScope, List.getElem?_map, this]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [106/249] Built Evidentc.Frontend.Reify (1.2s)
-✔ [107/249] Built Evidentc.Ir.F32ArrayProgram.Target (479ms)
-✔ [108/249] Built Evidentc.Ir.Params.Target (643ms)
-✔ [109/249] Built Evidentc.Target.Cost (775ms)
-⚠ [122/249] Built Evidentc.Ir.Params.U32Target (676ms)
+✔ [106/249] Built Evidentc.Frontend.Reify (1.4s)
+✔ [107/249] Built Evidentc.Ir.F32ArrayProgram.Target (418ms)
+✔ [108/249] Built Evidentc.Ir.Params.Target (725ms)
+✔ [109/249] Built Evidentc.Target.Cost (917ms)
+⚠ [122/249] Built Evidentc.Ir.Params.U32Target (765ms)
 warning: Evidentc/Ir/Params/U32Target.lean:156:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -453,8 +453,8 @@ warning: Evidentc/Ir/Params/U32Target.lean:157:52: `if_neg` has been deprecated:
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [125/249] Built Evidentc.Ir.Params (609ms)
-⚠ [126/249] Built Evidentc.Assumed (578ms)
+✔ [125/249] Built Evidentc.Ir.Params (615ms)
+⚠ [126/249] Built Evidentc.Assumed (632ms)
 warning: Evidentc/Assumed.lean:204:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -748,7 +748,7 @@ warning: Evidentc/Ir/WgslLower.lean:1127:8: `if_pos` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [128/249] Built Evidentc.Ir.RustLower (40s)
+⚠ [128/249] Built Evidentc.Ir.RustLower (43s)
 warning: Evidentc/Ir/RustLower.lean:205:6: `if_true` has been deprecated: Use `ite_true` instead
 
 Hint: Replace the deprecated name:
@@ -889,15 +889,15 @@ warning: Evidentc/Ir/RustLower.lean:851:8: `if_pos` has been deprecated: Use `it
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [129/249] Built Evidentc.Outcomes.Execution.Facts (1.3s)
+⚠ [129/249] Built Evidentc.Outcomes.Execution.Facts (1.2s)
 warning: Evidentc/Outcomes/Execution/Facts.lean:477:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [130/249] Built Evidentc.Outcomes.Batch.Layout (377ms)
-✔ [135/249] Built Evidentc.Outcomes.Batch.Controls (489ms)
-✔ [139/249] Built Evidentc.Assumed.Target (615ms)
-⚠ [140/249] Built Evidentc.Ir.F32IndexedLower (21s)
+✔ [130/249] Built Evidentc.Outcomes.Batch.Layout (399ms)
+✔ [135/249] Built Evidentc.Outcomes.Batch.Controls (409ms)
+✔ [139/249] Built Evidentc.Assumed.Target (638ms)
+⚠ [140/249] Built Evidentc.Ir.F32IndexedLower (22s)
 warning: Evidentc/Ir/F32IndexedLower.lean:114:67: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -946,7 +946,7 @@ warning: Evidentc/Ir/F32IndexedLower.lean:380:8: `if_pos` has been deprecated: U
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [141/249] Built Evidentc.Ir.ExpTotal (36s)
+⚠ [141/249] Built Evidentc.Ir.ExpTotal (38s)
 warning: Evidentc/Ir/ExpTotal.lean:347:50: `if_true` has been deprecated: Use `ite_true` instead
 
 Hint: Replace the deprecated name:
@@ -1075,7 +1075,7 @@ warning: Evidentc/Ir/ExpTotal.lean:610:6: `if_pos` has been deprecated: Use `ite
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [142/249] Built Evidentc.Ir.IndexedLower (20s)
+⚠ [142/249] Built Evidentc.Ir.IndexedLower (22s)
 warning: Evidentc/Ir/IndexedLower.lean:140:64: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1156,7 +1156,7 @@ warning: Evidentc/Ir/IndexedLower.lean:486:8: `if_pos` has been deprecated: Use 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [143/249] Built Evidentc.Frontend.Translate (949ms)
+⚠ [143/249] Built Evidentc.Frontend.Translate (898ms)
 warning: Evidentc/Frontend/Translate.lean:106:53: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
 Hint: Replace the deprecated name:
@@ -1165,7 +1165,7 @@ warning: Evidentc/Frontend/Translate.lean:181:34: `if_pos` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-⚠ [144/249] Built Evidentc.Ir.F32ArrayProgram.Lower (18s)
+⚠ [144/249] Built Evidentc.Ir.F32ArrayProgram.Lower (20s)
 warning: Evidentc/Ir/F32ArrayProgram/Lower.lean:98:17: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1215,8 +1215,8 @@ warning: Evidentc/Ir/Rewrite.lean:997:10: `if_neg` has been deprecated: Use `ite
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [146/249] Built Evidentc.Ir.SelectLe (386ms)
-⚠ [153/249] Built Evidentc.Outcomes.Execution.Analysis (1.6s)
+✔ [146/249] Built Evidentc.Ir.SelectLe (420ms)
+⚠ [153/249] Built Evidentc.Outcomes.Execution.Analysis (1.5s)
 warning: Evidentc/Outcomes/Execution/Analysis.lean:259:6: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1271,8 +1271,8 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [if_true]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [157/249] Built Evidentc.Assumed.Lower (22s)
-⚠ [158/249] Built Evidentc.Ir.Params.Lower (22s)
+✔ [157/249] Built Evidentc.Assumed.Lower (20s)
+⚠ [158/249] Built Evidentc.Ir.Params.Lower (20s)
 warning: Evidentc/Ir/Params/Lower.lean:63:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1305,7 +1305,7 @@ warning: Evidentc/Ir/Params/Lower.lean:128:46: `if_neg` has been deprecated: Use
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [159/249] Built Evidentc.Ir.Storage.Kernel (457ms)
+✔ [159/249] Built Evidentc.Ir.Storage.Kernel (465ms)
 ⚠ [160/249] Built Evidentc.Outcomes.Batch.Lowering (14s)
 warning: Evidentc/Outcomes/Batch/Lowering.lean:62:6: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
@@ -1777,8 +1777,8 @@ warning: Evidentc/Outcomes/Batch/Lowering.lean:590:23: `if_neg` has been depreca
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [161/249] Built Evidentc.Backend.Split (2.5s)
-⚠ [162/249] Built Evidentc.Ir.Params.U32Lower (20s)
+✔ [161/249] Built Evidentc.Backend.Split (2.7s)
+⚠ [162/249] Built Evidentc.Ir.Params.U32Lower (21s)
 warning: Evidentc/Ir/Params/U32Lower.lean:67:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1811,9 +1811,9 @@ warning: Evidentc/Ir/Params/U32Lower.lean:143:36: `if_neg` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [163/249] Built Evidentc.Frontend.Negative (16s)
-✔ [164/249] Built Evidentc.Transform.Program (2.7s)
-⚠ [165/249] Built Evidentc.Ir.U64 (98s)
+✔ [163/249] Built Evidentc.Frontend.Negative (19s)
+✔ [164/249] Built Evidentc.Transform.Program (2.0s)
+⚠ [165/249] Built Evidentc.Ir.U64 (108s)
 warning: Evidentc/Ir/U64.lean:139:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -1887,7 +1887,7 @@ warning: Evidentc/Ir/U64.lean:603:89: `if_true` has been deprecated: Use `ite_tr
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [166/249] Built Evidentc.Ir.F32Rewrite (37s)
+⚠ [166/249] Built Evidentc.Ir.F32Rewrite (36s)
 warning: Evidentc/Ir/F32Rewrite.lean:430:33: This simp argument is unused:
   F32Program.shareAll
 
@@ -1895,12 +1895,12 @@ Hint: Omit it from the simp argument list.
   [apply] simp [he'] at hn
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (323ms)
-✔ [171/249] Built Evidentc.Outcomes.Execution.Bound (693ms)
-✔ [181/249] Built Evidentc.Ir.Storage.Lower (16s)
+✔ [167/249] Built Evidentc.Outcomes.Execution.Examples (312ms)
+✔ [171/249] Built Evidentc.Outcomes.Execution.Bound (673ms)
+✔ [181/249] Built Evidentc.Ir.Storage.Lower (14s)
 ✔ [182/249] Built Evidentc.Outcomes.Batch.LoweringControls (17s)
-✔ [183/249] Built Evidentc.Realization.Plan (913ms)
-⚠ [184/249] Built Evidentc.Backend.Capability (2.7s)
+✔ [183/249] Built Evidentc.Realization.Plan (932ms)
+⚠ [184/249] Built Evidentc.Backend.Capability (2.5s)
 warning: Evidentc/Backend/Capability.lean:442:12: This simp argument is unused:
   hr
 
@@ -2096,7 +2096,7 @@ Hint: Omit it from the simp argument list.
     Expr.toWgsl_noConstArith_of a ha, Expr.toWgsl_noConstArith_of b hb, Bool.and_self]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-⚠ [186/249] Built Evidentc.Backend.RustLegal (975ms)
+⚠ [186/249] Built Evidentc.Backend.RustLegal (1.2s)
 warning: Evidentc/Backend/RustLegal.lean:50:6: `if_true` has been deprecated: Use `ite_true` instead
 
 Hint: Replace the deprecated name:
@@ -2169,8 +2169,8 @@ warning: Evidentc/Backend/RustLegal.lean:146:48: `if_false` has been deprecated:
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-✔ [187/249] Built Evidentc.Transform.Negative (366ms)
-⚠ [188/249] Built Evidentc.Ir.U64Native (28s)
+✔ [187/249] Built Evidentc.Transform.Negative (317ms)
+⚠ [188/249] Built Evidentc.Ir.U64Native (29s)
 warning: Evidentc/Ir/U64Native.lean:73:8: This simp argument is unused:
   append_data
 
@@ -2209,12 +2209,12 @@ warning: Evidentc/Ir/U64Native.lean:392:11: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-⚠ [189/249] Built Evidentc.Ir.IndexedRewrite (2.5s)
+⚠ [189/249] Built Evidentc.Ir.IndexedRewrite (2.6s)
 warning: Evidentc/Ir/IndexedRewrite.lean:629:19: `if_true` has been deprecated: Use `ite_true` instead
 
 Hint: Replace the deprecated name:
   i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-⚠ [190/249] Built Evidentc.Ir.F32ArrayProgram.Share (669ms)
+⚠ [190/249] Built Evidentc.Ir.F32ArrayProgram.Share (736ms)
 warning: Evidentc/Ir/F32ArrayProgram/Share.lean:89:42: This simp argument is unused:
   h2
 
@@ -2229,10 +2229,10 @@ Hint: Omit it from the simp argument list.
   [apply] simp [he'] at hn
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [191/249] Built Evidentc.Ir.F32DivRecip (14s)
-✔ [197/249] Built Evidentc.Outcomes.Execution.Certify (338ms)
-✔ [205/249] Built Evidentc.Ir.Storage.Uniform (15s)
-⚠ [206/249] Built Evidentc.Ir.Storage.Frame (586ms)
+✔ [191/249] Built Evidentc.Ir.F32DivRecip (15s)
+✔ [197/249] Built Evidentc.Outcomes.Execution.Certify (313ms)
+✔ [205/249] Built Evidentc.Ir.Storage.Uniform (16s)
+⚠ [206/249] Built Evidentc.Ir.Storage.Frame (664ms)
 warning: Evidentc/Ir/Storage/Frame.lean:51:15: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -2259,10 +2259,10 @@ Hint: Omit it from the simp argument list.
   [apply] simp [hw] at h1
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [207/249] Built Evidentc.Realization.Examples (23s)
-✔ [208/249] Built Evidentc.Backend.Status (390ms)
-✔ [209/249] Built Evidentc.Backend.Adapter (565ms)
-⚠ [210/249] Built Evidentc.Backend.Array (593ms)
+✔ [207/249] Built Evidentc.Realization.Examples (30s)
+✔ [208/249] Built Evidentc.Backend.Status (401ms)
+✔ [209/249] Built Evidentc.Backend.Adapter (560ms)
+⚠ [210/249] Built Evidentc.Backend.Array (596ms)
 warning: Evidentc/Backend/Array.lean:191:8: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -2374,21 +2374,21 @@ Hint: Omit it from the simp argument list.
     Bool.or_true, Bool.and_true, Bool.true_and]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [211/249] Built Evidentc.Transform.Repr (66s)
-✔ [212/249] Built Evidentc.Ir.F32ArrayProgram (277ms)
-✔ [216/249] Built Evidentc.Transform.RewriteLower (26s)
-✔ [223/249] Built Evidentc.Ir.Storage.Fold (543ms)
-✔ [224/249] Built Evidentc.Realization.Negative (6.3s)
-✔ [225/249] Built Evidentc.Backend.Count (3.7s)
-⚠ [226/249] Built Evidentc.Backend.Declarations (364ms)
+✔ [211/249] Built Evidentc.Transform.Repr (64s)
+✔ [212/249] Built Evidentc.Ir.F32ArrayProgram (235ms)
+✔ [216/249] Built Evidentc.Transform.RewriteLower (25s)
+✔ [223/249] Built Evidentc.Ir.Storage.Fold (492ms)
+✔ [224/249] Built Evidentc.Realization.Negative (5.0s)
+✔ [225/249] Built Evidentc.Backend.Count (3.3s)
+⚠ [226/249] Built Evidentc.Backend.Declarations (380ms)
 warning: Evidentc/Backend/Declarations.lean:47:8: `if_neg` has been deprecated: Use `ite_eq_right` instead
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [227/249] Built Evidentc.Backend.Difference (36s)
-✔ [228/249] Built Evidentc.Backend.ArrayDifference (9.9s)
-✔ [230/249] Built Evidentc.Transform.NonVacuous (84s)
-⚠ [237/249] Built Evidentc.Ir.Storage.Theorem (859ms)
+✔ [227/249] Built Evidentc.Backend.Difference (38s)
+✔ [228/249] Built Evidentc.Backend.ArrayDifference (9.8s)
+✔ [230/249] Built Evidentc.Transform.NonVacuous (78s)
+⚠ [237/249] Built Evidentc.Ir.Storage.Theorem (895ms)
 warning: Evidentc/Ir/Storage/Theorem.lean:88:77: This simp argument is unused:
   List.map_nil
 
@@ -2415,8 +2415,8 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [Kernel.invoke, hgrid, Bool.not_true, Bool.and_false]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [239/249] Built Evidentc.Backend.Negative (3.8s)
-⚠ [241/249] Built Evidentc.Ir.Storage.UniformTheorem (1.0s)
+✔ [239/249] Built Evidentc.Backend.Negative (3.3s)
+⚠ [241/249] Built Evidentc.Ir.Storage.UniformTheorem (822ms)
 warning: Evidentc/Ir/Storage/UniformTheorem.lean:35:21: `if_pos` has been deprecated: Use `ite_eq_left` instead
 
 Hint: Replace the deprecated name:
@@ -2444,8 +2444,8 @@ Hint: Omit it from the simp argument list.
   [apply] simp only [UKernel.invoke, hgrid, Bool.not_true, Bool.and_false]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-✔ [242/249] Built Evidentc.Backend.ToChecked (6.6s)
-⚠ [244/249] Built Evidentc.Backend.Open (37s)
+✔ [242/249] Built Evidentc.Backend.ToChecked (5.2s)
+⚠ [244/249] Built Evidentc.Backend.Open (32s)
 warning: Evidentc/Backend/Open.lean:60:37: This simp argument is unused:
   iff_true
 
@@ -2478,5 +2478,5 @@ warning: Evidentc/Backend/Open.lean:451:26: `if_neg` has been deprecated: Use `i
 
 Hint: Replace the deprecated name:
   i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-✔ [247/249] Built Evidentc (533ms)
+✔ [247/249] Built Evidentc (389ms)
 Build completed successfully (249 jobs).

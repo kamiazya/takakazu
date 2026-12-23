@@ -1,0 +1,8 @@
+OK lake build --no-build exits 0 on the copied cache (last line: All targets up-to-date (249 jobs).)
+OK no pinned module compiled by --no-build (runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, 1 Lake build section(s), all succeeded)
+OK lake build after the probe change exits 0 in .166054966 s (Build completed successfully (249 jobs).)
+OK the probe compiled exactly the expected modules (tests/library/EntryModules.lean): runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, 1 Lake build section(s), all succeeded
+OK no module outside the pinned set was compiled
+control doctored-built: DETECTED: BAD pinned module was rebuilt although neither it nor an import changed: Evidentc
+OK the cache still equals its manifest after the probe
+probe: PASS

@@ -1,0 +1,14 @@
+OK lake build --no-build exits 0 on the copied cache (last line: All targets up-to-date (249 jobs).)
+OK no pinned module compiled by --no-build (runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, 1 Lake build section(s), all succeeded)
+OK kernel replay of Evidentc.StringEq on the copied cache: replay: 1 module(s), 1 exit 0, total 69.9 s, peak RSS of one process 571 MiB (details $SCRATCH/probe-Evidentc.StringEq/replay-clean/replay.tsv)
+control replay of a flipped byte in .lake/build/lib/lean/Evidentc/StringEq.olean (verify bypassed): NOT DETECTED
+OK lake build after the probe change exits 0 in 822.142494806 s (Build completed successfully (249 jobs).)
+OK the probe compiled exactly the expected modules (Evidentc.StringEq): runcheck: 1 changed module(s) ['Evidentc.StringEq'], 101 importer(s), 102 pinned module(s) compiled, 1 Lake build section(s), all succeeded
+OK no module outside the pinned set was compiled
+OK Evidentc.StringEq's trace in the worktree differs from the cache's (it was re-elaborated)
+control stale-log: DETECTED: BAD changed module not rebuilt (stale cache used): Evidentc.StringEq (no Built line)
+control doctored-replayed: DETECTED: BAD changed module not rebuilt (stale cache used): Evidentc.StringEq (Replayed)
+OK lake build with a syntax error in Evidentc.StringEq fails (exit 1; last line: error: build failed)
+OK runcheck reads the failed build: runcheck: 1 changed module(s) ['Evidentc.StringEq'], 101 importer(s), 1 pinned module(s) compiled, 1 Lake build section(s), not all succeeded
+OK the cache still equals its manifest after the probe
+probe: FAIL

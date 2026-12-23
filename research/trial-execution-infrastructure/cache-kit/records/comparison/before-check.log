@@ -42,17 +42,17 @@ self-test: 39 cases passed
 ok: good output and shards, a wrapped report kept intact, a name ending with a quote: 5
 ok: --update writes the shards from nothing: 5
 ok: --update removes a stale shard and an unexpected file: 5
-ok: a missing shard: missing shard /tmp/tmphjxucue7/3/axioms/A.Sub.txt: a module declares theorems but has no shard
-ok: a stale shard: stale shard /tmp/tmphjxucue7/4/axioms/C.txt: no module of that name declares a listed theorem
-ok: an unexpected file: unexpected file /tmp/tmphjxucue7/5/axioms/README: the directory holds only the shards <module>.txt
-ok: an unexpected directory: unexpected file /tmp/tmphjxucue7/6/axioms/sub: the directory holds only the shards <module>.txt
-ok: a theorem added: --- /tmp/tmphjxucue7/7/axioms/A.txt (committed)
-ok: a theorem removed: --- /tmp/tmphjxucue7/8/axioms/A.txt (committed)
-ok: the axioms of a theorem changed: --- /tmp/tmphjxucue7/9/axioms/B.txt (committed)
-ok: a line of a wrapped report changed: --- /tmp/tmphjxucue7/10/axioms/B.txt (committed)
-ok: a committed report moved to another module's shard: --- /tmp/tmphjxucue7/11/axioms/A.txt (committed)
-ok: a committed shard out of order: shard /tmp/tmphjxucue7/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
-ok: a committed shard without its last newline: shard /tmp/tmphjxucue7/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a missing shard: missing shard /tmp/tmpkv6f6ugn/3/axioms/A.Sub.txt: a module declares theorems but has no shard
+ok: a stale shard: stale shard /tmp/tmpkv6f6ugn/4/axioms/C.txt: no module of that name declares a listed theorem
+ok: an unexpected file: unexpected file /tmp/tmpkv6f6ugn/5/axioms/README: the directory holds only the shards <module>.txt
+ok: an unexpected directory: unexpected file /tmp/tmpkv6f6ugn/6/axioms/sub: the directory holds only the shards <module>.txt
+ok: a theorem added: --- /tmp/tmpkv6f6ugn/7/axioms/A.txt (committed)
+ok: a theorem removed: --- /tmp/tmpkv6f6ugn/8/axioms/A.txt (committed)
+ok: the axioms of a theorem changed: --- /tmp/tmpkv6f6ugn/9/axioms/B.txt (committed)
+ok: a line of a wrapped report changed: --- /tmp/tmpkv6f6ugn/10/axioms/B.txt (committed)
+ok: a committed report moved to another module's shard: --- /tmp/tmpkv6f6ugn/11/axioms/A.txt (committed)
+ok: a committed shard out of order: shard /tmp/tmpkv6f6ugn/12/axioms/A.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
+ok: a committed shard without its last newline: shard /tmp/tmpkv6f6ugn/13/axioms/A.Sub.txt is not in the form the generator writes (its reports in the order of their names, each line ending with a newline)
 ok: a theorem reported twice in different modules: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a theorem reported twice, also with --update: Axioms.lean output, line 14: 'A.one' is reported twice (first on line 2)
 ok: a report under the marker of another theorem: Axioms.lean output, line 12: a misplaced report: the marker names A.nought, the report A.zero
@@ -137,9 +137,9 @@ warning: Evident/Numerics/Binary32.lean:909:45: `if_false` has been deprecated: 
 
 Hint: Replace the deprecated name:
   i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
-✔ [15/25] Built EvidentStd.Contract (269ms)
-✔ [19/25] Built EvidentStd.Assurance (502ms)
-✔ [23/25] Built EvidentStd (249ms)
+✔ [15/25] Built EvidentStd.Contract (206ms)
+✔ [19/25] Built EvidentStd.Assurance (419ms)
+✔ [23/25] Built EvidentStd (186ms)
 Build completed successfully (25 jobs).
 ⚠ [4/249] Replayed Evidentc.Sha256
 warning: Evidentc/Sha256.lean:75:37: `List.asString` has been deprecated: Use `String.ofList` instead

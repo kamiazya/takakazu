@@ -1,10 +1,14 @@
 OK lake build --no-build exits 0 on the copied cache (last line: All targets up-to-date (249 jobs).)
-OK no pinned module compiled by --no-build (runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, build did not complete)
-OK lake build after the probe change exits 0 in 6.778945730 s (Build completed successfully (249 jobs).)
-OK the probe compiled exactly Evidentc.Outcomes.Execution.Lang and its importers: runcheck: 1 changed module(s) ['Evidentc.Outcomes.Execution.Lang'], 7 importer(s), 8 pinned module(s) compiled, build completed
+OK no pinned module compiled by --no-build (runcheck: 0 changed module(s) [], 0 importer(s), 0 pinned module(s) compiled, 1 Lake build section(s), all succeeded)
+OK kernel replay of Evidentc.Outcomes.Execution.Lang on the copied cache: replay: 1 module(s), 1 exit 0, total 80.9 s, peak RSS of one process 587 MiB (details $SCRATCH/probe-Evidentc.Outcomes.Execution.Lang/replay-clean/replay.tsv)
+control replay of a flipped byte in .lake/build/lib/lean/Evidentc/Outcomes/Execution/Lang.olean (verify bypassed): NOT DETECTED
+OK lake build after the probe change exits 0 in 9.087583781 s (Build completed successfully (249 jobs).)
+OK the probe compiled exactly the expected modules (Evidentc.Outcomes.Execution.Lang): runcheck: 1 changed module(s) ['Evidentc.Outcomes.Execution.Lang'], 7 importer(s), 8 pinned module(s) compiled, 1 Lake build section(s), all succeeded
 OK no module outside the pinned set was compiled
 OK Evidentc.Outcomes.Execution.Lang's trace in the worktree differs from the cache's (it was re-elaborated)
 control stale-log: DETECTED: BAD changed module not rebuilt (stale cache used): Evidentc.Outcomes.Execution.Lang (no Built line)
 control doctored-replayed: DETECTED: BAD changed module not rebuilt (stale cache used): Evidentc.Outcomes.Execution.Lang (Replayed)
+OK lake build with a syntax error in Evidentc.Outcomes.Execution.Lang fails (exit 1; last line: error: build failed)
+OK runcheck reads the failed build: runcheck: 1 changed module(s) ['Evidentc.Outcomes.Execution.Lang'], 7 importer(s), 1 pinned module(s) compiled, 1 Lake build section(s), not all succeeded
 OK the cache still equals its manifest after the probe
-probe: PASS
+probe: FAIL
