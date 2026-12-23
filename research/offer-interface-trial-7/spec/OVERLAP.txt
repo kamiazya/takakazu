@@ -1,9 +1,7 @@
-## against fsrc.txt: 2 runs
-- fits exactly when the cover is covered the accuracy
-- the record holds the selection by reference the dropped offers
-## against bodies.txt: 0 runs
+Overlap check of SPEC.md at d51e0b8 (sha256 9fc5358e4ff9b36fded2220e3af2a4814120f670267c26db5e9bc42d54d54536)
 
-Method (section 4.1 (iii)): every run of 8 or more consecutive words of SPEC.md (lower-cased,
-split on non-word characters) that also occurs in F's 28 changed files at 49b2f42 or in the bodies
-of the drafts #871 to #875, read on 2026-12-23. The reported runs are for the independent
-reviewer to judge; no check decides independence.
+## against F changed files: 1 runs
+- fits exactly when the cover is covered the accuracy
+## against bodies of #871-#875: 0 runs
+
+Method (section 4.1 (iii)): every run of 8 or more consecutive words of SPEC.md (lower-cased, split into [a-z0-9]+) that also occurs in F's 28 changed files at 49b2f42 or in the bodies of the drafts #871 to #875, read on 2026-12-23. The reported runs are judged by the independent reviewer (REVIEW.md); no check decides independence. This file replaces the check of the first version.
