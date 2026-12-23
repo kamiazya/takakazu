@@ -850,10 +850,14 @@ Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
     generic in the interface, but a lowering uses main's frontend model and a range form is written
     over words, so the generation path is `u32` only, as on main. Extending it (f32, several words)
     needs the lowering widened to a target-relation contract; no Draft step does it.
-26. **Q-c, a static cost.** `Offer.values` gives the error bound only. Selection accepts several
-    metrics with hard constraints and objectives, but main has no operation-count metric, so "error
-    within a bound, fewest operations" cannot be asked on main either. A static-cost metric is
-    additive to `values`; it would come after generation.
+26. **Q-c, a static cost.** `Offer.values` gives the error bound only, so an objective on an
+    operation count (such as the fewest divisions) is refused as `missingObjective`. This is a
+    narrowing from the earlier feasible-selection draft, whose offers also carried the static
+    counts of their program. Main has those counts (`Program.staticCost`,
+    `Evidentc/Backend/Count.lean`, from #806) but no selection metric over them outside the
+    examples. Adding the counts to `values` is additive (a longer value list, new metric
+    constants); it is deferred until a requirement that needs it is chosen, and is not part of
+    the trial 7 candidate.
 27. **Q-n, claims by name.** A claim's range names the model's parameters (`Lowering.range`), so the
     claim, the record's subject and the generated code agree, and the argument order of a convention
     does not change a claim. Positional comparison is used only between two forms indexed by the
