@@ -1,0 +1,3 @@
+CandidateId :=
+  ⟨o.implId, if o.label = "copy" then (match o.site with | .rust => .wgsl | .wgsl => .rust)
+    else o.site⟩

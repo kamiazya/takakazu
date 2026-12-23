@@ -1,0 +1,3 @@
+  claim := codeLinkClaim
+  required := .proven
+  subject := some (subject o.site code.print)

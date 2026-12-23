@@ -1,0 +1,35 @@
+--- a/research/realization-offer-trial/oracle/stmtdiff/StmtDiff.lean (ef8c9b6)
++++ b/research/offer-interface-trial-7/p3/tools/toolE/StmtDiff.lean
+@@ -45,7 +45,6 @@
+   privateName "decideSurvivors",
+   realizationName "keptBy",
+   realizationName "applyTie",
+-  realizationName "sortByName",
+   realizationName "sortNames",
+   privateName "selectSorted",
+   privateName "select",
+--- a/research/realization-offer-trial/oracle/stmtdiff/selftest.sh (ef8c9b6)
++++ b/research/offer-interface-trial-7/p3/tools/toolE/selftest.sh
+@@ -12,7 +12,7 @@
+ # Checks, in order (exit 0 only when all pass):
+ #   1. ENV_A twice: both runs exit 0 and give byte-identical output.
+ #   2. That output is not empty, is sorted in byte order (LC_ALL=C), every
+-#      line has a tab after the name, and there are exactly 23 value lines
++#      line has a tab after the name, and there are exactly 22 value lines
+ #      (name, tab, "value", tab, value), one per constant of the fixed list.
+ #   3. Negative control: ENV_A with the single module `Init` (which does not
+ #      contain the fixed list) exits non-zero, prints nothing on standard
+@@ -48,10 +48,10 @@
+ # 2. Shape.
+ if [ -s "$tmp/a1" ] && sort -c "$tmp/a1" 2>/dev/null \
+    && ! grep -qv $'\t' "$tmp/a1" \
+-   && [ "$(awk -F'\t' 'NF >= 3 && $2 == "value"' "$tmp/a1" | wc -l)" -eq 23 ]; then
+-  echo "ok   2 output is sorted, tabbed, with 23 value lines"
++   && [ "$(awk -F'\t' 'NF >= 3 && $2 == "value"' "$tmp/a1" | wc -l)" -eq 22 ]; then
++  echo "ok   2 output is sorted, tabbed, with 22 value lines"
+ else
+-  echo "FAIL 2 output shape (empty, unsorted, missing tab, or not 23 value lines)"; fail=1
++  echo "FAIL 2 output shape (empty, unsorted, missing tab, or not 22 value lines)"; fail=1
+ fi
+ 
+ # 3. Missing constants stop the script with nothing printed.

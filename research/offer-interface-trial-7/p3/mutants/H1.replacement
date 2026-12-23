@@ -1,0 +1,8 @@
+  if hs : need.sites s = true then
+    if ha : c.accuracy.implies need.accuracy = true then
+      match cv with
+      | .covered h => .fits ⟨h, ha, hs⟩
+      | .notCovered h => .unfit .domain fun f => h f.covers
+      | .unknown => .unknown .domain
+    else .unfit .accuracy fun f => ha f.accuracy
+  else .unfit .site fun f => hs f.site

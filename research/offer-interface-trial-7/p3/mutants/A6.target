@@ -1,0 +1,3 @@
+  claim := codeLinkClaim
+  required := req.evidence.toStatus
+  subject := some (subject o.site code.print)

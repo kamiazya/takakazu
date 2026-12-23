@@ -1,0 +1,13 @@
+# Trial 7 (PREREGISTRATION.md): a research package. It requires the shared evidentc library at
+# the commit under trial by its path, and imports only `Evident` and `Evidentc`. Trial 4's
+# template (`ef8c9b6`:`research/realization-offer-trial/lakefile.toml.in`), with this trial's
+# name. `tools/package.py` copies it to `lakefile.toml` and sets the modules of the commit.
+name = "offer-interface-trial-7"
+defaultTargets = ["OfferTrial"]
+
+[[require]]
+name = "evidentc"
+path = "../.."
+
+[[lean_lib]]
+name = "OfferTrial"
