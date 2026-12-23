@@ -43,7 +43,7 @@ def input (offers : List (Offer scale needSmall wordConvention)) (claims : List 
 
 /-- The selection on the offers of `i`, collected; a collision refuses with nothing selected. -/
 def sel (i : GenerationInput scale needSmall wordConvention) :
-    Except Offer.Refused (Offer.Selected scale needSmall wordConvention) :=
+    Except Internal.Offer.Refused (Internal.Offer.Selected scale needSmall wordConvention) :=
   match Collected.of i.offers with
   | .ok c => Offer.selectFeasible i c
   | .error _ => .error ⟨unrunRecord [], [], .notChosen⟩
@@ -92,13 +92,13 @@ def refusalName : Offer.RefusalReason → String
   | .notChosen => "notChosen"
 
 /-- Whether the decision of a record is `refused`, for the examples. -/
-def isRefused (r : Offer.Refused) : Bool :=
+def isRefused (r : Internal.Offer.Refused) : Bool :=
   match r.record.decision with
   | .refused => true
   | _ => false
 
 /-- The claim id named by a refusal for a reserved claim id, for the examples. -/
-def reservedId (r : Offer.Refused) : Option String :=
+def reservedId (r : Internal.Offer.Refused) : Option String :=
   match r.reason with
   | .reservedClaim k => some k
   | _ => none
