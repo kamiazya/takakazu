@@ -58,6 +58,19 @@ requirement that allows none.
    model-to-syntax-tree step and a tested printed-code step together give the guarantee asked
    for the generated function, or which level that combination has.
 
+7. **Only two objects get separate levels in the candidate.** (Reported by another line of
+   research, read from source, not verified here.) In candidate F, a level can be asked
+   separately only for the computation's claim and for the code link. The code link bundles the
+   lowering, the target AST, the printing, the language semantics and the execution
+   environment, so the record cannot show where proof ends and testing begins. This sharpens
+   (4) and (6): the condition under evaluation needs the code link split at least into the
+   proven steps and the tested printed code.
+8. **An error bound must reach generation unweakened.** (Reported, not verified here.) A
+   bound stated as "within 4 ULP of the real value" can only be passed today as "within 8
+   steps of the correctly rounded value", which is weaker and does not meet the original
+   requirement. Passing it unweakened needs an extension of the accuracy type. This is a
+   blocker for the requirements that state such a bound, not an improvement.
+
 ## Proposal [prop]
 
 - Do not add a new policy type now. For the requirement under evaluation, state one requirement
