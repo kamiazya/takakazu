@@ -76,6 +76,11 @@ disk() {
   [ "$free" -ge "$FLOOR_MB" ] || { log "STOP: free disk under the floor (environment failure)"; exit 3; }
 }
 
+# budget WHERE: stop when the 60-minute limit has passed (section 9), also after the last step of a run.
+budget() {
+  [ $(( $(date +%s) - T0 )) -lt "$BUDGET_S" ] || { log "STOP: the 60-minute limit is reached before $1 (resource shortage)"; exit 4; }
+}
+
 # step NAME LOGFILE COMMAND...: one step, with the rest of the 60-minute budget as its wall limit.
 step() {
   local name=$1 out=$2; shift 2
@@ -373,7 +378,9 @@ phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
     step "phase-m-wrapper-$tag" "$out/wrapper-$tag.build.log" bash -c "cd '$PKG' && lake build OfferTrial.Wrappers.$tag"
     python3 -I "$P3/tools/errset.py" "$out/wrapper-$tag.build.log" "$PKG" --quote > "$out/wrapper-$tag.es.txt" 2>&1
   done
+  budget "phase-m-i8-after"
   check_i8 "$2" "$3" after
+  budget "phase-m-end"
   log "phase-m: table $out/table.tsv sha256 $(sha256sum < "$out/table.tsv" | cut -c1-64)" \
     "(commit it as written, section 5.3 step 1)"
 }
@@ -522,7 +529,9 @@ run1() { # A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
   package main "$mco"
   lean_step is-controls "$out/is-controls.log" bash -c \
     "cd '$PKG' && lake build OfferTrial.T7Fixtures && lake env lean --run mains/T7Meta.lean fixtures"
+  budget "run1-i8-after"
   check_i8 "$cache" "$man" after
+  budget "run1-end"
   log "run1: end"
 }
 
