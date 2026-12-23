@@ -102,8 +102,9 @@ The **roots** are every constant the command evaluates or asks the kernel to red
    directory; a module of that name found anywhere else is scanned. A mark is
    `@[implemented_by]`, `@[extern]`, `@[init]`, an `opaque` other than a trusted partial
    (below), an `n._unsafe_rec` not of the shape Lean generates for a recursive definition
-   (safety `partial`, in the module of `n`, beside a safe definition or a trusted partial; one
-   written by hand is safe), or a `@[csimp]` replacement whose theorem depends on an axiom
+   (safety `partial`, in the module of `n`, beside a trusted partial or a safe definition that
+   Lean tagged as recursive, with a body that calls a member of its block; one written by hand
+   is safe), or a `@[csimp]` replacement whose theorem depends on an axiom
    outside `standardAxioms`. These are the substitutions the compiler makes in this toolchain:
    `_unsafe_rec`, `@[extern]` and `@[init]` in `getDeclInfo?`, `@[implemented_by]` and
    `@[csimp]` in the LCNF passes. A
@@ -149,8 +150,9 @@ command runs, such an attribute removed after compilation (a `@[csimp]` is not r
 attribute, 4), or compiled code that differs from its declaration without any of
 the marks of 4. What still rests on a name or a shape rather than on a term is also outside it:
 a trusted partial is recognised by its name, its `._unsafe_rec` companion and its module's
-root name; a generated `_unsafe_rec` by its safety and module, so one a metaprogram adds with
-safety `partial` is not told apart; a
+root name; a generated `_unsafe_rec` by its safety, module, recursion tag and a call to its
+block, so one a metaprogram adds with safety `partial`, a recursion tag and a call to itself is
+not told apart; a
 core module by the path of the file the search path finds, which is not the file actually
 loaded if the search path changed after the import; and a `ctorIdx` by equality with the terms
 Lean builds and by the attributes its `_impl` holds when the command runs, which trusts that
@@ -174,9 +176,10 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
   for a `GeneratedText`, `#verify_generated` is the defence, and a metaprogram that writes its
   extension directly is the residual. Refusing such metaprograms, and direct calls of
   `Offer.generate` in code that claims a derived guarantee, is CI's.
-* **A `_unsafe_rec` of safety `partial` added by a metaprogram.** One `run_cmd` that calls
-  `addDecl` reaches it, with no private name to build: the scan accepts it as generated, and
-  compiled code then runs its value in place of the job's. Refusing `run_cmd`, `addDecl` and
+* **A `_unsafe_rec` of safety `partial` added by a metaprogram** that also tags the definition
+  as recursive (`Meta.markAsRecursive`) and gives the body a call to itself: the scan accepts it
+  as generated, and compiled code then runs its value in place of the job's. One `addDecl` alone
+  is refused (`ExamplesUnsafeRec`). Refusing `run_cmd`, `addDecl` and
   `initialize` in a job's module is CI's, and the cheapest defence.
 * **That a printed text cannot be computed without the gate.** `Job.choose`, `Job.textAt` and
   `Offer.generate` are public and each returns one. The guarantee is about a `GeneratedText`

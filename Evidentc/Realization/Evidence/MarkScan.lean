@@ -184,8 +184,11 @@ def trustedPartial (env : Environment) (n : Name) : Bool :=
 
 /-- **An `n._unsafe_rec` of the shape Lean generates** (`addAndCompilePartialRec`, which
 structural, well-founded, `partial_fixpoint` and `partial` recursion all run): a definition of
-safety `partial` in the module of `n`, beside either a safe definition `n` (whose kernel value
-Lean built from the same pre-definition) or a trusted partial. Any other is a mark: a
+safety `partial` in the module of `n`, beside either a trusted partial or a safe definition `n`
+(whose kernel value Lean built from the same pre-definition) that Lean tagged as recursive
+(`Meta.recExt`, which each of those paths sets on every member) and whose body calls a member of
+its block (`callsBlock`). The tag and the call are both forgeable by a metaprogram; they stop one
+that adds a single declaration, not one that also tags it and writes a recursive body. Any other is a mark: a
 `def n._unsafe_rec` written by hand is safe, and the compiler would run it in place of `n`. -/
 private def generatedUnsafeRec (env : Environment) (n : Name) : Bool :=
   let u := Compiler.mkUnsafeRecName n
@@ -193,9 +196,15 @@ private def generatedUnsafeRec (env : Environment) (n : Name) : Bool :=
   | some info, some (.defnInfo d) =>
     d.safety == .partial && env.getModuleIdxFor? n == env.getModuleIdxFor? u &&
       (match info with
-        | .defnInfo dn => dn.safety == .safe
+        | .defnInfo dn => dn.safety == .safe && Meta.recExt.isTagged env n && callsBlock d
         | _ => false) || (d.safety == .partial && trustedPartial env n)
   | _, _ => false
+where
+  /-- The body calls a member of its own block: Lean builds it from a recursive pre-definition
+  by replacing each recursive call with the member's `_unsafe_rec`, so a generated one always
+  does (a member of a mutual block that calls no member would be split off as non-recursive). -/
+  callsBlock (d : DefinitionVal) : Bool :=
+    (d.value.find? fun e => e.isConst && d.all.contains e.constName!).isSome
 
 /-- The substitution marks of the constants scanned: `implemented_by`, `extern`, `init`, an
 `opaque` other than a trusted partial, and an `_unsafe_rec` (outside the core library) not of

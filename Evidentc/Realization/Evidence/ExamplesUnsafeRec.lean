@@ -40,4 +40,40 @@ error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.unsafeRecJob: not 
 #guard_msgs in
 #generate_with_evidence unsafeRecJob
 
+-- The same pair with the `_unsafe_rec` of safety `partial`, the shape Lean gives a generated
+-- one, added by one `addDecl`: refused, since `partialRecJob` carries no recursion tag.
+open Lean in
+run_cmd Elab.Command.liftCoreM do
+  let type ← Meta.MetaM.run' (Meta.inferType (mkConst ``goodJob))
+  let n := `Evidentc.Realization.Evidence.ExamplesUnsafeRec.partialRecJob._unsafe_rec
+  addDecl (.defnDecl (mkDefinitionValEx n [] type (mkConst ``goodJob) .opaque .partial [n]))
+
+def partialRecJob : Job scale needSmall wordConvention := failJob
+
+/--
+error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.partialRecJob: not verified: printed text unchecked: substitution marks unsafe_rec Evidentc.Realization.Evidence.ExamplesUnsafeRec.partialRecJob
+-/
+#guard_msgs in
+#generate_with_evidence partialRecJob
+
+-- Tagged as recursive by hand as well: still refused, since the body calls no member of its
+-- block.
+open Lean in
+run_cmd Elab.Command.liftCoreM do
+  let type ← Meta.MetaM.run' (Meta.inferType (mkConst ``goodJob))
+  let n := `Evidentc.Realization.Evidence.ExamplesUnsafeRec.taggedRecJob._unsafe_rec
+  addDecl (.defnDecl (mkDefinitionValEx n [] type (mkConst ``goodJob) .opaque .partial [n]))
+
+def taggedRecJob : Job scale needSmall wordConvention := failJob
+
+open Lean in
+run_cmd Elab.Command.liftCoreM <|
+  Meta.markAsRecursive `Evidentc.Realization.Evidence.ExamplesUnsafeRec.taggedRecJob
+
+/--
+error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.taggedRecJob: not verified: printed text unchecked: substitution marks unsafe_rec Evidentc.Realization.Evidence.ExamplesUnsafeRec.taggedRecJob
+-/
+#guard_msgs in
+#generate_with_evidence taggedRecJob
+
 end Evidentc.Realization.Evidence.ExamplesUnsafeRec
