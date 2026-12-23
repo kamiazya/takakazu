@@ -6,12 +6,13 @@
 #   p3/run.sh phase-m A0 F_CHECKOUT CACHE MANIFEST SCRATCH
 #                                          P5: Phase M (section 5.3)
 #   p3/run.sh run1 A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
-#                                          P7: run 1 (sections 6, 7.3)
+#                                          P7: run 1 (sections 6, 7.3; B1 to B8)
 #
 # A0 is the full id of the commit that adds Amendment 0 (P4). phase-m and run1 refuse to run
 # without it: the commit must be in the trial repository's history, its PREREGISTRATION.md must
-# have a line `## Amendment 0` that its parent's does not have, and the values checked against
-# "Amendment 0" must occur in the lines that commit adds. CACHE is the pinned build cache (a
+# have a line `## Amendment 0` that its parent's does not have, and each value checked against
+# "Amendment 0" must be the value of exactly one line `t7-value <key> <value>` that this commit
+# adds to PREREGISTRATION.md (p3/README.md, "Open", item 9). CACHE is the pinned build cache (a
 # directory with `.lake` and `std/.lake` from the build of F unmutated); MANIFEST is the
 # registered manifest of CACHE. SCRATCH is the scratch directory (TRIAL_TMPDIR). PR_REF is the
 # ref of the trial's draft pull request on `origin` (I2). REF_COMMIT is the commit that holds the
@@ -33,9 +34,16 @@ C1=140d63b9212e8b6d8ec798c681d7fd10f7749b9a
 SPEC_SHA=9fc5358e4ff9b36fded2220e3af2a4814120f670267c26db5e9bc42d54d54536
 FLOOR_MB=350           # section 9
 BUDGET_S=3600          # section 9: each of Phase M and run 1 aborts at 60 minutes wall time
-# Section 6.1a, resource shortage: the patterns fixed in P3 (OUTPUT-MUTANTS.md).
+# Section 6.1a, resource shortage: the patterns fixed in P3 (OUTPUT-MUTANTS.md, with the Lean
+# v4.36.0 source lines they come from).
 RES_DEPTH='maximum recursion depth has been reached'
+RES_KDEPTH='\(kernel\) deep recursion detected'
+RES_KTIME='\(kernel\) deterministic timeout'
 RES_HEART='\(deterministic\) timeout.*maxHeartbeats|maxHeartbeats.*\(deterministic\) timeout'
+LEAN_BASE="T7Stmt T7SpecDef T7Wrappers T7ChainDefs"
+LEAN_OUTCOME="Neg/A1 Neg/A2 Neg/A3 Neg/A4 Neg/A5_AL Neg/A5_AE Neg/A6 Neg/A7 Neg/A8 Neg/A9 Neg/A10 \
+Neg/A11 Neg/A12 Neg/O6_CV Neg/O6_SF Neg/O8_SF Neg/O7_GOS SpecT/DU SpecT/DF SpecT/CC SpecT/PS SpecT/AE \
+Sel/DU Sel/DF Sel/CC Sel/PS Sel/AE Eq/Fit Eq/Cover Eq/Plan Eq/Asks T7ChainF"
 LIBRARY_ROWS="A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 O6 O7 O8′"
 OUTPUT_ROWS="A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 O6 O7 O8′ H1 H2 H3"
 mode="${1:-}"
@@ -83,7 +91,7 @@ step() {
 
 # resource LOGFILE: 0 when the log matches a resource pattern of section 6.1a.
 resource() {
-  grep -qE "$RES_DEPTH" "$1" && return 0
+  grep -qE "$RES_DEPTH|$RES_KDEPTH|$RES_KTIME" "$1" && return 0
   awk '/^(error|warning|info): |^[^ ]+\.lean:[0-9]+:[0-9]+: / {if (m != "") print m; m = $0; next}
        {m = m " " $0}
        END {if (m != "") print m}' "$1" | grep -qE "$RES_HEART"
@@ -102,8 +110,15 @@ require_a0() {
   fi
   log "A0: $A0 adds Amendment 0"
 }
-# in_a0 VALUE: VALUE occurs in a line that A0 adds.
-in_a0() { git -C "$REPO" show --format= "$A0" | grep '^+' | grep -qF -- "$1"; }
+# in_a0 KEY VALUE: A0 adds to PREREGISTRATION.md exactly one line `t7-value KEY <v>` (three
+# fields), and <v> is VALUE. The value itself is compared, not a substring of the added lines.
+in_a0() {
+  local pr=research/offer-interface-trial-7/PREREGISTRATION.md lines
+  lines=$(git -C "$REPO" show --format= "$A0" -- "$pr" | sed -n 's/^+t7-value //p' \
+    | awk -v k="$1" '$1 == k')
+  [ -n "$lines" ] && [ "$(wc -l <<< "$lines")" -eq 1 ] || return 1
+  awk -v v="$2" 'NF == 2 && $2 == v {ok = 1} END {exit !ok}' <<< "$lines"
+}
 
 manifest() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum); }
 
@@ -111,12 +126,12 @@ manifest() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum);
 check_i1() { # F_CHECKOUT
   [ "$(git -C "$1" rev-parse HEAD)" = "$F" ] || die "I1: $1 is not at F"
   [ "$(git -C "$1" rev-parse "$F^{tree}")" = "$F_TREE" ] || die "I1: F's tree is not $F_TREE"
-  in_a0 "$F_TREE" || die "I1: F's tree id is not in Amendment 0"
+  in_a0 f-tree "$F_TREE" || die "I1: F's tree id is not in Amendment 0"
   git -C "$1" diff --quiet "$F" || die "I1: F's checkout has a change"
   local p b n=0
   while IFS=$'\t' read -r p b; do
     [ "$(git -C "$1" rev-parse "$F:$p")" = "$b" ] || die "I1: the blob of $p is not $b"
-    in_a0 "$b" || die "I1: the blob $b of $p is not in Amendment 0"
+    in_a0 "blob:$p" "$b" || die "I1: the blob $b of $p is not in Amendment 0"
     n=$((n + 1))
   done < "$P3/integrity/blobs.tsv"
   log "I1: tree and $n blobs equal Amendment 0"
@@ -152,12 +167,12 @@ check_i6() { # PHASE_M_TABLE (or -) REF_COMMIT (or -)
   (cd "$P3" && sha256sum --quiet -c SHA256) || die "I6: a P3 text differs from p3/SHA256"
   git -C "$REPO" diff --quiet HEAD -- "$TRIAL" || die "I6: the trial directory has an uncommitted change"
   [ "$(sha256sum < "$TRIAL/spec/SPEC.md" | cut -c1-64)" = "$SPEC_SHA" ] || die "I6: SPEC.md's hash"
-  in_a0 "$(sha256sum < "$P3/SHA256" | cut -c1-64)" || die "I6: p3/SHA256's hash is not in Amendment 0"
+  in_a0 p3-sha256 "$(sha256sum < "$P3/SHA256" | cut -c1-64)" || die "I6: p3/SHA256's hash is not in Amendment 0"
   if [ "$1" != - ]; then
     git -C "$REPO" ls-files --error-unmatch "$1" > /dev/null 2>&1 || die "I6: $1 is not committed"
   fi
   if [ "$2" != - ]; then check_reference "$2"; fi
-  log "I6: P3 texts, SPEC.md${1:+, the Phase M table}${2:+, the reference} equal those committed"
+  log "I6: P3 texts, SPEC.md$([ "$1" != - ] && echo ', the Phase M table')$([ "$2" != - ] && echo ', the reference') equal those committed"
 }
 # check_reference REF_COMMIT: section 4.2, "its SHA-256 is committed before any grid output".
 check_reference() {
@@ -171,7 +186,7 @@ check_reference() {
   log "reference: its hash is committed at $1 and matches"
 }
 check_i8() { # CACHE MANIFEST WHEN
-  in_a0 "$(sha256sum < "$2" | cut -c1-64)" || die "I8: the manifest's hash is not in Amendment 0"
+  in_a0 manifest-sha256 "$(sha256sum < "$2" | cut -c1-64)" || die "I8: the manifest's hash is not in Amendment 0"
   manifest "$1" | cmp -s - "$2" || die "I8: the cache's manifest differs from the registered one ($3)"
   log "I8: the cache's manifest equals the registered manifest ($3)"
 }
@@ -193,7 +208,8 @@ cache_in() { # CHECKOUT: copy the pinned cache in (the cache itself is never wri
 phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
   local fco=$1 out="$TRIAL/results/phase-m" row tag w rc decl file es first deg builds t0 t1
   mkdir -p "$out"; [ -e "$out/table.tsv" ] && die "$out/table.tsv exists"
-  check_i1 "$fco"; check_i8 "$2" "$3" before
+  # I6 first: no mutant is built from P3 texts that differ from those registered.
+  check_i6 - -; check_i1 "$fco"; check_i8 "$2" "$3" before
   printf 'row\tapplies\tdefinition_elaborates\tfirst_error\tlibrary_builds\terror_set\tbuild_s\n' \
     > "$out/table.tsv"
   for row in $LIBRARY_ROWS; do
@@ -208,7 +224,17 @@ phase_m() { # F_CHECKOUT CACHE MANIFEST SCRATCH
       read -r file decl < <(awk -v r="$row" '$1 == "--" && $2 == "wrapper" && $3 == r {print $4, $5}' \
         "$P3/lean/OfferTrial/T7Wrappers.lean")
       es=$(python3 -I "$P3/tools/errset.py" "$out/$tag.build.log" "$w" --names 2>/dev/null | paste -sd';' -)
-      if grep -qxF "Evidentc.Realization.$decl" <(tr ';' '\n' <<< "$es"); then deg=no; else deg=yes; fi
+      # The mutated definition elaborates unless ES attributes an error to it: a line
+      # `error set: <name> (<file>)` with <file> the mutated file and <name> the declaration in
+      # one of the two namespaces of F's files (`Evidentc.Realization`, and
+      # `Evidentc.Realization.Selection` for `KeyOrder.least`). ES prints a private name (A12's
+      # `select`) with its namespace and without Lean's `_private` prefix.
+      if python3 -I "$P3/tools/errset.py" "$out/$tag.build.log" "$w" 2>/dev/null | awk -v f="$file" \
+          -v a="Evidentc.Realization.$decl" -v b="Evidentc.Realization.Selection.$decl" '
+          $1 == "error" && $2 == "set:" && NF == 4 {
+            g = $4; gsub(/^\(|\)$/, "", g); sub(/^(\.\/)+/, "", g)
+            if (($3 == a || $3 == b) && g == f) ok = 1 }
+          END {exit !ok}'; then deg=no; else deg=yes; fi
       first=$(grep -m1 -E "error: (\./)*$file:" "$out/$tag.build.log" | tr '\t' ' ' | cut -c1-300)
       builds=$([ "$rc" -eq 0 ] && echo yes || echo no)
       printf '%s\tyes\t%s\t%s\t%s\t%s\t%s\n' "$row" "$deg" "${first:--}" "$builds" "${es:--}" \
@@ -240,6 +266,57 @@ lean_step() { # NAME LOG COMMAND...: a Lean step of run 1; a failure is classifi
   return 0
 }
 
+# --- instrument self-tests and B1 (sections 6.2, 7.1) ---------------------------------------------
+# selftests_text OUT: compare.py's, ES's and the reference's self-tests (no build).
+selftests_text() {
+  local out=$1 s="$TRIAL_TMPDIR/selftests"
+  rm -rf "$s"; mkdir -p "$s"
+  (cd "$P3/tools" && python3 -I compare.py --selftest) > "$out/selftest-compare.txt" 2>&1
+  log "self-test compare.py: rc=$? (0 required)"
+  # ES: as trial 6's check.sh:329-344 (8c213a9; p1c/PROBLEMS.md, ES): E's Select.lean with M6
+  # applied by trial 6's mutate.py, then ES on the L6 section of trial 5's run-2 log (92b53fd).
+  local root="$s/es-root" t6=research/selection-own-properties-trial-6
+  mkdir -p "$root/Evidentc/Realization" "$s/t6"
+  git -C "$REPO" show "$E:Evidentc/Realization/Select.lean" > "$root/Evidentc/Realization/Select.lean"
+  git -C "$REPO" show "8c213a9:$t6/tools/mutate.py" > "$s/t6/mutate.py"
+  git -C "$REPO" show "8c213a9:$t6/expected/es_selftest.txt" > "$s/es_selftest.txt"
+  git -C "$REPO" show "92b53fd:research/realization-offer-trial-2/results/5dfdbac+worktree.log" \
+    | awk '/^### check.sh mutation L6/ {on=1; next} /^### check.sh mutation L7/ {on=0} on' > "$s/L6-section.log"
+  if python3 -I "$s/t6/mutate.py" M6 "$root" > "$s/m6.txt" 2>&1; then
+    python3 -I "$P3/tools/errset.py" "$s/L6-section.log" "$root" --names > "$out/selftest-es.txt"
+    cmp -s "$out/selftest-es.txt" "$s/es_selftest.txt"; log "self-test ES: cmp rc=$? (0 required)"
+  else
+    log "self-test ES: M6 does not apply to E's Select.lean (the self-test fails)"
+  fi
+  # The reference's self-test (P7: cells H1 to H16 and H18 to H25 of SPEC.md, section 2).
+  python3 -I "$TRIAL/reference/offer_ref.py" --selftest > "$out/selftest-reference.txt" 2>&1
+  log "self-test reference: rc=$? (0 required)"
+}
+
+# b1 OUT F_CHECKOUT MAIN_CHECKOUT: tool E's self-test (trial 5's), then tool E at main and at F
+# over the modules of `tools/b1.py modules`, compared with B1-EXPECTED.tsv by `tools/b1.py check`.
+b1() {
+  local out=$1 fco=$2 mco=$3 t4="$TRIAL_TMPDIR/t4" t5="$TRIAL_TMPDIR/t5" mods
+  rm -rf "$t4" "$t5"; mkdir -p "$t4/oracle/stmtdiff" "$t5/expected"
+  cp "$P3/tools/toolE/StmtDiff.lean" "$P3/tools/toolE/selftest.sh" "$t4/oracle/stmtdiff/"
+  git -C "$REPO" show "92b53fd:research/realization-offer-trial-2/expected/stmtdiff_selftest.diff" \
+    > "$t5/expected/stmtdiff_selftest.diff"
+  step toole-selftest "$out/selftest-toole.log" bash "$TRIAL/p1c/tools/toole_selftest.sh" \
+    "$mco" "$TRIAL_TMPDIR/toole-scratch" "$t4" "$t5" "$REPO"
+  log "self-test tool E: rc=$? (0 required)"
+  python3 -I "$P3/tools/b1.py" modules "$REPO" "$MAIN" > "$out/b1-modules-main.txt" || die "b1.py modules"
+  python3 -I "$P3/tools/b1.py" modules "$REPO" "$F" > "$out/b1-modules-F.txt" || die "b1.py modules"
+  mods=$(paste -sd' ' "$out/b1-modules-main.txt")
+  step toole-main "$out/toole-main.log" bash -c \
+    "cd '$mco' && lake env lean --run '$P3/tools/toolE/StmtDiff.lean' $mods > '$out/toole-main.txt'"
+  mods=$(paste -sd' ' "$out/b1-modules-F.txt")
+  step toole-F "$out/toole-F.log" bash -c \
+    "cd '$fco' && lake env lean --run '$P3/tools/toolE/StmtDiff.lean' $mods > '$out/toole-F.txt'"
+  python3 -I "$P3/tools/b1.py" check "$REPO" "$P3/B1-EXPECTED.tsv" "$out/toole-main.txt" "$out/toole-F.txt" \
+    > "$out/b1-check.txt" 2>&1
+  log "B1: b1.py check rc=$? ($(tail -1 "$out/b1-check.txt"))"
+}
+
 run1() { # A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
   local fco=$2 mco=$3 cache=$4 man=$5 pr=$7 refc=$8 out="$TRIAL/results/run1" row tag rc
   mkdir -p "$out"; [ -e "$out/grid-F.jsonl" ] && die "$out exists from an earlier run"
@@ -247,18 +324,33 @@ run1() { # A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
   check_i1 "$fco"; check_i2 "$fco" "$pr"; check_i3_i5 "$fco"
   check_i6 "$TRIAL/results/phase-m/table.tsv" "$refc"; check_i8 "$cache" "$man" before
   log "I7: full ids checked; LC_ALL=$LC_ALL; no GIT_, LAKE_ or ELAN_ variable from the caller"
-  package F "$fco"; cache_in "$fco"
-  # Part (a), B2's axioms, B5 (each module built separately: one failure does not hide another).
-  for m in T7Stmt T7SpecDef T7Wrappers T7 T7Spec T7Chain T7Grid T7Out; do
-    lean_step "build-$m" "$out/build-$m.log" bash -c "cd '$PKG' && lake build OfferTrial.$m"
+  # B7: the instrument self-tests that need no build (section 7.1).
+  selftests_text "$out"
+  # B1: main is built (BM-warm), tool E's self-test, then tool E at main and at F.
+  cache_in "$fco"
+  step build-main "$out/build-main.log" bash -c "cd '$mco' && lake build"; log "build main: rc=$?"
+  b1 "$out" "$fco" "$mco"
+  package F "$fco"
+  # Part (a), B2's axioms, B5: each module is built on its own, one row per outcome module, so a
+  # failure stops only its own row (p3/README.md, "Modules").
+  local m n
+  for m in $LEAN_BASE $LEAN_OUTCOME T7Grid T7Out; do
+    lean_step "build-${m//\//-}" "$out/build-${m//\//-}.log" bash -c "cd '$PKG' && lake build OfferTrial.${m//\//.}"
   done
-  python3 -I "$P3/tools/errset.py" "$out/build-T7.log" "$PKG" --quote > "$out/es-T7.txt" 2>&1
-  python3 -I "$P3/tools/errset.py" "$out/build-T7Chain.log" "$PKG" --quote > "$out/es-T7Chain.txt" 2>&1
-  python3 -I "$P3/tools/errset.py" "$out/build-T7Spec.log" "$PKG" --quote > "$out/es-T7Spec.txt" 2>&1
-  lean_step axioms "$out/axioms.log" bash -c "cd '$PKG' && lake env lean mains/T7Axioms.lean"
-  python3 -I "$P3/tools/axioms.py" "$out/axioms.log" > "$out/axioms.check.txt"; log "axioms: rc=$?"
+  for m in $LEAN_OUTCOME; do
+    python3 -I "$P3/tools/errset.py" "$out/build-${m//\//-}.log" "$PKG" --quote > "$out/es-${m//\//-}.txt" 2>&1
+  done
+  for m in "$P3"/lean/mains/axioms/*.lean; do
+    m=$(basename "$m" .lean)
+    n=$(grep -o 'count <output> [0-9]*' "$P3/lean/mains/axioms/$m.lean" | grep -o '[0-9]*$')
+    lean_step "axioms-$m" "$out/axioms-$m.log" bash -c "cd '$PKG' && lake env lean mains/axioms/$m.lean"
+    python3 -I "$P3/tools/shards.py" count "$out/axioms-$m.log" "$n" > "$out/axioms-$m.check.txt" 2>&1
+    log "axioms $m: shards.py count rc=$? (0 required: $n reports, no axiom outside the three)"
+  done
   lean_step is-rows "$out/is-rows.log" bash -c "cd '$PKG' && lake env lean --run mains/T7Meta.lean rows"
-  lean_step sc-spec "$out/sc-spec.log" bash -c "cd '$PKG' && lake env lean --run mains/T7Meta.lean spec"
+  for m in DU DF CC PS AE; do
+    lean_step "sc-spec-$m" "$out/sc-spec-$m.log" bash -c "cd '$PKG' && lake env lean --run mains/T7Meta.lean spec $m"
+  done
   # B2: F's own check.
   step check-sh "$out/check-sh.log" bash -c "cd '$fco' && tests/library/check.sh"; log "B2 check.sh: rc=$?"
   # B3: the grid, after the reference's hash is committed (section 4.2; checked in I6 above).
@@ -269,6 +361,11 @@ run1() { # A0 F_CHECKOUT MAIN_CHECKOUT CACHE MANIFEST SCRATCH PR_REF REF_COMMIT
     "python3 -I '$TRIAL/reference/offer_ref.py' '$out/cells.tsv' > '$out/reference.jsonl'"
   step compare-B3 "$out/compare-B3.txt" python3 -I "$P3/tools/compare.py" \
     "$out/reference.jsonl" "$out/grid-F.jsonl"; log "B3: compare.py rc=$? ($(tail -1 "$out/compare-B3.txt"))"
+  # B6: the positive controls of section 6.3, at F and in the reference.
+  step positive-F "$out/positive-F.txt" python3 -I "$P3/tools/positive.py" "$out/grid-F.jsonl"
+  log "B6 at F: positive.py rc=$? ($(tail -1 "$out/positive-F.txt"))"
+  step positive-ref "$out/positive-ref.txt" python3 -I "$P3/tools/positive.py" "$out/reference.jsonl"
+  log "B6 in the reference: positive.py rc=$? ($(tail -1 "$out/positive-ref.txt"))"
   # B4: the identity control, then the 18 output mutants (OUTPUT-MUTANTS.md).
   lean_step out-F "$out/out-F.log" bash -c \
     "cd '$PKG' && lake env lean --run mains/T7OutPrint.lean F '$out/cells.tsv' '$out/out-F.jsonl'"
@@ -325,17 +422,20 @@ print(json.dumps(o["mode"]), json.dumps(o["list"]))' "$out/reference.jsonl" "$c/
   rc=$?; log "control comparison: rc=$rc, $(grep -c '^DIFF' "$out/control-compare.txt") DIFF lines" \
     "(flagged when rc 1 and one DIFF line naming $(cat "$c/changed-cell.txt"))"
   # Wrong reference: the registered faulty variant disagrees with F on at least one cell.
-  if [ -f "$TRIAL/reference/offer_ref_faulty.py" ]; then
-    python3 -I "$TRIAL/reference/offer_ref_faulty.py" "$out/cells.tsv" > "$c/faulty.jsonl"
-    python3 -I "$P3/tools/compare.py" "$c/faulty.jsonl" "$out/grid-F.jsonl" > "$out/control-faulty.txt"
-    log "control wrong-reference: compare.py rc=$? (flagged when 1)"
-  else
-    log "control wrong-reference: reference/offer_ref_faulty.py is missing (the control is not run)"
-  fi
-  # Extra axiom: flagged by the axiom check.
+  [ -f "$TRIAL/reference/offer_ref_faulty.py" ] \
+    || die "control wrong-reference: reference/offer_ref_faulty.py is missing (B7 cannot be run)"
+  grep -q ' offer_ref_faulty.py$' "$TRIAL_TMPDIR/ref.SHA256" \
+    || die "control wrong-reference: reference/SHA256 does not list offer_ref_faulty.py"
+  python3 -I "$TRIAL/reference/offer_ref_faulty.py" "$out/cells.tsv" > "$c/faulty.jsonl"
+  python3 -I "$P3/tools/compare.py" "$c/faulty.jsonl" "$out/grid-F.jsonl" > "$out/control-faulty.txt"
+  log "control wrong-reference: compare.py rc=$? (flagged when 1)"
+  # Extra axiom: flagged by the axiom check (one report expected; the extra axiom fails it).
   (cd "$PKG" && lake env lean "$P3/lean/controls/ExtraAxiom.lean") > "$c/extra-axiom.log" 2>&1
-  python3 -I "$P3/tools/axioms.py" "$c/extra-axiom.log" > "$out/control-extra-axiom.txt"
-  log "control extra-axiom: axioms.py rc=$? (flagged when 1)"
+  python3 -I "$P3/tools/shards.py" count "$c/extra-axiom.log" 1 > "$out/control-extra-axiom.txt" 2>&1
+  log "control extra-axiom: shards.py rc=$? (flagged when 1)"
+  # Wrapped report: a report with sorryAx on a continuation line is still read (flagged when 1).
+  python3 -I "$P3/tools/shards.py" count "$P3/controls/wrapped-sorry.txt" 1 > "$out/control-wrapped.txt" 2>&1
+  log "control wrapped-report: shards.py rc=$? (flagged when 1)"
   # Import scan: a copy of the reference that imports a trial module is flagged.
   printf 'import grid\n' | cat - "$TRIAL/reference/offer_ref.py" > "$c/offer_ref_import.py"
   for f in "$TRIAL/reference/offer_ref.py" "$c/offer_ref_import.py"; do
@@ -349,8 +449,8 @@ print("imports outside the standard library:", bad or "none")
 sys.exit(1 if bad else 0)' "$f"
     log "import scan $(basename "$f"): rc=$? (the reference 0; the scratch copy flagged when 1)"
   done
-  # Selectivity control: the NStmtEq_* theorems of T7Spec.lean (built and printed above).
-  log "control selectivity: NStmtEq_* in build-T7Spec.log and axioms.log"
+  # Selectivity control: the NStmtEq_* theorems of Eq/*.lean (built and printed above).
+  log "control selectivity: NStmtEq_* in build-Eq-*.log and axioms-Eq_*.log"
   # Guard twins: the trial files have no #guard (p3/README.md), so there is no twin to run.
   log "control guard-twins: $(grep -rl '#guard' "$P3/lean" | wc -l) files with #guard"
 }

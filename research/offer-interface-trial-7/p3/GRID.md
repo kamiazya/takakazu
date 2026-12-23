@@ -106,7 +106,11 @@ key whose value is a JSON string:
 **The reference's interface** (section 4.2, `reference/offer_ref.py`):
 `python3 -I reference/offer_ref.py CELLS.tsv > OUT.jsonl`. It reads the input above and writes
 the output above. `run.sh run1` calls it this way. The faulty variant of section 6.4, "Wrong
-reference", is `reference/offer_ref_faulty.py`, with the same interface.
+reference", is `reference/offer_ref_faulty.py`, with the same interface. The reference's
+self-test (section 6.3, P7) is `python3 -I reference/offer_ref.py --selftest`: it exits 0 only
+when the reference reproduces SPEC.md's cells H1 to H16 and H18 to H25 (SPEC.md, section 2), and
+non-zero otherwise. How it holds those cells is the reference's own choice. This interface is
+fixed in P3, because the preregistration does not name one (a choice, for review).
 
 The subject text is compared by equality only, as a class: `own` (the subject of the offer's own
 code at its site), `other`, or `-` (none).

@@ -225,7 +225,7 @@ def rustFitting : (directAt .rust).Fitting :=
 /-- One candidate with the key `[0]`, listed twice in A12. -/
 def dupCand : Candidate (List Nat) := { key := [0], subject := "a", values := [], claims := [] }
 
-/-! ## The literal inputs of the B-own chain rows (`T7Chain.lean`; section 5.4.1) -/
+/-! ## The literal inputs of the B-own chain rows (`T7ChainDefs.lean`, `Neg/O6_SF.lean`, `Neg/O8_SF.lean`, `Neg/O7_GOS.lean`; section 5.4.1) -/
 
 /-- The code of `direct` in Rust under `"scale"` (the error branch does not occur). -/
 def directCode : Code :=

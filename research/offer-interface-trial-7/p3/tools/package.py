@@ -9,18 +9,31 @@ below the root of a checkout of COMMIT, as trial 4's templates require (`path = 
 `lean/lakefile.toml.in` to `lakefile.toml` (with `globs = ["OfferTrial.+"]` added after the
 library's name, as trial 4's `tools/modules.py` does), `lean/lake-manifest.json.in` to
 `lake-manifest.json`, `lean/lean-toolchain`, the modules of the commit into DESTDIR/OfferTrial and
-its files of `lean/mains/` into DESTDIR/mains, byte for byte (the table below). Prints what it copied.
+its files of `lean/mains/` into DESTDIR/mains, byte for byte (the table below). A module is named
+by its path below `OfferTrial/` without `.lean` (`Neg/A1` is the module `OfferTrial.Neg.A1`); a
+main by its path below `mains/` (`axioms/Neg_A1`). Prints what it copied.
 """
 import shutil
 import sys
 from pathlib import Path
 
+# The outcome modules, one row each (p3/README.md, "Modules").
+NEG = ["A1", "A2", "A3", "A4", "A5_AL", "A5_AE", "A6", "A7", "A8", "A9", "A10", "A11", "A12",
+       "O6_CV", "O6_SF", "O8_SF", "O7_GOS"]
+SPEC = ["DU", "DF", "CC", "PS", "AE"]
+EQ = ["Fit", "Cover", "Plan", "Asks"]
+OUTCOME = ([f"Neg/{r}" for r in NEG] + [f"SpecT/{r}" for r in SPEC] + [f"Sel/{r}" for r in SPEC] +
+           [f"Eq/{r}" for r in EQ] + ["T7ChainF"])
+AXIOMS = ([f"axioms/Neg_{r}" for r in NEG] + [f"axioms/SpecT_{r}" for r in SPEC] +
+          [f"axioms/Sel_{r}" for r in SPEC] + [f"axioms/Eq_{r}" for r in EQ] +
+          ["axioms/ChainF", "axioms/ChainDefs"])
+
 # commit -> (modules, mains)
 TABLE = {
     "main": (["T7Fixtures"], ["T7Meta"]),
-    "F": (["T7Stmt", "T7SpecDef", "T7Wrappers", "T7", "T7Spec", "T7Chain", "T7Fixtures", "T7Grid",
-           "T7Out"],
-          ["T7Meta", "T7Axioms", "T7GridPrint", "T7OutPrint"]),
+    "F": (["T7Stmt", "T7SpecDef", "T7Wrappers", "T7ChainDefs", "T7Fixtures", "T7Grid", "T7Out"] +
+          OUTCOME,
+          ["T7Meta", "T7GridPrint", "T7OutPrint"] + AXIOMS),
 }
 
 
@@ -41,10 +54,10 @@ def main():
     shutil.copy(src / "lake-manifest.json.in", dst / "lake-manifest.json")
     shutil.copy(src / "lean-toolchain", dst / "lean-toolchain")
     modules, mains = TABLE[comb]
-    for m in modules:
-        shutil.copy(src / "OfferTrial" / f"{m}.lean", dst / "OfferTrial" / f"{m}.lean")
-    for m in mains:
-        shutil.copy(src / "mains" / f"{m}.lean", dst / "mains" / f"{m}.lean")
+    for d, names in (("OfferTrial", modules), ("mains", mains)):
+        for m in names:
+            (dst / d / m).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src / d / f"{m}.lean", dst / d / f"{m}.lean")
     print(f"{comb}: modules {' '.join(modules)}; mains {' '.join(mains)}")
     return 0
 

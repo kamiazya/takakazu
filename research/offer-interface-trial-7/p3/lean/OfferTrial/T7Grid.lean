@@ -55,6 +55,8 @@ structure Params where
   le : CandidateId → CandidateId → Bool
   selectWith : Assurance.Profile → Quality.Requirement → List (Candidate CandidateId) →
     Selection.Record CandidateId
+  collect : List (Offer scale needSmall wordConvention) →
+    Except (List Collision) (List (Offer scale needSmall wordConvention))
   generate : GenerationInput scale needSmall wordConvention →
     Option (Except Offer.GenerationRefusal (Offer.Generated scale needSmall wordConvention))
 
@@ -68,6 +70,7 @@ def Params.F : Params where
   candidateId := Offer.candidateId
   le := CandidateId.order.le
   selectWith := selectWith CandidateId.order
+  collect := Offer.collect
   generate := fun input => some (Offer.generate input)
 
 /-! ## The axis sets (GRID.md) -/
@@ -357,17 +360,18 @@ def refusalText : Offer.RefusalReason → String
   | .missingObjective mt => s!"missingObjective {mt.name}"
   | .notChosen => "notChosen"
 
-def idText (s : Site) (k : CandidateId) : String :=
-  if k == (directAt s).candidateId then "direct-here"
-  else if k == (directAt (otherSite s)).candidateId then "direct-other"
-  else if k == (splitAt s).candidateId then "split-here"
+/-- The name of a `CandidateId`, by the `CandidateId`s that `P` gives the named offers. -/
+def idText (P : Params) (s : Site) (k : CandidateId) : String :=
+  if k == P.candidateId (directAt s) then "direct-here"
+  else if k == P.candidateId (directAt (otherSite s)) then "direct-other"
+  else if k == P.candidateId (splitAt s) then "split-here"
   else "unnamed"
 
-def droppedText (s : Site) (dr : List (CandidateId × DropReason)) : String :=
-  listText (fun d => s!"({idText s d.1},{dropText d.2})") dr
+def droppedText (P : Params) (s : Site) (dr : List (CandidateId × DropReason)) : String :=
+  listText (fun d => s!"({idText P s d.1},{dropText d.2})") dr
 
-def collisionText (s : Site) (c : Collision) : String :=
-  s!"({idText s c.id},{listText id c.labels})"
+def collisionText (P : Params) (s : Site) (c : Collision) : String :=
+  s!"({idText P s c.id},{listText id c.labels})"
 
 def cellG (P : Params) (ix : List Nat) : List (String × String) :=
   match ix with
@@ -384,20 +388,20 @@ def cellG (P : Params) (ix : List Nat) : List (String × String) :=
         quality := leastFirst
         profile := profiles.getD pi []
         offers }
-    let collect := match Offer.collect offers with
-      | .error cs => s!"collisions {listText (collisionText s) cs}"
+    let collect := match P.collect offers with
+      | .error cs => s!"collisions {listText (collisionText P s) cs}"
       | .ok os => s!"ok {listText (·.label) os}"
     let gen := match P.generate input with
       | none => "not-produced"
-      | some (.error (.collisions cs)) => s!"refused collisions {listText (collisionText s) cs}"
+      | some (.error (.collisions cs)) => s!"refused collisions {listText (collisionText P s) cs}"
       | some (.error (.selection r dr why)) =>
-        s!"refused selection {refusalText why} {decisionText r.decision} {droppedText s dr}"
+        s!"refused selection {refusalText why} {decisionText r.decision} {droppedText P s dr}"
       | some (.error .profileUnsupported) => "refused profileUnsupported"
       | some (.ok g) =>
         let own := some (subject g.chosen.offer.site g.code.print)
-        s!"chosen {idText s g.record.chosen} " ++
+        s!"chosen {idText P s g.record.chosen} " ++
           s!"support {listText (fun p => s!"({p.1.claim},{reprStr p.1.required},{classOf own p.1.subject})") g.record.support} " ++
-          s!"dropped {droppedText s g.record.dropped} merged {listText id g.record.merged}"
+          s!"dropped {droppedText P s g.record.dropped} merged {listText id g.record.merged}"
     [("collect", collect), ("generate", gen)]
   | _ => [("malformed", "")]
 

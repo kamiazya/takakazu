@@ -9,12 +9,16 @@ taking the rows as data instead of trial 6's fixed names. DP and the forbidden-l
 
 Usage (from the root of the trial package):
   lake env lean --run mains/T7Meta.lean fixtures   -- at `main`, module OfferTrial.T7Fixtures
-  lake env lean --run mains/T7Meta.lean rows       -- at F, module OfferTrial.T7 (IS)
-  lake env lean --run mains/T7Meta.lean spec       -- at F, OfferTrial.T7Spec and T7Fixtures (SC)
+  lake env lean --run mains/T7Meta.lean rows       -- at F, module OfferTrial.T7Stmt (IS)
+  lake env lean --run mains/T7Meta.lean spec ROW   -- at F, OfferTrial.SpecT.ROW and T7Fixtures (SC)
+
+IS reads only `T7Stmt.lean` (the statements and the listed theorems), so no outcome row can stop
+it. SC runs on one soundness row at a time (ROW: DU, DF, CC, PS or AE), so a row that does not
+elaborate stops only its own check.
 
 Prints one line per check, beginning with `PASS `, `FAIL ` or `INCOMPLETE `; `SC-path` and
 `SC-unfit` lines are descriptive. Exits 0 when no line is `FAIL` or `INCOMPLETE`, 1 otherwise,
-and 2 on a usage error. SC at F runs on the soundness rows of `T7Spec.lean` that P3 wrote; the
+and 2 on a usage error. SC at F runs on the soundness rows of `SpecT/*.lean` that P3 wrote; the
 others are open (p3/README.md, "Open").
 Written for Lean 4 v4.36.0 against core APIs only (`import Lean`). Not elaborated when written.
 -/
@@ -43,7 +47,7 @@ structure ISRow where
   isDef : Name
   stmts : List Name
 
-/-- The IS rows at F (one for each listed theorem a negation of `T7.lean` is written against). -/
+/-- The IS rows at F (one for each listed theorem a negation of `Neg/` is written against). -/
 def rowsF : List ISRow := [
   ⟨"A1 decideFit_unknown", rz "decideFit_unknown", t7 "IS_DU", [t7 "StmtDU"]⟩,
   ⟨"A2 decideFit_fits_iff", rz "decideFit_fits_iff", t7 "IS_DF", [t7 "StmtDF"]⟩,
@@ -285,16 +289,16 @@ def scFlaggedF : List Name :=
     "Offer.generate_ok", "Offer.generate_perm", "Offer.generate_collision",
     "Offer.generate_further"].map rz) ++ [`sorryAx]
 
-/-- The soundness rows of `T7Spec.lean`. -/
-def specRows : List String := ["Spec_DU", "Spec_DF", "Spec_CC", "Spec_PS", "Spec_AE"]
+/-- The soundness rows of `SpecT/*.lean`, by their module's name. -/
+def specRows : List String := ["DU", "DF", "CC", "PS", "AE"]
 
-/-- SC at F: first its two controls on the fixtures (built at F as well), then the rows. -/
-def runSpec : MetaM Nat := do
+/-- SC at F: first its two controls on the fixtures (built at F as well), then the row `row`. -/
+def runSpec (row : String) : MetaM Nat := do
   IO.println "== SC controls (fixtures), in the same run"
   let ctl ← runSCFixtures
   let mut fails := ctl
-  IO.println "== SC at F: the soundness rows"
-  for r in specRows do
+  IO.println "== SC at F: the soundness row"
+  for r in [s!"Spec_{row}"] do
     let o ← sc scFlaggedF (t7 r)
     printSC r o
     if ctl != 0 then
@@ -313,28 +317,28 @@ def runRows : MetaM Nat := do
   IO.println "== IS at F: the type of each listed theorem against its statement at F's functions"
   runISAccept rowsF
 
-def run (mode : String) : MetaM Nat :=
-  if mode == "fixtures" then runFixtures else if mode == "spec" then runSpec else runRows
+def run (mode row : String) : MetaM Nat :=
+  if mode == "fixtures" then runFixtures else if mode == "spec" then runSpec row else runRows
 
 def main (args : List String) : IO UInt32 := do
-  let mode := match args with
-    | ["fixtures"] => "fixtures"
-    | ["rows"] => "rows"
-    | ["spec"] => "spec"
-    | _ => ""
+  let (mode, row) := match args with
+    | ["fixtures"] => ("fixtures", "")
+    | ["rows"] => ("rows", "")
+    | ["spec", r] => if specRows.contains r then ("spec", r) else ("", "")
+    | _ => ("", "")
   if mode == "" then
-    IO.eprintln "usage: lake env lean --run mains/T7Meta.lean fixtures|rows|spec"
+    IO.eprintln "usage: lake env lean --run mains/T7Meta.lean fixtures|rows|spec DU|DF|CC|PS|AE"
     return 2
   let mods := if mode == "fixtures" then ["OfferTrial.T7Fixtures"]
-    else if mode == "spec" then ["OfferTrial.T7Spec", "OfferTrial.T7Fixtures"]
-    else ["OfferTrial.T7"]
+    else if mode == "spec" then [s!"OfferTrial.SpecT.{row}", "OfferTrial.T7Fixtures"]
+    else ["OfferTrial.T7Stmt"]
   try
     initSearchPath (← findSysroot)
     let env ← importModules (mods.toArray.map fun m => ({ module := strName m } : Import)) {}
     let ctx : Core.Context := {
       fileName := "<t7meta>", fileMap := default, options := {}, maxHeartbeats := 0 }
     let st : Core.State := { env := env }
-    let (fails, _, _) ← (run mode).toIO ctx st
+    let (fails, _, _) ← (run mode row).toIO ctx st
     IO.println s!"T7Meta {mode}: {fails} failing or incomplete"
     return if fails == 0 then 0 else 1
   catch e =>

@@ -49,9 +49,25 @@ property that H2 changes. This is recorded and not repaired: H2 has no part (a) 
 becomes false, so the mutated library is not expected to build. In the grid, group G's list
 `[direct@s, copy@s]` is the cell that reaches the change (GRID.md).
 
+**H2's output in group G: the collect chain copied with `candidateId` as a parameter.** The
+earlier draft produced H2's output in group I only, and it predicted by reading that H2 would not
+be caught by B4: group I has no label `"copy"`, and group G read F's `Offer.candidateId` through
+`Offer.collect`. **This copy was decided after that prediction had been read.** It repairs a
+defect of the mechanism of `OUTPUT-MUTANTS.md`: the printer's parameters did not reach the
+function the mutant changes. It changes no target, replacement, pairing, cell or label.
+`T7Out.lean` copies `Offer.withId`, `Offer.classify`, `Offer.outcomes` and `Offer.collect`
+(`Collect.lean`:79-110 at F) as `withIdVia` … `collectVia`, with `candidateId` as the parameter
+`cid`. Each is marked `-- derived` with what differs. `Grid.Params` has a field `collect`
+(`Params.F`: `Offer.collect`), and H2's parameters set `collect := collectVia candidateIdH2`. The
+feasible chain and the generation also read `candidateId` (`Feasible.lean`:167, :218, :277), and
+they are not copied with it. So H2's `generate` field is `not-produced`, and only `collect` is
+compared in G. The identity control uses `collectVia Offer.candidateId`, so the copy is compared
+with F's `Offer.collect` on every cell of G. Whether H2 is caught is decided in run 1. Nothing
+here predicts it.
+
 ## 2. The B-own rows through `selectFeasible` and `generate` (O6, O7, O8′)
 
-**Chosen: proposal (a), copy the chain.** It is in `lean/OfferTrial/T7Chain.lean`.
+**Chosen: proposal (a), copy the chain.** It is in `lean/OfferTrial/T7ChainDefs.lean` (the copies and lemmas, no outcome row), `T7ChainF.lean` (`ChainF_SF`, `ChainF_GOS`) and the negations `Neg/O6_SF.lean`, `Neg/O8_SF.lean`, `Neg/O7_GOS.lean`, one per module.
 
 **Reason.** It is the only proposal that negates the named theorems themselves, so it meets
 section 5.1's pairing as written.
@@ -89,7 +105,7 @@ section 5.1's pairing as written.
   feasibleProfileO6) (feasibleOffersVia …) (feasibleRecordVia …) (droppedVia …)`, `N_O8_SF` in the
   same form with `feasibleProfileO8`, and
   `N_O7_GOS : ¬ StmtGOS (generateVia feasibleProfileO7 check_of_selectedO7)`.
-  `N_O6_CV` (`T7.lean`) remains for `check_of_valid`.
+  `N_O6_CV` (`Neg/O6_CV.lean`) remains for `check_of_valid`.
 
 **Limits, kept in the record.**
 - A re-proof that fails for a reason that has nothing to do with the mutation counts as "not

@@ -10,7 +10,8 @@ None of it has been elaborated or run.
 The grid printer of B3 (`lean/OfferTrial/T7Grid.lean`, `Grid.cell`) takes the functions it
 computes with as one parameter, `Grid.Params`. Its fields are `coverCheck`, `decideFit`, `plan`,
 `asks`, `values`, `candidateId`, the order `le` of group I, `selectWith` at `CandidateId` keys,
-and a generation `generate` that returns `none` when a cell's output is not produced.
+`collect` (group G's collect step), and a generation `generate` that returns `none` when a cell's
+output is not produced.
 
 - **B3** prints with `Params.F`, F's own functions (`mains/T7GridPrint.lean`).
 - **Each output mutant** prints with `paramsOf <row>` (`lean/OfferTrial/T7Out.lean`,
@@ -18,8 +19,8 @@ and a generation `generate` that returns `none` when a cell's output is not prod
   `tools/identity.py` checks byte for byte against F with the replacement applied. Where the
   mutated function is reached through other functions, the field holds a derived copy (`asksVia`,
   `valuesA8`, `asksO8`, `feasibleProfileO8`, and `asksH3`, `encodeA9`, the A11 chain
-  `applyTieA11` … `selectWithA11`, `profileOf` in `T7Out.lean`), each marked `-- derived` with
-  what differs from F, for the review by hand.
+  `applyTieA11` … `selectWithA11`, `profileOf`, and the collect chain `withIdVia` … `collectVia`
+  in `T7Out.lean`), each marked `-- derived` with what differs from F, for the review by hand.
 - **No mutated library is built for B4.** Phase M builds the library mutants (section 5.3). Their
   build results do not decide B4.
 - **The generation without its proof.** `Offer.generate` passes a proof to `Offer.checkedCode`.
@@ -40,18 +41,22 @@ not the mutant's. `tools/project.py` holds this table (`--table` prints it):
 | A1, A2, H1 (`decideFit`), A3 (`coverCheck`), A4 (`plan?`), A8 (`values`) | F | the entry built in each cell of F |
 | A5, A6, A7, H3, O8′ (`asks`, `linkRequirement`, `entryRequirement`) | F and G | the `asks` field, and `generateOut (profileOf asks)` |
 | A9 (`siteCode`), A10 (`encode`) | I | `le := natListLe (encode a) (encode b)` |
-| H2 (`candidateId`) | I | the `CandidateId`s of the four models |
+| H2 (`candidateId`) | I and G | the `CandidateId`s of the four models; in G, `collect := collectVia candidateIdH2` (the field `collect` only: `generate` is not produced) |
 | A11 (`least`), A12 (`select`) | S | `selectWithA11`, `selectWithA12` at `CandidateId.order` |
 | O6, O7 (`feasibleProfile`) | G | `generateOut feasibleProfileO6`, `…O7` |
 
 **Disclosed for H2.** Group I uses the labels `"a"` and `"b"` only, so H2's change
 (`"copy"` only) is not reached there. The cell that reaches it is in group G (`CHOICES.md`,
-item 1). Group G reads `Offer.candidateId` in `Offer.collect`, `Offer.feasibleCandidates`,
-`Offer.selectFeasible` and `Offer.recordOf`. P3 does not copy those with `candidateId` as a
-parameter, so H2's G output is not produced. By the rules below, H2 is then predicted
-**not caught** by this mechanism. That is a reading, not a result. Copying the collect and
-feasible chains with `candidateId` as a parameter would produce it. That is not written here,
-since the brief asks for the minimal mechanism, and it is listed under "Open" in `README.md`.
+item 1). Group G reads `Offer.candidateId` in `Offer.collect` (through `Offer.withId`,
+`Offer.classify` and `Offer.outcomes`) and in the feasible chain (`Feasible.lean`:167, :218,
+:277) and `Offer.generate`. The collect chain is copied with `candidateId` as a parameter
+(`collectVia`, `T7Out.lean`), so H2's `collect` field in group G is produced. The feasible chain
+and the generation are not copied with it, so H2's `generate` field is `not-produced` in every
+cell and is not compared. The identity control prints with `collect := collectVia
+Offer.candidateId`, so the copy is checked against F's `Offer.collect` on every cell of G. The
+grid and its labels are not changed. This copy was added after the earlier draft predicted, by
+reading, that H2's output could not be produced in G. It repairs a defect of the mechanism, not
+a target (`CHOICES.md`, item 1).
 
 ## What is compared
 
@@ -65,7 +70,7 @@ For each row R, run 1 does the following:
 The comparison is with **the reference** (section 4.2), as B4 says, not with F's grid.
 
 **Identity control (before the 18 rows).** `T7OutPrint F` uses F's functions with `generateOut
-Offer.feasibleProfile`. Its whole output must equal F's grid (`T7GridPrint`) under `compare.py`
+Offer.feasibleProfile` and `collectVia Offer.candidateId`. Its whole output must equal F's grid (`T7GridPrint`) under `compare.py`
 (exit 0). Otherwise the printer is not F's at F's functions. That is a method gap, and B4 is
 **Incomplete** (section 6.1a, "Method gap").
 
@@ -91,19 +96,40 @@ available. The other is Incomplete, as for a method gap.
 ## Resource patterns (section 6.1a, "Resource shortage"; fixed here)
 
 `run.sh` decides that a failed Lean step was a resource shortage only if its log matches one of
-these two extended regular expressions (`grep -E`, `LC_ALL=C`):
+these four extended regular expressions (`grep -E`, `LC_ALL=C`):
 
 ```
 maximum recursion depth has been reached
+\(kernel\) deep recursion detected
+\(kernel\) deterministic timeout
 \(deterministic\) timeout.*maxHeartbeats|maxHeartbeats.*\(deterministic\) timeout
 ```
 
-The second pattern is matched on the log with each Lean message joined onto one line. Lean 4
-v4.36.0 prints the heartbeat message as `(deterministic) timeout at <place>, maximum number of
-heartbeats (<n>) has been reached`, followed by the hint `Use \`set_option maxHeartbeats <num>\``.
-So `run.sh` joins each line onto the one before when it does not start a new message. A new message is a line that starts with `error: `, `warning: ` or `info: `, as Lake prints them, or with `<file>.lean:<line>:<col>: `, as `lean` prints them. These
-message texts are read from memory of Lean's sources and have not been checked against v4.36.0
-here.
+Their sources in Lean 4 v4.36.0 (read in the toolchain's `src/lean/`, not observed in a log):
+
+- `maxRecDepth` in the elaborator: `Init/Prelude.lean`:4991-4994, `maxRecDepthErrorMessage`,
+  "maximum recursion depth has been reached" followed by the hint
+  "use \`set_option maxRecDepth <num>\` to increase limit".
+- The kernel: `Lean/Message.lean`:893, "(kernel) deterministic timeout", and :895, "(kernel) deep
+  recursion detected, use \`set_option maxRecDepth <num>\` to increase the limit".
+- `maxHeartbeats`: `Lean/CoreM.lean`:643-650, `throwMaxHeartbeat`, "(deterministic) timeout{ at
+  \`<module>\`}, maximum number of heartbeats (<n>) has been reached" followed by the note
+  "Use \`set_option <option> <num>\` to set the limit.", where `<option>` is `maxHeartbeats` or
+  `synthInstance.maxHeartbeats` (`Lean/Meta/SynthInstance.lean`:201). Both match the fourth pattern.
+
+The fourth pattern is matched on the log with each Lean message joined onto one line, because
+the option's name is in the note, after a line break. So `run.sh` joins each line onto the one
+before when it does not start a new message. A new message is a line that starts with `error: `,
+`warning: ` or `info: `, as Lake prints them, or with `<file>.lean:<line>:<col>: `, as `lean`
+prints them. The other three patterns are matched line by line.
+
+**Found and not added (for review).** Section 6.1a's resource class names `maxRecDepth`,
+`maxHeartbeats` and wall time only. These messages of v4.36.0 belong to none of the three, and are
+not resource patterns here: "(kernel) excessive memory consumption detected" (`Lean/Message.lean`:894),
+"(kernel) interrupted" (:896), and "maximum recursion depth reached in the code generator"
+(`Lean/Compiler/LCNF/Simp/SimpM.lean`:170, a compiler limit, not the option `maxRecDepth`). A failure
+with one of them falls in the next class of section 6.1a. A kill at the 60-minute limit is found
+by `step` (exit 137), not by a pattern.
 
 A failure with any other message is not a resource shortage. Section 6.1a's order applies: "a
 message that matches a resource pattern but shows a counterexample is a semantic refutation".

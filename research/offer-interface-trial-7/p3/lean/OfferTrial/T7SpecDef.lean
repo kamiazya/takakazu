@@ -16,7 +16,7 @@ claims (p3/README.md, "Open").
 
 This file holds definitions, propositions and literal inputs only. It imports no wrapper and
 proves no outcome row, so readiness (section 7.2) may elaborate it. The theorems (`Spec-T`,
-selectivity, "value differs", the `StmtEq` negations) are in `T7Spec.lean`.
+selectivity, "value differs", the `StmtEq` negations) are in `SpecT/`, `Sel/` and `Eq/`, one row per module.
 
 The statements without a `specDef` (`StmtAL`, `StmtVE`, `StmtLS`, `StmtDK`, `StmtCV`, `StmtSF`,
 `StmtGOS`, and the injectivity rows of A9 and A10) are open: README, "Open".

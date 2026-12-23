@@ -25,7 +25,10 @@ item 2).
 | `tools/package.py` | assembles the Lake package for `main` (fixtures) or F (rows, grid, outputs) | section 7.1 |
 | `tools/compare.py` | a byte copy of trial 4's `compare.py` (`ef8c9b6`:`research/realization-offer-trial/compare.py`, SHA-256 `4f5f9e39…5543`) | section 7.1, line 637 (B3, B4) |
 | `tools/errset.py` | a byte copy of trial 6's corrected ES (`8c213a9`:`research/selection-own-properties-trial-6/tools/errset.py`, SHA-256 `3cfc764e…1b21`) | section 5.3, step 1; section 7.1, line 633 |
-| `tools/axioms.py` | checks `#print axioms` output against `propext`, `Classical.choice`, `Quot.sound` | section 6.1, condition 3; section 6.2, B2; section 6.4, "Extra axiom" |
+| `tools/shards.py` | a byte copy of trial 4's `tools/shards.py` (`ef8c9b6`:`research/realization-offer-trial/tools/shards.py`, SHA-256 `71d2c488…1634`). `count FILE N` reads `#print axioms` reports, joining wrapped lines, and exits 1 unless there are exactly N reports and none names an axiom outside `propext`, `Classical.choice`, `Quot.sound` | section 6.1, condition 3; section 6.2, B2; section 6.4, "Extra axiom" |
+| `controls/wrapped-sorry.txt` | a negative control for the axiom check: one report whose `sorryAx` is on a continuation line | section 6.4 |
+| `tools/b1.py`, `B1-EXPECTED.tsv` | B1's expected list, written from F's and `main`'s source text, and the comparison of tool E's two outputs with it (the rule is in `b1.py`'s docstring and under "B1" below) | section 2, line 177; section 6.2, B1 |
+| `tools/positive.py` | the positive controls P1, P2, P4, P5 and P6 on a grid output, at the cells named in its docstring | section 6.2, B6; section 6.3 |
 | `tools/project.py` | keeps the groups an output mutant produces, and drops `generate` where it is not produced | `OUTPUT-MUTANTS.md` |
 | `integrity/blobs.tsv` | the 36 rows of the blob table of section 3 (path, blob), read from `PREREGISTRATION.md` | section 7.3, I1 |
 | `OUTPUT-MUTANTS.md` | how the outputs of the 18 output mutants are produced and classified; the resource patterns | section 6.2, B4; section 6.1a |
@@ -35,25 +38,47 @@ item 2).
 | `lean/OfferTrial/T7Wrappers.lean` | the wrapper copies of A1 to A12, O6, O7, O8′, H1, H2, H3, and the derived wrappers `asksVia`, `valuesA8`, `ValidO6`, `selectWithA12` | section 5.3, step 1 (line 357) |
 | `lean/OfferTrial/T7Stmt.lean` | the statements `Stmt*` (`StmtSF`, `StmtGOS` included), the `IS_*` statements at F's own functions, and the literal inputs (those of the B-own rows included). It imports no trial module. | section 5.1, column "Negated proposition"; section 5.4.1; section 7.2, line 645 |
 | `lean/OfferTrial/T7SpecDef.lean` | the `specDef`s, the selectivity definitions, their literal inputs, and the `StmtEq` propositions. It imports `T7Stmt` only. | section 6.2, B5; section 6.1, condition 5; section 7.2 |
-| `lean/OfferTrial/T7Spec.lean` | the outcome rows over them: `Spec-T`, `Sel_*`, `*_differs`, `NStmtEq_*` | section 6.2, B5; section 6.4 |
-| `lean/OfferTrial/T7.lean` | the negations `N_*` | section 5.1, column "Negated proposition"; section 6.1, condition 3 |
-| `lean/OfferTrial/T7Chain.lean` | the derived copies of the chain from `Offer.feasibleProfile` to `Offer.selectFeasible` and `Offer.generate`, their lemmas, `ChainF_SF` and `ChainF_GOS` (the copies at F's profile give F's theorems), and the negations of O6, O7 and O8′ against the named theorems | section 5.1, rows O6-O8′; section 5.4.1; `CHOICES.md`, item 2 |
+| `lean/OfferTrial/SpecT/<S>.lean`, `Sel/<S>.lean`, `Eq/<E>.lean` | the outcome rows over them, one per module: `Spec_<S>`, `Sel_<S>`, and `Sel_<S>_differs` with `NStmtEq_<E>` | section 6.2, B5; section 6.4 |
+| `lean/OfferTrial/Neg/<row>.lean` | the negations `N_<row>`, one per module (17) | section 5.1, column "Negated proposition"; section 6.1, condition 3 |
+| `lean/OfferTrial/T7ChainDefs.lean` | the derived copies of the chain from `Offer.feasibleProfile` to `Offer.selectFeasible` and `Offer.generate`, and their lemmas. No outcome row | section 5.1, rows O6-O8′; section 5.4.1; `CHOICES.md`, item 2 |
+| `lean/OfferTrial/T7ChainF.lean` | `ChainF_SF` and `ChainF_GOS` (the copies at F's profile give F's theorems), for the review by hand | `CHOICES.md`, item 2 |
 | `lean/OfferTrial/T7Grid.lean`, `lean/mains/T7GridPrint.lean` | the grid's fixtures and its printer, with the functions as a parameter `Params` (`Params.F`: F's) | section 4.3; `GRID.md` |
 | `lean/OfferTrial/T7Out.lean`, `lean/mains/T7OutPrint.lean` | the functions of each output mutant (`paramsOf`), the derived copies they need, and the proof-free generation `generateOut` | section 6.2, B4; `OUTPUT-MUTANTS.md` |
 | `lean/controls/ExtraAxiom.lean` | the negative control "Extra axiom" | section 6.4 |
 | `CHOICES.md` | the choices for H2 and for the B-own chain rows, with their reasons | section 5.2; section 5.4.1 |
 | `lean/OfferTrial/T7Fixtures.lean` | the IS and SC self-test fixtures over `main` | section 6.4 (IS controls, line 616); section 7.1, lines 634-635; DECISIONS.md item 2 |
 | `lean/mains/T7Meta.lean` | IS and SC (ported from trial 6's `mains/T6Meta.lean`, `8c213a9`), with the rows as data; `fixtures` mode at `main`, `rows` mode at F | section 6.1, condition 4; section 6.2, B5; section 7.1 |
-| `lean/mains/T7Axioms.lean` | `#print axioms` of each negation | section 6.1, condition 3 |
-| `run.sh` | `text` and `selftest` (before P4); `phase-m` (section 5.3) and `run1` (I1-I8, part (a), B2, B3, B4, the controls of section 6.4). `phase-m` and `run1` require Amendment 0's commit, and `run1` requires the reference's committed hash before the grid. They set the environment themselves and stop at the disk floor and at 60 minutes. | sections 5.3, 6, 7, 9 |
+| `lean/mains/axioms/<module>.lean` | `#print axioms` of the theorems of one outcome module (33 files); each states its number of reports | section 6.1, condition 3; section 6.2, B2 |
+| `run.sh` | `text` and `selftest` (before P4); `phase-m` (section 5.3) and `run1` (I1-I8, the instrument self-tests, B1, part (a), B2 to B6, the controls of section 6.4). `phase-m` and `run1` require Amendment 0's commit, and `run1` requires the reference's committed hash before the grid. They set the environment themselves and stop at the disk floor and at 60 minutes. | sections 5.3, 6, 7, 9 |
 
 Every trial Lean file carries at its top `set_option maxRecDepth 8192` and
 `set_option maxHeartbeats 400000`, each marked `TODO-P1c`: the placeholders of section 3 (line
 191), to be replaced by 4 times the largest calibrated need, rounded up (DECISIONS.md item 6).
 
+## Modules: one failure stops only its own row
+
+Each outcome row is in a module of its own, and no module holding an outcome row imports another
+one. The imports are:
+
+- `T7Stmt` (statements, `IS_*`, literal inputs): F's modules only. IS (`T7Meta rows`) imports
+  `T7Stmt` only, so no outcome row can stop it.
+- `T7SpecDef`: `T7Stmt`. `SpecT/<S>`, `Sel/<S>`, `Eq/<E>`: `T7SpecDef` only. SC runs on one row
+  at a time (`T7Meta spec <S>` imports `SpecT/<S>` and `T7Fixtures`).
+- `T7Wrappers`: F's modules. `Neg/A1` … `Neg/A12`, `Neg/O6_CV`: `T7Stmt` and `T7Wrappers`.
+- `T7ChainDefs` (copies and lemmas, no outcome row): `T7Stmt` and `T7Wrappers`. `Neg/O6_SF`,
+  `Neg/O8_SF`, `Neg/O7_GOS` and `T7ChainF`: `T7ChainDefs` only.
+- `T7Grid`: F's modules only. `T7Out`: `T7Grid` and `T7ChainDefs`. No negation, no
+  `Spec-T` and no `ChainF_*` is imported by the grid or the output mutants.
+- Each `mains/axioms/<module>.lean` imports one outcome module.
+
+`run.sh run1` builds each module with its own `lake build OfferTrial.<module>`, runs ES on each
+outcome module's log, and runs each axiom file on its own. A module that fails stops its own row
+and the steps that import it, and no other row. A failure of `T7Stmt`, `T7SpecDef`, `T7Wrappers`
+or `T7ChainDefs` stops every row that imports it. Those modules hold no outcome row.
+
 ## Rows written, and their negated propositions
 
-| Row | Wrapper | Negation (`T7.lean`) | Explicit inputs |
+| Row | Wrapper | Negation (`Neg/<row>.lean`) | Explicit inputs |
 | --- | --- | --- | --- |
 | A1 | `decideFitA1` | `N_A1 : ¬ StmtDU decideFitA1` | `needSmall`, `direct.contract`, Rust, cover `unknown` |
 | A2 | `decideFitA2` | `N_A2 : ¬ StmtDF decideFitA2` | the cover `covered covSmall` (`smallRange` ⊆ `directDomain`), Rust |
@@ -67,7 +92,7 @@ Every trial Lean file carries at its top `set_option maxRecDepth 8192` and
 | A10 | `encodeA10` | `N_A10 : ¬ Function.Injective encodeA10` | the `CandidateId`s of `directAt .rust` and `directAt .wgsl` (one model, two sites) |
 | A11 | `leastA11` | `N_A11 : ¬ StmtLS leastA11` | `natListOrder`, the keys `[[0], [1]]`, `n = [1]` |
 | A12 | `selectA12` (with `selectWithA12`) | `N_A12 : ¬ StmtDK selectWithA12` | `natListOrder`, `leastFirst`, profile `[]`, the candidate `dupCand` (key `[0]`) twice |
-| O6 | `feasibleProfileO6` (with `ValidO6`; the chain of `T7Chain.lean`) | `N_O6_CV : ¬ StmtCV ValidO6` (`check_of_valid`); `N_O6_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO6) (feasibleOffersVia …) (feasibleRecordVia …) (droppedVia …)` (`selectFeasible_ok`, `T7Chain.lean`) | `FeasibleExamples.input [directAt .rust] []` (no claim at hand, `askProven`: nothing further), `direct` in Rust with its code for `"scale"` |
+| O6 | `feasibleProfileO6` (with `ValidO6`; the chain of `T7ChainDefs.lean`) | `N_O6_CV : ¬ StmtCV ValidO6` (`check_of_valid`); `N_O6_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO6) (feasibleOffersVia …) (feasibleRecordVia …) (droppedVia …)` (`selectFeasible_ok`) | `FeasibleExamples.input [directAt .rust] []` (no claim at hand, `askProven`: nothing further), `direct` in Rust with its code for `"scale"` |
 | O7 | `feasibleProfileO7` (with the chain and `check_of_selectedO7`) | `N_O7_GOS : ¬ StmtGOS (generateVia feasibleProfileO7 check_of_selectedO7)` | `inputO7`: `direct` in Rust, `directClaims` and `furtherClaim`, one further requirement `further-sat` |
 | O8′ | `entryO8` (with `asksO8`, `feasibleProfileO8` and the chain) | `N_O8_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO8) …`, as O6; none against `generate_own_support`, which is returned to the maintainer under section 0 (`CHOICES.md`, item 2) | `inputO8`: `fixedAt` in WGSL, `claimsO8` |
 | H1, H2, H3 | `decideFitH1`, `candidateIdH2`, `entryH3` | none (held-out output mutants, section 5.2) | — |
@@ -94,7 +119,7 @@ becomes 22. The removal means tool E no longer compares the statement of the sor
 selection; the statements that use `sortByKey` (for example `selectWith_duplicateKeys_iff`, which
 is in the list) are still compared. The diff is `tools/toolE/toolE.diff`.
 
-## Spec, selectivity and `StmtEq` (`lean/OfferTrial/T7SpecDef.lean`, `lean/OfferTrial/T7Spec.lean`)
+## Spec, selectivity and `StmtEq` (`lean/OfferTrial/T7SpecDef.lean`, `SpecT/`, `Sel/`, `Eq/`)
 
 Written from `spec/SPEC.md` (`98e5ea9`, SHA-256 `9fc5358e…4536`), each definition citing its
 B-numbers; SPEC.md was used for these definitions only.
@@ -122,7 +147,17 @@ Fixed in P3: a full product within each of four groups (fit and asks; pairs of o
 (`python3 -I tools/grid.py --count`). The output is one JSON line per cell in the schema of
 trial 4's `compare.py`. Every size read without running F is within `p1c/PROBLEMS.md`'s largest of
 its kind. The key length (25) is a reading under an unchecked assumption about `model_frontend`.
-The WGSL subjects of `direct` and `split` are not known (GRID.md, "Sizes").
+The WGSL subjects of `direct` and `split` are not known (GRID.md, "Sizes"). PROBLEMS.md's minimal
+reading (13,226 cells) has two errors (GRID.md, last paragraph).
+
+**B6 at the grid's cells (`tools/positive.py`).** SPEC.md's cells use the interval `[0,10]`,
+which is not one of the grid's interval lists. `positive.py` names the grid cells with the same
+relations (equal range and domain, a domain inside a wider range, the site, the proof, the
+level). P3 (H4, `notCovered`) has no grid cell: no range form of the grid has a completeness
+part. So P3 is printed `NOT RUN`, and B6 is not fully served by the grid. That gap is stated
+here in advance and not decided (for review). P6 needs the name order to prefer the greater
+`CandidateId`. Group S's subjects follow the model index, so P6 is run only if `le12` shows that
+`split` is the least key. Otherwise it is printed `NOT RUN` (exit 3).
 
 ## Readiness (section 7.2)
 
@@ -133,29 +168,33 @@ propositions, and nothing else:
   included), the `IS_*` propositions, and the literal inputs. It imports no trial module.
   `T7SpecDef.lean`: the `specDef`s, the selectivity definitions, and the `StmtEq` propositions.
   It imports `T7Stmt` only. At `main`: `T7Fixtures.lean`.
-- **Not elaborated at readiness.** `T7Wrappers.lean` (the wrapper copies). `T7.lean`,
-  `T7Spec.lean` and `T7Chain.lean` (outcome proofs, and imports of the wrappers). `T7Out.lean`
-  (wrappers).
-- **For review.** `T7Grid.lean` holds the grid's fixtures and printer, with no wrapper and no
-  outcome proof. Section 7.2 forbids running "the grid at F". Whether elaborating its definitions
-  counts as running the grid is not decided here, so it is not in the readiness list.
+- **Not elaborated at readiness.** `T7Wrappers.lean` (the wrapper copies). `Neg/`, `SpecT/`,
+  `Sel/`, `Eq/` and `T7ChainF.lean` (outcome proofs). `T7ChainDefs.lean` (it imports the
+  wrappers). `T7Out.lean` (wrappers).
+- **`T7Grid.lean` is not elaborated at readiness (the strict side).** It holds the grid's
+  fixtures and printer, with no wrapper and no outcome proof. Section 7.2's list of what readiness
+  elaborates does not name it, and section 7.2 forbids running "the grid at F". So it is first
+  elaborated in run 1.
 - `T7Stmt.lean` holds three small fixture proofs: `covSmall`, and `collectDirect` and
   `collectFixed` (via `Offer.collect_ok_iff`). It also uses `rfl` inside `fixedFitting`. These are
-  proofs about F's examples, not outcome rows. PROBLEMS.md's minimal reading (13,226 cells) has two errors
-(GRID.md, last paragraph).
+  proofs about F's examples, not outcome rows.
 
 ## Open (not written, or proposed and not chosen)
 
 1. **H2 and the B-own chain rows: chosen** (`CHOICES.md`). H2 is proposal (a), implemented
    (`mutate.py` row `H2`, wrapper `candidateIdH2`). The B-own rows use proposal (a), the copied
-   chain (`T7Chain.lean`). **O8′ against `Offer.generate_own_support` is returned to the
+   chain (`T7ChainDefs.lean`). **O8′ against `Offer.generate_own_support` is returned to the
    maintainer under section 0** (lines 39-41; `CHOICES.md`, item 2). The copied generation needs
    a proof that is false under O8′ by reading, so no negation is written. Section 6 has no rule
    for the pair, and it is not classified here.
-2. **The review of the derived copies by hand.** The copies in `T7Chain.lean` (`-- derived`
-   lines) and the derived wrappers of `T7Wrappers.lean` are not byte copies. The independent
+2. **The review of the derived copies by hand.** The copies in `T7ChainDefs.lean` and
+   `T7Out.lean` (`-- derived` lines) and the derived wrappers of `T7Wrappers.lean` are not byte
+   copies. The independent
    review checks each against F's text and the differences it lists.
-3. **Rows without a `Spec`.** Section 6 has no rule for a SPEC.md statement that is "not stated" or a "reading" (section 6.2, B5, line 589, and section 6.4 were read), so these rows stay open: `StmtAL` (B28: the link's claim id, subject and range are not
+3. **Rows without a `Spec`.** Under section 6.1, condition 5, and section 6.2, B5 (line 589), a
+   part (a) row whose statement has no `Spec-T` does not meet its conditions, so these rows read
+   as **not caught**. That reading is returned to the maintainer, and no `Spec` is invented for
+   them. The SPEC.md statements are "not stated" or a "reading": `StmtAL` (B28: the link's claim id, subject and range are not
    stated), `StmtVE` (B40: the error-bound numbers are not stated; and the statement names
    `errorBound`, which SC flags), `StmtLS` (B61: the key order is not stated; B71 is a reading),
    `StmtDK` (B64, B66 say duplicate keys refuse; the content of `ns` is not stated), `StmtCV`
@@ -165,28 +204,37 @@ propositions, and nothing else:
 5. **Resource values.** The `TODO-P1c` lines above.
 6. **The readiness record** (section 0, line 30; section 7.2) is produced when the readiness checks
    run, after this draft.
-7. **B1's expected list of differences** (section 2, line 177: "Exact lists are fixed in P3 from F
-   and checked by tool E"; section 6.2, B1, line 581). It is not written. Tool E prints every
-   constant of `moduleData.constNames` of the modules it is given, with its pretty-printed type
-   (`tools/toolE/StmtDiff.lean`, lines 103-108). That includes the auxiliary constants Lean
-   generates, such as matchers and equation lemmas. The list must therefore name
-   tool E's output, not the source declarations. Between `main` and F, 17 Lean files and 11 axiom
-   shards change. The shards alone grow from 208 to 474 lines, and ten modules are new. A list
-   read from the source text would leave out the generated constants and so refute B1 by
-   construction. An exact list needs tool E's output at `main` and at F. That is B1's own
-   observation, and P3 runs nothing. The module list tool E is given is also not fixed by the
-   preregistration. Both are returned to the maintainer.
-8. **H2's output in group G** (`OUTPUT-MUTANTS.md`, "Disclosed for H2"). G reads
-   `Offer.candidateId` through collect and the feasible chain, which are not copied with it as a
-   parameter. So H2's output is produced for group I only, where no label is `"copy"`, and H2 is
-   predicted not caught by B4. This is a limit of the mechanism, not a result.
-9. **Formats `run.sh` assumes for Amendment 0** (not fixed by the preregistration):
-   - Amendment 0 is a heading `## Amendment 0` in `PREREGISTRATION.md`.
-   - The values run 1 checks against it occur verbatim in the lines its commit adds: F's tree
-     id, each blob, the SHA-256 of `p3/SHA256` and that of the cache manifest.
+7. **B1: written** (section 2, line 177: "Exact lists are fixed in P3 from F and checked by tool
+   E"; section 6.2, B1, line 581). `B1-EXPECTED.tsv` is `tools/b1.py expected`, from the source
+   text of the 17 Lean files that `git diff --name-only main F` lists. Tool E was not run. It
+   holds 589 rows: 385 added, 13 removed, 182 restated (statement text differs), 9 value (one of
+   tool E's 22 fixed constants whose body text differs). Tool E is given, at each commit, the
+   module of each of those files that exists there (7 at `main`, 17 at F). **The rule for
+   generated constants**, fixed before tool E is run: a printed name that is not a source name is
+   generated when a proper prefix of it is a source name (G1), one of its components starts with
+   `_` or it holds `✝` or `_hyg` (G2), or its last component starts with `inst` (G3). Generated
+   constants are not compared. Any other printed name that differs between the two outputs is
+   `UNLISTED` and fails B1. Statements are compared as text, so a type that changes through a
+   `variable` line or name resolution without a text change is not listed, and B1 then fails. That
+   limit is stated in `b1.py` in advance.
+8. **H2's output in group G: produced for `collect`** (`OUTPUT-MUTANTS.md`, "Disclosed for H2";
+   `CHOICES.md`, item 1). The collect chain is copied with `candidateId` as a parameter. H2's
+   `generate` field is not produced, because the feasible chain is not copied with it.
+9. **Formats `run.sh` assumes for Amendment 0** (not fixed by the preregistration; Amendment 0
+   quotes this item verbatim):
+   - Amendment 0 is a heading `## Amendment 0` in `PREREGISTRATION.md`, added by the commit A0.
+   - Each value run 1 checks against it is on a line of its own, added by A0 to
+     `PREREGISTRATION.md`, of exactly three fields separated by single spaces:
+     `t7-value <key> <value>`. The keys are `f-tree` (F's tree id), `blob:<path>` (the blob of
+     each row of `integrity/blobs.tsv`, `<path>` as there), `p3-sha256` (the SHA-256 of
+     `p3/SHA256`) and `manifest-sha256` (the SHA-256 of the cache manifest). Each key occurs on
+     exactly one such line. `run.sh` compares the value with the one it computes, and stops if the
+     key is absent, repeated or different.
    - The cache manifest is `sha256sum` of every file of CACHE, sorted, with `./` paths.
-   - The reference's hashes are in `reference/SHA256`, and its faulty variant (section 6.4) is
-     `reference/offer_ref_faulty.py`, written with the reference.
+   - The reference's hashes are in `reference/SHA256`, listing `offer_ref.py` and
+     `offer_ref_faulty.py`. The faulty variant (section 6.4) is `reference/offer_ref_faulty.py`,
+     written with the reference. `run.sh run1` stops if it is missing.
+   - The reference's self-test is `python3 -I reference/offer_ref.py --selftest` (`GRID.md`).
 10. **The classification of an output mutant whose output cannot be produced** (`OUTPUT-MUTANTS.md`,
     last table) applies section 5.3.3's "not built, not caught". This is a reading, for review.
 
@@ -202,7 +250,7 @@ only, none observed; no target, pairing or mutant was changed because of them.
 ## Risks of the unelaborated Lean (to be seen at readiness or run 1)
 
 - `N_A6`: see `PREDICTIONS-BY-READING.md`.
-- `T7Chain.lean`: the negations evaluate feasibility at literal inputs by `rfl` (F's code
+- `T7ChainDefs.lean` and `Neg/O6_SF`, `Neg/O8_SF`, `Neg/O7_GOS`: the negations evaluate feasibility at literal inputs by `rfl` (F's code
   generator, printer and `Assurance.check`) and use `rfl`/`decide` for the exclusions, the
   missing objective and the reserved ids; `ChainF_SF`, `ChainF_GOS` and `check_of_selectedF` rely
   on the copies unfolding to F's definitions (their matchers are different auxiliary constants).
@@ -218,7 +266,7 @@ only, none observed; no target, pairing or mutant was changed because of them.
   `BitVec.eq_of_toNat_eq`, `split.realizes` and `Accuracy.implies_sound`) and the record updates of
   `directNarrowAt` were not elaborated; the field names of `Quality.Requirement`, `Candidate` and
   `GenerationInput` were read from F's text.
-- `open private … from Evidentc.Realization.Select` (in `T7Wrappers.lean` and `T7.lean`) is used
+- `open private … from Evidentc.Realization.Select` (in `T7Wrappers.lean` and the `Neg/` modules) is used
   for `selectSorted`, `survivors`, `decideSurvivors` and `decideSurvivors_ne_duplicateKeys`; how
   the short names resolve was not checked.
 - `N_A12` avoids evaluating `List.mergeSort` (well-founded recursion) by the private lemma
@@ -241,11 +289,26 @@ only, none observed; no target, pairing or mutant was changed because of them.
 - `integrity/blobs.tsv`: each of its 36 blobs equals `git rev-parse 49b2f42:<path>`. F's tree is
   `a335c2fc…`.
 - `tools/compare.py` and `tools/errset.py`: byte-equal to their sources (SHA-256 above).
-- `run.sh`'s resource matcher, on two hand-written log lines (scratch, not kept): it matches a
-  heartbeat message split over two lines and does not match an unrelated error. These are two
-  inputs, not a proof of the matcher.
+- `run.sh`'s resource matcher, on four hand-written logs (scratch, not kept): it matches the
+  kernel's deep recursion line, the kernel's timeout line, and a heartbeat message whose note is
+  on the next line, and does not match an unrelated error. These are four inputs, not a proof of
+  the matcher.
+- `run.sh`'s `in_a0`, on a scratch repository with one added `t7-value` block: equal values
+  pass; a prefix of a value, another value and an absent key are refused. The definition check of
+  Phase M, on a hand-written ES output: `KeyOrder.least` (namespace `Selection`) and the private
+  `select` are found; `selectWith` is not.
+- `python3 -I tools/shards.py count controls/wrapped-sorry.txt 1`: exit 1, naming `sorryAx`
+  (the wrapped report is read). `tools/shards.py` is byte-equal to its source (SHA-256 above).
+- `tools/b1.py`: `expected` wrote `B1-EXPECTED.tsv` (589 rows). `check` on two synthetic tool E
+  outputs made from the source tables (one type line per source name, a `match_1` line and an
+  `inst…` line): 0 differences. With one added undeclared name: 1 difference (`UNLISTED`).
+- `tools/positive.py` on seven hand-written JSON lines: all pass; with the `leastName` decision
+  changed, one fails.
+- `tools/package.py F`: copies 75 Lean files (every file under `lean/OfferTrial` and
+  `lean/mains`) into a scratch directory.
 - `python3 -I tools/project.py --table`: 19 rows (F and the 18 output mutants).
 
 Not run: `tools/mutate_selftest.py` (DECISIONS.md item 3 schedules it after P3), any Lean
 elaboration, `run.sh` (its modes `phase-m` and `run1` included), the grid printer, `T7OutPrint`,
-`compare.py`'s self-test, `axioms.py` on real output.
+`compare.py`'s self-test, `shards.py` on real `#print axioms` output, tool E, the ES self-test,
+`p1c/tools/toole_selftest.sh` as called by `run.sh`.

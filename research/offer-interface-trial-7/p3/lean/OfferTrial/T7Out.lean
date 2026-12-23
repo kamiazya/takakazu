@@ -1,12 +1,12 @@
 import OfferTrial.T7Grid
-import OfferTrial.T7Chain
+import OfferTrial.T7ChainDefs
 
 /-!
 # Trial 7 at F (`49b2f42`): the outputs of the output mutants (B4)
 
 `p3/OUTPUT-MUTANTS.md`. Each output mutant's grid is printed by the grid's own printer
 (`Grid.cell`) with a `Grid.Params` whose fields are the mutant's wrappers (`T7Wrappers.lean`) and
-the derived copies of `T7Chain.lean` and of this file, so that no mutated library is built for
+the derived copies of `T7ChainDefs.lean` and of this file, so that no mutated library is built for
 B4. `Grid.Params.Fout` is F's functions with the proof-free generation of this file; the identity
 control of `OUTPUT-MUTANTS.md` requires its grid to equal the reference byte for byte.
 
@@ -105,6 +105,48 @@ def selectWithA11 [DecidableEq K] (o : KeyOrder K) (p : Assurance.Profile)
 
 end
 
+/-! ## The collect chain with `candidateId` as a parameter (H2) -/
+
+section
+variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
+
+/-- The type of `Offer.candidateId`. -/
+abbrev IdFn (m : α → Nat) (need : Need Site α) (conv : Convention need.interface) : Type :=
+  Offer m need conv → CandidateId
+
+-- derived H2 Evidentc/Realization/Collect.lean Offer.withId
+-- differs from F (Collect.lean:79-81): name; the parameter `cid`; `·.candidateId` → `cid ·`.
+def withIdVia (cid : IdFn m need conv) (offers : List (Offer m need conv)) (id : CandidateId) :
+    List (Offer m need conv) :=
+  offers.filter (cid · == id)
+
+-- derived H2 Evidentc/Realization/Collect.lean Offer.classify
+-- differs from F (Collect.lean:89-93): name; the parameter `cid`; `Offer.withId offers id` →
+-- `withIdVia cid offers id`.
+def classifyVia (cid : IdFn m need conv) (offers : List (Offer m need conv)) (id : CandidateId) :
+    Except Collision (Offer m need conv) :=
+  match withIdVia cid offers id with
+  | [o] => .ok o
+  | os => .error ⟨id, sortLabels (os.map (·.label))⟩
+
+-- derived H2 Evidentc/Realization/Collect.lean Offer.outcomes
+-- differs from F (Collect.lean:100-102): name; the parameter `cid`; `Offer.candidateId` → `cid`;
+-- `Offer.classify offers` → `classifyVia cid offers`.
+def outcomesVia (cid : IdFn m need conv) (offers : List (Offer m need conv)) :
+    List (Except Collision (Offer m need conv)) :=
+  (firstKeys (offers.map cid)).map (classifyVia cid offers)
+
+-- derived H2 Evidentc/Realization/Collect.lean Offer.collect
+-- differs from F (Collect.lean:106-110): name; the parameter `cid`; `Offer.outcomes offers` →
+-- `outcomesVia cid offers`.
+def collectVia (cid : IdFn m need conv) (offers : List (Offer m need conv)) :
+    Except (List Collision) (List (Offer m need conv)) :=
+  match errorsOf (outcomesVia cid offers) with
+  | [] => .ok offers
+  | cs => .error cs
+
+end
+
 /-! ## The generation without its proof -/
 
 -- derived B4 Evidentc/Realization/Generate.lean Offer.generate
@@ -136,8 +178,9 @@ def generateOut (fp : ProfileFn scale needSmall wordConvention)
 
 namespace Grid
 
-/-- F's functions with the proof-free generation: the identity control. -/
-def Params.Fout : Params := { Params.F with generate := generateOut Offer.feasibleProfile }
+/-- F's functions with the proof-free generation and the copied collect: the identity control. -/
+def Params.Fout : Params :=
+  { Params.F with generate := generateOut Offer.feasibleProfile, collect := collectVia Offer.candidateId }
 
 /-- The asks `A` in the asks field and in the generation (A5, A6, A7, H3, O8′). -/
 def Params.withAsks
@@ -163,7 +206,8 @@ def paramsOf : String → Option Params
   | "A8" => some { Params.F with values := valuesA8 }
   | "A9" => some { Params.F with le := fun a b => natListLe (encodeA9 a) (encodeA9 b) }
   | "A10" => some { Params.F with le := fun a b => natListLe (encodeA10 a) (encodeA10 b) }
-  | "H2" => some { Params.F with candidateId := candidateIdH2 }
+  | "H2" => some { Params.F with candidateId := candidateIdH2, collect := collectVia candidateIdH2,
+      generate := fun _ => none }
   | "A11" => some { Params.F with selectWith := selectWithA11 CandidateId.order }
   | "A12" => some { Params.F with selectWith := selectWithA12 CandidateId.order }
   | "O6" => some { Params.F with generate := generateOut feasibleProfileO6 }

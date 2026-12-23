@@ -4,14 +4,16 @@ import Evidentc.Realization.Generate
 import Evidentc.Realization.GenerateExamples
 
 /-!
-# Trial 7 at F (`49b2f42`): the B-own rows through the selection and the generation
+# Trial 7 at F (`49b2f42`): the copied chain of the B-own rows, and its lemmas
 
 The choice of p3/CHOICES.md, item 2 (proposal (a), copy the chain). O6, O7 and O8′ change
 `Offer.feasibleProfile` (O8′ through `Offer.entryRequirement` and `Offer.asks`). Each function of
 F that reaches `feasibleProfile` on the way to `Offer.selectFeasible` and `Offer.generate` is
 copied here once, with the profile as its parameter `fp`; the chain with `fp :=
-Offer.feasibleProfile` is F's (`ChainF_SF`, `ChainF_GOS`), and with a row's profile it is what the
-mutated library computes.
+Offer.feasibleProfile` is F's (`ChainF_SF`, `ChainF_GOS` in `T7ChainF.lean`), and with a row's
+profile it is what the mutated library computes. This module holds the copies and the lemmas the
+negations use, and no outcome row: the negations are `Neg/O6_SF.lean`, `Neg/O8_SF.lean` and
+`Neg/O7_GOS.lean`, each alone.
 
 The copies are **not byte copies**, so `tools/identity.py` does not check them. Each one is
 preceded by a line `-- derived <rows> <file> <declaration of F>` and a line listing what differs
@@ -414,70 +416,5 @@ theorem generateVia_eq_ok {fp : ProfileFn m need conv} {hchk : CheckOf fp}
     rw [Offer.checkedCode_eq]
 
 end
-
-/-! ## The chain with F's functions is F's -/
-
-/-- **The copied chain with F's profile is F's**, by definitional unfolding: the statements at the
-copies with `fp := Offer.feasibleProfile` follow from F's own theorems. A check of the copies for
-the hand review, not IS (IS compares `IS_SF` and `IS_GOS` of `T7Stmt.lean`, which name F's
-functions, with the listed theorems by `Expr.eqv`). -/
-theorem ChainF_SF : StmtSF (selectFeasibleVia Offer.feasibleProfile)
-    (feasibleOffersVia Offer.feasibleProfile) (feasibleRecordVia Offer.feasibleProfile)
-    (droppedVia Offer.feasibleProfile) := by
-  intro α m need conv input c s h
-  exact Offer.selectFeasible_ok (show Offer.selectFeasible input c = .ok s from h)
-
-theorem ChainF_GOS : StmtGOS (generateVia Offer.feasibleProfile check_of_selectedF) := by
-  intro α m need conv input g h
-  exact Offer.generate_own_support (show Offer.generate input = .ok g from h)
-
-/-! ## The negations -/
-
-/-- O6, `selectFeasible_ok`: with no claim, `direct` is feasible for O6's profile and selected,
-and its code link is not satisfied. -/
-theorem N_O6_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO6)
-    (feasibleOffersVia feasibleProfileO6) (feasibleRecordVia feasibleProfileO6)
-    (droppedVia feasibleProfileO6) := fun h => by
-  have hf : feasibleVia feasibleProfileO6 (inputO6.withOffers collectedDirect.offers)
-      (directAt .rust) = .ok ⟨directAt .rust, rustFitting, direct.realizes, directCode⟩ := rfl
-  have hfo := feasibleOffersVia_single rfl hf
-  have hs := selectFeasibleVia_single collectedDirect (input := inputO6) rfl (by decide) hfo
-    (by unfold missingObjectiveVia; rw [hfo]; rfl) rfl
-  have hl := (h hs).2.2.2.2.2.2.2.1
-  unfold Assurance.Requirement.Satisfied Assurance.Requirement.SatisfiedWith at hl
-  obtain ⟨⟨_, hc, _⟩, -⟩ := hl
-  exact absurd hc (by simp [inputO6, FeasibleExamples.input])
-
-/-- O8′, `selectFeasible_ok`: `fixed` in WGSL is feasible for O8′'s profile with the entry's
-claim about its text at Rust, and its plan does not pass `Plan.check`, which asks that claim
-about its text at WGSL. -/
-theorem N_O8_SF : ¬ StmtSF (selectFeasibleVia feasibleProfileO8)
-    (feasibleOffersVia feasibleProfileO8) (feasibleRecordVia feasibleProfileO8)
-    (droppedVia feasibleProfileO8) := fun h => by
-  have hf : feasibleVia feasibleProfileO8 (inputO8.withOffers collectedFixed.offers) fixedAt =
-      .ok ⟨fixedAt, fixedFitting, fixed.realizes, fixedCode⟩ := rfl
-  have hfo := feasibleOffersVia_single rfl hf
-  have hs := selectFeasibleVia_single collectedFixed (input := inputO8) rfl (by decide) hfo
-    (by unfold missingObjectiveVia; rw [hfo]; rfl) rfl
-  have hall := Assurance.check_met_iff.1 (Plan.check_ok_iff.1 (h hs).2.2.2.2.2.2.1).2.2
-  exact absurd ((Assurance.Requirement.holds_iff _ _).2 (hall _ (List.mem_cons_self ..)))
-    (by decide)
-
-/-- O7, `generate_own_support`: with one satisfied further requirement, the generation succeeds
-and its support begins with the further requirement, not with the code link. -/
-theorem N_O7_GOS : ¬ StmtGOS (generateVia feasibleProfileO7 check_of_selectedO7) := fun h => by
-  have hf : feasibleVia feasibleProfileO7 (inputO7.withOffers collectedDirect.offers)
-      (directAt .rust) = .ok ⟨directAt .rust, rustFitting, direct.realizes, directCode⟩ := rfl
-  have hfo := feasibleOffersVia_single rfl hf
-  have hs := selectFeasibleVia_single collectedDirect (input := inputO7) rfl (by decide) hfo
-    (by unfold missingObjectiveVia; rw [hfo]; rfl) rfl
-  have hg := generateVia_eq_ok (hchk := check_of_selectedO7) rfl (Collected.of_ok collectDirect) hs
-  obtain ⟨rest, hsup, -, -⟩ := h hg
-  -- The head of the right side is the code link whatever `rest` is (`rfl`), so the equation
-  -- below has no free variable and `decide` evaluates its negation.
-  have hh := (congrArg
-    (fun l : List (Assurance.Requirement × List Assurance.Claim) => l.head?.map (·.1.claim))
-    hsup).trans (rfl : _ = some codeLinkClaim)
-  exact absurd hh (by decide)
 
 end Evidentc.Realization.Trial7
