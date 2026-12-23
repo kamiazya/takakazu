@@ -14,7 +14,7 @@
 #         launch-guard's `env -i`, log check), check.sh (in compare.sh's environment, not under
 #         `env -i`), then the two controls, each preceded by launch-guard.sh -- use.sh on a fresh
 #         copy of the cache. Every use.sh here is given --no-replay: the kernel replay of all
-#         pinned modules takes about two hours (estimated from single-module runs), so it is measured on its
+#         pinned modules took 3.0 h when measured, so it is measured on its
 #         own (records/COMPARISON.md, "Kernel replay").
 # Controls (each run with check.sh, which must fail; the source is reverted afterwards):
 #   axiom:     a theorem that uses a new `axiom`, appended to Evidentc/Outcomes/Execution/Lang.lean;

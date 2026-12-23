@@ -74,11 +74,11 @@ Free disk stayed between 10819 and 10969 MB (`comparison/disk.tsv`).
 ## Same verdict
 
 **check.sh.** The exit code was 0 in both configurations, and both outputs have 4841 lines.
-The raw diff (`comparison/diff-raw-check.txt`, 32 lines) has two kinds of hunks:
+The raw diff (`comparison/diff-raw-check.txt`, 32 lines) has two hunks:
 - lines 45-55: the names of `mktemp -d` directories in `check_test.sh`'s cases, for example
   `/tmp/tmpkv6f6ugn/3/axioms/A.Sub.txt` against `/tmp/tmpqg28qq3w/3/axioms/A.Sub.txt`;
 - lines 140-142: Lake's durations, for example `✔ [15/25] Built EvidentStd.Contract (206ms)`
-  against `(238ms)`.
+  against `(238ms)`, and one job counter, `[19/25]` against `[18/25]` for `EvidentStd.Assurance`.
 
 The first run also had a hunk in Lake's job counters (`[9/25]` against `[10/25]`).
 
@@ -125,14 +125,15 @@ Each edit was reverted with `git checkout`, and the worktree was confirmed clean
 
 **Positive control, external.** Another lane's experiment showed that a declaration the kernel
 never checked can be carried in an `.olean`, and that `#print axioms` misses it. It also showed
-that ordinary leanchecker runs on importing modules miss it. This kit cites that result and
-does not reproduce it, so no such declaration was made here.
+that ordinary leanchecker runs on importing modules miss it. That experiment is not
+published in this repository. This kit does not reproduce it, so no such declaration was made
+here, and this control is unshown by the records of this kit.
 
 **What runs.** `use.sh` therefore runs `cachekit.py replay` by default, after the log check:
 - `lake env leanchecker --fresh <Module>` once per pinned module, one after another;
 - any nonzero exit fails the run;
 - a death by a signal is a crash, never a pass. When lake relays the signal as exit 128+N, the
-  report says so: exit 139 was seen for a segmentation fault.
+  report says so. No such exit occurs in the committed records.
 
 **Run on main.** The kit is the one after the review fixes. The setup and the parts were:
 - `use.sh --no-replay` on `$SCRATCH/mainwt`;
@@ -169,7 +170,7 @@ the flag's description in leanchecker's source, not a measurement.
 | Offset | Fraction | Replay exit | First line of leanchecker's output |
 | --- | --- | --- | --- |
 | 0 | 0 | 1 | `uncaught exception: failed to read file '…/ContractTarget.olean', invalid header` |
-| 1041 | 0.05 | 139 (a crash: segmentation fault, relayed by lake) | none |
+| 1041 | 0.05 | 1 | none |
 | 5208 | 0.25 | 1 | `uncaught exception: while replaying declaration 'Evidentc.ContractTarget.weslText':` |
 | 10416 | 0.5 | 0 | none |
 | 15624 | 0.75 | 0 | none |
@@ -177,8 +178,8 @@ the flag's description in leanchecker's source, not a measurement.
 | 20831 | 1 | 0 | none |
 
 **Reading (test, single samples).**
-- The replay catches some byte damage: a bad header, a crash, or a declaration that no longer
-  type-checks.
+- The replay catches some byte damage: a bad header, a declaration that no longer
+  type-checks, or an exit 1 with no output (offset 1041; the cause was not recorded).
 - It does not catch other damage. 4 of the 7 flips passed.
 - This was expected: the replay checks that the declarations are kernel-valid, not that the
   bytes are the pinned ones. A flip in data the kernel does not check, or one that leaves a valid
@@ -194,8 +195,8 @@ the flag's description in leanchecker's source, not a measurement.
 
 | Pin | `lake build` wall |
 | --- | --- |
-| main `b680e47` | 842.8, 921.7, 923.8 and 933.9 s (`pin-1.txt`, `pin-2.txt`, `checks-2-4/pin-main.txt`) |
-| `fee578c` | 969.9 and 946.2 s |
+| main `b680e47` | 842.8, 921.7, 923.8 and 933.9 s (`pin-1.txt`, `pin-2.txt`, `checks-2-4/pin-main.txt`; 923.8 s is in that file at commit 691514a) |
+| `fee578c` | 969.9 and 946.2 s (969.9 s is in `checks-2-4/pin-other.txt` at commit 691514a) |
 | main, Before's cold builds in the two comparison runs | 950.2 and 972.8 s |
 
 Each run had a peak RSS of about 1.9 GiB. The manifest step adds a few seconds.

@@ -12,7 +12,7 @@ its probe (PR4.4) and its import-graph reading (`cachecheck.py`), and trial 6's 
 | --- | --- |
 | `pin.sh CHECKOUT OUTDIR` | Archives the checkout's HEAD to `<parent of OUTDIR>/cache-kit-build-<commit>`, runs `lake build` once, moves `.lake` and `std/.lake` into OUTDIR, and writes `OUTDIR/manifest.txt`, `build.log` and `pin.log`. |
 | `verify.sh OUTDIR CHECKOUT MANIFEST_SHA256` | MANIFEST_SHA256 is the registered digest that pin.sh printed. The manifest's bytes are read once, hashed against it, and then parsed. verify.sh exits 1 with a `BAD` line per difference when anything differs from the manifest. That covers the commit, the checkout root, the toolchain line, the hashes of `lean-toolchain` and `lake-manifest.json` (and std's), the toolchain binaries, and the set and SHA-256 of every cache file. It also refuses a symbolic link anywhere in the cache (OUTDIR, `.lake`, `std`, `std/.lake`, `manifest.txt`, or any depth), a `build.log` or `pin.log` that is not a regular file, a tracked change in the checkout, an untracked or ignored build input in the checkout (below), a `LAKE_`/`ELAN_` variable, a trial path in the cache, and an elan that resolves `lake` to another toolchain directory. No difference can be listed and explained instead of refused. |
-| `use.sh [--no-replay] OUTDIR CHECKOUT MANIFEST_SHA256 [LOG]` | Runs `verify.sh`, then copies the cache in. It then hashes the copy (`cachekit.py verify-copy`) against the same registered manifest, refusing on any difference, missing file, extra file or link, so a change of the cache between the verification and the copy is refused. Next it runs `lake build` and the post-run log check (a Lake build section that succeeded, and no `Built`/`Building` line for any pinned module). Unless `--no-replay` is given, it then runs the kernel replay (below), which is on by default for producing evidence. It runs `verify.sh` again at the end. |
+| `use.sh [--no-replay] OUTDIR CHECKOUT MANIFEST_SHA256 [LOG]` | Runs `verify.sh`, then copies the cache in. It then hashes the copy (`cachekit.py verify-copy`) against the same registered manifest, refusing on any difference, missing file, extra file or link inside the copied `.lake` trees (a link at `CHECKOUT/std` itself is not refused there; only `verify.sh`'s `git status` would stop it), so a change of the cache between the verification and the copy is refused. Next it runs `lake build` and the post-run log check (a Lake build section that succeeded, and no `Built`/`Building` line for any pinned module). Unless `--no-replay` is given, it then runs the kernel replay (below), which is on by default for producing evidence. It runs `verify.sh` again at the end. |
 | `launch-guard.sh [-- CMD...]` | Refuses to start unless each of `CACHE_DIR`, `CACHE_MANIFEST_SHA256`, `CHECKOUT` and `PKG_DIR` is set and non-empty, the cache directory and its `.lake` exist, the manifest has the registered SHA-256, and `CHECKOUT/PKG_DIR` does not exist. If all of that holds, it runs CMD under `env -i` with only those variables and HOME, PATH, LC_ALL, LEAN_NUM_THREADS and RUSTUP_TOOLCHAIN. |
 | `launch.sh RUN_ENV RUN_ENV_SHA256 --preflight-only \| -- CMD...` | The one launch command. `run.env` holds `KEY=VALUE` lines from a fixed allowlist, and its digest is pinned. launch.sh refuses on a digest mismatch, a key outside the allowlist, a repeated or missing key, or `REQUIRE_CACHE` other than 1. It then starts `prerun.sh` under `env -i` with only the file's lines. |
 | `prerun.sh` | Started by launch.sh only. It runs launch-guard.sh and verify.sh, then writes the stamp `TRIAL_TMPDIR/prerun.ok` (run.env digest, HOME, PATH, `lean --version`, HEAD, manifest digest, time). It then runs `stampcheck.sh` and the command. |
@@ -92,6 +92,8 @@ allowed.
   markers were taken from the Lake source shipped with v4.36.0 and checked against the recorded
   logs, including one real failing build in `probe.sh`.
 - An empty log, a log without an end line, and job lines after the last end line are BAD.
+- Limit: a line in Lake's job format printed by another program before an end line is read as
+  a job line. No control tests this; `compare.sh` passes the whole of check.sh's log.
 - When nothing changed, every section must end with a success line.
 - The changed modules are the pinned modules whose source in CHECKOUT differs from the pinned
   commit. Their importers are read from the `import` lines.
@@ -100,7 +102,8 @@ allowed.
     used);
   - an importer was `Replayed`, or was not compiled although the build completed;
   - any other pinned module was compiled;
-  - a tracked file other than a module source differs;
+  - a library source (a `.lean` file under a `[[lean_lib]]` of either lakefile) that the cache
+    does not pin differs. A tracked file outside every library is reported as a note, not BAD;
   - a new `.lean` file exists outside a trial path.
 - `logcheck` remains the check for an unchanged checkout: no pinned module was rebuilt.
 
@@ -115,7 +118,7 @@ for the session's scratch directory, which was substituted into the records.
   the two earlier format 1 pins.
 - `pin-1.txt` and `pin-2.txt` record the two first cold pins, 842.8 s and 921.7 s. They are
   byte-identical manifests (format 1). `checks-2-4/pin-main.txt` records a later pin, 933.9 s,
-  with the same manifest (SHA-256 `c257a47e…6738f`); an earlier one took 923.8 s. The cache is 128 MB. Each build had 123 `Built`, 0 `Replayed` and
+  with the same manifest (SHA-256 `c257a47e…6738f`); an earlier one took 923.8 s (that file at commit 691514a). The cache is 128 MB. Each build had 123 `Built`, 0 `Replayed` and
   249 jobs. The peak RSS of the largest child was about 1.9 GiB (`mem-1.txt`: summed peak
   2026 MiB).
 - `use.log` and `checks-2-4/use.txt`: the warm `use.sh` took 0.1 s to copy and 0.2 s for
