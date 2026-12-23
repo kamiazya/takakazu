@@ -129,8 +129,9 @@ flowchart TD
 - **D1** acts before Selection. `Offer.collect` (§5.2 O2) merges offers with one CandidateId,
   keeps their entries paired, and reports contradictory verdicts as collisions; inside `selectWith`
   identity is still the name, now holding the CandidateId.
-- **D2** and **D8** act at Offers. The site becomes a field of the offer, and the language follows
-  from the site.
+- **D2** and **D8** act at Offers. The execution site and the output language are both fields of
+  the offer. The offer chooses the language, and the pair is admitted only when the legality
+  relation between site and language holds (§2.3); neither is a function of the other.
 - **D3** acts at Offers and Feasibility. An unknown fit is dropped with its own reason, and it is
   never reported as infeasibility. This keeps #862's distinction between infeasibility and an
   exhausted search.
@@ -274,6 +275,10 @@ Drafts are cited as findings.
 
 - a comparable contract tag (Q-i3);
 - a vocabulary for execution conditions (Q-i5).
+
+**A limit of names and text.** A key built from a declaration name or from statement text does not
+change when a definition it refers to changes. It can then identify an old record with new code or a
+new contract (Q-i10, §6).
 
 ### 2.5 Constraints on the generated library (decided (d))
 
@@ -684,10 +689,13 @@ structure GenerationInput (m) (need) (conv) where   -- F14, now in scope because
   quality : Quality.Requirement
   offers : List (Offer m need conv)
 
+structure Stage where
+  name : String                             -- e.g. frontend, Model.toChecked, toRust?; a label only
+  site : Option Site                        -- where this stage runs; none for a stage with no site
+  siteChosenAt : Option String              -- when this stage's site was chosen (§7 Fd-8)
+
 structure GenerationPath where              -- decided (d): the generation path is recorded
-  stages : List String                      -- e.g. frontend, Model.toChecked, toRust?
-  site : Site
-  siteChosenAt : String                     -- when the site was chosen (§7 Fd-8)
+  stages : List Stage                       -- in plan order; stage i is `stages[i]` (§7 Fd-11)
 
 structure GenerationRecord where
   selection : Record          -- by reference
@@ -712,6 +720,12 @@ def Offer.generate (input : GenerationInput m need conv) :
   - `generate_path`: the recorded stages are the stages that produced `code`.
   - `generate_shared_proof`: two offers with one ImplId at two sites rest on one proof; neither is
     proven without its own CandidateId-keyed code link (§2.4 rule 6).
+- **A stage's site is looked up by its position in the plan, not by its name.** The path keeps one
+  site per stage (§7 Fd-8, Fd-11), so a plan whose stages run on different sites is stated. Names
+  are labels: two stages may call the same function at two sites, and a renamed function does not
+  change which site a stage has. The site of the code is the site of the last stage (the printer).
+  The single `site` of `Offer.GenerationPath` on `origin/claude/generate-offers`
+  (`Evidentc/Realization/Generate.lean:356-360`) is replaced.
 - The caller's profile `p` is left out of `GenerationInput` until the shared policy (#856) is
   decided. That is Q-p in §6.
 
@@ -761,7 +775,7 @@ Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
    assumptions go in `assumptions`, so that the shared policy (#856) must allow them? Or does the
    subject move to the AST value (Gap-1)?
 2. **Q2, identity.** Proposed in §2.4 (three identities). Its open questions follow as Q-i1 to
-   Q-i9.
+   Q-i9, with Q-i10 in item 31.
 3. **Q3, validating D2** (the direction is decided). Which trial falsifies the move? For example:
    one realization with one proof, offered at two sites, must give the result of two hand copies,
    and nothing may read a site of the realization (E1 removes it).
@@ -858,6 +872,18 @@ Drafts so far: 1 is #871, 2 is #872, 3 is #873, and the key part of 4 is #874.
 30. **Q-e, the error metric.** `errorMetric` (step 5) is the first product metric named
     `"maxError"`; main's `Selection.Example.maxError` is an example. They are equal, and a theorem
     should tie them so the two cannot drift.
+31. **Q-i10, identity under changed definitions.** Identifying a model, a convention or a proof's
+    statement by its declaration name (Q-i1) or by its statement text is insufficient: when a
+    definition that the name or the text refers to changes and the text stays the same, the key
+    stays the same, and an old record is read for the new meaning. What would close it: include in
+    the key the hashes of the definitions the name or statement refers to, transitively (for example,
+    the hashes of the referenced constants recorded at elaboration), and refuse a record whose hashes
+    differ. Which definitions count, and whether the hash is trusted like the digest of Q-i2, is open.
+32. **Q-k, two evidence keys.** Two research lines identify evidence by different keys: one by
+    (subject, error definition, argument names), the identity analysis of §2.4 by (subject, contract
+    kind). They collide: a record keyed one way cannot be looked up the other way, and two records
+    that one key separates the other may merge. They must be reconciled into one key, with the other
+    components compared after lookup, before either becomes public API.
 
 ---
 
@@ -880,7 +906,7 @@ independently verified here.
 | Fd-8 | A plan record needs: references to its stages and their order; the site of each stage that has a choice; an index argument when it is ambiguous; the time at which the site was chosen when two sites are possible; the allowed alternatives; and the allowed capabilities (absent means none) | reported, not verified here | `GenerationPath` (Gn). Capabilities absent means none: no capability is assumed by default |
 | Fd-9 | Errors in stage order and in indices passed the transforms, and CPU and GPU agreed with each other. Only a reference built without reading the plan caught them | reported, not verified here | Rebuild step 9: the trial must include a reference independent of the plan (`docs/architecture.md:37-39`) |
 | Fd-10 | Identifiers are lookup keys only. Acceptance is by contract implication, because today the weakest record with the same id wins (`Requirement.Serves`, `Assurance.lean:1824`; Rs-2) | partly checked here: `Assurance.lean:1824`, `:2298-2302` (main); #867 `P10_limit` (Draft, `8884eb3`) | Lookup keys are derived from the EvidenceId parts (§2.4); `Realization.claim` is removed (§5.3). Acceptance on the product path stays `Assurance.check` until the maintainer decides Rs-1 and Rs-2 (Q4, Q5) |
-| Fd-11 | When only some stages of a plan move from GPU to CPU, neither the public type nor the count of sites run shows it | reported, not verified here | `GenerationPath` records the site of each stage (Fd-8), not only of the plan |
+| Fd-11 | When only some stages of a plan move from GPU to CPU, neither the public type nor the count of sites run shows it | reported, not verified here | `GenerationPath` records the site of each stage (Fd-8), not only of the plan: `stages[i].site`, looked up by the stage's position in the plan, never by the function's name (§5.2 Gn) |
 | Fd-12 | With the same function body, adding one `mod` line and an unlisted file to a generated crate changes the values | reported, not verified here | A function's guarantee and a generated library's guarantee are separate subjects; generation records the full file list and checks the files against it |
-| Fd-13 | The WGSL linker used downstream orders functions differently between runs; the set of lines is the same | reported, not verified here | Records distinguish byte equality, equality after a stated normalisation, and semantic equality, and say which one a check used |
+| Fd-13 | The WGSL linker used downstream orders functions differently between runs. Each function's text is the same; the set of lines of the output is the same only when at most one linked module carries directives (`enable`, `requires`, `diagnostic`), since with directives in several modules the lines can differ beyond their order (how the linker combines directives is not verified here) | reported, not verified here | Records distinguish byte equality, equality after a stated normalisation, and semantic equality, and say which one a check used |
 | Fd-14 | Gaps met by downstream users: calling a built-in with two or more arguments (such as `pow`) under an assumption; returning a `vec3`; `smoothstep` with literal edges is refused; the IR has no loop that ends early and no integer square root | reported, not verified here | Frontend and IR coverage, outside the rebuild's steps; each is a separate extension with its own contract |
