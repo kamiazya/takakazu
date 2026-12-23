@@ -119,8 +119,10 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
   and that a refutation over a disjoint range blocks neither.
 * **Refutations the alternative rule does not count.** Its refutation clause fails open: a
   refutation whose implication by the ask it cannot establish is dropped. For some model and
-  interface it admits a false ask beside a genuine refutation with an input in the asked range,
-  where the current rule refuses: under another reading of the inputs
+  interface it admits a false ask beside a genuine refutation filed under the ask's id (same
+  subject, error definition and parameter names) with an input in the asked range, where the
+  current rule refuses, in three cases: under another reading of the inputs, with the same
+  implementation and accuracy
   (`EvidenceContract.admitsW2o_misses_refutation_reading`), of another implementation whose
   results equal the ask's on the asked range (`EvidenceContract.admitsW2o_misses_refutation_build`),
   and of a stronger accuracy at an input where the ask fails too
@@ -153,10 +155,17 @@ serves is well-formed too (`EvidenceContract.Serves.wf`).
 * **What it costs.** It refuses true asks that the alternative rule admits beside a refutation it
   cannot set aside (`EvidenceContract.not_admitsW2oSafe_of_admitsW2o_true`): controls show a
   refutation of a stronger accuracy over an overlapping range, one under another reading and one
-  of another implementation, and a true ask that the current rule admits beside a refutation
-  under another id. The fast path is not exact for it
-  (`EvidenceContract.not_admitsW2oSafe_hit_iff`). No implementation, accuracy, subject or id is a
-  ground for setting a refutation aside.
+  of another implementation; the current rule refuses those three too. Relative to the current
+  rule, the extra refusals are the refutations it does not read, under another id: a control
+  shows a true ask that the current rule admits beside one. Since a refutation is set aside only
+  under the ask's reading and parameter names, one refutation of an unrelated family at hand
+  (another subject, implementation and parameter name) refuses every ask, true or not: unless
+  the caller narrows the records at hand to the ask's family, an unrelated refutation blocks
+  everything. The fast path is not exact for it (`EvidenceContract.not_admitsW2oSafe_hit_iff`).
+  `SetAside` requires exactly three things of a refuted record: the ask's reading of the inputs,
+  the ask's parameter names, and a range provably disjoint from the ask's; its implementation,
+  accuracy, subject, error definition and id are not read, so they neither set it aside nor stop
+  it from being set aside.
 
 The controls are private theorems over finite fixtures: they show that each case occurs, not
 how often it does. They use a toy model (`n / 2` on natural numbers) and toy implementations,
@@ -1949,10 +1958,10 @@ private theorem kA3 : ¬ kA3Req.Holds ∧ ¬ krefR.contract.Holds ∧
     not_admitsW2oSafe_of_refuted (d := krefR) (by simp) rfl
       (fun h => absurd h.far (by decide +kernel))⟩
 
-/-- A3, the classification: the ask's contract does not imply the refuted one, since some
-implementation is within 500 on `[1000, 3000]` and not within 2 at 2000. A refutation of
-`within 2` records that the error exceeds 2 somewhere, not how far; no rule that reads only the
-two contracts can conclude from it that the ask is false. -/
+/-- A3, the classification: the ask does not imply the refuted contract for every
+implementation, since some implementation (not `capImpl`) is within 500 on `[1000, 3000]` and not
+within 2 at 2000. A refutation of `within 2` records that the error exceeds 2 somewhere, not how
+far. -/
 private theorem kA3_not_implied : ∃ f : Nat → Nat, (ct "cap" f (.within 500) 1000 3000).Holds ∧
     ¬ (ct "cap" f (.within 2) 2000 2000).Holds :=
   ⟨fun n => n / 2 + 3, ⟨rfl, fun (x : Nat) _ => by
@@ -2036,6 +2045,27 @@ private theorem kSafeCost : kref3Req.Holds ∧ AdmitsW2o [kref3E, krefR] kref3Re
     not_admitsW2oSafe_of_refuted (d := kA5R) (by simp) rfl
       (fun h => absurd h.params (by decide))⟩
 
+/-- A genuine refutation of an unrelated family: another subject and implementation, the
+parameter name `z`, `exact` at 5 (`upImpl 5 = 3`, the model's value is 2). -/
+private def kUnrel : Evidence half natI :=
+  run ⟨"up", upImpl, plain, "plain", modelError, .exact, ["z"], [⟨5, 5⟩], []⟩ .refuted
+    (hwf := ⟨rfl, List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩, fun _ => rfl⟩)
+
+/-- **One unrelated refutation at hand blocks the fail-closed rule.** Beside `kUnrel`, the true
+ask `nrefoReq` is admitted by the current and the alternative rule and refused by the
+fail-closed rule, which sets aside only refutations under the ask's reading and parameter names
+over a disjoint range: unless the caller narrows the records at hand to the ask's family, one
+unrelated refutation refuses every ask. -/
+private theorem kSafeUnrelated : nrefoReq.Holds ∧ ¬ kUnrel.contract.Holds ∧
+    Admits [nrefoE, kUnrel] nrefoReq .tested ∧ AdmitsW2o [nrefoE, kUnrel] nrefoReq .tested ∧
+    ¬ AdmitsW2oSafe [nrefoE, kUnrel] nrefoReq .tested := by
+  have h : Admits [nrefoE, kUnrel] nrefoReq .tested :=
+    admits_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
+  exact ⟨nrefo.1, fun h => absurd (h.2 5 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ upImpl 5 = half 5 by decide), h, admitsW2o_of_admits (by decide) h,
+    not_admitsW2oSafe_of_refuted (d := kUnrel) (by simp) rfl
+      (fun h => absurd h.params (by decide))⟩
+
 end Controls
 
 open Controls in
@@ -2097,30 +2127,39 @@ theorem not_collision_inert_admits :
 
 open Controls in
 /-- **The alternative rule misses a refutation under another reading of the inputs** (A1): for
-some model and interface, it admits a false ask beside a genuine refutation of the same
-implementation and accuracy that has an input in the asked range. -/
+some model and interface, it admits a false ask beside a genuine refutation filed under the
+ask's id (same subject, error definition and parameter names), of the same implementation and
+accuracy, that differs from the ask only in its reading of the inputs and has an input in the
+asked range. -/
 theorem admitsW2o_misses_refutation_reading :
     ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
       (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
-      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.impl = r.impl →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.subject = r.subject →
+      d.contract.errorDef = r.errorDef → d.contract.params = r.params →
+      d.contract.impl = r.impl → d.contract.coords ≠ r.coords →
       d.contract.accuracy = r.accuracy →
       (∃ x, Within d.contract.range (d.contract.coords x) ∧ Within r.range (r.coords x)) →
       ¬ AdmitsW2o evs r .tested :=
-  fun h => h half natI [krefE, kA1R] krefReq kA1R kA1.1 (by simp) rfl kA1.2.1 rfl rfl
+  fun h => h half natI [krefE, kA1R] krefReq kA1R kA1.1 (by simp) rfl kA1.2.1 rfl rfl rfl rfl
+    shifted_ne_plain rfl
     ⟨2000, ⟨⟨by decide, by decide⟩, trivial⟩, ⟨⟨by decide, by decide⟩, trivial⟩⟩ kA1.2.2.2.1
 
 open Controls in
 /-- **The alternative rule misses a refutation of another build** (A2): for some model and
-interface, it admits a false ask beside a genuine refutation under the same reading, range and
-accuracy, of an implementation whose results equal the ask's on the whole asked range. -/
+interface, it admits a false ask beside a genuine refutation filed under the ask's id (same
+subject, error definition and parameter names), under the same reading, range and accuracy, of
+another implementation whose results equal the ask's on the whole asked range. -/
 theorem admitsW2o_misses_refutation_build :
     ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
       (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
-      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.coords = r.coords →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.subject = r.subject →
+      d.contract.errorDef = r.errorDef → d.contract.params = r.params →
+      d.contract.coords = r.coords → d.contract.impl ≠ r.impl →
       d.contract.range = r.range → d.contract.accuracy = r.accuracy →
       (∀ x, Within r.range (r.coords x) → I.readOut (d.contract.impl x) = I.readOut (r.impl x)) →
       ¬ AdmitsW2o evs r .tested :=
-  fun h => h half natI [krefE, kA2R] krefReq kA2R kA2.1 (by simp) rfl kA2.2.1 rfl rfl rfl
+  fun h => h half natI [krefE, kA2R] krefReq kA2R kA2.1 (by simp) rfl kA2.2.1 rfl rfl rfl rfl
+    capB_ne_cap rfl rfl
     (fun (x : Nat) hx => by
       have : (x : Int) ≤ 3000 := hx.1.2
       have hlt : x < 5000 := by omega
@@ -2129,34 +2168,44 @@ theorem admitsW2o_misses_refutation_build :
 
 open Controls in
 /-- **The alternative rule misses a refutation of a stronger accuracy** (A3): for some model and
-interface, it admits a false ask beside a genuine refutation of the same implementation under
-the same reading, at an input of the asked range where the ask fails too. -/
+interface, it admits a false ask beside a genuine refutation filed under the ask's id (same
+subject, error definition and parameter names), of the same implementation under the same
+reading, that differs from the ask in its accuracy, at an input of the asked range where the ask
+fails too. -/
 theorem admitsW2o_misses_refutation_accuracy :
     ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
       (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
-      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.impl = r.impl →
-      d.contract.coords = r.coords →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.subject = r.subject →
+      d.contract.errorDef = r.errorDef → d.contract.params = r.params →
+      d.contract.impl = r.impl → d.contract.coords = r.coords →
+      d.contract.accuracy ≠ r.accuracy →
       (∃ x, Within d.contract.range (d.contract.coords x) ∧ Within r.range (r.coords x) ∧
         ¬ r.accuracy.Holds (m (I.readIn x)) (I.readOut (r.impl x))) →
       ¬ AdmitsW2o evs r .tested :=
-  fun h => h half natI [kA3E, krefR] kA3Req krefR kA3.1 (by simp) rfl kA3.2.1 rfl rfl
+  fun h => h half natI [kA3E, krefR] kA3Req krefR kA3.1 (by simp) rfl kA3.2.1 rfl rfl rfl rfl
+    rfl (by decide)
     ⟨2000, ⟨⟨by decide, by decide⟩, trivial⟩, ⟨⟨by decide, by decide⟩, trivial⟩,
       show ¬ (capImpl 2000 ≤ half 2000 + 500 ∧ half 2000 ≤ capImpl 2000 + 500) by decide⟩
     kA3.2.2.2.1
 
 open Controls in
 /-- **The current rule misses a refutation under another reading too** (A1b): for some model and
-interface, it admits a false ask beside a genuine refutation of the same implementation and
-accuracy with an input in the asked range, because it compares the coordinates of two readings
-as if they were one. The fail-closed rule refuses it (`not_admitsW2oSafe_of_refuted`). -/
+interface, it admits a false ask beside a genuine refutation filed under the ask's id (same
+subject, error definition and parameter names), of the same implementation and accuracy, that
+differs from the ask only in its reading of the inputs and has an input in the asked range,
+because it compares the coordinates of two readings as if they were one. The fail-closed rule
+refuses it (`not_admitsW2oSafe_of_refuted`). -/
 theorem admits_misses_refutation_reading :
     ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs : List (Evidence m I))
       (r : EvidenceContract m I) (d : Evidence m I), ¬ r.Holds → d ∈ evs →
-      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.impl = r.impl →
+      d.claim.status = .refuted → ¬ d.contract.Holds → d.contract.subject = r.subject →
+      d.contract.errorDef = r.errorDef → d.contract.params = r.params →
+      d.contract.impl = r.impl → d.contract.coords ≠ r.coords →
       d.contract.accuracy = r.accuracy →
       (∃ x, Within d.contract.range (d.contract.coords x) ∧ Within r.range (r.coords x)) →
       ¬ Admits evs r .tested :=
-  fun h => h half natI [krefE, kA1bR] krefReq kA1bR kA1b.1 (by simp) rfl kA1b.2.1 rfl rfl
+  fun h => h half natI [krefE, kA1bR] krefReq kA1bR kA1b.1 (by simp) rfl kA1b.2.1 rfl rfl rfl
+    rfl shifted_ne_plain rfl
     ⟨3000, ⟨⟨by decide, by decide⟩, trivial⟩, ⟨⟨by decide, by decide⟩, trivial⟩⟩ kA1b.2.2.1
 
 open Controls in
