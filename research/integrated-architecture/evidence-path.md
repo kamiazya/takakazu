@@ -54,9 +54,7 @@ Stages 1 and 6 exist in F. Stages 3 to 5 are new; stage 2 is downstream for test
    A first version (the earlier draft of this note) derived the entry's claim as `proven` from the
    proof term; both versions are being compared in a prototype.
 
-Open: a test on a sample of the inputs yields a claim whose range is the whole range the sample
-was drawn from. Whether `tested` may be stated over that range, or must carry the sample, is not
-decided here.
+A test on a sample of the inputs: see decision 9 below.
 6. Pass only the derived claims to `Offer.generate`, and keep the result files with the record.
 
 Until the claims list has a type that only stage 5 can build, "no hand-written record" is
@@ -103,7 +101,17 @@ the offer's proofs (`bbec27b`).
 8. **What cannot be written as a requirement** (two environments, the remaining assumptions, the
    difference between proven and tested parts) is written as a separate list beside the
    record, and the evaluation of the requirement audits it; it is not hidden in evidence text.
-9. **Sampled inputs.** Open, as above; options only if it changes what a claim means.
+9. **Sampled inputs.** Fixed for the requirement under evaluation only, without changing what a
+   claim means: the range field stays the requirement's range, and the evidence text begins with
+   the number of inputs and the fact that they were sampled. The general question stays open.
+10. **Claims given and claims derived must match both ways.** Every claim given to `generate`
+    is one that was derived, and every claim derived is given: a refutation left out must fail
+    the audit, not only a claim added by hand.
+11. **More than the axioms.** An axiom list can be clean while the code that runs is not what was
+    proved: the check also rejects `implemented_by` and `extern` attributes in the dependencies
+    of the offer, checks the axioms of the `csimp` theorems the compiled code relies on, and
+    re-checks the environment with an independent kernel checker (`leanchecker`). A clean axiom
+    list with wrong code was reproduced by another line of work (self-report).
 
 ## What must be general, later [prop]
 
