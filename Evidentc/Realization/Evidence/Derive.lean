@@ -161,7 +161,7 @@ private def Outcome.evidence : Outcome → String
 
 /-- The claim of the requirement `r` from the outcome `o` in the environment `env`: its id,
 subject and range are `r`'s, except that a failure at a point of the range states that point. -/
-private def claimOf (o : Outcome) (env : String) (r : Assurance.Requirement) : Assurance.Claim :=
+def claimOf (o : Outcome) (env : String) (r : Assurance.Requirement) : Assurance.Claim :=
   { id := r.claim, status := o.status, evidence := o.evidence, scope := o.scope env
     premises := [], assumptions := [], subject := r.subject
     domain := match o with
@@ -235,7 +235,7 @@ structure Derived (input : GenerationInput m need conv) where
 
 /-- The file of the run `k`: the one run with its identity (`""`, which is unreadable, when there
 is none; an accepted derivation has exactly one). -/
-private def fileFor (runs : List Run) (k : Keys input) : String :=
+def fileFor (runs : List Run) (k : Keys input) : String :=
   ((runs.find? (·.id == k.id)).map (·.file)).getD ""
 
 /-- **The claim sets**: for each run asked, its keys and its claims. -/

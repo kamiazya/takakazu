@@ -1,0 +1,6 @@
+'Evidentc.Realization.Evidence.strictClaimsFor_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.strictClaims_not_proven' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.strictClaims_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.strictOutcome_listed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.strictOutcome_not_proven' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.strictOutcome_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
