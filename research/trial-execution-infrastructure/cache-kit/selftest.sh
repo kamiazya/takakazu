@@ -28,7 +28,7 @@ wts=()
 cleanup() {
   for w in "${wts[@]}"; do git -C "$co" worktree remove --force "$w" > /dev/null 2>&1; done
   rm -rf "${sc:?}"/* "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/CacheKitStray.lean" "${co:?}/tests/stray.olean" "${co:?}/research/t7pkg" \
-    "${co:?}/Evidentc/Zz.lean"
+    "${co:?}/Evidentc/Zz.lean" "${co:?}/Evidentc/Sub" "${co:?}/research/other"
   git -C "$co" checkout -q -- tests/library/check.sh 2> /dev/null
 }
 trap cleanup EXIT
@@ -366,6 +366,15 @@ after_use zz 'echo "def zz : Nat := 0" > "$CHECKOUT/Evidentc/Zz.lean"'
 expect "launch: a new untracked Evidentc/Zz.lean after use.sh" \
   "untracked or ignored build input in the checkout: Evidentc/Zz.lean" launch_after zz
 rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/Zz.lean"
+mkdir -p "$sc/subtarget"; echo 'def x : Nat := 0' > "$sc/subtarget/X.lean"
+after_use sublink "ln -s '$sc/subtarget' \"\$CHECKOUT/Evidentc/Sub\""
+expect "launch: an untracked link Evidentc/Sub to a directory with X.lean, after use.sh" \
+  "an untracked or ignored symbolic link in the checkout: Evidentc/Sub" launch_after sublink
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"; rm -f "${co:?}/Evidentc/Sub"
+after_use nested 'd="$CHECKOUT/research/other"; mkdir -p "$d" && git -C "$d" init -q && echo "def y : Nat := 0" > "$d/Y.lean"'
+expect "launch: a nested git work tree research/other with a .lean, after use.sh" \
+  "an untracked nested git work tree in the checkout: research/other/" launch_after nested
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/other"
 after_use script 'echo "# changed after use.sh" >> "$CHECKOUT/tests/library/check.sh"'
 expect "launch: tests/library/check.sh changed after use.sh" "the checkout has changes to tracked files" launch_after script
 git -C "$co" checkout -q -- tests/library/check.sh

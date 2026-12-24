@@ -151,8 +151,12 @@ reproducible only for the same parent path.**
 reason is that `Evidentc`'s library is built by globs (`Evidentc.+`), so an untracked
 `Evidentc/X.lean` would be built and would change the build. A trial package (for example
 `research/t7pkg`) must therefore be created after the verification, as trial 7's `run.sh`
-does. Other untracked files, such as check.sh's generated `tests/library/axioms.txt`, are
-allowed.
+does. It also refuses every untracked or ignored symbolic link and every nested git work tree.
+git lists either as a single entry: a link to a directory (for example `Evidentc/Sub`) hides
+the `.lean` files behind it, which Lake builds by the globs, and a nested work tree appears
+only as its directory with a trailing `/`, without its files. Other untracked files, such as
+check.sh's generated `tests/library/axioms.txt`, are allowed. After the run
+(`stampcheck.sh --post-run`) the same rules hold, except under `PKG_DIR/`.
 
 ## Checks after a change (`cachekit.py runcheck CACHE SHA256 CHECKOUT LOG`)
 
@@ -217,18 +221,19 @@ for the session's scratch directory, which was substituted into the records.
   cache-side commit control.
 - `recheck/`: the current kit (manifest format 3) on a pin of `edeccf5` (`pin.txt`: 905.7 s
   `lake build`, 123 `Built`, 984 files, 123 expected modules, manifest `b3ca7a2d…8837`).
-  - `selftest.txt`: the selftest on that cache, 90 controls detected and 19 positive controls
-    passed, 78 s (the kit after the third re-review). Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
+  - `selftest.txt`: the selftest on that cache, 92 controls detected and 19 positive controls
+    passed, 99 s (the kit after the fourth re-review). Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
     cache whose manifest was written by pin.sh's manifest step with the checkout at `e710cf5`,
     which differs from `edeccf5` only in a kit file, so only the `commit` line differs.
   - `launch-check.txt`: the intended flow under launch.sh, use.sh `--no-replay` with the real
-    `lake` and then `tests/library/check.sh`, rc 0 in 125 s, with the current kit (the
-    post-run stamp check included). After it, all 984 pinned files were
+    `lake` and then `tests/library/check.sh`, rc 0 in 125 s, with the kit at `f4563e9` (the
+    post-run stamp check included). The later change (untracked links and nested work trees
+    refused) touches only `untracked_inputs`, and the flow was not run again after it. After it, all 984 pinned files were
     unchanged; check.sh's builds had created 24 new files, all of the `EvidentStd` modules in
     `std/.lake`. The no-op `lake build` of use.sh left the copy exactly equal to the manifest.
     The kernel replay (leanchecker) was not run here, so whether it writes into `.lake` is not
     recorded.
-  - `mutants.tsv`: seven mutants of the kit, each run through the selftest; each made it
+  - `mutants.tsv`: nine mutants of the kit, each run through the selftest; each made it
     fail, at the controls listed.
 - `review-fixes/`: `old-kit-controls.sh` runs the controls added by the review fixes against
   the kit at `691514a`; `old-kit.txt` is its output.
@@ -250,6 +255,11 @@ for the session's scratch directory, which was substituted into the records.
 - `use.sh` runs the first `lake` on `PATH`. verify.sh checks that elan resolves `lake` to the
   pinned toolchain, but not that `PATH` reaches elan's `lake` first, so an earlier `lake` on
   `PATH` (as in the selftest's fake lake) passes.
+- A package that the run requires, in `PKG_DIR` through a link or by an absolute path outside
+  the checkout, can hold an `.olean` with a pinned module's name. When it is required before
+  evidentc, `lake env lean` reads that one and the post-run checks pass; `lake build` reads the
+  pinned one (observed by an independent check; not reproduced by this kit). The kit does not
+  read the lakefiles of the trial package, so such a `require` is not seen.
 - The shadow search reads `.lake/build/lib/lean` only. A package whose output directory is
   configured elsewhere (Lake's `buildDir` or `leanLibDir`) has `.olean` files that the kit does
   not see.

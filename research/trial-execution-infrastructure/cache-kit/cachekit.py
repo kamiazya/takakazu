@@ -31,7 +31,8 @@ Usage:
       that differs, is missing or is extra is printed as `BAD <reason>`. Also refused: a change
       to a tracked file of CHECKOUT; an untracked or ignored file outside .lake and std/.lake
       that can change what Lake builds (BUILD_INPUT: a `.lean`, `.olean` or `.ilean` file, a
-      lakefile, a lake-manifest.json or a lean-toolchain); and an elan that resolves `lake` in
+      lakefile, a lake-manifest.json or a lean-toolchain), and every untracked or ignored
+      symbolic link and nested git work tree (an entry that git lists ending in `/`); and an elan that resolves `lake` in
       CHECKOUT to another toolchain directory than the manifest's line names. Exits 0 only when
       nothing differs. With PKG_DIR (the post-run stamp check), untracked files under PKG_DIR/
       (the trial package that the run created) are not counted as build inputs.
@@ -350,7 +351,15 @@ def untracked_inputs(checkout, allowed=None):
     for f in r.stdout.decode("utf-8", "replace").split("\0"):
         if not f or f.startswith((".lake/", "std/.lake/")) or (allowed and f.startswith(allowed + "/")):
             continue
-        if BUILD_INPUT.search(f):
+        if f.endswith("/"):
+            # git lists a nested work tree (a directory with its own .git) as one entry ending
+            # in `/`, without its files; what it holds is not seen, so it is refused.
+            out.append(f"an untracked nested git work tree in the checkout: {f}")
+        elif kind(Path(checkout) / f) == "link":
+            # A link is listed as one entry; a link to a directory hides the files behind it
+            # (Lake builds them by a library's globs), so every untracked link is refused.
+            out.append(f"an untracked or ignored symbolic link in the checkout: {f}")
+        elif BUILD_INPUT.search(f):
             out.append(f"an untracked or ignored build input in the checkout: {f}")
     return out
 

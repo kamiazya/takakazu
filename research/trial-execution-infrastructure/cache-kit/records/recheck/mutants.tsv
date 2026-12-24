@@ -6,3 +6,5 @@ RENAMES	cachekit.py runcheck: --no-renames removed	1	control runcheck: pinned Ev
 QUOTED	cachekit.py git_paths: -z removed, output split by lines	1	control runcheck: a new tests/library/axioms/é.txt;control runcheck: a new Evidentc/É.lean
 NOPOST	prerun.sh: the post-run stampcheck.sh call made a no-op	1	control launch: a new untracked Evidentc/Zz.lean after use.sh;control launch: tests/library/check.sh changed after use.sh
 NOLINK	cachekit.py verify-after: links at or under a .lake not refused	1	control launch: PKG_DIR/.lake is a link;control launch: PKG_DIR/.lake/build is a link
+NOLINKIN	cachekit.py untracked_inputs: untracked links not refused	1	control launch: an untracked link Evidentc/Sub to a directory with X.lean, after use.sh
+NONESTED	cachekit.py untracked_inputs: entries ending in / not refused	1	control launch: a nested git work tree research/other with a .lean, after use.sh

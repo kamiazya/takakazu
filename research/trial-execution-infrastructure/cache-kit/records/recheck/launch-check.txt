@@ -1,4 +1,6 @@
 # launch.sh -- run.sh (use.sh --no-replay with the real lake, then bash tests/library/check.sh), rc 0 in 125 s (the kit with the post-run stamp check, the link refusal and git -z)
+# kit: commit f4563e9 (the run used the uncommitted working tree that was then committed as f4563e9;
+#   no script changed between the run and that commit, only README.md and records/)
 # run.sh:
 #   #!/usr/bin/env bash
 #   # The run: use the pinned cache (real lake, no replay), then the library check.
