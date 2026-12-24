@@ -25,6 +25,12 @@ fails when:
     not be imported by the root module. A glob decides what is built, not what the root module
     exports: `import <Library>` gives only the modules the root module imports;
   * the root module imports a module that has no file;
+  * a module file, or a directory above it in the library, has a name that is not a plain Lean
+    name (NAME): Lake builds `Foo.Bar.lean` as the module «Foo.Bar», which `modules` would
+    print as Foo.Bar;
+  * the directory of a library, or anything under it, is a symbolic link: Lake follows it and
+    builds the modules behind it, and this check and `modules` do not read a linked directory;
+  * the `globs` of a library is empty: Lake then builds nothing, and `lake build` still succeeds;
   * a lakefile.toml requires a package other than the library's dependencies: evident
     requires none, evidentc requires evident only.
 
@@ -62,6 +68,9 @@ RELAXED = ("Evidentc",)
 # The library whose implementation modules may not import its entry modules.
 LAYERED = "Evident"
 REQUIRE = re.compile(r'^\[\[require\]\]\s*\n\s*name\s*=\s*"([^"]+)"', re.M)
+# One component of a module name that needs no «» in an import. Narrower than Lean on purpose:
+# Lean also accepts `!`, `?` and some characters outside ASCII.
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
 IMPORT = re.compile(r"^(?:(?:public|private|meta)\s+)*import\s+(\S+)$")
 
 
@@ -98,6 +107,11 @@ def imports(text):
     return found
 
 
+def module_files(base, library):
+    """The module files under the directory of `library`, in order."""
+    return sorted(f for f in (base / library).rglob("*.lean") if f.is_file())
+
+
 def problems(root):
     root = pathlib.Path(root)
     found = []
@@ -119,8 +133,19 @@ def problems(root):
         if not main.is_file():
             found.append(f"{library}: no root module {main.relative_to(root)}")
             continue
-        files = sorted((base / library).rglob("*.lean"))
-        modules = {".".join(f.relative_to(base).with_suffix("").parts): f for f in files}
+        for link in sorted(p for p in [base / library, *(base / library).rglob("*")] if p.is_symlink()):
+            found.append(f"{link.relative_to(root)}: a symbolic link in a library, which "
+                         f"Lake follows; use a real file or directory")
+        files = module_files(base, library)
+        modules = {}
+        for f in files:
+            parts = f.relative_to(base).with_suffix("").parts
+            odd = [part for part in parts if not NAME.fullmatch(part)]
+            if odd:
+                found.append(f"{f.relative_to(root)}: {odd[0]!r} is not a plain Lean name (an ASCII "
+                             f"letter or _, then ASCII letters, digits, _ and '); rename the file or directory")
+            else:
+                modules[".".join(parts)] = f
         for path in [main, *files]:
             for imported in imports(path.read_text(encoding="utf-8")):
                 if imported.split(".")[0] not in allowed:
@@ -153,6 +178,9 @@ def problems(root):
                     found.append(f"{lakefile.relative_to(root)}: globs of {library} is "
                                  f"{value!r}; expected a list of strings")
                     continue
+                if not value:
+                    found.append(f"{lakefile.relative_to(root)}: globs of {library} is empty, so "
+                                 f"lake build builds none of its modules")
                 for g in value:
                     if g not in allowed_globs:
                         found.append(f"{lakefile.relative_to(root)}: glob {g!r} of {library}; "
@@ -177,7 +205,7 @@ def library_modules(root):
     found = {}
     for library, (directory, _, _) in LIBRARIES.items():
         base = root / directory
-        files = sorted((base / library).rglob("*.lean"))
+        files = module_files(base, library)
         found[library] = (base, [library] + sorted(
             ".".join(f.relative_to(base).with_suffix("").parts) for f in files))
     return found
@@ -289,6 +317,39 @@ CASES = [
      ["requires batteries"]),
     ("evidentc requires mathlib", {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\n'
                                    '[[require]]\nname = "mathlib"\n'}, ["requires mathlib"]),
+    ("a file name with a dot", {"Evidentc/Foo.Bar.lean": "def c := 1\n"},
+     ["Evidentc/Foo.Bar.lean: 'Foo.Bar' is not a plain Lean name"]),
+    ("a file name with a dot, beside the file whose module name it would share",
+     {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.Foo.Bar\n",
+      "Evidentc/Foo.Bar.lean": "def c := 1\n", "Evidentc/Foo/Bar.lean": "def d := 1\n"},
+     ["Evidentc/Foo.Bar.lean: 'Foo.Bar' is not a plain Lean name"]),
+    ("a directory with a hyphen, in a library built by a glob",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
+                       'name = "Evidentc"\nglobs = ["Evidentc", "Evidentc.+"]\n',
+      "Evidentc/my-dir/X.lean": "def c := 1\n"}, ["Evidentc/my-dir/X.lean: 'my-dir' is not a plain Lean name"]),
+    ("a file name that starts with a digit", {"std/Evident/1X.lean": "def c := 1\n"},
+     ["std/Evident/1X.lean: '1X' is not a plain Lean name"]),
+    ("a letter outside ASCII, which Lean accepts and this check does not",
+     {"Evidentc/\u03b1.lean": "def c := 1\n"}, ["is not a plain Lean name (an ASCII letter"]),
+    ("a digit outside ASCII", {"Evidentc/A\u2081.lean": "def c := 1\n"}, ["is not a plain Lean name"]),
+    ("a file name with a prime", {"Evidentc.lean": "import Evidentc.B\nimport Evidentc.B'\n",
+                                  "Evidentc/B'.lean": "def c := 1\n"}, []),
+    ("a linked directory, in a library built by a glob",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\n'
+                       'name = "Evidentc"\nglobs = ["Evidentc", "Evidentc.+"]\n',
+      "elsewhere/X.lean": "import Mathlib\n", "Evidentc/Linked": pathlib.Path("../elsewhere")},
+     ["Evidentc/Linked: a symbolic link in a library"]),
+    ("a linked directory further down", {"Evidentc/A/Linked": pathlib.Path("../../elsewhere"),
+                                         "elsewhere/X.lean": "import Mathlib\n"},
+     ["Evidentc/A/Linked: a symbolic link in a library"]),
+    ("the directory of a library is a link",
+     {"std/EvidentStd/A.lean": None, "std/EvidentStd.lean": "import EvidentStd.X\n", "std/EvidentStd": pathlib.Path("../elsewhere"),
+      "elsewhere/X.lean": "def x := 1\n"}, ["std/EvidentStd: a symbolic link in a library"]),
+    ("a link to a file that does not exist", {"Evidentc/Gone.lean": pathlib.Path("nowhere.lean")},
+     ["Evidentc/Gone.lean: a symbolic link in a library"]),
+    ("empty globs, which build nothing",
+     {"lakefile.toml": 'name = "evidentc"\n[[require]]\nname = "evident"\npath = "std"\n\n[[lean_lib]]\nname = "Evidentc"\nglobs = []\n'},
+     ["globs of Evidentc is empty"]),
     ("a require written otherwise", {"lakefile.toml": '[[require]]\npath = "std"\nname = "evident"\n'},
      ["whose first line is not its name"]),
 ]
@@ -304,7 +365,10 @@ def self_test():
                     continue
                 path = pathlib.Path(tmp, name)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8")
+                if isinstance(text, pathlib.Path):
+                    path.symlink_to(text)
+                else:
+                    path.write_text(text, encoding="utf-8")
             got = problems(tmp)
         ok = (not want and not got) or (want and len(got) == len(want)
                                          and all(any(w in g for g in got) for w in want))

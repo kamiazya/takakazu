@@ -234,8 +234,10 @@ theorem nodup_map_nameCode (ws : List String) : (ws.map nameCode).Nodup ↔ ws.N
   ⟨List.Pairwise.of_map nameCode (fun _ _ hne e => hne (congrArg nameCode e)),
     fun h => List.Pairwise.map nameCode (fun _ _ hab e => hab (nameCode_inj e)) h⟩
 
-/-- `n` is one of the words `ws`, compared through the codes (`codeMem_nameCode`). -/
-def wordIn (ws : List String) (n : String) : Bool :=
+/-- `n` is one of the words `ws`, compared through the codes (`codeMem_nameCode`). Inlined, so
+that where `ws` is a fixed list (as in `validName`) compiled code computes its codes once, as a
+closed term, rather than on every call. -/
+@[inline] def wordIn (ws : List String) (n : String) : Bool :=
   codeMem (nameCode n) (ws.map nameCode)
 
 /-- The rule on every name that the IR checks print: an identifier (`isIdentifier`) that is not

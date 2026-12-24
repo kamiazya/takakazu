@@ -14,7 +14,13 @@ replacement whose theorem depends on an axiom outside `standardAxioms`. A possib
 replacement is any constant whose type is `@f = @g`, with or without the attribute now
 (`csimpTheorems`): it is reached from the function it replaces, core or not, and judged by its
 own module, so one outside the core library is listed (and its axioms checked) also when it
-replaces a core function. What it accepts, and what that rests on, is set out in
+replaces a core function. Apart from the walk, every constant of the environment outside the
+core library whose name has a component the compiler gives the declarations it derives and
+finds by name (`compilerName`: `_redArg`, `_boxed`, `_at_`, and the numbered `_closed_i`,
+`_lam_i`, `_elam_i`, `_boxed_const_i`) is a mark, reached or not (`compilerNamed`): the
+compiler may run a hand-written constant of such a name in place of the one it derives, and no
+term names it. A name outside that list, read from this toolchain's compiler source, is not
+seen. What it accepts, and what that rests on, is set out in
 `Evidentc.Realization.Evidence.Gate`, which runs it.
 -/
 
@@ -189,9 +195,12 @@ Lean built from the same pre-definition) whose block is Lean's (`lawfulBlock`) a
 calls a member of that block (`callsBlock`). Lean tags each member of such a block as recursive
 (`Meta.recExt`); `partial` recursion does not, and is judged as a trusted partial instead. The
 block, the tag and the call are all forgeable by a metaprogram; they stop one that adds a single
-declaration, or one that also tags it and names another block, not one that writes a member of
-a block of its own that calls itself. Any other is a mark: a `def n._unsafe_rec` written by
-hand is safe, and the compiler would run it in place of `n`. -/
+declaration, or one that also tags it and names a block holding other constants, not one that
+tags it and writes a block of `_unsafe_rec`s of tagged safe definitions of the module that lists
+it (another recursive definition of the module will do), with a body that names any member, not
+necessarily itself: an honest member of a mutual block may call only another. Any other is a
+mark: a `def n._unsafe_rec` written by hand is safe, and the compiler would run it in place of
+`n`. -/
 private def generatedUnsafeRec (env : Environment) (n : Name) : Bool :=
   let u := Compiler.mkUnsafeRecName n
   match env.find? n, env.find? u with
@@ -252,6 +261,41 @@ private def substitutionMarks (env : Environment) (csimp : Std.HashMap Name (Lis
       else bad := s!"opaque {n}" :: bad
   return (bad.reverse, partials.reverse, csimps.reverse)
 
+/-- **The name components the compiler gives the declarations it derives from a function `f`**,
+by name and without a constant of the environment behind them, in this toolchain: `f._redArg`
+(`LCNF/ReduceArity.lean`), `f._boxed` (`LCNF/Types.lean` `mkBoxedName`, looked up by name by
+the interpreter in `IR/CompilerM.lean`), and `f._at_.g.spec_i` (`LCNF/Specialize.lean`
+`mkSpecDecl`). A compiled declaration of such a name can replace the one the compiler derives
+(for `_redArg`, one written after the function does), so a hand-written constant of that name
+can be what compiled code runs. For the numbered names the compiler moves on to the next index
+when the name is taken (`LCNF/LambdaLifting.lean` `mkAuxDeclName`); they are marked all the
+same, which refuses more than is needed.
+`_unsafe_rec` is not here: it is a kernel constant Lean generates, judged by
+`generatedUnsafeRec`. -/
+def compilerNameComponents : List String := ["_redArg", "_boxed", "_at_"]
+
+/-- The numbered ones, matched as a prefix `b_` (`f._closed_0`): `_closed`
+(`LCNF/ExtractClosed.lean`), `_lam` and `_elam` (`LCNF/LambdaLifting.lean`) and `_boxed_const`
+(`LCNF/ExplicitBoxing.lean`). -/
+def compilerNameBases : List String := ["_closed", "_lam", "_elam", "_boxed_const"]
+
+/-- A name with a component of `compilerNameComponents`, or one that begins with a base of
+`compilerNameBases` followed by `_`. -/
+def compilerName : Name → Bool
+  -- Every listed component begins with `_`: the first character is tested first, since the
+  -- whole environment is searched.
+  | .str p s => (s.front == '_' && (compilerNameComponents.contains s ||
+      compilerNameBases.any (fun b => s.startsWith (b ++ "_")))) || compilerName p
+  | .num p _ => compilerName p
+  | .anonymous => false
+
+/-- **Every constant of the environment with a compiler name** (`compilerName`), in the order of
+their names: the compiler finds such a declaration by its name, not through a term, so the
+whole environment is searched, not the closure. -/
+private def compilerNamed (env : Environment) : Array Name :=
+  (env.constants.fold (init := #[]) fun out n _ => if compilerName n then out.push n else out)
+    |>.qsort Name.lt
+
 /-- **The mark scan** of the closure of `roots`: the marks found, what was accepted (each
 trusted partial, and each `csimp` replacement whose theorem passes the axiom allowlist), as
 text, and the `csimp` theorems judged, which the command adds to the roots of its axiom check;
@@ -261,13 +305,14 @@ def markScan (roots : List Name) : MetaM (Option (List String × List String × 
     let env ← getEnv
     let csimp := csimpTheorems env
     let some closure := reached env csimp roots | throwError "the walk reached its limit"
-    let core ← coreModules env closure
+    let named := compilerNamed env
+    let core ← coreModules env (closure ++ named)
     let mut generated : Std.HashSet Name := {}
     for n in closure do
       if scanned env core n && (Compiler.implementedByAttr.getParam? env n).isSome then
         if ← generatedCtorIdx n then generated := generated.insert n
     let (bad, partials, csimps) := substitutionMarks env csimp core generated closure
-    let mut bad := bad
+    let mut bad := bad ++ ((named.filter (scanned env core)).toList.map (s!"compiler name {·}"))
     let mut accepted := []
     for (f, thm) in csimps do
       match outsideStandard (← collectAxioms thm) with
