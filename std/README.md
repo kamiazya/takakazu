@@ -293,12 +293,12 @@ the assumption `y`, the conclusion `x` is proven under `y`, and from that `x` th
 `y` is proven under `y`, which the requirement "`y`, proven, allowing `y`" accepts. Either
 step of such a cycle can be `derive`: `derive` of `y` from that `x` is proven under `y` too.
 With `derive` at both steps the two conclusions are assumed, since `derive` lowers the status
-by an assumed premise. No check
-of a list of claims for cycles exists; the caller has to derive in an order in which no
+by an assumed premise. `checkAllowing` does not check a list
+of claims for cycles; with it the caller has to derive in an order in which no
 conclusion rests on itself, for example by giving every conclusion an id that no earlier claim
 has or carries. The plain `check` refuses every conclusion that carries its own id, because it
-carries a name; only a requirement that itself allows that name accepts it. A check does not
-look up the status of an assumption that it allows: allowing
+carries a name; only a requirement that itself allows that name accepts it. `checkAllowing` does
+not look up the status of an assumption that it allows: allowing
 a name is the decision of the requirement, and with a refuted record of `h` in the same list
 the conclusion built by `deriveUnder` from the assumed premise `h` still meets "proven,
 allowing `h`". A caller that wants "allowed and not refuted" derives with `deriveFromUnder`
@@ -310,6 +310,34 @@ is a string, and nothing checks that a name a requirement
 allows denotes the assumption that the reader has in mind. Removing a refuted premise raises
 the status of the conclusion, as for `derive`: a derivation reads the premises it is given.
 The limits that an example can show have a `#guard` at the end of the module.
+
+`checkAllowingStrict` is the stricter entry for a user who opts in, beside `checkAllowing`,
+which keeps its meaning. It follows the assumption names that the records a requirement reads
+carry, through the records that name them, and fails the requirement when a reached name is
+not allowed, has a refuted record, has no record about the requirement's subject that covers
+its range, or lies on a cycle. It goes by names only: two assumptions with the same name and
+different propositions are not told apart, and premises that carry no name are not followed.
+Deleting a record can still make it accept, which is what an inventory of the expected records
+has to catch.
+
+Relying on a named assumption `b` involves five responsibilities: (a) the requirement allows
+`b`; (b) a record of `b` exists; (c) a record of `b` is about the requirement's subject over a
+range that covers the asked one; (d) no record of `b` is refuted and `b` is on no cycle; (e)
+the proposition that `b` stands for holds. The module states (a) to (d) as predicates and proves
+which entry checks which ("entry"); the rest the caller guarantees ("caller"):
+
+| | (a) name allowed | (b) record exists | (c) record covers subject and range | (d) no refutation, no cycle | (e) proposition holds |
+| --- | --- | --- | --- | --- | --- |
+| `checkAllowing` | entry, for the names that the claims read over the serving range carry | caller | caller | caller | caller |
+| `checkAllowingStrict` | entry, for every name reached | entry, any status | entry, any status | entry, refutation by id only | caller |
+
+`check` allows no name. No entry checks (e): a claim holds a name, a status and a statement as
+text, not a proposition, and the strict entry accepts a record of the status `unknown` whose
+statement is false; (b) and (c) do not read the status, so a record of any status but `refuted`
+can ground a name, if it covers the subject and range. Its refutation test reads the id and the status of a record, not its subject
+or range, so it can refuse more than needed, and accepts only when no refuted record of the name
+is in the list. `Requirement.refusals` explains `checkAllowing` only: a requirement that fails
+only the strict entry has no reason in it.
 
 It also defines an interface to binary32 operations (`Binary32Ops`) and a finite model of
 IEEE 754 binary32 with round-to-nearest-even on bit patterns (`Binary32.rne`), with its
