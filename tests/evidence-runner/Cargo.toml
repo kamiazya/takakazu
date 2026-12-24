@@ -1,0 +1,17 @@
+# Runs the generated text of a function and writes the result file that `#generate_with_evidence`
+# reads (README.md). Not distributed.
+[package]
+name = "evidence-runner"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "LicenseRef-AGPL-3.0-only-with-takakazu-output-exception"
+publish = false
+
+[dependencies]
+# The Vulkan backend only, with the WGSL front end.
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
+pollster = "=1.0.3"
+
+# Its own workspace root: src/main.rs reads Cargo.lock from beside this file.
+[workspace]
