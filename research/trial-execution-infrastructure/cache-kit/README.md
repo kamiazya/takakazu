@@ -43,6 +43,9 @@ reproducible only for the same parent path.**
   builds at `<parent of OUTDIR>/cache-kit-build-<commit>`. Pins of one commit into the same
   parent therefore have byte-identical manifests: this happened three times (records). Pins
   under different parents have different `.trace` hashes.
+- Observed as well: 21 of the 125 `.olean` files of a build of the offer-narrowing branch held the
+  absolute path of the checkout (checked with `grep -a` on each file). A build at another path
+  therefore gives other `.olean` bytes, not only other `.trace` files.
 - The manifest records the checkout root (`checkout-root`), and `verify.sh` refuses any other
   root, even one at the same commit. To use a cache again, re-create the checkout at the same
   path (`git worktree add --detach` after removing the old one).
