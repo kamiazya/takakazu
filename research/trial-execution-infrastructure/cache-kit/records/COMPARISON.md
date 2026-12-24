@@ -1,9 +1,18 @@
 # Before/after comparison: main as built and checked by tests/library/check.sh
 
-**Kit version.** These records were made with earlier versions of the kit. Their manifest
-digests, `6fd2434…` (format 1, `pin-1.txt`, `pin-2.txt`) and `c257a47e…` (format 2), do not
-verify under the current manifest format 3 (README.md, "Expected modules"): `verify.sh` refuses
-them with `format differs`. The comparison was not re-run with the current kit.
+**Kit version.** These records were made with earlier versions of the kit. The manifest digests
+they report are:
+- `6fd2434…`, printed by the format 1 pins in `pin-1.txt` and `pin-2.txt` (that manifest is
+  not committed);
+- `c257a47e…`, printed by the format 2 pin in `checks-2-4/pin-main.txt`, for the manifest of
+  main `b680e47` as written at `$SCRATCH/pins/main/manifest.txt`. The committed copy,
+  `manifest-b680e47.txt`, has SHA-256 `90bbe7a6…`: its `checkout-root` line has the scratch
+  path replaced by `$SCRATCH`, which is the only substitution the README names; byte equality
+  of the other lines with the original was not re-checked.
+
+None of them verifies under the current manifest format 3 (README.md, "Expected modules"):
+`verify.sh` refuses a format 1 or 2 manifest with `format differs`. The comparison was not
+re-run with the current kit.
 
 **Requirement.** main `b680e47`, built and checked by `tests/library/check.sh`, unchanged. The
 script has no offline flag. A text search of it and of the scripts it calls finds no network

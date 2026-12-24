@@ -113,13 +113,20 @@ reproducible only for the same parent path.**
   `CHECKOUT`: every `file` line of the manifest must still hold in `.lake` and `std/.lake`, byte
   for byte (no pinned file removed, replaced or altered). The command may create files the
   manifest does not list (check.sh's `lake build` in `std/` writes the `EvidentStd` modules
-  into `std/.lake`); each is printed as `new file: <path>`. A new file is refused when it
-  shadows a pinned module: under `build/lib/lean/` of either `.lake`, with the name of a
-  `module` line (`.olean`, `.ilean`, `.trace`, with or without `.hash`). The reason is that Lean
-  finds an imported module through the `build/lib/lean` directories of both packages, so such a
-  file at the other package's path could be read instead of the pinned one (a reading of how
-  the search path works; which copy Lean v4.36.0 reads in that case was not tested). A new file
-  elsewhere (for example under `build/ir`) is only listed.
+  into `std/.lake`); each is printed as `new file: <path>`. Every other `.lake` directory under
+  `CHECKOUT` is walked as well (for example `PKG_DIR/.lake`; `.lake/packages/*/.lake` lies inside
+  `.lake`), and each of its files and links is printed as `new file` or `new link`.
+- A new file or link in any of these trees is refused when it shadows a pinned module: it lies
+  under a `.lake/build/lib/lean/` and, without its suffix, has the name of a `module` line. The
+  suffixes are the per-module artifacts that Lake v4.36.0 writes under `build/lib/lean`
+  (`Lake/Config/Module.lean`, `leanLibPath`): `.olean`, `.olean.server`, `.olean.private`,
+  `.ilean`, `.ir`, `.ir.sig`, `.trace`, `.ir.trace`, each with or without `.hash`. The reason:
+  a package that the run builds (the root, `std`, the trial package in `PKG_DIR`, or a package
+  under `.lake/packages`) reads its imports through the `build/lib/lean` directories of the
+  packages on its search path, so a file with a pinned module's name in any of them could be
+  read instead of the pinned one. This is a reading of how the search path works; which copy
+  Lean v4.36.0 reads in that case was not tested. A new file elsewhere (for example under
+  `build/ir`) is only listed.
 - use.sh itself, which runs only a no-op `lake build`, checks the copy exactly
   (`verify-copy`: no new file either) after the build and at its end.
 - The POSTRUN line reports `kernel replay yes` or `no` from use.ok. A run whose use.sh was given
@@ -198,8 +205,8 @@ for the session's scratch directory, which was substituted into the records.
   cache-side commit control.
 - `recheck/`: the current kit (manifest format 3) on a pin of `edeccf5` (`pin.txt`: 905.7 s
   `lake build`, 123 `Built`, 984 files, 123 expected modules, manifest `b3ca7a2d…8837`).
-  - `selftest.txt`: the selftest on that cache, 76 controls detected and 17 positive controls
-    passed, 63 s. Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
+  - `selftest.txt`: the selftest on that cache, 82 controls detected and 18 positive controls
+    passed, 80 s (the kit after the second re-review). Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
     cache whose manifest was written by pin.sh's manifest step with the checkout at `e710cf5`,
     which differs from `edeccf5` only in a kit file, so only the `commit` line differs.
   - `launch-check.txt`: the intended flow under launch.sh, use.sh `--no-replay` with the real
@@ -207,7 +214,8 @@ for the session's scratch directory, which was substituted into the records.
     unchanged; check.sh's builds had created 24 new files, all of the `EvidentStd` modules in
     `std/.lake`. The no-op `lake build` of use.sh left the copy exactly equal to the manifest.
     The kernel replay (leanchecker) was not run here, so whether it writes into `.lake` is not
-    recorded.
+    recorded. This run was made before `verify-after` also walked the other `.lake`
+    directories and the other module suffixes; it was not repeated afterwards.
   - `mutants.tsv`: three mutants of the kit, each run through the selftest; each made it
     fail, at the controls listed.
 - `review-fixes/`: `old-kit-controls.sh` runs the controls added by the review fixes against
@@ -224,6 +232,12 @@ for the session's scratch directory, which was substituted into the records.
   does not compare a package's files or git revision with `lake-manifest.json`, and the
   untracked-input check skips `.lake/`. If the cache held one, its files would only be hashed
   like any other cache file.
+- After the command, tracked sources are not checked again: `git status` is not consulted, so
+  a source file that the command rewrote after use.sh, and restored or not, is not seen by the
+  post-run checks (runcheck reads the log against the checkout as it is then).
+- Files added on the cache side (`CACHE_DIR/.lake`) during the run are not seen by the post-run
+  checks, which compare the working tree with the registered manifest; they are refused only by
+  the next `verify.sh` of that cache.
 - A new file that the command creates is not checked beyond the shadowing rule above; what
   it contains, and whether a later Lake build would prefer it, is not verified.
 - The working tree is compared with the manifest after the build, after the replay and after

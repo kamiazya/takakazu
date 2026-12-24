@@ -60,6 +60,13 @@ control launch: a pinned .olean of the working tree replaced after use.sh: DETEC
 control launch: a pinned .olean of the working tree removed after use.sh: DETECTED (exit 5): BAD pinned file missing after the command: file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean
 positive launch: a new file in std/.lake that is not a pinned module (EvidentStd.olean): PASSES, listed as a new file
 control launch: a new std/.lake/build/lib/lean/Evidentc.olean beside the pinned .lake one: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean
+positive launch: a new unrelated file in PKG_DIR/.lake (T7.olean): PASSES, listed as a new file
+control launch: a new PKG_DIR/.lake/build/lib/lean/Evidentc/Assumed.olean (pinned Evidentc.Assumed): DETECTED (exit 5): BAD new file shadows the pinned module Evidentc.Assumed: research/t7pkg/.lake/build/lib/lean/Evidentc/Assumed.olean
+control launch: a new .lake/packages/x/.lake/build/lib/lean/Evidentc.olean: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: .lake/packages/x/.lake/build/lib/lean/Evidentc.olean
+control launch: a new std/.lake/build/lib/lean/Evidentc.olean.private: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean.private
+control launch: a new std/.lake/build/lib/lean/Evidentc.olean.server: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean.server
+control launch: a new std/.lake/build/lib/lean/Evidentc.ir.sig: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.ir.sig
+control launch: a new std/.lake/build/lib/lean/Evidentc.ir.trace: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.ir.trace
 control launch: use.sh run on a copy of the cache elsewhere (same manifest): DETECTED (exit 5): postrun: REFUSED: use.ok names another cache: $SCRATCH/kitst/elsewhere
 control launch: use.ok with another checkout: DETECTED (exit 5): postrun: REFUSED: use.ok names another checkout: /nonexistent/checkout
 control launch: use.ok with another manifest digest: DETECTED (exit 5): postrun: REFUSED: use.ok names another manifest digest

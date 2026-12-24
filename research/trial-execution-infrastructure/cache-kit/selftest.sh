@@ -27,7 +27,7 @@ fail=0
 wts=()
 cleanup() {
   for w in "${wts[@]}"; do git -C "$co" worktree remove --force "$w" > /dev/null 2>&1; done
-  rm -rf "${sc:?}"/* "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/CacheKitStray.lean" "${co:?}/tests/stray.olean"
+  rm -rf "${sc:?}"/* "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/CacheKitStray.lean" "${co:?}/tests/stray.olean" "${co:?}/research/t7pkg"
 }
 trap cleanup EXIT
 
@@ -322,6 +322,30 @@ after_use shadow 'mkdir -p "$CHECKOUT/std/.lake/build/lib/lean" && echo x > "$CH
 expect "launch: a new std/.lake/build/lib/lean/Evidentc.olean beside the pinned .lake one" \
   "new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean" launch_after shadow
 rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+# 11.1a shadows outside .lake and std/.lake, and the other module artifact suffixes.
+sub=$(sed -n 's/^module \(Evidentc\..*\)$/\1/p' "$cache/manifest.txt" | head -n 1)
+subpath=${sub//.//}
+after_use pkgnew 'd="$CHECKOUT/$PKG_DIR/.lake/build/lib/lean"; mkdir -p "$d" && echo x > "$d/T7.olean"'
+out=$(launch_after pkgnew 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && grep -qx 'new file: research/t7pkg/.lake/build/lib/lean/T7.olean' <<< "$out" && grep -q '^POSTRUN: PASS' <<< "$out"
+then echo "positive launch: a new unrelated file in PKG_DIR/.lake (T7.olean): PASSES, listed as a new file"
+else echo "positive launch with a new file in PKG_DIR/.lake: FAILS (exit $rc)"; echo "$out" | sed 's/^/    /' | tail -20; fail=1; fi
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/t7pkg"
+after_use pkgshadow "d=\"\$CHECKOUT/\$PKG_DIR/.lake/build/lib/lean/$(dirname "$subpath")\"; mkdir -p \"\$d\" && echo x > \"\$d/$(basename "$subpath").olean\""
+expect "launch: a new PKG_DIR/.lake/build/lib/lean/$subpath.olean (pinned $sub)" \
+  "new file shadows the pinned module $sub: research/t7pkg/.lake/build/lib/lean/$subpath.olean" launch_after pkgshadow
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/t7pkg"
+after_use pkgsshadow 'd="$CHECKOUT/.lake/packages/x/.lake/build/lib/lean"; mkdir -p "$d" && echo x > "$d/Evidentc.olean"'
+expect "launch: a new .lake/packages/x/.lake/build/lib/lean/Evidentc.olean" \
+  "new file shadows the pinned module Evidentc: .lake/packages/x/.lake/build/lib/lean/Evidentc.olean" launch_after pkgsshadow
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+for suf in olean.private olean.server ir.sig ir.trace; do
+  n=suf-${suf//./-}
+  after_use "$n" "d=\"\$CHECKOUT/std/.lake/build/lib/lean\"; mkdir -p \"\$d\" && echo x > \"\$d/Evidentc.$suf\""
+  expect "launch: a new std/.lake/build/lib/lean/Evidentc.$suf" \
+    "new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.$suf" launch_after "$n"
+  rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+done
 # 11.1b use.ok must name this run's cache, checkout and manifest digest (each field on its own).
 copy elsewhere
 after_use cswap ':'

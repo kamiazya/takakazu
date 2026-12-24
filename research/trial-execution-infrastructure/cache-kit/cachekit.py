@@ -43,12 +43,17 @@ Usage:
       manifest must still hold in CHECKOUT (same path, same SHA-256: no pinned file removed,
       replaced or altered). Files that the manifest does not list may have been created (for
       example check.sh's `lake build` in std/ writes EvidentStd), and each is printed as
-      `new file: <path>`. A new file is refused when it shadows a pinned module: a file under
-      `build/lib/lean/` of `.lake` or `std/.lake` whose module name (the path without
-      `.olean`, `.ilean`, `.trace` and a further `.hash`, dots for slashes) is a `module` line
-      of the manifest. Lean resolves an import through the `build/lib/lean` directories of the
-      packages, so such a file at another package's path could be read instead of the pinned
-      one. Links and special files are refused; an empty directory is printed as a note.
+      `new file: <path>`. Every other `.lake` directory under CHECKOUT (for example
+      PKG_DIR/.lake; `.lake/packages/*/.lake` is inside `.lake`) is walked too, and each of
+      its files and links is printed as `new file` or `new link`. A new file or link anywhere
+      in these trees is refused when it shadows a pinned module: it lies under a
+      `.lake/build/lib/lean/` and its module name (the path after that, without a module
+      artifact suffix of Lake v4.36.0, MODULE_SUFFIX, dots for slashes) is a `module` line of
+      the manifest. A package that the run builds reads its imports through the
+      `build/lib/lean` directories of the packages it depends on, so a file under a
+      `build/lib/lean` with a pinned module's name could be read instead of the pinned one.
+      In `.lake` and `std/.lake`, links and special files are refused; an empty directory is
+      printed as a note.
   cachekit.py logcheck CACHE SHA256 LOG
       The post-run log check of an unchanged checkout: there is at least one Lake build section
       (LOG_FORMAT), every section ended with a success line, no job line is outside a section,
@@ -406,7 +411,28 @@ def cmd_verify_copy(cache, checkout, registered):
     return report(bad, f"the copy in the checkout equals the manifest's {len(files)} files")
 
 
-MODULE_FILE = re.compile(r"^(?:std/)?\.lake/build/lib/lean/(.+?)\.(?:olean|ilean|trace)(?:\.hash)?$")
+# The artifacts that Lake v4.36.0 writes per module under build/lib/lean (Lake/Config/Module.lean,
+# `leanLibPath`: olean, olean.server, olean.private, ilean, ir.sig, ir, trace, ir.trace), each
+# with or without a further `.hash`.
+MODULE_SUFFIX = r"\.(?:olean(?:\.server|\.private)?|ilean|ir(?:\.sig|\.trace)?|trace)(?:\.hash)?"
+MODULE_FILE = re.compile(r"(?:^|/)\.lake/build/lib/lean/(.+?)" + MODULE_SUFFIX + "$")
+
+
+def other_lake_entries(checkout):
+    """Files and links under every `.lake` directory of CHECKOUT other than CACHE_DIRS (and .git)."""
+    out = []
+    for top, dirs, files in os.walk(checkout):
+        rel_top = os.path.relpath(top, checkout)
+        if rel_top == ".":
+            dirs[:] = [d for d in dirs if d not in (".git", ".lake")]
+        elif rel_top == "std":
+            dirs[:] = [d for d in dirs if d != ".lake"]
+        inside = rel_top.split(os.sep).count(".lake") > 0
+        for n in dirs + files:
+            p = os.path.join(top, n)
+            if inside and (n in files or kind(p) == "link"):
+                out.append((os.path.relpath(p, checkout), kind(p)))
+    return sorted(out)
 
 
 def cmd_verify_after(cache, checkout, registered):
@@ -426,11 +452,19 @@ def cmd_verify_after(cache, checkout, registered):
             bad.append(f"pinned file changed after the command: manifest `{line}`, now `{got[rel]}`")
     new = sorted(rel for rel in got if rel not in files)
     for rel in new:
-        m = MODULE_FILE.match(rel)
+        m = MODULE_FILE.search(rel)
         if m and m.group(1).replace("/", ".") in expected:
             bad.append(f"new file shadows the pinned module {m.group(1).replace('/', '.')}: {rel}")
         else:
             notes.append(f"new file: {rel}")
+    for rel, k in other_lake_entries(checkout):
+        new.append(rel)
+        m = MODULE_FILE.search(rel)
+        what = "link" if k == "link" else "file"
+        if m and m.group(1).replace("/", ".") in expected:
+            bad.append(f"new {what} shadows the pinned module {m.group(1).replace('/', '.')}: {rel}")
+        else:
+            notes.append(f"new {what}: {rel}")
     if not files or not expected:
         bad.append("the manifest lists no file or no module")
     for n in notes:
