@@ -262,8 +262,11 @@ private def substitutionMarks (env : Environment) (csimp : Std.HashMap Name (Lis
 by name and without a constant of the environment behind them, in this toolchain: `f._redArg`
 (`LCNF/ReduceArity.lean`), `f._boxed` (`LCNF/Types.lean` `mkBoxedName`, looked up by name by
 the interpreter in `IR/CompilerM.lean`), and `f._at_.g.spec_i` (`LCNF/Specialize.lean`
-`mkSpecDecl`). A compiled declaration of such a name replaces, or is replaced by, the one the
-compiler derives, so a hand-written constant of that name can be what compiled code runs.
+`mkSpecDecl`). A compiled declaration of such a name can replace the one the compiler derives
+(for `_redArg`, one written after the function does), so a hand-written constant of that name
+can be what compiled code runs. For the numbered names the compiler moves on to the next index
+when the name is taken (`LCNF/LambdaLifting.lean` `mkAuxDeclName`); they are marked all the
+same, which refuses more than is needed.
 `_unsafe_rec` is not here: it is a kernel constant Lean generates, judged by
 `generatedUnsafeRec`. -/
 def compilerNameComponents : List String := ["_redArg", "_boxed", "_at_"]

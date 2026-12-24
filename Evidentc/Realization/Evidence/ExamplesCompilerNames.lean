@@ -31,7 +31,7 @@ def honestJob : Job scale needSmall wordConvention := goodJob
 #guard honestText.report.markList == []
 
 -- `pick` has an unused parameter, so the compiler derives `pick._redArg` and calls it; the one
--- written by hand is compiled first and is the one that runs.
+-- written by hand after `pick` is compiled later, replaces the derived one, and is what runs.
 @[noinline] def pick (_unused : Unit) (x : Nat) : Job scale needSmall wordConvention :=
   if x = 0 then goodJob else failJob
 def pick._redArg (_x : Nat) : Job scale needSmall wordConvention := goodJob
