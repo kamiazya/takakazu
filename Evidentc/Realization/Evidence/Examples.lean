@@ -17,19 +17,20 @@ generation is written by hand: every claim passed is one the derivation produced
 Each `#guard` runs compiled code: a test of these inputs, not a theorem. The judgement before
 generation is exercised through `judge`, which returns no code. `#generate_with_evidence` asks
 the kernel to compare the running candidate; the kernel does not reduce the printers in this
-toolchain, so the printed text falls to the mark scan (`markScan`, which trusts the compiler).
-The good job generates, and its record lists what the scan accepted under `Gate`'s design
-judgement: the library's `partial` `Template.fill` and the `@[csimp]` of `Target.codeMem`. The
-controls pin that each of these substitutions is refused and named: `@[implemented_by]` on the
-job, on a helper the printer reads, on a constant without a declaration range, and on the
-replacement of a `@[csimp]`; a hand-written `ctorIdx` whose terms are not those Lean
-generates (an over-applied `casesOn`, or an `_impl` that is not the tag), while a generated
-`ctorIdx` is accepted; a hand-written `_unsafe_rec`, which the compiler runs in place of the
-job; and a `partial def` of this module (`ExamplesImportedGate` adds one of an imported module
-that `trustedPartials` does not name). The controls on an axiom outside the standard ones (an
-elaboration error's `sorryAx`, `native_decide`, a `@[csimp]` resting on `sorryAx`) are in
-`ExamplesAxioms`, and those on a `@[csimp]` of a core function and on a `local` one in
-`ExamplesCoreCsimp` and `ExamplesLocalCsimp`: modules that nothing imports, so that this one,
+toolchain, so the printed text falls to the mark scan (`Internal.markScan`, which trusts the
+compiler). The good job generates, and its record lists what the scan accepted under `Gate`'s
+design judgement: the library's `partial` `Template.fill` and the `@[csimp]` of
+`Target.codeMem`. The controls pin that each of these substitutions is refused and named:
+`@[implemented_by]` on the job, on a helper the printer reads, on a constant without a
+declaration range, and on the replacement of a `@[csimp]`; a hand-written `ctorIdx` whose
+terms are not those Lean generates (an over-applied `casesOn`, or an `_impl` that is not the
+tag), while a generated `ctorIdx` is accepted; a hand-written `_unsafe_rec`, which the compiler
+runs in place of the job; and a `partial def` of this module (`ExamplesImportedGate` adds one
+of an imported module that `trustedPartials` does not name). The controls on an axiom outside
+the standard ones (an elaboration error's `sorryAx`, `native_decide`, a `@[csimp]` resting on
+`sorryAx`) are in `ExamplesAxioms`, and those on a `@[csimp]` of a core function and on a
+`local` one in `ExamplesCoreCsimp` and `ExamplesLocalCsimp`: modules that nothing imports, so
+that this one,
 which others import, carries no axiom outside the standard ones. These
 are the substitutions tried here, not every one the scan finds or misses. Further controls pin
 the constant `as name` adds (and that a refused job adds none), `#verify_generated` accepting
@@ -480,7 +481,7 @@ elab "#forge_generated_text" : command => liftTermElabM do
 
 open Lean Elab Command in
 /-- A metaprogram that also writes the record: a `GeneratedText` of `failJob` whose digest is the
-good text's and whose text is another, recorded in `generatedExt` with that digest. -/
+good text's and whose text is another, recorded in `Internal.generatedExt` with that digest. -/
 elab "#forge_generated_record" : command => liftTermElabM do
   let gate := Name.mkNum `_private.Evidentc.Realization.Evidence.Gate 0
   let ty ← Meta.inferType (mkConst ``failJob)
@@ -500,7 +501,7 @@ elab "#forge_generated_record" : command => liftTermElabM do
   let type := mkAppN (mkConst ``GeneratedText) (args.push inputE)
   addDecl (Declaration.defnDecl
     (mkDefinitionValEx `forgedRecord [] type value .abbrev .safe [`forgedRecord]))
-  modifyEnv (generatedExt.addEntry ·
+  modifyEnv (Internal.generatedExt.addEntry ·
     { name := `forgedRecord, digest := goodText.digest, job := ``failJob })
 
 #forge_generated_record
@@ -514,7 +515,7 @@ error: forgedRecord: the digest of the text it holds is not the recorded sha256:
 
 /-! ## Values of a file are escaped in a refusal -/
 
-#guard escapeControl "a\nb\u2028c\u2029d\x7Fe\x1Bf\x00" ==
+#guard Internal.escapeControl "a\nb\u2028c\u2029d\x7Fe\x1Bf\x00" ==
   "a\\u{000a}b\\u{2028}c\\u{2029}d\\u{007f}e\\u{001b}f\\u{0000}"
 
 /-- A failed run whose `first` value carries a line separator and an escape character. -/

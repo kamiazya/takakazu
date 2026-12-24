@@ -3,7 +3,7 @@ import Evidentc.Realization.Evidence.Axioms
 /-!
 # Evidence: the mark scan
 
-`markScan roots` walks every constant reached from `roots` (`reached`) and lists the
+`Internal.markScan roots` walks every constant reached from `roots` (`reached`) and lists the
 substitution marks of those it scans (`scanned`: every constant outside the core library,
 `coreModules`): `@[implemented_by]` other than a generated `ctorIdx` (`generatedCtorIdx`),
 `@[extern]`, `@[init]`, an `opaque` other than a trusted partial (`trustedPartial`, by name in
@@ -16,6 +16,11 @@ replacement is any constant whose type is `@f = @g`, with or without the attribu
 own module, so one outside the core library is listed (and its axioms checked) also when it
 replaces a core function. What it accepts, and what that rests on, is set out in
 `Evidentc.Realization.Evidence.Gate`, which runs it.
+
+The public part is the allowlist `trustedPartials`. Every other name here is the scan's
+implementation (`Internal.markScan`, and the private `reached`, `coreModules`,
+`generatedCtorIdx`, `trustedPartial`); no theorem is stated: what the scan finds is meta-level,
+recorded in the report's `markList` and `trusted`.
 -/
 
 namespace Evidentc.Realization.Evidence
@@ -76,7 +81,7 @@ private def reached (env : Environment) (csimp : Std.HashMap Name (List Name))
 `Std` or `Lean` whose `.olean`, found on the search path as an import finds it, lies under the
 toolchain's own library directory. A module whose file is not found there, or whose path
 cannot be read, is not in the set, and is scanned. -/
-def coreModules (env : Environment) (names : Array Name) : IO (Std.HashSet Nat) := do
+private def coreModules (env : Environment) (names : Array Name) : IO (Std.HashSet Nat) := do
   let lib ← IO.FS.realPath (← getLibDir (← getBuildDir))
   let sp ← searchPathRef.get
   let mut seen : Std.HashSet Nat := {}
@@ -105,7 +110,7 @@ private def scanned (env : Environment) (core : Std.HashSet Nat) (n : Name) : Bo
 /-- The type, the value and the `_impl` value Lean's `mkCtorIdx` builds for an inductive with
 more than one constructor (`Lean/Meta/Constructions/CtorIdx.lean` of the toolchain, rebuilt
 step by step without adding a declaration). -/
-def expectedCtorIdx (indName : Name) : MetaM (Option (Expr × Expr × Expr)) := do
+private def expectedCtorIdx (indName : Name) : MetaM (Option (Expr × Expr × Expr)) := do
   let some (.inductInfo info) := (← getEnv).find? indName | return none
   unless info.numCtors > 1 do return none
   let casesOnName := mkCasesOnName indName
@@ -145,7 +150,7 @@ carries no `@[implemented_by]`, `@[extern]` or `@[csimp]`, as the environment ho
 command runs (so one attached later by `attribute [...]` counts). A definition with the same
 terms written by hand under `set_option genCtorIdx false` is the same function, so it is
 accepted alike. -/
-def generatedCtorIdx (n : Name) : MetaM Bool := do
+private def generatedCtorIdx (n : Name) : MetaM Bool := do
   let env ← getEnv
   let .str t "ctorIdx" := n | return false
   let some (.inductInfo ind) := env.find? t | return false
@@ -171,7 +176,7 @@ of the library**: `n` is in `trustedPartials`, the opaque is safe, and Lean's `n
 (a definition of safety `partial` in the same module, the body that compiled code runs, which
 the scan reaches and scans too) exists beside it; and the module is imported (not the one being
 elaborated) and under the root `Evidentc`. -/
-def trustedPartial (env : Environment) (n : Name) : Bool :=
+private def trustedPartial (env : Environment) (n : Name) : Bool :=
   trustedPartials.contains n &&
   let fromPartial := match env.find? n, env.find? (n ++ `_unsafe_rec) with
     | some (.opaqueInfo o), some (.defnInfo d) =>
@@ -232,7 +237,8 @@ private def substitutionMarks (env : Environment) (csimp : Std.HashMap Name (Lis
 trusted partial, and each `csimp` replacement whose theorem passes the axiom allowlist), as
 text, and the `csimp` theorems judged, which the command adds to the roots of its axiom check;
 `none` when the walk reached its limit or the scan did not run. -/
-def markScan (roots : List Name) : MetaM (Option (List String × List String × List Name)) := do
+def Internal.markScan (roots : List Name) :
+    MetaM (Option (List String × List String × List Name)) := do
   try
     let env ← getEnv
     let csimp := csimpTheorems env
@@ -246,7 +252,7 @@ def markScan (roots : List Name) : MetaM (Option (List String × List String × 
     let mut bad := bad
     let mut accepted := []
     for (f, thm) in csimps do
-      match outsideStandard (← collectAxioms thm) with
+      match Internal.outsideStandard (← collectAxioms thm) with
       | [] => accepted := accepted ++ [s!"accepted csimp: {f} by {thm}"]
       | out => bad := bad ++ [s!"csimp {f} (its theorem {thm} depends on {out})"]
     pure (some (bad, partials ++ accepted, (csimps.map (·.2)).eraseDups))

@@ -18,22 +18,24 @@ Generation from derived claims goes through one command and one entry:
   `Job.choose` returned them (the text the generation's code prints, and the one `Job.textAt`
   gives at the returned position: `Job.choose_ok`), the report, the job's claims and the
   environments asked, site by site (`Submission.asked`). A refused generation adds nothing.
-  When nothing is chosen, the refusal says why (`refusalText`): why `Offer.generate` refused,
-  and, run by run, the failure, the mismatches, or why a file is unreadable. Every refusal and
-  acceptance is printed with control and line-separator characters escaped (`escapeControl`),
-  the values of a file and the names of marks alike.
+  When nothing is chosen, the refusal says why (`Internal.refusalText`): why `Offer.generate`
+  refused, and, run by run, the failure, the mismatches, or why a file is unreadable. Every
+  refusal and acceptance is printed with control and line-separator characters escaped
+  (`Internal.escapeControl`), the values of a file and the names of marks alike.
 * **`#verify_generated name`** (`verifyGenerated`, in `MetaM`) succeeds only if `name` was
-  recorded by `#generate_with_evidence … as name` (the persistent extension `generatedExt`,
-  `Registry`, written by that command alone, across imports), the digest the constant holds is
-  the recorded one, compared by the kernel, and the text the kernel finds in the constant is a
-  literal whose digest (`Offer.textRef`) is the recorded one. **The type `GeneratedText` alone
-  does not show that a constant came from the command**: a metaprogram can build the private
-  constructor's name (`_private.….GeneratedText.mk`, and `AxiomReport.mk` likewise) and add a
-  declaration the kernel accepts; `open private` is not syntax in this toolchain, so that is
+  recorded by `#generate_with_evidence … as name` (the persistent extension
+  `Internal.generatedExt`, `Registry`, written by that command alone in this library, across
+  imports), the digest the constant holds is the recorded one, compared by the kernel, and the
+  text the kernel finds in the constant is a literal whose digest (`Offer.textRef`) is the
+  recorded one. **The type `GeneratedText` alone does not show that a constant came from the
+  command**: a metaprogram can build the private constructor's name
+  (`_private.….GeneratedText.mk`, and `AxiomReport.mk` likewise) and add a declaration the
+  kernel accepts; `open private` is not syntax in this toolchain, so that is
   the bypass. A tool that writes a generated text to a file runs `#verify_generated` on the
-  constant first. A metaprogram that writes `generatedExt` directly, with a text and its own
-  digest, is not told apart (residual): the check binds the text to the recorded digest, not
-  to the job.
+  constant first. A metaprogram that writes `Internal.generatedExt` directly (it is in the
+  namespace `Internal`, not private: the command's module and the module that declares it are
+  two), with a text and its own digest, is not told apart (residual): the check binds the text
+  to the recorded digest, not to the job.
 * **`Offer.generateDerived d report inv? refuted`** takes the derived claims (`Derived`, made by
   `deriveClaims` only), an `AxiomReport` for the same input and the optional outside inventory,
   and returns the generation with the report and the claims beside it (`Generation`).
@@ -61,8 +63,11 @@ Generation from derived claims goes through one command and one entry:
 ## What the command checks, recorded in the report
 
 The **roots** are every constant the command evaluates or asks the kernel to reduce: `job`,
-`Job.choose`, `Job.keyAt` and `Job.textAt`. The axioms (1, `outsideAxioms`) and the mark scan
-(4, `markScan`) are taken over that one list.
+`Job.choose`, `Job.keyAt` and `Job.textAt`. The axioms (1, `Internal.outsideAxioms`) and the
+mark scan (4, `Internal.markScan`) are taken over that one list. The names of `MarkScan` cited
+below without `Internal.` (`reached`, `coreModules`, `generatedCtorIdx`, `trustedPartial`) are
+private to it: they name the implementation for a reader of the source, and no public
+statement depends on them.
 
 1. **Axioms** (`axioms`): the roots, and each `@[csimp]` theorem outside the core library that
    the mark scan reached, depend on no axiom outside `standardAxioms` (`propext`, `Classical.choice`, `Quot.sound`). `sorryAx`, also the
@@ -141,12 +146,12 @@ The upgrades remove the judgement, and both change modules outside this one: (A)
 structurally recursive `Template.fill`; (B) `codeMem` without its `@[csimp]` (a structural
 definition the compiler accepts directly).
 
-**What `markScan` trusts**: the compiler, and that the compiled printer is the one the kernel
-would reduce apart from the marks the scan sees. The scan does not see the core library (the
-modules `coreModules` finds under the toolchain's directory, whose compiled implementations are
-trusted), a scoped or local `@[implemented_by]` or `@[extern]` no longer active when the
-command runs, such an attribute removed after compilation (a `@[csimp]` is not read from its
-attribute, 4), or compiled code that differs from its declaration without any of
+**What `Internal.markScan` trusts**: the compiler, and that the compiled printer is the one the
+kernel would reduce apart from the marks the scan sees. The scan does not see the core library
+(the modules `coreModules` finds under the toolchain's directory, whose compiled
+implementations are trusted), a scoped or local `@[implemented_by]` or `@[extern]` no longer
+active when the command runs, such an attribute removed after compilation (a `@[csimp]` is not
+read from its attribute, 4), or compiled code that differs from its declaration without any of
 the marks of 4. What still rests on a name or a shape rather than on a term is also outside it:
 a trusted partial is recognised by its name, its `._unsafe_rec` companion and its module's
 root name; a generated `_unsafe_rec` by its safety and module, so one a metaprogram adds with
@@ -159,7 +164,7 @@ compiler runs `_impl` as written when it carries none of those attributes.
 The case of a core module found outside the toolchain is tested only by a probe outside the
 library build: the library build cannot place a module under `Std`. These, and the other
 bypasses of a mark scan found by exploration in the design, are the **residual** of
-`markScan`, and the kernel comparison of the text is the upgrade that removes them.
+`Internal.markScan`, and the kernel comparison of the text is the upgrade that removes them.
 
 ## What the gate does not establish
 
@@ -190,13 +195,15 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
 ## The judgement before generation (`judge`, `checked`)
 
 `judge d inv? refuted` returns the `CandidateId` that generation would return, or why not, and
-returns no code. The judgement (`checked`) refuses, in this order:
+returns no code: under every report that passes, it is the `CandidateId` of the offer
+`Offer.generateDerived` chooses, and it refuses exactly as that does (`judge_eq`). The
+judgement (`checked`, private) refuses, in this order:
 
 1. **without an outside inventory, when more than one environment is asked at a site**
-   (`inventoryMissing`);
-2. **the two-way audit** (`audit`, `audit_iff`): unless the claims of the input are the derived
-   claims, as multisets, so a dropped, an added and a duplicated claim each fail (`audit_drop`,
-   `audit_add`);
+   (`inventoryMissing`, `inventoryMissing_iff`);
+2. **the two-way audit**: unless the claims of the input are the derived claims, as multisets
+   (`Offer.generateDerived_ok`), so a dropped, an added and a duplicated claim each refuse
+   (`Offer.generateDerived_audit_drop`, `Offer.generateDerived_audit_add`);
 3. when `Offer.generate` on the input with its claims **replaced by the derived claims**
    refuses;
 4. **fail-closed against outside refutations**: for every record of `refuted` with the id of a
@@ -204,6 +211,29 @@ returns no code. The judgement (`checked`) refuses, in this order:
    text), its range and its stated level (`Offer.generateDerived_refuted_outside`);
 5. **unless complete against the inventory** (`Assurance.checkComplete`, against the outside
    inventory when given, else the derived one).
+
+## Public guarantees
+
+Theorems, each stated over public names only:
+
+* the report: `AxiomReport.passed_iff` (which verdicts pass), `AxiomReport.passed_eq` (passing
+  is having no failing verdict);
+* the inventory: `inventoryMissing_iff`, `complete_redundant`;
+* the entry: `Offer.generateDerived_passed`, `Offer.generateDerived_unverified`,
+  `Offer.generateDerived_ok`, `Offer.generateDerived_inventoryRequired`,
+  `Offer.generateDerived_not_proven`, `Offer.generateDerived_refuted_outside`,
+  `Offer.generateDerived_inventory`, `Offer.generateDerived_audit_add`,
+  `Offer.generateDerived_audit_drop`;
+* the judgement and the one evaluation: `judge_eq`, `Job.choose_ok`,
+  `Job.choose_inventoryMissing`.
+
+**Meta-level only**, with no theorem: that a `GeneratedText` constant holds the text, digest
+and report `Job.choose` and the command produced (the command builds it, and a metaprogram can
+build another; `#verify_generated` checks the record and the digest), and what each verdict of
+an `AxiomReport` means (sections 1 to 4: what the command observed, recorded by it). The
+`Internal` names (`Internal.markScan`, `Internal.outsideAxioms`, `Internal.generatedExt`,
+`Internal.escapeControl`, `Internal.refusalText`, `Internal.sites`) are the command's
+implementation and rendering; no public statement mentions them.
 -/
 
 namespace Evidentc.Realization.Evidence
@@ -238,20 +268,30 @@ def inventoryFor (inv? : Option Assurance.ClaimInventory) (cs : List Assurance.C
   inv?.getD (inventoryOf cs)
 
 /-- Every site, each once. -/
-def sites : List Site := [.rust, .wgsl]
+def Internal.sites : List Site := [.rust, .wgsl]
 
-theorem mem_sites (s : Site) : s ∈ sites := by cases s <;> simp [sites]
+theorem Internal.mem_sites (s : Site) : s ∈ Internal.sites := by
+  cases s <;> simp [Internal.sites]
 
 /-- **The environments asked**, site by site, as a record shows them. -/
 def Submission.asked (s : Submission) : List (Site × List String) :=
-  sites.map fun st => (st, s.environments st)
+  Internal.sites.map fun st => (st, s.environments st)
 
 /-- **Whether an outside inventory is missing where it is required**: no inventory, and more
-than one environment asked at some site. Without an outside issuer, an environment dropped from
-both the environments and the runs leaves claims that are complete against their own inventory
-(`complete_redundant`), so nothing else would see the drop. -/
+than one environment asked at some site (`inventoryMissing_iff`). Without an outside issuer, an
+environment dropped from both the environments and the runs leaves claims that are complete
+against their own inventory (`complete_redundant`), so nothing else would see the drop. -/
 def inventoryMissing (envs : Environments) (inv? : Option Assurance.ClaimInventory) : Bool :=
-  inv?.isNone && sites.any fun st => 1 < (envs st).length
+  inv?.isNone && Internal.sites.any fun st => 1 < (envs st).length
+
+/-- **An outside inventory is missing exactly when** none is given and more than one
+environment is asked at some site. -/
+theorem inventoryMissing_iff {envs : Environments} {inv? : Option Assurance.ClaimInventory} :
+    inventoryMissing envs inv? = true ↔ inv? = none ∧ ∃ st, 1 < (envs st).length := by
+  simp only [inventoryMissing, Bool.and_eq_true, Option.isNone_iff_eq_none, List.any_eq_true,
+    decide_eq_true_eq]
+  exact and_congr_right fun _ =>
+    ⟨fun ⟨st, _, h⟩ => ⟨st, h⟩, fun ⟨st, h⟩ => ⟨st, Internal.mem_sites st, h⟩⟩
 
 /-- **Against their own inventory, completeness adds nothing**: the claims are complete exactly
 when they satisfy the profile. -/
@@ -341,6 +381,14 @@ theorem AxiomReport.passed_eq (r : AxiomReport input) : r.passed = r.failing.isE
     simp [AxiomReport.passed, AxiomReport.failing, failingVerdicts, ha, hc, ht,
       GateVerdict.isPass, TextCheck.accepted]
 
+/-- **A report passes exactly when** its axioms and its candidate are `pass` and the printed
+text was checked by the kernel or by the mark scan. -/
+theorem AxiomReport.passed_iff (r : AxiomReport input) :
+    r.passed = true ↔
+      r.axioms = .pass ∧ r.candidate = .pass ∧ (r.text = .kernel ∨ r.text = .markScan) := by
+  cases ha : r.axioms <;> cases hc : r.candidate <;> cases ht : r.text <;>
+    simp [AxiomReport.passed, ha, hc, ht, GateVerdict.isPass, TextCheck.accepted]
+
 /-- **A generation from derived claims**, with the claims it rests on and the report. -/
 structure Generation (input : GenerationInput m need conv) where
   generated : Offer.Generated m need conv
@@ -350,24 +398,24 @@ structure Generation (input : GenerationInput m need conv) where
 /-! ## The audit -/
 
 /-- **The audit, both ways**: the claims passed are the derived claims, as multisets. -/
-def audit (used derived : List Assurance.Claim) : Bool := used.isPerm derived
+private def audit (used derived : List Assurance.Claim) : Bool := used.isPerm derived
 
-theorem audit_iff {used derived : List Assurance.Claim} :
+private theorem audit_iff {used derived : List Assurance.Claim} :
     audit used derived = true ↔ used.Perm derived := List.isPerm_iff
 
-theorem audit_length {used derived : List Assurance.Claim} (h : audit used derived = true) :
-    used.length = derived.length :=
+private theorem audit_length {used derived : List Assurance.Claim}
+    (h : audit used derived = true) : used.length = derived.length :=
   (audit_iff.1 h).length_eq
 
 /-- An added claim fails the audit, a duplicated one included. -/
-theorem audit_add (c : Assurance.Claim) (derived : List Assurance.Claim) :
+private theorem audit_add (c : Assurance.Claim) (derived : List Assurance.Claim) :
     audit (c :: derived) derived = false := by
   cases h : audit (c :: derived) derived
   · rfl
   · have := audit_length h; simp at this
 
 /-- A dropped claim fails the audit. -/
-theorem audit_drop (c : Assurance.Claim) (used : List Assurance.Claim) :
+private theorem audit_drop (c : Assurance.Claim) (used : List Assurance.Claim) :
     audit used (c :: used) = false := by
   cases h : audit used (c :: used)
   · rfl
@@ -514,6 +562,24 @@ theorem Offer.generateDerived_inventory (h : Offer.generateDerived d r inv? refu
   fun q hq =>
     (Assurance.checkComplete_met_iff.1 (Offer.generateDerived_ok h).2.2.2.2.2 q hq).1
 
+/-- **A claim added to the derived claims refuses**: claims passed that are the derived claims
+with one more claim (a duplicated one included) make generation refuse. -/
+theorem Offer.generateDerived_audit_add {c : Assurance.Claim}
+    (hc : input.claims = c :: d.claims) : Offer.generateDerived d r inv? refuted ≠ .ok res :=
+  fun h => by
+    have := (Offer.generateDerived_ok h).2.2.1.length_eq
+    rw [hc] at this
+    simp at this
+
+/-- **A derived claim dropped refuses**: claims passed that are the derived claims with one
+claim less make generation refuse. -/
+theorem Offer.generateDerived_audit_drop {c : Assurance.Claim}
+    (hc : d.claims = c :: input.claims) : Offer.generateDerived d r inv? refuted ≠ .ok res :=
+  fun h => by
+    have := (Offer.generateDerived_ok h).2.2.1.length_eq
+    rw [hc] at this
+    simp at this
+
 end Evidentc.Realization
 
 namespace Evidentc.Realization.Evidence
@@ -528,6 +594,16 @@ It returns no code. -/
 def judge (d : Derived input) (inv? : Option Assurance.ClaimInventory)
     (refuted : List Assurance.Claim) : Except EvidenceRefusal CandidateId :=
   (Realization.checked d inv? refuted).map (·.chosen.offer.candidateId)
+
+/-- **The judgement is the generation's**: under every report that passes, `judge` returns the
+`CandidateId` of the offer that `Offer.generateDerived` chooses, and refuses exactly as it
+does. -/
+theorem judge_eq {d : Derived input} {inv? : Option Assurance.ClaimInventory}
+    {refuted : List Assurance.Claim} {r : AxiomReport input} (hr : r.passed = true) :
+    judge d inv? refuted =
+      (Offer.generateDerived d r inv? refuted).map (·.generated.chosen.offer.candidateId) := by
+  simp only [judge, Offer.generateDerived, hr, ite_true]
+  cases Realization.checked d inv? refuted <;> rfl
 
 /-- The encoding of the offer at position `i` of the job's input: what the kernel computes. -/
 def Job.keyAt (job : Job m need conv) (i : Nat) : Option (List Nat) :=
@@ -557,10 +633,10 @@ the returned position in the kernel, and stores the returned text (`Job.choose_o
 def Job.choose (job : Job m need conv) : Except String (Nat × Accepted) :=
   match deriveClaims job.input job.submission.references job.submission.environments
       job.submission.runs with
-  | .error rs => .error (escapeControl (EvidenceRefusal.derivation rs).text)
+  | .error rs => .error (Internal.escapeControl (EvidenceRefusal.derivation rs).text)
   | .ok d =>
     match Realization.checked d job.submission.inventory job.submission.refuted with
-    | .error e => .error (escapeControl (refusalText d e))
+    | .error e => .error (Internal.escapeControl (Internal.refusalText d e))
     | .ok g =>
       match job.input.offers.findIdx? (·.candidateId == g.chosen.offer.candidateId) with
       | none => .error "the chosen offer is not among the input's offers"
@@ -646,7 +722,7 @@ digest equal to the recorded one, and the text the kernel finds in it is a liter
 (`Offer.textRef`) is that digest. Returns the record; throws otherwise. -/
 def verifyGenerated (n : Name) : MetaM GeneratedRecord := do
   let env ← getEnv
-  let some r := (generatedExt.getState env).find? n
+  let some r := (Internal.generatedExt.getState env).find? n
     | throwError "{n} was not added by #generate_with_evidence … as"
   let some info := env.find? n | throwError "unknown constant {n}"
   let ty ← whnfR info.type
@@ -700,7 +776,7 @@ private unsafe def elabGenerateWithEvidence : CommandElab
     -- `Job.keyAt`, `Job.textAt`): one list, for the axioms (1) and the mark scan (4).
     let roots := [name, ``Job.choose, ``Job.keyAt, ``Job.textAt]
     -- 4. the mark scan, over the closure of the roots (the printer included).
-    let scan ← liftTermElabM (markScan roots)
+    let scan ← liftTermElabM (Internal.markScan roots)
     let scanResult := scan.map (·.1)
     let trusted := (scan.map (·.2.1)).getD []
     -- 1. axioms, of the roots and of every `csimp` theorem outside the core library that the
@@ -708,7 +784,7 @@ private unsafe def elabGenerateWithEvidence : CommandElab
     let csimpRoots := (scan.map (·.2.2)).getD []
     let axiomsV ←
       try
-        let out ← outsideAxioms (roots ++ csimpRoots)
+        let out ← Internal.outsideAxioms (roots ++ csimpRoots)
         pure (if out.isEmpty then GateVerdict.pass else .fail s!"depends on {out}")
       catch _ => pure (GateVerdict.unchecked "the axioms were not collected")
     -- The one evaluation (`Job.choose`): its key and its text are what the kernel compares (2,
@@ -763,10 +839,12 @@ private unsafe def elabGenerateWithEvidence : CommandElab
         liftCoreM do
           addDecl decl
           compileDecl decl
-        modifyEnv (generatedExt.addEntry · { name := outName, digest := a.digest, job := name })
-      logInfo m!"accept {name}: {escapeControl msg}"
+        modifyEnv (Internal.generatedExt.addEntry ·
+          { name := outName, digest := a.digest, job := name })
+      logInfo m!"accept {name}: {Internal.escapeControl msg}"
     | _, _ =>
-      logErrorAt i m!"refuse {name}: {escapeControl (EvidenceRefusal.unverified failing).text}"
+      logErrorAt i
+        m!"refuse {name}: {Internal.escapeControl (EvidenceRefusal.unverified failing).text}"
   | _ => throwUnsupportedSyntax
 
 end Evidentc.Realization.Evidence
