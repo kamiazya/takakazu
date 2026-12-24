@@ -76,4 +76,43 @@ error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.taggedRecJob: not 
 #guard_msgs in
 #generate_with_evidence taggedRecJob
 
+-- A body that calls itself, with no recursion tag: refused, since Lean tags every safe
+-- definition whose `_unsafe_rec` it generates from a recursive pre-definition.
+open Lean in
+run_cmd Elab.Command.liftCoreM do
+  let type ← Meta.MetaM.run' (Meta.inferType (mkConst ``goodJob))
+  let n := `Evidentc.Realization.Evidence.ExamplesUnsafeRec.untaggedRecJob._unsafe_rec
+  let body := mkApp (.lam `x type (mkConst ``goodJob) .default) (mkConst n)
+  addDecl (.mutualDefnDecl [mkDefinitionValEx n [] type body .opaque .partial [n]])
+
+def untaggedRecJob : Job scale needSmall wordConvention := failJob
+
+/--
+error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.untaggedRecJob: not verified: printed text unchecked: substitution marks unsafe_rec Evidentc.Realization.Evidence.ExamplesUnsafeRec.untaggedRecJob
+-/
+#guard_msgs in
+#generate_with_evidence untaggedRecJob
+
+-- Tagged, with a block it names for itself: the body calls `goodJob`, which the block lists.
+-- Refused, since a block of Lean's lists the `_unsafe_rec` itself and only `_unsafe_rec`
+-- members of tagged safe definitions.
+open Lean in
+run_cmd Elab.Command.liftCoreM do
+  let type ← Meta.MetaM.run' (Meta.inferType (mkConst ``goodJob))
+  let n := `Evidentc.Realization.Evidence.ExamplesUnsafeRec.blockRecJob._unsafe_rec
+  addDecl (.defnDecl (mkDefinitionValEx n [] type (mkConst ``goodJob) .opaque .partial
+    [``goodJob]))
+
+def blockRecJob : Job scale needSmall wordConvention := failJob
+
+open Lean in
+run_cmd Elab.Command.liftCoreM <|
+  Meta.markAsRecursive `Evidentc.Realization.Evidence.ExamplesUnsafeRec.blockRecJob
+
+/--
+error: refuse Evidentc.Realization.Evidence.ExamplesUnsafeRec.blockRecJob: not verified: printed text unchecked: substitution marks unsafe_rec Evidentc.Realization.Evidence.ExamplesUnsafeRec.blockRecJob
+-/
+#guard_msgs in
+#generate_with_evidence blockRecJob
+
 end Evidentc.Realization.Evidence.ExamplesUnsafeRec
