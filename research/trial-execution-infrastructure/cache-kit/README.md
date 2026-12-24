@@ -151,7 +151,8 @@ reproducible only for the same parent path.**
 reason is that `Evidentc`'s library is built by globs (`Evidentc.+`), so an untracked
 `Evidentc/X.lean` would be built and would change the build. A trial package (for example
 `research/t7pkg`) must therefore be created after the verification, as trial 7's `run.sh`
-does. It also refuses every untracked or ignored symbolic link and every nested git work tree.
+does. It also refuses every untracked or ignored symbolic link whose name is valid UTF-8, and
+every nested git work tree.
 git lists either as a single entry: a link to a directory (for example `Evidentc/Sub`) hides
 the `.lean` files behind it, which Lake builds by the globs, and a nested work tree appears
 only as its directory with a trailing `/`, without its files. Other untracked files, such as
@@ -276,6 +277,8 @@ for the session's scratch directory, which was substituted into the records.
 ## Not implemented
 
 - launch.sh does not run detached and keeps no heartbeat file.
+- An untracked link whose name is not valid UTF-8 (for example `Evidentc/Zq\xffb`) is not
+  refused. In the independent check, the real Lake did not build behind such a link.
 - `TIME_BUDGET_MIN` is not in the allowlist, and no time limit is enforced.
 - The toolchain hash covers four files. It does not cover the toolchain's own `.olean` files.
 - The probe checks that the changed module's `.trace` differs from the cache's. Unlike trial
