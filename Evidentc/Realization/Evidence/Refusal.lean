@@ -4,10 +4,16 @@ import Evidentc.Realization.Evidence.Derive
 # Evidence: why generation from evidence refuses, as text
 
 `EvidenceRefusal` is why generation from derived claims refuses
-(`Evidentc.Realization.Evidence.Gate`). `refusalText` writes one, with why `Offer.generate`
-refused and the reasons of each run (`Derived.reasons`) when it did. `escapeControl` writes a
-text with its control and line-separator characters escaped, so that a value read from a file
-or a constant's name cannot break or recolour the line a refusal is printed on.
+(`Evidentc.Realization.Evidence.Gate`). `Internal.refusalText` writes one, with why
+`Offer.generate` refused and the reasons of each run (private) when it did.
+`Internal.escapeControl` writes a text with each `escaped` character written `\u{XXXX}`, so
+that a value read from a file or a constant's name cannot break or recolour the line a refusal
+is printed on.
+
+Everything here is rendering, and no theorem states it: `EvidenceRefusal.text` (with
+`DeriveRefusal.text` and `Mismatch.text` of the earlier stages) stays outside `Internal` so that
+dot notation (`e.text`) reaches it, and the `Examples` controls pin what they print. The public
+part of this module is the type `EvidenceRefusal`, whose constructors the gate's theorems name.
 -/
 
 namespace Evidentc.Realization.Evidence
@@ -35,13 +41,13 @@ inductive EvidenceRefusal where
   | incomplete (failing : List Assurance.Requirement)
 
 /-- A part of a fit as text. -/
-def fitReasonText : FitReason → String
+private def fitReasonText : FitReason → String
   | .domain => "domain"
   | .accuracy => "accuracy"
   | .site => "site"
 
 /-- A refusal of a plan as text. -/
-def planRefusalText : Refusal → String
+private def planRefusalText : Refusal → String
   | .siteUnavailable s => s!"site {siteName s} unavailable"
   | .unmetAssurance r => s!"unmet {r.claim}"
   | .notLowerable msg => s!"not lowerable: {msg}"
@@ -49,7 +55,7 @@ def planRefusalText : Refusal → String
   | .invalidName n => s!"invalid name {n}"
 
 /-- Why an offer was dropped, as text. -/
-def dropReasonText : DropReason → String
+private def dropReasonText : DropReason → String
   | .reservedClaim id => s!"an entry has the code link's claim id {id}"
   | .unfit why => s!"unfit ({fitReasonText why})"
   | .fitUnknown why => s!"fit unknown ({fitReasonText why})"
@@ -61,14 +67,14 @@ def dropReasonText : DropReason → String
   | .unmetAssurance f => s!"unmet {f.map (·.claim)}"
 
 /-- Why the selection chose nothing, as text. -/
-def selectionReasonText : Offer.RefusalReason → String
+private def selectionReasonText : Offer.RefusalReason → String
   | .profileUnsupported => "the profile is not empty"
   | .reservedClaim id => s!"a further requirement has the code link's claim id {id}"
   | .missingObjective mt => s!"no value of {mt.name} for a feasible offer"
   | .notChosen => "no candidate chosen"
 
 /-- Why `Offer.generate` refused, as text. -/
-def generationRefusalText : Offer.GenerationRefusal → String
+private def generationRefusalText : Offer.GenerationRefusal → String
   | .collisions cs => s!"offers share one candidate: {cs.map (·.labels)}"
   | .selection _ dropped reason =>
     s!"{selectionReasonText reason}; dropped: {dropped.map (dropReasonText ·.2)}"
@@ -88,7 +94,7 @@ def EvidenceRefusal.text : EvidenceRefusal → String
 /-- **Why each run's claims do not support generation**: for each run asked whose derived
 claims are not all `tested`, the offer, the environment and each such claim with its status
 and evidence (the failure, the mismatches, or why the file is unreadable). -/
-def Derived.reasons (d : Derived input) : List String :=
+private def Derived.reasons (d : Derived input) : List String :=
   d.sets.filterMap fun (k, cs) =>
     match cs.filter (·.status != .tested) with
     | [] => none
@@ -97,7 +103,7 @@ def Derived.reasons (d : Derived input) : List String :=
           s!"{c.id} {Evidentc.Status.text c.status}: {c.evidence}"))
 
 /-- A refusal with the reasons of each run when the generation refused. -/
-def refusalText (d : Derived input) : EvidenceRefusal → String
+def Internal.refusalText (d : Derived input) : EvidenceRefusal → String
   | .generation r =>
     (EvidenceRefusal.generation r).text ++
       (match d.reasons with
@@ -112,7 +118,7 @@ def escaped (c : Char) : Bool :=
 
 /-- A text with each `escaped` character written `\u{XXXX}` (four hex digits), so a value read
 from a file cannot break or recolour the line it is printed on. -/
-def escapeControl (s : String) : String :=
+def Internal.escapeControl (s : String) : String :=
   s.foldl (fun acc c =>
     if escaped c then
       let ds := Nat.toDigits 16 c.toNat

@@ -17,25 +17,25 @@ implementation and reads no site, so one proof serves every offer of the impleme
   reads a label, a theorem name, a claim id, a contract or a verdict;
 * `CandidateId.order`, the order of the keys that a selection over offers passes to
   `selectWith` (`Selection.KeyOrder`): the order of an injective encoding of the key as a list
-  of numbers (`CandidateId.encode`, `CandidateId.encode_injective`), lexicographic. A tie under
-  the rule `leastName` is therefore broken by the structure of the candidates, never by their
-  labels;
+  of numbers (an implementation detail of this module), lexicographic. A tie under the rule
+  `leastName` is therefore broken by the structure of the candidates, never by their labels;
 * `Entry`, one contract of the implementation, with its fit at the offer's site
   (`FitDecision`: `fits`, `unfit` or `unknown`), its proof when there is one, and the id of the
   claim that records the evidence for it;
 * `Offer`, the implementation, its lowering, the site, the entries and a label for reports;
-* `Offer.Member` and `Offer.Fitting`, the entries of an offer, and those of them that fit: the
-  functions below take an entry of the offer, never one built apart from it;
-* `Offer.plan?`, the plan of an entry: present exactly when the fit is `fits` and the proof is
-  present (`plan?_some_iff`). An entry with tested evidence only never becomes a plan;
-* `Offer.asks`, what is asked of the claims for an entry: the code link and the entry's claim.
-  It omits the request's further requirements: a check built on `asks` alone must add them;
-* `Offer.values`, the values of a fitting entry for a quality requirement, read from its
-  contract; an entry that does not fit has none;
-* `Offer.code?`, the function generated for the offer, from its lowering and its site only
-  (`Offer.planOf_code?`); `Offer.code?_of_candidateId` and `Offer.code?_eq_of_candidateId`: two
-  offers with one key generate the same code under every name, so the subject of their asks is
-  the same.
+* `Offer.Member` and `Offer.Fitting`, the entries of an offer, and those of them that
+  fit: the functions below take an entry of the offer, never one built apart from it;
+* `Offer.plan?`, the plan of an entry: present exactly when the fit is `fits` and the
+  proof is present (`Offer.plan?_some_iff`). An entry with tested evidence only never becomes a
+  plan;
+* `Offer.asks`, what is asked of the claims for an entry: the code link and the entry's
+  claim. It omits the request's further requirements: a check built on `asks` alone must add
+  them;
+* `Offer.values`, the values of a fitting entry for a quality requirement, read from
+  its contract; an entry that does not fit has none;
+* `Offer.code?`, the function generated for the offer, from its lowering and its site
+  only (`Offer.planOf_code?`); `Offer.code?_of_candidateId`: two offers with
+  one key generate the same code under every name, so the subject of their asks is the same.
 
 **Decided here, and provisional.**
 
@@ -56,7 +56,7 @@ implementation and reads no site, so one proof serves every offer of the impleme
   is the later step on the execution site (E5/C5). Until then one WGSL text at two GPUs is one
   candidate.
 * **The model is compared structurally**: `Frontend.Model` derives `DecidableEq`, and the
-  order is that of `Encoding.model`, proved injective (`Encoding.model_injective`). No digest
+  order is that of an encoding of the model, proved injective in this module. No digest
   of a printed form is used as an identity. How an implementation is named outside one
   elaboration, where `m` and `conv` are no longer fixed by type, is open (Q-i1).
 
@@ -75,12 +75,13 @@ open Evidentc Evident.Computation Evident.Verification
 namespace Encoding
 
 /-- A string as its length, then the numbers of its characters. -/
-def string (s : String) : List Nat := s.length :: s.toList.map Char.toNat
+private def string (s : String) : List Nat := s.length :: s.toList.map Char.toNat
 
 /-- A list of strings as its length, then each string. -/
-def strings (ss : List String) : List Nat := ss.length :: ss.flatMap string
+private def strings (ss : List String) : List Nat := ss.length :: ss.flatMap string
 
-theorem string_prefix {s t : String} {r r' : List Nat} (h : string s ++ r = string t ++ r') :
+private theorem string_prefix {s t : String} {r r' : List Nat}
+    (h : string s ++ r = string t ++ r') :
     s = t ∧ r = r' := by
   simp only [string, List.cons_append, List.cons.injEq] at h
   obtain ⟨hl, h⟩ := h
@@ -88,8 +89,9 @@ theorem string_prefix {s t : String} {r r' : List Nat} (h : string s ++ r = stri
   exact ⟨String.toList_inj.1 ((List.map_inj_right fun _ _ => Char.toNat_inj.1).1 this.1),
     this.2⟩
 
-theorem flatMap_prefix : ∀ {ss ts : List String} {r r' : List Nat}, ss.length = ts.length →
-    ss.flatMap string ++ r = ts.flatMap string ++ r' → ss = ts ∧ r = r'
+private theorem flatMap_prefix :
+    ∀ {ss ts : List String} {r r' : List Nat}, ss.length = ts.length →
+      ss.flatMap string ++ r = ts.flatMap string ++ r' → ss = ts ∧ r = r'
   | [], [], _, _, _, h => ⟨rfl, by simpa using h⟩
   | s :: ss, t :: ts, _, _, hl, h => by
     simp only [List.flatMap_cons, List.append_assoc] at h
@@ -97,7 +99,7 @@ theorem flatMap_prefix : ∀ {ss ts : List String} {r r' : List Nat}, ss.length 
     obtain ⟨rfl, rfl⟩ := flatMap_prefix (by simpa using hl) h2
     exact ⟨rfl, rfl⟩
 
-theorem strings_prefix {ss ts : List String} {r r' : List Nat}
+private theorem strings_prefix {ss ts : List String} {r r' : List Nat}
     (h : strings ss ++ r = strings ts ++ r') : ss = ts ∧ r = r' := by
   simp only [strings, List.cons_append, List.cons.injEq] at h
   exact flatMap_prefix h.1 h.2
@@ -105,7 +107,7 @@ theorem strings_prefix {ss ts : List String} {r r' : List Nat}
 end Encoding
 
 /-- An expression as a list of numbers: the number of its constructor, then its fields. -/
-def Encoding.exp {n : Nat} : Frontend.Exp n → List Nat
+private def Encoding.exp {n : Nat} : Frontend.Exp n → List Nat
   | .var i _ => [0, i]
   | .lit v => [1, v.toNat]
   | .xor a b => 2 :: (exp a ++ exp b)
@@ -125,16 +127,16 @@ def Encoding.exp {n : Nat} : Frontend.Exp n → List Nat
 
 /-- A body as a list of numbers: `0` and the result, or `1`, the name, the bound expression and
 the rest. -/
-def Encoding.body {n : Nat} : Frontend.Body n → List Nat
+private def Encoding.body {n : Nat} : Frontend.Body n → List Nat
   | .ret e => 0 :: exp e
   | .let_ name e rest => 1 :: (string name ++ exp e ++ body rest)
 
 /-- **A model as a list of numbers**: its parameter names, then its body. -/
-def Encoding.model (md : Frontend.Model) : List Nat :=
+private def Encoding.model (md : Frontend.Model) : List Nat :=
   strings md.params ++ body md.body
 
 /-- No encoding of an expression is a prefix of that of another. -/
-theorem Encoding.exp_prefix {n : Nat} (a : Frontend.Exp n) :
+private theorem Encoding.exp_prefix {n : Nat} (a : Frontend.Exp n) :
     ∀ (b : Frontend.Exp n) (r s : List Nat), exp a ++ r = exp b ++ s → a = b ∧ r = s := by
   induction a with
   | var i h =>
@@ -216,7 +218,7 @@ theorem Encoding.exp_prefix {n : Nat} (a : Frontend.Exp n) :
     exact ⟨rfl, rfl⟩
 
 /-- No encoding of a body is a prefix of that of another. -/
-theorem Encoding.body_prefix {n : Nat} (a : Frontend.Body n) :
+private theorem Encoding.body_prefix {n : Nat} (a : Frontend.Body n) :
     ∀ (b : Frontend.Body n) (r s : List Nat), body a ++ r = body b ++ s → a = b ∧ r = s := by
   induction a with
   | ret e =>
@@ -234,7 +236,7 @@ theorem Encoding.body_prefix {n : Nat} (a : Frontend.Body n) :
 
 /-- **The encoding of a model is injective**: two models with one encoding are equal, their
 parameter names and their bodies. -/
-theorem Encoding.model_injective : Function.Injective Encoding.model := by
+private theorem Encoding.model_injective : Function.Injective Encoding.model := by
   intro ⟨p, b⟩ ⟨p', b'⟩ h
   have h1 : Encoding.strings p ++ Encoding.body b = Encoding.strings p' ++ Encoding.body b' := h
   obtain ⟨rfl, h2⟩ := Encoding.strings_prefix h1
@@ -244,13 +246,13 @@ theorem Encoding.model_injective : Function.Injective Encoding.model := by
 /-! ## The order of the keys -/
 
 /-- The lexicographic order of lists of numbers. -/
-def natListLe : List Nat → List Nat → Bool
+private def natListLe : List Nat → List Nat → Bool
   | [], _ => true
   | _ :: _, [] => false
   | a :: as, b :: bs => if a = b then natListLe as bs else decide (a < b)
 
-theorem natListLe_trans : ∀ (a b c : List Nat), natListLe a b = true → natListLe b c = true →
-    natListLe a c = true
+private theorem natListLe_trans :
+    ∀ (a b c : List Nat), natListLe a b = true → natListLe b c = true → natListLe a c = true
   | [], _, _, _, _ => rfl
   | _ :: _, [], _, h, _ => by simp [natListLe] at h
   | _ :: _, _ :: _, [], _, h => by simp [natListLe] at h
@@ -264,7 +266,8 @@ theorem natListLe_trans : ∀ (a b c : List Nat), natListLe a b = true → natLi
       have hxz : x ≠ z := by omega
       simp only [hxz, ite_false, decide_eq_true_eq]; omega
 
-theorem natListLe_total : ∀ (a b : List Nat), natListLe a b = true ∨ natListLe b a = true
+private theorem natListLe_total :
+    ∀ (a b : List Nat), natListLe a b = true ∨ natListLe b a = true
   | [], _ => .inl rfl
   | _ :: _, [] => .inr rfl
   | x :: xs, y :: ys => by
@@ -274,8 +277,8 @@ theorem natListLe_total : ∀ (a b : List Nat), natListLe a b = true ∨ natList
     · have : y ≠ x := fun h => hxy h.symm
       simp only [hxy, this, ite_false, decide_eq_true_eq]; omega
 
-theorem natListLe_antisymm : ∀ (a b : List Nat), natListLe a b = true → natListLe b a = true →
-    a = b
+private theorem natListLe_antisymm :
+    ∀ (a b : List Nat), natListLe a b = true → natListLe b a = true → a = b
   | [], [], _, _ => rfl
   | [], _ :: _, _, h => by simp [natListLe] at h
   | _ :: _, [], h, _ => by simp [natListLe] at h
@@ -287,7 +290,7 @@ theorem natListLe_antisymm : ∀ (a b : List Nat), natListLe a b = true → natL
       simp only [hxy, this, ite_false, decide_eq_true_eq] at h1 h2; omega
 
 /-- The lexicographic order of lists of numbers, as an order of keys. -/
-def natListOrder : Selection.KeyOrder (List Nat) where
+private def natListOrder : Selection.KeyOrder (List Nat) where
   le := natListLe
   trans := natListLe_trans
   total := natListLe_total
@@ -310,26 +313,28 @@ structure CandidateId where
   deriving DecidableEq
 
 /-- The number of a site in the encoding of a key. -/
-def siteCode : Site → Nat
+private def siteCode : Site → Nat
   | .rust => 0
   | .wgsl => 1
 
-theorem siteCode_injective : Function.Injective siteCode := by
+private theorem siteCode_injective : Function.Injective siteCode := by
   intro a b h; cases a <;> cases b <;> first | rfl | cases h
 
 /-- A key as a list of numbers: the site, then the model. -/
-def CandidateId.encode (c : CandidateId) : List Nat :=
+def Internal.CandidateId.encode (c : CandidateId) : List Nat :=
   siteCode c.site :: Encoding.model c.impl.model
 
-theorem CandidateId.encode_injective : Function.Injective CandidateId.encode := by
+theorem Internal.CandidateId.encode_injective :
+    Function.Injective Internal.CandidateId.encode := by
   intro ⟨⟨a⟩, s⟩ ⟨⟨b⟩, t⟩ h
-  simp only [CandidateId.encode, List.cons.injEq] at h
+  simp only [Internal.CandidateId.encode, List.cons.injEq] at h
   rw [siteCode_injective h.1, Encoding.model_injective h.2]
 
 /-- **The order of the keys of candidates**: the lexicographic order of their encodings. It is a
 decidable total order (`Selection.KeyOrder`), and reads no label. -/
+-- Its value uses internal and file-local helpers of this module; only its type is API.
 def CandidateId.order : Selection.KeyOrder CandidateId :=
-  .ofInjective CandidateId.encode CandidateId.encode_injective natListOrder
+  .ofInjective Internal.CandidateId.encode Internal.CandidateId.encode_injective natListOrder
 
 /-! ## Entries and offers -/
 
@@ -477,7 +482,7 @@ def Offer.values (o : Offer m need conv) (e : o.Fitting) : List (Quality.Metric 
 
 /-- The plan of an entry that fits and has a proof is that of the entry: the offer's
 implementation with the entry's contract, at the offer's site, with the entry's claim id. -/
-theorem Offer.plan?_eq {o : Offer m need conv} {e : o.Member}
+private theorem Offer.plan?_eq {o : Offer m need conv} {e : o.Member}
     {h : Fit need e.1.contract o.site} {pf : e.1.contract.Holds o.impl.impl}
     (hf : e.1.fit = .fits h) (hp : e.1.proof = some ⟨pf⟩) :
     o.plan? e = some (o.planOf e h pf) := by
@@ -498,7 +503,7 @@ theorem Offer.plan?_some_iff {o : Offer m need conv} {e : o.Member} :
     exact ⟨_, Offer.plan?_eq hf hpr⟩
 
 /-- **An entry without a proof has no plan**: tested evidence alone never becomes code. -/
-theorem Offer.plan?_none_of_proof {o : Offer m need conv} {e : o.Member}
+theorem Internal.Offer.plan?_none_of_proof {o : Offer m need conv} {e : o.Member}
     (hp : e.1.proof = none) : o.plan? e = none := by
   unfold Offer.plan?
   rw [hp]
@@ -526,7 +531,7 @@ theorem Offer.asks_eq (o : Offer m need conv) (e : o.Member)
 
 /-- **The values are read from the fitting entry's contract**: its error bound, which bounds the
 distance of every result that the contract's accuracy admits. -/
-theorem Offer.values_entry (o : Offer m need conv) (e : o.Fitting) :
+private theorem Offer.values_entry (o : Offer m need conv) (e : o.Fitting) :
     o.values e = [(errorMetric, errorBound e.1.contract.accuracy)] ∧
       ∀ x v, e.1.contract.accuracy.Holds x v →
         v ≤ x + errorBound e.1.contract.accuracy ∧
@@ -544,9 +549,10 @@ theorem Offer.planOf_code? (o : Offer m need conv) (e : o.Member) (h : Fit need 
 /-- **Two offers with one `CandidateId` generate the same code under every name**, from any
 plans of their entries, at the same site; so the subject `subject site code.print` of their
 asks is the same. The converse is not claimed: the printer is not proved injective. -/
-theorem Offer.code?_eq_of_candidateId {o o' : Offer m need conv}
-    (hid : o.candidateId = o'.candidateId) (e : o.Member) (h : Fit need e.1.contract o.site)
-    (pf : e.1.contract.Holds o.impl.impl) (e' : o'.Member) (h' : Fit need e'.1.contract o'.site)
+private theorem Offer.code?_eq_of_candidateId {o o' : Offer m need conv}
+    (hid : o.candidateId = o'.candidateId) (e : o.Member)
+    (h : Fit need e.1.contract o.site) (pf : e.1.contract.Holds o.impl.impl)
+    (e' : o'.Member) (h' : Fit need e'.1.contract o'.site)
     (pf' : e'.1.contract.Holds o'.impl.impl) (name : String) :
     (o.planOf e h pf).code? o.lowering name = (o'.planOf e' h' pf').code? o'.lowering name ∧
       o.site = o'.site := by

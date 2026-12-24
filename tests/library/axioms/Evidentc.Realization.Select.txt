@@ -2,8 +2,6 @@
 'Evidentc.Realization.Candidate.excluded_of_unmet' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.facts_claims_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Candidate.meets_of_exclusions_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.KeyOrder.least_eq_none_iff' depends on axioms: [propext]
-'Evidentc.Realization.KeyOrder.least_eq_some_iff' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.KeyOrder.string_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.KeyOrder.string_least' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Selection.Admitted.admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -62,10 +60,12 @@
 'Evidentc.Realization.selectWith_tieBroken_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.selectWith_tie_not_broken' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.sortByKey_perm' depends on axioms: [propext, Quot.sound]
-'Evidentc.Realization.sortKeys_perm' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.sortKeys_string' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.sortNames_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.KeyOrder.foldl_least' depends on axioms: [propext,
+ Quot.sound]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.KeyOrder.least_eq_none_iff' depends on axioms: [propext]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.KeyOrder.least_eq_some_iff' depends on axioms: [propext,
  Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.bestCandidates_of_nodup' depends on axioms: [propext,
  Classical.choice,
@@ -147,3 +147,4 @@
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.select_tieBroken' depends on axioms: [propext, Quot.sound]
 '_private.Evidentc.Realization.Select.0.Evidentc.Realization.select_tie_not_broken' depends on axioms: [propext,
  Quot.sound]
+'_private.Evidentc.Realization.Select.0.Evidentc.Realization.sortKeys_perm' depends on axioms: [propext, Quot.sound]

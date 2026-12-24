@@ -1,4 +1,11 @@
+'Evidentc.Realization.Evidence.Internal.read_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Result.parse_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.read_failed_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Evidentc.Realization.Evidence.read_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.read_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.read_unreadable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Realization.Evidence.Result.0.Evidentc.Realization.Evidence.body_ok' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Evidentc.Realization.Evidence.Result.0.Evidentc.Realization.Evidence.parse_body' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

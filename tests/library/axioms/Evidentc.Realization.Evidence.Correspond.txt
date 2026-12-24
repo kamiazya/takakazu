@@ -4,6 +4,7 @@
  Classical.choice,
  Quot.sound]
 'Evidentc.Realization.Evidence.Correspond.check_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Correspond.check_ok_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.Correspond.check_stale' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.Keys.listed' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.Keys.printed' depends on axioms: [propext, Classical.choice, Quot.sound]

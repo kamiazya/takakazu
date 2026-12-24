@@ -6,9 +6,9 @@ import Evidentc.Realization.Generate
 A test runner writes one result file for one run: one offer, one entry of it, at the offer's
 site, in one execution environment. `Result.read` reads it into a `Result.Reading`:
 
-1. **A failure first** (`reportsFailure`, `read_failure`). When any line reports a failure the
-   reading is `failed`, whatever else the file holds: a file that also does not parse, or that
-   is about another code, is still a failure. Keys and values are `normalized` for this one
+1. **A failure first** (`reportsFailure`, `read_failed_iff`). When any line reports a failure
+   the reading is `failed`, whatever else the file holds: a file that also does not parse, or
+   that is about another code, is still a failure. Keys and values are `normalized` for this one
    test: ASCII white space and the Unicode spaces and format characters of `ignorable` removed,
    ASCII case-folded. A failure is a `differ` line whose value is anything but `0` (`3`,
    `3 of 1000`, `+3`, a full-width digit, `00`, an empty value), a `first` line, whatever its
@@ -33,6 +33,16 @@ site, in one execution environment. `Result.read` reads it into a `Result.Readin
    needs `distinct`.
 3. Only a `Result` that parsed goes on to the correspondence checks (stage 4,
    `Evidentc.Realization.Evidence.Correspond`).
+
+**Public guarantees**, each a theorem stated over public names only: `read_failed_iff` (a file
+reads `failed` exactly when it reports a failure), `read_ok` and `read_unreadable` (what the
+other two readings imply), and `Result.parse_complete` (a file that parses holds no
+`refusedChar`, its last non-blank line is `endLine`, and no other non-blank line is). The rest
+of the grammar of 2 (the keys, `knownKeys` and `noteKeys`, given once, the required values,
+the numbers, the coverage) is this documentation and the definition `Result.parse`, with the
+controls of `Examples`; no theorem states it. What a `failed` reading carries
+(`Internal.firstOf`, `Internal.failureText`, `Internal.read_failure`) is rendering for the
+evidence text.
 
 A look-alike key (a key with a non-ASCII character that is not a spelling of `differ` or
 `first`) makes the file `unreadable`; the next stage turns that into an `unknown` claim, kept
@@ -111,6 +121,8 @@ private def failureField (kv : String × String) : Bool :=
 /-- **Whether the file reports a failure**, read fail-closed over every field. -/
 def reportsFailure (file : String) : Bool := (fields file).any failureField
 
+namespace Internal
+
 /-- The value of the first `first` line (normalized key), as the runner wrote it. -/
 def firstOf (file : String) : Option String :=
   ((fields file).find? fun kv => normalized kv.1 == "first").map (·.2)
@@ -119,16 +131,18 @@ def firstOf (file : String) : Option String :=
 def failureText (file : String) : String :=
   "; ".intercalate (((fields file).filter failureField).map fun (k, v) => s!"{k}: {v}")
 
+end Internal
+
 /-! ## The grammar -/
 
 /-- The notes a passing file must carry, kept as text in the evidence: how the inputs were
 chosen, the seed, what the text was run against, the digest of the program that ran, the tool,
 what is trusted, and the broken copy used as the negative control. -/
-private def noteKeys : List String :=
+def noteKeys : List String :=
   ["inputs", "seed", "against", "program_sha256", "tool", "trusted", "control"]
 
 /-- Every key a result file may hold. -/
-private def knownKeys : List String :=
+def knownKeys : List String :=
   ["subject", "entry", "environment", "range", "reference_sha256", "control_differ", "planned",
     "samples", "differ", "first", "coverage", "distinct"] ++ noteKeys
 
@@ -180,7 +194,7 @@ def endLine : String := "end=ok"
 TAB, LF and CR, DEL U+007F, a C1 control character (U+0080–U+009F, NEL among them), LINE
 SEPARATOR U+2028 and PARAGRAPH SEPARATOR U+2029. A file that holds one is refused rather than
 split at it. -/
-private def refusedChar (c : Char) : Bool :=
+def refusedChar (c : Char) : Bool :=
   (c.val < 0x20 && ![0x09, 0x0A, 0x0D].contains c.val) || (0x7F ≤ c.val && c.val ≤ 0x9F) ||
     c.val == 0x2028 || c.val == 0x2029
 
@@ -229,7 +243,7 @@ def Result.parse (file : String) : Except String Result := do
 /-- **Read a result file**: a failure first, whatever else it holds; then the grammar, and a
 file that does not parse is `unreadable`, not dropped. -/
 def Result.read (file : String) : Result.Reading :=
-  if reportsFailure file then .failed (firstOf file) (failureText file)
+  if reportsFailure file then .failed (Internal.firstOf file) (Internal.failureText file)
   else
     match Result.parse file with
     | .ok r => .ok r
@@ -238,10 +252,48 @@ def Result.read (file : String) : Result.Reading :=
 /-! ## Theorems -/
 
 /-- **A failure is read first**: a file that reports a failure reads as `failed`, whatever
-else it holds. -/
-theorem read_failure {file : String} (h : reportsFailure file = true) :
-    Result.read file = .failed (firstOf file) (failureText file) := by
+else it holds, with the internal renderings of its `first` value and its failure fields. -/
+theorem Internal.read_failure {file : String} (h : reportsFailure file = true) :
+    Result.read file = .failed (Internal.firstOf file) (Internal.failureText file) := by
   simp [Result.read, h]
+
+private theorem body_ok {file : String} {ls : List String} (h : body file = .ok ls) :
+    file.any refusedChar = false ∧ (lines file).getLast? = some endLine ∧
+      endLine ∉ (lines file).dropLast := by
+  unfold body at h
+  dsimp only at h
+  split at h
+  · cases h
+  · next hc =>
+    split at h
+    · split at h <;> cases h
+    · next hl =>
+      split at h
+      · cases h
+      · next hd =>
+        refine ⟨by simpa using hc, by simpa using hl, by simpa using hd⟩
+
+private theorem parse_body {file : String} {r : Result} (h : Result.parse file = .ok r) :
+    ∃ ls, body file = .ok ls := by
+  cases hb : body file with
+  | ok ls => exact ⟨ls, rfl⟩
+  | error e =>
+    unfold Result.parse at h
+    rw [hb] at h
+    cases h
+
+/-- **A file that parses is complete**: it holds no character `refusedChar` refuses, its last
+non-blank line (lines split at `\n` and at `\r`) is `endLine`, and no other non-blank line is.
+The rest of the grammar (each other line a `KEY=VALUE` of `knownKeys`, given once, the required
+keys present, the numbers) is stated in the module documentation and checked by `Result.parse`,
+not by a theorem. -/
+theorem Result.parse_complete {file : String} {r : Result} (h : Result.parse file = .ok r) :
+    file.any refusedChar = false ∧
+      (((file.splitOn "\n").flatMap (·.splitOn "\r")).filter (!·.isEmpty)).getLast? =
+        some endLine ∧
+      endLine ∉ (((file.splitOn "\n").flatMap (·.splitOn "\r")).filter (!·.isEmpty)).dropLast := by
+  obtain ⟨ls, hb⟩ := parse_body h
+  exact body_ok hb
 
 /-- A file that reads `ok` reports no failure and parsed. -/
 theorem read_ok {file : String} {r : Result} (h : Result.read file = .ok r) :
@@ -281,6 +333,6 @@ theorem read_failed_iff {file : String} :
       simp only [hf, Bool.false_eq_true, ite_false] at h
       cases hp : Result.parse file <;> rw [hp] at h <;> cases h
   · intro h
-    exact ⟨_, _, read_failure h⟩
+    exact ⟨_, _, Internal.read_failure h⟩
 
 end Evidentc.Realization.Evidence

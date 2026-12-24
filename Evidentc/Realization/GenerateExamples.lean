@@ -43,7 +43,7 @@ open Evidentc Evident.Computation Evident.Verification Evidentc.Realization.Exam
   | .ok g => g.record.chosen == (directAt .rust).candidateId && g.record.claim == "direct" &&
       g.record.support.map (·.2.length) == [1, 1] &&
       g.record.support.map (·.1.claim) == [codeLinkClaim, "direct"] &&
-      g.record.path == Offer.GenerationPath.at .rust &&
+      g.record.path == Internal.Offer.GenerationPath.at .rust &&
       g.record.dropped.map (reasonName ·.2) == ["unmetAssurance", "unfit"] &&
       g.record.tieRule == none
   | .error _ => false
@@ -156,7 +156,7 @@ def dropSubjects (dr : List (CandidateId × DropReason)) : List String :=
   | _ => false
 
 -- The message of a printer that refused is reported by reference.
-#guard match Offer.reportDrop (.notGenerated (.notLowerable "fn f() {}")) with
+#guard match Internal.Offer.reportDrop (.notGenerated (.notLowerable "fn f() {}")) with
   | .notGenerated (.notLowerable msg) => msg == Offer.textRef "fn f() {}"
   | _ => false
 

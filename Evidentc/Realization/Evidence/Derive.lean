@@ -21,7 +21,7 @@ the digest of the code (stage 4). `deriveClaims` refuses (`DeriveRefusal`) when:
 * a run asked has no file, or more than one;
 * a file is handed in for a run that is not asked.
 
-**What each run derives** (`outcome`, `claimOf`), one claim for each requirement of
+**What each run derives** (`claimsFor`), one claim for each requirement of
 `Offer.asks` (the code link, then the entry's claim), with the requirement's id and subject,
 in this order of reading:
 
@@ -45,6 +45,22 @@ otherwise holds only an accepted derivation. `Derived.claims` is computed from t
 derived claim, at `tested`, `refuted` or `unknown`, and that every run asked had exactly one
 file. The audit of the claims passed against the derived claims is the gate's
 (`Evidentc.Realization.Evidence.Gate`).
+
+**Public guarantees**, each a theorem stated over public names only:
+
+* when a derivation refuses nothing, condition by condition (`refusals_eq_nil_iff`), and that
+  `deriveClaims` accepts exactly then (`deriveClaims_ok`, `deriveClaims_error`);
+* for a `Derived`: completeness (`derived_complete`), no further requirement
+  (`derived_further`), a range that has one interval per lowered parameter and is well-formed
+  (`derived_range`), each claim set derived by `claimsFor` from the file of the run handed in
+  with its identity (`derived_sets`), and each `tested` claim from a file that reads `ok` and
+  that `Correspond.check` accepts with every planned input run (`derived_tested`); no claim
+  `proven` (`derive_not_proven`);
+* for one run's file: `derive_failure`, `derive_unreadable`, `derive_mismatch`,
+  `derive_tested`.
+
+The text of a claim's `evidence` and `scope` is rendering, stated by no theorem. What a run
+says before it becomes claims (`Outcome`, `outcome`, `claimOf`) is private.
 
 **Trusted, not solved** (each a re-run condition):
 
@@ -92,7 +108,7 @@ def keysOf (input : GenerationInput m need conv) (envs : Environments) : List (K
 /-! ## What a run derives -/
 
 /-- **What a run says**, read in the order failure, grammar, correspondence. -/
-inductive Outcome where
+private inductive Outcome where
   /-- A failure was reported: at this point of the range, or `none` for the whole range. -/
   | refuted (point : Option Assurance.Domain) (said : String)
   /-- Unreadable, not corresponding, or cut short: why. -/
@@ -101,7 +117,7 @@ inductive Outcome where
   | ran (c : Correspond.Checked)
 
 /-- **The level is computed**, never written. -/
-def Outcome.status : Outcome → Assurance.Status
+private def Outcome.status : Outcome → Assurance.Status
   | .refuted .. => .refuted
   | .unknown _ => .unknown
   | .ran c => if c.result.samples < c.result.planned then .unknown else .tested
@@ -122,7 +138,7 @@ variable {input : GenerationInput m need conv}
 
 /-- **The outcome of the run `k` from its file**: a failure first, then the grammar, then the
 correspondence. -/
-def outcome (k : Keys input) (refs : References) (file : String) : Outcome :=
+private def outcome (k : Keys input) (refs : References) (file : String) : Outcome :=
   match Result.read file with
   | .failed first said => .refuted (failurePoint k.offer.lowering.model.params k.range first) said
   | .unreadable why => .unknown s!"unreadable: {why}"
@@ -256,7 +272,7 @@ def deriveClaims (input : GenerationInput m need conv) (refs : References) (envs
 
 /-- A run never gives `proven`, and gives `tested` only when it corresponds and every planned
 input ran. -/
-theorem Outcome.status_ne_proven (o : Outcome) :
+private theorem Outcome.status_ne_proven (o : Outcome) :
     o.status ≠ .proven ∧
       (o.status = .tested → ∃ c, o = .ran c ∧ c.result.planned ≤ c.result.samples) := by
   cases o with
@@ -269,7 +285,7 @@ theorem Outcome.status_ne_proven (o : Outcome) :
     · simp only [h, ite_false]; exact ⟨by decide, fun _ => ⟨c, rfl, by omega⟩⟩
 
 /-- The level of an outcome is `tested`, `refuted` or `unknown`. -/
-theorem Outcome.status_cases (o : Outcome) :
+private theorem Outcome.status_cases (o : Outcome) :
     o.status = .tested ∨ o.status = .refuted ∨ o.status = .unknown := by
   cases o with
   | refuted => simp [Outcome.status]
@@ -282,18 +298,18 @@ variable {k : Keys input} {refs : References} {file : String}
 
 /-- **The keys are the library's**: the claims of a run are, in order, the requirements of
 `Offer.asks` of its entry at the printed code, with their ids and subjects. -/
-theorem claimsFor_keys :
+private theorem claimsFor_keys :
     (claimsFor k refs file).map (fun c => (c.id, c.subject)) =
       k.asks.map (fun r => (r.claim, r.subject)) := by
   simp [claimsFor, claimOf, Function.comp_def]
 
 /-- A run derives two claims, the code link and the entry's. -/
-theorem claimsFor_length : (claimsFor k refs file).length = 2 := by
+private theorem claimsFor_length : (claimsFor k refs file).length = 2 := by
   simp [claimsFor, Keys.asks, Offer.asks]
 
 /-- A claim of a run that is not refuted is over the asked range, `Lowering.range` of the
 input's intervals. -/
-theorem claimsFor_range {c : Assurance.Claim} (hc : c ∈ claimsFor k refs file)
+private theorem claimsFor_range {c : Assurance.Claim} (hc : c ∈ claimsFor k refs file)
     (hr : c.status ≠ .refuted) : c.domain = some k.range := by
   obtain ⟨r, hmem, rfl⟩ := List.mem_map.1 hc
   have hdom : r.domain = some k.range := by
@@ -312,7 +328,7 @@ theorem derive_failure (hf : reportsFailure file = true) :
   refine ⟨claimsFor_length, ?_⟩
   intro c hc
   obtain ⟨r, -, rfl⟩ := List.mem_map.1 hc
-  simp [claimOf, outcome, read_failure hf, Outcome.status]
+  simp [claimOf, outcome, Internal.read_failure hf, Outcome.status]
 
 /-- **An unreadable file is a claim, not a rejection**: both claims of the run are `unknown`. -/
 theorem derive_unreadable {why : String} (hu : Result.read file = .unreadable why) :
@@ -375,39 +391,64 @@ theorem derive_not_proven (d : Derived input) : ∀ c ∈ d.claims, c.status ≠
   obtain ⟨r, -, rfl⟩ := List.mem_map.1 hc
   exact (Outcome.status_ne_proven _).1
 
-private theorem refusals_nil {envs : Environments} {runs : List Run}
-    (h : refusals input envs runs = []) :
-    input.request.further = [] ∧
-      (∀ o ∈ input.offers, (o.code? input.name).isOk = true → (envs o.site).isEmpty = false) ∧
+/-- **When a derivation refuses nothing**, condition by condition, in the order of
+`DeriveRefusal`: the request has no further requirement; every offer that prints under the
+input's name has as many lowered parameters as the input's range has intervals, a well-formed
+range on them (`Assurance.Domain.wellFormed`) and an environment asked at its site; the runs
+asked have distinct identities; each run asked has exactly one file; and every file is for a
+run asked. -/
+theorem refusals_eq_nil_iff {envs : Environments} {runs : List Run} :
+    refusals input envs runs = [] ↔
+      input.request.further = [] ∧
+      (∀ o ∈ input.offers, (o.code? input.name).isOk = true →
+        o.lowering.model.params.length = input.range.bounds.intervals.length ∧
+        (o.lowering.range input.range.bounds.intervals).wellFormed = true ∧
+        (envs o.site).isEmpty = false) ∧
       ((keysOf input envs).map (·.id)).Nodup ∧
       (∀ k ∈ keysOf input envs, (runs.filter (·.id == k.id)).length = 1) ∧
       (∀ r ∈ runs, ∃ k ∈ keysOf input envs, k.id = r.id) := by
-  simp only [refusals, List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨hf, ho⟩, hn⟩, hk⟩, hr⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · cases hfu : input.request.further with
-    | nil => rfl
-    | cons _ _ => simp [hfu] at hf
-  · intro o hmem hok
-    have := List.flatMap_eq_nil_iff.1 ho o (List.mem_filter.2 ⟨hmem, hok⟩)
-    simp only [offerRefusals, List.append_eq_nil_iff] at this
-    cases he : (envs o.site).isEmpty with
-    | false => rfl
-    | true => simp [he] at this
-  · by_cases hd : ((keysOf input envs).map (·.id)).Nodup
-    · exact hd
-    · simp [hd] at hn
-  · intro k hk'
-    have := List.filterMap_eq_nil_iff.1 hk k hk'
-    by_cases h1 : (runs.filter (·.id == k.id)).length = 1
-    · exact h1
-    · simp [h1] at this
-  · intro r hr'
-    have := List.filterMap_eq_nil_iff.1 hr r hr'
-    by_cases h1 : (keysOf input envs).any (·.id == r.id) = true
-    · obtain ⟨k, hk1, hk2⟩ := List.any_eq_true.1 h1
-      exact ⟨k, hk1, by simpa using hk2⟩
-    · simp [h1] at this
+  have e1 : ((if input.request.further.isEmpty then [] else [DeriveRefusal.further]) = []) ↔
+      input.request.further = [] := by
+    cases input.request.further <;> simp
+  have hoff (o : Offer m need conv) : offerRefusals input envs o = [] ↔
+      (o.lowering.model.params.length = input.range.bounds.intervals.length ∧
+        (o.lowering.range input.range.bounds.intervals).wellFormed = true ∧
+        (envs o.site).isEmpty = false) := by
+    simp only [offerRefusals, List.append_eq_nil_iff]
+    by_cases h1 : o.lowering.model.params.length = input.range.bounds.intervals.length <;>
+      cases (o.lowering.range input.range.bounds.intervals).wellFormed <;>
+      cases (envs o.site).isEmpty <;> simp [h1]
+  have e2 : ((input.offers.filter fun o => (o.code? input.name).isOk).flatMap
+      (offerRefusals input envs) = []) ↔
+      ∀ o ∈ input.offers, (o.code? input.name).isOk = true →
+        o.lowering.model.params.length = input.range.bounds.intervals.length ∧
+        (o.lowering.range input.range.bounds.intervals).wellFormed = true ∧
+        (envs o.site).isEmpty = false := by
+    simp only [List.flatMap_eq_nil_iff, List.mem_filter, and_imp, hoff]
+  have e3 : ((if decide ((keysOf input envs).map (·.id)).Nodup then []
+      else [DeriveRefusal.duplicateRuns]) = []) ↔ ((keysOf input envs).map (·.id)).Nodup := by
+    by_cases h : ((keysOf input envs).map (·.id)).Nodup <;> simp [h]
+  have e4 : ((keysOf input envs).filterMap (fun k =>
+      if (runs.filter (·.id == k.id)).length == 1 then none
+      else some (DeriveRefusal.runCount k.claim k.environment
+        (runs.filter (·.id == k.id)).length)) = []) ↔
+      ∀ k ∈ keysOf input envs, (runs.filter (·.id == k.id)).length = 1 := by
+    rw [List.filterMap_eq_nil_iff]
+    refine forall₂_congr fun k _ => ?_
+    by_cases h : (runs.filter (·.id == k.id)).length = 1 <;> simp [h]
+  have e5 : (runs.filterMap (fun r =>
+      if (keysOf input envs).any (·.id == r.id) then none
+      else some (DeriveRefusal.unmatchedRun r.entry r.environment)) = []) ↔
+      ∀ r ∈ runs, ∃ k ∈ keysOf input envs, k.id = r.id := by
+    rw [List.filterMap_eq_nil_iff]
+    refine forall₂_congr fun r _ => ?_
+    have ha : (keysOf input envs).any (·.id == r.id) = true ↔
+        ∃ k ∈ keysOf input envs, k.id = r.id := by simp [List.any_eq_true]
+    rw [← ha]
+    cases (keysOf input envs).any (·.id == r.id) <;> simp
+  simp only [refusals, List.append_eq_nil_iff]
+  rw [e1, e2, e3, e4, e5]
+  simp only [and_assoc]
 
 /-- **Every asked requirement has exactly one derived claim**, for every `Derived`: there is
 one claim set for each run asked, in order, with distinct identities, each run asked had
@@ -426,8 +467,9 @@ theorem derived_complete (d : Derived input) :
         ∀ c ∈ s.2, (c.status = .tested ∨ c.status = .refuted ∨ c.status = .unknown) ∧
           (c.status ≠ .refuted → c.domain = some s.1.range)) ∧
       input.request.further = [] := by
-  obtain ⟨hf, he, hn, hk, hr⟩ := refusals_nil d.accepted
-  refine ⟨by simp [Derived.sets, Function.comp_def], hn, hk, hr, he, ?_, hf⟩
+  obtain ⟨hf, ho, hn, hk, hr⟩ := refusals_eq_nil_iff.1 d.accepted
+  refine ⟨by simp [Derived.sets, Function.comp_def], hn, hk, hr,
+    fun o h1 h2 => (ho o h1 h2).2.2, ?_, hf⟩
   intro s hs
   simp only [Derived.sets, List.mem_map] at hs
   obtain ⟨k, -, rfl⟩ := hs
@@ -438,6 +480,55 @@ theorem derived_complete (d : Derived input) :
 /-- **A derivation never stands for further requirements.** -/
 theorem derived_further (d : Derived input) : input.request.further = [] :=
   (derived_complete d).2.2.2.2.2.2
+
+/-- **The range of an accepted derivation constrains every parameter and is well-formed**: for
+every offer that prints under the input's name, the input's range has one interval for each
+lowered parameter, and the range on the lowered parameters (`Keys.range` of each of its runs) is
+well-formed. -/
+theorem derived_range (d : Derived input) :
+    ∀ o ∈ input.offers, (o.code? input.name).isOk = true →
+      o.lowering.model.params.length = input.range.bounds.intervals.length ∧
+      (o.lowering.range input.range.bounds.intervals).wellFormed = true := by
+  obtain ⟨-, ho, -⟩ := refusals_eq_nil_iff.1 d.accepted
+  exact fun o h1 h2 => ⟨(ho o h1 h2).1, (ho o h1 h2).2.1⟩
+
+/-- **Each claim set is its run's file**: for each claim set of a derivation there is a run
+handed in, with the set's identity, whose file the set's claims are derived from
+(`claimsFor`, under the derivation's references). -/
+theorem derived_sets (d : Derived input) :
+    ∀ s ∈ d.sets, ∃ r ∈ d.runs, r.id = s.1.id ∧ s.2 = claimsFor s.1 d.references r.file := by
+  obtain ⟨-, -, -, hk, -⟩ := refusals_eq_nil_iff.1 d.accepted
+  intro s hs
+  simp only [Derived.sets, List.mem_map] at hs
+  obtain ⟨k, hk', rfl⟩ := hs
+  have hpos : 0 < (d.runs.filter (·.id == k.id)).length := by
+    have := hk k hk'
+    omega
+  obtain ⟨x, hx⟩ := List.exists_mem_of_length_pos hpos
+  have hsome : (d.runs.find? (·.id == k.id)).isSome :=
+    List.find?_isSome.2 ⟨x, (List.mem_filter.1 hx).1, (List.mem_filter.1 hx).2⟩
+  obtain ⟨r, hr⟩ := Option.isSome_iff_exists.1 hsome
+  refine ⟨r, List.mem_of_find?_eq_some hr, by simpa using List.find?_some hr, ?_⟩
+  simp [fileFor, hr]
+
+/-- **A `tested` claim comes from a file that reads and corresponds**: every derived claim at
+`tested` is a claim of a run asked (`keysOf`) whose file, handed in as a run with its identity,
+reads `ok` (`Result.read`) and is accepted by `Correspond.check` for that run, with every
+planned input run. -/
+theorem derived_tested (d : Derived input) {c : Assurance.Claim} (hc : c ∈ d.claims)
+    (ht : c.status = .tested) :
+    ∃ k ∈ keysOf input d.environments, ∃ run ∈ d.runs, run.id = k.id ∧
+      c ∈ claimsFor k d.references run.file ∧
+      ∃ r ch, Result.read run.file = .ok r ∧ Correspond.check k d.references r = .ok ch ∧
+        ch.result.planned ≤ ch.result.samples := by
+  simp only [Derived.claims, List.mem_flatMap] at hc
+  obtain ⟨s, hs, hcs⟩ := hc
+  obtain ⟨run, hrun, hid, heq⟩ := derived_sets d s hs
+  have hk : s.1 ∈ keysOf input d.environments := by
+    rw [← (derived_complete d).1]
+    exact List.mem_map_of_mem hs
+  rw [heq] at hcs
+  exact ⟨s.1, hk, run, hrun, hid, hcs, derive_tested hcs ht⟩
 
 -- Claims compared as values, by the gate's audit and by the examples.
 deriving instance DecidableEq for Assurance.Claim

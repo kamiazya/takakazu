@@ -4,7 +4,10 @@ import Lean
 # Evidence: the record of generated constants
 
 `#generate_with_evidence … as name` (`Evidentc.Realization.Evidence.Gate`) records each constant
-it adds in `generatedExt`, which persists across imports; `#verify_generated` reads it.
+it adds in `Internal.generatedExt`, which persists across imports; `#verify_generated` reads
+it. The extension is in the namespace `Internal` rather than private because the command's
+module is another; a metaprogram can write it (a trust boundary, set out in `Gate`). No theorem
+is stated here: the record is meta-level.
 -/
 
 namespace Evidentc.Realization.Evidence
@@ -21,7 +24,7 @@ structure GeneratedRecord where
 
 /-- **The record of generated constants**, persistent across imports and written by
 `#generate_with_evidence … as name` alone in this library. -/
-initialize generatedExt :
+initialize Internal.generatedExt :
     SimplePersistentEnvExtension GeneratedRecord (NameMap GeneratedRecord) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun m r => m.insert r.name r

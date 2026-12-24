@@ -22,7 +22,9 @@ and one execution environment. From it are computed:
 
 `Correspond.check` reports **every** `Mismatch`, not only the first. Proved:
 
-* `check_ok`: what an accepted result satisfies, field by field;
+* `check_ok`: what an accepted result satisfies, field by field, and `check_ok_iff`: that
+  those conditions are the whole check, so a result that satisfies them is accepted;
+* `check_counts`: the counts of an accepted result;
 * `check_digest`: its subject is the digest of the printed text at the offer's site;
 * `check_exhaustive_size`: an accepted `exhaustive` result ran `rangeSize` of the range
   computed from the lowering, with that many distinct inputs, as a theorem about `check`;
@@ -30,6 +32,9 @@ and one execution environment. From it are computed:
   the entry, the environment, the range and the reviewed reference. A result therefore goes
   stale when the code, the offer's site or lowering, the environment, or the reviewed
   references change.
+
+These are the module's public guarantees, each stated over public names only. `Mismatch.text`
+is rendering only, stated by no theorem.
 
 **The environment is the execution environment.** The `environment` of a result names the
 execution environment the result was observed in. The environments the text was generated,
@@ -227,6 +232,27 @@ theorem check_ok (h : check k refs r = .ok c) :
     List.contains_iff_mem, decide_eq_true_eq] at hm
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h7'⟩, h8⟩, h9⟩, h10⟩, h11⟩ := hm
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h7', h8, h9, h10, h11, rfl, rfl⟩
+
+/-- **Exactly what an accepted result satisfies**: `check_ok` and its converse, so the
+conditions of `check_ok` are the whole of the check. -/
+theorem check_ok_iff :
+    check k refs r = .ok c ↔
+      r.subject = k.subjectRef ∧ r.entry = k.claim ∧ r.environment = k.environment ∧
+      r.range = rangeText k.range ∧ r.reference ∈ reviewedFor refs k.claim ∧
+      Offer.textRef k.code.print ≠ "sha256:" ++ r.reference ∧ 0 < r.controlDiffer ∧
+      r.controlDiffer ≤ r.samples ∧
+      0 < r.planned ∧ r.samples ≤ r.planned ∧ r.planned ≤ rangeSize k.range ∧
+      coverageOk r.coverage r.samples (rangeSize k.range) = true ∧
+      c.result = r ∧ c.size = rangeSize k.range := by
+  refine ⟨check_ok, fun ⟨h1, h2, h3, h4, h5, h6, h7, h7', h8, h9, h10, h11, hres, hsize⟩ => ?_⟩
+  have hm : mismatches k refs r = [] := by
+    simp only [mismatches, List.append_eq_nil_iff, want_eq_nil, beq_iff_eq, bne_iff_ne, ne_eq,
+      List.contains_iff_mem, decide_eq_true_eq]
+    exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h7'⟩, h8⟩, h9⟩, h10⟩, h11⟩
+  cases c
+  simp only at hres hsize
+  subst hres hsize
+  simp [check, hm]
 
 /-- **The digest is the printed text's**: an accepted result is about exactly the text the
 offer prints at its site. -/
