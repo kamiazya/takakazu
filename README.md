@@ -28,9 +28,73 @@
 - 📦 **No runtime dependency.**
   - Generated code is usable and distributable without takakazu.
 
+## Your first function 🚀
+
+This section turns one Lean function into a Rust function and a WGSL function. You need [elan](https://github.com/leanprover/elan), the Lean toolchain manager. Make a new directory with three files.
+
+1. `lean-toolchain`: a copy of [the file of the same name](lean-toolchain) in this repository.
+
+2. `lakefile.toml`: the package, which depends on takakazu's library `evidentc`. Lake records the commit that it fetched in `lake-manifest.json`.
+
+   ```toml
+   name = "my_kernels"
+
+   [[require]]
+   name = "evidentc"
+   git = "https://github.com/kamiazya/takakazu"
+   rev = "main"
+
+   [[lean_lib]]
+   name = "First"
+   ```
+
+3. `First.lean`: the function, and the commands that generate code from it.
+
+   ```lean
+   import Evidentc.Frontend.Reify
+   import Evidentc.Frontend.Translate
+
+   -- An ordinary Lean function on 32-bit words.
+   def scramble (x : BitVec 32) : BitVec 32 :=
+     let y : BitVec 32 := x ^^^ (x >>> 15)
+     y * 2654435769
+
+   -- Read it as a model. This also proves `scrambleModel.denote_eq`: the model returns the same
+   -- value as `scramble` for every input.
+   model_frontend scrambleModel from scramble
+
+   -- Print the Rust and the WGSL function, or fail with the reason.
+   #eval do
+     let program ← IO.ofExcept scrambleModel.toChecked
+     IO.println (← IO.ofExcept (program.toRust? "scramble")).print
+     IO.println (← IO.ofExcept (program.toWgsl? "scramble")).print
+   ```
+
+Build once, then print the code. The first build also compiles the part of the library that the file imports, which takes a few minutes.
+
+```console
+$ lake build First
+$ lake env lean First.lean
+pub fn scramble(x: u32) -> u32 {
+    let y = x ^ (x >> 15u32);
+    y.wrapping_mul(2654435769u32)
+}
+fn scramble(x: u32) -> u32 {
+    let y = x ^ (x >> 15u);
+    return y * 2654435769u;
+}
+```
+
+- **What is proven.** The theorems `Model.toRust_eval` and `Model.toWgsl_eval` in [Evidentc/Frontend/Translate.lean](Evidentc/Frontend/Translate.lean) say that the generated Rust and WGSL syntax trees return the model's value for every input. What a Rust or WGSL compiler does with the printed text is outside these proofs.
+- **What is read.** `model_frontend` reads a fixed set of operations on `BitVec 32` and refuses everything else with an error that names the term. The header of [Evidentc/Frontend/Reify.lean](Evidentc/Frontend/Reify.lean) lists what it reads and each kind of refusal.
+
+This example asks for no accuracy, input range or evidence. The next one does.
+
 ## Example 🔍
 
 The example below comes from the [derive-rayleigh experiment](https://github.com/kamiazya/takakazu/tree/540f891462239698131dc7bcde925bd302ebdf90/experiments/derive-rayleigh), which is archived at that commit with its GPU runner. It computes the Rayleigh scattering coefficient of air at sea level.
+
+The `lake exe generate` commands below run in the directory `experiments/derive-rayleigh` of a checkout of that commit, not at the root of this repository. That package also needs mathlib; its `check.sh` shows every step.
 
 ### 1. The author writes a relation and a domain
 
