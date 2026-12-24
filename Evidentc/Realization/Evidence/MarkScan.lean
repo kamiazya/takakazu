@@ -195,9 +195,12 @@ Lean built from the same pre-definition) whose block is Lean's (`lawfulBlock`) a
 calls a member of that block (`callsBlock`). Lean tags each member of such a block as recursive
 (`Meta.recExt`); `partial` recursion does not, and is judged as a trusted partial instead. The
 block, the tag and the call are all forgeable by a metaprogram; they stop one that adds a single
-declaration, or one that also tags it and names another block, not one that writes a member of
-a block of its own that calls itself. Any other is a mark: a `def n._unsafe_rec` written by
-hand is safe, and the compiler would run it in place of `n`. -/
+declaration, or one that also tags it and names a block holding other constants, not one that
+tags it and writes a block of `_unsafe_rec`s of tagged safe definitions of the module that lists
+it (another recursive definition of the module will do), with a body that names any member, not
+necessarily itself: an honest member of a mutual block may call only another. Any other is a
+mark: a `def n._unsafe_rec` written by hand is safe, and the compiler would run it in place of
+`n`. -/
 private def generatedUnsafeRec (env : Environment) (n : Name) : Bool :=
   let u := Compiler.mkUnsafeRecName n
   match env.find? n, env.find? u with
