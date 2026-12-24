@@ -106,9 +106,10 @@ merged, the order of the offers reaches neither the collisions nor the selection
 `generate_perm` holds for every permutation.
 
 **Kept from the earlier draft**, over `DropReason` of `Evidentc.Realization.Feasible`: the
-meaning of each drop reason (`Offer.dropReason?_*`), and `report_same` and `report_subjects`;
-the other theorems of the earlier draft on drop reasons, on the offers dropped (now up to the
-order of the keys) and on reports are kept as file-local lemmas of this module.
+meaning of each drop reason (`Offer.dropReason?_*`), `report_same` and `report_subjects`, and
+the two theorems on the offers dropped, `Offer.mem_dropped` and `Offer.dropped_names` (now up to
+the order of the keys); the other theorems of the earlier draft on drop reasons and on reports
+are kept as file-local lemmas of this module.
 `GenerationRecord.tieRule` is a field instead of a function of the record.
 -/
 
