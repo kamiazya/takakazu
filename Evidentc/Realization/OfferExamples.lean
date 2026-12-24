@@ -38,7 +38,8 @@ def directAt (s : Site) : Offer scale needSmall wordConvention where
   label := "direct"
 
 /-- The entry of `direct` at `s`, as an entry of its offer. -/
-def directMember (s : Site) : (directAt s).Member := ⟨directEntry s, List.mem_singleton_self _⟩
+def directMember (s : Site) : Offer.Member (directAt s) :=
+  ⟨directEntry s, List.mem_singleton_self _⟩
 
 /-- In Rust, the entry of `direct` fits. -/
 theorem directRust_fits : ∃ h, (directEntry .rust).fit = .fits h :=
@@ -46,13 +47,14 @@ theorem directRust_fits : ∃ h, (directEntry .rust).fit = .fits h :=
     ⟨coverCheck_covered (f := smallRange) (d := directDomain) (by decide), rfl, rfl⟩
 
 /-- In Rust, the entry of `direct` has a plan. -/
-theorem directRust_plan : ∃ p, (directAt .rust).plan? (directMember .rust) = some p :=
+theorem directRust_plan :
+    ∃ p, Offer.plan? (directAt .rust) (directMember .rust) = some p :=
   Offer.plan?_some_iff.2 ⟨directRust_fits, rfl⟩
 
 /-- In WGSL, which `needSmall` does not admit, the entry is `unfit .site` and has no plan. -/
 theorem directWgsl_no_plan :
     (∃ h, (directEntry .wgsl).fit = .unfit .site h) ∧
-      (directAt .wgsl).plan? (directMember .wgsl) = none :=
+      Offer.plan? (directAt .wgsl) (directMember .wgsl) = none :=
   ⟨⟨fun f => absurd f.site (by decide), rfl⟩, rfl⟩
 
 /-- The two offers of `direct` have one implementation and different keys. -/
@@ -73,7 +75,7 @@ def testedMember : directTestedAt.Member := ⟨directTested, List.mem_singleton_
 
 /-- An entry without a proof has no plan. -/
 theorem tested_no_plan : directTestedAt.plan? testedMember = none :=
-  Offer.plan?_none_of_proof rfl
+  Internal.Offer.plan?_none_of_proof rfl
 
 /-- A tested ask also asks the code link, at the level `tested`. -/
 theorem tested_asks_link (b : Bounds needSmall wordConvention) (code : Code) :
