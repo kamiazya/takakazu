@@ -1,0 +1,18 @@
+'Evidentc.Realization.Evidence.Derived.accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.Outcome.status_cases' depends on axioms: [propext]
+'Evidentc.Realization.Evidence.Outcome.status_ne_proven' depends on axioms: [propext, Quot.sound]
+'Evidentc.Realization.Evidence.claimsFor_keys' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.claimsFor_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.claimsFor_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.deriveClaims_error' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.deriveClaims_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derive_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derive_mismatch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derive_not_proven' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derive_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derive_unreadable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derived_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derived_further' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Evidentc.Realization.Evidence.Derive.0.Evidentc.Realization.Evidence.refusals_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
