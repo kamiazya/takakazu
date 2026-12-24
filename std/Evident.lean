@@ -23,7 +23,7 @@ Modules are organized in two levels:
   `Evident.Numerics.Binary32` (an interface to binary32 operations and a finite model of IEEE 754
   binary32 with round-to-nearest-even on bit patterns),
   `Evident.Computation.Quality` (quality requirements over candidates, as data: hard
-  constraints, objectives and the tie rule; the selection and its record are the compiler's) and
+  constraints and objectives; the selection and its record are the compiler's) and
   `Evident.Computation.Realization` (the relation between a model and an implementation of it,
   the accuracy a use requires, needs, and the fit of a realization to a need).
 

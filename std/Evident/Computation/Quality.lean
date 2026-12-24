@@ -4,8 +4,7 @@
 # Quality requirements over candidates
 
 A quality requirement says which candidates are admissible by their measured or computed
-values, which of the admissible ones is preferred, and what to do when two are equally
-preferred. It is the target-independent statement of what is asked. It names no numeric
+values and which of the admissible ones is preferred. It is the target-independent statement of what is asked. It names no numeric
 type, no strategy of an operation and no target: mapping it to an implementation, evaluating
 it on candidates and recording the reasons is the consumer's (for the compiler,
 `Evidentc.Realization.Selection`). This module defines the data and the meaning of a
@@ -18,9 +17,11 @@ bound, and evaluates no candidate:
   admits exactly the values no worse than its limit on its metric (`Bound.admits_iff`), so it
   admits its limit and keeps admitting a value replaced by one that is no worse
   (`Bound.admits_of_noWorse`): an upper limit when lower is better, a lower one otherwise;
-* `Quality.TieRule`, what is asked when the objectives do not separate the best candidates:
-  `refuse`, the default, or `leastName`;
-* `Quality.Requirement`: hard constraints, objectives in priority order, and the tie rule.
+* `Quality.Requirement`: hard constraints and objectives in priority order.
+
+A requirement states no rule for a tie: when the objectives do not separate the best
+candidates, none of them is chosen. A preference among candidates is stated by the
+requirement's objectives, and not by the order of their names or keys.
 
 A quality requirement is not an assurance requirement, and holds none. The numeric accuracy
 a use requires, the level of the evidence and the
@@ -87,22 +88,12 @@ theorem Bound.admits_of_noWorse {b : Bound} {v w : Nat} (hw : b.admits w = true)
     (hvw : b.metric.NoWorse v w) : b.admits v = true :=
   (b.admits_iff v).2 (hvw.trans ((b.admits_iff w).1 hw))
 
-/-- What is asked when the best candidates are equal on every objective. -/
-inductive TieRule where
-  /-- No candidate is chosen. -/
-  | refuse
-  /-- The tied candidate whose name is least is chosen. -/
-  | leastName
-  deriving DecidableEq, Repr
-
 /-- A quality requirement. -/
 structure Requirement where
   /-- The hard constraints: a candidate outside one of them is excluded. -/
   hard : List Bound
   /-- The objectives, the most important first. -/
   objectives : List Metric
-  /-- What to do with a tie. A tie is refused unless the requirement states a rule. -/
-  tie : TieRule := .refuse
   deriving DecidableEq, Repr
 
 end Evident.Computation.Quality

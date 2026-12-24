@@ -34,11 +34,8 @@ built by the offers, not here, and two of its parts are open: how an implementat
 outside one elaboration (Q-i1) and how two lowered models are compared, by a decidable
 equality or a digest of their printing (Q-i2). The order of the keys is an argument of
 `selectWith`, a `Selection.KeyOrder K`, and not an instance: it puts the lists of the record in
-order and, under the rule `leastName`, breaks a tie by the least key
-(`Selection.KeyOrder.least`), so what decides a broken tie is the order the caller
-passed, and no instance search. For names,
-`KeyOrder.string` is `≤` on strings, its least key is `List.min?`
-(`KeyOrder.string_least`) and its order of a list is that of the names
+order, and it chooses nothing: a tie is refused, and no order of the keys breaks it. For
+names, `KeyOrder.string` is `≤` on strings and its order of a list is that of the names
 (`sortKeys_string`), so a caller with names as keys gets the record it got before.
 
 **One path for evidence.** This module interprets no claim and compares no status. Whether
@@ -155,9 +152,8 @@ otherwise it gives none (`admitted_eq_nil_of_duplicateKeys`,
 `admitted_eq_nil_of_duplicateSubjects`), in the cases that `selectWith` refuses, since two
 candidates with one subject could both be admitted on one claim. A list of `Admitted` values
 built otherwise than by `admitted` is not checked for distinct subjects. The candidate that
-`selectWith` chooses is one of the admitted candidates, as is every candidate of a broken tie
-(`selectWith_chosen_admitted`, `selectWith_tieBroken_admitted`). No strategy is defined
-here.
+`selectWith` chooses is one of the admitted candidates (`selectWith_chosen_admitted`). No
+strategy is defined here.
 
 The order is fixed:
 
@@ -182,24 +178,23 @@ The order is fixed:
    only those, and so on until one is left. Each objective consulted leaves a
    `Selection.Step` in the record, with the best value and the keys kept, so the record says
    where each survivor that was not chosen was dropped;
-4. survivors that are equal on every objective are a tie. The requirement's tie rule decides:
-   `refuse`, the default, gives the decision `tie` and no candidate; `leastName` gives
-   `tieBroken`, with the least key and the keys that were tied;
+4. survivors that are equal on every objective are a tie: the decision is `tie`, with the
+   keys that were tied, and no candidate is chosen. The requirement states no rule that
+   breaks a tie, and the order of the keys does not break it;
 5. when no candidate survives, the decision is `refused`.
 
 For an excluded candidate the record holds the reasons of the first step that excludes it,
 and not those of later steps.
 
-The decision is `chosen` only when the comparison leaves exactly one survivor, and
-`tieBroken` only when the requirement states the rule. When an objective has to be consulted
-and a survivor still compared has no value for it, the decision is `undetermined`: the absent
-value is not read as the best or the worst. An objective that is not consulted, because one
-survivor was already left, needs no value.
+The decision is `chosen` only when the comparison leaves exactly one survivor. When an
+objective has to be consulted and a survivor still compared has no value for it, the decision
+is `undetermined`: the absent value is not read as the best or the worst. An objective that is
+not consulted, because one survivor was already left, needs no value.
 
 The comparison on an objective is stated with Quality's order `Metric.NoWorse`, lifted to two
 candidates that both have a value (`AtLeastAsGood`), and `best_spec` states that the best value is no
 worse than every value: Quality owns the order and the meaning of a bound, and this module
-owns evaluating the candidates, choosing, breaking ties and the record.
+owns evaluating the candidates, choosing and the record.
 
 A metric that occurs twice in the requirement does not change its meaning. A hard constraint
 is applied for each of its occurrences, and a candidate must be within all of them. An
@@ -218,19 +213,16 @@ with, for every requirement of the profile, a claim that supports it and is abou
 candidate's own subject or about the subject that the requirement states
 (`selectWith_chosen_supported`); a candidate whose claims do not meet the profile has a
 reason to exclude it (`Candidate.excluded_of_unmet`, `Candidate.excluded_of_no_claim_about`),
-and a candidate with a reason is neither chosen nor the key that a tie rule chose
+and a candidate with a reason is never chosen
 (`selectWith_excluded_not_chosen`, `selectWith_other_subject_not_chosen`); on the first
 objective, a chosen candidate has a value at least as good as that of every other candidate
 without an exclusion (`selectWith_chosen_best_first`), and no other candidate without an
 exclusion has its values on every objective (`selectWith_chosen_unique`); the only candidate
-without an exclusion is chosen (`selectWith_chosen_of_only`); a decision `tieBroken` occurs
-only under the rule `leastName`, its key is the least of the tied keys, and each tied key
-is that of a candidate without a reason to exclude it (`selectWith_tieBroken`,
-`selectWith_tieBroken_admitted`, `selectWith_tie_not_broken`); under the default rule, for
-distinct keys and subjects, when every candidate without an exclusion has a value for every
-objective and the objectives leave two of them or more (`bestCandidates`, by `keptBy`), the
-decision is `tie` with exactly their keys (`selectWith_tie`), and they are equal on every
-objective (`bestCandidates_equal`, `mem_bestCandidates`); like `admitted`, `bestCandidates`
+without an exclusion is chosen (`selectWith_chosen_of_only`); for distinct keys and subjects,
+when every candidate without an exclusion has a value for every objective and the objectives
+leave two of them or more (`bestCandidates`, by `keptBy`), the decision is `tie` with exactly
+their keys (`selectWith_tie`), and they are equal on every objective (`bestCandidates_equal`,
+`mem_bestCandidates`); like `admitted`, `bestCandidates`
 gives none when a key or a subject occurs twice
 (`bestCandidates_eq_nil_of_duplicateKeys`, `bestCandidates_eq_nil_of_duplicateSubjects`);
 the decision is `refused` exactly when the keys and the subjects are distinct and every
@@ -246,8 +238,8 @@ candidate (`selectWith_claims_perm`, from `Assurance.check_perm`).
 The statements on the order of the candidates, the chosen key, its admissibility, the first
 objective, the tie, the refusal, the duplicate keys, the keys considered and the exclusions
 are each the statement of a private theorem about `select` (`select_perm`,
-`select_chosen_mem`, `select_chosen_meets`, `select_chosen_best_first`, `select_tieBroken`,
-`select_tie_not_broken`, `select_refused_iff`, `select_duplicateKeys_iff`,
+`select_chosen_mem`, `select_chosen_meets`, `select_chosen_best_first`,
+`select_refused_iff`, `select_duplicateKeys_iff`,
 `select_considered`, `select_excluded`, and `select_chosen_unique`, `select_tie`,
 `select_chosen_of_only`), read for the verdicts that `Assurance.check` gives, with the
 condition that the subjects are distinct for the refusal, the tie, the only candidate and
@@ -259,10 +251,6 @@ computed from (`assuranceExclusions_check_perm`).
 
 Not proved here:
 
-* that the keys of a broken tie are two or more, and that the candidates they stand for are equal
-  on every objective. `selectWith_tieBroken` states that the chosen key is the least of the
-  keys listed and that each is an admissible candidate, and no more. With no objective, every
-  survivor is tied, and the rule `leastName` then chooses by the key alone (pinned below);
 * the converse of `selectWith_tie`: that a decision `tie` occurs only with the keys of
   `bestCandidates`, and that the tie is the decision when a survivor has no value for an
   objective that is not consulted. `selectWith_tie` asks a value of every survivor for every
@@ -435,29 +423,45 @@ Relative to the fourth version, where a candidate was identified by its name, a 
 * new public names: `Selection.KeyOrder` with `KeyOrder.least`, `KeyOrder.string`,
   `KeyOrder.string_le`, `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys` with
   `sortKeys_string`. The lemmas on the least key and on the key sort are private.
+
+Relative to the fifth version, where a requirement stated a tie rule
+(`Evident.Computation.Quality.TieRule`, `refuse` or `leastName`), and `leastName` chose the
+least of the tied keys in the order `o`: the requirement has no tie rule, and a tie is always
+refused, with the decision `tie`. The order of the keys identifies and sorts; it states no
+preference.
+
+* removed: the decision `tieBroken`; `applyTie` with `applyTie_refuse`, `applyTie_of_chosen`,
+  `applyTie_chosen`, `applyTie_refused_iff`, `applyTie_duplicateKeys`,
+  `applyTie_duplicateSubjects` and `applyTie_tieBroken`; `selectWith_tieBroken`,
+  `selectWith_tieBroken_admitted` and `selectWith_tie_not_broken`; `KeyOrder.least` with
+  `KeyOrder.least_eq_some_iff`, `KeyOrder.least_eq_none_iff` and `KeyOrder.string_least`; the
+  private `select_tieBroken`, `select_tie_not_broken`, `compareByObjectives_ne_tieBroken`,
+  `decideSurvivors_ne_tieBroken`, `compareByObjectives_tie_mem`, `decideSurvivors_tie_mem` and
+  `KeyOrder.foldl_least`. Each stated what a rule that no longer exists does, or served
+  only such a statement;
+* `selectWith_tie` (and the private `select_tie`) has no hypothesis `q.tie = .refuse`, and
+  holds for every requirement;
+* `selectWith_excluded_not_chosen` and `selectWith_other_subject_not_chosen` conclude only
+  that the key is not chosen: their second conjunct, that it is not the key of a broken tie,
+  named the removed decision.
 -/
 
 namespace Evidentc.Realization
 
 open Evident.Computation Evident.Verification
-open Evident.Computation.Quality (Metric Bound TieRule)
+open Evident.Computation.Quality (Metric Bound)
 
 namespace Selection
 
 /-- **An order on the keys**, which the caller passes explicitly: a decidable total order. It
-puts the lists of a record in order and breaks a tie under the rule `leastName`. It is an
-argument and not an instance, so no instance search decides which candidate is chosen. -/
+puts the lists of a record in order, and chooses no candidate. It is an argument and not an
+instance, so no instance search decides the order of the record. -/
 structure KeyOrder (K : Type) where
   /-- `le a b`: `a` comes before `b`, or is `b`. -/
   le : K → K → Bool
   trans : ∀ a b c, le a b = true → le b c = true → le a c = true
   total : ∀ a b, le a b = true ∨ le b a = true
   antisymm : ∀ a b, le a b = true → le b a = true → a = b
-
-/-- The least element of a list in the order, `none` for the empty list. -/
-def KeyOrder.least {K : Type} (o : KeyOrder K) : List K → Option K
-  | [] => none
-  | a :: l => some (l.foldl (fun x y => if o.le x y then x else y) a)
 
 /-- The order of strings, `≤`: the order of the names before candidates had keys. -/
 def KeyOrder.string : KeyOrder String where
@@ -523,9 +527,6 @@ inductive Decision (K : Type) where
   /-- One candidate, and the objective that separated it from the others (`none` when it was
   the only admissible candidate). -/
   | chosen (key : K) (decidedBy : Option Metric)
-  /-- The candidates `keys` are equal on every objective, and the requirement's tie rule
-  `leastName` chose `key`. -/
-  | tieBroken (key : K) (keys : List K)
   /-- These candidates are equal on every objective, and no candidate is chosen. -/
   | tie (keys : List K)
   /-- The objective `m` had to be consulted, and one of these candidates has no value for it. -/
@@ -599,80 +600,9 @@ open Selection (KeyOrder Facts Candidate Exclusion Step Decision Record)
 
 variable {K : Type} {o : KeyOrder K}
 
-/-- The fold of `Selection.KeyOrder.least` gives an element of the list or the start,
-before every one of them. -/
-private theorem KeyOrder.foldl_least (o : KeyOrder K) :
-    ∀ (l : List K) (a : K),
-      (l.foldl (fun x y => if o.le x y then x else y) a = a ∨
-        l.foldl (fun x y => if o.le x y then x else y) a ∈ l) ∧
-      o.le (l.foldl (fun x y => if o.le x y then x else y) a) a = true ∧
-      ∀ m ∈ l, o.le (l.foldl (fun x y => if o.le x y then x else y) a) m = true
-  | [], a => ⟨.inl rfl, (o.total a a).elim id id, fun _ h => by cases h⟩
-  | b :: l, a => by
-    simp only [List.foldl_cons]
-    by_cases hab : o.le a b = true
-    · simp only [hab, ↓reduceIte]
-      obtain ⟨hm, hle, hall⟩ := KeyOrder.foldl_least o l a
-      refine ⟨hm.elim .inl fun h => .inr (List.mem_cons_of_mem _ h), hle, fun m hm' => ?_⟩
-      rcases List.mem_cons.1 hm' with rfl | hm'
-      · exact o.trans _ _ _ hle hab
-      · exact hall m hm'
-    · simp only [hab, Bool.false_eq_true, ↓reduceIte]
-      have hba : o.le b a = true := (o.total a b).resolve_left hab
-      obtain ⟨hm, hle, hall⟩ := KeyOrder.foldl_least o l b
-      refine ⟨.inr (hm.elim (fun h => by rw [h]; exact List.mem_cons_self ..)
-        fun h => List.mem_cons_of_mem _ h), o.trans _ _ _ hle hba, fun m hm' => ?_⟩
-      rcases List.mem_cons.1 hm' with rfl | hm'
-      · exact hle
-      · exact hall m hm'
-
-/-- **The least key**: it is in the list and before every key of the list, and it is the only
-such key. -/
-theorem KeyOrder.least_eq_some_iff {l : List K} {n : K} :
-    o.least l = some n ↔
-      n ∈ l ∧ ∀ m ∈ l, o.le n m = true := by
-  cases l with
-  | nil => simp [Selection.KeyOrder.least]
-  | cons a l =>
-    obtain ⟨hm, hle, hall⟩ := KeyOrder.foldl_least o l a
-    simp only [Selection.KeyOrder.least, Option.some.injEq]
-    constructor
-    · rintro rfl
-      refine ⟨hm.elim (fun h => by rw [h]; exact List.mem_cons_self ..)
-        fun h => List.mem_cons_of_mem _ h,
-        fun m hm' => ?_⟩
-      rcases List.mem_cons.1 hm' with rfl | hm'
-      · exact hle
-      · exact hall m hm'
-    · rintro ⟨hn, hn'⟩
-      have hr : l.foldl (fun x y => if o.le x y then x else y) a ∈ a :: l :=
-        hm.elim (fun h => by rw [h]; exact List.mem_cons_self ..) fun h => List.mem_cons_of_mem _ h
-      have hrle : o.le (l.foldl (fun x y => if o.le x y then x else y) a) n = true := by
-        rcases List.mem_cons.1 hn with rfl | hn
-        · exact hle
-        · exact hall n hn
-      exact o.antisymm _ _ hrle (hn' _ hr)
-
-/-- The least key of a list exists exactly when the list is not empty. -/
-theorem KeyOrder.least_eq_none_iff {l : List K} :
-    o.least l = none ↔ l = [] := by
-  cases l <;> simp [Selection.KeyOrder.least]
-
 /-- **For names, the order of the keys is `≤`.** -/
 theorem KeyOrder.string_le (a b : String) : KeyOrder.string.le a b = true ↔ a ≤ b := by
   simp [KeyOrder.string]
-
-/-- **For names, the least key is the least name** (`List.min?`, the rule `leastName` before
-candidates had keys). -/
-theorem KeyOrder.string_least (l : List String) :
-    Selection.KeyOrder.least KeyOrder.string l = l.min? := by
-  cases l with
-  | nil => rfl
-  | cons a l =>
-    simp only [Selection.KeyOrder.least, List.min?, Option.some.injEq]
-    congr
-    funext x y
-    simp [KeyOrder.string, min]
 
 /-- The elements that occur twice or more, each once, in the order of their first
 occurrence. -/
@@ -734,7 +664,7 @@ private def compareByObjectives : List Metric → List (Facts K) → List (Step 
       | _ => (step :: (compareByObjectives ms kept).1, (compareByObjectives ms kept).2)
     else ([], .undetermined (s.map (·.key)) m)
 
-/-- Steps 3 and 5 on the survivors. -/
+/-- Steps 3, 4 and 5 on the survivors. -/
 private def decideSurvivors (objectives : List Metric) :
     List (Facts K) → List (Step K) × Decision K
   | [] => ([], .refused)
@@ -748,12 +678,6 @@ def keptBy : List Metric → List (Facts K) → List (Facts K)
   | [], s => s
   | m :: ms, s =>
     keptBy ms (s.filter fun c => c.value? m == some (best m (s.filterMap (·.value? m))))
-
-/-- Step 4: the tie rule. Only a tie is changed, and only by a rule other than `refuse`. -/
-def applyTie (o : KeyOrder K) : TieRule → Decision K → Decision K
-  | .leastName, .tie names =>
-    ((o.least names).map fun n => Decision.tieBroken n names).getD (.tie names)
-  | _, d => d
 
 /-- The candidates in the order of their keys. -/
 def sortByKey (o : KeyOrder K) (cs : List (Facts K)) : List (Facts K) :=
@@ -771,13 +695,13 @@ def sortNames (names : List String) : List String :=
 theorem sortKeys_string (l : List String) : sortKeys KeyOrder.string l = sortNames l := rfl
 
 /-- The selection on candidates with distinct keys, in the order of their keys. -/
-private def selectSorted (o : KeyOrder K) (q : Quality.Requirement) (cs : List (Facts K)) :
+private def selectSorted (q : Quality.Requirement) (cs : List (Facts K)) :
     Record K where
   profile := none
   considered := cs.map (·.key)
   excluded := (cs.map fun c => (c.key, exclusions q c)).filter fun e => !e.2.isEmpty
   comparison := (decideSurvivors q.objectives (survivors q cs)).1
-  decision := applyTie o q.tie (decideSurvivors q.objectives (survivors q cs)).2
+  decision := (decideSurvivors q.objectives (survivors q cs)).2
 
 /-- The comparison on verdicts that are given. It is private: the verdict of a candidate
 (`Facts.assurance`) is whatever the caller wrote, nothing here says which claims or which
@@ -786,7 +710,7 @@ step 2. The record says so by `profile := none`. The public entry, which compute
 verdicts from claims under one profile, is `selectWith`. -/
 private def select [DecidableEq K] (o : KeyOrder K) (q : Quality.Requirement)
     (cs : List (Facts K)) : Record K :=
-  if (cs.map (·.key)).Nodup then selectSorted o q (sortByKey o cs)
+  if (cs.map (·.key)).Nodup then selectSorted q (sortByKey o cs)
   else
     { profile := none, considered := sortKeys o (cs.map (·.key)), excluded := [],
       comparison := [],
@@ -973,54 +897,6 @@ private theorem decideSurvivors_ne_duplicateSubjects (ms : List Metric) (s : Lis
   · simp
   · exact compareByObjectives_ne_duplicateSubjects ms s ss
 
-private theorem compareByObjectives_ne_tieBroken :
-    ∀ (ms : List Metric) (s : List (Facts K)) (n : K) (ns : List K),
-      (compareByObjectives ms s).2 ≠ .tieBroken n ns
-  | [], _, _, _ => by simp [compareByObjectives]
-  | m :: ms, s, n, ns => by
-    simp only [compareByObjectives]
-    split
-    · split
-      · simp
-      · exact compareByObjectives_ne_tieBroken ms _ n ns
-    · simp
-
-/-- The keys of a tie are keys of candidates compared. -/
-private theorem compareByObjectives_tie_mem :
-    ∀ (ms : List Metric) (s : List (Facts K)) {names : List K},
-      (compareByObjectives ms s).2 = .tie names → ∀ n ∈ names, ∃ c ∈ s, c.key = n
-  | [], s, names, h => by
-    simp only [compareByObjectives, Decision.tie.injEq] at h
-    subst h
-    intro n hn
-    obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hn
-    exact ⟨c, hc, rfl⟩
-  | m :: ms, s, names, h => by
-    simp only [compareByObjectives] at h
-    split at h
-    · split at h
-      · cases h
-      · intro n hn
-        obtain ⟨c, hc, hcn⟩ := compareByObjectives_tie_mem ms _ h n hn
-        exact ⟨c, (List.mem_filter.1 hc).1, hcn⟩
-    · cases h
-
-private theorem decideSurvivors_ne_tieBroken (ms : List Metric) (s : List (Facts K)) (n : K)
-    (ns : List K) : (decideSurvivors ms s).2 ≠ .tieBroken n ns := by
-  unfold decideSurvivors
-  split
-  · simp
-  · simp
-  · exact compareByObjectives_ne_tieBroken ms s n ns
-
-private theorem decideSurvivors_tie_mem {ms : List Metric} {s : List (Facts K)} {names : List K}
-    (h : (decideSurvivors ms s).2 = .tie names) : ∀ n ∈ names, ∃ c ∈ s, c.key = n := by
-  unfold decideSurvivors at h
-  split at h
-  · cases h
-  · cases h
-  · exact compareByObjectives_tie_mem ms s h
-
 /-! ### The candidates that the objectives leave -/
 
 theorem keptBy_nil : ∀ ms : List Metric, keptBy ms ([] : List (Facts K)) = []
@@ -1126,59 +1002,6 @@ private theorem eq_singleton_of_nodup {β : Type} {x : β} :
         (h b (List.mem_cons_of_mem _ (List.mem_cons_self ..))).symm
     exact absurd (hab ▸ List.mem_cons_self ..) (List.nodup_cons.1 hn).1
 
-/-! ### The tie rule -/
-
-theorem applyTie_refuse (d : Decision K) : applyTie o .refuse d = d := by
-  cases d <;> rfl
-
-theorem applyTie_of_chosen (t : TieRule) (n : K) (m : Option Metric) :
-    applyTie o t (.chosen n m) = .chosen n m := by
-  cases t <;> rfl
-
-theorem applyTie_chosen {t : TieRule} {d : Decision K} {n : K} {m : Option Metric}
-    (h : applyTie o t d = .chosen n m) : d = .chosen n m := by
-  unfold applyTie at h
-  split at h
-  · next names => cases hm : o.least names <;> simp [hm] at h
-  · exact h
-
-theorem applyTie_refused_iff {t : TieRule} {d : Decision K} :
-    applyTie o t d = .refused ↔ d = .refused := by
-  unfold applyTie
-  split
-  · next names => cases hm : o.least names <;> simp
-  · exact Iff.rfl
-
-theorem applyTie_duplicateKeys {t : TieRule} {d : Decision K} {ns : List K}
-    (h : applyTie o t d = .duplicateKeys ns) : d = .duplicateKeys ns := by
-  unfold applyTie at h
-  split at h
-  · next names => cases hm : o.least names <;> simp [hm] at h
-  · exact h
-
-theorem applyTie_duplicateSubjects {t : TieRule} {d : Decision K} {ss : List String}
-    (h : applyTie o t d = .duplicateSubjects ss) : d = .duplicateSubjects ss := by
-  unfold applyTie at h
-  split at h
-  · next names => cases hm : o.least names <;> simp [hm] at h
-  · exact h
-
-/-- A decision `tieBroken` comes from a tie, under the rule `leastName`, with the least of
-the tied keys. -/
-theorem applyTie_tieBroken {t : TieRule} {d : Decision K} {n : K} {names : List K}
-    (hd : ∀ n ns, d ≠ .tieBroken n ns) (h : applyTie o t d = .tieBroken n names) :
-    t = .leastName ∧ d = .tie names ∧ o.least names = some n := by
-  unfold applyTie at h
-  split at h
-  · next ns =>
-    cases hm : o.least ns with
-    | none => simp [hm] at h
-    | some k =>
-      simp only [hm, Option.map_some, Option.getD_some, Decision.tieBroken.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨rfl, rfl, hm⟩
-  · exact absurd h (hd _ _)
-
 /-! ### The order of the keys -/
 
 /-- The candidates in the order of their keys are the candidates. -/
@@ -1256,7 +1079,7 @@ private theorem select_perm (hp : cs.Perm cs') : select o q cs = select o q cs' 
 
 private theorem select_decision_of_nodup (hn : (cs.map (·.key)).Nodup) :
     (select o q cs).decision =
-      applyTie o q.tie (decideSurvivors q.objectives (survivors q (sortByKey o cs))).2 := by
+      (decideSurvivors q.objectives (survivors q (sortByKey o cs))).2 := by
   unfold select
   split
   · rfl
@@ -1276,7 +1099,7 @@ private theorem select_chosen_mem {n : K} {d : Option Metric}
     ∃ c ∈ cs, c.key = n ∧ exclusions q c = [] := by
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn] at h
-    obtain ⟨c, hc, hcn⟩ := decideSurvivors_chosen_mem (applyTie_chosen h)
+    obtain ⟨c, hc, hcn⟩ := decideSurvivors_chosen_mem h
     obtain ⟨hmem, he⟩ := List.mem_filter.1 (mem_survivors_sortByKey.1 hc)
     exact ⟨c, hmem, hcn, List.isEmpty_iff.1 he⟩
   · rw [select_decision_of_not_nodup hn] at h
@@ -1320,7 +1143,6 @@ private theorem select_chosen_best_first {n : K} {d : Option Metric} {m : Metric
       ∀ c' ∈ survivors q cs, c' = c ∨ AtLeastAsGood m c c' := by
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn] at h
-    have h := applyTie_chosen h
     unfold decideSurvivors at h
     split at h
     · cases h
@@ -1338,33 +1160,6 @@ private theorem select_chosen_best_first {n : K} {d : Option Metric} {m : Metric
   · rw [select_decision_of_not_nodup hn] at h
     cases h
 
-/-- **A tie is broken only by a stated rule.** A decision `tieBroken` occurs only when the
-requirement states the rule `leastName`. Its key is one of the tied keys and the least of
-them, and each tied key is the key of a candidate that was given, without any reason to be
-excluded. -/
-private theorem select_tieBroken {n : K} {names : List K}
-    (h : (select o q cs).decision = .tieBroken n names) :
-    q.tie = .leastName ∧ n ∈ names ∧ (∀ n' ∈ names, o.le n n' = true) ∧
-      ∀ n' ∈ names, ∃ c ∈ cs, c.key = n' ∧ exclusions q c = [] := by
-  by_cases hn : (cs.map (·.key)).Nodup
-  · rw [select_decision_of_nodup hn] at h
-    obtain ⟨ht, hd, hmin⟩ := applyTie_tieBroken (decideSurvivors_ne_tieBroken _ _) h
-    obtain ⟨hmem, hle⟩ := KeyOrder.least_eq_some_iff.1 hmin
-    refine ⟨ht, hmem, hle, fun n' hn' => ?_⟩
-    obtain ⟨c, hc, hcn⟩ := decideSurvivors_tie_mem hd n' hn'
-    obtain ⟨hm, he⟩ := List.mem_filter.1 (mem_survivors_sortByKey.1 hc)
-    exact ⟨c, hm, hcn, List.isEmpty_iff.1 he⟩
-  · rw [select_decision_of_not_nodup hn] at h
-    cases h
-
-/-- **A tie is refused by default.** Under the rule `refuse`, which a requirement has unless
-it states another, no decision is `tieBroken`. -/
-private theorem select_tie_not_broken (ht : q.tie = .refuse) (n : K) (names : List K) :
-    (select o q cs).decision ≠ .tieBroken n names := fun h => by
-  have := (select_tieBroken h).1
-  rw [ht] at this
-  cases this
-
 /-- **A chosen candidate is not tied.** No other survivor has its values on every
 objective. -/
 private theorem select_chosen_unique {n : K} {d : Option Metric}
@@ -1373,7 +1168,6 @@ private theorem select_chosen_unique {n : K} {d : Option Metric}
       ∀ c' ∈ survivors q cs, (∀ m ∈ q.objectives, c'.value? m = c.value? m) → c' = c := by
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn] at h
-    have h := applyTie_chosen h
     unfold decideSurvivors at h
     split at h
     · cases h
@@ -1390,17 +1184,16 @@ private theorem select_chosen_unique {n : K} {d : Option Metric}
   · rw [select_decision_of_not_nodup hn] at h
     cases h
 
-/-- **A tie is the decision, by default.** Under the rule `refuse`, when every survivor has a
-value for every objective and the objectives leave two survivors or more, the decision is
-the tie of those they leave. -/
-private theorem select_tie (hn : (cs.map (·.key)).Nodup) (ht : q.tie = .refuse)
+/-- **A tie is the decision.** When every survivor has a value for every objective and the
+objectives leave two survivors or more, the decision is the tie of those they leave. -/
+private theorem select_tie (hn : (cs.map (·.key)).Nodup)
     (hv : ∀ c ∈ survivors q cs, ∀ m ∈ q.objectives, (c.value? m).isSome)
     (hk : 2 ≤ (keptBy q.objectives (survivors q (sortByKey o cs))).length) :
     (select o q cs).decision =
       .tie ((keptBy q.objectives (survivors q (sortByKey o cs))).map (·.key)) := by
   have hv' : ∀ m ∈ q.objectives, ∀ c ∈ survivors q (sortByKey o cs), (c.value? m).isSome :=
     fun m hm c hc => hv c (mem_survivors_sortByKey.1 hc) m hm
-  rw [select_decision_of_nodup hn, ht, applyTie_refuse]
+  rw [select_decision_of_nodup hn]
   generalize survivors q (sortByKey o cs) = s at hk hv' ⊢
   have hne : ∀ c, keptBy q.objectives s ≠ [c] := fun c hc => by
     rw [hc] at hk
@@ -1428,7 +1221,7 @@ private theorem select_chosen_of_only (hn : (cs.map (·.key)).Nodup) {c : Facts 
         (fun _ _ (h : _ ≠ _) hab => h (congrArg Facts.key hab)) hnames
     exact hnd.sublist List.filter_sublist
   rw [select_decision_of_nodup hn, hs]
-  exact applyTie_of_chosen _ _ _
+  rfl
 
 /-- **When the selection refuses.** Exactly when the keys are distinct and no candidate
 survives. -/
@@ -1437,7 +1230,7 @@ private theorem select_refused_iff :
   have hnil : survivors q (sortByKey o cs) = [] ↔ survivors q cs = [] := by
     simp only [List.eq_nil_iff_forall_not_mem, mem_survivors_sortByKey]
   by_cases hn : (cs.map (·.key)).Nodup
-  · rw [select_decision_of_nodup hn, applyTie_refused_iff, decideSurvivors_refused_iff, hnil]
+  · rw [select_decision_of_nodup hn, decideSurvivors_refused_iff, hnil]
     exact ⟨fun h => ⟨hn, h⟩, fun h => h.2⟩
   · rw [select_decision_of_not_nodup hn]
     simp [hn]
@@ -1449,7 +1242,7 @@ private theorem select_duplicateKeys_iff {ns : List K} :
       ¬ (cs.map (·.key)).Nodup ∧ ns = repeated (sortKeys o (cs.map (·.key))) := by
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn]
-    exact ⟨fun h => absurd (applyTie_duplicateKeys h) (decideSurvivors_ne_duplicateKeys _ _ _),
+    exact ⟨fun h => absurd h (decideSurvivors_ne_duplicateKeys _ _ _),
       fun h => absurd hn h.1⟩
   · rw [select_decision_of_not_nodup hn]
     simp [hn, eq_comm]
@@ -1459,7 +1252,7 @@ private theorem select_ne_duplicateSubjects (ss : List String) :
     (select o q cs).decision ≠ .duplicateSubjects ss := by
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn]
-    exact fun h => decideSurvivors_ne_duplicateSubjects _ _ _ (applyTie_duplicateSubjects h)
+    exact fun h => decideSurvivors_ne_duplicateSubjects _ _ _ h
   · rw [select_decision_of_not_nodup hn]
     exact (fun h => nomatch h)
 
@@ -1585,23 +1378,6 @@ theorem selectWith_chosen_meets {n : K} {d : Option Metric}
   obtain ⟨c, hc, hn, he⟩ := selectWith_chosen_mem h
   exact ⟨c, hc, hn, Candidate.meets_of_exclusions_nil he⟩
 
-/-- **A tie is broken only by a stated rule.** A decision `tieBroken` occurs only when the
-requirement states the rule `leastName`. Its key is one of the tied keys and the least of
-them, and each tied key is the key of a candidate that was given, without any reason to be
-excluded under the profile: not ambiguous, within every hard constraint, and with claims that
-meet the profile (`Candidate.meets_of_exclusions_nil`). -/
-theorem selectWith_tieBroken {n : K} {names : List K}
-    (h : (selectWith o p q ks).decision = .tieBroken n names) :
-    q.tie = .leastName ∧ n ∈ names ∧ (∀ n' ∈ names, o.le n n' = true) ∧
-      ∀ n' ∈ names, ∃ c ∈ ks, c.key = n' ∧ exclusions q (c.facts p) = [] := by
-  have h' : (select o q (ks.map (Candidate.facts p))).decision = .tieBroken n names :=
-    selectWith_decision_select h fun _ => (fun h => nomatch h)
-  obtain ⟨ht, hmem, hle, hall⟩ := select_tieBroken h'
-  refine ⟨ht, hmem, hle, fun n' hn' => ?_⟩
-  obtain ⟨f, hf, hfn, he⟩ := hall n' hn'
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hf
-  exact ⟨c, hc, hfn, he⟩
-
 /-- **The order of the candidates does not matter.** -/
 theorem selectWith_perm (hp : ks.Perm ks') : selectWith o p q ks = selectWith o p q ks' := by
   have hn := (hp.map (·.key)).nodup_iff
@@ -1646,13 +1422,6 @@ theorem selectWith_claims_perm (f : Candidate K → Candidate K)
   rw [hn, hs, hmap]
 
 /-! ### The private theorems, for the verdicts of the assurance model -/
-
-/-- **A tie is refused by default.** Under the rule `refuse`, which a requirement has unless
-it states another, no decision of `selectWith` is `tieBroken`. -/
-theorem selectWith_tie_not_broken (ht : q.tie = .refuse) (n : K) (names : List K) :
-    (selectWith o p q ks).decision ≠ .tieBroken n names := fun h =>
-  select_tie_not_broken (o := o) (cs := ks.map (Candidate.facts p)) ht n names
-    (selectWith_decision_select h fun _ => (fun h => nomatch h))
 
 /-- **A chosen candidate is best on the first objective.** Every other candidate without a
 reason to exclude it has a value for it, and that value is not better. Strictness and the
@@ -1753,26 +1522,24 @@ theorem bestCandidates_equal {f f' : Facts K} (h : f ∈ bestCandidates o p q ks
     exact keptBy_equal _ h h'
   · simp at h
 
-/-- **A tie is the decision, by default.** Under the rule `refuse`, which a requirement has
-unless it states another, for distinct keys and distinct subjects: when every candidate
+/-- **A tie is the decision.** For distinct keys and distinct subjects: when every candidate
 without a reason to exclude it has a value for every objective, and the objectives leave two
 of them or more, the decision is `tie` with the keys of exactly those they leave, and no
 candidate is chosen. -/
 theorem selectWith_tie (hn : (ks.map (·.key)).Nodup) (hs : (ks.map (·.subject)).Nodup)
-    (ht : q.tie = .refuse)
     (hv : ∀ c ∈ ks, exclusions q (c.facts p) = [] →
       ∀ m ∈ q.objectives, ((c.facts p).value? m).isSome)
     (hk : 2 ≤ (bestCandidates o p q ks).length) :
     (selectWith o p q ks).decision = .tie ((bestCandidates o p q ks).map (·.key)) := by
   rw [bestCandidates_of_nodup hn hs] at hk ⊢
   rw [selectWith_select fun hc => hc.2 hs]
-  exact select_tie (o := o) (cs := ks.map (Candidate.facts p)) (by rw [facts_keys]; exact hn) ht
+  exact select_tie (o := o) (cs := ks.map (Candidate.facts p)) (by rw [facts_keys]; exact hn)
     (fun f hf m hm => by
       obtain ⟨c, hc, rfl, he⟩ := mem_survivors_facts.1 hf
       exact hv c hc he m hm) hk
 
 /-- **The only candidate without a reason is chosen**, for distinct keys and distinct
-subjects, without a comparison, whatever the tie rule. -/
+subjects, without a comparison. -/
 theorem selectWith_chosen_of_only (hn : (ks.map (·.key)).Nodup)
     (hs : (ks.map (·.subject)).Nodup) {c : Candidate K} (hc : c ∈ ks)
     (he : exclusions q (c.facts p) = [])
@@ -1896,34 +1663,21 @@ theorem Candidate.excluded_of_no_claim_about {c : Candidate K} {r : Assurance.Re
       (Assurance.check_met_iff.1 hmet _ (List.mem_map_of_mem hr))
 
 /-- **A candidate with a reason to exclude it is never selected**, whatever the other
-candidates are: its key is not chosen, and is not the key that a tie rule chose. -/
+candidates are: its key is not chosen. -/
 theorem selectWith_excluded_not_chosen {c : Candidate K} (hc : c ∈ ks)
     (he : exclusions q (c.facts p) ≠ []) :
-    (∀ d, (selectWith o p q ks).decision ≠ .chosen c.key d) ∧
-      ∀ names, (selectWith o p q ks).decision ≠ .tieBroken c.key names := by
-  have same : ∀ c' ∈ ks, c'.key = c.key → exclusions q (c'.facts p) = [] →
-      (ks.map (·.key)).Nodup → False := fun c' hc' hname he' hn =>
-    he (eq_of_map_nodup hn hc' hc hname ▸ he')
-  constructor
-  · intro d h
-    obtain ⟨c', hc', hname, he'⟩ := selectWith_chosen_mem h
-    exact same c' hc' hname he' (selectWith_nodup h fun _ => (fun h => nomatch h))
-  · intro names h
-    have h' : (select o q (ks.map (Candidate.facts p))).decision = .tieBroken c.key names :=
-      selectWith_decision_select h fun _ => (fun h => nomatch h)
-    obtain ⟨_, hmem, _, hall⟩ := select_tieBroken h'
-    obtain ⟨f, hf, hname, he'⟩ := hall _ hmem
-    obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hf
-    exact same c' hc' hname he' (selectWith_nodup h fun _ => (fun h => nomatch h))
+    ∀ d, (selectWith o p q ks).decision ≠ .chosen c.key d := fun d h => by
+  obtain ⟨c', hc', hname, he'⟩ := selectWith_chosen_mem h
+  have hn := selectWith_nodup h fun _ => (fun h => nomatch h)
+  exact he (eq_of_map_nodup hn hc' hc hname ▸ he')
 
 /-- **A candidate whose claims are about another subject is never selected**, whatever the
 other candidates are, under a profile with a requirement that states no subject: its key is
-not chosen, and is not the key that a tie rule chose. -/
+not chosen. -/
 theorem selectWith_other_subject_not_chosen {c : Candidate K} (hc : c ∈ ks)
     {r : Assurance.Requirement} (hr : r ∈ p) (hs : r.subject = none)
     (h : ∀ k ∈ c.claims, k.id = r.claim → k.subject ≠ some c.subject) :
-    (∀ d, (selectWith o p q ks).decision ≠ .chosen c.key d) ∧
-      ∀ names, (selectWith o p q ks).decision ≠ .tieBroken c.key names :=
+    ∀ d, (selectWith o p q ks).decision ≠ .chosen c.key d :=
   selectWith_excluded_not_chosen hc (Candidate.excluded_of_no_claim_about hr hs h)
 
 /-- **What the evidence of a chosen candidate is about.** For every requirement `r` of the
@@ -2047,16 +1801,6 @@ theorem selectWith_chosen_admitted {n : K} {d : Option Metric}
   have hsd := selectWith_subjects_nodup h (fun _ => (fun h => nomatch h)) hnd
   exact ⟨⟨c, he⟩, (mem_admitted hnd hsd).2 hc, hn⟩
 
-/-- Each key of a broken tie is the key of an admitted candidate, as is the key that the
-rule chose. -/
-theorem selectWith_tieBroken_admitted {n : K} {names : List K}
-    (h : (selectWith o p q ks).decision = .tieBroken n names) :
-    ∀ n' ∈ names, ∃ a ∈ admitted p q ks, a.candidate.key = n' := fun n' hn' => by
-  obtain ⟨c, hc, hname, he⟩ := (selectWith_tieBroken h).2.2.2 n' hn'
-  have hnd := selectWith_nodup h fun _ => (fun h => nomatch h)
-  have hsd := selectWith_subjects_nodup h (fun _ => (fun h => nomatch h)) hnd
-  exact ⟨⟨c, he⟩, (mem_admitted hnd hsd).2 hc, hname⟩
-
 /-! ## Examples -/
 
 namespace Example
@@ -2151,25 +1895,13 @@ def atLeast30Bits : Quality.Requirement :=
 #guard selectWith .string realizesProven fewestDivisionsFirst [split, fixed, direct] ==
   selectWith .string realizesProven fewestDivisionsFirst [direct, split, fixed]
 
--- The error alone does not separate `direct` and `split`. No rule is stated: no candidate.
+-- The error alone does not separate `direct` and `split`: a tie, and no candidate.
 #guard selectWith .string realizesProven accuracyOnly [direct, split, fixed] ==
   { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
     comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] }],
     decision := .tie ["direct", "split"] }
 #guard selectWith .string realizesProven accuracyOnly [split, fixed, direct] ==
   selectWith .string realizesProven accuracyOnly [direct, split, fixed]
-
--- The same tie under a stated rule: the least name, with the names that were tied.
-#guard selectWith .string realizesProven { accuracyOnly with tie := .leastName }
-    [split, fixed, direct] ==
-  { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
-    comparison := [{ metric := maxError, best := 0, kept := ["direct", "split"] }],
-    decision := .tieBroken "direct" ["direct", "split"] }
-
--- A stated rule changes nothing where the objectives separate the candidates.
-#guard selectWith .string realizesProven { accuracyFirst with tie := .leastName }
-    [direct, split, fixed] ==
-  selectWith .string realizesProven accuracyFirst [direct, split, fixed]
 
 -- An objective that occurs twice separates nothing the second time: still a tie.
 #guard selectWith .string realizesProven { accuracyOnly with objectives := [maxError, maxError] }
@@ -2185,11 +1917,8 @@ def atLeast30Bits : Quality.Requirement :=
     [direct, split, fixed]).decision ==
     (selectWith .string realizesProven exactOnly [direct, split, fixed]).decision
 
--- A survivor without a value for a consulted objective. The rule for ties does not decide it.
+-- A survivor without a value for a consulted objective.
 #guard (selectWith .string realizesProven fewestDivisionsFirst
-    [direct, split, fixedUncounted]).decision ==
-  .undetermined ["direct", "fixed", "split"] divisions
-#guard (selectWith .string realizesProven { fewestDivisionsFirst with tie := .leastName }
     [direct, split, fixedUncounted]).decision ==
   .undetermined ["direct", "fixed", "split"] divisions
 
@@ -2260,12 +1989,11 @@ def atLeast30Bits : Quality.Requirement :=
     excluded := [("direct", [.unmetAssurance []])],
     comparison := [], decision := .chosen "split" none }
 
--- Limits of the tie rule, stated. With no objective and the rule `leastName`, the choice is
--- by the name alone, and the record says that a tie was broken.
-#guard selectWith .string realizesProven { hard := [], objectives := [], tie := .leastName }
+-- With no objective, every survivor is tied, and the order of the keys chooses none of them.
+#guard selectWith .string realizesProven { hard := [], objectives := [] }
     [split, fixed, direct] ==
   { profile := some realizesProven, considered := ["direct", "fixed", "split"], excluded := [],
-    comparison := [], decision := .tieBroken "direct" ["direct", "fixed", "split"] }
+    comparison := [], decision := .tie ["direct", "fixed", "split"] }
 
 -- A single survivor is chosen without any comparison, also when it has no value for an
 -- objective: `fixedUncounted` has no count of divisions.
