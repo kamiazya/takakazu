@@ -206,7 +206,7 @@ private def generatedUnsafeRec (env : Environment) (n : Name) : Bool :=
 `opaque` other than a trusted partial, and an `_unsafe_rec` (outside the core library) not of
 the shape Lean generates (`generatedUnsafeRec`) (each a mark); the trusted partials; and the
 possible `csimp` replacements (`csimp`, from `csimpTheorems`) with the constants behind them,
-which `markScan` judges by their axioms. A replacement is judged by the module of its constant, not of the
+which `Internal.markScan` judges by their axioms. A replacement is judged by the module of its constant, not of the
 function it replaces: one whose constant is outside the core library is listed, also for a
 function of the core library. -/
 private def substitutionMarks (env : Environment) (csimp : Std.HashMap Name (List Name))

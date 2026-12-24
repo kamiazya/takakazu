@@ -277,6 +277,11 @@ theorem Internal.mem_sites (s : Site) : s ∈ Internal.sites := by
 def Submission.asked (s : Submission) : List (Site × List String) :=
   Internal.sites.map fun st => (st, s.environments st)
 
+/-- **What `Submission.asked` lists**: each site once, Rust then WGSL, with the environments the
+submission asks there. -/
+theorem Submission.asked_eq (s : Submission) :
+    s.asked = [(.rust, s.environments .rust), (.wgsl, s.environments .wgsl)] := rfl
+
 /-- **Whether an outside inventory is missing where it is required**: no inventory, and more
 than one environment asked at some site (`inventoryMissing_iff`). Without an outside issuer, an
 environment dropped from both the environments and the runs leaves claims that are complete
@@ -628,7 +633,7 @@ structure Accepted where
 
 /-- **The one evaluation of a job**: the position in the input's offers of the offer the
 judgement chose, with what `Accepted` holds of it, or why nothing was chosen, escaped
-(`escapeControl`). The command evaluates this once, compares `Job.keyAt` and `Job.textAt` at
+(`Internal.escapeControl`). The command evaluates this once, compares `Job.keyAt` and `Job.textAt` at
 the returned position in the kernel, and stores the returned text (`Job.choose_ok`). -/
 def Job.choose (job : Job m need conv) : Except String (Nat × Accepted) :=
   match deriveClaims job.input job.submission.references job.submission.environments
@@ -717,7 +722,7 @@ structure GeneratedText (input : GenerationInput m need conv) where
 open Lean Elab Command Term Meta
 
 /-- **Whether a `GeneratedText` constant came from the command**: `n` is recorded in
-`generatedExt`, its type is `GeneratedText` of the recorded job's input, the kernel finds its
+`Internal.generatedExt`, its type is `GeneratedText` of the recorded job's input, the kernel finds its
 digest equal to the recorded one, and the text the kernel finds in it is a literal whose digest
 (`Offer.textRef`) is that digest. Returns the record; throws otherwise. -/
 def verifyGenerated (n : Name) : MetaM GeneratedRecord := do
