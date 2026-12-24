@@ -17,10 +17,9 @@ the collisions. **Nothing is merged**:
   offers merged that way could state different domains, and which one was kept depended on the
   order.
 
-When the result is a list of offers (`collect_ok_iff`), it is the input itself, in its order
-(`collect_ok_eq`): no two share a `CandidateId` (`collect_ok_nodup`), each is the only offer of
-the input with its `CandidateId` (`collect_ok_mem`), and every offer of the input is returned
-(`collect_ok_complete`).
+When the result is a list of offers, it is the input itself, in its order, and no two share a
+`CandidateId` (`collect_ok_iff`); so each is the only offer of the input with its `CandidateId`
+(`collect_ok_mem`), and every offer of the input is returned.
 
 `Offer.toCandidate o name claims` is the candidate of the selection for an offer, keyed by its
 `CandidateId`. It is formed only when exactly one entry of the offer fits (`Offer.fitting`): its
@@ -60,21 +59,23 @@ structure Collision where
   deriving DecidableEq
 
 /-- The keys of a list, each once, in the order of their first occurrence. -/
-def firstKeys : List CandidateId → List CandidateId
+def Internal.firstKeys : List CandidateId → List CandidateId
   | [] => []
-  | k :: ks => k :: (firstKeys ks).filter (· != k)
+  | k :: ks => k :: (Internal.firstKeys ks).filter (· != k)
 
-theorem mem_firstKeys {k : CandidateId} : ∀ {l : List CandidateId}, k ∈ firstKeys l ↔ k ∈ l
-  | [] => by simp [firstKeys]
+theorem Internal.mem_firstKeys {k : CandidateId} :
+    ∀ {l : List CandidateId}, k ∈ Internal.firstKeys l ↔ k ∈ l
+  | [] => by simp [Internal.firstKeys]
   | k' :: ks => by
-    simp only [firstKeys, List.mem_cons, List.mem_filter, mem_firstKeys, bne_iff_ne, ne_eq]
+    simp only [Internal.firstKeys, List.mem_cons, List.mem_filter, Internal.mem_firstKeys,
+      bne_iff_ne, ne_eq]
     by_cases h : k = k' <;> simp [h]
 
-theorem firstKeys_nodup : ∀ (l : List CandidateId), (firstKeys l).Nodup
+theorem Internal.firstKeys_nodup : ∀ (l : List CandidateId), (Internal.firstKeys l).Nodup
   | [] => List.nodup_nil
   | k :: ks => by
-    simp only [firstKeys]
-    exact List.nodup_cons.2 ⟨by simp, (firstKeys_nodup ks).filter _⟩
+    simp only [Internal.firstKeys]
+    exact List.nodup_cons.2 ⟨by simp, (Internal.firstKeys_nodup ks).filter _⟩
 
 /-- The offers of the input with the `CandidateId` `id`, in order. -/
 def Offer.withId (offers : List (Offer m need conv)) (id : CandidateId) :
@@ -87,44 +88,45 @@ def sortLabels (l : List String) : List String :=
 
 /-- The outcome for one `CandidateId`: its offer, when exactly one offer of the input has it,
 and otherwise the collision, with the labels of all of them, sorted. -/
-def Offer.classify (offers : List (Offer m need conv)) (id : CandidateId) :
+def Internal.Offer.classify (offers : List (Offer m need conv)) (id : CandidateId) :
     Except Collision (Offer m need conv) :=
   match Offer.withId offers id with
   | [o] => .ok o
   | os => .error ⟨id, sortLabels (os.map (·.label))⟩
 
 /-- The errors of a list of outcomes. -/
-def errorsOf {ε β : Type} (rs : List (Except ε β)) : List ε :=
+def Internal.errorsOf {ε β : Type} (rs : List (Except ε β)) : List ε :=
   rs.filterMap fun | .error e => some e | .ok _ => none
 
 /-- The outcome for each `CandidateId` of the input, in the order of first occurrence. -/
-def Offer.outcomes (offers : List (Offer m need conv)) :
+def Internal.Offer.outcomes (offers : List (Offer m need conv)) :
     List (Except Collision (Offer m need conv)) :=
-  (firstKeys (offers.map Offer.candidateId)).map (Offer.classify offers)
+  (Internal.firstKeys (offers.map Offer.candidateId)).map (Internal.Offer.classify offers)
 
 /-- **Collect the offers by `CandidateId`**: the offers, when no two share a `CandidateId`, or
 every collision. Nothing is merged. -/
 def Offer.collect (offers : List (Offer m need conv)) :
     Except (List Collision) (List (Offer m need conv)) :=
-  match errorsOf (Offer.outcomes offers) with
+  match Internal.errorsOf (Internal.Offer.outcomes offers) with
   | [] => .ok offers
   | cs => .error cs
 
-theorem mem_errorsOf {ε β : Type} {rs : List (Except ε β)} {e : ε} :
-    e ∈ errorsOf rs ↔ .error e ∈ rs := by
-  simp only [errorsOf, List.mem_filterMap]
+private theorem mem_errorsOf {ε β : Type} {rs : List (Except ε β)} {e : ε} :
+    e ∈ Internal.errorsOf rs ↔ .error e ∈ rs := by
+  simp only [Internal.errorsOf, List.mem_filterMap]
   constructor
   · rintro ⟨r, hr, he⟩
     cases r <;> simp at he
     exact he ▸ hr
   · exact fun h => ⟨_, h, rfl⟩
 
-theorem mem_withId {offers : List (Offer m need conv)} {id : CandidateId} {o : Offer m need conv} :
+private theorem mem_withId {offers : List (Offer m need conv)} {id : CandidateId}
+    {o : Offer m need conv} :
     o ∈ Offer.withId offers id ↔ o ∈ offers ∧ o.candidateId = id := by
   simp [Offer.withId]
 
 /-- The number of times `id` occurs among the `CandidateId`s is the number of its offers. -/
-theorem count_candidateId (offers : List (Offer m need conv)) (id : CandidateId) :
+private theorem count_candidateId (offers : List (Offer m need conv)) (id : CandidateId) :
     (offers.map Offer.candidateId).count id = (Offer.withId offers id).length := by
   simp only [List.count, List.countP_eq_length_filter, List.filter_map, List.length_map,
     Offer.withId]
@@ -158,22 +160,24 @@ private theorem nodup_iff_count {β : Type} [BEq β] [LawfulBEq β] :
         omega
 
 /-- **An offer is kept for `id` exactly when it is the only offer of the input with `id`.** -/
-theorem Offer.classify_ok_iff {offers : List (Offer m need conv)} {id : CandidateId}
-    {o : Offer m need conv} : Offer.classify offers id = .ok o ↔ Offer.withId offers id = [o] := by
-  unfold Offer.classify
+private theorem Offer.classify_ok_iff {offers : List (Offer m need conv)} {id : CandidateId}
+    {o : Offer m need conv} :
+    Internal.Offer.classify offers id = .ok o ↔ Offer.withId offers id = [o] := by
+  unfold Internal.Offer.classify
   split
   · next o' h => rw [h]; exact ⟨(fun h' => by cases h'; rfl), fun h' => by cases h'; rfl⟩
   · next os h => exact ⟨(fun h' => by cases h'), fun h' => absurd h' (h o)⟩
 
 /-- **A collision for a `CandidateId` of the input**: at least two of its offers, with all their
 labels, sorted. -/
-theorem Offer.classify_error {offers : List (Offer m need conv)} {id : CandidateId} {c : Collision}
-    (hid : id ∈ offers.map Offer.candidateId) (h : Offer.classify offers id = .error c) :
+private theorem Offer.classify_error {offers : List (Offer m need conv)} {id : CandidateId}
+    {c : Collision}
+    (hid : id ∈ offers.map Offer.candidateId) (h : Internal.Offer.classify offers id = .error c) :
     c.id = id ∧ 2 ≤ (Offer.withId offers id).length ∧
       c.labels = sortLabels ((Offer.withId offers id).map (·.label)) := by
   obtain ⟨o₁, ho₁, rfl⟩ := List.mem_map.1 hid
   have hm : o₁ ∈ Offer.withId offers o₁.candidateId := mem_withId.2 ⟨ho₁, rfl⟩
-  unfold Offer.classify at h
+  unfold Internal.Offer.classify at h
   generalize Offer.withId offers o₁.candidateId = w at h hm ⊢
   match w, h, hm with
   | [], _, hm => cases hm
@@ -185,17 +189,18 @@ theorem Offer.classify_error {offers : List (Offer m need conv)} {id : Candidate
 
 /-- No collision, exactly when no two offers share a `CandidateId`. -/
 private theorem errorsOf_nil_iff {offers : List (Offer m need conv)} :
-    errorsOf (Offer.outcomes offers) = [] ↔ (offers.map Offer.candidateId).Nodup := by
+    Internal.errorsOf (Internal.Offer.outcomes offers) = [] ↔
+      (offers.map Offer.candidateId).Nodup := by
   rw [nodup_iff_count]
   constructor
   · intro he k
     rw [count_candidateId]
-    cases hc : Offer.classify offers k with
+    cases hc : Internal.Offer.classify offers k with
     | ok o => rw [Offer.classify_ok_iff.1 hc]; simp
     | error c =>
       by_cases hk : k ∈ offers.map Offer.candidateId
-      · have : c ∈ errorsOf (Offer.outcomes offers) :=
-          mem_errorsOf.2 (List.mem_map.2 ⟨k, mem_firstKeys.2 hk, hc⟩)
+      · have : c ∈ Internal.errorsOf (Internal.Offer.outcomes offers) :=
+          mem_errorsOf.2 (List.mem_map.2 ⟨k, Internal.mem_firstKeys.2 hk, hc⟩)
         rw [he] at this
         cases this
       · rw [← count_candidateId, List.count_eq_zero.2 hk]
@@ -204,7 +209,7 @@ private theorem errorsOf_nil_iff {offers : List (Offer m need conv)} :
     apply List.eq_nil_iff_forall_not_mem.2
     intro c hc
     obtain ⟨k, hk, hck⟩ := List.mem_map.1 (mem_errorsOf.1 hc)
-    have h2 := (Offer.classify_error (mem_firstKeys.1 hk) hck).2.1
+    have h2 := (Offer.classify_error (Internal.mem_firstKeys.1 hk) hck).2.1
     have h1 := hn k
     rw [count_candidateId] at h1
     omega
@@ -226,7 +231,7 @@ theorem Offer.collect_ok_iff {offers os : List (Offer m need conv)} :
       exact absurd (errorsOf_nil_iff.2 hn) he
 
 /-- **The offers collected are the offers of the input.** -/
-theorem Offer.collect_ok_eq {offers os : List (Offer m need conv)}
+private theorem Offer.collect_ok_eq {offers os : List (Offer m need conv)}
     (h : Offer.collect offers = .ok os) : os = offers :=
   (Offer.collect_ok_iff.1 h).1
 
@@ -251,7 +256,7 @@ theorem Offer.collect_ok_mem {offers os : List (Offer m need conv)}
   | _ :: _ :: _, _, h1 => simp at h1
 
 /-- **Nothing is dropped**: every offer of the input is collected. -/
-theorem Offer.collect_ok_complete {offers os : List (Offer m need conv)}
+private theorem Offer.collect_ok_complete {offers os : List (Offer m need conv)}
     (h : Offer.collect offers = .ok os) {o : Offer m need conv} (ho : o ∈ offers) : o ∈ os := by
   rw [Offer.collect_ok_eq h]
   exact ho
@@ -282,7 +287,7 @@ theorem Offer.collect_error_mem {offers : List (Offer m need conv)} {cs : List C
   · cases h
   · cases h
     obtain ⟨k, hk, hck⟩ := List.mem_map.1 (mem_errorsOf.1 hc)
-    obtain ⟨hcid, h2, hl⟩ := Offer.classify_error (mem_firstKeys.1 hk) hck
+    obtain ⟨hcid, h2, hl⟩ := Offer.classify_error (Internal.mem_firstKeys.1 hk) hck
     rw [hcid]
     exact ⟨h2, hl⟩
 
@@ -296,14 +301,14 @@ theorem Offer.collect_error_complete {offers : List (Offer m need conv)} {cs : L
     | o :: _, _ =>
       have := mem_withId.1 (hw ▸ List.mem_cons_self .. : o ∈ Offer.withId offers id)
       exact List.mem_map.2 ⟨o, this.1, this.2⟩
-  cases hc : Offer.classify offers id with
+  cases hc : Internal.Offer.classify offers id with
   | ok o => rw [Offer.classify_ok_iff.1 hc] at h2; simp at h2
   | error c =>
     unfold Offer.collect at h
     split at h
     · cases h
     · cases h
-      exact ⟨c, mem_errorsOf.2 (List.mem_map.2 ⟨id, mem_firstKeys.2 hid, hc⟩),
+      exact ⟨c, mem_errorsOf.2 (List.mem_map.2 ⟨id, Internal.mem_firstKeys.2 hid, hc⟩),
         (Offer.classify_error hid hc).1⟩
 
 /-! ## The candidate of an offer -/
@@ -378,8 +383,9 @@ theorem Offer.toCandidate_noFit {o : Offer m need conv} (name : String)
 
 /-- **The fitting entries are the entries that fit**: an entry of the offer is listed exactly
 when its fit is `fits`. -/
-theorem Offer.mem_fitting {o : Offer m need conv} {e : Entry m need o.impl o.site} :
-    (∃ x ∈ o.fitting, x.1 = e) ↔ e ∈ o.entries ∧ ∃ h, e.fit = .fits h := by
+theorem Internal.Offer.mem_fitting {o : Offer m need conv} {e : Entry m need o.impl o.site} :
+    (∃ x ∈ o.fitting, x.1 = e) ↔
+      e ∈ o.entries ∧ ∃ h, e.fit = .fits h := by
   simp only [Offer.fitting, List.mem_filterMap, List.mem_attach, true_and]
   constructor
   · rintro ⟨x, ⟨⟨e', he'⟩, hsome⟩, rfl⟩

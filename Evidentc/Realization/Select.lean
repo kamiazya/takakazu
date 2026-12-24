@@ -34,8 +34,9 @@ built by the offers, not here, and two of its parts are open: how an implementat
 outside one elaboration (Q-i1) and how two lowered models are compared, by a decidable
 equality or a digest of their printing (Q-i2). The order of the keys is an argument of
 `selectWith`, a `Selection.KeyOrder K`, and not an instance: it puts the lists of the record in
-order and, under the rule `leastName`, breaks a tie by the least key (`KeyOrder.least`), so
-what decides a broken tie is the order the caller passed, and no instance search. For names,
+order and, under the rule `leastName`, breaks a tie by the least key
+(`Selection.KeyOrder.least`), so what decides a broken tie is the order the caller
+passed, and no instance search. For names,
 `KeyOrder.string` is `≤` on strings, its least key is `List.min?`
 (`KeyOrder.string_least`) and its order of a list is that of the names
 (`sortKeys_string`), so a caller with names as keys gets the record it got before.
@@ -426,15 +427,14 @@ Relative to the fourth version, where a candidate was identified by its name, a 
   `decideSurvivors_ne_duplicateKeys`, `mem_survivors_sortByKey` and `facts_keys`;
 * two conclusions changed: `selectWith_tieBroken` (and the private `select_tieBroken`)
   concludes `o.le n n' = true` where it concluded `n ≤ n'`, and `applyTie_tieBroken`
-  concludes `o.least names = some n` where it concluded `names.min? = some n`. For
-  `KeyOrder.string` they are the earlier statements, by `KeyOrder.string_le`
-  (`KeyOrder.string.le a b = true ↔ a ≤ b`) and `KeyOrder.string_least`
-  (`KeyOrder.string.least l = l.min?`); and `sortKeys_string` gives
-  `sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
-* new: `Selection.KeyOrder` with `KeyOrder.least`, `KeyOrder.string`,
-  `KeyOrder.least_eq_some_iff`, `KeyOrder.least_eq_none_iff`, `KeyOrder.string_le`,
-  `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys` with `sortKeys_perm` and
-  `sortKeys_string`.
+  concludes `Selection.KeyOrder.least o names = some n` where it concluded
+  `names.min? = some n`. For `KeyOrder.string` they are the earlier statements, by
+  `KeyOrder.string_le` (`KeyOrder.string.le a b = true ↔ a ≤ b`) and `KeyOrder.string_least`
+  (`Selection.KeyOrder.least KeyOrder.string l = l.min?`); and `sortKeys_string`
+  gives `sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
+* new public names: `Selection.KeyOrder` with `KeyOrder.least`, `KeyOrder.string`,
+  `KeyOrder.string_le`, `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys` with
+  `sortKeys_string`. The lemmas on the least key and on the key sort are private.
 -/
 
 namespace Evidentc.Realization
@@ -599,8 +599,8 @@ open Selection (KeyOrder Facts Candidate Exclusion Step Decision Record)
 
 variable {K : Type} {o : KeyOrder K}
 
-/-- The fold of `KeyOrder.least` gives an element of the list or the start, before every one
-of them. -/
+/-- The fold of `Selection.KeyOrder.least` gives an element of the list or the start,
+before every one of them. -/
 private theorem KeyOrder.foldl_least (o : KeyOrder K) :
     ∀ (l : List K) (a : K),
       (l.foldl (fun x y => if o.le x y then x else y) a = a ∨
@@ -628,13 +628,14 @@ private theorem KeyOrder.foldl_least (o : KeyOrder K) :
 
 /-- **The least key**: it is in the list and before every key of the list, and it is the only
 such key. -/
-theorem KeyOrder.least_eq_some_iff {l : List K} {n : K} :
-    o.least l = some n ↔ n ∈ l ∧ ∀ m ∈ l, o.le n m = true := by
+private theorem KeyOrder.least_eq_some_iff {l : List K} {n : K} :
+    o.least l = some n ↔
+      n ∈ l ∧ ∀ m ∈ l, o.le n m = true := by
   cases l with
-  | nil => simp [KeyOrder.least]
+  | nil => simp [Selection.KeyOrder.least]
   | cons a l =>
     obtain ⟨hm, hle, hall⟩ := KeyOrder.foldl_least o l a
-    simp only [KeyOrder.least, Option.some.injEq]
+    simp only [Selection.KeyOrder.least, Option.some.injEq]
     constructor
     · rintro rfl
       refine ⟨hm.elim (fun h => by rw [h]; exact List.mem_cons_self ..)
@@ -653,8 +654,9 @@ theorem KeyOrder.least_eq_some_iff {l : List K} {n : K} :
       exact o.antisymm _ _ hrle (hn' _ hr)
 
 /-- The least key of a list exists exactly when the list is not empty. -/
-theorem KeyOrder.least_eq_none_iff {l : List K} : o.least l = none ↔ l = [] := by
-  cases l <;> simp [KeyOrder.least]
+private theorem KeyOrder.least_eq_none_iff {l : List K} :
+    o.least l = none ↔ l = [] := by
+  cases l <;> simp [Selection.KeyOrder.least]
 
 /-- **For names, the order of the keys is `≤`.** -/
 theorem KeyOrder.string_le (a b : String) : KeyOrder.string.le a b = true ↔ a ≤ b := by
@@ -662,11 +664,12 @@ theorem KeyOrder.string_le (a b : String) : KeyOrder.string.le a b = true ↔ a 
 
 /-- **For names, the least key is the least name** (`List.min?`, the rule `leastName` before
 candidates had keys). -/
-theorem KeyOrder.string_least (l : List String) : KeyOrder.string.least l = l.min? := by
+theorem KeyOrder.string_least (l : List String) :
+    Selection.KeyOrder.least KeyOrder.string l = l.min? := by
   cases l with
   | nil => rfl
   | cons a l =>
-    simp only [KeyOrder.least, List.min?, Option.some.injEq]
+    simp only [Selection.KeyOrder.least, List.min?, Option.some.injEq]
     congr
     funext x y
     simp [KeyOrder.string, min]
@@ -1214,7 +1217,7 @@ theorem sortByKey_perm {cs cs' : List (Facts K)} (hp : cs.Perm cs')
     (o.antisymm _ _ hab hba)
 
 /-- Keys have one order, whatever order they are given in. -/
-theorem sortKeys_perm (o : KeyOrder K) {l l' : List K} (hp : l.Perm l') :
+private theorem sortKeys_perm (o : KeyOrder K) {l l' : List K} (hp : l.Perm l') :
     sortKeys o l = sortKeys o l' := by
   have hle : ∀ l : List K, (sortKeys o l).Pairwise fun a b => o.le a b = true :=
     fun l => List.pairwise_mergeSort (le := o.le)
