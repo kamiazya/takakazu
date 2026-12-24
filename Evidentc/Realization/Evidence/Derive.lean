@@ -530,6 +530,27 @@ theorem derived_tested (d : Derived input) {c : Assurance.Claim} (hc : c ∈ d.c
   rw [heq] at hcs
   exact ⟨s.1, hk, run, hrun, hid, hcs, derive_tested hcs ht⟩
 
+/-- **A run that reports a failure refutes its claims**: when a file handed in as a run reports a
+failure, every claim of the set with that run's identity is `refuted`, whatever else the file
+holds. The derivation reads one file per identity (`derived_complete`), so no other run of the
+same identity can stand in for it. -/
+theorem derived_failure (d : Derived input) {run : Run} (hrun : run ∈ d.runs)
+    (hf : reportsFailure run.file = true) :
+    ∀ s ∈ d.sets, s.1.id = run.id → ∀ c ∈ s.2, c.status = .refuted := by
+  intro s hs hid c hc
+  obtain ⟨r, hr, hrid, heq⟩ := derived_sets d s hs
+  have hk : s.1 ∈ keysOf input d.environments := by
+    rw [← (derived_complete d).1]
+    exact List.mem_map_of_mem hs
+  obtain ⟨x, hx⟩ := List.length_eq_one_iff.1 ((derived_complete d).2.2.1 s.1 hk)
+  have hmem : ∀ y ∈ d.runs, y.id = s.1.id → y = x := fun y hy hyid => by
+    have : y ∈ d.runs.filter (·.id == s.1.id) := List.mem_filter.2 ⟨hy, by simp [hyid]⟩
+    simpa [hx] using this
+  have : r = run := (hmem r hr hrid).trans (hmem run hrun hid.symm).symm
+  subst this
+  rw [heq] at hc
+  exact (derive_failure hf).2 c hc
+
 -- Claims compared as values, by the gate's audit and by the examples.
 deriving instance DecidableEq for Assurance.Claim
 

@@ -7,6 +7,7 @@
 'Evidentc.Realization.Evidence.derive_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.derive_unreadable' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.derived_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evidentc.Realization.Evidence.derived_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.derived_further' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.derived_range' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Evidence.derived_sets' depends on axioms: [propext, Classical.choice, Quot.sound]
