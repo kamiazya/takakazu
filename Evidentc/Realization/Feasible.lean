@@ -17,11 +17,11 @@ checks the input, and refuses with a reason (`Offer.RefusalReason`):
   feasible one, where `selectWith` would choose it without consulting the objective.
 
 The record of a refusal by one of these checks is `unrunRecord`: no selection was run, and
-nothing is chosen (`Internal.Offer.selectFeasible_error`). Then, offer by offer, in this order:
+nothing is chosen (`selectFeasible_error`). Then, offer by offer, in this order:
 
 0. an offer with an entry whose claim id is that of the code link is dropped
    (`reservedClaim`), before its site is looked at, so that the drop names it; such an offer is
-   never selected (`Internal.Offer.selectFeasible_checks`), and the others proceed;
+   never selected (`selectFeasible_checks`), and the others proceed;
 1. an offer whose site is not among the available ones is dropped (`siteUnavailable`);
 2. an offer without exactly one fitting entry is dropped: with none, as `fitUnknown` when an
    entry's fit is unknown, otherwise as `unfit` with the reason of the first entry that does not
@@ -57,24 +57,24 @@ in the dropped list, with the verdict's failing requirements. This leaves the se
 candidates without requirements of their own (`own`, a separate change that is held), and leaves
 the caller's profile unapplied until the shared policy decides it (Q-p). The selection
 never makes anything proven: the offer chosen passes `Plan.check` with its code
-(`Internal.Offer.selectFeasible_ok`), and the code link is met.
+(`selectFeasible_ok`), and the code link is met.
 
-**What is proved.** `Internal.Offer.selectFeasible_ok`: the offer returned is an offer of the
+**What is proved.** `selectFeasible_ok`: the offer returned is an offer of the
 input, feasible, its candidate is the one chosen or the one the tie rule chose, its site is
 available, its one fitting entry has the proof, its plan passes `Plan.check` with its code and
 the claims, and the code link, the entry's claim and every further requirement are met.
-`Internal.Offer.selectFeasible_checks`: the checks above passed, and no entry of the offer chosen
-has the claim id of the code link. `Internal.Offer.selectFeasible_error`: a refusal is a failed
+`selectFeasible_checks`: the checks above passed, and no entry of the offer chosen
+has the claim id of the code link. `selectFeasible_error`: a refusal is a failed
 check, whose record is `unrunRecord`, or a decision that chooses no candidate; in both, the
-record chooses nothing. `Internal.Offer.selectFeasible_refuse`: under the rule `refuse` no tie
+record chooses nothing. `selectFeasible_refuse`: under the rule `refuse` no tie
 is broken. `selectFeasible_tieBroken`: a broken tie is broken by the least key, among feasible
 candidates. `selectFeasible_reservedEntry`: an offer with an entry with the claim id of the code
 link is dropped with its `CandidateId`, and is never chosen.
-`Internal.Offer.selectFeasible_further`: when a further requirement does not hold, no offer is
-returned. `Internal.Offer.selectFeasible_of_chosen`, `selectFeasible_of_tieBroken`: when the
+`selectFeasible_further`: when a further requirement does not hold, no offer is
+returned. `selectFeasible_of_chosen`, `selectFeasible_of_tieBroken`: when the
 record chooses a key, or the rule `leastName` breaks a tie by it, the offer with that key is
-returned. `Internal.Offer.selectFeasible_perm`: the collected offers have distinct keys
-(`Internal.Offer.collect_ok_nodup`), and the result is the same for every order of them, a
+returned. `selectFeasible_perm`: the collected offers have distinct keys
+(`collect_ok_nodup`), and the result is the same for every order of them, a
 refusal included (the dropped offers are sorted by key); a choice is kept with the same record
 and offer. `feasible_iff_check`: an offer with one fitting entry and its proof, and no entry
 with the claim id of the code link, is feasible exactly when its plan passes `Plan.check` and the
@@ -149,7 +149,7 @@ structure FeasibleOffer (m : α → Nat) (need : Need Site α) (conv : Conventio
   code : Code
 
 /-- The entry of a feasible offer, as an entry of the offer. -/
-def FeasibleOffer.member (f : FeasibleOffer m need conv) : Offer.Member f.offer :=
+def FeasibleOffer.member (f : FeasibleOffer m need conv) : f.offer.Member :=
   ⟨f.entry.1, f.entry.2.1⟩
 
 /-- The fit of the entry of a feasible offer. -/
@@ -161,13 +161,13 @@ theorem Internal.FeasibleOffer.fit (f : FeasibleOffer m need conv) :
 /-- **The plan of a feasible offer**: its implementation with the entry's contract and proof, at
 its site, with the entry's claim id. -/
 def FeasibleOffer.plan (f : FeasibleOffer m need conv) : Plan m need :=
-  Offer.planOf f.offer f.member (Internal.FeasibleOffer.fit f) f.proof
+  f.offer.planOf f.member (Internal.FeasibleOffer.fit f) f.proof
 
 /-- The candidate of a feasible offer, keyed by its `CandidateId`. -/
-def FeasibleOffer.candidate (f : FeasibleOffer m need conv)
-    (claims : List Assurance.Claim) : Selection.Candidate CandidateId :=
+def FeasibleOffer.candidate (f : FeasibleOffer m need conv) (claims : List Assurance.Claim) :
+    Selection.Candidate CandidateId :=
   { key := f.offer.candidateId, subject := subject f.offer.site f.code.print,
-    values := Offer.values f.offer f.entry, claims }
+    values := f.offer.values f.entry, claims }
 
 /-- The drop of an offer without a fitting entry: `fitUnknown` when an entry is unknown,
 otherwise `unfit` with the first reason, and `noFit` without an entry. -/
@@ -181,10 +181,9 @@ def Internal.Offer.fitDrop (o : Offer m need conv) : DropReason :=
 
 /-- What is checked of the claims for an offer and its entry: the asks, then the further
 requirements of the request. -/
-def Offer.feasibleProfile (o : Offer m need conv) (e : Offer.Member o)
+def Offer.feasibleProfile (o : Offer m need conv) (e : o.Member)
     (input : GenerationInput m need conv) (code : Code) : Assurance.Profile :=
-  Offer.asks o e input.request input.range.bounds code ++
-    input.request.further.map (·.requirement)
+  o.asks e input.request input.range.bounds code ++ input.request.further.map (·.requirement)
 
 /-- Whether an entry of the offer has the claim id of the code link. -/
 def Offer.reservedEntry (o : Offer m need conv) : Bool :=
@@ -195,13 +194,13 @@ def Offer.feasible? (input : GenerationInput m need conv) (o : Offer m need conv
     Except DropReason (FeasibleOffer m need conv) :=
   if o.reservedEntry then .error (.reservedClaim codeLinkClaim) else
   if input.available.contains o.site then
-    match Offer.fitting o with
+    match o.fitting with
     | [] => .error (Internal.Offer.fitDrop o)
     | [e] =>
       match e.1.proof with
       | none => .error .noProof
       | some ⟨pf⟩ =>
-        match Offer.code? o input.name with
+        match o.code? input.name with
         | .error r => .error (.notGenerated r)
         | .ok code =>
           match Assurance.check input.claims (o.feasibleProfile ⟨e.1, e.2.1⟩ input code) with
@@ -235,7 +234,7 @@ def Offer.dropped (input : GenerationInput m need conv) :
 /-- The candidates of the feasible offers. -/
 def Offer.feasibleCandidates (input : GenerationInput m need conv) :
     List (Selection.Candidate CandidateId) :=
-  (Offer.feasibleOffers input).map (FeasibleOffer.candidate · input.claims)
+  (Offer.feasibleOffers input).map (·.candidate input.claims)
 
 /-- The record of a selection that was not run: the profile given, nothing considered, and the
 decision `refused`. -/
@@ -250,8 +249,8 @@ def Offer.feasibleRecord (input : GenerationInput m need conv) : Selection.Recor
   | p => unrunRecord p
 
 /-- The result of a selection among feasible offers. -/
-structure Offer.Selected (m : α → Nat) (need : Need Site α)
-    (conv : Convention need.interface) where
+structure Offer.Selected (m : α → Nat) (need : Need Site α) (conv : Convention need.interface)
+    where
   chosen : FeasibleOffer m need conv
   record : Selection.Record CandidateId
   dropped : List (CandidateId × DropReason)
@@ -288,7 +287,7 @@ def Offer.reservedClaims (input : GenerationInput m need conv) : List String :=
 
 /-- The feasible offer `f` has a value for the metric `mt`. -/
 def FeasibleOffer.hasValue (f : FeasibleOffer m need conv) (mt : Quality.Metric) : Bool :=
-  (Offer.values f.offer f.entry).any (·.1 == mt)
+  (f.offer.values f.entry).any (·.1 == mt)
 
 /-- The first objective of the quality requirement without a value for some feasible offer.
 
@@ -320,8 +319,7 @@ private def selectChecked (input : GenerationInput m need conv) :
   match input.profile, Offer.reservedClaims input, Offer.missingObjective input with
   | _ :: _, _, _ =>
     .error ⟨unrunRecord input.profile, Offer.dropped input, .profileUnsupported⟩
-  | [], k :: _, _ =>
-    .error ⟨unrunRecord input.profile, Offer.dropped input, .reservedClaim k⟩
+  | [], k :: _, _ => .error ⟨unrunRecord input.profile, Offer.dropped input, .reservedClaim k⟩
   | [], [], some mt =>
     .error ⟨unrunRecord input.profile, Offer.dropped input, .missingObjective mt⟩
   | [], [], none => selectAmong input
@@ -342,9 +340,8 @@ with the proof, its code is the offer's function, and the claims meet the code l
 claim and every further requirement. -/
 def FeasibleOffer.Valid (input : GenerationInput m need conv) (f : FeasibleOffer m need conv) :
     Prop :=
-  f.offer.site ∈ input.available ∧ Offer.fitting f.offer = [f.entry] ∧
-    f.entry.1.proof = some ⟨f.proof⟩ ∧
-    Offer.code? f.offer input.name = .ok f.code ∧
+  f.offer.site ∈ input.available ∧ f.offer.fitting = [f.entry] ∧
+    f.entry.1.proof = some ⟨f.proof⟩ ∧ f.offer.code? input.name = .ok f.code ∧
     Assurance.check input.claims (f.offer.feasibleProfile f.member input f.code) = .met
 
 /-- A feasible offer is that offer, and is valid. -/
@@ -418,7 +415,7 @@ theorem Internal.Offer.mem_feasibleOffers {f : FeasibleOffer m need conv} :
 fitting entry and its function. -/
 theorem FeasibleOffer.toCandidate_eq {f : FeasibleOffer m need conv} (h : f.Valid input)
     (claims : List Assurance.Claim) :
-    f.offer.toCandidate input.name claims = .ok (FeasibleOffer.candidate f claims) := by
+    f.offer.toCandidate input.name claims = .ok (f.candidate claims) := by
   obtain ⟨-, hfit, -, hcode, -⟩ := h
   unfold Offer.toCandidate
   rw [hfit]
@@ -451,13 +448,11 @@ theorem Offer.Fitting.fit {o : Offer m need conv} (e : o.Fitting) :
 link, is feasible exactly when** its site is available, its plan passes `Plan.check` with some
 code, and the code link is met. -/
 theorem Offer.feasible_iff_check {o : Offer m need conv} {e : o.Fitting}
-    {pf : e.1.contract.Holds o.impl.impl} (he : Offer.fitting o = [e])
-    (hp : e.1.proof = some ⟨pf⟩)
+    {pf : e.1.contract.Holds o.impl.impl} (he : o.fitting = [e]) (hp : e.1.proof = some ⟨pf⟩)
     (hres : ∀ e ∈ o.entries, e.claim ≠ codeLinkClaim) :
     (∃ f, o.feasible? input = .ok f) ↔
       ∃ code, Plan.check input.request input.claims input.available
-          (Offer.planOf o ⟨e.1, e.2.1⟩ (Offer.Fitting.fit e) pf) o.lowering
-            input.range.bounds input.name = .ok code ∧
+          (o.planOf ⟨e.1, e.2.1⟩ e.fit pf) o.lowering input.range.bounds input.name = .ok code ∧
         (o.linkRequirement input.request input.range.bounds code).Satisfied input.claims := by
   constructor
   · rintro ⟨f, hf⟩
@@ -491,7 +486,7 @@ theorem Offer.feasible_iff_check {o : Offer m need conv} {e : o.Fitting}
       split
       · next hn => rw [hp] at hn; cases hn
       · next pf' hp' =>
-        have hcode' : Offer.code? o input.name = .ok code := hcode
+        have hcode' : o.code? input.name = .ok code := hcode
         split
         · next r hr => rw [hcode'] at hr; cases hr
         · next code' hc' =>
@@ -511,13 +506,13 @@ theorem Offer.dropReason?_fitUnknown {o : Offer m need conv} :
       (∀ e ∈ o.entries, e.claim ≠ codeLinkClaim) ∧ o.site ∈ input.available ∧
         (∀ e ∈ o.entries, ∀ h, e.fit ≠ .fits h) ∧
         ∃ e ∈ o.entries, ∃ why, e.fit = .unknown why := by
-  have hnil : Offer.fitting o = [] ↔ ∀ e ∈ o.entries, ∀ h, e.fit ≠ .fits h := by
+  have hnil : o.fitting = [] ↔ ∀ e ∈ o.entries, ∀ h, e.fit ≠ .fits h := by
     constructor
     · intro h0 e he hf hfe
       obtain ⟨x, hx, -⟩ := Internal.Offer.mem_fitting.2 ⟨he, hf, hfe⟩
       rw [h0] at hx; cases hx
     · intro hn
-      cases h0 : Offer.fitting o with
+      cases h0 : o.fitting with
       | nil => rfl
       | cons x _ =>
         have := Internal.Offer.mem_fitting.1 ⟨x, h0 ▸ List.mem_cons_self .., rfl⟩
@@ -664,7 +659,7 @@ private theorem selectAmong_ok {s : Offer.Selected m need conv}
       ((∃ d, s.record.decision = .chosen s.chosen.offer.candidateId d ∧ s.tieRule = none) ∨
         (∃ ks, s.record.decision = .tieBroken s.chosen.offer.candidateId ks ∧
           s.tieRule = some .leastName)) ∧
-      Offer.fitting s.chosen.offer = [s.chosen.entry] ∧
+      s.chosen.offer.fitting = [s.chosen.entry] ∧
       Plan.check input.request input.claims input.available s.chosen.plan s.chosen.offer.lowering
         input.range.bounds input.name = .ok s.chosen.code ∧
       (s.chosen.offer.linkRequirement input.request input.range.bounds s.chosen.code).Satisfied
@@ -793,8 +788,7 @@ private theorem selectAmong_perm_ok {offers' : List (Offer m need conv)}
     rcases hok.2.2.2.2.1 with ⟨d, hd, -⟩ | ⟨ks, hd, -⟩ <;> rw [hd] at hdk <;> cases hdk
   have hnd' : ((Offer.feasibleOffers input').map (·.offer.candidateId)).Nodup := by
     have : ((Offer.feasibleOffers input).map (·.offer.candidateId)).Nodup := by
-      simpa [Offer.feasibleCandidates, FeasibleOffer.candidate, Function.comp_def]
-        using hnd
+      simpa [Offer.feasibleCandidates, FeasibleOffer.candidate, Function.comp_def] using hnd
     exact (hfo.map _).nodup_iff.1 this
   have hfind : Offer.findFeasible input' s.chosen.offer.candidateId = some s.chosen := by
     have hmem : s.chosen ∈ Offer.feasibleOffers input' := hfo.subset hok.1
@@ -990,8 +984,7 @@ private theorem selectChecked_eq (hp : input.profile = []) (hr : Offer.reservedC
 
 /-- The refusals of the checks, whose record is that of a selection not run, and of the
 selection. -/
-private theorem selectChecked_error {r : Offer.Refused}
-    (h : selectChecked input = .error r) :
+private theorem selectChecked_error {r : Offer.Refused} (h : selectChecked input = .error r) :
     r.dropped = Offer.dropped input ∧
     ((input.profile ≠ [] ∧ r.reason = .profileUnsupported ∧ r.record = unrunRecord input.profile) ∨
       (input.profile = [] ∧ (∃ k ks, Offer.reservedClaims input = k :: ks ∧
@@ -1032,7 +1025,7 @@ variable {c : Collected input.offers}
 the selection among the feasible candidates; its key is the one chosen, or the one the rule
 `leastName` chose; its plan passes `Plan.check` with its code; and the code link and every
 further requirement are met. -/
-theorem Internal.Offer.selectFeasible_ok {s : Offer.Selected m need conv}
+theorem Offer.selectFeasible_ok {s : Offer.Selected m need conv}
     (h : Offer.selectFeasible input c = .ok s) :
     s.chosen ∈ Offer.feasibleOffers (input.withOffers c.offers) ∧ s.chosen.offer ∈ c.offers ∧
       s.record = Offer.feasibleRecord (input.withOffers c.offers) ∧
@@ -1040,7 +1033,7 @@ theorem Internal.Offer.selectFeasible_ok {s : Offer.Selected m need conv}
       ((∃ d, s.record.decision = .chosen s.chosen.offer.candidateId d ∧ s.tieRule = none) ∨
         (∃ ks, s.record.decision = .tieBroken s.chosen.offer.candidateId ks ∧
           s.tieRule = some .leastName)) ∧
-      Offer.fitting s.chosen.offer = [s.chosen.entry] ∧
+      s.chosen.offer.fitting = [s.chosen.entry] ∧
       Plan.check input.request input.claims input.available s.chosen.plan s.chosen.offer.lowering
         input.range.bounds input.name = .ok s.chosen.code ∧
       (s.chosen.offer.linkRequirement input.request input.range.bounds s.chosen.code).Satisfied
@@ -1051,7 +1044,7 @@ theorem Internal.Offer.selectFeasible_ok {s : Offer.Selected m need conv}
 /-- **What a selection checked first**: the profile is empty, no further requirement has the claim
 id of the code link, no entry of the offer chosen has it, and every objective has a value for
 every feasible offer. -/
-theorem Internal.Offer.selectFeasible_checks {s : Offer.Selected m need conv}
+theorem Offer.selectFeasible_checks {s : Offer.Selected m need conv}
     (h : Offer.selectFeasible input c = .ok s) :
     input.profile = [] ∧
       (∀ r ∈ input.request.further, r.requirement.claim ≠ codeLinkClaim) ∧
@@ -1059,7 +1052,7 @@ theorem Internal.Offer.selectFeasible_checks {s : Offer.Selected m need conv}
       ∀ mt ∈ input.quality.objectives, ∀ f ∈ Offer.feasibleOffers (input.withOffers c.offers),
         f.hasValue mt = true := by
   obtain ⟨hp, hr, hm, -⟩ := selectChecked_ok h
-  have hmem := (Internal.Offer.selectFeasible_ok h).1
+  have hmem := (Offer.selectFeasible_ok h).1
   exact ⟨hp, Offer.reservedClaims_eq_nil_iff.1 hr,
     Offer.feasible?_unreserved (Internal.Offer.mem_feasibleOffers.1 hmem).2,
     Offer.missingObjective_eq_none_iff.1 hm⟩
@@ -1068,8 +1061,7 @@ theorem Internal.Offer.selectFeasible_checks {s : Offer.Selected m need conv}
 `CandidateId`, and is never the offer chosen; the other offers are not refused for it. -/
 theorem Offer.selectFeasible_reservedEntry {o : Offer m need conv} (ho : o ∈ c.offers)
     (he : ∃ e ∈ o.entries, e.claim = codeLinkClaim) :
-    (o.candidateId, .reservedClaim codeLinkClaim) ∈
-        Offer.dropped (input.withOffers c.offers) ∧
+    (o.candidateId, .reservedClaim codeLinkClaim) ∈ Offer.dropped (input.withOffers c.offers) ∧
       ∀ s, Offer.selectFeasible input c = .ok s → s.chosen.offer ≠ o := by
   refine ⟨?_, fun s hs heq => ?_⟩
   · have hraw : (o.candidateId, DropReason.reservedClaim codeLinkClaim) ∈
@@ -1078,12 +1070,12 @@ theorem Offer.selectFeasible_reservedEntry {o : Offer m need conv} (ho : o ∈ c
     exact (List.mergeSort_perm _ _).symm.subset hraw
   · obtain ⟨e, hem, hec⟩ := he
     subst heq
-    exact (Internal.Offer.selectFeasible_checks hs).2.2.1 e hem hec
+    exact (Offer.selectFeasible_checks hs).2.2.1 e hem hec
 
 /-- **A refusal**: the drops are those of the collected offers, and the record chooses nothing.
 For a failed check (any reason but `notChosen`), the record is that of a selection not run, whose
 decision is `refused`; for `notChosen`, it is the record of the feasible candidates. -/
-theorem Internal.Offer.selectFeasible_error {r : Offer.Refused}
+theorem Offer.selectFeasible_error {r : Offer.Refused}
     (h : Offer.selectFeasible input c = .error r) :
     r.dropped = Offer.dropped (input.withOffers c.offers) ∧
       (∀ k d, r.record.decision ≠ .chosen k d) ∧ (∀ k ks, r.record.decision ≠ .tieBroken k ks) ∧
@@ -1154,8 +1146,8 @@ theorem Offer.selectFeasible_reserved (hp : input.profile = [])
     | nil => exact absurd h' hr
     | cons k ks => exact ⟨k, ks, rfl⟩
   have hk : k = codeLinkClaim := Offer.mem_reservedClaims (hks ▸ List.mem_cons_self ..)
-  refine ⟨⟨unrunRecord [], Offer.dropped (input.withOffers c.offers), .reservedClaim k⟩,
-    ?_, by rw [hk], rfl⟩
+  refine ⟨⟨unrunRecord [], Offer.dropped (input.withOffers c.offers), .reservedClaim k⟩, ?_,
+    by rw [hk], rfl⟩
   unfold Offer.selectFeasible selectChecked
   have hp' : (input.withOffers c.offers).profile = [] := hp
   rw [hp', Offer.reservedClaims_withOffers, hks]
@@ -1182,7 +1174,7 @@ theorem Offer.selectFeasible_missingObjective (hp : input.profile = [])
   rw [hp', hr, hmt]
 
 /-- **Under the rule `refuse`, no tie is broken**: a selected offer was chosen. -/
-theorem Internal.Offer.selectFeasible_refuse (ht : input.quality.tie = .refuse)
+theorem Offer.selectFeasible_refuse (ht : input.quality.tie = .refuse)
     {s : Offer.Selected m need conv} (h : Offer.selectFeasible input c = .ok s) :
     s.tieRule = none ∧ ∃ d, s.record.decision = .chosen s.chosen.offer.candidateId d :=
   selectAmong_refuse (input := input.withOffers c.offers) ht (selectChecked_ok h).2.2.2
@@ -1199,10 +1191,10 @@ theorem Offer.selectFeasible_tieBroken {s : Offer.Selected m need conv} {t : Tie
   selectAmong_tieBroken (input := input.withOffers c.offers) (selectChecked_ok h).2.2.2 ht
 
 /-- **When a further requirement does not hold, no offer is returned.** -/
-theorem Internal.Offer.selectFeasible_further {r : Further} (hr : r ∈ input.request.further)
+theorem Offer.selectFeasible_further {r : Further} (hr : r ∈ input.request.further)
     (hn : ¬ r.requirement.Satisfied input.claims) (s : Offer.Selected m need conv) :
     Offer.selectFeasible input c ≠ .ok s := fun h =>
-  hn ((Internal.Offer.selectFeasible_ok h).2.2.2.2.2.2.2.2 r hr)
+  hn ((Offer.selectFeasible_ok h).2.2.2.2.2.2.2.2 r hr)
 
 /-- The checks do not depend on the order of the offers. -/
 private theorem checks_perm {offers' : List (Offer m need conv)} (hp : input.offers.Perm offers') :
@@ -1242,10 +1234,10 @@ private theorem Offer.selectFeasible_perm_ok {offers' : List (Offer m need conv)
 /-- **The order of the offers does not change the selection**: for collected offers, whose keys
 are distinct (`collect_ok_nodup`), the result is the same for every order of them, a refusal as
 well as a choice. The dropped offers are in the order of their keys. -/
-theorem Internal.Offer.selectFeasible_perm {offers' : List (Offer m need conv)}
+theorem Offer.selectFeasible_perm {offers' : List (Offer m need conv)}
     {c' : Collected offers'} (hp : c.offers.Perm c'.offers) :
     Offer.selectFeasible { input with offers := offers' } c' = Offer.selectFeasible input c := by
-  have hn := Internal.Offer.collect_ok_nodup c.collected
+  have hn := Offer.collect_ok_nodup c.collected
   have hc := checks_perm (input := input.withOffers c.offers) hp
   let w : GenerationInput m need conv := input.withOffers c.offers
   let w' : GenerationInput m need conv := { w with offers := c'.offers }
@@ -1271,7 +1263,7 @@ theorem Internal.Offer.selectFeasible_perm {offers' : List (Offer m need conv)}
 
 /-- **When the record chooses the key `k`, and the checks pass, the offer with the key `k` is
 returned**, with no tie rule. -/
-theorem Internal.Offer.selectFeasible_of_chosen {k : CandidateId} {d : Option Quality.Metric}
+theorem Offer.selectFeasible_of_chosen {k : CandidateId} {d : Option Quality.Metric}
     (hr : Offer.reservedClaims (input.withOffers c.offers) = [])
     (hm : Offer.missingObjective (input.withOffers c.offers) = none)
     (hd : (Offer.feasibleRecord (input.withOffers c.offers)).decision = .chosen k d) :

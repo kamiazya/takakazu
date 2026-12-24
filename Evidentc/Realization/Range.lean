@@ -116,7 +116,7 @@ def intervalsSub : List Assurance.Interval → List Assurance.Interval → Bool
   | _, _ => false
 
 /-- Words inside the intervals `r` are inside the intervals `d` when `intervalsSub r d`. -/
-private theorem within_of_intervalsSub :
+theorem within_of_intervalsSub :
     ∀ {r d : List Assurance.Interval} {ws : List (BitVec 32)},
       intervalsSub r d = true → Within r ws → Within d ws
   | [], [], [], _, _ => trivial
@@ -153,8 +153,7 @@ variable {c : Contract m need.interface}
 
 /-- When each interval of the range is inside the domain's, the cover is `covered`. -/
 theorem coverCheck_covered {f : RangeForm need conv} {d : DomainForm conv c}
-    (h : intervalsSub f.intervals d.intervals = true) :
-    ∃ hc, coverCheck f d = .covered hc := by
+    (h : intervalsSub f.intervals d.intervals = true) : ∃ hc, coverCheck f d = .covered hc := by
   unfold coverCheck
   split
   · next h' => exact ⟨Internal.RangeForm.covers f d h', rfl⟩

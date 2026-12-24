@@ -7,9 +7,9 @@ import Evidentc.Realization.Offer
 the collisions. **Nothing is merged**:
 
 * two or more offers with one `CandidateId` are a `Collision`, with the `CandidateId` and the
-  labels of all of them, in the order of strings (`sortLabels`), whatever else the
-  offers state. No offer is picked: the result is the list of every collision, and no offer at
-  all is returned (`collect_error_iff`, `collect_error_mem`, `collect_error_complete`);
+  labels of all of them, in the order of strings (`sortLabels`), whatever else the offers state.
+  No offer is picked: the result is the list of every collision, and no offer at all is returned
+  (`collect_error_iff`, `collect_error_mem`, `collect_error_complete`);
 * so the contract of a candidate, with its domain and its proof, is that of the one offer with
   its `CandidateId`, and never depends on the order of the input. An earlier version merged
   offers whose entries agreed on claim ids, fit tags, proofs present and accuracies; but the
@@ -19,17 +19,16 @@ the collisions. **Nothing is merged**:
 
 When the result is a list of offers, it is the input itself, in its order, and no two share a
 `CandidateId` (`collect_ok_iff`); so each is the only offer of the input with its `CandidateId`
-(`Internal.Offer.collect_ok_mem`), and every offer of the input is returned.
+(`collect_ok_mem`), and every offer of the input is returned.
 
 `Offer.toCandidate o name claims` is the candidate of the selection for an offer, keyed by its
-`CandidateId`. It is formed only when exactly one entry of the offer fits
-(`Offer.fitting`): its values are that entry's (`Offer.values`), and its
-subject is the site with the text of the function that the offer generates under `name`
-(`Offer.code?`). With no fitting entry the offer is not a candidate (`noFit`); with two
-or more it is reported as `ambiguous`, since which entry builds the values is open (Q-i8); when
-the code is not generated, `notGenerated`. No entry is ever picked among several. `toCandidate`
-is public because the selection over the feasible offers is built in another module
-(`Evidentc.Realization.Feasible`, the next step).
+`CandidateId`. It is formed only when exactly one entry of the offer fits (`Offer.fitting`): its
+values are that entry's (`Offer.values`), and its subject is the site with the text of the
+function that the offer generates under `name` (`Offer.code?`). With no fitting entry the offer
+is not a candidate (`noFit`); with two or more it is reported as `ambiguous`, since which entry
+builds the values is open (Q-i8); when the code is not generated, `notGenerated`. No entry is
+ever picked among several. `toCandidate` is public because the selection over the feasible
+offers is built in another module (`Evidentc.Realization.Feasible`, the next step).
 
 **What is stated, and what is not.**
 
@@ -237,13 +236,13 @@ private theorem Offer.collect_ok_eq {offers os : List (Offer m need conv)}
   (Offer.collect_ok_iff.1 h).1
 
 /-- **No two offers collected share a `CandidateId`.** -/
-theorem Internal.Offer.collect_ok_nodup {offers os : List (Offer m need conv)}
+theorem Offer.collect_ok_nodup {offers os : List (Offer m need conv)}
     (h : Offer.collect offers = .ok os) : (os.map Offer.candidateId).Nodup := by
   obtain ⟨rfl, hn⟩ := Offer.collect_ok_iff.1 h
   exact hn
 
 /-- **Each offer collected is an offer of the input, the only one with its `CandidateId`.** -/
-theorem Internal.Offer.collect_ok_mem {offers os : List (Offer m need conv)}
+theorem Offer.collect_ok_mem {offers os : List (Offer m need conv)}
     (h : Offer.collect offers = .ok os) {o : Offer m need conv} (ho : o ∈ os) :
     o ∈ offers ∧ Offer.withId offers o.candidateId = [o] := by
   obtain ⟨rfl, hn⟩ := Offer.collect_ok_iff.1 h
@@ -336,13 +335,13 @@ of its one fitting entry, the subject of the function it generates under `name`,
 at hand. -/
 def Offer.toCandidate (o : Offer m need conv) (name : String) (claims : List Assurance.Claim) :
     Except Unformed (Selection.Candidate CandidateId) :=
-  match Offer.fitting o with
+  match o.fitting with
   | [] => .error .noFit
   | [e] =>
-    match Offer.code? o name with
+    match o.code? name with
     | .ok code =>
-      .ok { key := o.candidateId, subject := subject o.site code.print,
-            values := Offer.values o e, claims }
+      .ok { key := o.candidateId, subject := subject o.site code.print, values := o.values e,
+            claims }
     | .error r => .error (.notGenerated r)
   | fs => .error (.ambiguous fs.length)
 
@@ -352,9 +351,9 @@ generates, and its claims are those given. -/
 theorem Offer.toCandidate_ok {o : Offer m need conv} {name : String}
     {claims : List Assurance.Claim} {c : Selection.Candidate CandidateId}
     (h : o.toCandidate name claims = .ok c) :
-    ∃ e, Offer.fitting o = [e] ∧ ∃ code, Offer.code? o name = .ok code ∧
-      c = { key := o.candidateId, subject := subject o.site code.print,
-            values := Offer.values o e, claims } := by
+    ∃ e, o.fitting = [e] ∧ ∃ code, o.code? name = .ok code ∧
+      c = { key := o.candidateId, subject := subject o.site code.print, values := o.values e,
+            claims } := by
   unfold Offer.toCandidate at h
   split at h
   · cases h
@@ -367,8 +366,8 @@ theorem Offer.toCandidate_ok {o : Offer m need conv} {name : String}
 /-- With two fitting entries or more, the offer is reported as `ambiguous`, and is not a
 candidate. -/
 theorem Offer.toCandidate_ambiguous {o : Offer m need conv} (name : String)
-    (claims : List Assurance.Claim) (h : 2 ≤ (Offer.fitting o).length) :
-    o.toCandidate name claims = .error (.ambiguous (Offer.fitting o).length) := by
+    (claims : List Assurance.Claim) (h : 2 ≤ o.fitting.length) :
+    o.toCandidate name claims = .error (.ambiguous o.fitting.length) := by
   unfold Offer.toCandidate
   split
   · next he => rw [he] at h; cases h
@@ -377,7 +376,7 @@ theorem Offer.toCandidate_ambiguous {o : Offer m need conv} (name : String)
 
 /-- With no fitting entry, the offer is not a candidate. -/
 theorem Offer.toCandidate_noFit {o : Offer m need conv} (name : String)
-    (claims : List Assurance.Claim) (h : Offer.fitting o = []) :
+    (claims : List Assurance.Claim) (h : o.fitting = []) :
     o.toCandidate name claims = .error .noFit := by
   unfold Offer.toCandidate
   rw [h]
@@ -385,7 +384,7 @@ theorem Offer.toCandidate_noFit {o : Offer m need conv} (name : String)
 /-- **The fitting entries are the entries that fit**: an entry of the offer is listed exactly
 when its fit is `fits`. -/
 theorem Internal.Offer.mem_fitting {o : Offer m need conv} {e : Entry m need o.impl o.site} :
-    (∃ x ∈ Offer.fitting o, x.1 = e) ↔
+    (∃ x ∈ o.fitting, x.1 = e) ↔
       e ∈ o.entries ∧ ∃ h, e.fit = .fits h := by
   simp only [Offer.fitting, List.mem_filterMap, List.mem_attach, true_and]
   constructor

@@ -71,24 +71,21 @@ def directTestedAt : Offer scale needSmall wordConvention :=
   { directAt .rust with entries := [directTested] }
 
 /-- The tested entry, as an entry of its offer. -/
-def testedMember : Offer.Member directTestedAt :=
-  ⟨directTested, List.mem_singleton_self _⟩
+def testedMember : directTestedAt.Member := ⟨directTested, List.mem_singleton_self _⟩
 
 /-- An entry without a proof has no plan. -/
-theorem tested_no_plan : Offer.plan? directTestedAt testedMember = none :=
+theorem tested_no_plan : directTestedAt.plan? testedMember = none :=
   Internal.Offer.plan?_none_of_proof rfl
 
 /-- A tested ask also asks the code link, at the level `tested`. -/
 theorem tested_asks_link (b : Bounds needSmall wordConvention) (code : Code) :
-    ∃ r ∈ Offer.asks directTestedAt testedMember { evidence := .tested, further := [] } b
-        code,
+    ∃ r ∈ directTestedAt.asks testedMember { evidence := .tested, further := [] } b code,
       r.claim = codeLinkClaim ∧ r.required = .tested :=
   ⟨_, (directTestedAt.asks_link _ _ _ _).1, rfl, rfl⟩
 
 /-- The tested entry fits, so it has values for a selection, without a plan. -/
 theorem tested_values :
-    Offer.values directTestedAt
-        ⟨directTested, List.mem_singleton_self _, directRust_fits⟩ =
+    directTestedAt.values ⟨directTested, List.mem_singleton_self _, directRust_fits⟩ =
       [(errorMetric, 0)] :=
   rfl
 
@@ -115,7 +112,7 @@ def splitRust : Offer scale needSmall wordConvention where
 /-- A candidate of the selection from a fitting entry, keyed by the offer's `CandidateId`. -/
 def candidate (o : Offer scale needSmall wordConvention) (e : o.Fitting) (subject : String) :
     Selection.Candidate CandidateId :=
-  { key := o.candidateId, subject, values := Offer.values o e, claims := [] }
+  { key := o.candidateId, subject, values := o.values e, claims := [] }
 
 theorem splitRust_fits : ∃ h, splitEntry.fit = .fits h :=
   decideFit_fits_iff.2
