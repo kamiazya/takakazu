@@ -105,10 +105,10 @@ The **roots** are every constant the command evaluates or asks the kernel to red
    (safety `partial`, in the module of `n`, beside a trusted partial or a safe definition that
    Lean tagged as recursive, in a block of tagged members' `_unsafe_rec`s that lists it, with a
    body that calls a member of that block; one written by hand is safe), or a `@[csimp]`
-   replacement whose theorem depends on an axiom outside `standardAxioms`. These are the substitutions the compiler makes in this toolchain:
-   `_unsafe_rec`, `@[extern]` and `@[init]` in `getDeclInfo?`, `@[implemented_by]` and
-   `@[csimp]` in the LCNF passes. A
-   `@[csimp]` replacement is judged by the module of its theorem: one whose theorem is outside
+   replacement whose theorem depends on an axiom outside `standardAxioms`. These are the
+   substitutions the compiler makes in this toolchain: `_unsafe_rec`, `@[extern]` and `@[init]`
+   in `getDeclInfo?`, `@[implemented_by]` and `@[csimp]` in the LCNF passes. A `@[csimp]`
+   replacement is judged by the module of its theorem: one whose theorem is outside
    the core library is listed and its axioms checked, also when it replaces a core function,
    and its theorem is added to the roots of the axiom check (1). One `@[implemented_by]` is not
    a mark: a `T.ctorIdx` whose type and value, and whose target `T.ctorIdx._impl` with its
@@ -151,8 +151,10 @@ attribute, 4), or compiled code that differs from its declaration without any of
 the marks of 4. What still rests on a name or a shape rather than on a term is also outside it:
 a trusted partial is recognised by its name, its `._unsafe_rec` companion and its module's
 root name; a generated `_unsafe_rec` by its safety, module, recursion tag, block and a call to
-that block, so one a metaprogram adds with safety `partial`, a recursion tag, a block of its own
-and a body that calls itself is not told apart; a
+that block, so one a metaprogram adds with safety `partial` and a recursion tag, in a block that
+lists it beside only `_unsafe_rec`s of tagged safe definitions of the same module (another
+recursive definition of that module will do), with a body that names any of them (not
+necessarily itself), is not told apart; a
 core module by the path of the file the search path finds, which is not the file actually
 loaded if the search path changed after the import; and a `ctorIdx` by equality with the terms
 Lean builds and by the attributes its `_impl` holds when the command runs, which trusts that
@@ -177,10 +179,13 @@ bypasses of a mark scan found by exploration in the design, are the **residual**
   extension directly is the residual. Refusing such metaprograms, and direct calls of
   `Offer.generate` in code that claims a derived guarantee, is CI's.
 * **A `_unsafe_rec` of safety `partial` added by a metaprogram** that also tags the definition
-  as recursive (`Meta.markAsRecursive`), lists it as its own block and gives the body a call to
-  itself: the scan accepts it as generated, and compiled code then runs its value in place of the
-  job's. One `addDecl` alone, a body that calls itself without the tag, and a tagged one whose
-  block names other constants are refused (`ExamplesUnsafeRec`). Refusing `run_cmd`, `addDecl` and
+  as recursive (`Meta.markAsRecursive`), lists it in a block with only `_unsafe_rec`s of tagged
+  safe definitions of the same module (another recursive definition of that module will do) and
+  names any of them in the body, not necessarily itself: the scan accepts it as generated, and
+  compiled code then runs its value in place of the job's. One `addDecl` alone, a body that calls
+  itself without the tag, and a tagged one whose block names a constant that is not such an
+  `_unsafe_rec` are refused (`ExamplesUnsafeRec`). Requiring a call to itself would refuse
+  honest mutual recursion, where a member may call only another. Refusing `run_cmd`, `addDecl` and
   `initialize` in a job's module is CI's, and the cheapest defence.
 * **That a printed text cannot be computed without the gate.** `Job.choose`, `Job.textAt` and
   `Offer.generate` are public and each returns one. The guarantee is about a `GeneratedText`
