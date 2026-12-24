@@ -26,19 +26,20 @@ Usage:
       Exits 1 (printing nothing on stdout) on any problem of `layout` below, and unless the
       modules with a `.trace` under build/lib/lean in the cache are exactly the `module` lines,
       each with a `.olean` there.
-  cachekit.py verify CACHE CHECKOUT SHA256
+  cachekit.py verify CACHE CHECKOUT SHA256 [PKG_DIR]
       Compute the manifest as above and compare it with the registered manifest. Every line
       that differs, is missing or is extra is printed as `BAD <reason>`. Also refused: a change
       to a tracked file of CHECKOUT; an untracked or ignored file outside .lake and std/.lake
       that can change what Lake builds (BUILD_INPUT: a `.lean`, `.olean` or `.ilean` file, a
       lakefile, a lake-manifest.json or a lean-toolchain); and an elan that resolves `lake` in
       CHECKOUT to another toolchain directory than the manifest's line names. Exits 0 only when
-      nothing differs.
+      nothing differs. With PKG_DIR (the post-run stamp check), untracked files under PKG_DIR/
+      (the trial package that the run created) are not counted as build inputs.
   cachekit.py verify-copy CACHE CHECKOUT SHA256
       After the cache was copied into CHECKOUT: the files of CHECKOUT/.lake and
       CHECKOUT/std/.lake must equal the manifest's `file` lines exactly (same paths, same
       SHA-256, no file missing, no extra file, no symbolic link, no special file).
-  cachekit.py verify-after CACHE CHECKOUT SHA256
+  cachekit.py verify-after CACHE CHECKOUT SHA256 [PKG_DIR]
       After a command ran in CHECKOUT (prerun.sh's post-run check): every `file` line of the
       manifest must still hold in CHECKOUT (same path, same SHA-256: no pinned file removed,
       replaced or altered). Files that the manifest does not list may have been created (for
@@ -52,8 +53,11 @@ Usage:
       the manifest. A package that the run builds reads its imports through the
       `build/lib/lean` directories of the packages it depends on, so a file under a
       `build/lib/lean` with a pinned module's name could be read instead of the pinned one.
-      In `.lake` and `std/.lake`, links and special files are refused; an empty directory is
-      printed as a note.
+      Refused as well: a symbolic link anywhere in `.lake` and `std/.lake`, any `.lake` of
+      CHECKOUT that is a link, any link inside another `.lake`, `std` as a link, and PKG_DIR or
+      a directory above it as a link (os.walk does not follow links, so what is behind one
+      would not be seen). Special files in `.lake` and `std/.lake` are refused; an empty
+      directory there is printed as a note.
   cachekit.py logcheck CACHE SHA256 LOG
       The post-run log check of an unchanged checkout: there is at least one Lake build section
       (LOG_FORMAT), every section ended with a success line, no job line is outside a section,
@@ -153,6 +157,12 @@ def toolchain_dir(line):
 def git(checkout, *args):
     r = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True)
     return r.returncode, r.stdout.strip()
+
+
+def git_paths(checkout, *args):
+    """(exit code, paths) of a git command run with -z: NUL-separated, never quoted."""
+    r = subprocess.run(["git", "-C", str(checkout), *args, "-z"], capture_output=True)
+    return r.returncode, [f for f in r.stdout.decode("utf-8", "surrogateescape").split("\0") if f]
 
 
 def kind(path):
@@ -330,14 +340,15 @@ def cmd_manifest(cache, checkout):
     return 0
 
 
-def untracked_inputs(checkout):
-    """Untracked or ignored files outside .lake and std/.lake that can change what is built."""
+def untracked_inputs(checkout, allowed=None):
+    """Untracked or ignored files outside .lake and std/.lake (and ALLOWED/, the trial package
+    after the run) that can change what is built."""
     r = subprocess.run(["git", "-C", str(checkout), "ls-files", "--others", "-z"], capture_output=True)
     if r.returncode != 0:
         return [f"cannot list the untracked files of {checkout}"]
     out = []
     for f in r.stdout.decode("utf-8", "replace").split("\0"):
-        if not f or f.startswith((".lake/", "std/.lake/")):
+        if not f or f.startswith((".lake/", "std/.lake/")) or (allowed and f.startswith(allowed + "/")):
             continue
         if BUILD_INPUT.search(f):
             out.append(f"an untracked or ignored build input in the checkout: {f}")
@@ -377,7 +388,7 @@ def report(bad, ok):
     return 0
 
 
-def cmd_verify(cache, checkout, registered):
+def cmd_verify(cache, checkout, registered, allowed=None):
     want, bad = read_manifest(cache, registered)
     if bad:
         return report(bad, "")
@@ -389,7 +400,7 @@ def cmd_verify(cache, checkout, registered):
     rc, out = git(checkout, "status", "--porcelain", "--untracked-files=no")
     if rc != 0 or out:
         bad.append(f"the checkout has changes to tracked files: {out.splitlines()[:5]}")
-    bad += untracked_inputs(checkout)
+    bad += untracked_inputs(checkout, allowed)
     if not bad:
         # Only reached when the checkout's toolchain line equals the manifest's: elan downloads nothing.
         tc = next(l.split(" ", 1)[1] for l in want if l.startswith("lean-toolchain "))
@@ -419,8 +430,10 @@ MODULE_FILE = re.compile(r"(?:^|/)\.lake/build/lib/lean/(.+?)" + MODULE_SUFFIX +
 
 
 def other_lake_entries(checkout):
-    """Files and links under every `.lake` directory of CHECKOUT other than CACHE_DIRS (and .git)."""
-    out = []
+    """(files under every `.lake` directory of CHECKOUT other than CACHE_DIRS (and .git), links).
+    The links are every `.lake` that is a link and every link inside a `.lake`: os.walk does not
+    follow them, so what they point to would not be seen."""
+    out, links = [], []
     for top, dirs, files in os.walk(checkout):
         rel_top = os.path.relpath(top, checkout)
         if rel_top == ".":
@@ -430,12 +443,15 @@ def other_lake_entries(checkout):
         inside = rel_top.split(os.sep).count(".lake") > 0
         for n in dirs + files:
             p = os.path.join(top, n)
-            if inside and (n in files or kind(p) == "link"):
-                out.append((os.path.relpath(p, checkout), kind(p)))
-    return sorted(out)
+            rel = os.path.relpath(p, checkout)
+            if kind(p) == "link" and (inside or n == ".lake"):
+                links.append(rel)
+            elif inside and n in files:
+                out.append(rel)
+    return sorted(out), sorted(links)
 
 
-def cmd_verify_after(cache, checkout, registered):
+def cmd_verify_after(cache, checkout, registered, pkg_dir=None):
     want, bad = read_manifest(cache, registered)
     if bad:
         return report(bad, "")
@@ -457,14 +473,24 @@ def cmd_verify_after(cache, checkout, registered):
             bad.append(f"new file shadows the pinned module {m.group(1).replace('/', '.')}: {rel}")
         else:
             notes.append(f"new file: {rel}")
-    for rel, k in other_lake_entries(checkout):
+    others, links = other_lake_entries(checkout)
+    bad += [f"symbolic link at or under a .lake: {rel}" for rel in links]
+    for rel in others:
         new.append(rel)
         m = MODULE_FILE.search(rel)
-        what = "link" if k == "link" else "file"
         if m and m.group(1).replace("/", ".") in expected:
-            bad.append(f"new {what} shadows the pinned module {m.group(1).replace('/', '.')}: {rel}")
+            bad.append(f"new file shadows the pinned module {m.group(1).replace('/', '.')}: {rel}")
         else:
-            notes.append(f"new {what}: {rel}")
+            notes.append(f"new file: {rel}")
+    # The trial package and the directories above it, and std/, must not be links: os.walk does
+    # not follow a link, so a package behind one would not be read at all.
+    parts = pkg_dir.split("/") if pkg_dir else []
+    for i in range(len(parts)):
+        rel = "/".join(parts[:i + 1])
+        if kind(Path(checkout) / rel) == "link":
+            bad.append(f"symbolic link at PKG_DIR or above it: {rel}")
+    if kind(Path(checkout) / "std") == "link":
+        bad.append("symbolic link: std")
     if not files or not expected:
         bad.append("the manifest lists no file or no module")
     for n in notes:
@@ -561,15 +587,18 @@ def changed_modules(lines, checkout):
     head = next((l.split(" ", 1)[1] for l in lines if l.startswith("commit ")), None)
     if head is None:
         return set(), ["the manifest names no commit"], []
-    rc, diff = git(checkout, "diff", "--name-only", head)
-    rc2, new = git(checkout, "ls-files", "--others", "--exclude-standard")
+    # -z: a non-ASCII path is printed as it is, not quoted; --no-renames: a rename is listed as
+    # the old path (deleted) and the new one, not as the new one alone.
+    rc, diff = git_paths(checkout, "diff", "--name-only", "--no-renames", head)
+    rc2, new = git_paths(checkout, "ls-files", "--others", "--exclude-standard")
     if rc or rc2:
         return set(), [f"cannot compare {checkout} with the pinned commit {head}"], []
     mods = pinned_modules(lines)
-    paths = {module_source(checkout, m): m for m in mods}
+    # Both candidate paths of each module, so a deleted or renamed pinned source still names it.
+    paths = {p: m for m in mods for p in ("/".join(m.split(".")) + ".lean", "std/" + "/".join(m.split(".")) + ".lean")}
     libs = library_roots(checkout)
     changed, problems, notes = set(), [], []
-    for f in diff.splitlines():
+    for f in diff:
         if CHECK_INPUT.search(f):
             problems.append(f"a file that tests/library/check.sh runs or reads differs: {f} "
                             "(refused: run the full check without the cache)")
@@ -581,7 +610,7 @@ def changed_modules(lines, checkout):
             problems.append(f"a library source that the cache does not pin differs: {f}")
         else:
             notes.append(f"note: a tracked file outside every library differs (no Lake target reads it): {f}")
-    for f in new.splitlines():
+    for f in new:
         if CHECK_INPUT.search(f):
             problems.append(f"a new file where tests/library/check.sh reads: {f} "
                             "(refused: run the full check without the cache)")
@@ -696,7 +725,8 @@ def cmd_runcheck(cache, registered, checkout, log):
 
 def main(argv):
     cmds = {("manifest", 4): cmd_manifest, ("verify", 5): cmd_verify, ("verify-copy", 5): cmd_verify_copy,
-            ("verify-after", 5): cmd_verify_after,
+            ("verify-after", 5): cmd_verify_after, ("verify-after", 6): cmd_verify_after,
+            ("verify", 6): cmd_verify,
             ("logcheck", 5): cmd_logcheck, ("runcheck", 6): cmd_runcheck}
     f = cmds.get((argv[1] if len(argv) > 1 else "", len(argv)))
     if len(argv) >= 6 and argv[1] == "replay":

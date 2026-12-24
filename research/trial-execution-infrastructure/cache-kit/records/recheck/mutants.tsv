@@ -2,3 +2,7 @@ mutant	change	selftest rc	controls that failed
 M8	prerun.sh: the manifest, cache and checkout comparisons of use.ok deleted	1	control launch: use.sh run on a copy of the cache elsewhere (same manifest);control launch: use.ok with another checkout;control launch: use.ok with another manifest digest
 NORM	normalize.sh: the Lake icons replaced by any first word ([^ ]+)	1	control normalize: [117/118] against [116/118] after a word that is not a Lake icon
 SHADOW	cachekit.py verify-after: the shadowing test replaced by False	1	control launch: a new std/.lake/build/lib/lean/Evidentc.olean beside the pinned .lake one
+RENAMES	cachekit.py runcheck: --no-renames removed	1	control runcheck: pinned Evidentc.Assumed renamed with git mv (staged)
+QUOTED	cachekit.py git_paths: -z removed, output split by lines	1	control runcheck: a new tests/library/axioms/é.txt;control runcheck: a new Evidentc/É.lean
+NOPOST	prerun.sh: the post-run stampcheck.sh call made a no-op	1	control launch: a new untracked Evidentc/Zz.lean after use.sh;control launch: tests/library/check.sh changed after use.sh
+NOLINK	cachekit.py verify-after: links at or under a .lake not refused	1	control launch: PKG_DIR/.lake is a link;control launch: PKG_DIR/.lake/build is a link

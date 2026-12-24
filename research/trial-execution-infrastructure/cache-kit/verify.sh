@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Refuse a pinned cache unless it and the checkout equal its registered manifest exactly.
 #
-#   verify.sh OUTDIR CHECKOUT MANIFEST_SHA256
+#   verify.sh OUTDIR CHECKOUT MANIFEST_SHA256 [--post-run PKG_DIR]
+#
+# --post-run PKG_DIR (stampcheck.sh --post-run, after the run): untracked files under PKG_DIR/,
+# the trial package that the run created, are not counted as untracked build inputs. Nothing
+# else is relaxed.
 #
 # MANIFEST_SHA256 is the registered SHA-256 of OUTDIR/manifest.txt. The manifest's bytes are read
 # once, hashed and compared with it, and those bytes are what is parsed (cachekit.py verify).
@@ -20,8 +24,10 @@
 set -euo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
 die() { echo "verify: REFUSED: $*" >&2; exit 1; }
-[ $# -eq 3 ] || { echo "usage: verify.sh OUTDIR CHECKOUT MANIFEST_SHA256" >&2; exit 2; }
+allowed=()
+if [ $# -eq 5 ] && [ "$4" = --post-run ] && [ -n "$5" ]; then allowed=("$5")
+elif [ $# -ne 3 ]; then echo "usage: verify.sh OUTDIR CHECKOUT MANIFEST_SHA256 [--post-run PKG_DIR]" >&2; exit 2; fi
 [ -d "$2" ] || die "no checkout $2"
 [ -z "$(env | grep -oE '^(LAKE|ELAN)_[A-Za-z0-9_]*' || true)" ] || die "a LAKE_ or ELAN_ variable is set"
-python3 -I "$kit/cachekit.py" verify "$1" "$2" "$3" || die "the cache or the checkout differs from the manifest"
+python3 -I "$kit/cachekit.py" verify "$1" "$2" "$3" ${allowed[@]+"${allowed[@]}"} || die "the cache or the checkout differs from the manifest"
 echo "verify: OK"

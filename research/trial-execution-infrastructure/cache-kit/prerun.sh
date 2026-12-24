@@ -21,10 +21,15 @@
 #    - use.sh's success stamp TRIAL_TMPDIR/use.ok exists and names this run.env's digest,
 #      CACHE_MANIFEST_SHA256, CACHE_DIR, CHECKOUT and the SHA-256 of this prerun.ok, so a run
 #      whose command never ran use.sh, or ran it with other inputs, fails;
-#    - `cachekit.py verify-after CACHE_DIR CHECKOUT CACHE_MANIFEST_SHA256`: every file of the
-#      registered manifest is byte-identical in the working tree's .lake and std/.lake after the
-#      command. New files may have been created (check.sh builds EvidentStd in std/.lake); they
-#      are listed, and one that shadows a pinned module is refused.
+#    - `cachekit.py verify-after CACHE_DIR CHECKOUT CACHE_MANIFEST_SHA256 PKG_DIR`: every file
+#      of the registered manifest is byte-identical in the working tree's .lake and std/.lake
+#      after the command. New files may have been created (check.sh builds EvidentStd in
+#      std/.lake); they are listed, and one that shadows a pinned module is refused, as is a
+#      symbolic link at or under any .lake, at std, or at PKG_DIR or above it;
+#    - `stampcheck.sh --post-run`: every check of the preamble again (run.env, environment,
+#      HEAD, the cache and verify.sh), with only PKG_DIR/ left out of the untracked-input
+#      check, so a tracked change or a new build input outside PKG_DIR made by the command
+#      fails the run.
 #    The POSTRUN line says whether use.sh ran the kernel replay (`replay yes|no` of use.ok). A
 #    run without the replay passes: --no-replay is the caller's choice.
 #    A nonzero exit of COMMAND is passed on, and the post-run checks are not run.
@@ -89,6 +94,8 @@ cache=$(cd "$CACHE_DIR" && pwd) co=$(cd "$CHECKOUT" && pwd)
 [ "$(field cache "$use")" = "$cache" ] || post "use.ok names another cache: $(field cache "$use")"
 [ "$(field checkout "$use")" = "$co" ] || post "use.ok names another checkout: $(field checkout "$use")"
 [ "$(field prerun-sha256 "$use")" = "$(sha "$stamp")" ] || post "use.ok was not written after this run's prerun.ok"
-python3 -I "$kit/cachekit.py" verify-after "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" \
+python3 -I "$kit/cachekit.py" verify-after "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" "$PKG_DIR" \
   || post "a pinned file of the working tree's .lake differs from the registered manifest after the command, or a new file shadows a pinned module"
+"$kit/stampcheck.sh" --post-run > /dev/null 2> "$TRIAL_TMPDIR/postrun-stampcheck.err" \
+  || { cat "$TRIAL_TMPDIR/postrun-stampcheck.err" >&2; post "the stamp check after the command refused (a tracked change, a new build input outside PKG_DIR, or the run.env, HEAD or cache differ)"; }
 echo "POSTRUN: PASS (use.ok matches; every pinned file is unchanged; kernel replay $(field replay "$use"))"

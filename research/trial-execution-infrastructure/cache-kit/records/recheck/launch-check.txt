@@ -1,4 +1,4 @@
-# launch.sh -- run.sh (use.sh --no-replay with the real lake, then bash tests/library/check.sh), rc 0 in 83 s
+# launch.sh -- run.sh (use.sh --no-replay with the real lake, then bash tests/library/check.sh), rc 0 in 125 s (the kit with the post-run stamp check, the link refusal and git -z)
 # run.sh:
 #   #!/usr/bin/env bash
 #   # The run: use the pinned cache (real lake, no replay), then the library check.
@@ -8,16 +8,16 @@
 launch-guard: OK (cache $SCRATCH/kitpins/main, manifest b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837, checkout $SCRATCH/kitmain, package research/t7pkg)
 OK the cache and the checkout equal the manifest (1119 lines, sha256 b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837)
 verify: OK
-PRERUN: PASS (stamp $SCRATCH/kitpins/realcheck/tmp/prerun.ok)
+PRERUN: PASS (stamp $SCRATCH/kitpins/realcheck2/tmp/prerun.ok)
 stampcheck: OK (HEAD edeccf5dc5eebf810156ebcbb7ad3fa3774a793f, manifest b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837)
 OK the cache and the checkout equal the manifest (1119 lines, sha256 b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837)
 verify: OK
 OK the copy in the checkout equals the manifest's 984 files
-use: copy 0.4 s, lake build exit 0 in 0.2 s; last line: Build completed successfully (249 jobs).
+use: copy 0.2 s, lake build exit 0 in 0.1 s; last line: Build completed successfully (249 jobs).
 OK no rebuilt job for any of the 123 pinned modules; 1 Lake build section(s), all succeeded
 OK the copy in the checkout equals the manifest's 984 files
 use: kernel replay skipped (--no-replay)
-use: success stamp $SCRATCH/kitpins/realcheck/tmp/use.ok
+use: success stamp $SCRATCH/kitpins/realcheck2/tmp/use.ok
 use: OK
 new file: std/.lake/build/ir/EvidentStd.c
 new file: std/.lake/build/ir/EvidentStd.c.hash
@@ -45,5 +45,5 @@ new file: std/.lake/build/lib/lean/EvidentStd/Contract.olean.hash
 new file: std/.lake/build/lib/lean/EvidentStd/Contract.trace
 OK every one of the manifest's 984 files is unchanged; 24 new file(s)
 POSTRUN: PASS (use.ok matches; every pinned file is unchanged; kernel replay no)
-# last lines of check.log:
+# last line of check.log:
 library: boundary, build and the axioms of 2279 theorems checked

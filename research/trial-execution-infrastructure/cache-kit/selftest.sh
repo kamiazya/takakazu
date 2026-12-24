@@ -27,7 +27,9 @@ fail=0
 wts=()
 cleanup() {
   for w in "${wts[@]}"; do git -C "$co" worktree remove --force "$w" > /dev/null 2>&1; done
-  rm -rf "${sc:?}"/* "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/CacheKitStray.lean" "${co:?}/tests/stray.olean" "${co:?}/research/t7pkg"
+  rm -rf "${sc:?}"/* "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/CacheKitStray.lean" "${co:?}/tests/stray.olean" "${co:?}/research/t7pkg" \
+    "${co:?}/Evidentc/Zz.lean"
+  git -C "$co" checkout -q -- tests/library/check.sh 2> /dev/null
 }
 trap cleanup EXIT
 
@@ -346,6 +348,32 @@ for suf in olean.private olean.server ir.sig ir.trace; do
     "new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.$suf" launch_after "$n"
   rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
 done
+# 11.1c links: PKG_DIR, its .lake, and a link inside a .lake (each would hide a shadow).
+mkdir -p "$sc/linked/.lake/build/lib/lean"; echo x > "$sc/linked/.lake/build/lib/lean/Evidentc.olean"
+after_use pkglink "mkdir -p \"\$CHECKOUT/research\" && ln -s '$sc/linked' \"\$CHECKOUT/\$PKG_DIR\""
+expect "launch: PKG_DIR is a link to a package holding Evidentc.olean" "symbolic link at PKG_DIR or above it: research/t7pkg" \
+  launch_after pkglink
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/t7pkg"
+after_use lakelink "mkdir -p \"\$CHECKOUT/\$PKG_DIR\" && ln -s '$sc/linked/.lake' \"\$CHECKOUT/\$PKG_DIR/.lake\""
+expect "launch: PKG_DIR/.lake is a link" "symbolic link at or under a .lake: research/t7pkg/.lake" launch_after lakelink
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/t7pkg"
+after_use buildlink "mkdir -p \"\$CHECKOUT/\$PKG_DIR/.lake\" && ln -s '$sc/linked/.lake/build' \"\$CHECKOUT/\$PKG_DIR/.lake/build\""
+expect "launch: PKG_DIR/.lake/build is a link" "symbolic link at or under a .lake: research/t7pkg/.lake/build" \
+  launch_after buildlink
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/t7pkg"
+# 11.1d sources and scripts after use.sh: the stamp check runs again before POSTRUN: PASS.
+after_use zz 'echo "def zz : Nat := 0" > "$CHECKOUT/Evidentc/Zz.lean"'
+expect "launch: a new untracked Evidentc/Zz.lean after use.sh" \
+  "untracked or ignored build input in the checkout: Evidentc/Zz.lean" launch_after zz
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/Evidentc/Zz.lean"
+after_use script 'echo "# changed after use.sh" >> "$CHECKOUT/tests/library/check.sh"'
+expect "launch: tests/library/check.sh changed after use.sh" "the checkout has changes to tracked files" launch_after script
+git -C "$co" checkout -q -- tests/library/check.sh
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+after_use pkgsrc 'mkdir -p "$CHECKOUT/$PKG_DIR" && echo "def t7 : Nat := 0" > "$CHECKOUT/$PKG_DIR/T7.lean"'
+positive "launch: an untracked .lean under PKG_DIR (the trial package) after use.sh" launch_after pkgsrc
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake" "${co:?}/research/t7pkg"
+[ -z "$(git -C "$co" status --porcelain)" ] || { echo "    control cleanup: the checkout is not clean"; fail=1; }
 # 11.1b use.ok must name this run's cache, checkout and manifest digest (each field on its own).
 copy elsewhere
 after_use cswap ':'
@@ -389,6 +417,22 @@ echo x > "$sc/w11/tests/library/axioms/CacheKit.New.txt"
 expect "runcheck: a new file in tests/library/axioms/" "a new file where tests/library/check.sh reads: tests/library/axioms/CacheKit.New.txt" \
   python3 -I "$kit/cachekit.py" runcheck "$cache" "$digest" "$sc/w11" "$sc/noop.log"
 rm -f "$sc/w11/tests/library/axioms/CacheKit.New.txt"
+# non-ASCII names (git -z) and a rename (--no-renames).
+echo x > "$sc/w11/tests/library/axioms/é.txt"
+expect "runcheck: a new tests/library/axioms/é.txt" "a new file where tests/library/check.sh reads: tests/library/axioms/é.txt" \
+  python3 -I "$kit/cachekit.py" runcheck "$cache" "$digest" "$sc/w11" "$sc/noop.log"
+rm -f "$sc/w11/tests/library/axioms/é.txt"
+echo 'def e : Nat := 0' > "$sc/w11/Evidentc/É.lean"
+expect "runcheck: a new Evidentc/É.lean" "a new module source outside a trial path: Evidentc/É.lean" \
+  python3 -I "$kit/cachekit.py" runcheck "$cache" "$digest" "$sc/w11" "$sc/noop.log"
+rm -f "$sc/w11/Evidentc/É.lean"
+rsub=$(sed -n 's/^module \(Evidentc\.[A-Za-z]*\)$/\1/p' "$cache/manifest.txt" | while read -r m; do
+  [ -f "$sc/w11/${m//.//}.lean" ] && { echo "$m"; break; }; done)
+git -C "$sc/w11" mv "${rsub//.//}.lean" Evidentc/CacheKitRenamed.lean
+expect "runcheck: pinned $rsub renamed with git mv (staged)" "changed module not rebuilt (stale cache used): $rsub" \
+  python3 -I "$kit/cachekit.py" runcheck "$cache" "$digest" "$sc/w11" "$sc/noop.log"
+git -C "$sc/w11" mv Evidentc/CacheKitRenamed.lean "${rsub//.//}.lean"
+[ -z "$(git -C "$sc/w11" status --porcelain)" ] || { echo "    control cleanup: w11 is not clean"; fail=1; }
 # 11.4 a preflight is continued only by a run with the same run.env.
 envfile "$sc/run-pf.env" "$sc/tmp-pf"
 pfpin=$(pin_of "$sc/run-pf.env")

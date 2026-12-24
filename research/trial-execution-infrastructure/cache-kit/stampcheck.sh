@@ -2,7 +2,12 @@
 # The run's preamble: re-verify the pre-run stamp before any outcome line. A run script calls it
 # as its first step (prerun.sh also calls it before starting the run).
 #
-#   stampcheck.sh
+#   stampcheck.sh [--post-run]
+#
+# --post-run: prerun.sh calls it so right before POSTRUN: PASS. Every check below is repeated,
+# and verify.sh is given `--post-run PKG_DIR`, so the trial package's untracked files are the
+# only ones it does not count; a tracked change (a script, a source) or another untracked build
+# input (a new Evidentc/*.lean) made by the command is refused.
 #
 # Exits 4 with `REFUSED: <reason>` when: run.env's digest differs from RUN_ENV_SHA256 or from the
 # stamp; a variable of run.env is unset or has another value in the environment; HOME, PATH or
@@ -12,6 +17,9 @@
 set -uo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
 die() { echo "stampcheck: REFUSED: $*" >&2; exit 4; }
+post=()
+if [ "${1-}" = --post-run ] && [ $# -eq 1 ]; then post=(--post-run "$PKG_DIR")
+elif [ $# -ne 0 ]; then die "usage: stampcheck.sh [--post-run]"; fi
 [ -n "${RUN_ENV_FILE-}" ] && [ -f "$RUN_ENV_FILE" ] || die "RUN_ENV_FILE is unset or missing"
 [ -n "${TRIAL_TMPDIR-}" ] && [ -f "$TRIAL_TMPDIR/prerun.ok" ] || die "no stamp TRIAL_TMPDIR/prerun.ok"
 stamp="$TRIAL_TMPDIR/prerun.ok"
@@ -34,7 +42,8 @@ if [ "${REQUIRE_CACHE-}" = 1 ]; then
   m=$(sha256sum < "$CACHE_DIR/manifest.txt" | cut -c1-64)
   [ "$m" = "$(field manifest-sha256)" ] || die "the cache's manifest digest $m is not the stamp's"
   [ "$m" = "$CACHE_MANIFEST_SHA256" ] || die "the cache's manifest digest $m is not CACHE_MANIFEST_SHA256"
-  "$kit/verify.sh" "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" > /dev/null || die "verify.sh refuses the cache"
+  vout=$("$kit/verify.sh" "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" ${post[@]+"${post[@]}"} 2>&1) \
+    || { grep '^BAD' <<< "$vout" >&2; die "verify.sh refuses the cache or the checkout"; }
 else
   die "REQUIRE_CACHE is not 1"
 fi

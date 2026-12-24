@@ -67,6 +67,12 @@ control launch: a new std/.lake/build/lib/lean/Evidentc.olean.private: DETECTED 
 control launch: a new std/.lake/build/lib/lean/Evidentc.olean.server: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean.server
 control launch: a new std/.lake/build/lib/lean/Evidentc.ir.sig: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.ir.sig
 control launch: a new std/.lake/build/lib/lean/Evidentc.ir.trace: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.ir.trace
+control launch: PKG_DIR is a link to a package holding Evidentc.olean: DETECTED (exit 5): BAD symbolic link at PKG_DIR or above it: research/t7pkg
+control launch: PKG_DIR/.lake is a link: DETECTED (exit 5): BAD symbolic link at or under a .lake: research/t7pkg/.lake
+control launch: PKG_DIR/.lake/build is a link: DETECTED (exit 5): BAD symbolic link at or under a .lake: research/t7pkg/.lake/build
+control launch: a new untracked Evidentc/Zz.lean after use.sh: DETECTED (exit 5): BAD an untracked or ignored build input in the checkout: Evidentc/Zz.lean
+control launch: tests/library/check.sh changed after use.sh: DETECTED (exit 5): BAD the checkout has changes to tracked files: ['M tests/library/check.sh']
+positive launch: an untracked .lean under PKG_DIR (the trial package) after use.sh: PASSES (exit 0)
 control launch: use.sh run on a copy of the cache elsewhere (same manifest): DETECTED (exit 5): postrun: REFUSED: use.ok names another cache: $SCRATCH/kitst/elsewhere
 control launch: use.ok with another checkout: DETECTED (exit 5): postrun: REFUSED: use.ok names another checkout: /nonexistent/checkout
 control launch: use.ok with another manifest digest: DETECTED (exit 5): postrun: REFUSED: use.ok names another manifest digest
@@ -81,9 +87,12 @@ control runcheck: scripts/check-axioms.py changed: DETECTED (exit 1): BAD a file
 control runcheck: scripts/lean-mem.py changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: scripts/lean-mem.py (refused: run the full check without the cache)
 control runcheck: tests/library/boundary.py changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: tests/library/boundary.py (refused: run the full check without the cache)
 control runcheck: a new file in tests/library/axioms/: DETECTED (exit 1): BAD a new file where tests/library/check.sh reads: tests/library/axioms/CacheKit.New.txt (refused: run the full check without the cache)
+control runcheck: a new tests/library/axioms/é.txt: DETECTED (exit 1): BAD a new file where tests/library/check.sh reads: tests/library/axioms/é.txt (refused: run the full check without the cache)
+control runcheck: a new Evidentc/É.lean: DETECTED (exit 1): BAD a new module source outside a trial path: Evidentc/É.lean
+control runcheck: pinned Evidentc.Assumed renamed with git mv (staged): DETECTED (exit 1): BAD changed module not rebuilt (stale cache used): Evidentc.Assumed (no Built line)
 positive preflight-only: PASSES (exit 0)
 positive preflight, then the run with the same run.env: PASSES (continued from the stamp)
-control a second run after one preflight: DETECTED (exit 2): prerun: REFUSED: TRIAL_TMPDIR holds files of another launch (it holds: preflight.used prerun.ok use-lake.log use.ok ); it must be empty, or hold exactly the prerun.ok and preflight.ok of a preflight with this run.env
+control a second run after one preflight: DETECTED (exit 2): prerun: REFUSED: TRIAL_TMPDIR holds files of another launch (it holds: postrun-stampcheck.err preflight.used prerun.ok use-lake.log use.ok ); it must be empty, or hold exactly the prerun.ok and preflight.ok of a preflight with this run.env
 positive preflight-only of config A: PASSES (exit 0)
 control a second preflight in the same TRIAL_TMPDIR: DETECTED (exit 2): prerun: REFUSED: TRIAL_TMPDIR is not empty (it holds: preflight.ok prerun.ok ); a preflight needs an empty one
 control preflight of A, run of B (LEAN_NUM_THREADS=2) in its TRIAL_TMPDIR: DETECTED (exit 2): prerun: REFUSED: the preflight in TRIAL_TMPDIR was made for another run.env (digest d05768b7e5e6af5d6ca3cf2ddf20c3f640724c38d894ac8d2aa3ec8732419f5e)

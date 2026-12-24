@@ -115,7 +115,10 @@ reproducible only for the same parent path.**
   manifest does not list (check.sh's `lake build` in `std/` writes the `EvidentStd` modules
   into `std/.lake`); each is printed as `new file: <path>`. Every other `.lake` directory under
   `CHECKOUT` is walked as well (for example `PKG_DIR/.lake`; `.lake/packages/*/.lake` lies inside
-  `.lake`), and each of its files and links is printed as `new file` or `new link`.
+  `.lake`), and each of its files is printed as `new file`.
+- A symbolic link is refused at or under any `.lake` of the checkout (the root's and std's
+  included), at `std`, and at `PKG_DIR` or a directory above it. The walk does not follow
+  links, so a package or a `build/lib/lean` behind one would not be seen.
 - A new file or link in any of these trees is refused when it shadows a pinned module: it lies
   under a `.lake/build/lib/lean/` and, without its suffix, has the name of a `module` line. The
   suffixes are the per-module artifacts that Lake v4.36.0 writes under `build/lib/lean`
@@ -132,6 +135,12 @@ reproducible only for the same parent path.**
 - The POSTRUN line reports `kernel replay yes` or `no` from use.ok. A run whose use.sh was given
   `--no-replay` passes; the replay is on by default in use.sh, and skipping it is the caller's
   choice, visible only in that line and in use.ok.
+- Last, prerun.sh runs `stampcheck.sh --post-run`: every check of the preamble again (run.env,
+  environment, HEAD, the cache's digest and `verify.sh`). The only difference is that untracked
+  files under `PKG_DIR/` (the trial package) are not counted as build inputs. So a tracked
+  change made by the command (a script such as check.sh, a source) and a new build input
+  outside `PKG_DIR` (for example `Evidentc/Zz.lean`) fail the run, and so does a file added to
+  `CACHE_DIR/.lake` (verify.sh of the cache).
 - A nonzero exit of the command is passed on, and the post-run checks are then not run.
 
 ## Untracked build inputs
@@ -160,7 +169,10 @@ allowed.
   a job line. No control tests this; `compare.sh` passes the whole of check.sh's log.
 - When nothing changed, every section must end with a success line.
 - The changed modules are the pinned modules whose source in CHECKOUT differs from the pinned
-  commit. Their importers are read from the `import` lines.
+  commit, a deleted or renamed source included. Their importers are read from the `import`
+  lines. The paths come from `git diff --name-only --no-renames -z` and `git ls-files
+  --others --exclude-standard -z`: a rename is read as the old path and the new one, and a
+  non-ASCII path as it is (without `-z`, git quotes it, and the quoted name matched no rule).
 - BAD when any of these holds:
   - a changed module has no `Built`/`Building` line, or has a `Replayed` line (a stale cache was
     used);
@@ -205,18 +217,18 @@ for the session's scratch directory, which was substituted into the records.
   cache-side commit control.
 - `recheck/`: the current kit (manifest format 3) on a pin of `edeccf5` (`pin.txt`: 905.7 s
   `lake build`, 123 `Built`, 984 files, 123 expected modules, manifest `b3ca7a2d…8837`).
-  - `selftest.txt`: the selftest on that cache, 82 controls detected and 18 positive controls
-    passed, 80 s (the kit after the second re-review). Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
+  - `selftest.txt`: the selftest on that cache, 90 controls detected and 19 positive controls
+    passed, 78 s (the kit after the third re-review). Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
     cache whose manifest was written by pin.sh's manifest step with the checkout at `e710cf5`,
     which differs from `edeccf5` only in a kit file, so only the `commit` line differs.
   - `launch-check.txt`: the intended flow under launch.sh, use.sh `--no-replay` with the real
-    `lake` and then `tests/library/check.sh`, rc 0 in 83 s. After it, all 984 pinned files were
+    `lake` and then `tests/library/check.sh`, rc 0 in 125 s, with the current kit (the
+    post-run stamp check included). After it, all 984 pinned files were
     unchanged; check.sh's builds had created 24 new files, all of the `EvidentStd` modules in
     `std/.lake`. The no-op `lake build` of use.sh left the copy exactly equal to the manifest.
     The kernel replay (leanchecker) was not run here, so whether it writes into `.lake` is not
-    recorded. This run was made before `verify-after` also walked the other `.lake`
-    directories and the other module suffixes; it was not repeated afterwards.
-  - `mutants.tsv`: three mutants of the kit, each run through the selftest; each made it
+    recorded.
+  - `mutants.tsv`: seven mutants of the kit, each run through the selftest; each made it
     fail, at the controls listed.
 - `review-fixes/`: `old-kit-controls.sh` runs the controls added by the review fixes against
   the kit at `691514a`; `old-kit.txt` is its output.
@@ -232,12 +244,15 @@ for the session's scratch directory, which was substituted into the records.
   does not compare a package's files or git revision with `lake-manifest.json`, and the
   untracked-input check skips `.lake/`. If the cache held one, its files would only be hashed
   like any other cache file.
-- After the command, tracked sources are not checked again: `git status` is not consulted, so
-  a source file that the command rewrote after use.sh, and restored or not, is not seen by the
-  post-run checks (runcheck reads the log against the checkout as it is then).
-- Files added on the cache side (`CACHE_DIR/.lake`) during the run are not seen by the post-run
-  checks, which compare the working tree with the registered manifest; they are refused only by
-  the next `verify.sh` of that cache.
+- Sources, scripts and the cache are checked as they are at the end of the command. A tracked
+  file changed and restored during the command, or an untracked build input created and
+  deleted, is not seen. Untracked files under `PKG_DIR/` are not checked as build inputs.
+- `use.sh` runs the first `lake` on `PATH`. verify.sh checks that elan resolves `lake` to the
+  pinned toolchain, but not that `PATH` reaches elan's `lake` first, so an earlier `lake` on
+  `PATH` (as in the selftest's fake lake) passes.
+- The shadow search reads `.lake/build/lib/lean` only. A package whose output directory is
+  configured elsewhere (Lake's `buildDir` or `leanLibDir`) has `.olean` files that the kit does
+  not see.
 - A new file that the command creates is not checked beyond the shadowing rule above; what
   it contains, and whether a later Lake build would prefer it, is not verified.
 - The working tree is compared with the manifest after the build, after the replay and after
