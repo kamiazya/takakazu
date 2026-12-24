@@ -1,0 +1,4 @@
+mutant	change	selftest rc	controls that failed
+M8	prerun.sh: the manifest, cache and checkout comparisons of use.ok deleted	1	control launch: use.sh run on a copy of the cache elsewhere (same manifest);control launch: use.ok with another checkout;control launch: use.ok with another manifest digest
+NORM	normalize.sh: the Lake icons replaced by any first word ([^ ]+)	1	control normalize: [117/118] against [116/118] after a word that is not a Lake icon
+SHADOW	cachekit.py verify-after: the shadowing test replaced by False	1	control launch: a new std/.lake/build/lib/lean/Evidentc.olean beside the pinned .lake one

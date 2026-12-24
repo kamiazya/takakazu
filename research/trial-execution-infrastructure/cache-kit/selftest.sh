@@ -186,7 +186,7 @@ envfile "$sc/run.env" "$sc/tmp-ok"
 pin=$(pin_of "$sc/run.env")
 out=$("$kit/launch.sh" "$sc/run.env" "$pin" -- "$sc/run-use.sh" "$(marker ok)" 2>&1); rc=$?
 if [ "$rc" -eq 0 ] && [ -e "$(marker ok)" ] && grep -q '^PRERUN: PASS' <<< "$out" && grep -q '^stampcheck: OK' <<< "$out" \
-  && grep -q '^POSTRUN: PASS' <<< "$out"
+  && grep -q '^POSTRUN: PASS.*kernel replay no)$' <<< "$out"
 then echo "positive launch.sh with the registered run.env: PASSES (pre-run, stamp, stamp check, use.sh with the fake lake, command ran, post-run checks)"
 else echo "positive launch.sh: FAILS (exit $rc)"; echo "$out" | sed 's/^/    /' | head -20; fail=1; fi
 envfile "$sc/run-missing.env" "$sc/tmp-m" PKG_DIR=
@@ -296,17 +296,44 @@ expect "use.sh: an .olean of the working tree replaced during the build (fake la
   "the working tree differs from the registered manifest after the build" \
   env PATH="$sc/fakelake-swap:$PATH" "$kit/use.sh" --no-replay "$cache" "$co" "$digest" "$sc/use-swapped.log"
 rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
-cat > "$sc/run-use-swap.sh" <<RUN
-#!/usr/bin/env bash
-set -e
-"$sc/run-use.sh" "\$1"
-f="\$CHECKOUT/$olean"; cp "\$f" "\$f.new"; printf x >> "\$f.new"; mv -f "\$f.new" "\$f"
-RUN
-chmod +x "$sc/run-use-swap.sh"
-envfile "$sc/run-swap.env" "$sc/tmp-swap"
-expect "launch: an .olean of the working tree replaced after use.sh" \
-  "the working tree's .lake differs from the registered manifest after the command" \
-  "$kit/launch.sh" "$sc/run-swap.env" "$(pin_of "$sc/run-swap.env")" -- "$sc/run-use-swap.sh" "$(marker swap)"
+# after_use NAME ACTION: a launch whose command runs use.sh (fake lake), then the shell ACTION
+# (with CHECKOUT, TRIAL_TMPDIR and CACHE_DIR of the run). The checkout's copy is removed after.
+after_use() {
+  printf '#!/usr/bin/env bash\nset -e\n"%s" "$1"\n%s\n' "$sc/run-use.sh" "$2" > "$sc/run-$1.sh"
+  chmod +x "$sc/run-$1.sh"
+  envfile "$sc/run-$1.env" "$sc/tmp-$1"
+}
+launch_after() { "$kit/launch.sh" "$sc/run-$1.env" "$(pin_of "$sc/run-$1.env")" -- "$sc/run-$1.sh" "$(marker "$1")"; }
+after_use swap "f=\"\$CHECKOUT/$olean\"; cp \"\$f\" \"\$f.new\"; printf x >> \"\$f.new\"; mv -f \"\$f.new\" \"\$f\""
+expect "launch: a pinned .olean of the working tree replaced after use.sh" "pinned file changed after the command" \
+  launch_after swap
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+after_use gone "rm -f \"\$CHECKOUT/$olean\""
+expect "launch: a pinned .olean of the working tree removed after use.sh" "pinned file missing after the command" \
+  launch_after gone
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+after_use newstd 'mkdir -p "$CHECKOUT/std/.lake/build/lib/lean" && echo x > "$CHECKOUT/std/.lake/build/lib/lean/EvidentStd.olean"'
+out=$(launch_after newstd 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && grep -qx 'new file: std/.lake/build/lib/lean/EvidentStd.olean' <<< "$out" && grep -q '^POSTRUN: PASS' <<< "$out"
+then echo "positive launch: a new file in std/.lake that is not a pinned module (EvidentStd.olean): PASSES, listed as a new file"
+else echo "positive launch with a new file in std/.lake: FAILS (exit $rc)"; echo "$out" | sed 's/^/    /' | tail -20; fail=1; fi
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+after_use shadow 'mkdir -p "$CHECKOUT/std/.lake/build/lib/lean" && echo x > "$CHECKOUT/std/.lake/build/lib/lean/Evidentc.olean"'
+expect "launch: a new std/.lake/build/lib/lean/Evidentc.olean beside the pinned .lake one" \
+  "new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean" launch_after shadow
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+# 11.1b use.ok must name this run's cache, checkout and manifest digest (each field on its own).
+copy elsewhere
+after_use cswap ':'
+printf '#!/usr/bin/env bash\nset -e\n"%s" --no-replay "%s" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" "$TRIAL_TMPDIR/use-lake.log"\n' \
+  "$kit/use.sh" "$sc/elsewhere" > "$sc/run-cswap.sh"
+expect "launch: use.sh run on a copy of the cache elsewhere (same manifest)" "use.ok names another cache" launch_after cswap
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+after_use cofield 'sed -i "s#^checkout .*#checkout /nonexistent/checkout#" "$TRIAL_TMPDIR/use.ok"'
+expect "launch: use.ok with another checkout" "use.ok names another checkout" launch_after cofield
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+after_use mfield "sed -i 's/^manifest-sha256 .*/manifest-sha256 $(printf '0%.0s' {1..64})/' \"\$TRIAL_TMPDIR/use.ok\""
+expect "launch: use.ok with another manifest digest" "use.ok names another manifest digest" launch_after mfield
 rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
 # 11.2 the run must have used the cache through use.sh (its success stamp, bound to this run).
 envfile "$sc/run-true.env" "$sc/tmp-true"
@@ -402,6 +429,9 @@ expect "a format 2 manifest (no module lines), registered as it is" "format diff
 printf '[117/118] check a\n' > "$sc/n-a.log"; printf '[116/118] check a\n' > "$sc/n-b.log"
 expect "normalize: [117/118] against [116/118] outside a Lake job line" "[117/118] check a" \
   diff <("$kit/normalize.sh" "$sc/n-a.log") <("$kit/normalize.sh" "$sc/n-b.log")
+printf 'info: [117/118] check a\n' > "$sc/n-f.log"; printf 'info: [116/118] check a\n' > "$sc/n-g.log"
+expect "normalize: [117/118] against [116/118] after a word that is not a Lake icon" "info: [117/118] check a" \
+  diff <("$kit/normalize.sh" "$sc/n-f.log") <("$kit/normalize.sh" "$sc/n-g.log")
 printf '✔ [3/25] Built A (1ms)\n' > "$sc/n-c.log"; printf '✔ [3/26] Built A (1ms)\n' > "$sc/n-d.log"
 expect "normalize: a Lake job total 25 against 26" "[N/25] Built A" \
   diff <("$kit/normalize.sh" "$sc/n-c.log") <("$kit/normalize.sh" "$sc/n-d.log")

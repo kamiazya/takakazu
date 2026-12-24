@@ -1,0 +1,49 @@
+# launch.sh -- run.sh (use.sh --no-replay with the real lake, then bash tests/library/check.sh), rc 0 in 83 s
+# run.sh:
+#   #!/usr/bin/env bash
+#   # The run: use the pinned cache (real lake, no replay), then the library check.
+#   set -e
+#   "$SCRATCH/infrawt/research/trial-execution-infrastructure/cache-kit/use.sh" --no-replay "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" "$TRIAL_TMPDIR/use-lake.log"
+#   cd "$CHECKOUT" && bash tests/library/check.sh > "$TRIAL_TMPDIR/check.log" 2>&1
+launch-guard: OK (cache $SCRATCH/kitpins/main, manifest b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837, checkout $SCRATCH/kitmain, package research/t7pkg)
+OK the cache and the checkout equal the manifest (1119 lines, sha256 b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837)
+verify: OK
+PRERUN: PASS (stamp $SCRATCH/kitpins/realcheck/tmp/prerun.ok)
+stampcheck: OK (HEAD edeccf5dc5eebf810156ebcbb7ad3fa3774a793f, manifest b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837)
+OK the cache and the checkout equal the manifest (1119 lines, sha256 b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837)
+verify: OK
+OK the copy in the checkout equals the manifest's 984 files
+use: copy 0.4 s, lake build exit 0 in 0.2 s; last line: Build completed successfully (249 jobs).
+OK no rebuilt job for any of the 123 pinned modules; 1 Lake build section(s), all succeeded
+OK the copy in the checkout equals the manifest's 984 files
+use: kernel replay skipped (--no-replay)
+use: success stamp $SCRATCH/kitpins/realcheck/tmp/use.ok
+use: OK
+new file: std/.lake/build/ir/EvidentStd.c
+new file: std/.lake/build/ir/EvidentStd.c.hash
+new file: std/.lake/build/ir/EvidentStd.setup.json
+new file: std/.lake/build/ir/EvidentStd/Assurance.c
+new file: std/.lake/build/ir/EvidentStd/Assurance.c.hash
+new file: std/.lake/build/ir/EvidentStd/Assurance.setup.json
+new file: std/.lake/build/ir/EvidentStd/Contract.c
+new file: std/.lake/build/ir/EvidentStd/Contract.c.hash
+new file: std/.lake/build/ir/EvidentStd/Contract.setup.json
+new file: std/.lake/build/lib/lean/EvidentStd.ilean
+new file: std/.lake/build/lib/lean/EvidentStd.ilean.hash
+new file: std/.lake/build/lib/lean/EvidentStd.olean
+new file: std/.lake/build/lib/lean/EvidentStd.olean.hash
+new file: std/.lake/build/lib/lean/EvidentStd.trace
+new file: std/.lake/build/lib/lean/EvidentStd/Assurance.ilean
+new file: std/.lake/build/lib/lean/EvidentStd/Assurance.ilean.hash
+new file: std/.lake/build/lib/lean/EvidentStd/Assurance.olean
+new file: std/.lake/build/lib/lean/EvidentStd/Assurance.olean.hash
+new file: std/.lake/build/lib/lean/EvidentStd/Assurance.trace
+new file: std/.lake/build/lib/lean/EvidentStd/Contract.ilean
+new file: std/.lake/build/lib/lean/EvidentStd/Contract.ilean.hash
+new file: std/.lake/build/lib/lean/EvidentStd/Contract.olean
+new file: std/.lake/build/lib/lean/EvidentStd/Contract.olean.hash
+new file: std/.lake/build/lib/lean/EvidentStd/Contract.trace
+OK every one of the manifest's 984 files is unchanged; 24 new file(s)
+POSTRUN: PASS (use.ok matches; every pinned file is unchanged; kernel replay no)
+# last lines of check.log:
+library: boundary, build and the axioms of 2279 theorems checked

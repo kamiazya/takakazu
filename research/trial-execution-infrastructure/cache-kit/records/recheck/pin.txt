@@ -1,0 +1,7 @@
+# pin.sh of edeccf5 (manifest format 3)
+pin: commit edeccf5dc5eebf810156ebcbb7ad3fa3774a793f, toolchain leanprover/lean4:v4.36.0, build at $SCRATCH/kitpins/cache-kit-build-edeccf5dc5eebf810156ebcbb7ad3fa3774a793f
+lake build: exit 0, wall 905.7 s, peak RSS of the largest child 1907 MiB
+lines Built: 123, Replayed: 0; last: Build completed successfully (249 jobs).
+cache: 984 files, 123 expected modules, 128 MB
+manifest sha256: b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837
+rc 0 in 907 s

@@ -1,5 +1,10 @@
 # Before/after comparison: main as built and checked by tests/library/check.sh
 
+**Kit version.** These records were made with earlier versions of the kit. Their manifest
+digests, `6fd2434…` (format 1, `pin-1.txt`, `pin-2.txt`) and `c257a47e…` (format 2), do not
+verify under the current manifest format 3 (README.md, "Expected modules"): `verify.sh` refuses
+them with `format differs`. The comparison was not re-run with the current kit.
+
 **Requirement.** main `b680e47`, built and checked by `tests/library/check.sh`, unchanged. The
 script has no offline flag. A text search of it and of the scripts it calls finds no network
 access, so it was run as it is.
@@ -284,15 +289,17 @@ module has the most importers, 101.
 | leaf module | `Evidentc.ContractTarget` (1 importer) | 2 | 0.9 s | OK |
 | widely imported module | `Evidentc.StringEq` (101 importers) | 102 | 822.1 s | OK |
 | a module in the middle (check 2) | `Evidentc.Outcomes.Execution.Lang` (7 importers) | 8 | 9.1 s | OK |
-| test file, outside every library | `tests/library/EntryModules.lean` (a comment line appended) | 0 | 0.2 s | OK |
+| test file, outside every library | `tests/library/EntryModules.lean` (a comment line appended) | 0 | 0.2 s | OK with a note (earlier kit); refused by the current runcheck |
 
 The records are `rebuild/probe-*.txt` and `checks-2-4/probe.txt`.
 - The module probes also passed their stale-log, doctored-Replayed and failing-build controls.
 - They reported FAIL only because of the flipped-byte replay control above.
 - The test-file probe passed its control: a log with a pinned module's `Built` line added is
   refused.
-- runcheck lists the test file as a note, not as a problem. It is not a library source, and
-  check.sh compiles it outside the cache.
+- With the kit of these records, runcheck listed the test file as a note, not as a problem
+  (`rebuild/runcheck-tests_library_EntryModules.lean.txt`). The current runcheck refuses this
+  change instead: `tests/library/EntryModules.lean` is read by check.sh (README.md, "Checks
+  after a change"), and probe.sh's file mode now refuses such a target before building.
 
 What the cache saves on a change depends on where the change is. A change to `StringEq` costs
 almost a cold build, 822.1 s against 972.8 s.

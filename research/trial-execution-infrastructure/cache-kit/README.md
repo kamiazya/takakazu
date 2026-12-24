@@ -18,9 +18,9 @@ its probe (PR4.4) and its import-graph reading (`cachecheck.py`), and trial 6's 
 | `prerun.sh` | Started by launch.sh only. It runs launch-guard.sh and verify.sh, then writes the stamp `TRIAL_TMPDIR/prerun.ok` (run.env digest, HOME, PATH, `lean --version`, HEAD, manifest digest, time), or continues from a preflight's stamp of the same run.env. It then runs `stampcheck.sh`, the command, and the post-run checks ("Launch"). |
 | `stampcheck.sh` | The run's preamble, run before any outcome line. It re-verifies run.env's digest against the pin and the stamp, checks each variable's value, HOME, PATH, `lean --version` and HEAD against the stamp, and (with `REQUIRE_CACHE=1`) the cache's digest and `verify.sh`. It exits 4 on any mismatch. |
 | `probe.sh OUTDIR CHECKOUT MANIFEST_SHA256 MODULE SCRATCH` | Prototype 2 check 2, check 4's controls, and one real failing build; see below. |
-| `cachekit.py` | Manifest, comparison, `verify-copy`, `logcheck` (no pinned module rebuilt) and `runcheck` (after a change), run with `python3 -I`. Its docstring defines the log format it reads (`LOG_FORMAT`). |
+| `cachekit.py` | Manifest, comparison, `verify-copy` (exact), `verify-after` (pinned files unchanged, new files listed), `logcheck` (no pinned module rebuilt) and `runcheck` (after a change), run with `python3 -I`. Its docstring defines the log format it reads (`LOG_FORMAT`). |
 | `selftest.sh OUTDIR CHECKOUT SCRATCH OTHER_OUTDIR SHA256 OTHER_SHA256` | Runs the negative controls on hard-linked copies of the cache, on scratch worktrees and on scratch run.env files. It never writes OUTDIR. OTHER_OUTDIR is a cache pinned at another commit with the checkout at the same root. The controls that run use.sh put a fake `lake` first on PATH, which only prints Lake's success end line (and, for one control, first replaces a copied `.olean`); no control runs Lean. use.sh refuses while another `lake` or `lean` process runs, so the selftest needs the build lock. |
-| `compare.sh`, `measure.py`, `normalize.sh` | The before/after comparison against `tests/library/check.sh` (`records/COMPARISON.md`). `normalize.sh` is the only normalization applied before the diff. It replaces the position n of a Lake job line (`<icon> [n/m] <verb> ...` at the start of a line) and keeps the total m, the verb and the module; a `[a/b]` elsewhere on a line is kept. |
+| `compare.sh`, `measure.py`, `normalize.sh` | The before/after comparison against `tests/library/check.sh` (`records/COMPARISON.md`). `normalize.sh` is the only normalization applied before the diff. It replaces the position n of a Lake job line, one that starts with a Lake icon (`✔`, `⊘`, `ℹ`, `⚠` or `✖`, from the Lake v4.36.0 source), a space and `[n/m] <verb>`, and keeps the total m, the verb and the module. A `[a/b]` after any other first word (for example `info: [117/118]`) or elsewhere on a line is kept. In the recorded logs only `✔`, `⚠` and `✖` occur. |
 
 A manifest is a set of lines. Every line is significant:
 
@@ -35,9 +35,10 @@ module <Name>                                      (every expected module, below
 file <sha256>  <path under .lake or std/.lake>     (every regular file: .olean, .ilean, .trace, .c, .hash, ...)
 ```
 
-Format 2 (no `module` lines) is refused by `verify.sh` (`format differs`). The manifests in
-`records/` are format 1 and 2, made by earlier versions of the kit; a cache pinned then must be
-pinned again.
+Format 2 (no `module` lines) is refused by `verify.sh` (`format differs`). The manifest files
+committed in `records/` (`manifest-b680e47.txt`, `checks-2-4/manifest-fee578c.txt`) are format 2;
+`pin-1.txt` and `pin-2.txt` report the digest of format 1 manifests, which are not committed.
+None of these digests verifies with this kit; a cache pinned then must be pinned again.
 
 ## Expected modules
 
@@ -106,10 +107,24 @@ reproducible only for the same parent path.**
   unless `TRIAL_TMPDIR/use.ok` exists and names this run.env's digest, `CACHE_MANIFEST_SHA256`,
   `CACHE_DIR`, `CHECKOUT` and the SHA-256 of this run's `prerun.ok`. use.sh writes it as its
   last step, only under launch.sh and only when every step passed. So `launch.sh ... -- true`
-  fails, and so does a `use.ok` copied from another launch.
-- **The working tree after the run.** prerun.sh then runs `cachekit.py verify-copy` on
-  `CHECKOUT`: `.lake` and `std/.lake` must still equal the manifest's `file` lines. use.sh runs
-  the same check after `lake build` and at its end.
+  fails, and so does a `use.ok` copied from another launch or naming another cache, checkout
+  or manifest digest.
+- **The working tree after the run.** prerun.sh then runs `cachekit.py verify-after` on
+  `CHECKOUT`: every `file` line of the manifest must still hold in `.lake` and `std/.lake`, byte
+  for byte (no pinned file removed, replaced or altered). The command may create files the
+  manifest does not list (check.sh's `lake build` in `std/` writes the `EvidentStd` modules
+  into `std/.lake`); each is printed as `new file: <path>`. A new file is refused when it
+  shadows a pinned module: under `build/lib/lean/` of either `.lake`, with the name of a
+  `module` line (`.olean`, `.ilean`, `.trace`, with or without `.hash`). The reason is that Lean
+  finds an imported module through the `build/lib/lean` directories of both packages, so such a
+  file at the other package's path could be read instead of the pinned one (a reading of how
+  the search path works; which copy Lean v4.36.0 reads in that case was not tested). A new file
+  elsewhere (for example under `build/ir`) is only listed.
+- use.sh itself, which runs only a no-op `lake build`, checks the copy exactly
+  (`verify-copy`: no new file either) after the build and at its end.
+- The POSTRUN line reports `kernel replay yes` or `no` from use.ok. A run whose use.sh was given
+  `--no-replay` passes; the replay is on by default in use.sh, and skipping it is the caller's
+  choice, visible only in that line and in use.ok.
 - A nonzero exit of the command is passed on, and the post-run checks are then not run.
 
 ## Untracked build inputs
@@ -152,7 +167,10 @@ allowed.
     refused, not passed with a note, and runcheck does not fall back to a full check itself:
     it only reads a log after the run, and a run with a changed check is not the check that the
     comparison was made for. The operator runs the full check without the cache instead. A
-    change that adds a theorem also changes a shard, so it is refused here too;
+    theorem added together with its shard (`check.sh --update`) is therefore refused here. A
+    theorem added to a library source without a shard change is not refused by runcheck: in
+    the axiom control of `records/COMPARISON.md`, runcheck HOLDS (the changed module and its
+    importers were compiled) and check.sh itself fails (`missing shard`);
   - a new `.lean` file exists outside a trial path.
 - A tracked file outside every library and outside those check inputs (for example under
   `docs/`) is reported as a note, not BAD.
@@ -178,6 +196,20 @@ for the session's scratch directory, which was substituted into the records.
   real run, with only the `$SCRATCH` substitution; made with an earlier kit, so it has no
   section 11 and its manifest is format 2) and the pin at `fee578c` (946.2 s) for the
   cache-side commit control.
+- `recheck/`: the current kit (manifest format 3) on a pin of `edeccf5` (`pin.txt`: 905.7 s
+  `lake build`, 123 `Built`, 984 files, 123 expected modules, manifest `b3ca7a2d…8837`).
+  - `selftest.txt`: the selftest on that cache, 76 controls detected and 17 positive controls
+    passed, 63 s. Its OTHER_OUTDIR was not made by pin.sh: it is a hard-linked copy of the
+    cache whose manifest was written by pin.sh's manifest step with the checkout at `e710cf5`,
+    which differs from `edeccf5` only in a kit file, so only the `commit` line differs.
+  - `launch-check.txt`: the intended flow under launch.sh, use.sh `--no-replay` with the real
+    `lake` and then `tests/library/check.sh`, rc 0 in 83 s. After it, all 984 pinned files were
+    unchanged; check.sh's builds had created 24 new files, all of the `EvidentStd` modules in
+    `std/.lake`. The no-op `lake build` of use.sh left the copy exactly equal to the manifest.
+    The kernel replay (leanchecker) was not run here, so whether it writes into `.lake` is not
+    recorded.
+  - `mutants.tsv`: three mutants of the kit, each run through the selftest; each made it
+    fail, at the controls listed.
 - `review-fixes/`: `old-kit-controls.sh` runs the controls added by the review fixes against
   the kit at `691514a`; `old-kit.txt` is its output.
 - `rebuild/`: the probes of a leaf module, a widely imported module and a test file.
@@ -192,6 +224,8 @@ for the session's scratch directory, which was substituted into the records.
   does not compare a package's files or git revision with `lake-manifest.json`, and the
   untracked-input check skips `.lake/`. If the cache held one, its files would only be hashed
   like any other cache file.
+- A new file that the command creates is not checked beyond the shadowing rule above; what
+  it contains, and whether a later Lake build would prefer it, is not verified.
 - The working tree is compared with the manifest after the build, after the replay and after
   the command. A file changed and restored between two of these points, or changed after the
   last one, is not seen. The comparison is of bytes; whether Lake or leanchecker would notice

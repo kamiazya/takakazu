@@ -5,8 +5,9 @@
 #   probe.sh OUTDIR CHECKOUT MANIFEST_SHA256 TARGET SCRATCH
 #
 # OUTDIR is a cache that verify.sh accepts for CHECKOUT. TARGET is either a pinned module that is
-# not in a trial package (module mode), or a tracked file outside every library, given as a path
-# with a `/` (file mode, for example tests/library/EntryModules.lean). SCRATCH is an empty
+# not in a trial package (module mode), or a tracked file outside every library and outside
+# what check.sh runs or reads (cachekit.py CHECK_INPUT, which runcheck refuses), given as a
+# path with a `/` (file mode, for example docs/README.md or ./README.md). SCRATCH is an empty
 # directory. OUTDIR and CHECKOUT are only read: the probe works in a scratch worktree of
 # CHECKOUT's commit (SCRATCH/probe), with copies of the cache.
 #   1. verify.sh OUTDIR CHECKOUT MANIFEST_SHA256;
@@ -56,6 +57,9 @@ else
   (cd "$w" && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import cachekit
 sys.exit(1 if cachekit.is_library_source(sys.argv[2], cachekit.library_roots(".")) else 0)' "$kit" "$src") \
     || die "$src is a library source: use module mode"
+  (python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import cachekit
+sys.exit(1 if cachekit.CHECK_INPUT.search(sys.argv[2]) else 0)' "$kit" "$src") \
+    || die "$src is read by check.sh: runcheck refuses a change to it, so step 4 cannot hold"
 fi
 [ -f "$w/$src" ] || die "no source $src for $mod"
 cp -a "$cache/.lake" "$w/.lake"

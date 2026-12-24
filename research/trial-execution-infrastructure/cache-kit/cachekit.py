@@ -38,6 +38,17 @@ Usage:
       After the cache was copied into CHECKOUT: the files of CHECKOUT/.lake and
       CHECKOUT/std/.lake must equal the manifest's `file` lines exactly (same paths, same
       SHA-256, no file missing, no extra file, no symbolic link, no special file).
+  cachekit.py verify-after CACHE CHECKOUT SHA256
+      After a command ran in CHECKOUT (prerun.sh's post-run check): every `file` line of the
+      manifest must still hold in CHECKOUT (same path, same SHA-256: no pinned file removed,
+      replaced or altered). Files that the manifest does not list may have been created (for
+      example check.sh's `lake build` in std/ writes EvidentStd), and each is printed as
+      `new file: <path>`. A new file is refused when it shadows a pinned module: a file under
+      `build/lib/lean/` of `.lake` or `std/.lake` whose module name (the path without
+      `.olean`, `.ilean`, `.trace` and a further `.hash`, dots for slashes) is a `module` line
+      of the manifest. Lean resolves an import through the `build/lib/lean` directories of the
+      packages, so such a file at another package's path could be read instead of the pinned
+      one. Links and special files are refused; an empty directory is printed as a note.
   cachekit.py logcheck CACHE SHA256 LOG
       The post-run log check of an unchanged checkout: there is at least one Lake build section
       (LOG_FORMAT), every section ended with a success line, no job line is outside a section,
@@ -395,6 +406,38 @@ def cmd_verify_copy(cache, checkout, registered):
     return report(bad, f"the copy in the checkout equals the manifest's {len(files)} files")
 
 
+MODULE_FILE = re.compile(r"^(?:std/)?\.lake/build/lib/lean/(.+?)\.(?:olean|ilean|trace)(?:\.hash)?$")
+
+
+def cmd_verify_after(cache, checkout, registered):
+    want, bad = read_manifest(cache, registered)
+    if bad:
+        return report(bad, "")
+    files = {key(l)[1]: l for l in want if l.startswith("file ")}
+    expected = {l.split(" ", 1)[1] for l in want if l.startswith("module ")}
+    rows, problems = tree_files(checkout, CACHE_DIRS)
+    notes = [f"note: {p}" for p in problems if p.startswith("empty directory: ")]
+    bad = [p for p in problems if not p.startswith("empty directory: ")]
+    got = {rel: f"file {h}  {rel}" for rel, h in rows}
+    for rel, line in files.items():
+        if rel not in got:
+            bad.append(f"pinned file missing after the command: {line}")
+        elif got[rel] != line:
+            bad.append(f"pinned file changed after the command: manifest `{line}`, now `{got[rel]}`")
+    new = sorted(rel for rel in got if rel not in files)
+    for rel in new:
+        m = MODULE_FILE.match(rel)
+        if m and m.group(1).replace("/", ".") in expected:
+            bad.append(f"new file shadows the pinned module {m.group(1).replace('/', '.')}: {rel}")
+        else:
+            notes.append(f"new file: {rel}")
+    if not files or not expected:
+        bad.append("the manifest lists no file or no module")
+    for n in notes:
+        print(n)
+    return report(bad, f"every one of the manifest's {len(files)} files is unchanged; {len(new)} new file(s)")
+
+
 def pinned_modules(lines):
     """Modules with a `.trace` under build/lib/lean in the manifest's file lines."""
     mods = set()
@@ -619,6 +662,7 @@ def cmd_runcheck(cache, registered, checkout, log):
 
 def main(argv):
     cmds = {("manifest", 4): cmd_manifest, ("verify", 5): cmd_verify, ("verify-copy", 5): cmd_verify_copy,
+            ("verify-after", 5): cmd_verify_after,
             ("logcheck", 5): cmd_logcheck, ("runcheck", 6): cmd_runcheck}
     f = cmds.get((argv[1] if len(argv) > 1 else "", len(argv)))
     if len(argv) >= 6 and argv[1] == "replay":

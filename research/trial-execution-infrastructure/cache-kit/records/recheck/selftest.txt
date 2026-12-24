@@ -1,0 +1,95 @@
+selftest: cache $SCRATCH/kitpins/main, checkout $SCRATCH/kitmain at edeccf5dc5eebf810156ebcbb7ad3fa3774a793f, manifest sha256 b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837
+positive verify of the unchanged cache and checkout: PASSES (exit 0)
+control flipped byte in .lake/build/lib/lean/Evidentc.olean: DETECTED (exit 1): BAD cache file differs: manifest `file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean`, now `file e1e51a9e8896bb3a9192923ee113445e1714f8b929a41900c95a03dc65e323c1  .lake/build/lib/lean/Evidentc.olean`
+control changed toolchain line (manifest, registered as changed): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.35.0`, now `lean-toolchain leanprover/lean4:v4.36.0`
+control changed toolchain line (checkout): DETECTED (exit 1): BAD toolchain line differs: manifest `lean-toolchain leanprover/lean4:v4.36.0`, now `lean-toolchain leanprover/lean4:v4.35.0`
+control different commit (e710cf5): DETECTED (exit 1): BAD commit differs: manifest `commit edeccf5dc5eebf810156ebcbb7ad3fa3774a793f`, now `commit e710cf5c464390b35d085637e1ae46d3e8cf0f7a`
+control cache pinned at another commit (e710cf5): DETECTED (exit 1): BAD commit differs: manifest `commit e710cf5c464390b35d085637e1ae46d3e8cf0f7a`, now `commit edeccf5dc5eebf810156ebcbb7ad3fa3774a793f`
+control checkout at another root, same commit: DETECTED (exit 1): BAD checkout root differs: manifest `checkout-root $SCRATCH/kitmain`, now `checkout-root $SCRATCH/kitst/w3c`
+positive launch-guard with every variable set: PASSES (exit 0)
+control variable CACHE_DIR unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_DIR is unset or empty
+control variable CACHE_MANIFEST_SHA256 unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_MANIFEST_SHA256 is unset or empty
+control variable CHECKOUT unset: DETECTED (exit 2): launch-guard: REFUSED: required variable CHECKOUT is unset or empty
+control variable PKG_DIR unset: DETECTED (exit 2): launch-guard: REFUSED: required variable PKG_DIR is unset or empty
+control variable CACHE_DIR empty: DETECTED (exit 2): launch-guard: REFUSED: required variable CACHE_DIR is unset or empty
+control cache directory missing: DETECTED (exit 2): launch-guard: REFUSED: the cache directory $SCRATCH/kitst/absent is missing
+control registered digest differs: DETECTED (exit 2): launch-guard: REFUSED: manifest.txt has SHA-256 b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837, not the registered 0000000000000000000000000000000000000000000000000000000000000000
+positive launch-guard passes the checked variables and drops others: PASSES
+control existing package directory research/t7pkg: DETECTED (exit 2): launch-guard: REFUSED: the package directory $SCRATCH/kitst/w4/research/t7pkg already exists (use a fresh checkout)
+control manifest with one entry removed (registered as changed): DETECTED (exit 1): BAD cache file found now but not in the manifest: file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean
+control doctored log: pinned module Evidentc Built: DETECTED (exit 1): BAD pinned module was rebuilt: Evidentc
+positive log check on a log that only replays Evidentc: PASSES (exit 0)
+control cache with an OfferTrial path, listed in its manifest: DETECTED (exit 1): BAD trial path in the cache: .lake/build/lib/lean/OfferTrial
+positive launch.sh with the registered run.env: PASSES (pre-run, stamp, stamp check, use.sh with the fake lake, command ran, post-run checks)
+control run.env: a variable missing (PKG_DIR), file pinned as it is: DETECTED (exit 2): launch: REFUSED: required variable PKG_DIR is missing or empty in run.env
+control run.env: one changed value (LEAN_NUM_THREADS=2), registered pin: DETECTED (exit 2): launch: REFUSED: run.env has SHA-256 b3132001badf7b6f5424682c2ee308684460746a612586ecedae1720045f1c52, not the registered b63a2c39a145f97c8860ac370d24c876059bf57e9d13aaf00677c0e88afef1ab
+control run.env: REQUIRE_CACHE=0: DETECTED (exit 2): launch: REFUSED: REQUIRE_CACHE is not 1
+positive stampcheck with the stamp of the positive launch: PASSES (exit 0)
+control environment: one changed value at the run (LEAN_NUM_THREADS=2): DETECTED (exit 4): stampcheck: REFUSED: variable LEAN_NUM_THREADS is '2' in the environment, '1' in run.env
+control a stamp from another HEAD (e710cf5): DETECTED (exit 4): stampcheck: REFUSED: the checkout's HEAD edeccf5dc5eebf810156ebcbb7ad3fa3774a793f is not the stamp's e710cf5c464390b35d085637e1ae46d3e8cf0f7a
+control run.env changed after the pre-run: DETECTED (exit 4): stampcheck: REFUSED: run.env's digest 8a6ff6dacfeb9f5b54f834889262ce8a21a4e4e072247897420dd6417b694386 is not the registered b63a2c39a145f97c8860ac370d24c876059bf57e9d13aaf00677c0e88afef1ab
+positive stampcheck again with the restored stamp and run.env: PASSES (exit 0)
+control OUTDIR is a symbolic link: DETECTED (exit 1): BAD the cache $SCRATCH/kitst/link-cache is a link, not a directory
+control .lake is a symbolic link: DETECTED (exit 1): BAD .lake is a link, not a directory
+control std is a symbolic link: DETECTED (exit 1): BAD std is a link, not a directory
+control std/.lake is a symbolic link: DETECTED (exit 1): BAD std/.lake is a link, not a directory
+control manifest.txt is a symbolic link: DETECTED (exit 1): BAD manifest.txt is a link, not a regular file
+control a symbolic link deep in .lake (.lake/build/lib/lean/Evidentc.ilean): DETECTED (exit 1): BAD symbolic link: .lake/build/lib/lean/Evidentc.ilean
+control pin's manifest step on a cache whose .lake is a link: DETECTED (exit 1): BAD .lake is a link, not a directory
+control tampered cache with a consistent regenerated manifest: DETECTED (exit 1): BAD manifest.txt has SHA-256 9fefbf77ef939a62ce0390b64139a2e7b596484941087ae80e61bd7dab839393, not the registered b3ca7a2dd4a392acaa2d4d8352954f7565612b300307c08179c19429bfde8837
+control use.sh: the cache changes between verify and copy: DETECTED (exit 1): use: REFUSED: the copy differs from the registered manifest
+positive verify-copy on an exact copy: PASSES (exit 0)
+control verify-copy: an extra file in the copy: DETECTED (exit 1): BAD cache file found now but not in the manifest: file 73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac  .lake/extra.olean
+control verify-copy: a file missing in the copy: DETECTED (exit 1): BAD cache file in the manifest but not found now: file 954633d64d6ee22ad3500e0f010026fc20d5e50b4abd6664c59f91619243fe91  .lake/build/lib/lean/Evidentc.ilean
+control runcheck: empty log: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control runcheck: log without an end line: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control runcheck: nothing changed, build failed: DETECTED (exit 1): BAD nothing changed, and the log shows no completed build (every section must end with a success line)
+control runcheck: a job line after the last end line: DETECTED (exit 1): BAD 1 job line(s) after the last end line (an unterminated build)
+positive runcheck: a no-op build log: PASSES (exit 0)
+control logcheck: empty log: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control logcheck: log without an end line: DETECTED (exit 1): BAD the log has no Lake build section (no end line of LOG_FORMAT)
+control logcheck: nothing changed, build failed: DETECTED (exit 1): BAD a Lake build section did not succeed (section 1)
+control logcheck: a job line after the last end line: DETECTED (exit 1): BAD 1 job line(s) after the last end line (an unterminated build)
+positive logcheck: a no-op build log: PASSES (exit 0)
+control build.log is a directory: DETECTED (exit 1): BAD build.log is a dir, not a regular file
+control pin.log is a symbolic link: DETECTED (exit 1): BAD pin.log is a link, not a regular file
+control an untracked .lean in the checkout (Evidentc/CacheKitStray.lean, under the library's glob): DETECTED (exit 1): BAD an untracked or ignored build input in the checkout: Evidentc/CacheKitStray.lean
+control an untracked .olean in the checkout (tests/stray.olean): DETECTED (exit 1): BAD an untracked or ignored build input in the checkout: tests/stray.olean
+control use.sh: an .olean of the working tree replaced during the build (fake lake): DETECTED (exit 1): use: REFUSED: the working tree differs from the registered manifest after the build
+control launch: a pinned .olean of the working tree replaced after use.sh: DETECTED (exit 5): BAD pinned file changed after the command: manifest `file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean`, now `file 7215ebb2f8181256bfade860e41382d265cee0e746bf8e5be2019d4b579cdf40  .lake/build/lib/lean/Evidentc.olean`
+control launch: a pinned .olean of the working tree removed after use.sh: DETECTED (exit 5): BAD pinned file missing after the command: file ede8586a66322235c627c4f2cb22b0c2617cca817444176a913bbee072d7379c  .lake/build/lib/lean/Evidentc.olean
+positive launch: a new file in std/.lake that is not a pinned module (EvidentStd.olean): PASSES, listed as a new file
+control launch: a new std/.lake/build/lib/lean/Evidentc.olean beside the pinned .lake one: DETECTED (exit 5): BAD new file shadows the pinned module Evidentc: std/.lake/build/lib/lean/Evidentc.olean
+control launch: use.sh run on a copy of the cache elsewhere (same manifest): DETECTED (exit 5): postrun: REFUSED: use.ok names another cache: $SCRATCH/kitst/elsewhere
+control launch: use.ok with another checkout: DETECTED (exit 5): postrun: REFUSED: use.ok names another checkout: /nonexistent/checkout
+control launch: use.ok with another manifest digest: DETECTED (exit 5): postrun: REFUSED: use.ok names another manifest digest
+control launch -- true, no .lake in the checkout: DETECTED (exit 5): postrun: REFUSED: no success stamp of use.sh ($SCRATCH/kitst/tmp-true/use.ok): the run did not use the cache through use.sh
+control launch: use.ok of another launch copied in: DETECTED (exit 5): postrun: REFUSED: use.ok names another run.env digest
+control launch: use.ok with this run.env's digest, but not written after this prerun.ok: DETECTED (exit 5): postrun: REFUSED: use.ok was not written after this run's prerun.ok
+positive runcheck: a change under docs/ only (a note): PASSES (exit 0)
+control runcheck: tests/library/check.sh changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: tests/library/check.sh (refused: run the full check without the cache)
+control runcheck: tests/library/native.txt changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: tests/library/native.txt (refused: run the full check without the cache)
+control runcheck: tests/library/Axioms.lean changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: tests/library/Axioms.lean (refused: run the full check without the cache)
+control runcheck: scripts/check-axioms.py changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: scripts/check-axioms.py (refused: run the full check without the cache)
+control runcheck: scripts/lean-mem.py changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: scripts/lean-mem.py (refused: run the full check without the cache)
+control runcheck: tests/library/boundary.py changed: DETECTED (exit 1): BAD a file that tests/library/check.sh runs or reads differs: tests/library/boundary.py (refused: run the full check without the cache)
+control runcheck: a new file in tests/library/axioms/: DETECTED (exit 1): BAD a new file where tests/library/check.sh reads: tests/library/axioms/CacheKit.New.txt (refused: run the full check without the cache)
+positive preflight-only: PASSES (exit 0)
+positive preflight, then the run with the same run.env: PASSES (continued from the stamp)
+control a second run after one preflight: DETECTED (exit 2): prerun: REFUSED: TRIAL_TMPDIR holds files of another launch (it holds: preflight.used prerun.ok use-lake.log use.ok ); it must be empty, or hold exactly the prerun.ok and preflight.ok of a preflight with this run.env
+positive preflight-only of config A: PASSES (exit 0)
+control a second preflight in the same TRIAL_TMPDIR: DETECTED (exit 2): prerun: REFUSED: TRIAL_TMPDIR is not empty (it holds: preflight.ok prerun.ok ); a preflight needs an empty one
+control preflight of A, run of B (LEAN_NUM_THREADS=2) in its TRIAL_TMPDIR: DETECTED (exit 2): prerun: REFUSED: the preflight in TRIAL_TMPDIR was made for another run.env (digest d05768b7e5e6af5d6ca3cf2ddf20c3f640724c38d894ac8d2aa3ec8732419f5e)
+control preflight of A, prerun.ok replaced by one for B, run of B: DETECTED (exit 2): prerun: REFUSED: the preflight in TRIAL_TMPDIR was made for another run.env (digest d05768b7e5e6af5d6ca3cf2ddf20c3f640724c38d894ac8d2aa3ec8732419f5e)
+control preflight of A, its prerun.ok edited, run of A: DETECTED (exit 2): prerun: REFUSED: prerun.ok is not the stamp that the preflight wrote
+control preflight of A, prerun.ok deleted by hand, run of B: DETECTED (exit 2): prerun: REFUSED: TRIAL_TMPDIR holds files of another launch (it holds: preflight.ok ); it must be empty, or hold exactly the prerun.ok and preflight.ok of a preflight with this run.env
+control manifest step on a cache with 3 of the expected modules: DETECTED (exit 1): BAD expected module not in the cache: Evident
+control a cache with 3 modules, its manifest listing those 3 (registered as changed): DETECTED (exit 1): BAD expected module not in the cache: Evident
+control a cache with an extra module listed in its manifest: DETECTED (exit 1): BAD module in the cache but not expected: Evidentc.CacheKitExtra
+control a format 2 manifest (no module lines), registered as it is: DETECTED (exit 1): BAD format differs: manifest `format cache-kit-manifest 2`, now `format cache-kit-manifest 3`
+control normalize: [117/118] against [116/118] outside a Lake job line: DETECTED (exit 1): < [117/118] check a
+control normalize: [117/118] against [116/118] after a word that is not a Lake icon: DETECTED (exit 1): < info: [117/118] check a
+control normalize: a Lake job total 25 against 26: DETECTED (exit 1): < ✔ [N/25] Built A (T)
+positive normalize: Lake job positions and durations only: PASSES (exit 0)
+positive verify of the unchanged cache and checkout, at the end: PASSES (exit 0)
+selftest: ALL CONTROLS DETECTED

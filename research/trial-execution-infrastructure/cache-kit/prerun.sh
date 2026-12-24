@@ -21,8 +21,12 @@
 #    - use.sh's success stamp TRIAL_TMPDIR/use.ok exists and names this run.env's digest,
 #      CACHE_MANIFEST_SHA256, CACHE_DIR, CHECKOUT and the SHA-256 of this prerun.ok, so a run
 #      whose command never ran use.sh, or ran it with other inputs, fails;
-#    - `cachekit.py verify-copy CACHE_DIR CHECKOUT CACHE_MANIFEST_SHA256`: the working tree's
-#      .lake and std/.lake still equal the registered manifest's files after the command.
+#    - `cachekit.py verify-after CACHE_DIR CHECKOUT CACHE_MANIFEST_SHA256`: every file of the
+#      registered manifest is byte-identical in the working tree's .lake and std/.lake after the
+#      command. New files may have been created (check.sh builds EvidentStd in std/.lake); they
+#      are listed, and one that shadows a pinned module is refused.
+#    The POSTRUN line says whether use.sh ran the kernel replay (`replay yes|no` of use.ok). A
+#    run without the replay passes: --no-replay is the caller's choice.
 #    A nonzero exit of COMMAND is passed on, and the post-run checks are not run.
 set -euo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
@@ -85,6 +89,6 @@ cache=$(cd "$CACHE_DIR" && pwd) co=$(cd "$CHECKOUT" && pwd)
 [ "$(field cache "$use")" = "$cache" ] || post "use.ok names another cache: $(field cache "$use")"
 [ "$(field checkout "$use")" = "$co" ] || post "use.ok names another checkout: $(field checkout "$use")"
 [ "$(field prerun-sha256 "$use")" = "$(sha "$stamp")" ] || post "use.ok was not written after this run's prerun.ok"
-python3 -I "$kit/cachekit.py" verify-copy "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" \
-  || post "the working tree's .lake differs from the registered manifest after the command"
-echo "POSTRUN: PASS (use.ok matches; the working tree equals the manifest's files)"
+python3 -I "$kit/cachekit.py" verify-after "$CACHE_DIR" "$CHECKOUT" "$CACHE_MANIFEST_SHA256" \
+  || post "a pinned file of the working tree's .lake differs from the registered manifest after the command, or a new file shadows a pinned module"
+echo "POSTRUN: PASS (use.ok matches; every pinned file is unchanged; kernel replay $(field replay "$use"))"
