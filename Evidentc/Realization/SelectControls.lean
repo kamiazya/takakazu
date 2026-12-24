@@ -48,9 +48,8 @@ fixtures are those of `Evidentc.Realization.Example`.
    (`direct_chosen_split_borrowing`); the mirrored cases choose `split`
    (`split_chosen_direct_unclaimed`, `split_chosen_direct_borrowing`). The general statement
    is `selectWith_other_subject_not_chosen`, and `borrowing_never_chosen` is its instance.
-6. **A tie.** With no tie rule stated, a tie is refused, for every list of candidates
-   (`tie_refused_by_default`); the positive statement, that the decision is then the tie of
-   the candidates that the objectives leave, is `selectWith_tie`, and
+6. **A tie.** A tie is refused: the decision is the tie of the candidates that the
+   objectives leave (`selectWith_tie`, with its instance `tie_is_the_decision`), and
    `selectWith_chosen_unique` says that a chosen candidate is not tied with another. Its
    hypotheses hold for the fixtures, each checked by the kernel (`tied_best`,
    `tied_decision`). **Two candidates with one subject** (6b): `directAsSplit` is `direct`
@@ -156,7 +155,7 @@ chosen, whatever the other candidates are. -/
 theorem never_chosen {p : Assurance.Profile} {q : Quality.Requirement} {c : Candidate String}
     (h : exclusions q (c.facts p) ≠ []) {ks : List (Candidate String)} (hc : c ∈ ks)
     (d : Option Quality.Metric) : (selectWith .string p q ks).decision ≠ .chosen c.key d :=
-  (selectWith_excluded_not_chosen hc h).1 d
+  selectWith_excluded_not_chosen hc h d
 
 /-- Of two candidates with different names and different subjects, one without a reason to
 exclude it and one with a reason, the first is chosen, in either order. -/
@@ -415,7 +414,7 @@ theorem borrowing_never_chosen {ks : List (Candidate String)} (h : splitWith [di
     (d : Option Quality.Metric) :
     (selectWith .string realizesOver accuracyFirst ks).decision ≠ .chosen "split" d :=
   (selectWith_other_subject_not_chosen (c := splitWith [directClaim]) h
-    (r := realizesRanged) (List.mem_singleton_self _) rfl (by decide)).1 d
+    (r := realizesRanged) (List.mem_singleton_self _) rfl (by decide)) d
 
 -- Evaluated: the whole record, with the requirement as it was asked of `split`.
 #guard selectWith .string realizesOver accuracyFirst
@@ -439,13 +438,6 @@ theorem borrowing_never_chosen {ks : List (Candidate String)} (h : splitWith [di
 
 /-! ## 6. A tie -/
 
-/-- `accuracyOnly` states no tie rule: no decision breaks a tie, for every list of
-candidates and every profile. -/
-theorem tie_refused_by_default (p : Assurance.Profile) (ks : List (Candidate String)) (n : String)
-    (names : List String) :
-    (selectWith .string p accuracyOnly ks).decision ≠ .tieBroken n names :=
-  selectWith_tie_not_broken rfl n names
-
 /-- Whenever `accuracyOnly` leaves two candidates or more, with distinct names, distinct
 subjects and a value of the error for each candidate without a reason, the decision is their
 tie: `selectWith_tie` for this requirement, for every profile and every list of candidates. -/
@@ -456,7 +448,7 @@ theorem tie_is_the_decision (p : Assurance.Profile) {ks : List (Candidate String
     (hk : 2 ≤ (bestCandidates .string p accuracyOnly ks).length) :
     (selectWith .string p accuracyOnly ks).decision =
       .tie ((bestCandidates .string p accuracyOnly ks).map (·.key)) :=
-  selectWith_tie hn hs rfl hv hk
+  selectWith_tie hn hs hv hk
 
 /-- The two fixtures of the tie: `direct` and `split`, each with the claim about its own
 subject. -/
@@ -473,7 +465,7 @@ theorem tied_best : (bestCandidates .string realizesOver accuracyOnly tied).map 
   decide
 
 /-- **The hypotheses of `selectWith_tie` hold for the fixtures**, each checked by the kernel:
-the names and the subjects are distinct, the rule is `refuse`, each candidate without a
+the names and the subjects are distinct, each candidate without a
 reason has a value of the error, and the objective leaves two of them. So the decision is
 their tie. -/
 theorem tied_decision :
