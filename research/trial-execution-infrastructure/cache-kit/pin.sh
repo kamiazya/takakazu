@@ -13,7 +13,9 @@
 #   3. `lake build` there (the default targets), timed, with the peak RSS of the largest child;
 #   4. move .lake and std/.lake into OUTDIR, delete the tree, and write OUTDIR/manifest.txt
 #      (cachekit.py manifest: commit, toolchain line, lean-toolchain and lake-manifest hashes,
-#      toolchain binary hashes, and the SHA-256 of every file of the cache).
+#      toolchain binary hashes, the expected modules, and the SHA-256 of every file of the
+#      cache). The manifest step refuses unless the cache holds exactly the expected modules
+#      (each with a .trace and a .olean): boundary.py's modules of Evident and Evidentc.
 # The build log is OUTDIR/build.log, the summary OUTDIR/pin.log.
 set -euo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
@@ -63,5 +65,5 @@ mv "$b.pin.log" "$out/pin.log"
 # The manifest is computed against the checkout, which is clean and at the archived commit.
 python3 -I "$kit/cachekit.py" manifest "$out" "$co" > "$out/manifest.txt" || die "manifest failed"
 rm -rf "${b:?}"
-echo "cache: $(grep -c '^file ' "$out/manifest.txt") files, $(du -sm "$out" | cut -f1) MB" | tee -a "$out/pin.log"
+echo "cache: $(grep -c '^file ' "$out/manifest.txt") files, $(grep -c '^module ' "$out/manifest.txt") expected modules, $(du -sm "$out" | cut -f1) MB" | tee -a "$out/pin.log"
 echo "manifest sha256: $(sha256sum "$out/manifest.txt" | cut -c1-64)" | tee -a "$out/pin.log"

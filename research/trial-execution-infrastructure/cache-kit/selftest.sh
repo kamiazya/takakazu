@@ -11,7 +11,9 @@
 # file is replaced, not edited in place. A control that changes a manifest registers the changed
 # manifest's own digest, so that only the check under test can refuse it. Scratch checkouts are
 # `git worktree add --detach` of CHECKOUT's repository and are removed at the end. The use.sh
-# control writes CHECKOUT/.lake and CHECKOUT/std/.lake and removes them again; it runs no build.
+# and launch controls write CHECKOUT/.lake and CHECKOUT/std/.lake and remove them again. They
+# run no build: a fake `lake` (section 9) prints Lake's success end line. use.sh refuses while
+# another lake or lean process runs, so run the selftest when no Lean build is running.
 # A control is DETECTED when the tool exits nonzero and its output names the expected reason.
 # Positive controls (the unchanged inputs pass) run first and last.
 set -uo pipefail
@@ -139,10 +141,32 @@ expect "cache with an OfferTrial path, listed in its manifest" "trial path in th
 
 # 9. run.env, launch.sh and the stamp (trial 6 ANALYSIS-2.md, "Design", item 6). Every refused
 #    launch must start no step: the command would create a marker file.
+#    The run.env files put $sc/fakelake first on PATH: a `lake` that only prints a successful
+#    no-op build (Lake's end line), so use.sh runs its copy, checks and stamp without a Lean
+#    build. $sc/fakelake-swap/lake also replaces one copied .olean in the working tree first.
+fake_lake() { # DIR [swap]
+  mkdir -p "$1"
+  { echo '#!/usr/bin/env bash'
+    echo '# A fake lake for the selftest: `lake build` prints a successful no-op build.'
+    echo '[ "${1-}" = build ] || { echo "fake lake: only build" >&2; exit 2; }'
+    [ "${2-}" = swap ] && echo "f=\"\$PWD/$olean\"; cp \"\$f\" \"\$f.new\"; printf x >> \"\$f.new\"; mv -f \"\$f.new\" \"\$f\""
+    echo 'echo "Build completed successfully (249 jobs)."'; } > "$1/lake"
+  chmod +x "$1/lake"
+}
+fake_lake "$sc/fakelake"
+fake_lake "$sc/fakelake-swap" swap
+# The command of a launch that uses the cache: use.sh (fake lake, no replay), then ARG1 touched.
+cat > "$sc/run-use.sh" <<RUN
+#!/usr/bin/env bash
+set -e
+"$kit/use.sh" --no-replay "\$CACHE_DIR" "\$CHECKOUT" "\$CACHE_MANIFEST_SHA256" "\$TRIAL_TMPDIR/use-lake.log"
+touch "\$1"
+RUN
+chmod +x "$sc/run-use.sh"
 envfile() { # FILE TMPDIR [KEY=VALUE overrides; KEY= drops the key]
   local f=$1 t=$2 k; shift 2
   local lines=("CACHE_DIR=$cache" "CACHE_MANIFEST_SHA256=$digest" "CHECKOUT=$co" "PKG_DIR=research/t7pkg"
-    "TRIAL_TMPDIR=$t" "REQUIRE_CACHE=1" "HOME=$HOME" "PATH=$HOME/.elan/bin:/usr/bin:/bin" "LC_ALL=C"
+    "TRIAL_TMPDIR=$t" "REQUIRE_CACHE=1" "HOME=$HOME" "PATH=$sc/fakelake:$HOME/.elan/bin:/usr/bin:/bin" "LC_ALL=C"
     "LEAN_NUM_THREADS=1" "RUSTUP_TOOLCHAIN=1.97.1")
   mkdir -p "$t"; : > "$f"
   for l in "${lines[@]}"; do
@@ -160,9 +184,10 @@ launch_expect() {
 }
 envfile "$sc/run.env" "$sc/tmp-ok"
 pin=$(pin_of "$sc/run.env")
-out=$("$kit/launch.sh" "$sc/run.env" "$pin" -- touch "$(marker ok)" 2>&1); rc=$?
-if [ "$rc" -eq 0 ] && [ -e "$(marker ok)" ] && grep -q '^PRERUN: PASS' <<< "$out" && grep -q '^stampcheck: OK' <<< "$out"
-then echo "positive launch.sh with the registered run.env: PASSES (pre-run, stamp, stamp check, command ran)"
+out=$("$kit/launch.sh" "$sc/run.env" "$pin" -- "$sc/run-use.sh" "$(marker ok)" 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && [ -e "$(marker ok)" ] && grep -q '^PRERUN: PASS' <<< "$out" && grep -q '^stampcheck: OK' <<< "$out" \
+  && grep -q '^POSTRUN: PASS' <<< "$out"
+then echo "positive launch.sh with the registered run.env: PASSES (pre-run, stamp, stamp check, use.sh with the fake lake, command ran, post-run checks)"
 else echo "positive launch.sh: FAILS (exit $rc)"; echo "$out" | sed 's/^/    /' | head -20; fail=1; fi
 envfile "$sc/run-missing.env" "$sc/tmp-m" PKG_DIR=
 launch_expect "run.env: a variable missing (PKG_DIR), file pinned as it is" \
@@ -262,6 +287,127 @@ echo x > "$co/tests/stray.olean"
 expect "an untracked .olean in the checkout (tests/stray.olean)" \
   "untracked or ignored build input in the checkout: tests/stray.olean" "$kit/verify.sh" "$cache" "$co" "$digest"
 rm -f "$co/tests/stray.olean"
+
+# 11. Re-check fixes (README.md, "Launch", "Expected modules", "Checks after a change"). The
+#     controls that need a build use the fake lake of section 9; none runs Lean.
+# 11.1 the working tree after the build and after the command.
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+expect "use.sh: an .olean of the working tree replaced during the build (fake lake)" \
+  "the working tree differs from the registered manifest after the build" \
+  env PATH="$sc/fakelake-swap:$PATH" "$kit/use.sh" --no-replay "$cache" "$co" "$digest" "$sc/use-swapped.log"
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+cat > "$sc/run-use-swap.sh" <<RUN
+#!/usr/bin/env bash
+set -e
+"$sc/run-use.sh" "\$1"
+f="\$CHECKOUT/$olean"; cp "\$f" "\$f.new"; printf x >> "\$f.new"; mv -f "\$f.new" "\$f"
+RUN
+chmod +x "$sc/run-use-swap.sh"
+envfile "$sc/run-swap.env" "$sc/tmp-swap"
+expect "launch: an .olean of the working tree replaced after use.sh" \
+  "the working tree's .lake differs from the registered manifest after the command" \
+  "$kit/launch.sh" "$sc/run-swap.env" "$(pin_of "$sc/run-swap.env")" -- "$sc/run-use-swap.sh" "$(marker swap)"
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+# 11.2 the run must have used the cache through use.sh (its success stamp, bound to this run).
+envfile "$sc/run-true.env" "$sc/tmp-true"
+expect "launch -- true, no .lake in the checkout" "no success stamp of use.sh" \
+  "$kit/launch.sh" "$sc/run-true.env" "$(pin_of "$sc/run-true.env")" -- true
+[ ! -e "$co/.lake" ] || { echo "    control setup: the checkout has a .lake"; fail=1; }
+envfile "$sc/run-forge.env" "$sc/tmp-forge"
+cp "$sc/tmp-ok/use.ok" "$sc/use.ok.other"
+expect "launch: use.ok of another launch copied in" "use.ok names another run.env digest" \
+  "$kit/launch.sh" "$sc/run-forge.env" "$(pin_of "$sc/run-forge.env")" -- cp "$sc/use.ok.other" "$sc/tmp-forge/use.ok"
+envfile "$sc/run-forge2.env" "$sc/tmp-forge2"
+sed "s/^run-env-sha256 .*/run-env-sha256 $(pin_of "$sc/run-forge2.env")/" "$sc/use.ok.other" > "$sc/use.ok.rebound"
+expect "launch: use.ok with this run.env's digest, but not written after this prerun.ok" \
+  "use.ok was not written after this run's prerun.ok" \
+  "$kit/launch.sh" "$sc/run-forge2.env" "$(pin_of "$sc/run-forge2.env")" -- cp "$sc/use.ok.rebound" "$sc/tmp-forge2/use.ok"
+# 11.3 a change of what check.sh runs or reads is refused by runcheck, not noted.
+worktree w11 "$commit"
+positive "runcheck: a change under docs/ only (a note)" bash -c \
+  "echo x >> '$sc/w11/README.md' && python3 -I '$kit/cachekit.py' runcheck '$cache' '$digest' '$sc/w11' '$sc/noop.log'"
+git -C "$sc/w11" checkout -q -- README.md
+for f in tests/library/check.sh tests/library/native.txt tests/library/Axioms.lean scripts/check-axioms.py \
+  scripts/lean-mem.py tests/library/boundary.py; do
+  echo '# cache-kit control' >> "$sc/w11/$f"
+  expect "runcheck: $f changed" "a file that tests/library/check.sh runs or reads differs: $f" \
+    python3 -I "$kit/cachekit.py" runcheck "$cache" "$digest" "$sc/w11" "$sc/noop.log"
+  git -C "$sc/w11" checkout -q -- "$f"
+done
+echo x > "$sc/w11/tests/library/axioms/CacheKit.New.txt"
+expect "runcheck: a new file in tests/library/axioms/" "a new file where tests/library/check.sh reads: tests/library/axioms/CacheKit.New.txt" \
+  python3 -I "$kit/cachekit.py" runcheck "$cache" "$digest" "$sc/w11" "$sc/noop.log"
+rm -f "$sc/w11/tests/library/axioms/CacheKit.New.txt"
+# 11.4 a preflight is continued only by a run with the same run.env.
+envfile "$sc/run-pf.env" "$sc/tmp-pf"
+pfpin=$(pin_of "$sc/run-pf.env")
+positive "preflight-only" "$kit/launch.sh" "$sc/run-pf.env" "$pfpin" --preflight-only
+out=$("$kit/launch.sh" "$sc/run-pf.env" "$pfpin" -- "$sc/run-use.sh" "$(marker pf)" 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && [ -e "$(marker pf)" ] && grep -q 'continuing from the preflight' <<< "$out" \
+  && grep -q '^POSTRUN: PASS' <<< "$out"; then
+  echo "positive preflight, then the run with the same run.env: PASSES (continued from the stamp)"
+else echo "positive preflight, then the run: FAILS (exit $rc)"; echo "$out" | sed 's/^/    /' | head -20; fail=1; fi
+rm -rf "${co:?}/.lake" "${co:?}/std/.lake"
+launch_expect "a second run after one preflight" "holds files of another launch" "$sc/run-pf.env" "$pfpin"
+envfile "$sc/run-pa.env" "$sc/tmp-pa"
+envfile "$sc/run-pb.env" "$sc/tmp-pa" LEAN_NUM_THREADS=2
+pa=$(pin_of "$sc/run-pa.env") pb=$(pin_of "$sc/run-pb.env")
+positive "preflight-only of config A" "$kit/launch.sh" "$sc/run-pa.env" "$pa" --preflight-only
+expect "a second preflight in the same TRIAL_TMPDIR" "a preflight needs an empty one" \
+  "$kit/launch.sh" "$sc/run-pa.env" "$pa" --preflight-only
+launch_expect "preflight of A, run of B (LEAN_NUM_THREADS=2) in its TRIAL_TMPDIR" \
+  "the preflight in TRIAL_TMPDIR was made for another run.env" "$sc/run-pb.env" "$pb"
+cp "$sc/tmp-pa/prerun.ok" "$sc/prerun.ok.a"
+sed "s/^run-env-sha256 .*/run-env-sha256 $pb/" "$sc/prerun.ok.a" > "$sc/tmp-pa/prerun.ok"
+launch_expect "preflight of A, prerun.ok replaced by one for B, run of B" "another run.env" "$sc/run-pb.env" "$pb"
+cp "$sc/prerun.ok.a" "$sc/tmp-pa/prerun.ok"
+sed -i "s/^head .*/head $(printf '0%.0s' {1..40})/" "$sc/tmp-pa/prerun.ok"
+launch_expect "preflight of A, its prerun.ok edited, run of A" "prerun.ok is not the stamp that the preflight wrote" \
+  "$sc/run-pa.env" "$pa"
+rm -f "$sc/tmp-pa/prerun.ok"
+launch_expect "preflight of A, prerun.ok deleted by hand, run of B" "holds files of another launch" "$sc/run-pb.env" "$pb"
+# 11.5 the cache must hold exactly the expected modules recorded at pin time.
+copy m3
+keep=$(grep '^module Evidentc' "$cache/manifest.txt" | head -n 3 | sed 's/^module //')
+for f in $(grep '^file ' "$cache/manifest.txt" | sed 's/^file [0-9a-f]*  //' | grep '/build/lib/lean/'); do
+  m=$(sed -E 's#^(std/)?\.lake/build/lib/lean/##; s#\.(olean|ilean|trace)(\.hash)?$##; s#/#.#g' <<< "$f")
+  grep -qx "$m" <<< "$keep" || rm -f "$sc/m3/$f"
+done
+find "$sc/m3" -depth -type d -empty -delete
+expect "manifest step on a cache with 3 of the expected modules" "expected module not in the cache" \
+  python3 -I "$kit/cachekit.py" manifest "$sc/m3" "$co"
+{ grep -v '^file ' "$cache/manifest.txt" | grep -v '^module '
+  grep '^module Evidentc' "$cache/manifest.txt" | head -n 3
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import cachekit as c
+for r, h in c.tree_files(sys.argv[2], c.CACHE_DIRS)[0]: print(f"file {h}  {r}")' "$kit" "$sc/m3"; } > "$sc/m3.manifest"
+replace "$sc/m3/manifest.txt" cp "$sc/m3.manifest"
+[ "$(grep -c '^module ' "$sc/m3/manifest.txt")" -eq 3 ] || { echo "    control setup: not 3 module lines"; fail=1; }
+expect "a cache with 3 modules, its manifest listing those 3 (registered as changed)" "expected module not in the cache" \
+  "$kit/verify.sh" "$sc/m3" "$co" "$(pin_of "$sc/m3/manifest.txt")"
+copy mx
+mkdir -p "$sc/mx/.lake/build/lib/lean/Evidentc"
+for e in olean ilean trace; do echo x > "$sc/mx/.lake/build/lib/lean/Evidentc/CacheKitExtra.$e"; done
+python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import cachekit as c
+lines = [l for l in open(sys.argv[3] + "/manifest.txt").read().splitlines() if not l.startswith("file ")]
+print("\n".join(lines + [f"file {h}  {r}" for r, h in c.tree_files(sys.argv[2], c.CACHE_DIRS)[0]]))' \
+  "$kit" "$sc/mx" "$cache" > "$sc/mx.manifest"
+replace "$sc/mx/manifest.txt" cp "$sc/mx.manifest"
+expect "a cache with an extra module listed in its manifest" "module in the cache but not expected: Evidentc.CacheKitExtra" \
+  "$kit/verify.sh" "$sc/mx" "$co" "$(pin_of "$sc/mx/manifest.txt")"
+copy f2m
+replace "$sc/f2m/manifest.txt" sed -i 's/^format cache-kit-manifest 3$/format cache-kit-manifest 2/'
+expect "a format 2 manifest (no module lines), registered as it is" "format differs" \
+  "$kit/verify.sh" "$sc/f2m" "$co" "$(pin_of "$sc/f2m/manifest.txt")"
+# 11.6 normalize.sh keeps other programs' counters and Lake's job totals.
+printf '[117/118] check a\n' > "$sc/n-a.log"; printf '[116/118] check a\n' > "$sc/n-b.log"
+expect "normalize: [117/118] against [116/118] outside a Lake job line" "[117/118] check a" \
+  diff <("$kit/normalize.sh" "$sc/n-a.log") <("$kit/normalize.sh" "$sc/n-b.log")
+printf '✔ [3/25] Built A (1ms)\n' > "$sc/n-c.log"; printf '✔ [3/26] Built A (1ms)\n' > "$sc/n-d.log"
+expect "normalize: a Lake job total 25 against 26" "[N/25] Built A" \
+  diff <("$kit/normalize.sh" "$sc/n-c.log") <("$kit/normalize.sh" "$sc/n-d.log")
+printf '✔ [19/25] Built A (5ms)\n' > "$sc/n-e.log"
+positive "normalize: Lake job positions and durations only" \
+  diff <("$kit/normalize.sh" "$sc/n-c.log") <("$kit/normalize.sh" "$sc/n-e.log")
 
 positive "verify of the unchanged cache and checkout, at the end" "$kit/verify.sh" "$cache" "$co" "$digest"
 [ "$(sha256sum < "$cache/manifest.txt" | cut -c1-64)" = "$digest" ] || { echo "the manifest changed"; fail=1; }

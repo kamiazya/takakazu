@@ -9,8 +9,10 @@
 # when a line is malformed, a key is outside the allowlist or repeated, a required key is missing
 # or empty, or REQUIRE_CACHE is not 1. It then starts a clean environment (`env -i`) holding
 # only the file's lines, RUN_ENV_FILE and RUN_ENV_SHA256, and runs prerun.sh in it. prerun.sh
-# runs the pre-run checks, writes the stamp, and starts the run, whose first step is
-# stampcheck.sh. The operator never retypes a variable.
+# runs the pre-run checks, writes the stamp (or continues from a preflight's stamp of the same
+# run.env), runs stampcheck.sh and the command, and then the post-run checks: use.sh's success
+# stamp for this run, and the working tree against the manifest. The operator never retypes a
+# variable.
 set -euo pipefail
 kit=$(cd "$(dirname "$0")" && pwd)
 die() { echo "launch: REFUSED: $*" >&2; exit 2; }

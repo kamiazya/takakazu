@@ -88,6 +88,12 @@ The first run also had a hunk in Lake's job counters (`[9/25]` against `[10/25]`
 - the first `[n/m]` on a line → `[N/M]`;
 - a trailing `(<n>ms)` or `(<n>s)` → `(T)`.
 
+That was normalize.sh when compare.sh ran. It also erased a counter that is not Lake's, and a
+change of Lake's job total. normalize.sh now replaces only the position n of a Lake job line
+(`[n/m]` → `[N/m]`, at the start of a line before the verb) and keeps the total and any other
+`[a/b]`. Applied afterwards to the recorded logs, it gives the same counts: 0, 106 and 140
+lines of diff (not re-recorded in `comparison/`).
+
 After it, the check.sh outputs are byte-identical (0 lines of diff). So the raw diff is not only
 timing lines: one kind of hunk is the names of temporary directories. No verdict line differs.
 The last line in both configurations is `library: boundary, build and the axioms of 2279

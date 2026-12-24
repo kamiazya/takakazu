@@ -9,7 +9,7 @@ Usage:
   cachekit.py manifest CACHE CHECKOUT
       Print the manifest of CACHE (a directory holding `.lake` and optionally `std/.lake`) as
       pinned for CHECKOUT. Lines, in this order:
-        format cache-kit-manifest 2
+        format cache-kit-manifest 3
         commit <40-hex HEAD of CHECKOUT>
         checkout-root <absolute real path of CHECKOUT>
                                      the cache is bound to this root (README.md, "Paths")
@@ -18,9 +18,14 @@ Usage:
                                      under std/ when present
         toolchain <sha256>  <path>   the toolchain's binaries (TOOLCHAIN_FILES), relative to the
                                      toolchain directory that elan uses for that line
+        module <Name>                every module that the pin must hold (EXPECTED_LIBRARIES),
+                                     from the library files of CHECKOUT (`tests/library/
+                                     boundary.py modules`, run on CHECKOUT), sorted
         file <sha256>  <path>        every regular file under CACHE/.lake and CACHE/std/.lake,
                                      sorted by the bytes of the path
-      Exits 1 (printing nothing on stdout) on any problem of `layout` below.
+      Exits 1 (printing nothing on stdout) on any problem of `layout` below, and unless the
+      modules with a `.trace` under build/lib/lean in the cache are exactly the `module` lines,
+      each with a `.olean` there.
   cachekit.py verify CACHE CHECKOUT SHA256
       Compute the manifest as above and compare it with the registered manifest. Every line
       that differs, is missing or is extra is printed as `BAD <reason>`. Also refused: a change
@@ -53,9 +58,15 @@ Usage:
         - a tracked build configuration or artifact file differs (a lakefile, lake-manifest.json,
           lean-toolchain, an `.olean` or `.ilean`), or a tracked `.lean` of a library (a
           `[[lean_lib]]` of a lakefile) that the cache does not pin;
+        - a file that tests/library/check.sh runs or reads (CHECK_INPUT: anything under
+          tests/library/, scripts/check-axioms.py, scripts/lean-mem.py) differs from the pinned
+          commit or is new and not ignored. This is refused, not passed with a note: a run with
+          a changed check is not the check that the comparison was made for, and runcheck cannot
+          run the full check itself. Run the full check without the cache instead;
         - a new `.lean` file exists outside a trial path.
-      A tracked change outside every library (for example under tests/) is printed as a note:
-      no Lake target of the lakefiles reads it, so no module may be rebuilt for it.
+      A tracked change outside every library and outside CHECK_INPUT (for example under docs/)
+      is printed as a note: no Lake target of the lakefiles reads it, so no module may be
+      rebuilt for it.
   cachekit.py replay CACHE SHA256 CHECKOUT OUTDIR [MODULE...]
       Kernel replay of the restored build: `lake env leanchecker --fresh <Module>` in CHECKOUT,
       once per pinned module of the registered manifest (or per MODULE given), sequentially. Each
@@ -86,7 +97,7 @@ import sys
 import time
 from pathlib import Path
 
-FORMAT = "format cache-kit-manifest 2"
+FORMAT = "format cache-kit-manifest 3"
 CACHE_DIRS = (".lake", "std/.lake")
 KIT_FILES = {"manifest.txt", "build.log", "pin.log"}
 META_FILES = ("lean-toolchain", "lake-manifest.json", "std/lean-toolchain", "std/lake-manifest.json")
@@ -94,6 +105,13 @@ META_FILES = ("lean-toolchain", "lake-manifest.json", "std/lean-toolchain", "std
 # pinned library cache (ANALYSIS.md 4.4: "They must hold no trial-package path").
 TRIAL_PATH = re.compile(r"OfferTrial|(^|/)research(/|$)")
 TOOLCHAIN_FILES = ("bin/lean", "bin/lake", "lib/lean/libleanshared.so", "lib/lean/libLake_shared.so")
+# Files that tests/library/check.sh runs or reads besides the library sources and lakefiles.
+CHECK_INPUT = re.compile(r"^(tests/library/|scripts/(check-axioms|lean-mem)\.py$)")
+# The libraries that pin.sh's `lake build` at the root builds: its default target Evidentc
+# (by its globs) and the Evident modules it imports. EvidentStd, a default target of std/ only,
+# is not built (records/COMPARISON.md, "Finding"). The `module` lines are the modules of these
+# libraries that boundary.py finds from their files; any other set in the cache is refused.
+EXPECTED_LIBRARIES = ("Evident", "Evidentc")
 BUILD_INPUT = re.compile(r"(\.(lean|olean|ilean)|(^|/)(lakefile\.(lean|toml)|lake-manifest\.json|lean-toolchain))$")
 JOB = re.compile(r"^\S+ \[\d+/\d+\](?: \(Optional\))? (\w+) (\S+)")
 END_OK = re.compile(r"^(Build completed successfully \(\d+ jobs?\)\.|All targets up-to-date \(\d+ jobs?\)\.|"
@@ -235,13 +253,41 @@ def compute(cache, checkout):
     for t in TOOLCHAIN_FILES:
         p = tdir / t
         lines.append(f"toolchain {sha256(p) if p.is_file() else 'missing'}  {t}")
+    expected, ep = expected_modules(checkout)
+    problems += ep
+    lines += [f"module {m}" for m in expected]
     rows, cp = cache_files(cache)
     problems += cp
     for rel, h in rows or []:
         lines.append(f"file {h}  {rel}")
     if rows is not None and not rows:
         problems.append("the cache holds no file")
+    if rows is not None and not ep:
+        problems += module_problems(expected, [f"file {h}  {rel}" for rel, h in rows])
     return lines, problems
+
+
+def expected_modules(checkout):
+    """(sorted modules of EXPECTED_LIBRARIES found from CHECKOUT's files, problems)."""
+    script = Path(checkout) / "tests/library/boundary.py"
+    if kind(script) != "file":
+        return [], [f"no regular file {script}: the expected modules cannot be listed"]
+    r = subprocess.run([sys.executable, "-I", str(script), "modules", str(checkout)], capture_output=True, text=True)
+    mods = sorted(m for m in r.stdout.split() if m.split(".")[0] in EXPECTED_LIBRARIES)
+    if r.returncode != 0 or not mods:
+        return [], [f"boundary.py modules failed or listed no expected module (exit {r.returncode})"]
+    return mods, []
+
+
+def module_problems(expected, file_lines):
+    """The cache must hold exactly the expected modules: a `.trace` and a `.olean` for each."""
+    pinned = pinned_modules(file_lines)
+    oleans = {re.sub(r"^file [0-9a-f]{64}  (?:std/)?\.lake/build/lib/lean/", "", l) for l in file_lines}
+    bad = [f"expected module not in the cache: {m}" for m in sorted(set(expected) - pinned)]
+    bad += [f"module in the cache but not expected: {m}" for m in sorted(pinned - set(expected))]
+    bad += [f"expected module without a .olean: {m}" for m in sorted(set(expected) & pinned)
+            if m.replace(".", "/") + ".olean" not in oleans]
+    return bad
 
 
 def key(line):
@@ -249,6 +295,8 @@ def key(line):
     k = line.split(" ", 1)[0]
     if k in ("meta", "toolchain", "file"):
         return (k, line.split("  ", 1)[1] if "  " in line else line)
+    if k == "module":
+        return (k, line)
     return (k,)
 
 
@@ -293,7 +341,7 @@ def compare(want, got):
             continue
         what = {"commit": "commit", "checkout-root": "checkout root", "lean-toolchain": "toolchain line",
                 "meta": "pinned input file", "toolchain": "toolchain binary", "file": "cache file",
-                "format": "format"}.get(k[0], k[0])
+                "format": "format", "module": "expected module"}.get(k[0], k[0])
         if g is None:
             bad.append(f"{what} in the manifest but not found now: {w}")
         elif w is None:
@@ -445,7 +493,10 @@ def changed_modules(lines, checkout):
     libs = library_roots(checkout)
     changed, problems, notes = set(), [], []
     for f in diff.splitlines():
-        if f in paths:
+        if CHECK_INPUT.search(f):
+            problems.append(f"a file that tests/library/check.sh runs or reads differs: {f} "
+                            "(refused: run the full check without the cache)")
+        elif f in paths:
             changed.add(paths[f])
         elif BUILD_INPUT.search(f) and not f.endswith(".lean"):
             problems.append(f"a build configuration or artifact file differs: {f}")
@@ -454,7 +505,10 @@ def changed_modules(lines, checkout):
         else:
             notes.append(f"note: a tracked file outside every library differs (no Lake target reads it): {f}")
     for f in new.splitlines():
-        if f.endswith(".lean") and not TRIAL_PATH.search(f):
+        if CHECK_INPUT.search(f):
+            problems.append(f"a new file where tests/library/check.sh reads: {f} "
+                            "(refused: run the full check without the cache)")
+        elif f.endswith(".lean") and not TRIAL_PATH.search(f):
             problems.append(f"a new module source outside a trial path: {f}")
     return changed, problems, notes
 
