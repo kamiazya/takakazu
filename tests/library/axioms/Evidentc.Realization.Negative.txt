@@ -2,7 +2,6 @@
 'Evidentc.Realization.Negative.bitExact_other_subject' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.bitExact_two_ranges' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.direct_not_fit_full' depends on axioms: [propext, Quot.sound]
-'Evidentc.Realization.Negative.direct_not_fit_wgsl' depends on axioms: [propext, Quot.sound]
 'Evidentc.Realization.Negative.fixed_not_fit_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.half_realizes' depends on axioms: [propext]
 'Evidentc.Realization.Negative.idModel.denote_eq' depends on axioms: [propext, Quot.sound]
@@ -39,3 +38,4 @@
 'Evidentc.Realization.Negative.small_weak_claims' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.small_weak_claims_tested' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Realization.Negative.unmetAssurance_kind' does not depend on any axioms
+'Evidentc.Realization.Negative.wgsl_only_not_fit_rust' does not depend on any axioms

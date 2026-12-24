@@ -12,24 +12,31 @@ from a result. This module defines:
 * `Realizes m readIn readOut domain g impl`, the realization relation. Its statement names the
   model `m` as a term, so a proof about another model is not a proof of it;
 * `Interface α`, the interface of a use: the two representations and their readings;
-* `Realization κ m I`, a realization of the model `m` for the interface `I`, with its proof,
-  at a compute site of the consumer's type `κ`. The type is indexed by the model and by the
-  interface. A realization holds an implementation `I.ρ → I.σ` and no reading of its own. It
-  is identified by the term, never by its display name;
+* `Implementation I`, an implementation `I.ρ → I.σ` for the interface `I`, with a label for
+  reports. It has no reading of its own, and the label does not identify it: the term does;
+* `Contract m I`, what is stated of an implementation for the model `m` and the interface
+  `I`: the inputs on which it is stated (`domain`) and the accuracy there. `Contract.Holds c f`
+  is the realization relation for the contract;
+* `Realization m I`, an implementation with a contract and the proof that the contract holds
+  of it. The type is indexed by the model and by the interface: a realization of another
+  model, or for another interface, has another type. It names no compute site and no claim:
+  its proof is about the implementation only;
 * `Need κ α`, what a use requires: its interface, the inputs it supplies, the accuracy and
   the admissible sites. A need names no realization and no claim of one, and asks nothing of
   the evidence: it is the mathematical requirement only;
-* `Fit need r`, that the realization `r`, for the need's interface, serves the need: its
-  domain covers the inputs, its accuracy implies the required one, and its site is
-  admissible;
-* `Fit.meets` and `Fit.serves`, that a realization that fits gives the need's accuracy on the
-  need's inputs.
+* `Fit need c s`, that the contract `c`, for the need's interface, at the site `s`, serves
+  the need: its domain covers the inputs, its accuracy implies the required one, and the site
+  is admissible. The site is an argument: a contract does not choose it;
+* `Fit.meets` and `Fit.serves`, that a realization whose contract fits gives the need's
+  accuracy on the need's inputs;
+* `Fit.of_le`, that a fit is also one for a need that supplies fewer inputs and requires a
+  weaker accuracy, with the same interface and sites.
 
 `Accuracy` is the numeric relation between a result and the model's value, and nothing else:
 the level of the evidence that a use asks for is not stated in this module. The type of the
 compute sites, `κ`, is a parameter: this module names no target. Choosing a realization,
-stating what is asked of the evidence, checking the choice against claims and an
-environment, and generating code from it, are the consumer's: the code that uses this
+choosing its site, stating what is asked of the evidence, checking the choice against claims
+and an environment, and generating code from it, are the consumer's: the code that uses this
 relation states them.
 
 **The use decides the readings.** The readings are part of the need, and a realization that
@@ -44,15 +51,15 @@ the need's own statement, visible in the need.
 implementation on a narrow representation would cover a wider domain vacuously: the second
 conjunct quantifies over representations only.
 
-A need that supplies no input (`space` false everywhere) asks nothing: every realization whose
+A need that supplies no input (`space` false everywhere) asks nothing: every contract whose
 accuracy and site are admissible fits it, and `Fit.meets` holds for it vacuously. This is a
 property of the definitions, not a check that passed.
 
-Whether the claims at hand give the chosen realization's claim the level that is asked is
-decided by the consumer, with the assurance model. This module does not import that model
-and does not say what a claim is about: a realization holds the id of its claim as text, and
-the code that uses this relation computes the subject and the input range that a claim with
-that id must state (for a compiler, from the generated code and the arguments of the use).
+Whether the claims at hand give the chosen realization the level of evidence that is asked is
+decided by the consumer, with the assurance model. This module does not import that model,
+does not say what a claim is about and holds no claim id: the code that uses this relation
+states which claim it reads, and computes the subject and the input range that the claim
+must state (for a compiler, from the generated code and the arguments of the use).
 
 **Limits that remain.**
 
@@ -114,29 +121,41 @@ structure Interface (α : Type) where
   /-- The value of the model that a result stands for. -/
   readOut : σ → Nat
 
-/-- A realization of the model `m` for the interface `I`, at a compute site of type `κ`. The
-model and the interface are indices of the type: a realization of another model, or for
-another interface, has another type. It has no reading of its own. -/
-structure Realization (κ : Type) {α : Type} (m : α → Nat) (I : Interface α) where
-  /-- A name for reports. It does not identify the realization: the term does. -/
-  name : String
-  /-- Where the implementation runs. -/
-  site : κ
-  /-- The id of the assurance claim that records the evidence for `realizes`. The id is text
-  that the author of the realization writes, and by itself it binds nothing: another
-  realization can state the same id. What a claim with this id must be about, and over which
-  inputs, is not a field: the code that uses this relation computes both from the
-  realization it chose and requires them of the claim. -/
-  claim : String
+/-- An implementation for the interface `I`: a function on its representations. It has no
+reading of its own. -/
+structure Implementation {α : Type} (I : Interface α) where
+  /-- The implementation, on the representations of the interface. -/
+  impl : I.ρ → I.σ
+  /-- A label for reports. It does not identify the implementation: the term does. -/
+  label : String
+
+/-- What is stated of an implementation for the model `m` and the interface `I`: the inputs on
+which the accuracy is stated, and the accuracy. The model and the interface are indices of the
+type. -/
+structure Contract {α : Type} (m : α → Nat) (I : Interface α) where
   /-- The inputs on which the accuracy is stated. -/
   domain : α → Prop
   /-- How the results relate to the model's value on `domain`. -/
   accuracy : Accuracy
-  /-- The implementation, on the representations of the interface. -/
-  impl : I.ρ → I.σ
-  /-- The proof that `impl` realizes the model on `domain` with `accuracy`, for the readings
-  of the interface. -/
-  realizes : Realizes m I.readIn I.readOut domain accuracy impl
+
+/-- The contract `c` holds of the function `f`: `f` realizes the model on the contract's domain
+with the contract's accuracy, for the readings of the interface. -/
+def Contract.Holds {α : Type} {m : α → Nat} {I : Interface α} (c : Contract m I)
+    (f : I.ρ → I.σ) : Prop :=
+  Realizes m I.readIn I.readOut c.domain c.accuracy f
+
+/-- A realization of the model `m` for the interface `I`: an implementation, a contract, and the
+proof that the contract holds of the implementation. The model and the interface are indices
+of the type: a realization of another model, or for another interface, has another type. It
+names no compute site and no claim. -/
+structure Realization {α : Type} (m : α → Nat) (I : Interface α) where
+  /-- The implementation. -/
+  impl : Implementation I
+  /-- What is stated of it. -/
+  contract : Contract m I
+  /-- The proof that `impl` realizes the model as `contract` states, for the readings of the
+  interface: `contract.Holds impl.impl`, written out so that its type names the model. -/
+  realizes : Realizes m I.readIn I.readOut contract.domain contract.accuracy impl.impl
 
 /-- What a use requires of a realization of a model on `α`. -/
 structure Need (κ α : Type) where
@@ -149,33 +168,48 @@ structure Need (κ α : Type) where
   /-- The sites at which the use can run the implementation. -/
   sites : κ → Bool
 
-/-- The realization `r`, for the need's interface, serves the need. -/
+/-- The contract `c`, for the need's interface, at the site `s`, serves the need. -/
 structure Fit {κ α : Type} {m : α → Nat} (need : Need κ α)
-    (r : Realization κ m need.interface) : Prop where
+    (c : Contract m need.interface) (s : κ) : Prop where
   /-- The domain covers every input the use supplies. -/
-  covers : ∀ a, need.space a → r.domain a
+  covers : ∀ a, need.space a → c.domain a
   /-- The provided accuracy implies the required one. -/
-  accuracy : r.accuracy.implies need.accuracy = true
+  accuracy : c.accuracy.implies need.accuracy = true
   /-- The site is one the use admits. -/
-  site : need.sites r.site = true
+  site : need.sites s = true
 
-variable {κ α : Type} {m : α → Nat} {need : Need κ α} {r : Realization κ m need.interface}
+variable {κ α : Type} {m : α → Nat} {need : Need κ α}
 
-/-- A realization that fits gives the need's accuracy: on every representation of an input the
-use supplies, the result of the implementation, read as the need reads it, relates to the
-model's value as the need requires. -/
-theorem Fit.meets (f : Fit need r) (x : need.interface.ρ)
-    (h : need.space (need.interface.readIn x)) :
+/-- A realization whose contract fits gives the need's accuracy: on every representation of an
+input the use supplies, the result of the implementation, read as the need reads it, relates
+to the model's value as the need requires. -/
+theorem Fit.meets {r : Realization m need.interface} {s : κ} (f : Fit need r.contract s)
+    (x : need.interface.ρ) (h : need.space (need.interface.readIn x)) :
     need.accuracy.Holds (m (need.interface.readIn x))
-      (need.interface.readOut (r.impl x)) :=
+      (need.interface.readOut (r.impl.impl x)) :=
   Accuracy.implies_sound f.accuracy (r.realizes.2 x (f.covers _ h))
 
-/-- A realization that fits serves every input the use supplies: the input has a
+/-- A realization whose contract fits serves every input the use supplies: the input has a
 representation, and the result on it relates to the model's value as the need requires. -/
-theorem Fit.serves (f : Fit need r) (a : α) (h : need.space a) :
+theorem Fit.serves {r : Realization m need.interface} {s : κ} (f : Fit need r.contract s)
+    (a : α) (h : need.space a) :
     ∃ x, need.interface.readIn x = a ∧
-      need.accuracy.Holds (m a) (need.interface.readOut (r.impl x)) := by
+      need.accuracy.Holds (m a) (need.interface.readOut (r.impl.impl x)) := by
   obtain ⟨x, rfl⟩ := r.realizes.1 a (f.covers a h)
   exact ⟨x, rfl, f.meets x h⟩
+
+/-- A fit is also a fit for a need with the same interface and sites that supplies fewer
+inputs (`space`) and requires a weaker accuracy (`g`, implied by the need's). -/
+theorem Fit.of_le {c : Contract m need.interface} {s : κ} (f : Fit need c s)
+    {space : α → Prop} {g : Accuracy} (hs : ∀ a, space a → need.space a)
+    (hg : need.accuracy.implies g = true) :
+    Fit { need with space := space, accuracy := g } c s where
+  covers a h := f.covers a (hs a h)
+  accuracy := by
+    have hc := f.accuracy
+    revert hc hg
+    cases c.accuracy <;> cases need.accuracy <;> cases g <;>
+      simp [Accuracy.implies] <;> omega
+  site := f.site
 
 end Evident.Computation
