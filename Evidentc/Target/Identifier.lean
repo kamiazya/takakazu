@@ -234,7 +234,8 @@ theorem nodup_map_nameCode (ws : List String) : (ws.map nameCode).Nodup ↔ ws.N
   ⟨List.Pairwise.of_map nameCode (fun _ _ hne e => hne (congrArg nameCode e)),
     fun h => List.Pairwise.map nameCode (fun _ _ hab e => hab (nameCode_inj e)) h⟩
 
-/-- `n` is one of the words `ws`, compared through the codes (`codeMem_nameCode`). -/
+/-- `n` is one of the words `ws`, compared through the codes (`codeMem_nameCode`); compiled code
+compares the strings instead, by a `@[csimp]` replacement. -/
 def wordIn (ws : List String) (n : String) : Bool :=
   codeMem (nameCode n) (ws.map nameCode)
 
@@ -250,7 +251,7 @@ private def wordInImpl (ws : List String) (n : String) : Bool :=
 /-- The rule on every name that the IR checks print: an identifier (`isIdentifier`) that is not
 a predeclared identifier of WGSL (`Wgsl.predeclared`); `validName_eq` states it in these terms.
 The words are compared through their codes (`wordIn`), which `decide +kernel` compares more
-cheaply than strings; compiled code compares the strings (`wordIn_eq_impl`). -/
+cheaply than strings; compiled code compares the strings (a `@[csimp]` replacement). -/
 def validName (n : String) : Bool :=
   isLowerSnake n && !wordIn wgslKeywords n && !wordIn wgslReserved n &&
     !wordIn rustKeywords n && !wordIn rustWeakKeywords n && !wordIn Wgsl.predeclared n
