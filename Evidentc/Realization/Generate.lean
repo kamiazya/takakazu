@@ -342,7 +342,7 @@ theorem Offer.reportDrops_subjects (l : List (CandidateId × DropReason)) :
 claim that `r` supports, at the level asked and without an assumption, such that every claim
 that `r` reads over the same range is so too (`Requirement.Serves`). It filters with the
 library's own test `Requirement.serves`, with the condition of `Requirement.holds`, so that it is
-the same judgment as the check; `Internal.mem_supportingClaims_iff_spec` checks it against
+the same judgment as the check; `mem_supportingClaims_iff_spec` checks it against
 the independent specification `ServesSpec`. -/
 def supportingClaims (claims : List Assurance.Claim) (r : Assurance.Requirement) :
     List Assurance.Claim :=
@@ -407,7 +407,7 @@ inductive Offer.GenerationRefusal where
   | profileUnsupported
 
 /-- The record of the generation from the selection `s`, with the code `code`. -/
-def Offer.recordOf (input : GenerationInput m need conv) (s : Internal.Offer.Selected m need conv)
+def Offer.recordOf (input : GenerationInput m need conv) (s : Offer.Selected m need conv)
     (code : Code) : Offer.GenerationRecord where
   chosen := s.chosen.offer.candidateId
   claim := s.chosen.entry.1.claim
@@ -422,7 +422,7 @@ def Offer.recordOf (input : GenerationInput m need conv) (s : Internal.Offer.Sel
 /-- The plan of the offer that the selection on the collected offers chose passes the check
 with its code. -/
 private theorem check_of_selected {input : GenerationInput m need conv}
-    {os : Collected input.offers} {s : Internal.Offer.Selected m need conv}
+    {os : Collected input.offers} {s : Offer.Selected m need conv}
     (hs : Offer.selectFeasible (input) os = .ok s) :
     Plan.check input.request input.claims input.available s.chosen.plan s.chosen.offer.lowering
       input.range.bounds input.name = .ok s.chosen.code :=
@@ -431,7 +431,7 @@ private theorem check_of_selected {input : GenerationInput m need conv}
 /-- **The code that `Plan.check` returns** for the plan of the offer chosen. The check passes
 (`hc`), so its error branch does not occur. -/
 def Offer.checkedCode (input : GenerationInput m need conv)
-    (s : Internal.Offer.Selected m need conv)
+    (s : Offer.Selected m need conv)
     (hc : Plan.check input.request input.claims input.available s.chosen.plan
       s.chosen.offer.lowering input.range.bounds input.name = .ok s.chosen.code) : Code :=
   match hp : Plan.check input.request input.claims input.available s.chosen.plan
@@ -540,7 +540,7 @@ documents it, from the fields of the claim and of the requirement and from the m
 range (`Domain.Holds`) only. It calls none of `Requirement.serves`, `Requirement.Serves`,
 `Requirement.Supports`, `Requirement.Reads`, `Requirement.covers`, `Claim.sameRange`,
 `Domain.sub`, `Domain.same`, `Status.ble` and `Claim.carried`. The two agree on every
-requirement whose ranges are well-formed (`Internal.mem_supportingClaims_iff_spec`), which every
+requirement whose ranges are well-formed (`mem_supportingClaims_iff_spec`), which every
 satisfied requirement is (`Requirement.WellRanged`). On a range that is not well-formed no
 agreement is stated: `Domain.sub` is a sufficient test of inclusion only. -/
 
@@ -548,7 +548,7 @@ agreement is stated: `Domain.sub` is a sufficient test of inclusion only. -/
 every status reaches `refuted`, every status but `refuted` reaches `unknown`, `tested` and
 `proven` reach `tested`, `assumed` and `proven` reach `assumed`, and only `proven` reaches
 `proven`. -/
-def Internal.LevelSpec : Assurance.Status → Assurance.Status → Prop
+def LevelSpec : Assurance.Status → Assurance.Status → Prop
   | .refuted, _ => True
   | .unknown, s => s ≠ .refuted
   | .tested, s => s = .tested ∨ s = .proven
@@ -557,58 +557,58 @@ def Internal.LevelSpec : Assurance.Status → Assurance.Status → Prop
 
 /-- The range `stated` of a claim covers the range `asked` of a requirement: neither is given,
 or both are and every input of `asked` is an input of `stated`. -/
-def Internal.CoversSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
+def CoversSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
   | none, none => True
   | some D, some E => ∀ x, D.Holds x → E.Holds x
   | _, _ => False
 
 /-- Two ranges are the same: neither is given, or both are and they have the same inputs. -/
-def Internal.SameRangeSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
+def SameRangeSpec : Option Assurance.Domain → Option Assurance.Domain → Prop
   | none, none => True
   | some D, some E => ∀ x, D.Holds x ↔ E.Holds x
   | _, _ => False
 
 /-- The claim `c` meets what `r` asks of each record: its status reaches the level of `r`, it is
 not `assumed`, and it names no assumption. -/
-def Internal.GoodSpec (r : Assurance.Requirement) (c : Assurance.Claim) : Prop :=
-  Internal.LevelSpec r.required c.status ∧ c.status ≠ .assumed ∧ c.assumptions = []
+def GoodSpec (r : Assurance.Requirement) (c : Assurance.Claim) : Prop :=
+  LevelSpec r.required c.status ∧ c.status ≠ .assumed ∧ c.assumptions = []
 
 /-- **The claim `c` serves the requirement `r` among `claims`**, stated from the fields: `c` has
 the claim id and the subject of `r`, its range covers the asked one, it meets what `r` asks, and
 so does every claim of `claims` with that id and subject over the same range as `c`. -/
 def ServesSpec (claims : List Assurance.Claim) (r : Assurance.Requirement)
     (c : Assurance.Claim) : Prop :=
-  c.id = r.claim ∧ c.subject = r.subject ∧ Internal.CoversSpec r.domain c.domain ∧
-    Internal.GoodSpec r c ∧
+  c.id = r.claim ∧ c.subject = r.subject ∧ CoversSpec r.domain c.domain ∧
+    GoodSpec r c ∧
     ∀ d ∈ claims, d.id = r.claim → d.subject = r.subject →
-      Internal.SameRangeSpec d.domain c.domain → Internal.GoodSpec r d
+      SameRangeSpec d.domain c.domain → GoodSpec r d
 
-private theorem levelSpec_iff (l s : Assurance.Status) : Internal.LevelSpec l s ↔ l ≤ s := by
-  cases l <;> cases s <;> simp only [Internal.LevelSpec] <;> decide
+private theorem levelSpec_iff (l s : Assurance.Status) : LevelSpec l s ↔ l ≤ s := by
+  cases l <;> cases s <;> simp only [LevelSpec] <;> decide
 
 private theorem goodSpec_iff (r : Assurance.Requirement) (c : Assurance.Claim) :
-    Internal.GoodSpec r c ↔ r.required ≤ c.status ∧ c.carried = [] := by
-  rw [Assurance.Claim.carried_eq_nil_iff, Internal.GoodSpec, levelSpec_iff]
+    GoodSpec r c ↔ r.required ≤ c.status ∧ c.carried = [] := by
+  rw [Assurance.Claim.carried_eq_nil_iff, GoodSpec, levelSpec_iff]
 
 private theorem coversSpec_iff {r : Assurance.Requirement} {c : Assurance.Claim}
     (hr : Assurance.Domain.wellFormedOpt r.domain = true) :
-    Internal.CoversSpec r.domain c.domain ↔ r.covers c = true := by
+    CoversSpec r.domain c.domain ↔ r.covers c = true := by
   unfold Assurance.Requirement.covers
   cases hrd : r.domain <;> cases hcd : c.domain <;>
-    simp only [Internal.CoversSpec, hrd] at hr ⊢ <;> try decide
+    simp only [CoversSpec, hrd] at hr ⊢ <;> try decide
   exact ⟨Assurance.Domain.sub_complete hr, fun h x => Assurance.Domain.sub_sound h x⟩
 
 private theorem sameRangeSpec_iff {c d : Assurance.Claim}
     (hc : Assurance.Domain.wellFormedOpt c.domain = true)
     (hd : Assurance.Domain.wellFormedOpt d.domain = true) :
-    Internal.SameRangeSpec d.domain c.domain ↔ d.sameRange c = true := by
+    SameRangeSpec d.domain c.domain ↔ d.sameRange c = true := by
   unfold Assurance.Claim.sameRange
   cases hdd : d.domain <;> cases hcd : c.domain <;>
-    simp only [Internal.SameRangeSpec, hdd, hcd] at hc hd ⊢ <;> try decide
+    simp only [SameRangeSpec, hdd, hcd] at hc hd ⊢ <;> try decide
   exact (Assurance.Domain.same_iff_of_wellFormed hd hc).symm
 
 /-- **The supporting claims are those that the specification names**, on well-formed ranges. -/
-theorem Internal.mem_supportingClaims_iff_spec {r : Assurance.Requirement} {k : Assurance.Claim}
+theorem mem_supportingClaims_iff_spec {r : Assurance.Requirement} {k : Assurance.Claim}
     (hw : r.WellRanged claims) :
     k ∈ supportingClaims claims r ↔ k ∈ claims ∧ ServesSpec claims r k := by
   rw [mem_supportingClaims]
@@ -645,9 +645,9 @@ private theorem collect_error_eq {offers : List (Offer m need conv)} {cs : List 
 
 /-- Labels that are a permutation of each other sort to one list. -/
 private theorem sortLabels_perm {l l' : List String} (hp : l.Perm l') :
-    Internal.sortLabels l = Internal.sortLabels l' := by
+    sortLabels l = sortLabels l' := by
   have hle : ∀ l : List String,
-      (Internal.sortLabels l).Pairwise fun a b => Selection.KeyOrder.string.le a b = true :=
+      (sortLabels l).Pairwise fun a b => Selection.KeyOrder.string.le a b = true :=
     fun l =>
     List.pairwise_mergeSort (le := fun a b => Selection.KeyOrder.string.le a b)
       (fun a b c hab hbc => Selection.KeyOrder.string.trans a b c hab hbc)
@@ -660,10 +660,10 @@ private theorem sortLabels_perm {l l' : List String} (hp : l.Perm l') :
 private theorem classify_perm {offers offers' : List (Offer m need conv)}
     (hp : offers.Perm offers') (k : CandidateId) :
     Internal.Offer.classify offers' k = Internal.Offer.classify offers k := by
-  have hw : (Internal.Offer.withId offers k).Perm (Internal.Offer.withId offers' k) := hp.filter _
+  have hw : (Offer.withId offers k).Perm (Offer.withId offers' k) := hp.filter _
   unfold Internal.Offer.classify
-  generalize Internal.Offer.withId offers k = w at hw ⊢
-  generalize Internal.Offer.withId offers' k = w' at hw ⊢
+  generalize Offer.withId offers k = w at hw ⊢
+  generalize Offer.withId offers' k = w' at hw ⊢
   split
   · next o' =>
     rw [List.perm_singleton.1 hw]
@@ -757,14 +757,14 @@ private theorem Offer.feasible?_error {o : Offer m need conv} {d : DropReason}
     (h : o.feasible? input = .error d) :
     ((∃ e ∈ o.entries, e.claim = codeLinkClaim) ∧ d = .reservedClaim codeLinkClaim) ∨
     (o.site ∉ input.available ∧ d = .siteUnavailable o.site) ∨
-    (o.site ∈ input.available ∧ Internal.Offer.fitting o = [] ∧ d = Internal.Offer.fitDrop o) ∨
-    (o.site ∈ input.available ∧ 2 ≤ (Internal.Offer.fitting o).length ∧
-      d = .ambiguous (Internal.Offer.fitting o).length) ∨
-    (o.site ∈ input.available ∧ ∃ e, Internal.Offer.fitting o = [e] ∧
+    (o.site ∈ input.available ∧ Offer.fitting o = [] ∧ d = Internal.Offer.fitDrop o) ∨
+    (o.site ∈ input.available ∧ 2 ≤ (Offer.fitting o).length ∧
+      d = .ambiguous (Offer.fitting o).length) ∨
+    (o.site ∈ input.available ∧ ∃ e, Offer.fitting o = [e] ∧
       ((e.1.proof = none ∧ d = .noProof) ∨
        ∃ pf, e.1.proof = some ⟨pf⟩ ∧
-        ((∃ r, Internal.Offer.code? o input.name = .error r ∧ d = .notGenerated r) ∨
-         ∃ code failing, Internal.Offer.code? o input.name = .ok code ∧
+        ((∃ r, Offer.code? o input.name = .error r ∧ d = .notGenerated r) ∨
+         ∃ code failing, Offer.code? o input.name = .ok code ∧
           Assurance.check input.claims (o.feasibleProfile ⟨e.1, e.2.1⟩ input code) =
             .unmet failing ∧ d = .unmetAssurance failing))) := by
   unfold Offer.feasible? at h
@@ -793,7 +793,7 @@ private theorem Offer.feasible?_error {o : Offer m need conv} {d : DropReason}
       · next fs h1 h2 =>
         cases h
         refine .inr (.inr (.inr (.inl ⟨hav', ?_, rfl⟩)))
-        match hf : Internal.Offer.fitting o with
+        match hf : Offer.fitting o with
         | [] => exact absurd hf h1
         | [x] => exact absurd hf (h2 x)
         | _ :: _ :: _ => simp
@@ -827,7 +827,7 @@ private theorem fitDrop_cases (o : Offer m need conv) :
         rw [hw] at this; cases this
 
 /-- No entry of an offer without fitting entries fits. -/
-private theorem no_fits {o : Offer m need conv} (h0 : Internal.Offer.fitting o = []) :
+private theorem no_fits {o : Offer m need conv} (h0 : Offer.fitting o = []) :
     ∀ e ∈ o.entries, ∀ hf, e.fit ≠ .fits hf := by
   intro e he hf hfe
   obtain ⟨x, hx, -⟩ := Internal.Offer.mem_fitting.2 ⟨he, hf, hfe⟩
@@ -879,7 +879,7 @@ theorem Offer.dropReason?_noFit {o : Offer m need conv}
 /-- **What `ambiguous n` means**: the site is available and `n`, at least two, entries fit. -/
 theorem Offer.dropReason?_ambiguous {o : Offer m need conv} {n : Nat}
     (h : o.feasible? input = .error (.ambiguous n)) :
-    o.site ∈ input.available ∧ (Internal.Offer.fitting o).length = n ∧ 2 ≤ n := by
+    o.site ∈ input.available ∧ (Offer.fitting o).length = n ∧ 2 ≤ n := by
   rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨hav, h2, hd⟩ |
       ⟨-, e, -, ⟨-, hd⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
@@ -889,7 +889,7 @@ theorem Offer.dropReason?_ambiguous {o : Offer m need conv} {n : Nat}
 /-- **What `noProof` means**: the site is available, one entry fits, and it has no proof. -/
 theorem Offer.dropReason?_noProof {o : Offer m need conv}
     (h : o.feasible? input = .error .noProof) :
-    o.site ∈ input.available ∧ ∃ e, Internal.Offer.fitting o = [e] ∧ e.1.proof = none := by
+    o.site ∈ input.available ∧ ∃ e, Offer.fitting o = [e] ∧ e.1.proof = none := by
   rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
       ⟨hav, e, he, ⟨hp, -⟩ | ⟨pf, -, ⟨r, -, hd⟩ | ⟨c, f, -, -, hd⟩⟩⟩ <;> try cases hd
   · rcases fitDrop_cases o with ⟨w, hw, -⟩ | ⟨w, hw, -⟩ | ⟨hw, -⟩ <;> rw [hw] at hd <;>
@@ -928,11 +928,11 @@ the offer's code is not printed, with `r`, which is `notLowerable` or `invalidNa
 `Plan.check` refuses the plan of that entry with `r`, for every request, claims and bounds. -/
 theorem Offer.dropReason?_notGenerated {o : Offer m need conv} {r : Refusal}
     (h : o.feasible? input = .error (.notGenerated r)) :
-    o.site ∈ input.available ∧ Internal.Offer.code? o input.name = .error r ∧
+    o.site ∈ input.available ∧ Offer.code? o input.name = .error r ∧
       ((∃ msg, r = .notLowerable msg) ∨ r = .invalidName input.name) ∧
-      ∃ e, Internal.Offer.fitting o = [e] ∧ ∃ pf, e.1.proof = some ⟨pf⟩ ∧
+      ∃ e, Offer.fitting o = [e] ∧ ∃ pf, e.1.proof = some ⟨pf⟩ ∧
         ∀ req claims b, ∃ rs, Plan.check req claims input.available
-          (Internal.Offer.planOf o ⟨e.1, e.2.1⟩ (Internal.Offer.Fitting.fit e) pf) o.lowering b
+          (Offer.planOf o ⟨e.1, e.2.1⟩ (Offer.Fitting.fit e) pf) o.lowering b
             input.name = .error rs ∧
             r ∈ rs := by
   rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
@@ -942,7 +942,7 @@ theorem Offer.dropReason?_notGenerated {o : Offer m need conv} {r : Refusal}
   · refine ⟨hav, hr, ?_, e, he, pf, hp, fun req claims b =>
       check_of_code?_error (by rw [Internal.Offer.planOf_code?]; exact hr) req claims _ b⟩
     revert hr
-    unfold Internal.Offer.code?
+    unfold Offer.code?
     split
     · split
       · split
@@ -958,7 +958,7 @@ theorem Offer.dropReason?_siteUnavailable {o : Offer m need conv} {s : Site}
     (h : o.feasible? input = .error (.siteUnavailable s)) :
     s = o.site ∧ s ∉ input.available ∧
       ∀ (e : o.Fitting) pf req claims b, ∃ rs, Plan.check req claims input.available
-        (Internal.Offer.planOf o ⟨e.1, e.2.1⟩ (Internal.Offer.Fitting.fit e) pf) o.lowering b
+        (Offer.planOf o ⟨e.1, e.2.1⟩ (Offer.Fitting.fit e) pf) o.lowering b
           input.name = .error rs ∧
         .siteUnavailable s ∈ rs := by
   rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨hav, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
@@ -973,9 +973,9 @@ entry's claim and the further requirements. -/
 theorem Offer.dropReason?_unmetAssurance {o : Offer m need conv}
     {failing : List Assurance.Requirement}
     (h : o.feasible? input = .error (.unmetAssurance failing)) :
-    o.site ∈ input.available ∧ ∃ e, Internal.Offer.fitting o = [e] ∧
+    o.site ∈ input.available ∧ ∃ e, Offer.fitting o = [e] ∧
       ∃ pf, e.1.proof = some ⟨pf⟩ ∧
-      ∃ code, Internal.Offer.code? o input.name = .ok code ∧
+      ∃ code, Offer.code? o input.name = .ok code ∧
         Assurance.check input.claims (o.feasibleProfile ⟨e.1, e.2.1⟩ input code) =
           .unmet failing := by
   rcases Offer.feasible?_error h with ⟨-, hd⟩ | ⟨-, hd⟩ | ⟨-, -, hd⟩ | ⟨-, -, hd⟩ |
@@ -993,9 +993,9 @@ private theorem Offer.feasible?_eq_none_iff {o : Offer m need conv} :
 
 /-- **Each drop is an offer of the input, by its `CandidateId`, with its reason.** -/
 private theorem Offer.mem_dropped {e : CandidateId × DropReason} :
-    e ∈ Internal.Offer.dropped input ↔
+    e ∈ Offer.dropped input ↔
       ∃ o ∈ input.offers, o.candidateId = e.1 ∧ o.feasible? input = .error e.2 := by
-  unfold Internal.Offer.dropped Internal.sortDrops
+  unfold Offer.dropped Internal.sortDrops
   rw [(List.mergeSort_perm _ _).mem_iff]
   unfold Internal.Offer.droppedRaw
   rw [List.mem_filterMap]
@@ -1013,10 +1013,10 @@ private theorem Offer.mem_dropped {e : CandidateId × DropReason} :
 /-- **The drops are the infeasible offers**, by `CandidateId`, as many times as they are given,
 in the order of their keys (a permutation of the order of the input). -/
 private theorem Offer.dropped_names :
-    ((Internal.Offer.dropped input).map (·.1)).Perm
+    ((Offer.dropped input).map (·.1)).Perm
       ((input.offers.filter fun o => (o.feasible? input).toOption.isNone).map
         Offer.candidateId) := by
-  unfold Internal.Offer.dropped Internal.sortDrops
+  unfold Offer.dropped Internal.sortDrops
   refine ((List.mergeSort_perm _ _).map _).trans ?_
   unfold Internal.Offer.droppedRaw
   generalize input.offers = l
@@ -1031,7 +1031,7 @@ private theorem Offer.dropped_names :
 /-! ## The result -/
 
 /-- The checked code is the code of the offer chosen. -/
-private theorem Offer.checkedCode_eq {s : Internal.Offer.Selected m need conv} (hc) :
+private theorem Offer.checkedCode_eq {s : Offer.Selected m need conv} (hc) :
     Offer.checkedCode input s hc = s.chosen.code := by
   unfold Offer.checkedCode
   split
@@ -1041,7 +1041,7 @@ private theorem Offer.checkedCode_eq {s : Internal.Offer.Selected m need conv} (
 /-- **The result of a selection**: when the offers collect to `os` and the selection on them
 returns `s`, the result is its feasible offer, its code and the record. -/
 private theorem Offer.generate_eq_ok {os : Collected input.offers}
-    {s : Internal.Offer.Selected m need conv}
+    {s : Offer.Selected m need conv}
     (hp : input.profile = []) (hos : Collected.of input.offers = .ok os)
     (hs : Offer.selectFeasible (input) os = .ok s) :
     Offer.generate input = .ok ⟨s.chosen, s.chosen.code, Offer.recordOf input s s.chosen.code⟩ := by
@@ -1058,7 +1058,7 @@ private theorem Offer.generate_eq_ok {os : Collected input.offers}
 
 /-- **The refusal of a selection**: when the offers collect to `os` and the selection on them
 refuses with `r`, the refusal is `selection` with its record and drops reported by reference. -/
-private theorem Offer.generate_eq_error {os : Collected input.offers} {r : Internal.Offer.Refused}
+private theorem Offer.generate_eq_error {os : Collected input.offers} {r : Offer.Refused}
     (hp : input.profile = []) (hos : Collected.of input.offers = .ok os)
     (hs : Offer.selectFeasible (input) os = .error r) :
     Offer.generate input =
@@ -1117,7 +1117,7 @@ theorem Offer.generate_ok {g : Offer.Generated m need conv} (h : Offer.generate 
           have hsat : r.Satisfied input.claims := hmet r hr
           exact ⟨supportingClaims_ne_nil hsat, fun k hk =>
             ⟨(mem_supportingClaims.1 hk).1, (mem_supportingClaims.1 hk).2,
-              ((Internal.mem_supportingClaims_iff_spec hsat.2.2).1 hk).2⟩⟩
+              ((mem_supportingClaims_iff_spec hsat.2.2).1 hk).2⟩⟩
         · show match s.chosen.code with
             | .rust f => Plan.toRust? input.request input.claims input.available s.chosen.plan
                 s.chosen.offer.lowering input.range.bounds input.name = .ok f
@@ -1130,7 +1130,7 @@ theorem Offer.generate_ok {g : Offer.Generated m need conv} (h : Offer.generate 
 
 /-- **Every offer that the feasible selection returns gives a result**, with that offer. -/
 private theorem Offer.generate_of_selectFeasible {os : Collected input.offers}
-    {s : Internal.Offer.Selected m need conv} (hp : input.profile = [])
+    {s : Offer.Selected m need conv} (hp : input.profile = [])
     (hos : Collected.of input.offers = .ok os)
     (hs : Offer.selectFeasible (input) os = .ok s) :
     ∃ g, Offer.generate input = .ok g ∧ g.chosen = s.chosen ∧ g.code = s.chosen.code := by
@@ -1188,9 +1188,9 @@ of all of them, and no code is generated. -/
 theorem Offer.generate_collision {cs : List Collision} (hp : input.profile = [])
     (h : Offer.collect input.offers = .error cs) :
     Offer.generate input = .error (.collisions (sortCollisions cs)) ∧
-      ∀ c ∈ cs, 2 ≤ (Internal.Offer.withId input.offers c.id).length ∧
+      ∀ c ∈ cs, 2 ≤ (Offer.withId input.offers c.id).length ∧
         c.labels =
-          Internal.sortLabels ((Internal.Offer.withId input.offers c.id).map (·.label)) := by
+          sortLabels ((Offer.withId input.offers c.id).map (·.label)) := by
   refine ⟨?_, fun c hc => ?_⟩
   · rw [Offer.generate_of_profile_nil hp]
     unfold Offer.generateFrom
@@ -1261,14 +1261,14 @@ theorem Offer.generate_own_support {g : Offer.Generated m need conv}
       (g.chosen.offer.linkRequirement input.request input.range.bounds g.code,
           supportingClaims input.claims
             (g.chosen.offer.linkRequirement input.request input.range.bounds g.code)) ::
-        (Internal.Offer.entryRequirement g.chosen.offer g.chosen.member input.request
+        (Offer.entryRequirement g.chosen.offer g.chosen.member input.request
             input.range.bounds g.code,
-          supportingClaims input.claims (Internal.Offer.entryRequirement g.chosen.offer
+          supportingClaims input.claims (Offer.entryRequirement g.chosen.offer
             g.chosen.member input.request input.range.bounds g.code)) :: rest ∧
       (∀ k ∈ supportingClaims input.claims
           (g.chosen.offer.linkRequirement input.request input.range.bounds g.code),
         k.id = codeLinkClaim ∧ k.subject = some (subject g.chosen.offer.site g.code.print)) ∧
-      ∀ k ∈ supportingClaims input.claims (Internal.Offer.entryRequirement g.chosen.offer
+      ∀ k ∈ supportingClaims input.claims (Offer.entryRequirement g.chosen.offer
           g.chosen.member input.request input.range.bounds g.code),
         k.id = g.record.claim ∧ k.subject = some (subject g.chosen.offer.site g.code.print) := by
   obtain ⟨os, s, -, -, hc, -, hr, -⟩ := Offer.generate_ok h
@@ -1394,7 +1394,7 @@ private theorem eq_of_nodup_map' {β γ : Type} {f : β → γ} :
 
 /-- When the selection returns an offer, no two feasible candidates have one key. -/
 private theorem feasible_keys_nodup {input : GenerationInput m need conv}
-    {c : Collected input.offers} {s : Internal.Offer.Selected m need conv}
+    {c : Collected input.offers} {s : Offer.Selected m need conv}
     (hs : Offer.selectFeasible input c = .ok s) :
     ((Offer.feasibleCandidates (input.withOffers c.offers)).map (·.key)).Nodup := by
   have hok := Internal.Offer.selectFeasible_ok hs
@@ -1409,28 +1409,28 @@ private theorem feasible_keys_nodup {input : GenerationInput m need conv}
 
 /-- The feasible candidate with the key of the offer chosen is the candidate of that offer. -/
 private theorem selected_candidate_eq {input : GenerationInput m need conv}
-    {c : Collected input.offers} {s : Internal.Offer.Selected m need conv}
+    {c : Collected input.offers} {s : Offer.Selected m need conv}
     (hs : Offer.selectFeasible input c = .ok s)
     {k : Selection.Candidate CandidateId}
     (hc : k ∈ Offer.feasibleCandidates (input.withOffers c.offers))
     (hk : k.key = s.chosen.offer.candidateId) :
-    k = Internal.FeasibleOffer.candidate s.chosen input.claims :=
+    k = FeasibleOffer.candidate s.chosen input.claims :=
   eq_of_nodup_map' (feasible_keys_nodup hs) hc
     (List.mem_map_of_mem (Internal.Offer.selectFeasible_ok hs).1) hk
 
 /-- The offer chosen is a feasible candidate without a reason to exclude it. -/
 private theorem selectFeasible_chosen_candidate {input : GenerationInput m need conv}
-    {c : Collected input.offers} {s : Internal.Offer.Selected m need conv}
+    {c : Collected input.offers} {s : Offer.Selected m need conv}
     (hs : Offer.selectFeasible input c = .ok s) :
     exclusions input.quality
-      ((Internal.FeasibleOffer.candidate s.chosen input.claims).facts []) = [] := by
+      ((FeasibleOffer.candidate s.chosen input.claims).facts []) = [] := by
   have hok := Internal.Offer.selectFeasible_ok hs
   have hp : (input.withOffers c.offers).profile = [] := (Internal.Offer.selectFeasible_checks hs).1
   have key : ∀ k ∈ Offer.feasibleCandidates (input.withOffers c.offers),
       k.key = s.chosen.offer.candidateId →
       exclusions input.quality (k.facts []) = [] →
       exclusions input.quality
-        ((Internal.FeasibleOffer.candidate s.chosen input.claims).facts []) = [] :=
+        ((FeasibleOffer.candidate s.chosen input.claims).facts []) = [] :=
     fun k hk hkk he => by rw [← selected_candidate_eq hs hk hkk]; exact he
   rcases hok.2.2.2.2.1 with ⟨d, hd, -⟩ | ⟨ks, hd, -⟩
   · rw [hok.2.2.1, Internal.Offer.feasibleRecord_eq hp] at hd
@@ -1460,8 +1460,8 @@ theorem Offer.generate_within {t : Nat}
   have he := selectFeasible_chosen_candidate hs
   obtain ⟨v, hv, hadm⟩ := (meets_of_exclusions_nil he).2.1 _ hb
   rw [hc]
-  simp [Selection.Facts.value?, Selection.Candidate.facts, Internal.FeasibleOffer.candidate,
-    Internal.Offer.values] at hv
+  simp [Selection.Facts.value?, Selection.Candidate.facts, FeasibleOffer.candidate,
+    Offer.values] at hv
   subst hv
   simpa [Quality.Bound.admits, errorMetric] using hadm
 
@@ -1474,8 +1474,8 @@ theorem Offer.generate_best_first {mt : Metric} {ms : List Metric}
     ∃ os, Collected.of input.offers = .ok os ∧
       ∀ c' ∈ Offer.feasibleCandidates (input.withOffers os.offers),
         exclusions input.quality (c'.facts []) = [] →
-          c'.facts [] = (Internal.FeasibleOffer.candidate g.chosen input.claims).facts [] ∨
-            AtLeastAsGood mt ((Internal.FeasibleOffer.candidate g.chosen input.claims).facts [])
+          c'.facts [] = (FeasibleOffer.candidate g.chosen input.claims).facts [] ∨
+            AtLeastAsGood mt ((FeasibleOffer.candidate g.chosen input.claims).facts [])
               (c'.facts []) := by
   obtain ⟨os, s, hos, hs, hc, -⟩ := Offer.generate_ok h
   refine ⟨os, hos, ?_⟩
@@ -1485,7 +1485,7 @@ theorem Offer.generate_best_first {mt : Metric} {ms : List Metric}
     Internal.Offer.feasibleRecord_eq (input := input.withOffers os.offers)
       (Internal.Offer.selectFeasible_checks hs).1] at hd
   obtain ⟨c, hcm, hck, -, hbest⟩ := selectWith_chosen_best_first hq hd
-  have hce : c = Internal.FeasibleOffer.candidate s.chosen input.claims :=
+  have hce : c = FeasibleOffer.candidate s.chosen input.claims :=
     selected_candidate_eq hs hcm hck
   rw [hc, ← hce]
   exact hbest
@@ -1500,9 +1500,9 @@ theorem Offer.generate_of_only {os : Collected input.offers}
     (hsub : ((Offer.feasibleCandidates (input.withOffers os.offers)).map
       (·.subject)).Nodup)
     (he : exclusions input.quality
-      ((Internal.FeasibleOffer.candidate f input.claims).facts []) = [])
+      ((FeasibleOffer.candidate f input.claims).facts []) = [])
     (hother : ∀ c' ∈ Offer.feasibleCandidates (input.withOffers os.offers),
-      c' ≠ Internal.FeasibleOffer.candidate f input.claims →
+      c' ≠ FeasibleOffer.candidate f input.claims →
         exclusions input.quality (c'.facts []) ≠ [])
     (hr : Offer.reservedClaims (input.withOffers os.offers) = [])
     (hm : Offer.missingObjective (input.withOffers os.offers) = none) :
@@ -1510,7 +1510,7 @@ theorem Offer.generate_of_only {os : Collected input.offers}
   have hd := selectWith_chosen_of_only (o := CandidateId.order) hn hsub
     (List.mem_map_of_mem hf) he hother
   have hd' : (Offer.feasibleRecord (input.withOffers os.offers)).decision =
-      .chosen (Internal.FeasibleOffer.candidate f input.claims).key none := by
+      .chosen (FeasibleOffer.candidate f input.claims).key none := by
     rw [Internal.Offer.feasibleRecord_eq (input := input.withOffers os.offers) hp]
     exact hd
   obtain ⟨s, hs, hk, hnone⟩ :=
@@ -1518,7 +1518,7 @@ theorem Offer.generate_of_only {os : Collected input.offers}
   obtain ⟨g, hg, hgc, -⟩ := Offer.generate_of_selectFeasible hp hos hs
   have hn' : ((Offer.feasibleOffers (input.withOffers os.offers)).map
       (·.offer.candidateId)).Nodup := by
-    simpa [Offer.feasibleCandidates, Internal.FeasibleOffer.candidate, Function.comp_def] using hn
+    simpa [Offer.feasibleCandidates, FeasibleOffer.candidate, Function.comp_def] using hn
   have hsf : s.chosen = f := eq_of_nodup_map' hn' (Internal.Offer.selectFeasible_ok hs).1 hf hk
   obtain ⟨os', s', hos', hs', -, -, hr, -⟩ := Offer.generate_ok hg
   rw [hos] at hos'
@@ -1593,7 +1593,7 @@ the only offer of the input with its `CandidateId`. -/
 theorem Offer.generate_merged {g : Offer.Generated m need conv}
     (h : Offer.generate input = .ok g) :
     g.record.merged = [g.chosen.offer.label] ∧
-      Internal.Offer.withId input.offers g.record.chosen = [g.chosen.offer] := by
+      Offer.withId input.offers g.record.chosen = [g.chosen.offer] := by
   obtain ⟨os, s, -, hs, hc, -, hr, -⟩ := Offer.generate_ok h
   rw [hr, hc]
   have hmem : s.chosen.offer ∈ os.offers := (Internal.Offer.selectFeasible_ok hs).2.1
@@ -1608,7 +1608,7 @@ theorem Offer.generate_meets_request {g : Offer.Generated m need conv}
         r.Satisfied input.claims) ∧
       (g.chosen.offer.linkRequirement input.request input.range.bounds g.code).required =
         input.request.evidence.toStatus ∧
-      (Internal.Offer.entryRequirement g.chosen.offer g.chosen.member input.request
+      (Offer.entryRequirement g.chosen.offer g.chosen.member input.request
         input.range.bounds g.code).required = input.request.evidence.toStatus ∧
       ∀ r ∈ input.request.further, r.requirement.Satisfied input.claims := by
   obtain ⟨os, s, -, hs, hc, hcode, -⟩ := Offer.generate_ok h
@@ -1624,7 +1624,7 @@ are present. -/
 theorem Offer.generate_meets_hard {g : Offer.Generated m need conv}
     (h : Offer.generate input = .ok g) :
     ∀ b ∈ input.quality.hard,
-      ((Internal.FeasibleOffer.candidate g.chosen input.claims).facts []).Meets b := by
+      ((FeasibleOffer.candidate g.chosen input.claims).facts []).Meets b := by
   obtain ⟨os, s, -, hs, hc, -⟩ := Offer.generate_ok h
   rw [hc]
   exact (meets_of_exclusions_nil (selectFeasible_chosen_candidate hs)).2.1

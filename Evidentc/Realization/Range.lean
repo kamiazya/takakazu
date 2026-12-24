@@ -109,8 +109,6 @@ def Cover.refute {c : Contract m need.interface} {a : α} (hm : need.space a)
     (hd : ¬ c.domain a) : Cover need c :=
   .notCovered fun h => hd (h a hm)
 
-namespace Internal
-
 /-- Each interval of `r` is inside the interval of `d` at its position, and there are as many. -/
 def intervalsSub : List Assurance.Interval → List Assurance.Interval → Bool
   | [], [] => true
@@ -130,6 +128,8 @@ private theorem within_of_intervalsSub :
   | _ :: _, [], _, h, _ => by simp [intervalsSub] at h
   | _ :: _, _ :: _, [], _, hw => hw.elim
 
+namespace Internal
+
 /-- When each interval of the range is inside the domain's, the domain covers every input the
 use supplies: the input has a representation (`represented`), its arguments are inside the
 range's intervals (`sound`), so inside the domain's, so it is in the domain. -/
@@ -145,7 +145,7 @@ end Internal
 interval of the domain at its position, and `unknown` otherwise. -/
 def coverCheck {c : Contract m need.interface} (f : RangeForm need conv) (d : DomainForm conv c) :
     Cover need c :=
-  if h : Internal.intervalsSub f.intervals d.intervals = true then
+  if h : intervalsSub f.intervals d.intervals = true then
     .covered (Internal.RangeForm.covers f d h)
   else .unknown
 
@@ -153,7 +153,7 @@ variable {c : Contract m need.interface}
 
 /-- When each interval of the range is inside the domain's, the cover is `covered`. -/
 theorem coverCheck_covered {f : RangeForm need conv} {d : DomainForm conv c}
-    (h : Internal.intervalsSub f.intervals d.intervals = true) :
+    (h : intervalsSub f.intervals d.intervals = true) :
     ∃ hc, coverCheck f d = .covered hc := by
   unfold coverCheck
   split
@@ -162,7 +162,7 @@ theorem coverCheck_covered {f : RangeForm need conv} {d : DomainForm conv c}
 
 /-- Otherwise the cover is `unknown`. -/
 theorem coverCheck_unknown {f : RangeForm need conv} {d : DomainForm conv c}
-    (h : Internal.intervalsSub f.intervals d.intervals = false) : coverCheck f d = .unknown := by
+    (h : intervalsSub f.intervals d.intervals = false) : coverCheck f d = .unknown := by
   unfold coverCheck
   split
   · next h' => rw [h] at h'; cases h'

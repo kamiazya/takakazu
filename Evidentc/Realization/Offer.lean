@@ -24,17 +24,17 @@ implementation and reads no site, so one proof serves every offer of the impleme
   (`FitDecision`: `fits`, `unfit` or `unknown`), its proof when there is one, and the id of the
   claim that records the evidence for it;
 * `Offer`, the implementation, its lowering, the site, the entries and a label for reports;
-* `Internal.Offer.Member` and `Offer.Fitting`, the entries of an offer, and those of them that
+* `Offer.Member` and `Offer.Fitting`, the entries of an offer, and those of them that
   fit: the functions below take an entry of the offer, never one built apart from it;
-* `Internal.Offer.plan?`, the plan of an entry: present exactly when the fit is `fits` and the
+* `Offer.plan?`, the plan of an entry: present exactly when the fit is `fits` and the
   proof is present (`Offer.plan?_some_iff`). An entry with tested evidence only never becomes a
   plan;
-* `Internal.Offer.asks`, what is asked of the claims for an entry: the code link and the entry's
+* `Offer.asks`, what is asked of the claims for an entry: the code link and the entry's
   claim. It omits the request's further requirements: a check built on `asks` alone must add
   them;
-* `Internal.Offer.values`, the values of a fitting entry for a quality requirement, read from
+* `Offer.values`, the values of a fitting entry for a quality requirement, read from
   its contract; an entry that does not fit has none;
-* `Internal.Offer.code?`, the function generated for the offer, from its lowering and its site
+* `Offer.code?`, the function generated for the offer, from its lowering and its site
   only (`Internal.Offer.planOf_code?`); `Internal.Offer.code?_of_candidateId`: two offers with
   one key generate the same code under every name, so the subject of their asks is the same.
 
@@ -375,7 +375,7 @@ structure Offer (m : α → Nat) (need : Need Site α) (conv : Convention need.i
 variable {conv : Convention need.interface}
 
 /-- An entry of the offer `o`: one of its own entries, and not an entry built apart from it. -/
-abbrev Internal.Offer.Member (o : Offer m need conv) : Type :=
+abbrev Offer.Member (o : Offer m need conv) : Type :=
   {e : Entry m need o.impl o.site // e ∈ o.entries}
 
 /-- An entry of the offer `o` whose fit is `fits`. -/
@@ -398,7 +398,7 @@ only. The candidates of a selection (`Offer.toCandidate`) take their subject fro
 function checks no claim and no site.** A function that it returns is not code from a plan
 that passed the check: code for output must come from `Plan.check`, `Plan.toRust?` or
 `Plan.toWgsl?`. -/
-def Internal.Offer.code? (o : Offer m need conv) (name : String) : Except Refusal Code :=
+def Offer.code? (o : Offer m need conv) (name : String) : Except Refusal Code :=
   if Target.validName name then
     match o.lowering.model.toChecked with
     | .ok program =>
@@ -417,13 +417,13 @@ def Internal.Offer.code? (o : Offer m need conv) (name : String) : Except Refusa
 /-- Two offers with one `CandidateId` generate the same code under every name, at one site. -/
 theorem Internal.Offer.code?_of_candidateId {o o' : Offer m need conv}
     (hid : o.candidateId = o'.candidateId) (name : String) :
-    Internal.Offer.code? o name = Internal.Offer.code? o' name ∧ o.site = o'.site := by
+    Offer.code? o name = Offer.code? o' name ∧ o.site = o'.site := by
   simp only [Offer.candidateId, Offer.implId, CandidateId.mk.injEq, ImplId.mk.injEq] at hid
   refine ⟨?_, hid.2⟩
-  simp only [Internal.Offer.code?, hid.1, hid.2]
+  simp only [Offer.code?, hid.1, hid.2]
 
 /-- The plan of an entry of the offer, from its fit and its proof. -/
-def Internal.Offer.planOf (o : Offer m need conv) (e : Internal.Offer.Member o)
+def Offer.planOf (o : Offer m need conv) (e : Offer.Member o)
     (h : Fit need e.1.contract o.site)
     (pf : e.1.contract.Holds o.impl.impl) : Plan m need where
   chosen := ⟨o.impl, e.1.contract, pf⟩
@@ -432,10 +432,10 @@ def Internal.Offer.planOf (o : Offer m need conv) (e : Internal.Offer.Member o)
   fit := h
 
 /-- **The plan of an entry of the offer**, when its fit is `fits` and its proof is present. -/
-def Internal.Offer.plan? (o : Offer m need conv) (e : Internal.Offer.Member o) :
+def Offer.plan? (o : Offer m need conv) (e : Offer.Member o) :
     Option (Plan m need) :=
   match e.1.fit, e.1.proof with
-  | .fits h, some ⟨pf⟩ => some (Internal.Offer.planOf o e h pf)
+  | .fits h, some ⟨pf⟩ => some (Offer.planOf o e h pf)
   | _, _ => none
 
 /-- The claim id of the code link (provisional, Q-i6). -/
@@ -452,7 +452,7 @@ def Offer.linkRequirement (o : Offer m need conv) (req : Request) (b : Bounds ne
 
 /-- The requirement on the claim of an entry of the offer: its claim id, at the ask's level,
 about the code at the offer's site, over the bounds. -/
-def Internal.Offer.entryRequirement (o : Offer m need conv) (e : Internal.Offer.Member o)
+def Offer.entryRequirement (o : Offer m need conv) (e : Offer.Member o)
     (req : Request)
     (b : Bounds need conv) (code : Code) : Assurance.Requirement where
   claim := e.1.claim
@@ -463,9 +463,9 @@ def Internal.Offer.entryRequirement (o : Offer m need conv) (e : Internal.Offer.
 /-- **What is asked of the claims for an entry of the offer**: the code link, then the entry's
 claim. It omits the request's further requirements (`Request.further`): a check built on
 `asks` alone must add them, as `Plan.requirements` does. -/
-def Internal.Offer.asks (o : Offer m need conv) (e : Internal.Offer.Member o) (req : Request)
+def Offer.asks (o : Offer m need conv) (e : Offer.Member o) (req : Request)
     (b : Bounds need conv) (code : Code) : List Assurance.Requirement :=
-  [o.linkRequirement req b code, Internal.Offer.entryRequirement o e req b code]
+  [o.linkRequirement req b code, Offer.entryRequirement o e req b code]
 
 /-- The bound of the error that an accuracy states: `0` when exact. -/
 def errorBound : Accuracy → Nat
@@ -479,28 +479,28 @@ def errorMetric : Quality.Metric := { name := "maxError", lowerIsBetter := true 
 its contract. An entry that does not fit has no values. A proof is not required, so an entry
 with tested evidence can be selected; whether the values must also come from a proven entry,
 when one candidate has several fitting entries, is open (Q-i8). -/
-def Internal.Offer.values (o : Offer m need conv) (e : o.Fitting) : List (Quality.Metric × Nat) :=
+def Offer.values (o : Offer m need conv) (e : o.Fitting) : List (Quality.Metric × Nat) :=
   [(errorMetric, errorBound e.1.contract.accuracy)]
 
 /-! ## Theorems -/
 
 /-- The plan of an entry that fits and has a proof is that of the entry: the offer's
 implementation with the entry's contract, at the offer's site, with the entry's claim id. -/
-private theorem Offer.plan?_eq {o : Offer m need conv} {e : Internal.Offer.Member o}
+private theorem Offer.plan?_eq {o : Offer m need conv} {e : Offer.Member o}
     {h : Fit need e.1.contract o.site} {pf : e.1.contract.Holds o.impl.impl}
     (hf : e.1.fit = .fits h) (hp : e.1.proof = some ⟨pf⟩) :
-    Internal.Offer.plan? o e = some (Internal.Offer.planOf o e h pf) := by
-  unfold Internal.Offer.plan?
+    Offer.plan? o e = some (Offer.planOf o e h pf) := by
+  unfold Offer.plan?
   rw [hf, hp]
 
 /-- **A plan exists for an entry of the offer exactly when** its fit is `fits` and its proof is
 present. -/
-theorem Offer.plan?_some_iff {o : Offer m need conv} {e : Internal.Offer.Member o} :
-    (∃ p, Internal.Offer.plan? o e = some p) ↔
+theorem Offer.plan?_some_iff {o : Offer m need conv} {e : Offer.Member o} :
+    (∃ p, Offer.plan? o e = some p) ↔
       (∃ h, e.1.fit = .fits h) ∧ e.1.proof.isSome := by
   constructor
   · rintro ⟨p, hq⟩
-    unfold Internal.Offer.plan? at hq
+    unfold Offer.plan? at hq
     rcases hf : e.1.fit with h | ⟨why, h⟩ | why <;> rcases hpr : e.1.proof with _ | ⟨pf⟩ <;>
       simp only [hf, hpr] at hq <;> first | exact ⟨⟨h, rfl⟩, rfl⟩ | cases hq
   · rintro ⟨⟨h, hf⟩, hs⟩
@@ -508,17 +508,17 @@ theorem Offer.plan?_some_iff {o : Offer m need conv} {e : Internal.Offer.Member 
     exact ⟨_, Offer.plan?_eq hf hpr⟩
 
 /-- **An entry without a proof has no plan**: tested evidence alone never becomes code. -/
-theorem Internal.Offer.plan?_none_of_proof {o : Offer m need conv} {e : Internal.Offer.Member o}
-    (hp : e.1.proof = none) : Internal.Offer.plan? o e = none := by
-  unfold Internal.Offer.plan?
+theorem Internal.Offer.plan?_none_of_proof {o : Offer m need conv} {e : Offer.Member o}
+    (hp : e.1.proof = none) : Offer.plan? o e = none := by
+  unfold Offer.plan?
   rw [hp]
   cases e.1.fit <;> rfl
 
 /-- **The code link is asked on every ask**, about the code at the offer's site, at the ask's
 level, over the bounds. -/
-theorem Offer.asks_link (o : Offer m need conv) (e : Internal.Offer.Member o) (req : Request)
+theorem Offer.asks_link (o : Offer m need conv) (e : Offer.Member o) (req : Request)
     (b : Bounds need conv) (code : Code) :
-    o.linkRequirement req b code ∈ Internal.Offer.asks o e req b code ∧
+    o.linkRequirement req b code ∈ Offer.asks o e req b code ∧
       (o.linkRequirement req b code).claim = codeLinkClaim ∧
       (o.linkRequirement req b code).subject = some (subject o.site code.print) ∧
       (o.linkRequirement req b code).required = req.evidence.toStatus ∧
@@ -527,18 +527,18 @@ theorem Offer.asks_link (o : Offer m need conv) (e : Internal.Offer.Member o) (r
 
 /-- **The rest of the ask is the plan's requirement on its claim**: for an entry that fits with a
 proof, what `asks` asks besides the code link is `Plan.claimRequirement` of its plan. -/
-theorem Offer.asks_eq (o : Offer m need conv) (e : Internal.Offer.Member o)
+theorem Offer.asks_eq (o : Offer m need conv) (e : Offer.Member o)
     (h : Fit need e.1.contract o.site) (pf : e.1.contract.Holds o.impl.impl) (req : Request)
     (b : Bounds need conv) (code : Code) :
-    Internal.Offer.asks o e req b code =
+    Offer.asks o e req b code =
       [o.linkRequirement req b code,
-        (Internal.Offer.planOf o e h pf).claimRequirement req o.lowering b code] :=
+        (Offer.planOf o e h pf).claimRequirement req o.lowering b code] :=
   rfl
 
 /-- **The values are read from the fitting entry's contract**: its error bound, which bounds the
 distance of every result that the contract's accuracy admits. -/
 private theorem Offer.values_entry (o : Offer m need conv) (e : o.Fitting) :
-    Internal.Offer.values o e = [(errorMetric, errorBound e.1.contract.accuracy)] ∧
+    Offer.values o e = [(errorMetric, errorBound e.1.contract.accuracy)] ∧
       ∀ x v, e.1.contract.accuracy.Holds x v →
         v ≤ x + errorBound e.1.contract.accuracy ∧
           x ≤ v + errorBound e.1.contract.accuracy := by
@@ -548,24 +548,24 @@ private theorem Offer.values_entry (o : Offer m need conv) (e : o.Fitting) :
   | within t => rw [hacc] at hv; exact hv
 
 /-- The function of a plan of an entry is the offer's function. -/
-theorem Internal.Offer.planOf_code? (o : Offer m need conv) (e : Internal.Offer.Member o)
+theorem Internal.Offer.planOf_code? (o : Offer m need conv) (e : Offer.Member o)
     (h : Fit need e.1.contract o.site)
     (pf : e.1.contract.Holds o.impl.impl) (name : String) :
-    (Internal.Offer.planOf o e h pf).code? o.lowering name = Internal.Offer.code? o name := rfl
+    (Offer.planOf o e h pf).code? o.lowering name = Offer.code? o name := rfl
 
 /-- **Two offers with one `CandidateId` generate the same code under every name**, from any
 plans of their entries, at the same site; so the subject `subject site code.print` of their
 asks is the same. The converse is not claimed: the printer is not proved injective. -/
 private theorem Offer.code?_eq_of_candidateId {o o' : Offer m need conv}
-    (hid : o.candidateId = o'.candidateId) (e : Internal.Offer.Member o)
+    (hid : o.candidateId = o'.candidateId) (e : Offer.Member o)
     (h : Fit need e.1.contract o.site) (pf : e.1.contract.Holds o.impl.impl)
-    (e' : Internal.Offer.Member o') (h' : Fit need e'.1.contract o'.site)
+    (e' : Offer.Member o') (h' : Fit need e'.1.contract o'.site)
     (pf' : e'.1.contract.Holds o'.impl.impl) (name : String) :
-    (Internal.Offer.planOf o e h pf).code? o.lowering name =
-        (Internal.Offer.planOf o' e' h' pf').code? o'.lowering name ∧
+    (Offer.planOf o e h pf).code? o.lowering name =
+        (Offer.planOf o' e' h' pf').code? o'.lowering name ∧
       o.site = o'.site := by
   simp only [Offer.candidateId, Offer.implId, CandidateId.mk.injEq, ImplId.mk.injEq] at hid
   refine ⟨?_, hid.2⟩
-  simp only [Plan.code?, Internal.Offer.planOf, hid.1, hid.2]
+  simp only [Plan.code?, Offer.planOf, hid.1, hid.2]
 
 end Evidentc.Realization

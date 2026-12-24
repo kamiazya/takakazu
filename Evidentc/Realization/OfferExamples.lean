@@ -38,7 +38,7 @@ def directAt (s : Site) : Offer scale needSmall wordConvention where
   label := "direct"
 
 /-- The entry of `direct` at `s`, as an entry of its offer. -/
-def directMember (s : Site) : Internal.Offer.Member (directAt s) :=
+def directMember (s : Site) : Offer.Member (directAt s) :=
   ⟨directEntry s, List.mem_singleton_self _⟩
 
 /-- In Rust, the entry of `direct` fits. -/
@@ -48,13 +48,13 @@ theorem directRust_fits : ∃ h, (directEntry .rust).fit = .fits h :=
 
 /-- In Rust, the entry of `direct` has a plan. -/
 theorem directRust_plan :
-    ∃ p, Internal.Offer.plan? (directAt .rust) (directMember .rust) = some p :=
+    ∃ p, Offer.plan? (directAt .rust) (directMember .rust) = some p :=
   Offer.plan?_some_iff.2 ⟨directRust_fits, rfl⟩
 
 /-- In WGSL, which `needSmall` does not admit, the entry is `unfit .site` and has no plan. -/
 theorem directWgsl_no_plan :
     (∃ h, (directEntry .wgsl).fit = .unfit .site h) ∧
-      Internal.Offer.plan? (directAt .wgsl) (directMember .wgsl) = none :=
+      Offer.plan? (directAt .wgsl) (directMember .wgsl) = none :=
   ⟨⟨fun f => absurd f.site (by decide), rfl⟩, rfl⟩
 
 /-- The two offers of `direct` have one implementation and different keys. -/
@@ -71,23 +71,23 @@ def directTestedAt : Offer scale needSmall wordConvention :=
   { directAt .rust with entries := [directTested] }
 
 /-- The tested entry, as an entry of its offer. -/
-def testedMember : Internal.Offer.Member directTestedAt :=
+def testedMember : Offer.Member directTestedAt :=
   ⟨directTested, List.mem_singleton_self _⟩
 
 /-- An entry without a proof has no plan. -/
-theorem tested_no_plan : Internal.Offer.plan? directTestedAt testedMember = none :=
+theorem tested_no_plan : Offer.plan? directTestedAt testedMember = none :=
   Internal.Offer.plan?_none_of_proof rfl
 
 /-- A tested ask also asks the code link, at the level `tested`. -/
 theorem tested_asks_link (b : Bounds needSmall wordConvention) (code : Code) :
-    ∃ r ∈ Internal.Offer.asks directTestedAt testedMember { evidence := .tested, further := [] } b
+    ∃ r ∈ Offer.asks directTestedAt testedMember { evidence := .tested, further := [] } b
         code,
       r.claim = codeLinkClaim ∧ r.required = .tested :=
   ⟨_, (directTestedAt.asks_link _ _ _ _).1, rfl, rfl⟩
 
 /-- The tested entry fits, so it has values for a selection, without a plan. -/
 theorem tested_values :
-    Internal.Offer.values directTestedAt
+    Offer.values directTestedAt
         ⟨directTested, List.mem_singleton_self _, directRust_fits⟩ =
       [(errorMetric, 0)] :=
   rfl
@@ -115,7 +115,7 @@ def splitRust : Offer scale needSmall wordConvention where
 /-- A candidate of the selection from a fitting entry, keyed by the offer's `CandidateId`. -/
 def candidate (o : Offer scale needSmall wordConvention) (e : o.Fitting) (subject : String) :
     Selection.Candidate CandidateId :=
-  { key := o.candidateId, subject, values := Internal.Offer.values o e, claims := [] }
+  { key := o.candidateId, subject, values := Offer.values o e, claims := [] }
 
 theorem splitRust_fits : ∃ h, splitEntry.fit = .fits h :=
   decideFit_fits_iff.2

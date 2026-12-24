@@ -35,7 +35,7 @@ outside one elaboration (Q-i1) and how two lowered models are compared, by a dec
 equality or a digest of their printing (Q-i2). The order of the keys is an argument of
 `selectWith`, a `Selection.KeyOrder K`, and not an instance: it puts the lists of the record in
 order and, under the rule `leastName`, breaks a tie by the least key
-(`Internal.Selection.KeyOrder.least`), so what decides a broken tie is the order the caller
+(`Selection.KeyOrder.least`), so what decides a broken tie is the order the caller
 passed, and no instance search. For names,
 `KeyOrder.string` is `≤` on strings, its least key is `List.min?`
 (`KeyOrder.string_least`) and its order of a list is that of the names
@@ -417,7 +417,7 @@ Relative to the fourth version, where a candidate was identified by its name, a 
 * the decision `duplicateNames` is `duplicateKeys`, and so are the theorems on it
   (`selectWith_duplicateKeys_iff`, `admitted_eq_nil_of_duplicateKeys`,
   `bestCandidates_eq_nil_of_duplicateKeys`, `applyTie_duplicateKeys`), with the keys sorted by
-  `Internal.sortKeys o` where the names were sorted by `sortNames`. `duplicateSubjects` is kept,
+  `sortKeys o` where the names were sorted by `sortNames`. `duplicateSubjects` is kept,
   with the subjects sorted as before: a subject is text, and the printer is not proved injective;
 * `sortByName`, `mem_sortByName` and `sortByName_perm` are `sortByKey o`, `mem_sortByKey` and
   `sortByKey_perm`;
@@ -427,15 +427,14 @@ Relative to the fourth version, where a candidate was identified by its name, a 
   `decideSurvivors_ne_duplicateKeys`, `mem_survivors_sortByKey` and `facts_keys`;
 * two conclusions changed: `selectWith_tieBroken` (and the private `select_tieBroken`)
   concludes `o.le n n' = true` where it concluded `n ≤ n'`, and `applyTie_tieBroken`
-  concludes `Internal.Selection.KeyOrder.least o names = some n` where it concluded
+  concludes `Selection.KeyOrder.least o names = some n` where it concluded
   `names.min? = some n`. For `KeyOrder.string` they are the earlier statements, by
   `KeyOrder.string_le` (`KeyOrder.string.le a b = true ↔ a ≤ b`) and `KeyOrder.string_least`
-  (`Internal.Selection.KeyOrder.least KeyOrder.string l = l.min?`); and `sortKeys_string`
-  gives `Internal.sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
-* new public names: `Selection.KeyOrder` with `KeyOrder.string`, `KeyOrder.string_le`,
-  `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys_string`. The least key
-  `Internal.Selection.KeyOrder.least` and the key sort `Internal.sortKeys` are internal, and
-  the lemmas on them are private.
+  (`Selection.KeyOrder.least KeyOrder.string l = l.min?`); and `sortKeys_string`
+  gives `sortKeys KeyOrder.string = sortNames` for `selectWith_duplicateKeys_iff`;
+* new public names: `Selection.KeyOrder` with `KeyOrder.least`, `KeyOrder.string`,
+  `KeyOrder.string_le`, `KeyOrder.string_least`, `KeyOrder.ofInjective`, and `sortKeys` with
+  `sortKeys_string`. The lemmas on the least key and on the key sort are private.
 -/
 
 namespace Evidentc.Realization
@@ -456,7 +455,7 @@ structure KeyOrder (K : Type) where
   antisymm : ∀ a b, le a b = true → le b a = true → a = b
 
 /-- The least element of a list in the order, `none` for the empty list. -/
-def _root_.Evidentc.Realization.Internal.Selection.KeyOrder.least {K : Type} (o : KeyOrder K) :
+def KeyOrder.least {K : Type} (o : KeyOrder K) :
     List K → Option K
   | [] => none
   | a :: l => some (l.foldl (fun x y => if o.le x y then x else y) a)
@@ -601,7 +600,7 @@ open Selection (KeyOrder Facts Candidate Exclusion Step Decision Record)
 
 variable {K : Type} {o : KeyOrder K}
 
-/-- The fold of `Internal.Selection.KeyOrder.least` gives an element of the list or the start,
+/-- The fold of `Selection.KeyOrder.least` gives an element of the list or the start,
 before every one of them. -/
 private theorem KeyOrder.foldl_least (o : KeyOrder K) :
     ∀ (l : List K) (a : K),
@@ -631,13 +630,13 @@ private theorem KeyOrder.foldl_least (o : KeyOrder K) :
 /-- **The least key**: it is in the list and before every key of the list, and it is the only
 such key. -/
 private theorem KeyOrder.least_eq_some_iff {l : List K} {n : K} :
-    Internal.Selection.KeyOrder.least o l = some n ↔
+    Selection.KeyOrder.least o l = some n ↔
       n ∈ l ∧ ∀ m ∈ l, o.le n m = true := by
   cases l with
-  | nil => simp [Internal.Selection.KeyOrder.least]
+  | nil => simp [Selection.KeyOrder.least]
   | cons a l =>
     obtain ⟨hm, hle, hall⟩ := KeyOrder.foldl_least o l a
-    simp only [Internal.Selection.KeyOrder.least, Option.some.injEq]
+    simp only [Selection.KeyOrder.least, Option.some.injEq]
     constructor
     · rintro rfl
       refine ⟨hm.elim (fun h => by rw [h]; exact List.mem_cons_self ..)
@@ -657,8 +656,8 @@ private theorem KeyOrder.least_eq_some_iff {l : List K} {n : K} :
 
 /-- The least key of a list exists exactly when the list is not empty. -/
 private theorem KeyOrder.least_eq_none_iff {l : List K} :
-    Internal.Selection.KeyOrder.least o l = none ↔ l = [] := by
-  cases l <;> simp [Internal.Selection.KeyOrder.least]
+    Selection.KeyOrder.least o l = none ↔ l = [] := by
+  cases l <;> simp [Selection.KeyOrder.least]
 
 /-- **For names, the order of the keys is `≤`.** -/
 theorem KeyOrder.string_le (a b : String) : KeyOrder.string.le a b = true ↔ a ≤ b := by
@@ -667,11 +666,11 @@ theorem KeyOrder.string_le (a b : String) : KeyOrder.string.le a b = true ↔ a 
 /-- **For names, the least key is the least name** (`List.min?`, the rule `leastName` before
 candidates had keys). -/
 theorem KeyOrder.string_least (l : List String) :
-    Internal.Selection.KeyOrder.least KeyOrder.string l = l.min? := by
+    Selection.KeyOrder.least KeyOrder.string l = l.min? := by
   cases l with
   | nil => rfl
   | cons a l =>
-    simp only [Internal.Selection.KeyOrder.least, List.min?, Option.some.injEq]
+    simp only [Selection.KeyOrder.least, List.min?, Option.some.injEq]
     congr
     funext x y
     simp [KeyOrder.string, min]
@@ -754,7 +753,7 @@ def keptBy : List Metric → List (Facts K) → List (Facts K)
 /-- Step 4: the tie rule. Only a tie is changed, and only by a rule other than `refuse`. -/
 def applyTie (o : KeyOrder K) : TieRule → Decision K → Decision K
   | .leastName, .tie names =>
-    ((Internal.Selection.KeyOrder.least o names).map fun n => Decision.tieBroken n names).getD
+    ((Selection.KeyOrder.least o names).map fun n => Decision.tieBroken n names).getD
       (.tie names)
   | _, d => d
 
@@ -762,20 +761,16 @@ def applyTie (o : KeyOrder K) : TieRule → Decision K → Decision K
 def sortByKey (o : KeyOrder K) (cs : List (Facts K)) : List (Facts K) :=
   cs.mergeSort fun a b => o.le a.key b.key
 
-namespace Internal
-
 /-- Keys in order. -/
 def sortKeys (o : KeyOrder K) (keys : List K) : List K :=
   keys.mergeSort o.le
-
-end Internal
 
 /-- Strings in order: the subjects of the candidates. -/
 def sortNames (names : List String) : List String :=
   names.mergeSort fun a b => decide (a ≤ b)
 
 /-- For names, the keys are put in the order of the names. -/
-theorem sortKeys_string (l : List String) : Internal.sortKeys KeyOrder.string l = sortNames l := rfl
+theorem sortKeys_string (l : List String) : sortKeys KeyOrder.string l = sortNames l := rfl
 
 /-- The selection on candidates with distinct keys, in the order of their keys. -/
 private def selectSorted (o : KeyOrder K) (q : Quality.Requirement) (cs : List (Facts K)) :
@@ -795,9 +790,9 @@ private def select [DecidableEq K] (o : KeyOrder K) (q : Quality.Requirement)
     (cs : List (Facts K)) : Record K :=
   if (cs.map (·.key)).Nodup then selectSorted o q (sortByKey o cs)
   else
-    { profile := none, considered := Internal.sortKeys o (cs.map (·.key)), excluded := [],
+    { profile := none, considered := sortKeys o (cs.map (·.key)), excluded := [],
       comparison := [],
-      decision := .duplicateKeys (repeated (Internal.sortKeys o (cs.map (·.key)))) }
+      decision := .duplicateKeys (repeated (sortKeys o (cs.map (·.key)))) }
 
 /-- **The selection, with the evidence judged by the assurance model under one profile.** The
 profile `p` is given once, for all candidates. The verdict of each candidate is that of
@@ -812,7 +807,7 @@ def selectWith [DecidableEq K] (o : KeyOrder K) (p : Assurance.Profile) (q : Qua
     (cs : List (Candidate K)) :
     (Record K) :=
   if (cs.map (·.key)).Nodup ∧ ¬ (cs.map (·.subject)).Nodup then
-    { profile := some p, considered := Internal.sortKeys o (cs.map (·.key)), excluded := [],
+    { profile := some p, considered := sortKeys o (cs.map (·.key)), excluded := [],
       comparison := [],
       decision := .duplicateSubjects (repeated (sortNames (cs.map (·.subject)))) }
   else { select o q (cs.map (Candidate.facts p)) with profile := some p }
@@ -1146,39 +1141,39 @@ theorem applyTie_chosen {t : TieRule} {d : Decision K} {n : K} {m : Option Metri
     (h : applyTie o t d = .chosen n m) : d = .chosen n m := by
   unfold applyTie at h
   split at h
-  · next names => cases hm : Internal.Selection.KeyOrder.least o names <;> simp [hm] at h
+  · next names => cases hm : Selection.KeyOrder.least o names <;> simp [hm] at h
   · exact h
 
 theorem applyTie_refused_iff {t : TieRule} {d : Decision K} :
     applyTie o t d = .refused ↔ d = .refused := by
   unfold applyTie
   split
-  · next names => cases hm : Internal.Selection.KeyOrder.least o names <;> simp
+  · next names => cases hm : Selection.KeyOrder.least o names <;> simp
   · exact Iff.rfl
 
 theorem applyTie_duplicateKeys {t : TieRule} {d : Decision K} {ns : List K}
     (h : applyTie o t d = .duplicateKeys ns) : d = .duplicateKeys ns := by
   unfold applyTie at h
   split at h
-  · next names => cases hm : Internal.Selection.KeyOrder.least o names <;> simp [hm] at h
+  · next names => cases hm : Selection.KeyOrder.least o names <;> simp [hm] at h
   · exact h
 
 theorem applyTie_duplicateSubjects {t : TieRule} {d : Decision K} {ss : List String}
     (h : applyTie o t d = .duplicateSubjects ss) : d = .duplicateSubjects ss := by
   unfold applyTie at h
   split at h
-  · next names => cases hm : Internal.Selection.KeyOrder.least o names <;> simp [hm] at h
+  · next names => cases hm : Selection.KeyOrder.least o names <;> simp [hm] at h
   · exact h
 
 /-- A decision `tieBroken` comes from a tie, under the rule `leastName`, with the least of
 the tied keys. -/
 theorem applyTie_tieBroken {t : TieRule} {d : Decision K} {n : K} {names : List K}
     (hd : ∀ n ns, d ≠ .tieBroken n ns) (h : applyTie o t d = .tieBroken n names) :
-    t = .leastName ∧ d = .tie names ∧ Internal.Selection.KeyOrder.least o names = some n := by
+    t = .leastName ∧ d = .tie names ∧ Selection.KeyOrder.least o names = some n := by
   unfold applyTie at h
   split at h
   · next ns =>
-    cases hm : Internal.Selection.KeyOrder.least o ns with
+    cases hm : Selection.KeyOrder.least o ns with
     | none => simp [hm] at h
     | some k =>
       simp only [hm, Option.map_some, Option.getD_some, Decision.tieBroken.injEq] at h
@@ -1225,8 +1220,8 @@ theorem sortByKey_perm {cs cs' : List (Facts K)} (hp : cs.Perm cs')
 
 /-- Keys have one order, whatever order they are given in. -/
 private theorem sortKeys_perm (o : KeyOrder K) {l l' : List K} (hp : l.Perm l') :
-    Internal.sortKeys o l = Internal.sortKeys o l' := by
-  have hle : ∀ l : List K, (Internal.sortKeys o l).Pairwise fun a b => o.le a b = true :=
+    sortKeys o l = sortKeys o l' := by
+  have hle : ∀ l : List K, (sortKeys o l).Pairwise fun a b => o.le a b = true :=
     fun l => List.pairwise_mergeSort (le := o.le)
       (fun a b c hab hbc => o.trans a b c hab hbc)
       (fun a b => by rcases o.total a b with h | h <;> simp [h]) l
@@ -1271,7 +1266,7 @@ private theorem select_decision_of_nodup (hn : (cs.map (·.key)).Nodup) :
 
 private theorem select_decision_of_not_nodup (hn : ¬ (cs.map (·.key)).Nodup) :
     (select o q cs).decision =
-      .duplicateKeys (repeated (Internal.sortKeys o (cs.map (·.key)))) := by
+      .duplicateKeys (repeated (sortKeys o (cs.map (·.key)))) := by
   unfold select
   split
   · contradiction
@@ -1454,7 +1449,7 @@ private theorem select_refused_iff :
 occur twice or more, in their order, exactly when a key is that of two candidates. -/
 private theorem select_duplicateKeys_iff {ns : List K} :
     (select o q cs).decision = .duplicateKeys ns ↔
-      ¬ (cs.map (·.key)).Nodup ∧ ns = repeated (Internal.sortKeys o (cs.map (·.key))) := by
+      ¬ (cs.map (·.key)).Nodup ∧ ns = repeated (sortKeys o (cs.map (·.key))) := by
   by_cases hn : (cs.map (·.key)).Nodup
   · rw [select_decision_of_nodup hn]
     exact ⟨fun h => absurd (applyTie_duplicateKeys h) (decideSurvivors_ne_duplicateKeys _ _ _),
@@ -1683,10 +1678,10 @@ theorem selectWith_chosen_best_first {n : K} {d : Option Metric} {m : Metric}
 private theorem selectWith_nodup {dec : Decision K} (hd : (selectWith o p q ks).decision = dec)
     (hne : ∀ ns, dec ≠ .duplicateKeys ns) : (ks.map (·.key)).Nodup := by
   have h := select_duplicateKeys_iff (o := o) (q := q) (cs := ks.map (Candidate.facts p))
-    (ns := repeated (Internal.sortKeys o (ks.map (·.key))))
+    (ns := repeated (sortKeys o (ks.map (·.key))))
   rw [facts_keys] at h
   refine Classical.byContradiction fun hn =>
-    hne (repeated (Internal.sortKeys o (ks.map (·.key)))) ?_
+    hne (repeated (sortKeys o (ks.map (·.key)))) ?_
   rw [← hd, selectWith_select fun hc => hn hc.1]
   exact h.2 ⟨hn, rfl⟩
 
@@ -1820,7 +1815,7 @@ theorem selectWith_refused_iff :
 occur twice or more, in their order, exactly when a key is that of two candidates. -/
 theorem selectWith_duplicateKeys_iff {ns : List K} :
     (selectWith o p q ks).decision = .duplicateKeys ns ↔
-      ¬ (ks.map (·.key)).Nodup ∧ ns = repeated (Internal.sortKeys o (ks.map (·.key))) := by
+      ¬ (ks.map (·.key)).Nodup ∧ ns = repeated (sortKeys o (ks.map (·.key))) := by
   by_cases hc : (ks.map (·.key)).Nodup ∧ ¬ (ks.map (·.subject)).Nodup
   · unfold selectWith
     rw [ite_eq_left hc]
