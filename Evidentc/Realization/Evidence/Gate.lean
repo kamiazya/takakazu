@@ -113,7 +113,13 @@ The **roots** are every constant the command evaluates or asks the kernel to red
    and its theorem is added to the roots of the axiom check (1). One `@[implemented_by]` is not
    a mark: a `T.ctorIdx` whose type and value, and whose target `T.ctorIdx._impl` with its
    value, are equal as terms to what Lean's `mkCtorIdx` builds for `T` (`generatedCtorIdx`,
-   which rebuilds them). The marks are
+   which rebuilds them). Apart from the closure, the **whole environment** is searched for
+   constants outside the core library with a name the compiler gives the declarations it
+   derives from a function `f` and finds by name (`compilerName`: `f._redArg`, `f._boxed`,
+   `f._at_.g.spec_i`, and the numbered `f._closed_i`, `f._lam_i`, `f._elam_i`,
+   `f._boxed_const_i`); each is a mark (`compiler name n`), whether or not the job reaches it,
+   since a hand-written constant of such a name can be what compiled code runs in place of the
+   derived one and no term names it (`ExamplesCompilerNames`). The marks are
    recorded in the report (`markList`), and what was accepted in `trusted`.
 
 ## Two accepted kinds of substitution: a design judgement for review
@@ -148,7 +154,9 @@ modules `coreModules` finds under the toolchain's directory, whose compiled impl
 trusted), a scoped or local `@[implemented_by]` or `@[extern]` no longer active when the
 command runs, such an attribute removed after compilation (a `@[csimp]` is not read from its
 attribute, 4), or compiled code that differs from its declaration without any of
-the marks of 4. What still rests on a name or a shape rather than on a term is also outside it:
+the marks of 4, such as a declaration the compiler finds by a name outside the list of compiler
+names (read from this toolchain's compiler source, not derived from it) or one a metaprogram
+adds to the compiler's state without a constant of the environment. What still rests on a name or a shape rather than on a term is also outside it:
 a trusted partial is recognised by its name, its `._unsafe_rec` companion and its module's
 root name; a generated `_unsafe_rec` by its safety, module, recursion tag and a call to its
 block, so one a metaprogram adds with safety `partial`, a recursion tag and a call to itself is
