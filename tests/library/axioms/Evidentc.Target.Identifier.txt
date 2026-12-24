@@ -9,3 +9,6 @@
 'Evidentc.Target.nodup_map_nameCode' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Evidentc.Target.validName_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Evidentc.Target.Identifier.0.Evidentc.Target.foldr_code_inj' depends on axioms: [propext, Quot.sound]
+'_private.Evidentc.Target.Identifier.0.Evidentc.Target.wordIn_eq_impl' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
