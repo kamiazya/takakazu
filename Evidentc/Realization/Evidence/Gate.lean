@@ -73,10 +73,10 @@ statement depends on them.
    the mark scan reached, depend on no axiom outside `standardAxioms` (`propext`, `Classical.choice`, `Quot.sound`). `sorryAx`, also the
    one an elaboration error leaves behind, the axiom that `native_decide` adds and any declared
    axiom give `fail`. A failure to collect them gives `unchecked`.
-2. **The candidate, in the kernel** (`candidate`): `Job.choose` names the
-   offer it chose (its position in the input's offers) and that offer's `CandidateId.encode`, a
-   list of numbers that is injective (`CandidateId.encode_injective`: the lowered model and the
-   site). The command asks the **kernel** (`Lean.Kernel.isDefEq`, no compiled evaluation)
+2. **The candidate, in the kernel** (`candidate`): `Job.choose` names the offer it chose (its
+   position in the input's offers, which holds the chosen candidate, `Job.choose_ok`) and that
+   offer's encoding, a list of numbers that determines the candidate
+   (`Internal.CandidateId.encode_injective`: the lowered model and the site). The command asks the **kernel** (`Lean.Kernel.isDefEq`, no compiled evaluation)
    whether the encoding the kernel computes for the offer at that position of the constant is
    that list. `true` gives `pass`; `false` gives `fail`; an exception gives `unchecked`.
 3. **The printed text** (`text : TextCheck`), for the text the chosen offer prints under the
@@ -612,7 +612,7 @@ theorem judge_eq {d : Derived input} {inv? : Option Assurance.ClaimInventory}
 
 /-- The encoding of the offer at position `i` of the job's input: what the kernel computes. -/
 def Job.keyAt (job : Job m need conv) (i : Nat) : Option (List Nat) :=
-  (job.input.offers[i]?).map (·.candidateId.encode)
+  (job.input.offers[i]?).map (Internal.CandidateId.encode ·.candidateId)
 
 /-- The text the offer at position `i` prints under the input's name. -/
 def Job.textAt (job : Job m need conv) (i : Nat) : Option String :=
@@ -646,14 +646,15 @@ def Job.choose (job : Job m need conv) : Except String (Nat × Accepted) :=
       match job.input.offers.findIdx? (·.candidateId == g.chosen.offer.candidateId) with
       | none => .error "the chosen offer is not among the input's offers"
       | some i =>
-        .ok (i, { key := g.chosen.offer.candidateId.encode, label := g.chosen.offer.label
+        .ok (i, { key := Internal.CandidateId.encode g.chosen.offer.candidateId
+                  label := g.chosen.offer.label
                   text := g.code.print, digest := Offer.textRef g.code.print
                   outsideInventory := job.submission.inventory.isSome })
 
 /-- **What the one evaluation returns is the generation's**: a submission whose inventory is
 not missing; the derivation `d` of the job; a generation `g` that `Offer.generateDerived`
-returns under every report that passes; the label, the text and the digest of `g`'s code; and,
-at the returned position, the encoding (`Job.keyAt`) and the printed text (`Job.textAt`) that
+returns under every report that passes; the label, the text and the digest of `g`'s code; that
+the offer at the returned position has the chosen candidate; and, at that position, the encoding (`Job.keyAt`) and the printed text (`Job.textAt`) that
 the kernel compares are the returned ones. -/
 theorem Job.choose_ok {job : Job m need conv} {i : Nat} {a : Accepted}
     (h : job.choose = .ok (i, a)) :
@@ -664,7 +665,7 @@ theorem Job.choose_ok {job : Job m need conv} {i : Nat} {a : Accepted}
         Offer.generateDerived d r job.submission.inventory job.submission.refuted =
           .ok ⟨g, d.claims, r⟩) ∧
       a.label = g.chosen.offer.label ∧ a.text = g.code.print ∧ a.digest = Offer.textRef a.text ∧
-      a.key = g.chosen.offer.candidateId.encode ∧
+      (job.input.offers[i]?).map (·.candidateId) = some g.chosen.offer.candidateId ∧
       job.keyAt i = some a.key ∧ job.textAt i = some a.text := by
   unfold Job.choose at h
   split at h
@@ -685,8 +686,9 @@ theorem Job.choose_ok {job : Job m need conv} {i : Nat} {a : Accepted}
         obtain ⟨-, -, -, -, -, -, -, hck, -⟩ := Offer.generate_ok hgen
         have hcode : g.chosen.offer.code? job.input.name = .ok g.code :=
           (Plan.check_ok_iff.1 hck).1
-        refine ⟨hinv, d, g, hd, fun r hr => ?_, rfl, rfl, rfl, rfl, ?_, ?_⟩
+        refine ⟨hinv, d, g, hd, fun r hr => ?_, rfl, rfl, rfl, ?_, ?_, ?_⟩
         · simp [Offer.generateDerived, hr, hg]; rfl
+        · simp [List.getElem?_eq_getElem hlt, hid]
         · simp [Job.keyAt, List.getElem?_eq_getElem hlt, hid]
         · simp [Job.textAt, List.getElem?_eq_getElem hlt,
             (Offer.code?_of_candidateId hid job.input.name).1, hcode]
