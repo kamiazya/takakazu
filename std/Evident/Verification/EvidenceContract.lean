@@ -1,0 +1,1220 @@
+-- SPDX-License-Identifier: MIT OR Apache-2.0
+import Evident.Computation.Realization
+import Evident.Verification.Assurance
+
+/-!
+# Evidence held against a structural contract
+
+A claim of the assurance model (`Assurance.Claim`) records a status about an id, a subject and
+a range. It does not say which implementation, which reading of the inputs, which error
+definition or which accuracy it is about. This module adds that: an `EvidenceContract` names
+everything a piece of evidence is about, and an `EvidenceContract.Evidence` is a contract with
+the claim that records it, tied to it by field invariants.
+
+The module holds three things, and changes none of the definitions of the assurance model:
+
+* **The structural contract check**, `EvidenceContract.Serves e r`: the provided contract `e`
+  gives the required contract `r`. The implementation and the reading of the inputs are equal
+  (as functions: they are compared by proof, never by a name), the subject and the error
+  definition are equal, the accuracy of `e` implies that of `r` (`Accuracy.implies`), the
+  parameter names are equal, the range of `r` lies inside the range of `e`, and `e` needs no
+  environment name that `r` does not allow. It is sound: what `e` states gives what `r` states
+  (`EvidenceContract.serves_sound`). No id is ever a ground for it.
+* **The identity of a claim**, `EvidenceContract.claimId`: the id of the claim of a
+  piece of evidence is computed from the contract's subject, error definition and parameter
+  names, length-prefixed, and nothing else; the type of `Evidence` enforces it (`id_eq`).
+  Contracts that serve one another share it (`EvidenceContract.claimId_of_serves`), so every
+  record of a family, refutations included, is read by the requirement of any member of the
+  family. The id selects what is read; it grants nothing. Reading only the records filed under
+  the id (`EvidenceContract.hit`) decides exactly as reading all of them: for the alternative
+  rule always (`EvidenceContract.admitsW2o_hit_iff`), and for the current rule at every
+  required status but `refuted` (`EvidenceContract.admits_hit_iff`).
+* **Two decision rules over the same records.** `EvidenceContract.Admits` is the current rule:
+  some record serves the contract structurally, its own claim serves the requirement of the
+  contract by `Requirement.Serves`, and the requirement is satisfied over every claim at hand
+  by `Requirement.SatisfiedAllowing`, the assurance model's rule as it stands.
+  `EvidenceContract.AdmitsW2o` is an alternative that a consumer opts into by
+  calling it; no definition of the assurance model refers to it. It keeps the witness and the
+  well-formed ranges of the current rule, drops the defeat of a witness by a weaker record over
+  the same range, and replaces the refutation clause: a refuted record blocks only when the
+  required contract implies its contract (implementation, reading of the inputs, subject, error
+  definition and parameter names equal, the required accuracy implies the refuted one), and
+  their ranges are not provably disjoint (`EvidenceContract.ImpliedOverlap`).
+
+Every piece of evidence is well-formed (`EvidenceContract.WF`): one interval for each
+parameter name, distinct names, and one coordinate for each interval on every input. So the
+range a claim states is the range its contract states, and a `proven` claim holds on every
+point of it (`EvidenceContract.Evidence.holds_on_claim_domain`); a contract that a record
+serves is well-formed too (`EvidenceContract.Serves.wf`).
+
+## What is proved about the two rules
+
+* **Conservativity.** Every admission of the current rule is one of the alternative rule, at
+  every required status but `refuted` (`EvidenceContract.admitsW2o_of_admits`).
+* **Where they differ, and why.** When the alternative rule admits and the current rule
+  refuses, its witness is defeated in the current rule either by a record over the same range
+  that does not reach the level, or by a refutation that the assurance model applies but whose
+  contract the required one does not imply (`EvidenceContract.admitsW2o_not_admits`). The
+  controls at the end of this module show that each kind occurs: a true tested record of a
+  weaker contract beside a proof, an estimate beside a tested record, a refutation of a
+  contract with a stronger accuracy, and a refutation under another reading of the inputs.
+* **Adding valid evidence.** Adding a record that is not refuted, over a well-formed range or
+  none, never turns an admission of the alternative rule into a refusal; the added record's
+  truth is not assumed (`EvidenceContract.admitsW2o_of_add`). The current rule does not have
+  this property: a control adds an estimate that refutes nothing and turns an admission into a
+  refusal.
+* **Refutations.** A refuted record whose contract the required one implies, the environment
+  apart, blocks both rules (`EvidenceContract.not_admitsW2o_of_refuted_implied`,
+  `EvidenceContract.not_admits_of_refuted_implied`), and so does a refuted record whose ranges
+  only overlap (`EvidenceContract.not_admitsW2o_of_implied_overlap`,
+  `EvidenceContract.not_admits_of_implied_overlap`).
+* **Safety.** An admission at `proven` gives what the required contract states
+  (`EvidenceContract.holds_of_admitsW2o_proven`); an admitted contract is well-formed
+  (`EvidenceContract.wf_of_admitsW2o`); an admission has a witness that serves, reaches the
+  level and carries only allowed names (`EvidenceContract.witness_of_admitsW2o`); a
+  requirement over an ill-formed range, or a record read under the requirement's id over an
+  ill-formed range, refuses (`EvidenceContract.not_admitsW2o_of_illFormed`,
+  `EvidenceContract.not_admitsW2o_of_illFormed_record`); and a control shows that both rules
+  refuse each misuse: a weaker accuracy, another error definition, a wider range, another
+  implementation under another or the same subject, another reading of the inputs under either
+  label, an environment that is not allowed, a supporting claim about another function, and the
+  same through the fast path.
+* **Agreement on one record.** On a list of one record the two rules agree, at every required
+  status but `refuted` (`EvidenceContract.admitsW2o_singleton_iff`).
+* **What both keep.** Controls show that a refutation over a narrower range, a refutation of a
+  weaker contract and a refutation over a range that only overlaps the ask's block both rules,
+  and that a refutation over a disjoint range blocks neither.
+
+The controls are private theorems over finite fixtures: they show that each case occurs, not
+how often it does. They use a toy model (`n / 2` on natural numbers) and toy implementations,
+chosen so that the truth of every ask is proved (`EvidenceContract.Holds`), never inferred
+from a rule.
+
+## Limits
+
+* The required status is an `Assurance.Status`. At `refuted`, which every status reaches, the
+  assurance model lets refutations pass and the alternative rule does not; the theorems that
+  compare the rules exclude it.
+* The error definition is a label. Only `EvidenceContract.modelError` has a meaning in
+  `EvidenceContract.Holds`: the model's value, compared by the accuracy on the numbers that the
+  interface reads. Contracts with another label are compared by equality of labels only.
+* The reading of the inputs (`coords`) maps a representation to integer coordinates, one for
+  each parameter name, which the range bounds. A consumer whose calling convention passes other
+  data states the coordinates it bounds.
+* The id is the length-prefixed serialisation of three fields. That it is injective is not
+  proved; the rules do not need it for their safety, since `Serves` and `ImpliedOverlap`
+  compare the fields themselves.
+* A record may be false: the invariants tie a claim to its contract, and a `proven` claim to a
+  proof of the contract (`Evidence.sound`), but a `tested` or `refuted` claim is the issuer's
+  word.
+* Both rules ask for proofs that functions are equal, so neither is decided by evaluation alone;
+  the controls decide the remaining, decidable parts (`EvidenceContract.admitsB`,
+  `EvidenceContract.witB`).
+* Well-formedness asks for one coordinate for each interval on every input. A reading whose
+  number of coordinates depends on the input has no well-formed contract.
+
+This module does not change `Requirement.Serves`, `Requirement.SatisfiedWith` or
+`Requirement.Refutes`.
+-/
+
+namespace Evident.Verification
+
+open Evident.Computation
+open Evident.Verification.Assurance
+
+variable {α : Type}
+
+/-- A contract about one implementation under one reading of its inputs: the subject and the
+implementation, the reading of an input as integer coordinates (with a label used in records
+only), the error definition, the accuracy, the parameter names with one interval for each, and
+the environment names it needs. The model `m` and the interface `I` are indices of the type. -/
+structure EvidenceContract (m : α → Nat) (I : Interface α) where
+  /-- What the claims about this contract name as their subject. -/
+  subject : String
+  /-- The implementation the contract is about. -/
+  impl : I.ρ → I.σ
+  /-- The coordinates of an input that the range bounds, one for each parameter name. -/
+  coords : I.ρ → List Int
+  /-- A label of `coords`, for records only. It is never compared. -/
+  convName : String
+  /-- What "error" means; only `EvidenceContract.modelError` has a meaning in `Holds`. -/
+  errorDef : String
+  /-- How the results relate to the model's value. -/
+  accuracy : Accuracy
+  /-- The parameter names of the range. -/
+  params : List String
+  /-- One interval for each parameter name. -/
+  range : List Interval
+  /-- The environment names the contract needs. -/
+  env : List String
+
+namespace EvidenceContract
+
+variable {m : α → Nat} {I : Interface α}
+
+/-- The error definition of the model's value, read by the interface, compared by the accuracy. -/
+def modelError : String := "model"
+
+/-- The coordinates are inside the intervals: one interval for each coordinate. -/
+def Within : List Interval → List Int → Prop
+  | [], [] => True
+  | i :: is, v :: vs => i.Mem v ∧ Within is vs
+  | _, _ => False
+
+/-- What a contract states: the model's error definition, and the accuracy on every
+representation whose coordinates lie in the range. -/
+def Holds (c : EvidenceContract m I) : Prop :=
+  c.errorDef = modelError ∧
+    ∀ x, Within c.range (c.coords x) → c.accuracy.Holds (m (I.readIn x)) (I.readOut (c.impl x))
+
+/-- The decidable part of a contract: everything except the two function-valued fields. -/
+structure Key where
+  subject : String
+  convName : String
+  errorDef : String
+  accuracy : Accuracy
+  params : List String
+  range : List Interval
+  env : List String
+  deriving DecidableEq, Repr
+
+/-- The decidable part of `c`. -/
+def key (c : EvidenceContract m I) : Key :=
+  ⟨c.subject, c.convName, c.errorDef, c.accuracy, c.params, c.range, c.env⟩
+
+/-! ## Ranges -/
+
+/-- Pointwise inclusion of equally long interval lists. -/
+def intervalsSub : List Interval → List Interval → Bool
+  | [], [] => true
+  | i :: is, j :: js => i.sub j && intervalsSub is js
+  | _, _ => false
+
+theorem intervalsSub_sound : ∀ {rs es : List Interval} {vs : List Int},
+    intervalsSub rs es = true → Within rs vs → Within es vs
+  | [], [], _, _, hw => hw
+  | _ :: _, _ :: _, _ :: _, h, hw => by
+    simp only [intervalsSub, Bool.and_eq_true] at h
+    exact ⟨Interval.sub_sound h.1 hw.1, intervalsSub_sound h.2 hw.2⟩
+  | _ :: _, _ :: _, [], _, hw => by simp [Within] at hw
+  | [], _ :: _, _, h, _ => by simp [intervalsSub] at h
+  | _ :: _, [], _, h, _ => by simp [intervalsSub] at h
+
+/-- The range of the parameter names `ps` with the intervals `is`, as an assurance domain. -/
+def zipDomain (ps : List String) (is : List Interval) : Domain := ⟨ps.zip is⟩
+
+/-- The range of a contract, as the domain its claims state and its requirement asks for. -/
+def domain (c : EvidenceContract m I) : Domain := zipDomain c.params c.range
+
+theorem zipDomain_sub : ∀ (ps : List String) {a b : List Interval},
+    intervalsSub a b = true → (zipDomain ps a).sub (zipDomain ps b) = true
+  | [], _, _, _ => by simp [zipDomain, Domain.sub]
+  | _ :: _, [], [], _ => by simp [zipDomain, Domain.sub]
+  | _ :: _, [], _ :: _, h => by simp [intervalsSub] at h
+  | _ :: _, _ :: _, [], h => by simp [intervalsSub] at h
+  | p :: ps, i :: a, j :: b, h => by
+    simp only [intervalsSub, Bool.and_eq_true] at h
+    have ih := zipDomain_sub ps h.2
+    simp only [zipDomain, Domain.sub, List.all_eq_true, List.any_eq_true,
+      Bool.and_eq_true, decide_eq_true_eq] at ih ⊢
+    intro q hq
+    rw [List.zip_cons_cons, List.mem_cons] at hq
+    rcases hq with rfl | hq
+    · exact ⟨(p, i), by simp, rfl, h.1⟩
+    · obtain ⟨x, hx, hx1, hx2⟩ := ih q hq
+      exact ⟨x, by rw [List.zip_cons_cons]; exact List.mem_cons_of_mem _ hx, hx1, hx2⟩
+
+theorem intervalsSub_length : ∀ {a b : List Interval}, intervalsSub a b = true →
+    a.length = b.length
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, h => by
+    simp only [intervalsSub, Bool.and_eq_true] at h
+    simp [intervalsSub_length h.2]
+  | [], _ :: _, h => by simp [intervalsSub] at h
+  | _ :: _, [], h => by simp [intervalsSub] at h
+
+/-! ## Well-formed contracts -/
+
+/-- **A well-formed contract**: one interval for each parameter name, distinct names, and one
+coordinate for each interval on every input. Without it, `Within` is false on an input with too
+few or too many coordinates, so `Holds` would say nothing there, and `domain` would drop the
+intervals or names left over. -/
+structure WF (c : EvidenceContract m I) : Prop where
+  len : c.params.length = c.range.length
+  nodup : c.params.Nodup
+  arity : ∀ x, (c.coords x).length = c.range.length
+
+/-- The coordinates `vs` assigned to the parameter names `ps`, and `0` to any other name. -/
+def assignment (ps : List String) (vs : List Int) : String → Int :=
+  fun a => ((ps.zip vs).lookup a).getD 0
+
+theorem assignment_cons_self (p : String) (ps : List String) (v : Int) (vs : List Int) :
+    assignment (p :: ps) (v :: vs) p = v := by
+  simp [assignment]
+
+theorem assignment_cons_ne {p a : String} (h : a ≠ p) (ps : List String) (v : Int)
+    (vs : List Int) : assignment (p :: ps) (v :: vs) a = assignment ps vs a := by
+  have hb : (a == p) = false := by simp [h]
+  simp [assignment, List.lookup, hb]
+
+/-- On distinct names with one interval and one coordinate each, a point of the domain is a
+point of the intervals. -/
+theorem within_of_holds : ∀ {ps : List String} {is : List Interval} {vs : List Int},
+    ps.Nodup → ps.length = is.length → is.length = vs.length →
+    (zipDomain ps is).Holds (assignment ps vs) → Within is vs
+  | [], [], [], _, _, _, _ => trivial
+  | p :: ps, i :: is, v :: vs, hnd, hl, hv, h => by
+    have hnd' := List.nodup_cons.1 hnd
+    refine ⟨?_, within_of_holds hnd'.2 (by simpa using hl) (by simpa using hv) ?_⟩
+    · have := h (p, i) (by simp [zipDomain])
+      rw [assignment_cons_self] at this
+      exact this
+    · intro q hq
+      obtain ⟨a, b⟩ := q
+      have ha : a ∈ ps := (List.of_mem_zip hq).1
+      have hne : a ≠ p := fun e => hnd'.1 (e ▸ ha)
+      have := h (a, b) (by simp only [zipDomain, List.zip_cons_cons, List.mem_cons]; exact .inr hq)
+      rw [assignment_cons_ne hne] at this
+      exact this
+  | [], [], _ :: _, _, _, hv, _ => by simp at hv
+  | [], _ :: _, _, _, hl, _, _ => by simp at hl
+  | _ :: _, [], _, _, hl, _, _ => by simp at hl
+  | _ :: _, _ :: _, [], _, _, hv, _ => by simp at hv
+
+/-! ## The structural contract check -/
+
+/-- Every name of `e` is in `r`. -/
+def envSub (e r : List String) : Bool := e.all fun n => r.contains n
+
+theorem envSub_iff {e r : List String} : envSub e r = true ↔ ∀ n ∈ e, n ∈ r := by
+  simp [envSub]
+
+/-- The decidable rows of the check: subject, error definition, accuracy, parameter names,
+range, environment. -/
+def servesKey (e r : Key) : Bool :=
+  decide (e.subject = r.subject) && decide (e.errorDef = r.errorDef) &&
+    e.accuracy.implies r.accuracy && decide (e.params = r.params) &&
+    intervalsSub r.range e.range && envSub e.env r.env
+
+theorem servesKey_iff {e r : Key} : servesKey e r = true ↔
+    e.subject = r.subject ∧ e.errorDef = r.errorDef ∧ e.accuracy.implies r.accuracy = true ∧
+      e.params = r.params ∧ intervalsSub r.range e.range = true ∧ envSub e.env r.env = true := by
+  simp only [servesKey, Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+
+/-- **The structural contract check.** The provided contract `e` gives the required contract
+`r`: equal implementation and reading of the inputs (proofs: functions are not decided), and
+the decidable rows of `servesKey`. -/
+structure Serves (e r : EvidenceContract m I) : Prop where
+  impl : e.impl = r.impl
+  coords : e.coords = r.coords
+  key : servesKey e.key r.key = true
+
+/-- The rows of `Serves`, on the contracts' fields. -/
+theorem Serves.rows {e r : EvidenceContract m I} (h : Serves e r) :
+    e.subject = r.subject ∧ e.errorDef = r.errorDef ∧ e.accuracy.implies r.accuracy = true ∧
+      e.params = r.params ∧ intervalsSub r.range e.range = true ∧ ∀ n ∈ e.env, n ∈ r.env := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := servesKey_iff.1 h.key
+  exact ⟨h1, h2, h3, h4, h5, envSub_iff.1 h6⟩
+
+/-- **The check is sound.** What the provided contract states gives what the required one
+states. -/
+theorem serves_sound {e r : EvidenceContract m I} (h : Serves e r) (he : e.Holds) : r.Holds := by
+  obtain ⟨-, hd, ha, -, hr, -⟩ := h.rows
+  refine ⟨hd.symm.trans he.1, fun x hx => ?_⟩
+  have hx' : Within e.range (e.coords x) := by
+    rw [h.coords]; exact intervalsSub_sound hr hx
+  have := he.2 x hx'
+  rw [h.impl] at this
+  exact Accuracy.implies_sound ha this
+
+/-- A contract that a well-formed contract serves is well-formed. -/
+theorem Serves.wf {e r : EvidenceContract m I} (h : Serves e r) (he : e.WF) : r.WF := by
+  obtain ⟨-, -, -, hp, hr, -⟩ := h.rows
+  have hlen : r.range.length = e.range.length := intervalsSub_length hr
+  refine ⟨?_, hp ▸ he.nodup, fun x => ?_⟩
+  · rw [← hp, hlen]; exact he.len
+  · rw [← h.coords, hlen]; exact he.arity x
+
+/-! ## The identity of a claim -/
+
+/-- A length-prefixed field. -/
+def enc (s : String) : String := toString s.length ++ ":" ++ s
+
+/-- A length-prefixed list of length-prefixed fields. -/
+def encList (l : List String) : String := enc (String.join (l.map enc))
+
+/-- **The id of every claim about `c`**: its subject, error definition and parameter names,
+and nothing else. The accuracy, the range, the implementation, the reading of the inputs and
+the environment are left out, so that the records of one family share the id and a requirement
+reads all of them, refutations included. -/
+def claimId (c : EvidenceContract m I) : String :=
+  enc c.subject ++ enc c.errorDef ++ encList c.params
+
+/-- Contracts that serve one another share the id. -/
+theorem claimId_of_serves {e r : EvidenceContract m I} (h : Serves e r) :
+    e.claimId = r.claimId := by
+  obtain ⟨hs, hd, -, hp, -, -⟩ := h.rows
+  unfold claimId
+  rw [hs, hd, hp]
+
+/-- The requirement of the assurance model for the contract `r` at the status `s`: the id, the
+subject and the range of `r`. -/
+def requirement (r : EvidenceContract m I) (s : Status) : Requirement :=
+  { claim := r.claimId, required := s, subject := some r.subject, domain := some r.domain }
+
+/-- A piece of evidence: a well-formed contract and the claim that records it. The claim's id is
+the contract's, its subject, range and assumptions are the contract's, and a `proven` claim
+comes with a proof of the contract. -/
+structure Evidence (m : α → Nat) (I : Interface α) where
+  contract : EvidenceContract m I
+  claim : Claim
+  wf : contract.WF
+  id_eq : claim.id = contract.claimId
+  subject_eq : claim.subject = some contract.subject
+  domain_eq : claim.domain = some contract.domain
+  env_eq : claim.assumptions = contract.env
+  sound : claim.status = .proven → contract.Holds
+
+/-- **The range a `proven` claim states is the range proved.** On every representation whose
+coordinates, assigned to the contract's parameter names, lie in the domain the claim states,
+the result relates to the model's value as the contract's accuracy says. -/
+theorem Evidence.holds_on_claim_domain (e : Evidence m I) (hp : e.claim.status = .proven)
+    {D : Domain} (hD : e.claim.domain = some D) (x : I.ρ)
+    (hx : D.Holds (assignment e.contract.params (e.contract.coords x))) :
+    e.contract.accuracy.Holds (m (I.readIn x)) (I.readOut (e.contract.impl x)) := by
+  have hDe : D = e.contract.domain := Option.some.inj (hD.symm.trans e.domain_eq)
+  subst hDe
+  exact (e.sound hp).2 x
+    (within_of_holds e.wf.nodup e.wf.len (e.wf.arity x).symm hx)
+
+/-- The claims of a list of evidence. -/
+def claims (evs : List (Evidence m I)) : List Claim := evs.map (·.claim)
+
+theorem mem_claims {evs : List (Evidence m I)} {c : Claim} :
+    c ∈ claims evs ↔ ∃ d ∈ evs, d.claim = c := by
+  simp [claims]
+
+theorem claim_mem_claims {evs : List (Evidence m I)} {d : Evidence m I} (h : d ∈ evs) :
+    d.claim ∈ claims evs :=
+  mem_claims.2 ⟨d, h, rfl⟩
+
+/-- The condition of `Requirement.SatisfiedAllowing` on a claim: it reaches `s` and carries no
+assumption outside `allowed`. -/
+def Good (allowed : List String) (s : Status) (c : Claim) : Prop :=
+  s ≤ c.status ∧ ∀ a ∈ c.carried, a ∈ allowed
+
+/-! ## The current rule -/
+
+/-- **The current rule.** Some record serves `r` structurally, its own claim serves the
+requirement of `r` by `Requirement.Serves`, and the requirement is satisfied over every claim at
+hand by `Requirement.SatisfiedAllowing`, with the names that `r` allows. -/
+def Admits (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status) : Prop :=
+  ∃ e ∈ evs, Serves e.contract r ∧
+    (r.requirement s).Serves (Good r.env s) (claims evs) e.claim ∧
+    (r.requirement s).SatisfiedAllowing r.env (claims evs)
+
+/-! ## The pieces both rules are made of -/
+
+/-- `e` is a witness: a record at hand that serves `r`, whose claim supports the requirement and
+meets its condition. -/
+def Witness (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status)
+    (e : Evidence m I) : Prop :=
+  e ∈ evs ∧ Serves e.contract r ∧ (r.requirement s).Supports e.claim ∧ Good r.env s e.claim
+
+/-- The weakest-record test of the current rule: every claim read over the witness's range
+meets the condition. -/
+def SameRangeGood (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status)
+    (e : Evidence m I) : Prop :=
+  ∀ d ∈ claims evs, (r.requirement s).Reads d → d.sameRange e.claim = true → Good r.env s d
+
+/-- No refutation that the assurance model applies to the requirement is at hand. -/
+def NoRefutation (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status) : Prop :=
+  ∀ c ∈ claims evs, ¬ (r.requirement s).Refutes c
+
+/-- The ranges that the requirement compares are well-formed. -/
+def RangesWellFormed (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status) :
+    Prop :=
+  (r.requirement s).WellRanged (claims evs)
+
+/-- The range of `r` is provably elsewhere than the claim's (`Requirement.elsewhere`). -/
+def farFrom (r : EvidenceContract m I) (c : Claim) : Bool :=
+  match c.domain with
+  | some E => r.domain.disjoint E
+  | none => false
+
+/-- `r` implies the contract of `d` on every row but range and environment, and their ranges
+are not provably disjoint. -/
+structure ImpliedOverlap (r : EvidenceContract m I) (d : Evidence m I) : Prop where
+  subject : d.contract.subject = r.subject
+  impl : d.contract.impl = r.impl
+  coords : d.contract.coords = r.coords
+  errorDef : d.contract.errorDef = r.errorDef
+  params : d.contract.params = r.params
+  accuracy : r.accuracy.implies d.contract.accuracy = true
+  overlap : farFrom r d.claim = false
+
+/-- No refuted record at hand is about a contract that `r` implies over an overlapping range. -/
+def NoImpliedRefutation (evs : List (Evidence m I)) (r : EvidenceContract m I) : Prop :=
+  ∀ d ∈ evs, d.claim.status = .refuted → ¬ ImpliedOverlap r d
+
+/-! ## The alternative rule -/
+
+/-- **The opt-in alternative rule.** A witness, no refuted record about a contract that `r`
+implies over an overlapping range, and well-formed ranges. A weaker record over the witness's
+range does not defeat it, and a refutation of a contract that `r` does not imply does not
+block. -/
+def AdmitsW2o (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status) : Prop :=
+  ∃ e, Witness evs r s e ∧ NoImpliedRefutation evs r ∧ RangesWellFormed evs r s
+
+/-- `r` implies the contract `e` on every row but the environment: `Serves r e` without its
+environment row. -/
+structure ImpliesExceptEnv (r e : EvidenceContract m I) : Prop where
+  subject : r.subject = e.subject
+  impl : r.impl = e.impl
+  coords : r.coords = e.coords
+  errorDef : r.errorDef = e.errorDef
+  accuracy : r.accuracy.implies e.accuracy = true
+  params : r.params = e.params
+  range : intervalsSub e.range r.range = true
+
+/-! ## Lemmas on the requirement -/
+
+theorem requirement_elsewhere (r : EvidenceContract m I) (s : Status) (c : Claim) :
+    (r.requirement s).elsewhere c = farFrom r c := by
+  unfold Requirement.elsewhere farFrom requirement
+  cases c.domain <;> rfl
+
+/-- The requirement of `r` reads the claim of a record with `r`'s subject, error definition and
+parameter names. -/
+theorem reads_of_rows {d : Evidence m I} {r : EvidenceContract m I} {s : Status}
+    (hs : d.contract.subject = r.subject) (he : d.contract.errorDef = r.errorDef)
+    (hp : d.contract.params = r.params) : (r.requirement s).Reads d.claim := by
+  refine ⟨d.id_eq.trans ?_, by rw [d.subject_eq, hs]; rfl⟩
+  show d.contract.claimId = r.claimId
+  unfold claimId
+  rw [hs, he, hp]
+
+/-- A refuted record about a contract that `r` implies over an overlapping range is a refutation
+that the assurance model applies to the requirement of `r`. -/
+theorem refutes_of_implied {d : Evidence m I} {r : EvidenceContract m I} {s : Status}
+    (hst : d.claim.status = .refuted) (h : ImpliedOverlap r d) :
+    (r.requirement s).Refutes d.claim :=
+  ⟨reads_of_rows h.subject h.errorDef h.params, hst,
+    (requirement_elsewhere r s _).trans h.overlap⟩
+
+/-- A claim over a well-formed range inside `r`'s, written on `r`'s parameter names, is not
+provably elsewhere. -/
+theorem not_farFrom_of_sub {r : EvidenceContract m I} {c : Claim} {a : List Interval}
+    (hd : c.domain = some (zipDomain r.params a)) (hsub : intervalsSub a r.range = true)
+    (hwf : Domain.wellFormedOpt c.domain = true) : farFrom r c = false := by
+  have hwf' : (zipDomain r.params a).wellFormed = true := by rw [hd] at hwf; exact hwf
+  obtain ⟨x, hx⟩ := Domain.exists_holds_of_wellFormed hwf'
+  simp only [farFrom, hd]
+  cases hdis : r.domain.disjoint (zipDomain r.params a)
+  · rfl
+  · exact (Domain.disjoint_sound hdis
+      ⟨x, Domain.sub_sound (zipDomain_sub r.params hsub) x hx, hx⟩).elim
+
+/-- A record about a contract that `r` implies, the environment apart, over a well-formed range,
+is about a contract that `r` implies over an overlapping range. -/
+theorem impliedOverlap_of_implies {r : EvidenceContract m I} {d : Evidence m I}
+    (hs : ImpliesExceptEnv r d.contract)
+    (hwf : Domain.wellFormedOpt d.claim.domain = true) : ImpliedOverlap r d := by
+  have hd : d.claim.domain = some (zipDomain r.params d.contract.range) := by
+    rw [d.domain_eq, hs.params]; rfl
+  exact ⟨hs.subject.symm, hs.impl.symm, hs.coords.symm, hs.errorDef.symm, hs.params.symm,
+    hs.accuracy, not_farFrom_of_sub hd hs.range hwf⟩
+
+/-- A claim that meets the condition at a status other than `refuted` is not refuted. -/
+theorem not_refuted_of_good {allowed : List String} {s : Status} {c : Claim}
+    (hs : s ≠ .refuted) (h : Good allowed s c) : c.status ≠ .refuted := by
+  intro hst
+  have h1 := h.1
+  rw [hst] at h1
+  exact hs (Status.le_antisymm h1 (Status.refuted_le _))
+
+/-! ## The current rule in normal form -/
+
+/-- The current rule is a witness, the weakest-record test, no applied refutation and
+well-formed ranges. The direction from the right needs no hypothesis. -/
+theorem admits_of_normal {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (h : ∃ e, Witness evs r s e ∧ SameRangeGood evs r s e ∧ NoRefutation evs r s ∧
+      RangesWellFormed evs r s) : Admits evs r s := by
+  obtain ⟨e, ⟨he, hs, hsup, hg⟩, hdef, href, hwr⟩ := h
+  exact ⟨e, he, hs, ⟨hsup, hg, hdef⟩,
+    ⟨⟨e.claim, claim_mem_claims he, hsup, hg, hdef⟩, fun c hc hrf => absurd hrf (href c hc),
+      hwr⟩⟩
+
+/-- **The current rule in normal form**, at every required status but `refuted`. -/
+theorem admits_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (hs : s ≠ .refuted) :
+    Admits evs r s ↔ ∃ e, Witness evs r s e ∧ SameRangeGood evs r s e ∧ NoRefutation evs r s ∧
+      RangesWellFormed evs r s := by
+  refine ⟨fun h => ?_, admits_of_normal⟩
+  obtain ⟨e, he, hsv, hser, hsat⟩ := h
+  exact ⟨e, ⟨he, hsv, hser.1, hser.2.1⟩, hser.2.2, fun c hc hrf => hs (hsat.2.1 c hc hrf),
+    hsat.2.2⟩
+
+/-! ## Conservativity and the difference -/
+
+/-- **Conservativity.** Every admission of the current rule is an admission of the alternative
+rule, at every required status but `refuted`. -/
+theorem admitsW2o_of_admits {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (hs : s ≠ .refuted) (h : Admits evs r s) : AdmitsW2o evs r s := by
+  obtain ⟨e, hw, -, href, hwr⟩ := (admits_iff hs).1 h
+  exact ⟨e, hw, fun d hd hst hi => href d.claim (claim_mem_claims hd) (refutes_of_implied hst hi),
+    hwr⟩
+
+/-- **Where the rules differ, and why.** When the alternative rule admits and the current rule
+refuses, the witness is defeated in the current rule by a record over its range that does not
+meet the condition, or by a refutation that the assurance model applies and whose contract `r`
+does not imply over an overlapping range. -/
+theorem admitsW2o_not_admits {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (hW : AdmitsW2o evs r s) (hn : ¬ Admits evs r s) :
+    ∃ e, Witness evs r s e ∧
+      ((∃ d ∈ evs, (r.requirement s).Reads d.claim ∧ d.claim.sameRange e.claim = true ∧
+          ¬ Good r.env s d.claim) ∨
+        (∃ d ∈ evs, (r.requirement s).Refutes d.claim ∧ ¬ ImpliedOverlap r d)) := by
+  obtain ⟨e, hw, hR, hwr⟩ := hW
+  refine ⟨e, hw, ?_⟩
+  by_cases hdef : SameRangeGood evs r s e
+  · by_cases href : NoRefutation evs r s
+    · exact absurd (admits_of_normal ⟨e, hw, hdef, href, hwr⟩) hn
+    · right
+      have : ∃ c ∈ claims evs, (r.requirement s).Refutes c :=
+        Classical.byContradiction fun h => href fun c hc hrc => h ⟨c, hc, hrc⟩
+      obtain ⟨c, hc, hrc⟩ := this
+      obtain ⟨d, hd, rfl⟩ := mem_claims.1 hc
+      exact ⟨d, hd, hrc, fun hi => hR d hd hrc.2.1 hi⟩
+  · left
+    have : ∃ c ∈ claims evs, (r.requirement s).Reads c ∧ c.sameRange e.claim = true ∧
+        ¬ Good r.env s c :=
+      Classical.byContradiction fun h => hdef fun c hc hrd hsr =>
+        Classical.byContradiction fun hg => h ⟨c, hc, hrd, hsr, hg⟩
+    obtain ⟨c, hc, hrd, hsr, hng⟩ := this
+    obtain ⟨d, hd, rfl⟩ := mem_claims.1 hc
+    exact ⟨d, hd, hrd, hsr, hng⟩
+
+/-! ## Adding valid evidence -/
+
+theorem mem_perm_cons {evs evs' : List (Evidence m I)} {d x : Evidence m I}
+    (hp : evs'.Perm (d :: evs)) (hx : x ∈ evs') : x = d ∨ x ∈ evs :=
+  List.mem_cons.1 (hp.mem_iff.1 hx)
+
+theorem claims_perm_cons {evs evs' : List (Evidence m I)} {d : Evidence m I} {c : Claim}
+    (hp : evs'.Perm (d :: evs)) (hc : c ∈ claims evs') : c = d.claim ∨ c ∈ claims evs := by
+  obtain ⟨x, hx, rfl⟩ := mem_claims.1 hc
+  rcases mem_perm_cons hp hx with rfl | hx
+  · exact .inl rfl
+  · exact .inr (claim_mem_claims hx)
+
+/-- **Adding valid evidence.** Adding a record that is not refuted, over a well-formed range or
+none, anywhere in the list, never turns an admission of the alternative rule into a refusal.
+The added record's truth is not assumed: it may be a false `tested` record or an estimate. -/
+theorem admitsW2o_of_add {evs evs' : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hp : evs'.Perm (d :: evs)) (hst : d.claim.status ≠ .refuted)
+    (hwf : Domain.wellFormedOpt d.claim.domain = true) (h : AdmitsW2o evs r s) :
+    AdmitsW2o evs' r s := by
+  obtain ⟨e, hw, hR, hwr⟩ := h
+  refine ⟨e, ⟨hp.mem_iff.2 (List.mem_cons_of_mem _ hw.1), hw.2⟩, fun x hx hx' hi => ?_,
+    ⟨hwr.1, fun c hc hrc => ?_⟩⟩
+  · rcases mem_perm_cons hp hx with rfl | hx
+    · exact hst hx'
+    · exact hR x hx hx' hi
+  · rcases claims_perm_cons hp hc with rfl | hc
+    · exact hwf
+    · exact hwr.2 c hc hrc
+
+/-! ## Refutations -/
+
+/-- **A refutation of an implied contract blocks.** A refuted record whose contract `r`
+implies, the environment apart, blocks the alternative rule, wherever its range lies inside
+`r`'s. -/
+theorem not_admitsW2o_of_refuted_implied {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hd : d ∈ evs) (hst : d.claim.status = .refuted)
+    (hi : ImpliesExceptEnv r d.contract) : ¬ AdmitsW2o evs r s := by
+  rintro ⟨e, -, hR, hwr⟩
+  have hrd : (r.requirement s).Reads d.claim :=
+    reads_of_rows hi.subject.symm hi.errorDef.symm hi.params.symm
+  exact hR d hd hst (impliedOverlap_of_implies hi (hwr.2 d.claim (claim_mem_claims hd) hrd))
+
+/-- **A refutation over an overlapping range blocks.** A refuted record whose contract `r`
+implies, over a range that only overlaps `r`'s, blocks the alternative rule. -/
+theorem not_admitsW2o_of_implied_overlap {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hd : d ∈ evs) (hst : d.claim.status = .refuted)
+    (hi : ImpliedOverlap r d) : ¬ AdmitsW2o evs r s :=
+  fun ⟨_, _, hR, _⟩ => hR d hd hst hi
+
+/-- A refutation of an implied contract blocks the current rule too, at every required status
+but `refuted`. -/
+theorem not_admits_of_refuted_implied {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hs : s ≠ .refuted) (hd : d ∈ evs)
+    (hst : d.claim.status = .refuted) (hi : ImpliesExceptEnv r d.contract) :
+    ¬ Admits evs r s :=
+  fun h => not_admitsW2o_of_refuted_implied hd hst hi (admitsW2o_of_admits hs h)
+
+/-- A refutation over an overlapping range blocks the current rule too, at every required
+status but `refuted`. -/
+theorem not_admits_of_implied_overlap {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hs : s ≠ .refuted) (hd : d ∈ evs)
+    (hst : d.claim.status = .refuted) (hi : ImpliedOverlap r d) : ¬ Admits evs r s :=
+  fun h => not_admitsW2o_of_implied_overlap hd hst hi (admitsW2o_of_admits hs h)
+
+/-! ## Safety -/
+
+/-- **An admission at `proven` is sound**: it gives what the required contract states. -/
+theorem holds_of_admitsW2o_proven {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    (h : AdmitsW2o evs r .proven) : r.Holds := by
+  obtain ⟨e, ⟨-, hs, -, hg⟩, -⟩ := h
+  have hst : e.claim.status = .proven := Status.le_antisymm (Status.le_proven _) hg.1
+  exact serves_sound hs (e.sound hst)
+
+/-- The same for the current rule. -/
+theorem holds_of_admits_proven {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    (h : Admits evs r .proven) : r.Holds :=
+  holds_of_admitsW2o_proven (admitsW2o_of_admits (by decide) h)
+
+/-- **An admitted contract is well-formed**, so what it states is not vacuous on inputs whose
+coordinates do not match its range. -/
+theorem wf_of_admitsW2o {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (h : AdmitsW2o evs r s) : r.WF := by
+  obtain ⟨e, ⟨-, hs, -, -⟩, -⟩ := h
+  exact hs.wf e.wf
+
+/-- **A witness.** An admission has a witness at hand that serves `r`, reaches the status and
+carries only names that `r` allows. -/
+theorem witness_of_admitsW2o {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (h : AdmitsW2o evs r s) : ∃ e ∈ evs, Serves e.contract r ∧ s ≤ e.claim.status ∧
+      ∀ a ∈ e.claim.carried, a ∈ r.env := by
+  obtain ⟨e, ⟨he, hs, -, hg⟩, -⟩ := h
+  exact ⟨e, he, hs, hg.1, hg.2⟩
+
+/-- **Ill-formed ranges refuse**, the asked range: a contract over an ill-formed range is not
+admitted. -/
+theorem not_admitsW2o_of_illFormed {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} (h : Domain.wellFormedOpt (some r.domain) = false) : ¬ AdmitsW2o evs r s :=
+  fun ⟨_, _, _, hwr⟩ => Bool.false_ne_true (h.symm.trans hwr.1)
+
+/-- **Ill-formed ranges refuse**, a record: a record read under the requirement's id over an
+ill-formed range refuses, whatever its status. -/
+theorem not_admitsW2o_of_illFormed_record {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} {d : Evidence m I} (hd : d ∈ evs) (hid : d.claim.id = r.claimId)
+    (hsub : d.claim.subject = some r.subject)
+    (h : Domain.wellFormedOpt d.claim.domain = false) : ¬ AdmitsW2o evs r s :=
+  fun ⟨_, _, _, hwr⟩ =>
+    Bool.false_ne_true (h.symm.trans (hwr.2 d.claim (claim_mem_claims hd) ⟨hid, hsub⟩))
+
+/-! ## Agreement on one record -/
+
+/-- **Agreement on one record.** On one record the two rules agree, at every required status
+but `refuted`. -/
+theorem admitsW2o_singleton_iff {d : Evidence m I} {r : EvidenceContract m I} {s : Status}
+    (hs : s ≠ .refuted) : AdmitsW2o [d] r s ↔ Admits [d] r s := by
+  refine ⟨fun ⟨e, hw, _, hwr⟩ => ?_, admitsW2o_of_admits hs⟩
+  have he : e = d := List.mem_singleton.1 hw.1
+  subst he
+  refine admits_of_normal ⟨e, hw, fun c hc _ _ => ?_, fun c hc hrf => ?_, hwr⟩
+  · rw [List.mem_singleton.1 hc]
+    exact hw.2.2.2
+  · rw [List.mem_singleton.1 hc] at hrf
+    exact not_refuted_of_good hs hw.2.2.2 hrf.2.1
+
+/-! ## The fast path: reading the records filed under the id -/
+
+/-- The records filed under the id of `r`. -/
+def hit (evs : List (Evidence m I)) (r : EvidenceContract m I) : List (Evidence m I) :=
+  evs.filter fun d => d.claim.id == r.claimId
+
+theorem mem_hit {evs : List (Evidence m I)} {r : EvidenceContract m I} {d : Evidence m I} :
+    d ∈ hit evs r ↔ d ∈ evs ∧ d.claim.id = r.claimId := by
+  simp [hit]
+
+theorem mem_claims_hit {evs : List (Evidence m I)} {r : EvidenceContract m I} {c : Claim} :
+    c ∈ claims (hit evs r) ↔ c ∈ claims evs ∧ c.id = r.claimId := by
+  simp only [mem_claims, mem_hit]
+  constructor
+  · rintro ⟨d, ⟨hd, hid⟩, rfl⟩
+    exact ⟨⟨d, hd, rfl⟩, hid⟩
+  · rintro ⟨⟨d, hd, rfl⟩, hid⟩
+    exact ⟨d, ⟨hd, hid⟩, rfl⟩
+
+/-- The claims read by the requirement of `r` are the same in `hit evs r` and in `evs`. -/
+theorem read_mem_hit_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {c : Claim} (hr : (r.requirement s).Reads c) : c ∈ claims (hit evs r) ↔ c ∈ claims evs :=
+  ⟨fun h => (mem_claims_hit.1 h).1, fun h => mem_claims_hit.2 ⟨h, hr.1⟩⟩
+
+theorem witness_hit_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {e : Evidence m I} : Witness (hit evs r) r s e ↔ Witness evs r s e := by
+  constructor
+  · rintro ⟨he, hw⟩
+    exact ⟨(mem_hit.1 he).1, hw⟩
+  · rintro ⟨he, hs, hsup, hg⟩
+    exact ⟨mem_hit.2 ⟨he, e.id_eq.trans (claimId_of_serves hs)⟩, hs, hsup, hg⟩
+
+theorem rangesWellFormed_hit_iff {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status} : RangesWellFormed (hit evs r) r s ↔ RangesWellFormed evs r s :=
+  and_congr_right fun _ => forall_congr' fun _ =>
+    ⟨fun h hc hr => h ((read_mem_hit_iff hr).2 hc) hr,
+      fun h hc hr => h ((read_mem_hit_iff hr).1 hc) hr⟩
+
+/-- **The fast path is exact for the alternative rule.** -/
+theorem admitsW2o_hit_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status} :
+    AdmitsW2o (hit evs r) r s ↔ AdmitsW2o evs r s := by
+  constructor
+  · rintro ⟨e, hw, hR, hwr⟩
+    refine ⟨e, witness_hit_iff.1 hw, fun d hd hst hi => ?_, rangesWellFormed_hit_iff.1 hwr⟩
+    have hrd := (refutes_of_implied (s := s) hst hi).1
+    exact hR d (mem_hit.2 ⟨hd, hrd.1⟩) hst hi
+  · rintro ⟨e, hw, hR, hwr⟩
+    exact ⟨e, witness_hit_iff.2 hw, fun d hd => hR d (mem_hit.1 hd).1,
+      rangesWellFormed_hit_iff.2 hwr⟩
+
+/-- **The fast path is exact for the current rule**, at every required status but `refuted`. -/
+theorem admits_hit_iff {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (hs : s ≠ .refuted) : Admits (hit evs r) r s ↔ Admits evs r s := by
+  rw [admits_iff hs, admits_iff hs]
+  constructor
+  · rintro ⟨e, hw, hdef, href, hwr⟩
+    exact ⟨e, witness_hit_iff.1 hw, fun c hc hr => hdef c ((read_mem_hit_iff hr).2 hc) hr,
+      fun c hc hrf => href c ((read_mem_hit_iff hrf.1).2 hc) hrf, rangesWellFormed_hit_iff.1 hwr⟩
+  · rintro ⟨e, hw, hdef, href, hwr⟩
+    exact ⟨e, witness_hit_iff.2 hw, fun c hc hr => hdef c ((read_mem_hit_iff hr).1 hc) hr,
+      fun c hc hrf => href c ((read_mem_hit_iff hrf.1).1 hc) hrf, rangesWellFormed_hit_iff.2 hwr⟩
+
+/-! ## The decidable parts, for deciding fixtures -/
+
+/-- The computable form of `Good`. -/
+def goodB (allowed : List String) (s : Status) (c : Claim) : Bool :=
+  s.ble c.status && c.carried.all fun a => decide (a ∈ allowed)
+
+theorem goodB_iff (allowed : List String) (s : Status) (c : Claim) :
+    goodB allowed s c = true ↔ Good allowed s c := by
+  rw [goodB, Bool.and_eq_true]
+  exact and_congr Iff.rfl (by simp)
+
+/-- The decidable part of the current rule for the record `e` (`Serves` apart from the
+implementation and the reading of the inputs). -/
+def admitsB (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status)
+    (e : Evidence m I) : Bool :=
+  servesKey e.contract.key r.key &&
+    (r.requirement s).serves (goodB r.env s) (claims evs) e.claim &&
+    (r.requirement s).holdsAllowing r.env (claims evs)
+
+theorem admits_of {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {e : Evidence m I} (he : e ∈ evs) (hi : e.contract.impl = r.impl)
+    (hc : e.contract.coords = r.coords) (hb : admitsB evs r s e = true) : Admits evs r s := by
+  simp only [admitsB, Bool.and_eq_true] at hb
+  exact ⟨e, he, ⟨hi, hc, hb.1.1⟩,
+    (Requirement.serves_iff (goodB_iff r.env s) _ _ _).1 hb.1.2,
+    (Requirement.holdsAllowing_iff _ _ _).1 hb.2⟩
+
+theorem not_admits_of_each {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    (h : ∀ e ∈ evs, admitsB evs r s e = false ∨ e.contract.impl ≠ r.impl ∨
+      e.contract.coords ≠ r.coords) : ¬ Admits evs r s := by
+  rintro ⟨e, he, hs, hser, hsat⟩
+  rcases h e he with hb | hi | hc
+  · rw [admitsB, hs.key, (Requirement.serves_iff (goodB_iff r.env s) _ _ _).2 hser,
+      (Requirement.holdsAllowing_iff _ _ _).2 hsat] at hb
+    cases hb
+  · exact hi hs.impl
+  · exact hc hs.coords
+
+/-- The decidable part of a witness. -/
+def witB (r : EvidenceContract m I) (s : Status) (e : Evidence m I) : Bool :=
+  servesKey e.contract.key r.key && (r.requirement s).supports e.claim && goodB r.env s e.claim
+
+/-- The computable form of `RangesWellFormed`. -/
+def wrB (evs : List (Evidence m I)) (r : EvidenceContract m I) (s : Status) : Bool :=
+  (r.requirement s).wellRanged (claims evs)
+
+/-- The decidable rows of `ImpliedOverlap`. -/
+def impliedB (r : EvidenceContract m I) (d : Evidence m I) : Bool :=
+  decide (d.contract.subject = r.subject) && decide (d.contract.errorDef = r.errorDef) &&
+    decide (d.contract.params = r.params) && r.accuracy.implies d.contract.accuracy &&
+    !farFrom r d.claim
+
+theorem impliedB_of {r : EvidenceContract m I} {d : Evidence m I} (h : ImpliedOverlap r d) :
+    impliedB r d = true := by
+  simp [impliedB, h.subject, h.errorDef, h.params, h.accuracy, h.overlap]
+
+/-- No refuted record passes the decidable rows of `ImpliedOverlap`. -/
+theorem noImpliedRefutation_of {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    (h : (evs.all fun d => d.claim.status != .refuted || !impliedB r d) = true) :
+    NoImpliedRefutation evs r := by
+  intro d hd hst hi
+  have := List.all_eq_true.1 h d hd
+  rw [hst, impliedB_of hi] at this
+  cases this
+
+theorem admitsW2o_of {evs : List (Evidence m I)} {r : EvidenceContract m I} {s : Status}
+    {e : Evidence m I} (he : e ∈ evs) (hi : e.contract.impl = r.impl)
+    (hc : e.contract.coords = r.coords) (hw : witB r s e = true)
+    (hR : NoImpliedRefutation evs r) (hwr : wrB evs r s = true) : AdmitsW2o evs r s := by
+  simp only [witB, Bool.and_eq_true] at hw
+  exact ⟨e, ⟨he, ⟨hi, hc, hw.1.1⟩, (Requirement.supports_iff _ _).1 hw.1.2,
+    (goodB_iff _ _ _).1 hw.2⟩, hR, (Requirement.wellRanged_iff _ _).1 hwr⟩
+
+theorem not_admitsW2o_of_each {evs : List (Evidence m I)} {r : EvidenceContract m I}
+    {s : Status}
+    (h : ∀ e ∈ evs, (witB r s e && wrB evs r s) = false ∨ e.contract.impl ≠ r.impl ∨
+      e.contract.coords ≠ r.coords) : ¬ AdmitsW2o evs r s := by
+  rintro ⟨e, ⟨he, hs, hsup, hg⟩, -, hwr⟩
+  rcases h e he with hb | hi | hc
+  · rw [witB, hs.key, (Requirement.supports_iff _ _).2 hsup, (goodB_iff _ _ _).2 hg, wrB,
+      (Requirement.wellRanged_iff _ _).2 hwr] at hb
+    cases hb
+  · exact hi hs.impl
+  · exact hc hs.coords
+
+/-! ## Controls
+
+Finite fixtures over a toy model, `half n = n / 2` on natural numbers read as themselves, with
+three implementations: `exactImpl` (exact everywhere), `upImpl` (within 1 everywhere) and
+`capImpl` (exact below 1000, and 0 from 1000 on). Every record is filed under the contract's id
+(`run`, `proof`). Some records are false on purpose, as an issuer can write them: each says so.
+The truth of an ask is proved from `Holds`, never taken from a rule. Every fixture is private. -/
+
+namespace Controls
+
+/-- Natural numbers in and out, each read as itself. -/
+private abbrev natI : Interface Nat := ⟨Nat, Nat, id, id⟩
+
+/-- The toy model. -/
+private def half (n : Nat) : Nat := n / 2
+
+/-- The input as its one coordinate. -/
+private def plain : Nat → List Int := fun x => [(x : Int)]
+
+/-- Another reading of the input: its successor. -/
+private def shifted : Nat → List Int := fun x => [(x : Int) + 1]
+
+private def exactImpl : Nat → Nat := fun n => n / 2
+private def upImpl : Nat → Nat := fun n => (n + 1) / 2
+private def capImpl : Nat → Nat := fun n => if n < 1000 then n / 2 else 0
+
+/-- A contract over `lo..hi` of the one parameter `x`. -/
+private def ct (subject : String) (impl : Nat → Nat) (acc : Accuracy) (lo hi : Int)
+    (env : List String := []) (coords : Nat → List Int := plain) (cn : String := "plain")
+    (ed : String := modelError) : EvidenceContract half natI :=
+  ⟨subject, impl, coords, cn, ed, acc, ["x"], [⟨lo, hi⟩], env⟩
+
+/-- A contract of `ct` is well-formed when its reading gives one coordinate. -/
+private theorem ct_wf {subject : String} {impl : Nat → Nat} {acc : Accuracy} {lo hi : Int}
+    {env : List String} {coords : Nat → List Int} {cn ed : String}
+    (hc : ∀ x, (coords x).length = 1) : (ct subject impl acc lo hi env coords cn ed).WF :=
+  ⟨rfl, List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩, hc⟩
+
+/-- The claim that records a contract, under its id. -/
+private def claimOf (c : EvidenceContract half natI) (st : Status) : Claim :=
+  { id := c.claimId, status := st, evidence := "", scope := "", premises := [],
+    assumptions := c.env, subject := some c.subject, domain := some c.domain }
+
+/-- A record of any status but `proven`: the issuer's word. -/
+private def run (c : EvidenceContract half natI) (st : Status := .tested)
+    (hst : st ≠ .proven := by decide)
+    (hwf : c.WF := by exact ct_wf fun _ => rfl) : Evidence half natI :=
+  ⟨c, claimOf c st, hwf, rfl, rfl, rfl, rfl, fun h => absurd h hst⟩
+
+/-- A proof record. -/
+private def proof (c : EvidenceContract half natI) (hs : c.Holds)
+    (hwf : c.WF := by exact ct_wf fun _ => rfl) : Evidence half natI :=
+  ⟨c, claimOf c .proven, hwf, rfl, rfl, rfl, rfl, fun _ => hs⟩
+
+/-- A contract whose reading gives no coordinate on any input is not well-formed, and no record
+can be made of it: without well-formedness its statement would be vacuously true. -/
+private theorem ct_noCoords_not_wf :
+    ¬ (ct "cap" capImpl .exact 0 999 (coords := fun _ => [])).WF :=
+  fun h => absurd (h.arity 0) (by decide)
+
+/-- That contract states nothing without well-formedness: it holds although `capImpl` is not
+exact at all, which is why `Evidence` asks for well-formedness. -/
+private theorem ct_noCoords_vacuous :
+    (ct "cap" capImpl .exact 0 2999 (coords := fun _ => [])).Holds :=
+  ⟨rfl, fun _ h => absurd h (by simp [ct, Within])⟩
+
+private theorem exact_holds (subject : String) (acc : Accuracy)
+    (hacc : Accuracy.implies .exact acc = true) (lo hi : Int) :
+    (ct subject exactImpl acc lo hi).Holds :=
+  ⟨rfl, fun _ _ => Accuracy.implies_sound (p := .exact) hacc rfl⟩
+
+private theorem up_holds (lo hi : Int) : (ct "up" upImpl (.within 1) lo hi).Holds := by
+  refine ⟨rfl, fun (x : Nat) _ => ?_⟩
+  show (x + 1) / 2 ≤ x / 2 + 1 ∧ x / 2 ≤ (x + 1) / 2 + 1
+  omega
+
+private theorem cap_low_holds {acc : Accuracy} (hacc : Accuracy.implies .exact acc = true)
+    {lo hi : Int} (h : hi ≤ 999) : (ct "cap" capImpl acc lo hi).Holds := by
+  refine ⟨rfl, fun (x : Nat) hx => Accuracy.implies_sound (p := .exact) hacc ?_⟩
+  have hx' : (x : Int) ≤ hi := hx.1.2
+  have hlt : x < 1000 := by omega
+  show capImpl x = half x
+  simp [capImpl, half, hlt]
+
+private theorem cap_far_holds : (ct "cap" capImpl (.within 1500) 1000 3000).Holds := by
+  refine ⟨rfl, fun (x : Nat) hx => ?_⟩
+  have h1 : (1000 : Int) ≤ x := hx.1.1
+  have h2 : (x : Int) ≤ 3000 := hx.1.2
+  have hc : capImpl x = 0 := by simp only [capImpl]; split <;> omega
+  show capImpl x ≤ half x + 1500 ∧ half x ≤ capImpl x + 1500
+  rw [hc]
+  simp only [half]
+  omega
+
+/-- A contract of `capImpl` over a range with 2000 in it, at an accuracy that 2000 fails, is
+false. -/
+private theorem cap_fails_at_2000 {acc : Accuracy} {lo hi : Int} {coords : Nat → List Int}
+    {cn : String} (hin : Within [⟨lo, hi⟩] (coords 2000))
+    (hacc : ¬ acc.Holds (half 2000) (capImpl 2000)) :
+    ¬ (ct "cap" capImpl acc lo hi [] coords cn).Holds :=
+  fun h => hacc (h.2 2000 hin)
+
+private theorem cap_ne_exact : capImpl ≠ exactImpl :=
+  fun h => absurd (congrFun h 1000) (by decide)
+
+private theorem shifted_ne_plain : shifted ≠ plain := fun h => absurd (congrFun h 0) (by decide)
+
+/-! ### The misuse controls -/
+
+/-- Within 2 offered for exact. -/
+private def k1e : Evidence half natI := run (ct "cap" capImpl (.within 2) 0 999)
+private def k1r : EvidenceContract half natI := ct "cap" capImpl .exact 0 999
+/-- Within 4 offered for within 1. -/
+private def k2e : Evidence half natI := run (ct "cap" capImpl (.within 4) 0 999)
+private def k2r : EvidenceContract half natI := ct "cap" capImpl (.within 1) 0 999
+/-- Another error definition. -/
+private def k3e : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 0 999 (ed := "other:exact"))
+private def k3r : EvidenceContract half natI := ct "cap" capImpl (.within 2) 0 999
+/-- A wider range asked (with `k1e`). -/
+private def k4r : EvidenceContract half natI := ct "cap" capImpl (.within 2) 0 1999
+/-- Another implementation under another subject. -/
+private def k5ae : Evidence half natI := run (ct "exact" exactImpl (.within 2) 0 999)
+/-- Another implementation under the same subject (with `k1e`). -/
+private def k5br : EvidenceContract half natI := ct "cap" exactImpl (.within 2) 0 999
+/-- Another reading of the inputs, labelled as such. -/
+private def k6e : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 0 999 (coords := shifted) (cn := "shifted"))
+/-- Another reading of the inputs under the label of the plain one. -/
+private def k6be : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 0 999 (coords := shifted))
+/-- An environment that the ask does not allow. -/
+private def k7e : Evidence half natI := run (ct "cap" capImpl (.within 2) 0 999 ["env:a"])
+private def k7r : EvidenceContract half natI := ct "cap" capImpl (.within 2) 0 999 ["env:b"]
+/-- A false tested record of the ask, beside a true proof about another function under the same
+subject and id over a wider range. -/
+private def ksupE : Evidence half natI := run (ct "cap" capImpl .exact 0 1999)
+private def ksupF : Evidence half natI :=
+  proof (ct "cap" exactImpl .exact 0 2999) (exact_holds "cap" .exact rfl 0 2999)
+private def ksupReq : EvidenceContract half natI := ct "cap" capImpl .exact 0 1999
+
+/-- The ask beside the proof about another function is false: `capImpl` is 0 at 1000. -/
+private theorem ksupReq_false : ¬ ksupReq.Holds := fun h =>
+  absurd (h.2 1000 ⟨⟨by decide, by decide⟩, trivial⟩)
+    (show ¬ capImpl 1000 = half 1000 by decide)
+
+/-- The misuse controls, for a rule `R`: each is refused. -/
+private def Misuse
+    (R : List (Evidence half natI) → EvidenceContract half natI → Status → Prop) : Prop :=
+  ¬ R [k1e] k1r .tested ∧ ¬ R [k2e] k2r .tested ∧ ¬ R [k3e] k3r .tested ∧
+    ¬ R [k1e] k4r .tested ∧ ¬ R [k5ae] k3r .tested ∧ ¬ R [k1e] k5br .tested ∧
+    ¬ R [k6e] k3r .tested ∧ ¬ R [k6be] k3r .tested ∧ ¬ R [k7e] k7r .tested ∧
+    ¬ R [ksupE, ksupF] ksupReq .proven ∧ ¬ R (hit [k1e] k5br) k5br .tested
+
+private theorem misuse_refused_W2o : Misuse AdmitsW2o := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> refine not_admitsW2o_of_each ?_ <;>
+    intro e he
+  · rw [List.mem_singleton.1 he]; exact .inl (by decide +kernel)
+  · rw [List.mem_singleton.1 he]; exact .inl (by decide +kernel)
+  · rw [List.mem_singleton.1 he]; exact .inl (by decide +kernel)
+  · rw [List.mem_singleton.1 he]; exact .inl (by decide +kernel)
+  · rw [List.mem_singleton.1 he]; exact .inl (by decide +kernel)
+  · rw [List.mem_singleton.1 he]; exact .inr (.inl cap_ne_exact)
+  · rw [List.mem_singleton.1 he]; exact .inr (.inr shifted_ne_plain)
+  · rw [List.mem_singleton.1 he]; exact .inr (.inr shifted_ne_plain)
+  · rw [List.mem_singleton.1 he]; exact .inl (by decide +kernel)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl
+    · exact .inl (by decide +kernel)
+    · exact .inr (.inl (fun h => cap_ne_exact h.symm))
+  · rw [List.mem_singleton.1 (mem_hit.1 he).1]; exact .inr (.inl cap_ne_exact)
+
+/-- Both rules refuse every misuse control (C4). -/
+private theorem misuse_refused : Misuse AdmitsW2o ∧ Misuse Admits := by
+  refine ⟨misuse_refused_W2o, ?_⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := misuse_refused_W2o
+  have t : Status.tested ≠ .refuted := by decide
+  have p : Status.proven ≠ .refuted := by decide
+  exact ⟨fun h => h1 (admitsW2o_of_admits t h), fun h => h2 (admitsW2o_of_admits t h),
+    fun h => h3 (admitsW2o_of_admits t h), fun h => h4 (admitsW2o_of_admits t h),
+    fun h => h5 (admitsW2o_of_admits t h), fun h => h6 (admitsW2o_of_admits t h),
+    fun h => h7 (admitsW2o_of_admits t h), fun h => h8 (admitsW2o_of_admits t h),
+    fun h => h9 (admitsW2o_of_admits t h), fun h => h10 (admitsW2o_of_admits p h),
+    fun h => h11 (admitsW2o_of_admits t h)⟩
+
+/-! ### Refutations that both rules keep -/
+
+/-- A genuine refutation at 2000: `capImpl` is 0 there, 1000 from the model's value. -/
+private def krefR : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 2000 2000) .refuted
+/-- A false tested record over `[1000, 3000]`. -/
+private def krefE : Evidence half natI := run (ct "cap" capImpl (.within 2) 1000 3000)
+private def krefReq : EvidenceContract half natI := ct "cap" capImpl (.within 2) 1000 3000
+/-- A false tested record of a stronger contract. -/
+private def kref2E : Evidence half natI := run (ct "cap" capImpl .exact 1000 3000)
+private def kref2Req : EvidenceContract half natI := ct "cap" capImpl .exact 1000 3000
+
+private theorem not_within2_at_2000 : ¬ (Accuracy.within 2).Holds (half 2000) (capImpl 2000) :=
+  show ¬ (capImpl 2000 ≤ half 2000 + 2 ∧ half 2000 ≤ capImpl 2000 + 2) by decide
+
+private theorem krefR_genuine : ¬ krefR.contract.Holds :=
+  cap_fails_at_2000 ⟨⟨by decide, by decide⟩, trivial⟩ not_within2_at_2000
+
+/-- A refutation over a narrower range blocks both rules; the ask is false. -/
+private theorem kref : ¬ krefReq.Holds ∧ ¬ AdmitsW2o [krefE, krefR] krefReq .tested ∧
+    ¬ Admits [krefE, krefR] krefReq .tested := by
+  have hi : ImpliedOverlap krefReq krefR :=
+    ⟨rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel⟩
+  exact ⟨cap_fails_at_2000 ⟨⟨by decide, by decide⟩, trivial⟩ not_within2_at_2000,
+    not_admitsW2o_of_implied_overlap (by simp) rfl hi,
+    not_admits_of_implied_overlap (by decide) (by simp) rfl hi⟩
+
+/-- A refutation of a weaker contract blocks a stronger ask, in both rules; the ask is false. -/
+private theorem kref2 : ¬ kref2Req.Holds ∧ ¬ AdmitsW2o [kref2E, krefR] kref2Req .tested ∧
+    ¬ Admits [kref2E, krefR] kref2Req .tested := by
+  have hi : ImpliedOverlap kref2Req krefR :=
+    ⟨rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel⟩
+  exact ⟨cap_fails_at_2000 ⟨⟨by decide, by decide⟩, trivial⟩
+      (show ¬ capImpl 2000 = half 2000 by decide),
+    not_admitsW2o_of_implied_overlap (by simp) rfl hi,
+    not_admits_of_implied_overlap (by decide) (by simp) rfl hi⟩
+
+/-- A true record over `[0, 999]`. -/
+private def nrefoE : Evidence half natI := run (ct "cap" capImpl (.within 2) 0 999)
+/-- A genuine refutation over `[900, 1100]`, which only overlaps `[0, 999]`. -/
+private def nrefoR : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 900 1100) .refuted
+private def nrefoReq : EvidenceContract half natI := ct "cap" capImpl (.within 2) 0 999
+
+/-- A refutation of the same contract over a range that only overlaps the ask's blocks both
+rules, although the ask is true. -/
+private theorem nrefo : nrefoReq.Holds ∧ ¬ nrefoR.contract.Holds ∧
+    ¬ AdmitsW2o [nrefoE, nrefoR] nrefoReq .tested ∧
+    ¬ Admits [nrefoE, nrefoR] nrefoReq .tested := by
+  have hi : ImpliedOverlap nrefoReq nrefoR :=
+    ⟨rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel⟩
+  exact ⟨cap_low_holds rfl (by decide),
+    fun h => absurd (h.2 1000 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ (capImpl 1000 ≤ half 1000 + 2 ∧ half 1000 ≤ capImpl 1000 + 2) by decide),
+    not_admitsW2o_of_implied_overlap (by simp) rfl hi,
+    not_admits_of_implied_overlap (by decide) (by simp) rfl hi⟩
+
+/-- A refutation of the same contract over a range disjoint from the ask's blocks neither rule:
+the true record over `[0, 999]` is admitted beside `krefR` at 2000. -/
+private theorem kfar : nrefoReq.Holds ∧ Admits [nrefoE, krefR] nrefoReq .tested ∧
+    AdmitsW2o [nrefoE, krefR] nrefoReq .tested :=
+  ⟨cap_low_holds rfl (by decide), admits_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel),
+    admitsW2o_of (e := nrefoE) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+
+/-! ### Where the rules differ -/
+
+/-- An exact proof over `[0, 9999]`. -/
+private def kf1E : Evidence half natI :=
+  proof (ct "exact" exactImpl .exact 0 9999) (exact_holds "exact" .exact rfl 0 9999)
+/-- A true tested record of a weaker contract over the same range, under the same id. -/
+private def kf1D : Evidence half natI := run (ct "exact" exactImpl (.within 2) 0 9999)
+private def kf1Req : EvidenceContract half natI := ct "exact" exactImpl (.within 2) 0 9999
+
+/-- A true tested record of a weaker contract over the proof's range defeats the proof at
+`proven` in the current rule, and not in the alternative rule. The ask is true. -/
+private theorem kf1 : kf1Req.Holds ∧ ¬ Admits [kf1E, kf1D] kf1Req .proven ∧
+    AdmitsW2o [kf1E, kf1D] kf1Req .proven := by
+  refine ⟨exact_holds "exact" (.within 2) rfl 0 9999, not_admits_of_each ?_,
+    admitsW2o_of (e := kf1E) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+  intro e he
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+
+/-- A tested record of `within 1` over `[0, 999]`. -/
+private def e6Run : Evidence half natI := run (ct "up" upImpl (.within 1) 0 999)
+/-- An estimate of the same contract: status `unknown`. -/
+private def e6Est : Evidence half natI := run (ct "up" upImpl (.within 1) 0 999) .unknown
+private def e6Req : EvidenceContract half natI := ct "up" upImpl (.within 1) 0 999
+
+/-- Both rules admit the tested record alone. Adding an estimate of the same contract, which
+refutes nothing, makes the current rule refuse, and not the alternative rule. The ask is
+true. -/
+private theorem e6 : e6Req.Holds ∧ Admits [e6Run] e6Req .tested ∧
+    AdmitsW2o [e6Run] e6Req .tested ∧ ¬ Admits [e6Run, e6Est] e6Req .tested ∧
+    AdmitsW2o [e6Run, e6Est] e6Req .tested := by
+  have h1 : Admits [e6Run] e6Req .tested :=
+    admits_of (e := e6Run) (by simp) rfl rfl (by decide +kernel)
+  refine ⟨up_holds 0 999, h1, admitsW2o_of_admits (by decide) h1, not_admits_of_each ?_,
+    admitsW2o_of (e := e6Run) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+  intro e he
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+
+/-- A true tested record of `within 1500` over `[1000, 3000]`. -/
+private def kref3E : Evidence half natI := run (ct "cap" capImpl (.within 1500) 1000 3000)
+private def kref3Req : EvidenceContract half natI :=
+  ct "cap" capImpl (.within 1500) 1000 3000
+
+/-- A genuine refutation of `within 2` at 2000 blocks the true `within 1500` over
+`[1000, 3000]` in the current rule, which reads every record of the family, and not in the
+alternative rule: `within 1500` does not imply `within 2`. -/
+private theorem kref3 : kref3Req.Holds ∧ ¬ krefR.contract.Holds ∧
+    ¬ Admits [kref3E, krefR] kref3Req .tested ∧ AdmitsW2o [kref3E, krefR] kref3Req .tested := by
+  refine ⟨cap_far_holds, krefR_genuine, not_admits_of_each ?_,
+    admitsW2o_of (e := kref3E) (by simp) rfl rfl (by decide +kernel)
+      (noImpliedRefutation_of (by decide +kernel)) (by decide +kernel)⟩
+  intro e he
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+
+/-- A true tested record over `[0, 999]`. -/
+private def kconvE : Evidence half natI := run (ct "cap" capImpl (.within 2) 0 999)
+/-- A genuine refutation under the shifted reading, over coordinates `[0, 1999]`. -/
+private def kconvR : Evidence half natI :=
+  run (ct "cap" capImpl (.within 2) 0 1999 (coords := shifted) (cn := "shifted")) .refuted
+private def kconvReq : EvidenceContract half natI := ct "cap" capImpl (.within 2) 0 999
+
+/-- A genuine refutation under another reading of the inputs, filed under the same id, blocks
+the true ask in the current rule, and not in the alternative rule, which compares the
+readings. -/
+private theorem kconv : kconvReq.Holds ∧ ¬ kconvR.contract.Holds ∧
+    ¬ Admits [kconvE, kconvR] kconvReq .tested ∧
+    AdmitsW2o [kconvE, kconvR] kconvReq .tested := by
+  refine ⟨cap_low_holds rfl (by decide),
+    fun h => absurd (h.2 1000 ⟨⟨by decide, by decide⟩, trivial⟩)
+      (show ¬ (capImpl 1000 ≤ half 1000 + 2 ∧ half 1000 ≤ capImpl 1000 + 2) by decide),
+    not_admits_of_each ?_,
+    admitsW2o_of (e := kconvE) (by simp) rfl rfl (by decide +kernel) ?_ (by decide +kernel)⟩
+  · intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> exact .inl (by decide +kernel)
+  · intro d hd hst hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl
+    · exact absurd hst (by decide +kernel)
+    · exact shifted_ne_plain hi.coords
+
+end Controls
+
+open Controls in
+/-- **The current rule does not have the property of adding valid evidence**: for some model
+and interface, adding a record that is not refuted, over a well-formed range, turns an
+admission into a refusal (an estimate added beside a tested record, in the controls). -/
+theorem not_mono_admits :
+    ¬ ∀ {α : Type} (m : α → Nat) (I : Interface α) (evs evs' : List (Evidence m I))
+      (r : EvidenceContract m I) (s : Status) (d : Evidence m I), evs'.Perm (d :: evs) →
+      d.claim.status ≠ .refuted → Domain.wellFormedOpt d.claim.domain = true →
+      Admits evs r s → Admits evs' r s :=
+  fun h => e6.2.2.2.1 (h half natI [e6Run] [e6Run, e6Est] e6Req .tested e6Est
+    (List.perm_append_singleton e6Est [e6Run]) (by decide +kernel) (by decide +kernel) e6.2.1)
+
+end EvidenceContract
+
+end Evident.Verification
