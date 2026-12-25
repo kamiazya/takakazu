@@ -15,7 +15,9 @@ compiler's side: the plan, its check and the code generated from it.
 
 * `Site`, the compute sites of the compiler: its targets (`Backend.Target`);
 * `Plan m need`, a plan: for a model and a need at the compiler's sites, the realization that
-  was chosen, named explicitly as a term, and the proof that it fits;
+  was chosen, named explicitly as a term, the site at which it runs (a realization names
+  none), the id of the claim that records its evidence, and the proof that its contract fits
+  at that site;
 * `Plan.meets` and `Plan.serves`, that a plan gives the need's accuracy on the need's inputs
   (`Fit.meets` and `Fit.serves` of the chosen realization);
 * `Convention I`, the calling convention of generated code for the interface `I` of a use:
@@ -26,19 +28,21 @@ compiler's side: the plan, its check and the code generated from it.
   that the arguments passed for every input the use supplies are inside them;
 * `wordInterface` and `wordConvention`, the plain case: one word in and one word out, each
   read as its number, passed and returned as it is;
-* `Lowering conv r`, a path from the realization `r` to the code generators through the `u32`
-  frontend (`Frontend.Model`), for the convention `conv`. It is a separate structure and not
-  a field of a realization: a realization need not have one. It holds the frontend model and
-  the proof (`agrees`) that this model, called by the convention, computes the realization's
-  implementation. Its type is indexed by the convention and by the realization, so a lowering
-  of one realization is not accepted for another, and a lowering has no reading of its own in
-  which to compute;
+* `Lowering conv impl`, a path from the implementation function `impl` to the code
+  generators through the `u32` frontend (`Frontend.Model`), for the convention `conv`. It is a
+  separate structure and not a field of an implementation: an implementation need not have
+  one. It holds the frontend model and the proof (`agrees`) that this model, called by the
+  convention, computes `impl`. Its type is indexed by the convention and by the function, not
+  by a realization or its label: it reads no contract, no site and no label, so one lowering
+  serves every contract stated of the function, every site and every label. A lowering of one
+  function is not accepted for another, and a lowering has no reading of its own in which to
+  compute;
 * `Request`, what is asked of the evidence when a plan is checked: the level of the chosen
   realization's claim, an `Evidentc.Level` (`proven` or `tested`), and further requirements
   (`Further`), each a requirement of the assurance model with the `Evidentc.Level` that it
   asks. A need (`Evident.Computation.Need`) states neither: it is the mathematical
   requirement, and the request is the compiler's side of a use;
-* `Code` and `Plan.code?`, the function generated for the chosen realization at its own site,
+* `Code` and `Plan.code?`, the function generated for the chosen realization at the plan's site,
   under a function name that the printers may emit (`Target.validName`). `Plan.code?` checks
   no claim and no site: it is the generation step of the check, public because the theorems
   are stated with it, and what it returns is not code from a plan that passed. "No code
@@ -58,10 +62,10 @@ compiler's side: the plan, its check and the code generated from it.
   code. `Plan.toRust?_name` and `Plan.toWgsl?_name`: the name of the returned function is
   the name asked, and a name that the printers may emit.
 
-**What the claim of a realization must be about.** A realization states the id of its claim,
-which is free text. The check does not rely on it alone. The requirement that a plan puts on
-that claim (`Plan.claimRequirement`) states, in the two fields that the assurance model has
-for it:
+**What the claim of a realization must be about.** A plan states the id of the claim for its
+chosen realization, which is free text. The check does not rely on it alone. The requirement
+that a plan puts on that claim (`Plan.claimRequirement`) states, in the two fields that the
+assurance model has for it:
 
 * a subject, `subject site code.print`: the chosen site with the full text that the printer
   gives for the function generated from the lowering of the chosen realization, under the
@@ -72,10 +76,10 @@ for it:
 
 The assurance model reads for a requirement only the claims with its id and its subject, and
 only a claim whose range covers the asked one supports it. So a plan passes only with a claim
-that has the id of the chosen realization, is about the very text that is returned, at the
+that has the id that the plan states, is about the very text that is returned, at the
 plan's site, and states a range that contains the arguments passed for every input of the use
 (`Plan.check_evidence`). A claim of another realization, issued about another text, does not
-stand for it, also when the two realizations state one id. A claim that states no subject, or
+stand for it, also when the two plans state one id. A claim that states no subject, or
 no range, is not read or does not cover.
 
 **What is a theorem, and what is evaluated.** The part of that requirement that does not
@@ -115,10 +119,10 @@ file format or by which tool such a claim is written, read and issued is open.
 What this binding does not establish: that the issuer of a claim examined the text it names;
 that the issuer reads a variable of the range as the parameter of that name, with its
 unsigned value; and that the id means the same guarantee to the issuer as to the realization.
-Whoever issues a claim with the id of a realization about the text generated for another one
-makes that plan pass: the subject fixes the code, and the id is a convention. The subject is
-the printed text, so it changes with the printer, the name asked and the lowering, and a
-claim about an earlier text is no longer read.
+Whoever issues a claim with the id that a plan states, about the text generated for the
+plan's realization, makes that plan pass: the subject fixes the code, and the id is a
+convention. The subject is the printed text, so it changes with the printer, the name asked
+and the lowering, and a claim about an earlier text is no longer read.
 
 **The level that can be asked.** The level of a request and of a further requirement is
 `Evidentc.Level` (`Evidentc.Claim`), which has `proven` and `tested` only. `refuted`,
@@ -228,19 +232,27 @@ theorem Further.satisfied_witness {f : Further} {cs : List Assurance.Claim}
 is the mathematical requirement, by whoever asks for code. -/
 structure Request where
   /-- The level required of the claim that records the evidence for the chosen realization
-  (`Realization.claim`). -/
+  (`Plan.claim`). -/
   evidence : Level
   /-- The further assurance that is required, whichever realization is chosen. -/
   further : List Further
 
 /-- **A plan.** For the model `m` and the need `need` at the compiler's sites, the realization
-that was chosen, named explicitly as a term, and the proof that it serves the need. The
-realization is one for the need's interface. -/
+that was chosen, named explicitly as a term, the site at which it runs, the id of the claim
+that records the evidence for it, and the proof that its contract serves the need at that
+site. The realization is one for the need's interface. -/
 structure Plan {α : Type} (m : α → Nat) (need : Need Site α) where
   /-- The realization that was chosen. -/
-  chosen : Realization Site m need.interface
-  /-- The chosen realization serves the need. -/
-  fit : Fit need chosen
+  chosen : Realization m need.interface
+  /-- Where the implementation runs. -/
+  site : Site
+  /-- The id of the assurance claim that records the evidence for the chosen realization. The
+  id is text that the author of the plan writes, and by itself it binds nothing: another plan
+  can state the same id. What a claim with this id must be about, and over which inputs, is
+  not a field: `Plan.claimRequirement` computes both. -/
+  claim : String
+  /-- The chosen realization's contract serves the need at the plan's site. -/
+  fit : Fit need chosen.contract site
 
 variable {α : Type} {m : α → Nat} {need : Need Site α}
 
@@ -250,14 +262,14 @@ value as the need requires. -/
 theorem Plan.meets (p : Plan m need) (x : need.interface.ρ)
     (h : need.space (need.interface.readIn x)) :
     need.accuracy.Holds (m (need.interface.readIn x))
-      (need.interface.readOut (p.chosen.impl x)) :=
+      (need.interface.readOut (p.chosen.impl.impl x)) :=
   p.fit.meets x h
 
 /-- A plan serves every input the use supplies: the input has a representation, and the result
 on it relates to the model's value as the need requires. -/
 theorem Plan.serves (p : Plan m need) (a : α) (h : need.space a) :
     ∃ x, need.interface.readIn x = a ∧
-      need.accuracy.Holds (m a) (need.interface.readOut (p.chosen.impl x)) :=
+      need.accuracy.Holds (m a) (need.interface.readOut (p.chosen.impl.impl x)) :=
   p.fit.serves a h
 
 /-- The calling convention of generated code for the interface `I` of a use. -/
@@ -297,22 +309,21 @@ structure Bounds (need : Need Site α) (conv : Convention need.interface) where
   inside : ∀ x : need.interface.ρ, need.space (need.interface.readIn x) →
     Within intervals (conv.args x)
 
-/-- A path from the realization `r` to the code generators through the `u32` frontend, for
-the convention `conv`. -/
-structure Lowering {α : Type} {m : α → Nat} {I : Interface α} (conv : Convention I)
-    (r : Realization Site m I) where
+/-- A path from the implementation function `impl` to the code generators through the `u32`
+frontend, for the convention `conv`. -/
+structure Lowering {α : Type} {I : Interface α} (conv : Convention I)
+    (impl : I.ρ → I.σ) where
   /-- The frontend model, as `model_frontend` reads it from the implementation. -/
   model : Frontend.Model
   /-- The convention passes as many arguments as the model has parameters. -/
   arity : ∀ x, (conv.args x).length = model.params.length
-  /-- The frontend model, called by the convention, computes the realization's
-  implementation. -/
-  agrees : ∀ x, conv.read (model.denote (conv.args x)) = r.impl x
+  /-- The frontend model, called by the convention, computes the implementation. -/
+  agrees : ∀ x, conv.read (model.denote (conv.args x)) = impl x
 
 /-- The range asked of a claim about the code of a lowering: each interval on the parameter
 name of the lowered model at its position. The names are those of the generated function. -/
-def Lowering.range {α : Type} {m : α → Nat} {I : Interface α} {conv : Convention I}
-    {r : Realization Site m I} (l : Lowering conv r) (intervals : List Assurance.Interval) :
+def Lowering.range {α : Type} {I : Interface α} {conv : Convention I}
+    {impl : I.ρ → I.σ} (l : Lowering conv impl) (intervals : List Assurance.Interval) :
     Assurance.Domain :=
   ⟨l.model.params.zip intervals⟩
 
@@ -341,12 +352,12 @@ variable {conv : Convention need.interface}
 printers put the name into the text as it is written. **This function checks no claim and no
 site.** It is the generation step of `Plan.check`, and a function that it returns is not code
 from a plan that passed the check: that is what `Plan.toRust?` and `Plan.toWgsl?` return. -/
-def Plan.code? (p : Plan m need) (l : Lowering conv p.chosen) (name : String) :
+def Plan.code? (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (name : String) :
     Except Refusal Code :=
   if Target.validName name then
     match l.model.toChecked with
     | .ok program =>
-      match p.chosen.site with
+      match p.site with
       | .rust =>
         match program.toRust? name with
         | .ok f => .ok (.rust f)
@@ -359,21 +370,21 @@ def Plan.code? (p : Plan m need) (l : Lowering conv p.chosen) (name : String) :
   else .error (.invalidName name)
 
 /-- **What a plan requires of the chosen realization's claim.** The claim with the id that
-the realization states, at the level the request asks, about the code `code` at the plan's
+the plan states, at the level the request asks, about the code `code` at the plan's
 site, over the bounds of the use on the parameters of the lowered model (`Lowering.range`).
 The argument `code` determines the subject: it is the site with the text that the printer
 gives for `code`. `Plan.check` passes the function that it generated, so in the check nobody
 writes the subject. No argument of this function is a subject as text or a variable name. -/
-def Plan.claimRequirement (req : Request) (p : Plan m need) (l : Lowering conv p.chosen)
+def Plan.claimRequirement (req : Request) (p : Plan m need) (l : Lowering conv p.chosen.impl.impl)
     (b : Bounds need conv) (code : Code) : Assurance.Requirement where
-  claim := p.chosen.claim
+  claim := p.claim
   required := req.evidence.toStatus
-  subject := some (subject p.chosen.site code.print)
+  subject := some (subject p.site code.print)
   domain := some (l.range b.intervals)
 
 /-- What a plan requires of the claims: the requirement on the chosen realization's claim,
 then the further requirements of the request, as they are written. -/
-def Plan.requirements (req : Request) (p : Plan m need) (l : Lowering conv p.chosen)
+def Plan.requirements (req : Request) (p : Plan m need) (l : Lowering conv p.chosen.impl.impl)
     (b : Bounds need conv) (code : Code) : Assurance.Profile :=
   p.claimRequirement req l b code :: req.further.map (·.requirement)
 
@@ -384,9 +395,10 @@ refusal of the generation, and nothing about the claims, since there is then no 
 claim to be about; or the unmet requirements, that on the chosen realization's claim before
 those of the request. -/
 def Plan.check (req : Request) (claims : List Assurance.Claim) (available : List Site)
-    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (b : Bounds need conv)
+    (name : String) :
     Except (List Refusal) Code :=
-  let site := if available.contains p.chosen.site then [] else [.siteUnavailable p.chosen.site]
+  let site := if available.contains p.site then [] else [.siteUnavailable p.site]
   match p.code? l name with
   | .error r => .error (site ++ [r])
   | .ok code =>
@@ -401,16 +413,16 @@ def Plan.check (req : Request) (claims : List Assurance.Claim) (available : List
 /-- A plan passes the check with the function `code` exactly when `code` is the function
 generated for it, its site is available and the claims meet its requirements about `code`. -/
 theorem Plan.check_ok_iff {req : Request} {claims : List Assurance.Claim}
-    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen}
+    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen.impl.impl}
     {b : Bounds need conv} {name : String} {code : Code} :
     Plan.check req claims available p l b name = .ok code ↔
-      p.code? l name = .ok code ∧ p.chosen.site ∈ available ∧
+      p.code? l name = .ok code ∧ p.site ∈ available ∧
         Assurance.check claims (p.requirements req l b code) = .met := by
   unfold Plan.check
   cases hcode : p.code? l name with
   | error r => simp
   | ok c =>
-    by_cases hs : p.chosen.site ∈ available
+    by_cases hs : p.site ∈ available
     · cases hc : Assurance.check claims (p.requirements req l b c) with
       | met =>
         simp only [List.contains_eq_mem, hs, decide_true, ↓reduceIte, hc, List.nil_append,
@@ -430,7 +442,7 @@ theorem Plan.check_ok_iff {req : Request} {claims : List Assurance.Claim}
     · simp [hs]
 
 /-- The name of a generated function is one that the printers may emit. -/
-theorem Plan.code?_valid {p : Plan m need} {l : Lowering conv p.chosen} {name : String}
+theorem Plan.code?_valid {p : Plan m need} {l : Lowering conv p.chosen.impl.impl} {name : String}
     {code : Code} (h : p.code? l name = .ok code) : Target.validName name = true := by
   unfold Plan.code? at h
   split at h
@@ -438,7 +450,7 @@ theorem Plan.code?_valid {p : Plan m need} {l : Lowering conv p.chosen} {name : 
   · cases h
 
 /-- A generated function comes from the checked translation of the lowering's model. -/
-theorem Plan.code?_checked {p : Plan m need} {l : Lowering conv p.chosen} {name : String}
+theorem Plan.code?_checked {p : Plan m need} {l : Lowering conv p.chosen.impl.impl} {name : String}
     {code : Code} (h : p.code? l name = .ok code) :
     ∃ program, l.model.toChecked = .ok program ∧
       match code with
@@ -489,19 +501,19 @@ theorem assignment_holds :
       simpa [assignment, List.lookup, hne] using this
 
 /-- **The claim that lets a plan pass is about the code that is returned.** When a plan
-passes the check with the function `code`, a claim at hand has the id of the chosen
-realization's claim, is about `code` at the plan's site (the subject that the check
+passes the check with the function `code`, a claim at hand has the claim id that the
+plan states, is about `code` at the plan's site (the subject that the check
 computed), reaches the level asked without resting on an assumption, is `proven` or `tested`
 (so neither `assumed`, `unknown` nor `refuted`), and states a range that the asked one is
 inside by the assurance model's test, and that therefore contains, under the parameter names
 of the lowered model, the arguments that the convention passes for every input the use
 supplies. -/
 theorem Plan.check_evidence {req : Request} {claims : List Assurance.Claim}
-    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen}
+    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen.impl.impl}
     {b : Bounds need conv} {name : String} {code : Code}
     (h : Plan.check req claims available p l b name = .ok code) :
-    ∃ claim ∈ claims, claim.id = p.chosen.claim ∧
-      claim.subject = some (subject p.chosen.site code.print) ∧
+    ∃ claim ∈ claims, claim.id = p.claim ∧
+      claim.subject = some (subject p.site code.print) ∧
       req.evidence.toStatus ≤ claim.status ∧ claim.carried = [] ∧
       (claim.status = .proven ∨ claim.status = .tested) ∧
       ∃ E, claim.domain = some E ∧ (l.range b.intervals).sub E = true ∧
@@ -538,13 +550,13 @@ theorem aboutSite_subject (site : Site) (code : String) :
   rw [List.isPrefixOf_iff_prefix, String.toList_append (s := siteName site ++ ": ")]
   exact List.prefix_append _ _
 
-/-- **The test of a claim that does not depend on the printed text.** The claim has the id of
-the chosen realization's claim, a subject that begins with the plan's site, a status at the
+/-- **The test of a claim that does not depend on the printed text.** The claim has the claim id
+that the plan states, a subject that begins with the plan's site, a status at the
 level asked, no assumption that it rests on, and a range that the asked one is inside. It is
 what `Plan.check` requires of the claim, but for the text of the function in the subject. -/
-def Plan.admits (req : Request) (p : Plan m need) (l : Lowering conv p.chosen)
+def Plan.admits (req : Request) (p : Plan m need) (l : Lowering conv p.chosen.impl.impl)
     (b : Bounds need conv) (claim : Assurance.Claim) : Bool :=
-  claim.id == p.chosen.claim && claim.subject.any (aboutSite p.chosen.site) &&
+  claim.id == p.claim && claim.subject.any (aboutSite p.site) &&
     req.evidence.satisfiedBy claim.status && claim.carried.isEmpty &&
     match claim.domain with
     | some E => (l.range b.intervals).sub E
@@ -552,7 +564,7 @@ def Plan.admits (req : Request) (p : Plan m need) (l : Lowering conv p.chosen)
 
 /-- A plan passes the check only with a claim at hand that the test admits. -/
 theorem Plan.check_admits {req : Request} {claims : List Assurance.Claim}
-    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen}
+    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen.impl.impl}
     {b : Bounds need conv} {name : String} {code : Code}
     (h : Plan.check req claims available p l b name = .ok code) :
     ∃ claim ∈ claims, p.admits req l b claim = true := by
@@ -564,7 +576,7 @@ theorem Plan.check_admits {req : Request} {claims : List Assurance.Claim}
 /-- **A plan is refused when the test admits no claim at hand**, for every list of sites and
 every name: whatever text the printer gives, no function is returned. -/
 theorem Plan.check_refused {req : Request} {claims : List Assurance.Claim} {p : Plan m need}
-    {l : Lowering conv p.chosen} {b : Bounds need conv}
+    {l : Lowering conv p.chosen.impl.impl} {b : Bounds need conv}
     (h : ∀ claim ∈ claims, p.admits req l b claim = false) (available : List Site)
     (name : String) (code : Code) : Plan.check req claims available p l b name ≠ .ok code :=
   fun hok => by
@@ -575,7 +587,7 @@ theorem Plan.check_refused {req : Request} {claims : List Assurance.Claim} {p : 
 /-- A plan passes the check only when the claims satisfy every further requirement of the
 request, by the assurance model. -/
 theorem Plan.check_further {req : Request} {claims : List Assurance.Claim}
-    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen}
+    {available : List Site} {p : Plan m need} {l : Lowering conv p.chosen.impl.impl}
     {b : Bounds need conv} {name : String} {code : Code}
     (h : Plan.check req claims available p l b name = .ok code) :
     ∀ f ∈ req.further, f.requirement.Satisfied claims := fun _ hf =>
@@ -585,7 +597,7 @@ theorem Plan.check_further {req : Request} {claims : List Assurance.Claim}
 /-- **A plan is refused when a further requirement of the request does not hold of the
 claims**, by the assurance model's own test, for every list of sites and every name. -/
 theorem Plan.check_refused_further {req : Request} {claims : List Assurance.Claim}
-    {p : Plan m need} {l : Lowering conv p.chosen} {b : Bounds need conv} {f : Further}
+    {p : Plan m need} {l : Lowering conv p.chosen.impl.impl} {b : Bounds need conv} {f : Further}
     (hf : f ∈ req.further) (h : f.requirement.holds claims = false) (available : List Site)
     (name : String) (code : Code) : Plan.check req claims available p l b name ≠ .ok code :=
   fun hok => by
@@ -595,14 +607,15 @@ theorem Plan.check_refused_further {req : Request} {claims : List Assurance.Clai
 
 /-- A plan whose site is not available is refused, whatever the claims and the name. -/
 theorem Plan.check_refused_site {req : Request} {claims : List Assurance.Claim}
-    {available : List Site} {p : Plan m need} (l : Lowering conv p.chosen)
-    (b : Bounds need conv) (h : p.chosen.site ∉ available) (name : String) (code : Code) :
+    {available : List Site} {p : Plan m need} (l : Lowering conv p.chosen.impl.impl)
+    (b : Bounds need conv) (h : p.site ∉ available) (name : String) (code : Code) :
     Plan.check req claims available p l b name ≠ .ok code :=
   fun hok => h (Plan.check_ok_iff.1 hok).2.1
 
 /-- The Rust function of a plan that passes the check, when the plan's site is Rust. -/
 def Plan.toRust? (req : Request) (claims : List Assurance.Claim) (available : List Site)
-    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (b : Bounds need conv)
+    (name : String) :
     Except (List Refusal) Rust.U32FnDef :=
   match Plan.check req claims available p l b name with
   | .error refusals => .error refusals
@@ -611,7 +624,8 @@ def Plan.toRust? (req : Request) (claims : List Assurance.Claim) (available : Li
 
 /-- The WGSL function of a plan that passes the check, when the plan's site is WGSL. -/
 def Plan.toWgsl? (req : Request) (claims : List Assurance.Claim) (available : List Site)
-    (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv) (name : String) :
+    (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (b : Bounds need conv)
+    (name : String) :
     Except (List Refusal) Wgsl.U32FnDef :=
   match Plan.check req claims available p l b name with
   | .error refusals => .error refusals
@@ -620,7 +634,8 @@ def Plan.toWgsl? (req : Request) (claims : List Assurance.Claim) (available : Li
 
 /-- The value read from the frontend model's result relates to the model's value as the need
 requires. -/
-theorem Lowering.meets (p : Plan m need) (l : Lowering conv p.chosen) (x : need.interface.ρ)
+theorem Lowering.meets (p : Plan m need) (l : Lowering conv p.chosen.impl.impl)
+    (x : need.interface.ρ)
     (hx : need.space (need.interface.readIn x)) :
     need.accuracy.Holds (m (need.interface.readIn x))
       (need.interface.readOut (conv.read (l.model.denote (conv.args x)))) := by
@@ -630,7 +645,7 @@ theorem Lowering.meets (p : Plan m need) (l : Lowering conv p.chosen) (x : need.
 section Generated
 
 variable {req : Request} {claims : List Assurance.Claim} {available : List Site}
-  {p : Plan m need} {l : Lowering conv p.chosen} {b : Bounds need conv} {name : String}
+  {p : Plan m need} {l : Lowering conv p.chosen.impl.impl} {b : Bounds need conv} {name : String}
 
 /-- No code without the check: a Rust function is returned only as the function with which
 the plan passed the check. -/
@@ -715,7 +730,7 @@ theorem Plan.toWgsl?_name {f : Wgsl.U32FnDef}
 /-- **A name that the printers may not emit gives no code**, whatever the plan, the claims
 and the sites: the check refuses, with `invalidName` among its refusals. -/
 theorem Plan.check_invalidName (req : Request) (claims : List Assurance.Claim)
-    (available : List Site) (p : Plan m need) (l : Lowering conv p.chosen)
+    (available : List Site) (p : Plan m need) (l : Lowering conv p.chosen.impl.impl)
     (b : Bounds need conv) {name : String} (h : Target.validName name = false) :
     ∃ refusals, Plan.check req claims available p l b name = .error refusals ∧
       Refusal.invalidName name ∈ refusals := by

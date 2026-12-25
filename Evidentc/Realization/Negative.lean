@@ -48,22 +48,31 @@ it is shown.
    is the statement for every list of claims. (d) A further requirement of the request, with
    the subject and the range that the request states (`askBitExact`): `bitExact_other_subject`,
    `bitExact_narrow`, `bitExact_two_ranges`.
-4. **A target that does not match.** On the need's side, `direct` runs in Rust and does not fit
-   a need that admits WGSL only (`direct_not_fit_wgsl`). On the environment's side, a plan
-   whose site is not available is refused (`small_site_unavailable`), with `siteUnavailable`,
-   of kind `capability`, reported together with an unmet requirement (evaluated).
+4. **A target that does not match.** The plan chooses the site, and a realization names none.
+   On the need's side, no contract fits at Rust a need that admits WGSL only
+   (`wgsl_only_not_fit_rust`), while the contract of `direct` fits it at WGSL (an `example`).
+   On the environment's side, a plan whose site is not available is refused
+   (`small_site_unavailable`), with `siteUnavailable`, of kind `capability`, reported together
+   with an unmet requirement (evaluated).
    `Plan.toRust?` refuses a plan sited in WGSL.
-5. **Another realization than the one named.** A plan generates code from a lowering of its
-   chosen realization only: the lowering of `direct` is rejected for `planFull`, which chose
-   `split`. The lowering of `split` is accepted for both plans that chose it.
-6. **The same name and claim id with another meaning.** `impostor` is `direct` under the name
-   and the claim id of `split`. A name does not identify a realization: `impostor` does not
+5. **Another realization than the one named.** A plan generates code from a lowering of the
+   implementation of its chosen realization only: the lowering of `direct` is rejected for
+   `planFull`, which chose `split`. The lowering of `split` is accepted for both plans that
+   chose it.
+6. **The same name and claim id with another meaning.** `impostor` is `direct` under the label
+   of `split`, and the plan that chose it states the claim id of `split`. A label does not
+   identify a realization: `impostor` does not
    fit the full range (`impostor_not_fit_full`), the fit proved for `split` is rejected for
    it, and a plan that chose it (`planImpostor`, for the small range) does not take the
-   lowering of `split`. **The claim of `split` does not let the impostor pass**: that claim
+   lowering of `split`. It takes the lowering of `direct` (`directLowering`), since a lowering
+   is indexed by the implementation function and not by the label, so the refusal below rests
+   on the subject alone. **The claim of `split` does not let the impostor pass**: that claim
    is about the text of `split`, and the check requires a claim about the text generated for
    the impostor (`planImpostor_evidence`, for every list of claims; the refusal with the
-   claims of `Examples` depends on the printed text and is evaluated).
+   claims of `Examples` depends on the printed text and is evaluated). The label plays no part
+   in `Plan.check`, and the claim id is text that each plan writes: `planImpostor` is
+   `planSmall` up to the label, with the claim id of `split`, and the check still refuses
+   the claim of `split` by its subject.
 7. **A reading chosen by the implementer.** The readings are the use's: the interface is part
    of the need, and the convention is supplied by whoever asks for code. (a) A lowering has no
    reading of its own, so it cannot leave the computation out of the generated function and
@@ -94,9 +103,11 @@ site, and the theorems say nothing about its function: that is what such a need 
 control here rejects it.
 
 **What remains, stated and not hidden.** The subject fixes the code, and the claim id stays a
-convention. A claim with the id that `impostor` states, issued about the text generated for
-`impostor`, lets `planImpostor` pass (`#guard` in section 6): the check cannot tell who
-issued a claim or what the issuer meant by the id. Two realizations with one id and one
+convention: it is text that each plan writes, and it and the label play no part in what the
+check requires of the subject and the range. A claim with the id that `planImpostor` states,
+issued about the text generated for `impostor`, lets `planImpostor` pass (`#guard` in
+section 6): the check cannot tell who
+issued a claim or what the issuer meant by the id. Two plans with one id and one
 generated text are not told apart by the evidence.
 
 The types do not see how a `realizes` theorem was proved. That its proof rests on the kernel
@@ -120,13 +131,9 @@ theorem half_realizes :
   simp only [Accuracy.Holds, half, halfImpl, BitVec.toNat_udiv, BitVec.reduceToNat]
 
 /-- The theorem is accepted where the model is `half`. -/
-def halfRealization : Realization Site half wordInterface where
-  name := "half"
-  site := .rust
-  claim := "half.realizes"
-  domain := fun a => a < 2 ^ 32
-  accuracy := .exact
-  impl := halfImpl
+def halfRealization : Realization half wordInterface where
+  impl := { impl := halfImpl, label := "half" }
+  contract := { domain := fun a => a < 2 ^ 32, accuracy := .exact }
   realizes := half_realizes
 
 /--
@@ -135,23 +142,21 @@ error: Type mismatch
 has type
   Realizes half BitVec.toNat BitVec.toNat (fun a => a < 2 ^ 32) Accuracy.exact halfImpl
 but is expected to have type
-  Realizes scale wordInterface.readIn wordInterface.readOut (fun a => a < 2 ^ 32) Accuracy.exact halfImpl
+  Realizes scale wordInterface.readIn wordInterface.readOut
+    { domain := fun a => a < 2 ^ 32, accuracy := Accuracy.exact }.domain
+    { domain := fun a => a < 2 ^ 32, accuracy := Accuracy.exact }.accuracy { impl := halfImpl, label := "half" }.impl
 -/
 #guard_msgs in
-example : Realization Site scale wordInterface where
-  name := "half"
-  site := .rust
-  claim := "half.realizes"
-  domain := fun a => a < 2 ^ 32
-  accuracy := .exact
-  impl := halfImpl
+example : Realization scale wordInterface where
+  impl := { impl := halfImpl, label := "half" }
+  contract := { domain := fun a => a < 2 ^ 32, accuracy := .exact }
   realizes := half_realizes
 
 /-! ## 2. An input range that is not covered -/
 
 /-- `7 * 613566757` is `2 ^ 32 + 3`: the input is in the need's space and outside the domain
 of `direct`. -/
-theorem direct_not_fit_full : ¬ Fit needFull direct := fun h =>
+theorem direct_not_fit_full (s : Site) : ¬ Fit needFull direct.contract s := fun h =>
   have : 7 * 613566757 < 2 ^ 32 := h.covers 613566757 (show 613566757 < 2 ^ 32 by decide)
   absurd this (by decide)
 
@@ -161,11 +166,13 @@ error: Type mismatch
 has type
   needFull.space a
 but is expected to have type
-  direct.domain a
+  direct.contract.domain a
 -/
 #guard_msgs in
 example : Plan scale needFull where
   chosen := direct
+  site := .rust
+  claim := "scale.direct.realizes"
   fit := { covers := fun a (h : needFull.space a) => h, accuracy := rfl, site := rfl }
 
 /-! ## 3. An accuracy or evidence that is missing -/
@@ -178,17 +185,19 @@ def needExactWgsl : Need Site Nat where
   sites := fun s => s == .wgsl
 
 /-- (a) Within `2` does not give the exact value. -/
-theorem fixed_not_fit_exact : ¬ Fit needExactWgsl fixed := fun h =>
+theorem fixed_not_fit_exact (s : Site) : ¬ Fit needExactWgsl fixed.contract s := fun h =>
   absurd h.accuracy (by decide)
 
 /--
 error: Tactic `decide` proved that the proposition
-  fixed.accuracy.implies needExactWgsl.accuracy = true
+  fixed.contract.accuracy.implies needExactWgsl.accuracy = true
 is false
 -/
 #guard_msgs in
 example : Plan scale needExactWgsl where
   chosen := fixed
+  site := .wgsl
+  claim := "scale.fixed.realizes"
   fit := { covers := fun _ h => h, accuracy := by decide, site := rfl }
 
 /-- A proven claim with the id `id`, which states neither a subject nor a range. -/
@@ -378,18 +387,27 @@ theorem bitExact_two_ranges :
 
 /-! ## 4. A target that does not match -/
 
-/-- The need's side: `direct` covers the inputs and is exact, and its site is not admitted. -/
-theorem direct_not_fit_wgsl : ¬ Fit needExactWgsl direct := fun h =>
+/-- The need's side: Rust is not admitted, so no contract fits there, whatever it states. -/
+theorem wgsl_only_not_fit_rust (c : Contract scale needExactWgsl.interface) :
+    ¬ Fit needExactWgsl c .rust := fun h =>
   absurd h.site (by decide)
+
+/-- The contract of `direct` does fit the need at WGSL: the site is the plan's choice, not the
+realization's. -/
+example : Fit needExactWgsl direct.contract .wgsl :=
+  { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
+    accuracy := rfl, site := rfl }
 
 /--
 error: Tactic `decide` proved that the proposition
-  needExactWgsl.sites direct.site = true
+  needExactWgsl.sites Backend.Target.rust = true
 is false
 -/
 #guard_msgs in
 example : Plan scale needExactWgsl where
   chosen := direct
+  site := .rust
+  claim := "scale.direct.realizes"
   fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
            accuracy := rfl, site := by decide }
 
@@ -421,7 +439,7 @@ theorem siteMismatch_kind (a b : Site) : (Refusal.siteMismatch a b).kind = .capa
 
 /-! ## 5. Another realization than the one named -/
 
--- The lowering of the chosen realization is accepted, for each plan that chose `split`.
+-- The lowering of the chosen implementation is accepted, for each plan that chose `split`.
 example := Plan.toRust? askProven claims [.rust] planFull splitLowering boundsFull "scale"
 example := Plan.toRust? askProven claims [.rust] planSmallSplit splitLowering boundsSmall "scale"
 
@@ -429,9 +447,9 @@ example := Plan.toRust? askProven claims [.rust] planSmallSplit splitLowering bo
 error: Application type mismatch: The argument
   directLowering
 has type
-  Lowering wordConvention direct
+  Lowering wordConvention direct.impl.impl
 but is expected to have type
-  Lowering wordConvention planFull.chosen
+  Lowering wordConvention planFull.chosen.impl.impl
 in the application
   Plan.toRust? askProven claims [Backend.Target.rust] planFull directLowering
 -/
@@ -441,15 +459,13 @@ example := Plan.toRust? askProven (conv := wordConvention) claims [.rust] planFu
 
 /-! ## 6. The same name and claim id with another meaning -/
 
-/-- `direct`, under the name and the claim id of `split`. -/
-def impostor : Realization Site scale wordInterface :=
-  { direct with name := "split", claim := "scale.split.realizes" }
-
-theorem impostor_named_split : impostor.name = split.name ∧ impostor.claim = split.claim :=
-  ⟨rfl, rfl⟩
+/-- `direct`, under the label of `split`. A plan that chooses it states the claim id of `split`
+(`planImpostor`). -/
+def impostor : Realization scale wordInterface :=
+  { direct with impl := { direct.impl with label := "split" } }
 
 /-- The name does not give `impostor` the domain of `split`. -/
-theorem impostor_not_fit_full : ¬ Fit needFull impostor := fun h =>
+theorem impostor_not_fit_full (s : Site) : ¬ Fit needFull impostor.contract s := fun h =>
   have : 7 * 613566757 < 2 ^ 32 := h.covers 613566757 (show 613566757 < 2 ^ 32 by decide)
   absurd this (by decide)
 
@@ -457,28 +473,36 @@ theorem impostor_not_fit_full : ¬ Fit needFull impostor := fun h =>
 error: Type mismatch
   planFull.fit
 has type
-  Fit needFull planFull.chosen
+  Fit needFull planFull.chosen.contract planFull.site
 but is expected to have type
-  Fit needFull impostor
+  Fit needFull impostor.contract Backend.Target.rust
 -/
 #guard_msgs in
 example : Plan scale needFull where
   chosen := impostor
+  site := .rust
+  claim := "scale.split.realizes"
   fit := planFull.fit
 
 /-- `impostor` serves the small range, as `direct` does. -/
 def planImpostor : Plan scale needSmall where
   chosen := impostor
+  site := .rust
+  claim := "scale.split.realizes"
   fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
            accuracy := rfl, site := rfl }
+
+theorem impostor_named_split :
+    impostor.impl.label = split.impl.label ∧ planImpostor.claim = planFull.claim :=
+  ⟨rfl, rfl⟩
 
 /--
 error: Application type mismatch: The argument
   splitLowering
 has type
-  Lowering wordConvention split
+  Lowering wordConvention split.impl.impl
 but is expected to have type
-  Lowering wordConvention planImpostor.chosen
+  Lowering wordConvention planImpostor.chosen.impl.impl
 in the application
   Plan.toRust? askProven claims [Backend.Target.rust] planImpostor splitLowering
 -/
@@ -487,23 +511,21 @@ example :=
   Plan.toRust? askProven (conv := wordConvention) claims [.rust] planImpostor splitLowering
     boundsSmall "scale"
 
-/-- The lowering of `impostor`: the frontend model of `direct`, whose implementation it has. -/
-def impostorLowering : Lowering wordConvention planImpostor.chosen where
-  model := directModel
-  arity := fun _ => rfl
-  agrees := directModel.denote_eq
+-- The lowering of `direct` serves the plan that chose `impostor`: a lowering is indexed by the
+-- implementation function, and the label is not part of it.
+example : Lowering wordConvention planImpostor.chosen.impl.impl := directLowering
 
--- The claim of `split` does not let the impostor pass, although the impostor states the
+-- The claim of `split` does not let the impostor pass, although its plan states the
 -- claim id of `split`: the claim is about the text of `split`, and the check requires a
 -- claim about the text generated for the impostor, which is that of `direct`.
 #guard refuses
   (Plan.check askProven [provenAbout "scale.split.realizes" .rust splitRust 0 4294967295] [.rust]
-    planImpostor impostorLowering boundsSmall "scale")
+    planImpostor directLowering boundsSmall "scale")
   [unmet "scale.split.realizes" .rust directRust 0 65535]
 
 -- Nor with every claim of `Examples` at hand.
 #guard refuses
-  (Plan.check askProven claims [.rust] planImpostor impostorLowering boundsSmall "scale")
+  (Plan.check askProven claims [.rust] planImpostor directLowering boundsSmall "scale")
   [unmet "scale.split.realizes" .rust directRust 0 65535]
 
 /-- For every list of claims and of sites: when the plan that chose `impostor` passes the
@@ -512,18 +534,18 @@ the implementation of `impostor`. A claim about another text does not serve, wha
 id. -/
 theorem planImpostor_evidence {cs : List Assurance.Claim} {available : List Site}
     {name : String} {code : Code}
-    (h : Plan.check askProven cs available planImpostor impostorLowering boundsSmall name =
+    (h : Plan.check askProven cs available planImpostor directLowering boundsSmall name =
       .ok code) :
     ∃ claim ∈ cs, claim.id = "scale.split.realizes" ∧
       claim.subject = some (subject .rust code.print) := by
   obtain ⟨claim, hc, hid, hsub, _⟩ := Plan.check_evidence h
   exact ⟨claim, hc, hid, hsub⟩
 
--- What remains: the id is a convention. A claim with the id that `impostor` states, issued
--- about the text generated for `impostor`, lets the plan pass.
+-- What remains: the id is a convention. A claim with the id that `planImpostor` states,
+-- issued about the text generated for `impostor`, lets the plan pass.
 #guard passes
   (Plan.check askProven [provenAbout "scale.split.realizes" .rust directRust 0 65535] [.rust]
-    planImpostor impostorLowering boundsSmall "scale")
+    planImpostor directLowering boundsSmall "scale")
 
 /-! ## 7. A reading chosen by the implementer -/
 
@@ -534,7 +556,7 @@ model_frontend idModel from idImpl
 /-- (a) For the plain convention, no lowering of `split` has the identity as its frontend
 model: at `10` the identity returns `10`, and `split` returns `7`. -/
 theorem identity_not_lowering_of_split :
-    ¬ ∃ l : Lowering wordConvention split, l.model = idModel := fun ⟨l, h⟩ => by
+    ¬ ∃ l : Lowering wordConvention split.impl.impl, l.model = idModel := fun ⟨l, h⟩ => by
   have := l.agrees (10 : BitVec 32)
   rw [h] at this
   have h10 : idModel.denote [(10 : BitVec 32)] = splitImpl 10 := this
@@ -547,10 +569,10 @@ error: Type mismatch
 has type
   ∀ (x : BitVec 32), idModel.denote [x] = idImpl x
 but is expected to have type
-  ∀ (x : wordInterface.ρ), wordConvention.read (idModel.denote (wordConvention.args x)) = split.impl x
+  ∀ (x : wordInterface.ρ), wordConvention.read (idModel.denote (wordConvention.args x)) = split.impl.impl x
 -/
 #guard_msgs in
-example : Lowering wordConvention split where
+example : Lowering wordConvention split.impl.impl where
   model := idModel
   arity := fun _ => rfl
   agrees := idModel.denote_eq
@@ -564,37 +586,35 @@ def answerInterface : Interface Nat where
 
 /-- (b) The identity implementation, exact for `answerInterface`: the reading does the work.
 It is accepted as a realization for that interface. -/
-def answerInReading : Realization Site scale answerInterface where
-  name := "identity"
-  site := .rust
-  claim := "scale.identity.realizes"
-  domain := fun a => a < 2 ^ 32
-  accuracy := .exact
-  impl := fun x => x
+def answerInReading : Realization scale answerInterface where
+  impl := { impl := fun x => x, label := "identity" }
+  contract := { domain := fun a => a < 2 ^ 32, accuracy := .exact }
   realizes := ⟨representable, fun _ _ => rfl⟩
 
 /--
 error: Type mismatch
   answerInReading
 has type
-  Realization Site scale answerInterface
+  Realization scale answerInterface
 but is expected to have type
-  Realization Site scale needFull.interface
+  Realization scale needFull.interface
 -/
 #guard_msgs in
-example : Realization Site scale needFull.interface := answerInReading
+example : Realization scale needFull.interface := answerInReading
 
 /--
 error: Type mismatch
   answerInReading
 has type
-  Realization Site scale answerInterface
+  Realization scale answerInterface
 but is expected to have type
-  Realization Site scale needFull.interface
+  Realization scale needFull.interface
 -/
 #guard_msgs in
 example : Plan scale needFull where
   chosen := answerInReading
+  site := .rust
+  claim := "scale.identity.realizes"
   fit := { covers := fun _ h => h, accuracy := rfl, site := rfl }
 
 /-! ## 8. Code from a plan that does not pass the check -/

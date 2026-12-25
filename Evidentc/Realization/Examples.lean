@@ -14,7 +14,8 @@ chooses how its input or result is read:
 * `fixed`, `(x * 45875) >>> 16`: within `2` of the model for `x < 65536`, without a division.
 
 Each has its theorem `Realizes scale …`, whose statement names `scale`. The plans name their
-choice: `planFull` serves the full range of a word with `split` (`direct` does not fit it,
+choice, its site and the id of its claim (a realization names neither): `planFull` serves
+the full range of a word with `split` (`direct` does not fit it,
 `Negative.direct_not_fit_full`), `planSmall` serves `x < 65536` with `direct`, and
 `planApprox` serves a use that accepts an error of `2`, on the other target, with `fixed`.
 
@@ -26,11 +27,11 @@ beside the needs, as a request (`askProven`): the claim of the chosen realizatio
 Code is generated with the request, the claims and the available sites, and only for a plan
 that passes the check.
 
-The claims (`claims`) are written as an issuer would write them: each names the id of a
-realization, the site and the full text of the function it is about (`directRust`,
-`splitRust`, `fixedWgsl`), and the range of the parameter `x` on which it holds. The check
-computes the subject it requires from the function it generates, so a plan passes only when
-the text in the claim is the text that is printed.
+The claims (`claims`) are written as an issuer would write them: each names the claim id that
+a plan states for its realization, the site and the full text of the function it is about
+(`directRust`, `splitRust`, `fixedWgsl`), and the range of the parameter `x` on which it
+holds. The check computes the subject it requires from the function it generates, so a plan
+passes only when the text in the claim is the text that is printed.
 
 What is checked by the kernel, and what is evaluated: the printer is not evaluated by the
 kernel, so that a plan passes with `claims`, and the text that is printed, are evaluated
@@ -89,31 +90,19 @@ theorem fixed_realizes :
 
 /-! ## Realizations -/
 
-def direct : Realization Site scale wordInterface where
-  name := "direct"
-  site := .rust
-  claim := "scale.direct.realizes"
-  domain := fun a => 7 * a < 2 ^ 32
-  accuracy := .exact
-  impl := directImpl
+def direct : Realization scale wordInterface where
+  impl := { impl := directImpl, label := "direct" }
+  contract := { domain := fun a => 7 * a < 2 ^ 32, accuracy := .exact }
   realizes := direct_realizes
 
-def split : Realization Site scale wordInterface where
-  name := "split"
-  site := .rust
-  claim := "scale.split.realizes"
-  domain := fun a => a < 2 ^ 32
-  accuracy := .exact
-  impl := splitImpl
+def split : Realization scale wordInterface where
+  impl := { impl := splitImpl, label := "split" }
+  contract := { domain := fun a => a < 2 ^ 32, accuracy := .exact }
   realizes := split_realizes
 
-def fixed : Realization Site scale wordInterface where
-  name := "fixed"
-  site := .wgsl
-  claim := "scale.fixed.realizes"
-  domain := fun a => a < 65536
-  accuracy := .within 2
-  impl := fixedImpl
+def fixed : Realization scale wordInterface where
+  impl := { impl := fixedImpl, label := "fixed" }
+  contract := { domain := fun a => a < 65536, accuracy := .within 2 }
   realizes := fixed_realizes
 
 /-! ## Needs and plans -/
@@ -146,22 +135,30 @@ def askProven : Request := { evidence := .proven, further := [] }
 /-- The full range is served by `split`. -/
 def planFull : Plan scale needFull where
   chosen := split
+  site := .rust
+  claim := "scale.split.realizes"
   fit := { covers := fun _ h => h, accuracy := rfl, site := rfl }
 
 /-- The small range is served by `direct`. -/
 def planSmall : Plan scale needSmall where
   chosen := direct
+  site := .rust
+  claim := "scale.direct.realizes"
   fit := { covers := fun a (h : a < 65536) => show 7 * a < 2 ^ 32 by omega,
            accuracy := rfl, site := rfl }
 
 /-- The approximate use is served by `fixed`. -/
 def planApprox : Plan scale needApprox where
   chosen := fixed
+  site := .wgsl
+  claim := "scale.fixed.realizes"
   fit := { covers := fun _ h => h, accuracy := rfl, site := rfl }
 
 /-- The small range is also served by `split`: the plan, not the need, says which one. -/
 def planSmallSplit : Plan scale needSmall where
   chosen := split
+  site := .rust
+  claim := "scale.split.realizes"
   fit := { covers := fun a (h : a < 65536) => show a < 2 ^ 32 by omega,
            accuracy := rfl, site := rfl }
 
@@ -171,17 +168,17 @@ model_frontend directModel from directImpl
 model_frontend splitModel from splitImpl
 model_frontend fixedModel from fixedImpl
 
-def directLowering : Lowering wordConvention direct where
+def directLowering : Lowering wordConvention direct.impl.impl where
   model := directModel
   arity := fun _ => rfl
   agrees := directModel.denote_eq
 
-def splitLowering : Lowering wordConvention split where
+def splitLowering : Lowering wordConvention split.impl.impl where
   model := splitModel
   arity := fun _ => rfl
   agrees := splitModel.denote_eq
 
-def fixedLowering : Lowering wordConvention fixed where
+def fixedLowering : Lowering wordConvention fixed.impl.impl where
   model := fixedModel
   arity := fun _ => rfl
   agrees := fixedModel.denote_eq
@@ -286,21 +283,21 @@ section OwnClaim
 variable {α : Type} {m : α → Nat} {need : Need Site α} {conv : Convention need.interface}
 
 /-- The claim that the requirement of a plan asks for, proven and without an assumption: the
-id of the chosen realization, about `code` at the plan's site, over the range of the bounds.
+claim id that the plan states, about `code` at the plan's site, over the range of the bounds.
 A fixture: its subject is the term of the generated function's text, not a text that an
 issuer wrote, and nothing in the library issues claims. -/
-def ownClaim (p : Plan m need) (l : Lowering conv p.chosen) (b : Bounds need conv)
+def ownClaim (p : Plan m need) (l : Lowering conv p.chosen.impl.impl) (b : Bounds need conv)
     (code : Code) : Assurance.Claim :=
-  { id := p.chosen.claim, status := .proven, evidence := "", scope := "", premises := [],
-    assumptions := [], subject := some (subject p.chosen.site code.print),
+  { id := p.claim, status := .proven, evidence := "", scope := "", premises := [],
+    assumptions := [], subject := some (subject p.site code.print),
     domain := some (l.range b.intervals) }
 
 /-- **The check is not vacuous.** A plan whose function is generated, whose site is
 available and whose range is well formed passes the check with the one claim that its
 requirement asks for, at either level, when the request has no further requirement. -/
-theorem check_ownClaim {req : Request} {p : Plan m need} {l : Lowering conv p.chosen}
+theorem check_ownClaim {req : Request} {p : Plan m need} {l : Lowering conv p.chosen.impl.impl}
     {b : Bounds need conv} {name : String} {code : Code} {available : List Site}
-    (hcode : p.code? l name = .ok code) (hs : p.chosen.site ∈ available)
+    (hcode : p.code? l name = .ok code) (hs : p.site ∈ available)
     (hwf : (l.range b.intervals).wellFormed = true) (hp : req.further = []) :
     Plan.check req [ownClaim p l b code] available p l b name = .ok code := by
   refine Plan.check_ok_iff.2 ⟨hcode, hs, Assurance.check_met_iff.2 fun r hr => ?_⟩
