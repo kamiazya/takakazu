@@ -5,10 +5,6 @@ name: lean-upstream
 # counts). Upstream is read with `git ls-remote`, so no secret is needed; the issue is written
 # with the workflow's own token. Lake dependencies are not covered by Dependabot, hence this.
 on:
-  schedule:
-    # Daily. Lean releases monthly and Mathlib tags the release soon after; a daily check
-    # notices within a day, and a run that finds nothing new changes nothing.
-    - cron: "41 21 * * *"
   workflow_dispatch:
   pull_request:
     paths:
