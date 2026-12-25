@@ -35,12 +35,6 @@ on:
       - "governance/**"
       - "docs/placement-policy.md"
       - "AGENTS.md"
-  # The exhaustive checks of the ir-fuzz job, and of any experiment with exhaustive-schedule in
-  # ci.json (none at present), which pushes to main run in their short form, and those of the
-  # reference-realization job, which pushes to main also run. GitHub runs a schedule on the
-  # default branch only.
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
