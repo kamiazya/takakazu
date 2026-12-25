@@ -1,0 +1,37 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M13",
+   "cells": 19930,
+   "strictViewNotCompared": 2,
+   "failingCells": {
+    "P0": 2,
+    "P3": 1
+   },
+   "firstFailure": {
+    "P0": {
+     "index": 19927,
+     "why": "strictView"
+    },
+    "P3": {
+     "index": 19929,
+     "why": "chosen offer's plan refused"
+    }
+   },
+   "p0DifferingCells": [
+    19927,
+    19929
+   ],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 19929,
+  "failed": {
+   "P0": "selection",
+   "P3": "chosen offer's plan refused"
+  }
+ }
+}

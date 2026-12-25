@@ -1,0 +1,36 @@
+{
+ "mode": "subset",
+ "leanHeader": [
+  "cells with two different D records: 606720",
+  "stride k: 607",
+  "subset cells: 1000"
+ ],
+ "oracleHeader": [
+  "cells with two different D records: 606720",
+  "stride k: 607",
+  "subset cells: 1000",
+  "subset sha256: 936b2e30bc17eeb3b68b3a6b41a517b5ea173c574233d9f751f3ba0f2d13bad4"
+ ],
+ "headersMatch": true,
+ "leanSubsetSha256": "936b2e30bc17eeb3b68b3a6b41a517b5ea173c574233d9f751f3ba0f2d13bad4",
+ "shaMatchesOracle": true,
+ "shaMatchesRegistered": true,
+ "cellsLean": 1000,
+ "cellsOracle": 1000,
+ "path": {
+  "path": ".lake/build/bin/grid-M12",
+  "cells": 1000,
+  "strictViewNotCompared": 538,
+  "failingCells": {
+   "P1": 23
+  },
+  "firstFailure": {
+   "P1": {
+    "index": 22265,
+    "why": "P1d (i) direct"
+   }
+  },
+  "p0DifferingCells": [],
+  "unreachableCells": []
+ }
+}

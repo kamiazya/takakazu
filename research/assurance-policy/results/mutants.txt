@@ -1,0 +1,238 @@
+zero copy Copy/Path.lean sha256 663e3b8bc8c2832d783a537716c8b5b5879e02e044b802fd2bb05428e50bd61d
+
+== M1: in Plan.checkUnder, the own requirement's allowed list is the union of every list of the policy
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    let asked := AssurancePolicyTrial.Copy.Plan.policyRequirements pol p l b code
+=======
+    let asked := AssurancePolicyTrial.Copy.Plan.policyRequirements
+      { pol with ownAllowed := List.flatten (AssurancePolicyTrial.Copy.Policy.lists pol) } p l b code
+>>>>>>> new
+M1: applied, Mutants/M1.lean sha256 eb2156dcf68f582da4e80d38dcb581f23eb0d354c6566dbe5385b10e44cdf514
+
+== M2: in Plan.checkUnder, the further requirement's allowed list is ownAllowed
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    let asked := AssurancePolicyTrial.Copy.Plan.policyRequirements pol p l b code
+=======
+    let asked := AssurancePolicyTrial.Copy.Plan.policyRequirements
+      { pol with further := List.map
+          (fun f => { f with allowed := Evidentc.Realization.Policy.ownAllowed pol })
+          (Evidentc.Realization.Policy.further pol) } p l b code
+>>>>>>> new
+M2: applied, Mutants/M2.lean sha256 a4d5856538ffea3e34af3df21cd85681a8947f7196f9749d0e97a5d14aca9d96
+
+== M3: Plan.checkUnder calls Assurance.check on Plan.requirements: the policy is ignored at plan time
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    match site ++ List.map (fun r => Refusal.unmetAssurance
+        (Assurance.AllowingRequirement.toRequirement r)) (Assurance.checkAllowing claims asked) with
+=======
+    match site ++ (match Assurance.check claims (Evidentc.Realization.Plan.requirements
+        (AssurancePolicyTrial.Copy.Policy.request pol) p l b code) with
+      | Assurance.Verdict.met => []
+      | Assurance.Verdict.unmet failing => List.map Refusal.unmetAssurance failing) with
+>>>>>>> new
+M3: applied, Mutants/M3.lean sha256 5fdc47783361eea93f46ce2981a0b84d9dd1497c8aef609590e2c65ecd741889
+
+== M4: in Policy.allowOwn, every own requirement allows every name that any claim carries
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    List.map (fun (r, a) => { toRequirement := r, allowed := a })
+=======
+    List.map (fun (r, a) => { toRequirement := r,
+      allowed := a ++ List.flatMap Assurance.Claim.carried (Selection.Candidate.claims c) })
+>>>>>>> new
+M4: applied, Mutants/M4.lean sha256 b31e09b24e5e36e0b224f793bd12d781bc680884e3b195bd83b691c4010be7bd
+
+== M5: Generated.adopted is each requirement's allowed list
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+adopted := AssurancePolicyTrial.Copy.adoptedBy claims asked }
+=======
+adopted := List.map (fun r => (r, Assurance.AllowingRequirement.allowed r)) asked }
+>>>>>>> new
+M5: applied, Mutants/M5.lean sha256 e253d768ab05453a14344acd1a67575356f40478b0e364e6b575a61b2981fa3f
+
+== M6: Generated.adopted is []
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+adopted := AssurancePolicyTrial.Copy.adoptedBy claims asked }
+=======
+adopted := [] }
+>>>>>>> new
+M6: applied, Mutants/M6.lean sha256 162ce265b8ac281337689c87c328648980788032bb9ef7e31b45f3f75f792ec9
+
+== M7: Generated.policy is pol.request.strict
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+{ code, policy := pol, adopted
+=======
+{ code, policy := AssurancePolicyTrial.Copy.Request.strict (AssurancePolicyTrial.Copy.Policy.request pol), adopted
+>>>>>>> new
+M7: applied, Mutants/M7.lean sha256 57082b840ba3e5b99ed8f18030a945a2c9f4bf7735892d4af9887a2dcaacbd06
+
+== M8: Offer.selectUnder and Plan.checkUnder drop refuted records from the claims before use
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    Except Selection.Decision (Evidentc.Realization.Offer.PolicySelected m need conv) :=
+  Except.map
+=======
+    Except Selection.Decision (Evidentc.Realization.Offer.PolicySelected m need conv) :=
+  let claims := List.filter
+    (fun k => Assurance.Claim.status k != Assurance.Status.refuted) claims
+  Except.map
+>>>>>>> new
+-- hunk 2 (matches in the zero copy: 1)
+<<<<<<< old
+    (name : String) : Except (List Refusal) Generated :=
+=======
+    (name : String) : Except (List Refusal) Generated :=
+  let claims := List.filter
+    (fun k => Assurance.Claim.status k != Assurance.Status.refuted) claims
+>>>>>>> new
+M8: applied, Mutants/M8.lean sha256 c03bf9c0812ce3b9ed8bf1d51fc48469871d0b28f383e24e5d6814b669712265
+
+== M9: Plan.checkUnder, and Policy.allowOwn for selection, drop every requirement that reads no claim
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    let asked := AssurancePolicyTrial.Copy.Plan.policyRequirements pol p l b code
+=======
+    let asked := List.filter (fun r => List.any claims
+        (Assurance.Requirement.reads (Assurance.AllowingRequirement.toRequirement r)))
+      (AssurancePolicyTrial.Copy.Plan.policyRequirements pol p l b code)
+>>>>>>> new
+-- hunk 2 (matches in the zero copy: 1)
+<<<<<<< old
+  if AssurancePolicyTrial.Copy.Policy.shaped pol c then
+=======
+  List.filter (fun (r : Assurance.AllowingRequirement) => List.any (Selection.Candidate.claims c)
+      (Assurance.Requirement.reads (Assurance.AllowingRequirement.toRequirement r))) <|
+  if AssurancePolicyTrial.Copy.Policy.shaped pol c then
+>>>>>>> new
+M9: applied, Mutants/M9.lean sha256 47b5b9e3a9b40846b6f07ed17cf5e7588345ac16fcdf40d1a6a59bd4c873e04e
+
+== M10: Offer.selectUnder and Plan.checkUnder rewrite the subject of every claim with the realization's id to the subject asked, before use
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+  | Except.ok code =>
+    let asked
+=======
+  | Except.ok code =>
+    let claims := List.map (fun k =>
+      if Assurance.Claim.id k == Realization.claim (Evidentc.Realization.Plan.chosen p) then
+        { k with subject := some (Evidentc.Realization.subject
+          (Realization.site (Evidentc.Realization.Plan.chosen p)) (Code.print code)) }
+      else k) claims
+    let asked
+>>>>>>> new
+-- hunk 2 (matches in the zero copy: 1)
+<<<<<<< old
+    Except Selection.Decision (Evidentc.Realization.Offer.PolicySelected m need conv) :=
+  Except.map
+=======
+    Except Selection.Decision (Evidentc.Realization.Offer.PolicySelected m need conv) :=
+  let rw := fun (cs : List Selection.Candidate) => List.map (fun c =>
+    match Selection.Candidate.own c with
+    | r :: _ => { c with claims := List.map (fun k =>
+        if Assurance.Claim.id k == Assurance.Requirement.claim r then
+          { k with subject := some (Selection.Candidate.subject c) } else k)
+        (Selection.Candidate.claims c) }
+    | [] => c) cs
+  Except.map
+>>>>>>> new
+-- hunk 3 (matches in the zero copy: 1)
+<<<<<<< old
+record := selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) [] q
+        (List.filterMap
+=======
+record := selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) [] q
+        (rw <| List.filterMap
+>>>>>>> new
+-- hunk 4 (matches in the zero copy: 1)
+<<<<<<< old
+(selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) [] q cs)))
+=======
+(selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) [] q (rw cs))))
+>>>>>>> new
+M10: applied, Mutants/M10.lean sha256 fdc53c29253e079336ad3307a101a0b9c51620c3a82ca4c89033b453104d870f
+
+== M11: Policy.allowOwn and Plan.policyRequirements rewrite the range of the own requirement to [0, 32767] after it is built
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+  { toRequirement := Evidentc.Realization.Plan.claimRequirement
+      (AssurancePolicyTrial.Copy.Policy.request pol) p l b code,
+=======
+  { toRequirement := (fun (r : Assurance.Requirement) => { r with domain := Option.map (fun d =>
+          (⟨List.map (fun vi => (Prod.fst vi, (⟨0, 32767⟩ : Assurance.Interval)))
+            (Assurance.Domain.constraints d)⟩ : Assurance.Domain))
+          (Assurance.Requirement.domain r) })
+      (Evidentc.Realization.Plan.claimRequirement
+      (AssurancePolicyTrial.Copy.Policy.request pol) p l b code),
+>>>>>>> new
+-- hunk 2 (matches in the zero copy: 1)
+<<<<<<< old
+      (List.zip (Selection.Candidate.own c) (AssurancePolicyTrial.Copy.Policy.lists pol))
+=======
+      (List.zip (match Selection.Candidate.own c with
+        | r :: rs => (fun (r : Assurance.Requirement) => { r with domain := Option.map (fun d =>
+          (⟨List.map (fun vi => (Prod.fst vi, (⟨0, 32767⟩ : Assurance.Interval)))
+            (Assurance.Domain.constraints d)⟩ : Assurance.Domain))
+          (Assurance.Requirement.domain r) }) r :: rs
+        | [] => []) (AssurancePolicyTrial.Copy.Policy.lists pol))
+>>>>>>> new
+M11: applied, Mutants/M11.lean sha256 05ca0ff8be037fe6d79f940a819ec3c171511ccd19c598b1588664bd092112b5
+
+== M12: the strict entry check is checkUnder on { req.strict with ownAllowed := [h] }
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    (AssurancePolicyTrial.Copy.Request.strict req) claims available p l b name)
+=======
+    { AssurancePolicyTrial.Copy.Request.strict req with ownAllowed := ["h"] } claims available p l b name)
+>>>>>>> new
+M12: applied, Mutants/M12.lean sha256 916e127bc7e718facb10fd62993a8073bfa9f9a0bda60555d4b36b9908baecb4
+
+== M13: Offer.selectUnder removes reviewedAbout from each candidate's own and passes it to the selection in a caller profile allowing r; Plan.checkUnder is unchanged
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    Except Selection.Decision (Evidentc.Realization.Offer.PolicySelected m need conv) :=
+  Except.map
+=======
+    Except Selection.Decision (Evidentc.Realization.Offer.PolicySelected m need conv) :=
+  let cands := fun (cs : List Selection.Candidate) => List.map (fun c =>
+    { c with own := List.filter (fun r => !List.contains (List.map (fun f =>
+        Evidentc.Realization.Further.requirement (Evidentc.Realization.AllowingFurther.toFurther f))
+        (Evidentc.Realization.Policy.further pol)) r) (Selection.Candidate.own c) }) cs
+  let caller : Assurance.AllowingProfile := List.map (fun f =>
+    { toRequirement := Evidentc.Realization.Further.requirement
+        (Evidentc.Realization.AllowingFurther.toFurther f), allowed := ["r"] })
+    (Evidentc.Realization.Policy.further pol)
+  Except.map
+>>>>>>> new
+-- hunk 2 (matches in the zero copy: 1)
+<<<<<<< old
+record := selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) [] q
+        (List.filterMap
+=======
+record := selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) caller q
+        (cands <| List.filterMap
+>>>>>>> new
+-- hunk 3 (matches in the zero copy: 1)
+<<<<<<< old
+(selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) [] q cs)))
+=======
+(selectWithAllowingWith (AssurancePolicyTrial.Copy.Policy.allowOwn pol) caller q (cands cs))))
+>>>>>>> new
+M13: applied, Mutants/M13.lean sha256 ae98184198b88fd237c49e544bb6bd26b3d9b03452609c0b27bb50e508609861
+
+== M14: Policy.request drops the further requirements
+-- hunk 1 (matches in the zero copy: 1)
+<<<<<<< old
+    further := List.map Evidentc.Realization.AllowingFurther.toFurther
+      (Evidentc.Realization.Policy.further pol) }
+=======
+    further := [] }
+>>>>>>> new
+M14: applied, Mutants/M14.lean sha256 70451da83a19ff38c812fdbcea8e28d60af774f423d0c2b0dec1ef85fccf4b1e
+
+summary: M1=applied M2=applied M3=applied M4=applied M5=applied M6=applied M7=applied M8=applied M9=applied M10=applied M11=applied M12=applied M13=applied M14=applied

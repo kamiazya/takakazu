@@ -1,0 +1,36 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M6",
+   "cells": 1,
+   "strictViewNotCompared": 0,
+   "failingCells": {
+    "P0": 1,
+    "P2": 1
+   },
+   "firstFailure": {
+    "P0": {
+     "index": 0,
+     "why": "plan direct"
+    },
+    "P2": {
+     "index": 0,
+     "why": "number of requirements"
+    }
+   },
+   "p0DifferingCells": [
+    0
+   ],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 0,
+  "failed": {
+   "P0": "plan direct",
+   "P2": "number of requirements"
+  }
+ }
+}

@@ -1,0 +1,230 @@
+Assurance-policy trial: results. Registered run = run 1 (stopped; stopped-run-1.log), with the
+stopped run 2 (stopped-run-2.log) reported beside it; supplementary run = run 3
+(check-59c8a22.log), made after post hoc fixes of the harness.
+
+This record follows the rule of the earlier trial under research/: the first run is the
+registered one, and later runs after post hoc fixes are supplementary and change no verdict.
+
+Runs: all three ran check.sh at research commit 59c8a22, from an uncommitted working tree
+("13 changed or new paths" in each log), against T = f6dfa9c (tree 03fd883e), on 2026-12-21:
+run 1 from 02:12:51 UTC, run 2 from 02:13:11, run 3 from 02:18 to 08:28. Lean 4.36.0, Python
+3.13.18.
+
+======================================================================================
+REGISTERED VERDICT (section 7, runs 1 and 2): incomplete. No critical prediction is refuted.
+======================================================================================
+
+Run 1 decided only integrity and the elaboration table. Then I stopped it, at the header of
+step 4. Reason: I had started check.sh as a background task of my tool, which stops such a task
+after two hours, and the run needed about six. I ended run 1 myself (pkill of check.sh) and
+started the same script again as a detached process: run 2. No file was changed between runs 1
+and 2. Before stopping run 1 I had seen its output up to the elaboration table.
+
+Run 2 reached step 9. Then I stopped it, as the product's grid comparison was starting. Before
+that it had shown:
+- step 4: the reference check FAILS for the zero copy and for all 11 elaborated mutants, and the
+  dependency check reports false (1,583 constants reached);
+- step 5: the axiom report (990 theorems, none outside the three standard axioms), and both
+  axiom controls NOT flagged, because their scratch build did not compile;
+- step 6: the P1b statement diff, as predicted;
+- step 7: 18 guards pass, and all 18 twins fail on their guard;
+- step 8: the E1-E13 runtime cases on every path.
+No grid comparison produced output in run 1 or run 2. Run 2's oracle exits with BrokenPipeError
+when it is stopped.
+
+I stopped run 2 because of the failures in steps 4 and 5. I then made three fixes to the
+harness, all after seeing those outcomes:
+- tools/Inspect.lean read no theorem values (ConstantInfo.value? is none for a theorem). Its
+  walk now reads them.
+- tools/Inspect.lean looked up the copy of Plan.check under the wrong name. It now uses `check`.
+- In check.sh, the axiom controls now copy every .olean of T into the scratch library, because
+  Lean resolves a module prefix to one search path entry.
+These fixes turned the three failing rows into passes. Under section 7 they change no verdict.
+
+Registered rows (runs 1 and 2):
+- Integrity: the oracle's SHA-256 is
+  600973868ca83f064d8fa7d5168dd3e6044913a2fb50d01571865642f6d13175 and matches Amendment 1.
+  Self-test PASS. The tamper control is flagged.
+- Elaboration table: the zero copy and M1, M3, M5, M6, M7, M8, M9, M12, M13, M14 elaborate.
+  M2, M4, M10, M11 are not elaborated: neither caught nor missed.
+- Reference check: fails (run 2). Row incomplete.
+- Dependency check: not found (run 2). Both axiom controls: not met. Rows incomplete.
+- Axiom report (run 2): 990 theorems; none uses an axiom outside propext, Classical.choice,
+  Quot.sound.
+- P1b (run 2): as predicted.
+- Guard twins (run 2): every twin fails; guards = failing twins in every group.
+- P0, P1d, P2b-P6b, the zero-copy control and every mutant row: not run (the experimenter
+  stopped the run before any grid cell). Incomplete.
+
+Proof rows (P1a, P1c, P2a-P6a): the theorems exist and use only the three standard axioms (run 2
+axiom report; P1a's theorem is in the trial package). Only the author reviewed what they state.
+
+======================================================================================
+SUPPLEMENTARY VERDICT (run 3, after the post hoc fixes above): incomplete
+======================================================================================
+
+No critical prediction is refuted. The rows are incomplete for two reasons:
+- M2, M4, M10 and M11 did not elaborate;
+- P0 is incomplete (see below).
+
+check.sh ends with "incomplete rows: none". That line is not the verdict. check.sh adds to that
+list only the oracle, tamper, self-test, dependency and axiom-control rows. It does not add a
+mutant that did not elaborate, a failing reference check, or a check of a prediction. The
+verdicts in this file were assembled by hand from the step outputs.
+
+Supplementary (run 3):
+- Integrity and the elaboration table are the same as in runs 1 and 2. The SHA-256 values of the
+  oracle, Copy/Path.lean and Mutants/*.lean are the same in all three logs.
+- Reference check (references.txt): passes for the zero copy and every elaborated mutant.
+- Dependency check (dependency.txt): Plan.checkUnder_strict uses Plan.policyRequirements_strict
+  transitively (5,532 constants reached).
+- Axiom report (axioms.txt): 990 theorems; none outside the three standard axioms.
+- Extra-axiom control: flagged (sorryAx on Plan.checkUnder_strict).
+- Declared-axiom control: flagged (trialControlAxiom on Plan.checkUnder_strict). Both controls
+  use the inspection tool's `axiomsOf` mode on that one constant, not the module-wide axiom
+  report.
+- P1b (statements.txt):
+  - the 348 theorems and 175 guards of B0 are present at T unchanged (T: 396 and 175);
+  - 9 changed definitions, all in the registered list: Plan.check, Plan.admits, Plan.toRust?,
+    Plan.toWgsl?, selectWith, Candidate.adopted, selectRecordAllowing, selectWithAllowing,
+    Offer.selectFeasible;
+  - 71 declarations added at T are listed (not changes, Amendment 2).
+- Guards and twins (twins.txt): as in run 2.
+- Limits L2-L6: each accepted by the product, as predicted.
+- P0, product (exhaustive): incomplete, not refuted.
+  - No compared field differs in any of the 637,632 grid cells or 1,000 subset cells.
+  - strictView is not compared in 345,384 grid cells and 538 subset cells, where the selection
+    is refused and T returns no record (Amendment 3, item 5).
+  - Section 7 has no "partly held". P0 as registered asks for the strict view in every cell
+    (Amendment 1, reading 1), so it does not hold.
+  - The design (docs/assurance-policy.md) states the strict view only for a selection that
+    succeeds, so this is not a finding against T: the prediction asked for more than the design
+    states.
+  - Amendment 3, item 5 was written after the development run (Amendment 3, item 7), in which
+    T's outputs were printed. This change of method may have been informed by those outputs.
+  - PlanV0's input, built by the trial package, equals the oracle's request in every cell (V0).
+- P1d, P2b, P3b, P4b, P5b, P6b, product (exhaustive): no failing cell in the grid or the subset.
+  The unreachable branch of generateUnder is reached in no cell.
+- Zero copy: agrees with the product, field by field, on every grid cell (pathsDisagreeOn []).
+  On the subset it was compared with the oracle only, not with the product, and strictView was
+  not compared in 538 subset cells. That is a partial form of the registered zero-copy control.
+
+Mutants (supplementary, run 3)
+
+Stop rule as implemented (Amendment 3, item 2): the grid runs in cell order and stops at the
+first cell in which a check of the mutant's own Must-fail column fails. Failures of other checks
+do not stop it; M13, for example, fails P0 first at cell 19927 and stops at cell 19929, on P3.
+After the grid, the subset runs in full. "Caught" is as section 6 defines it: one prediction of
+the Must-fail column fails. "Not observed" is not "missed": a stopped grid cannot decide the
+remaining predictions.
+
+Each predicted check below gives the first grid cell, then the number of failing subset cells
+(of 1,000).
+
+| Mutant | Predicted | Status of each predicted check | Also failing (not predicted) |
+| --- | --- | --- | --- |
+| M1 | P0, P2 | P0 caught (grid 39853; subset 170). P2 not observed (grid stopped first; subset 0). | none |
+| M2 | P0, P3 | not elaborated: neither caught nor missed | |
+| M3 | P0, P3 | P0 caught (grid 39854; subset 108). P3 caught (grid 39854; subset 95). | none |
+| M4 | P0, P2, P3 | not elaborated: neither caught nor missed | |
+| M5 | P0, P2, P4 | P0 caught (grid 39853; subset 368). P2 caught (grid 39853; subset 357). P4 caught (grid 39853; subset 346). | none |
+| M6 | P0, P4 | P0 caught (grid 0; subset 462). P4 shown only on the subset (97 cells); not observed in the grid, which stopped at cell 0. | P2 (grid 0; subset 462) |
+| M7 | P0, P4 | P0 caught (grid 39853; subset 388). P4 caught (grid 39853; subset 388). | none |
+| M8 | P0, P6 | P0 caught (grid 384; subset 11). P6 caught (grid 384; subset 3). | P1 (grid 384; subset 4) |
+| M9 | P0, P6 | P0 caught (grid 966; subset 354). P6 caught (grid 966; subset 255). | P1, P2, P5 |
+| M10 | P0, P5 | not elaborated: neither caught nor missed | |
+| M11 | P0, P5 | not elaborated: neither caught nor missed | |
+| M12 | P1 | P1 caught (grid 24; subset 23) | none |
+| M13 | P3, P4 | P3 caught (grid 19929; subset 83). P4 not observed (grid stopped first; subset 0). | P0 (grid first 19927; subset 139) |
+| M14 | P0, P3 | P0 caught (grid 19926; subset 737). P3 caught (grid 19926; subset 538). | P1, P6 (grid and subset); P2, P4 (subset 84 each) |
+
+Every elaborated mutant is caught. The P2 effect of M1 (the union of lists) and the P4 effect of
+M13 (the silent case) were not shown, although those are the two mutants designed for them.
+
+The witnesses fall short:
+- The witness of M1 is E6, and E6 passes on M1.
+- The witness of M12 was not run as registered ("E2 through the copy's check"). The case E2 of
+  Harness/Cases.lean uses checkUnder, so E2 passes on M12. The grid caught M12 (P1d (i)).
+
+Per-mutant counts of failing grid cells are not reported (Amendment 3, item 2).
+
+M2, M4, M10, M11: every hunk matched once, and each result differs from the zero copy. Each file
+fails to parse ("expected '}'"), because of the trial's own patch text: a structure-instance
+field value continues on the next line. The patches were not changed after the elaboration table
+was seen. A correction needs an amendment marked after results. It must state the table and each
+patch before and after the change. The corrected mutants would be reported beside the originals,
+whose rows stay "not elaborated". Their results would be supplementary: they would be run after
+the product's grid and the other mutants had been seen.
+
+Checks without shown detection power
+
+No run made the following checks fail, so their passes say nothing about whether they can
+detect anything:
+- The reference check.
+  - No violation was injected into it.
+  - Three counterparts (Policy.lists, Policy.shaped, Policy.allowOwn) are private in
+    Feasible.lean, and the walk does not descend into library constants. A counterpart reached
+    indirectly through a library constant (for example the library's Offer.feasibleCandidates)
+    would not be seen. Only inspection of the copy shows that this does not happen.
+  - The tool was changed after it failed, and then it passed.
+- The OUTSIDE path of the module-wide axiom report: the controls use the single-constant mode.
+- V0 (Amendment 3, item 4).
+- P1d (ii).
+- The check of the unreachable branch of generateUnder.
+- The zero-copy comparison with the product (pathsDisagreeOn).
+- P2's falsifier "an adopted name outside its requirement's list". Every recorded P2 failure is
+  "differs from O9", "number of requirements" or "selection record's adopted names". The mutants
+  aimed at it are M1 (P2 not observed) and M2 and M4 (not elaborated).
+The dependency check is backed independently: the sorry control is flagged through the same
+dependency.
+
+Provenance
+
+All three runs were made from an uncommitted working tree. The logs hash only the oracle,
+Copy/Path.lean and Mutants/*.lean. The committed copies of these files have the hashes printed
+in the logs, so they can be shown to be the files that ran.
+
+The following were not hashed, so I cannot show that the committed files are the ones that ran:
+- tools/compare.py, tools/mutate.py, tools/statements.py, tools/Inspect.lean;
+- Harness/, Main/, Guards.lean, Twins/, Theorems.lean, PlanV0.lean;
+- check.sh, lakefile.toml (committed as lakefile.toml.in).
+I have nothing that proves those. That they are unchanged since run 3, and that between runs 2
+and 3 only tools/Inspect.lean and check.sh changed (the three fixes above), is my assertion, not
+evidence in the record. PlanV0.lean is also committed separately (bf5b495), but its hash was not
+printed by the run.
+
+Other disclosures
+- Decided before outputs (Amendment 3):
+  - the strict and PlanV0 results are reused;
+  - the selection is read from generateUnder;
+  - PlanV0's input is built by the trial package;
+  - the copies inline feasibleCandidates and findFeasible;
+  - up to four harness processes run, on disjoint ranges.
+- Also decided before outputs:
+  - the copy writes every projection by name;
+  - in P5b and P6b, a "pass" of direct is its plan returning code or the selection choosing it.
+- The development run against T (Amendment 3, item 7) came before the registered order. The
+  comparator was tested beforehand on lines derived from the oracle itself, not on T.
+- Logs and files from the stopped runs:
+  - stopped-run-1.log is a copy of run 1's terminal output, not the log that check.sh wrote. The
+    script wrote its log under the same name for runs 1 and 2, so run 2 overwrote run 1's.
+  - stopped-run-2.log is run 2's own log, renamed.
+  - The step files of runs 1 and 2 (mutants.txt, elaboration.txt, references.txt,
+    dependency.txt, axioms.txt, statements.txt, twins.txt) were overwritten or removed before
+    run 3. The files in results/ are run 3's.
+- Redactions:
+  - stopped-run-2.log is a redacted copy: local paths are replaced by <package> (this
+    directory), <scratch> (the scratch directory) and <T worktree>. It still contains the local
+    toolchain path in four lines; it is left as it is, because the record does not change logs.
+  - stopped-run-1.log and check-59c8a22.log contained no local path, and were not changed.
+
+Notes after the re-review of the record
+- The dependency gate of check.sh never takes effect: the `if lake env lean ... | tee ...; then
+  DEPS_OK=1` line takes its status from `tee` (no pipefail), so DEPS_OK is always 1 and the
+  registered rule "if the dependency is not found, the axiom controls are not run" was not
+  enforced. This is why run 2 ran both controls although its dependency check was false. No
+  verdict changes: the controls are not met in runs 1 and 2 either way.
+- Run 2, under the registered script, already decides these sub-predictions: P1a, P1c and P2a
+  to P6a (proofs, three standard axioms) hold; P2c to P6c (single cases) hold; limits L2 to L6
+  are each confirmed. Every exhaustive row and every mutant row stays incomplete, so the
+  registered verdict stays incomplete.

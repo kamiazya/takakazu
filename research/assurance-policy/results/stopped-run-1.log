@@ -1,0 +1,55 @@
+
+==== 0. revisions and tools (02:12:51)
+trial HEAD: 59c8a22161e75c49a5192e004e269b13fc3cf505 (working tree: 13 changed or new paths under research/assurance-policy)
+T worktree HEAD: f6dfa9cea42aee6228ea9835e89c692baf9d3eb0 tree 03fd883e331cf04efce00e08d2559e7ceba5306f
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+Python 3.13.18
+
+==== 1. oracle: hash, tamper control, self-test (02:12:52)
+tamper control: flagged (the copy with byte 100 changed fails the hash check; its self-test is not run)
+oracle sha256 600973868ca83f064d8fa7d5168dd3e6044913a2fb50d01571865642f6d13175: matches Amendment 1
+oracle: 13 of 13 cases pass
+oracle: O14 on the cases: holds
+weakened (O5's allowed test removed): fails ['E2', 'E4', 'E5', 'E6', 'E12']; must fail ['E2', 'E4', 'E5', 'E6', 'E12']: as registered
+weakened (O7 removed): fails ['E13']; must fail ['E13']: as registered
+self-test: PASS
+
+==== 2. build the library at T and the trial package (02:12:52)
+Build completed successfully (261 jobs).
+Build completed successfully (101 jobs).
+
+==== 3. mutants and the elaboration table (before any grid cell) (02:12:52)
+zero copy Copy/Path.lean sha256 663e3b8bc8c2832d783a537716c8b5b5879e02e044b802fd2bb05428e50bd61d
+M1: applied, Mutants/M1.lean sha256 eb2156dcf68f582da4e80d38dcb581f23eb0d354c6566dbe5385b10e44cdf514
+M2: applied, Mutants/M2.lean sha256 a4d5856538ffea3e34af3df21cd85681a8947f7196f9749d0e97a5d14aca9d96
+M3: applied, Mutants/M3.lean sha256 5fdc47783361eea93f46ce2981a0b84d9dd1497c8aef609590e2c65ecd741889
+M4: applied, Mutants/M4.lean sha256 b31e09b24e5e36e0b224f793bd12d781bc680884e3b195bd83b691c4010be7bd
+M5: applied, Mutants/M5.lean sha256 e253d768ab05453a14344acd1a67575356f40478b0e364e6b575a61b2981fa3f
+M6: applied, Mutants/M6.lean sha256 162ce265b8ac281337689c87c328648980788032bb9ef7e31b45f3f75f792ec9
+M7: applied, Mutants/M7.lean sha256 57082b840ba3e5b99ed8f18030a945a2c9f4bf7735892d4af9887a2dcaacbd06
+M8: applied, Mutants/M8.lean sha256 c03bf9c0812ce3b9ed8bf1d51fc48469871d0b28f383e24e5d6814b669712265
+M9: applied, Mutants/M9.lean sha256 47b5b9e3a9b40846b6f07ed17cf5e7588345ac16fcdf40d1a6a59bd4c873e04e
+M10: applied, Mutants/M10.lean sha256 fdc53c29253e079336ad3307a101a0b9c51620c3a82ca4c89033b453104d870f
+M11: applied, Mutants/M11.lean sha256 05ca0ff8be037fe6d79f940a819ec3c171511ccd19c598b1588664bd092112b5
+M12: applied, Mutants/M12.lean sha256 916e127bc7e718facb10fd62993a8073bfa9f9a0bda60555d4b36b9908baecb4
+M13: applied, Mutants/M13.lean sha256 ae98184198b88fd237c49e544bb6bd26b3d9b03452609c0b27bb50e508609861
+M14: applied, Mutants/M14.lean sha256 70451da83a19ff38c812fdbcea8e28d60af774f423d0c2b0dec1ef85fccf4b1e
+summary: M1=applied M2=applied M3=applied M4=applied M5=applied M6=applied M7=applied M8=applied M9=applied M10=applied M11=applied M12=applied M13=applied M14=applied
+Copy.Path    663e3b8bc8c2832d elaborates
+Mutants.M1   eb2156dcf68f582d elaborates
+Mutants.M2   a4d5856538ffea3e not elaborated
+Mutants.M3   5fdc47783361eea9 elaborates
+Mutants.M4   b31e09b24e5e36e0 not elaborated
+Mutants.M5   e253d768ab05453a elaborates
+Mutants.M6   162ce265b8ac2813 elaborates
+Mutants.M7   57082b840ba3e5b9 elaborates
+Mutants.M8   c03bf9c0812ce3b9 elaborates
+Mutants.M9   47b5b9e3a9b40846 elaborates
+Mutants.M10  fdc53c29253e0793 not elaborated
+Mutants.M11  05ca0ff8be037fe6 not elaborated
+Mutants.M12  916e127bc7e718fa elaborates
+Mutants.M13  ae98184198b88fd2 elaborates
+Mutants.M14  70451da83a19ff38 elaborates
+
+==== 4. reference check and dependency check (02:12:58)

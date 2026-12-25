@@ -1,0 +1,28 @@
+{
+ "mode": "grid",
+ "paths": [
+  {
+   "path": ".lake/build/bin/grid-M12",
+   "cells": 25,
+   "strictViewNotCompared": 0,
+   "failingCells": {
+    "P1": 1
+   },
+   "firstFailure": {
+    "P1": {
+     "index": 24,
+     "why": "P1d (i) direct"
+    }
+   },
+   "p0DifferingCells": [],
+   "unreachableCells": []
+  }
+ ],
+ "complete": false,
+ "stoppedAt": {
+  "index": 24,
+  "failed": {
+   "P1": "P1d (i) direct"
+  }
+ }
+}

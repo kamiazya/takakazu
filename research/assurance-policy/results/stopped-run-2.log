@@ -1,0 +1,205 @@
+
+==== 0. revisions and tools (02:13:11)
+trial HEAD: 59c8a22161e75c49a5192e004e269b13fc3cf505 (working tree: 13 changed or new paths under research/assurance-policy)
+T worktree HEAD: f6dfa9cea42aee6228ea9835e89c692baf9d3eb0 tree 03fd883e331cf04efce00e08d2559e7ceba5306f
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+Python 3.13.18
+
+==== 1. oracle: hash, tamper control, self-test (02:13:11)
+tamper control: flagged (the copy with byte 100 changed fails the hash check; its self-test is not run)
+oracle sha256 600973868ca83f064d8fa7d5168dd3e6044913a2fb50d01571865642f6d13175: matches Amendment 1
+oracle: 13 of 13 cases pass
+oracle: O14 on the cases: holds
+weakened (O5's allowed test removed): fails ['E2', 'E4', 'E5', 'E6', 'E12']; must fail ['E2', 'E4', 'E5', 'E6', 'E12']: as registered
+weakened (O7 removed): fails ['E13']; must fail ['E13']: as registered
+self-test: PASS
+
+==== 2. build the library at T and the trial package (02:13:11)
+Build completed successfully (261 jobs).
+Build completed successfully (101 jobs).
+
+==== 3. mutants and the elaboration table (before any grid cell) (02:13:12)
+zero copy Copy/Path.lean sha256 663e3b8bc8c2832d783a537716c8b5b5879e02e044b802fd2bb05428e50bd61d
+M1: applied, Mutants/M1.lean sha256 eb2156dcf68f582da4e80d38dcb581f23eb0d354c6566dbe5385b10e44cdf514
+M2: applied, Mutants/M2.lean sha256 a4d5856538ffea3e34af3df21cd85681a8947f7196f9749d0e97a5d14aca9d96
+M3: applied, Mutants/M3.lean sha256 5fdc47783361eea93f46ce2981a0b84d9dd1497c8aef609590e2c65ecd741889
+M4: applied, Mutants/M4.lean sha256 b31e09b24e5e36e0b224f793bd12d781bc680884e3b195bd83b691c4010be7bd
+M5: applied, Mutants/M5.lean sha256 e253d768ab05453a14344acd1a67575356f40478b0e364e6b575a61b2981fa3f
+M6: applied, Mutants/M6.lean sha256 162ce265b8ac281337689c87c328648980788032bb9ef7e31b45f3f75f792ec9
+M7: applied, Mutants/M7.lean sha256 57082b840ba3e5b99ed8f18030a945a2c9f4bf7735892d4af9887a2dcaacbd06
+M8: applied, Mutants/M8.lean sha256 c03bf9c0812ce3b9ed8bf1d51fc48469871d0b28f383e24e5d6814b669712265
+M9: applied, Mutants/M9.lean sha256 47b5b9e3a9b40846b6f07ed17cf5e7588345ac16fcdf40d1a6a59bd4c873e04e
+M10: applied, Mutants/M10.lean sha256 fdc53c29253e079336ad3307a101a0b9c51620c3a82ca4c89033b453104d870f
+M11: applied, Mutants/M11.lean sha256 05ca0ff8be037fe6d79f940a819ec3c171511ccd19c598b1588664bd092112b5
+M12: applied, Mutants/M12.lean sha256 916e127bc7e718facb10fd62993a8073bfa9f9a0bda60555d4b36b9908baecb4
+M13: applied, Mutants/M13.lean sha256 ae98184198b88fd237c49e544bb6bd26b3d9b03452609c0b27bb50e508609861
+M14: applied, Mutants/M14.lean sha256 70451da83a19ff38c812fdbcea8e28d60af774f423d0c2b0dec1ef85fccf4b1e
+summary: M1=applied M2=applied M3=applied M4=applied M5=applied M6=applied M7=applied M8=applied M9=applied M10=applied M11=applied M12=applied M13=applied M14=applied
+Copy.Path    663e3b8bc8c2832d elaborates
+Mutants.M1   eb2156dcf68f582d elaborates
+Mutants.M2   a4d5856538ffea3e not elaborated
+Mutants.M3   5fdc47783361eea9 elaborates
+Mutants.M4   b31e09b24e5e36e0 not elaborated
+Mutants.M5   e253d768ab05453a elaborates
+Mutants.M6   162ce265b8ac2813 elaborates
+Mutants.M7   57082b840ba3e5b9 elaborates
+Mutants.M8   c03bf9c0812ce3b9 elaborates
+Mutants.M9   47b5b9e3a9b40846 elaborates
+Mutants.M10  fdc53c29253e0793 not elaborated
+Mutants.M11  05ca0ff8be037fe6 not elaborated
+Mutants.M12  916e127bc7e718fa elaborates
+Mutants.M13  ae98184198b88fd2 elaborates
+Mutants.M14  70451da83a19ff38 elaborates
+
+==== 4. reference check and dependency check (02:13:15)
+Copy.Path: reference check FAILS
+Copy.Path: reference check failed
+Mutants.M1: reference check FAILS
+Mutants.M1: reference check failed
+Mutants.M3: reference check FAILS
+Mutants.M3: reference check failed
+Mutants.M5: reference check FAILS
+Mutants.M5: reference check failed
+Mutants.M6: reference check FAILS
+Mutants.M6: reference check failed
+Mutants.M7: reference check FAILS
+Mutants.M7: reference check failed
+Mutants.M8: reference check FAILS
+Mutants.M8: reference check failed
+Mutants.M9: reference check FAILS
+Mutants.M9: reference check failed
+Mutants.M12: reference check FAILS
+Mutants.M12: reference check failed
+Mutants.M13: reference check FAILS
+Mutants.M13: reference check failed
+Mutants.M14: reference check FAILS
+Mutants.M14: reference check failed
+AssurancePolicyTrial.Plan.checkUnder_strict uses Evidentc.Realization.Plan.policyRequirements_strict (transitively): false; constants reached: 1583
+
+==== 5. axiom report and axiom controls (02:13:30)
+axiom report exit status 0
+theorems: 990; with an axiom outside propext, Classical.choice, Quot.sound: 0
+Theorems AssurancePolicyTrial.Plan.checkUnder_strict: [propext, Classical.choice, Quot.sound]
+uncaught exception: unknown module prefix 'Theorems'
+
+No directory 'Theorems' or file 'Theorems.olean' in the search path entries:
+<scratch>/control-sorry/lib
+<T worktree>/.lake/build/lib/lean
+<T worktree>/std/.lake/build/lib/lean
+/root/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+Evidentc/Realization/Plan.lean:1:0: error: object file '<scratch>/control-sorry/lib/Evidentc/Backend/Split.olean' of module Evidentc.Backend.Split does not exist
+PlanV0.lean:1:0: error: object file '<scratch>/control-sorry/lib/Evidentc/Realization/Plan.olean' of module Evidentc.Realization.Plan does not exist
+Theorems.lean:1:0: error: unknown module prefix 'PlanV0'
+
+No directory 'PlanV0' or file 'PlanV0.olean' in the search path entries:
+<scratch>/control-sorry/lib
+<T worktree>/.lake/build/lib/lean
+<T worktree>/std/.lake/build/lib/lean
+/root/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+extra-axiom control: NOT flagged
+uncaught exception: unknown module prefix 'Theorems'
+
+No directory 'Theorems' or file 'Theorems.olean' in the search path entries:
+<scratch>/control-axiom/lib
+<T worktree>/.lake/build/lib/lean
+<T worktree>/std/.lake/build/lib/lean
+/root/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+Evidentc/Realization/Plan.lean:1:0: error: object file '<scratch>/control-axiom/lib/Evidentc/Backend/Split.olean' of module Evidentc.Backend.Split does not exist
+PlanV0.lean:1:0: error: object file '<scratch>/control-axiom/lib/Evidentc/Realization/Plan.olean' of module Evidentc.Realization.Plan does not exist
+Theorems.lean:1:0: error: unknown module prefix 'PlanV0'
+
+No directory 'PlanV0' or file 'PlanV0.olean' in the search path entries:
+<scratch>/control-axiom/lib
+<T worktree>/.lake/build/lib/lean
+<T worktree>/std/.lake/build/lib/lean
+/root/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+declared-axiom control: NOT flagged
+
+==== 6. P1b statement diff, B0 against T (02:14:03)
+exit status 0
+== Plan: B0 theorems 26 guards 0; T theorems 48 guards 0
+  changed definition: Evidentc.Realization.Plan.check (in the registered list)
+  changed definition: Evidentc.Realization.Plan.admits (in the registered list)
+  changed definition: Evidentc.Realization.Plan.toRust? (in the registered list)
+  changed definition: Evidentc.Realization.Plan.toWgsl? (in the registered list)
+== Select: B0 theorems 148 guards 45; T theorems 162 guards 45
+  changed definition: Evidentc.Realization.selectWith (in the registered list)
+  changed definition: Evidentc.Realization.Selection.Candidate.adopted (in the registered list)
+  changed definition: Evidentc.Realization.selectRecordAllowing (in the registered list)
+  changed definition: Evidentc.Realization.selectWithAllowing (in the registered list)
+== SelectControls: B0 theorems 41 guards 18; T theorems 41 guards 18
+== Offer: B0 theorems 14 guards 0; T theorems 14 guards 0
+== Feasible: B0 theorems 19 guards 0; T theorems 31 guards 0
+  changed definition: Evidentc.Realization.Offer.selectFeasible (in the registered list)
+== Examples: B0 theorems 10 guards 3; T theorems 10 guards 3
+== OfferExamples: B0 theorems 3 guards 25; T theorems 3 guards 25
+== FeasibleExamples: B0 theorems 0 guards 24; T theorems 0 guards 24
+== Negative: B0 theorems 36 guards 39; T theorems 36 guards 39
+== SelectChecks: B0 theorems 51 guards 21; T theorems 51 guards 21
+total: B0 theorems 348 guards 175; T theorems 396 guards 175
+P1b statement diff: as predicted
+
+==== 7. guards and twins (02:14:03)
+Build completed successfully (99 jobs).
+E1: fails (guard)
+E10: fails (guard)
+E11: fails (guard)
+E12: fails (guard)
+E13: fails (guard)
+E2: fails (guard)
+E3: fails (guard)
+E4: fails (guard)
+E5: fails (guard)
+E6: fails (guard)
+E7: fails (guard)
+E8: fails (guard)
+E9: fails (guard)
+L2: fails (guard)
+L3: fails (guard)
+L4: fails (guard)
+L5: fails (guard)
+L6: fails (guard)
+P2c: guards 3, failing twins 3: equal
+P3c: guards 2, failing twins 2: equal
+P4c: guards 3, failing twins 3: equal
+P5c: guards 2, failing twins 2: equal
+P6c: guards 4, failing twins 4: equal
+oracle cases: guards 3, failing twins 3: equal
+limits: guards 5, failing twins 5: equal
+
+==== 8. build the grid harness for the product, the zero copy and each elaborated mutant (02:14:15)
+grid-product: Build completed successfully (151 jobs).
+grid-zero: Build completed successfully (154 jobs).
+grid-M1: Build completed successfully (154 jobs).
+grid-M3: Build completed successfully (154 jobs).
+grid-M5: Build completed successfully (154 jobs).
+grid-M6: Build completed successfully (154 jobs).
+grid-M7: Build completed successfully (154 jobs).
+grid-M8: Build completed successfully (154 jobs).
+grid-M9: Build completed successfully (154 jobs).
+grid-M12: Build completed successfully (154 jobs).
+grid-M13: Build completed successfully (154 jobs).
+grid-M14: Build completed successfully (154 jobs).
+grid-product cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 pass E7 pass E8 pass E9 pass E10 pass E11 pass E12 pass E13 pass 
+grid-zero cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 pass E7 pass E8 pass E9 pass E10 pass E11 pass E12 pass E13 pass 
+grid-M1 cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 pass E7 pass E8 pass E9 pass E10 pass E11 pass E12 pass E13 pass 
+grid-M3 cases: E1 pass E2 pass E3 FAIL E4 pass E5 FAIL E6 FAIL E7 pass E8 pass E9 pass E10 pass E11 FAIL E12 pass E13 pass 
+grid-M5 cases: E1 pass E2 pass E3 pass E4 FAIL E5 pass E6 pass E7 FAIL E8 FAIL E9 FAIL E10 FAIL E11 pass E12 pass E13 pass 
+grid-M6 cases: E1 FAIL E2 pass E3 FAIL E4 pass E5 pass E6 FAIL E7 pass E8 pass E9 pass E10 pass E11 FAIL E12 pass E13 pass 
+grid-M7 cases: E1 pass E2 pass E3 FAIL E4 FAIL E5 pass E6 FAIL E7 FAIL E8 FAIL E9 FAIL E10 FAIL E11 FAIL E12 pass E13 pass 
+grid-M8 cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 pass E7 pass E8 FAIL E9 pass E10 pass E11 pass E12 pass E13 FAIL 
+grid-M9 cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 pass E7 FAIL E8 pass E9 pass E10 pass E11 pass E12 pass E13 pass 
+grid-M12 cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 pass E7 pass E8 pass E9 pass E10 pass E11 pass E12 pass E13 pass 
+grid-M13 cases: E1 pass E2 pass E3 pass E4 pass E5 pass E6 FAIL E7 pass E8 pass E9 pass E10 pass E11 pass E12 FAIL E13 pass 
+grid-M14 cases: E1 pass E2 pass E3 pass E4 pass E5 FAIL E6 FAIL E7 pass E8 pass E9 pass E10 pass E11 FAIL E12 FAIL E13 pass 
+
+==== 9. product and zero copy: every cell of the grid and of the subset (02:14:48)
+Traceback (most recent call last):
+  File "<package>/oracle/policy_oracle.py", line 549, in <module>
+    sys.exit(main(sys.argv))
+             ~~~~^^^^^^^^^^
+  File "<package>/oracle/policy_oracle.py", line 532, in main
+    out.write(line(rules, pi, di, ri) + "\n")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+BrokenPipeError: [Errno 32] Broken pipe

@@ -1,0 +1,78 @@
+# The research package of the assurance-policy trial (PREREGISTRATION.md). It depends on the
+# library at T (commit f6dfa9cea42aee6228ea9835e89c692baf9d3eb0, Amendment 2), checked out in a
+# worktree that `check.sh` links as `t`. Lean core and evidentc only, no mathlib.
+name = "assurance-policy-trial"
+defaultTargets = []
+
+[[require]]
+name = "evidentc"
+path = "t"
+
+# Every module of the trial. `check.sh` builds them one by one, in the registered order.
+[[lean_lib]]
+name = "Trial"
+globs = ["PlanV0", "Theorems", "Copy.+", "Mutants.+", "Harness.+", "Guards"]
+
+[[lean_exe]]
+name = "grid-product"
+root = "Main.Product"
+
+[[lean_exe]]
+name = "grid-zero"
+root = "Main.Zero"
+
+[[lean_exe]]
+name = "grid-M1"
+root = "Main.M1"
+
+[[lean_exe]]
+name = "grid-M2"
+root = "Main.M2"
+
+[[lean_exe]]
+name = "grid-M3"
+root = "Main.M3"
+
+[[lean_exe]]
+name = "grid-M4"
+root = "Main.M4"
+
+[[lean_exe]]
+name = "grid-M5"
+root = "Main.M5"
+
+[[lean_exe]]
+name = "grid-M6"
+root = "Main.M6"
+
+[[lean_exe]]
+name = "grid-M7"
+root = "Main.M7"
+
+[[lean_exe]]
+name = "grid-M8"
+root = "Main.M8"
+
+[[lean_exe]]
+name = "grid-M9"
+root = "Main.M9"
+
+[[lean_exe]]
+name = "grid-M10"
+root = "Main.M10"
+
+[[lean_exe]]
+name = "grid-M11"
+root = "Main.M11"
+
+[[lean_exe]]
+name = "grid-M12"
+root = "Main.M12"
+
+[[lean_exe]]
+name = "grid-M13"
+root = "Main.M13"
+
+[[lean_exe]]
+name = "grid-M14"
+root = "Main.M14"
